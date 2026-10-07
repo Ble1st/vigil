@@ -1,6 +1,27 @@
 # Änderungen
 
-## Unreleased (Vorbereitung 0.2.0) – M1 Kern, Durchlauf 1 – 07.10.2026
+## Unreleased (Vorbereitung 0.2.0) – M1 Kern, Durchlauf 2 – 08.10.2026
+
+- Plan: Entscheidungen E-22 (L9/`LOESCHEN` gestrichen, 19 Codes), E-23 (Kachel nur verschärfen), E-24 (Abgleich nur
+  fail-closed), E-25 (kein Einfrieren), E-26 (Funk-Auto-Aus als Automatik-Einstellung).
+- `:kern`: `L9_LOESCHEN`, `L09Loeschen` und `Aenderung.loeschen` entfernt; `Anfrage.Abgleich` (L2B, L3, L4, L5,
+  `FAKTEN_UNLESBAR`, keine L1-Frische); `Herkunft.nachweisPflicht`, `KACHEL` darf nicht abschwächen.
+- `:kern/plan`: `Planung.planen` (Auftrag `Einzeln`/`Wahl`/`Abgleich` → Schritte mit Richtung, „nicht unterstützt“,
+  Gerätebedarf; feste Reihenfolge), `Planung.einzeln`.
+- `:kern/aenderung`: `Aenderungen.ausfuehren` – Herkunft, Relevanz, Prüfstelle, Bestätigung, frischer Nachweis,
+  Kopfzeile vor jeder Wirkung, Soll vormerken, setzen + rücklesen, Teilabbruch, offene IDs im Soll, eine
+  Schrittzeile je Schritt; `Ergebnis` (`Ausgefuehrt`, `BrauchtBestaetigung`, `BrauchtFrischePin`, `Verweigert`,
+  `Abgebrochen`).
+- `:kern/sicherheit`: `FrischePin` (30 s Laufuhr, Epoche, einmalig, Umfang, unmittelbarer Nachweis bei fremdem
+  Dienst), `PinVerfahren`/`PinHash` (PBKDF2-HMAC-SHA256 120 000, Salz 16 Byte, Pfeffer-Port, Format `v1|…`),
+  `Wiederherstellungscodes` (5 × `XXXX-XXXX`, Einmalverbrauch, zeitkonstant), `PinBremse` (4 frei, 30 s … 15 min,
+  zwei Uhren, Neustart-Regel, Wanduhr-Rest gedeckelt).
+- `:kern/ports`: `Geraet`, `SollSpeicher`, `Protokoll`, `Uhr`, `Pfeffer`, `Zufall`; `:testing`: Fakes dazu,
+  `PfadArbs`.
+- Tests: Warden-Vektoren 123/25 (L9-Löschfall ausgeschlossen), Pfad-Eigenschaften PF1–PF13, Konsist „setzen nur
+  im Änderungspfad“ und „kein Modell kennt Löschen“; `:kern` erlaubt zusätzlich JDK-PBKDF2-Importe.
+
+## M1 Kern, Durchlauf 1 – 07.10.2026
 
 - `:kern/modell`: `KatalogId`, `Richtlinie` (Ebene, Zuordnung, Wirkungsart, Risiko, Prüfregeln), `Stufe`/`Zusatz`/
   `Richtlinienwahl`, `Richtlinienzustand` (Soll/Ist), `Herkunft` (5, Plan §2.6), `PinNachweis` (Token ohne Inhalt in

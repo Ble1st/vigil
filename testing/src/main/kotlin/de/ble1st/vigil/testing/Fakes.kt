@@ -10,9 +10,11 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.Geraet
 import de.ble1st.vigil.kern.ports.Massnahme
 import de.ble1st.vigil.kern.ports.Massnahmen
+import de.ble1st.vigil.kern.ports.Pfeffer
 import de.ble1st.vigil.kern.ports.Protokoll
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.ports.Zufall
 
 /** Fakten-Port mit festen Werten; `wirft` simuliert einen Sammler, der gar nichts lesen kann. */
 class FakeFaktenQuelle(var fakten: Fakten = Beispiele.fakten(), var wirft: Boolean = false) : FaktenQuelle {
@@ -134,4 +136,25 @@ class FakeUhr(var wand: Long = Beispiele.JETZT, var lauf: Long = 1_000_000L) : U
         wand += ms
         lauf += ms
     }
+}
+
+/** Pfeffer mit festem Testschlüssel (HMAC-SHA256); [fehlt] simuliert einen verlorenen Keystore-Schlüssel. */
+class FakePfeffer(var fehlt: Boolean = false, private val schluessel: ByteArray = TESTSCHLUESSEL) : Pfeffer {
+    override fun hmac(wert: ByteArray): ByteArray? {
+        if (fehlt) return null
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(schluessel, "HmacSHA256"))
+        return mac.doFinal(wert)
+    }
+
+    private companion object {
+        val TESTSCHLUESSEL = ByteArray(32) { it.toByte() }
+    }
+}
+
+/** Reproduzierbarer Zufall (fester Startwert) – nur für Tests, nie kryptografisch. */
+class FakeZufall(startwert: Long = 7L) : Zufall {
+    private val r = java.util.Random(startwert)
+
+    override fun bytes(anzahl: Int): ByteArray = ByteArray(anzahl).also { r.nextBytes(it) }
 }

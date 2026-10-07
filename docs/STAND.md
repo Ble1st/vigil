@@ -1,7 +1,7 @@
 # Stand Vigil
 
-**Stand:** 07.10.2026 · Version 0.1.0 (versionCode 1) · Meilenstein **M1 Kern, Durchlauf 1 von 3 umgesetzt**
-(Modell, Katalog, Profile, Prüfstelle, Vektoren, Eigenschaften). M0 am Emulator grün
+**Stand:** 08.10.2026 · Version 0.1.0 (versionCode 1) · Meilenstein **M1 Kern, Durchlauf 2 von 3 umgesetzt**
+(Plan, der eine Änderungspfad, FrischePin, PIN-Hash, Codes, PinBremse; E-22…E-26). M0 am Emulator grün
 (`docs/GERAETETEST-VIGIL-M0-2026-10-07.md`).
 
 ## Erledigt
@@ -24,16 +24,29 @@
 - 186 Tests in `:kern`, 12 Konsist-Regeln; Pflicht-Build grün.
 - `tools/emulator.sh provisionieren` (Device Owner mit Wiederholung, Befund 1 M0).
 
-## Offen in M1 (Durchlauf 2/3)
+### M1 Durchlauf 2 (`:kern`, `:testing`, `:pruefung-architektur`)
 
-1. `plan` (Auftrag → Schritte mit `unterstuetzt`), `aenderung` (der eine Pfad mit Ports `Geraet`, `SollSpeicher`,
-   `Protokoll`, `Uhr`), Pfad-Eigenschaften (ABGLEICH/REAKTION nie Aus-Schritte, Kachel nur mit Nachweis).
-2. `sicherheit`: FrischePin (30 s, Epoche, einmalig), PIN-Hash-Logik (Verfahren festlegen, E-3), PinBremse.
-3. `ereignis` (Pipeline-Gerüst, 30 Ereignisarten §5.5), `reaktion` (Tabelle), `protokoll` (Zeilenformat,
-   Kettenprüfung), `bericht`, Prüfstellen-Selbsttest; eigene Vigil-Vektoren (`format: vigil-testvektoren`).
-4. Danach Sonnet-Rauchtest V-M1-01 (App unverändert lauffähig).
+- Entscheidungen E-22…E-26 im Plan (Supervisor): L9 und Aktion `LOESCHEN` gestrichen ⇒ **19 Codes**; Kachel nur
+  verschärfen; Anfrageart `ABGLEICH` nur fail-closed; kein Einfrieren; Funk-Auto-Aus als Automatik-Einstellung.
+- Neue Pakete `plan` (Planung: Auftrag → Schritte, Reihenfolge Lockerungen → neutrale → aussperr-relevante
+  Verschärfungen), `aenderung` (der eine Pfad `Aenderungen.ausfuehren(auftrag, freigabe, fakten)`), `sicherheit`
+  (FrischePin, PinHash/PinVerfahren, Wiederherstellungscodes, PinBremse); Ports `Geraet`, `SollSpeicher`,
+  `Protokoll`, `Uhr`, `Pfeffer`, `Zufall`; Modell `Auftrag`, `Freigabe`, `Soll`, `Protokollzeile` (serialisierbar).
+- PIN-Hash: PBKDF2-HMAC-SHA256, 120 000 Iterationen, Salz 16 Byte, 256 Bit, Keystore-Pfeffer als Port (wie Warden v3;
+  Anhebung nach Messung am Core-M6 in M2, ohne Formatwechsel).
+- Warden-Vektoren: 148 Fälle, 123 anwendbar und grün, 25 begründet ausgeschlossen (+1 L9-Löschfall); alle 19 Codes.
+- 33 Eigenschaftstests (P1–P14, PR1–PR5, PF1–PF13), je 2 000 Fälle; 243 Tests in `:kern`, 16 Konsist-Tests
+  (neu: „setzen nur im Änderungspfad“ mit Positivliste, „kein Modell kennt Löschen“); `:kern/src/main` 2 337 Zeilen.
+
+## Offen in M1 (Durchlauf 3)
+
+1. `ereignis` (Pipeline-Gerüst, 30 Ereignisarten §5.5), `reaktion` (Tabelle ohne `LOESCHEN`), `protokoll`
+   (Zeilenformat mit Laufnummer/Kette/MAC, Kettenprüfung), `bericht`, Prüfstellen-Selbsttest; eigene Vigil-Vektoren
+   (`format: vigil-testvektoren`), u. a. für `Anfrage.Abgleich`.
+2. Konsist-Regel 4 vollständig (jede `Pruefregel`/`Herkunft` mit Produktionserzeuger – Erzeuger entstehen ab M2–M4).
+3. Danach Sonnet-Rauchtest V-M1-01 (App unverändert lauffähig).
 
 ## Nächste Schritte
 
-- M1 Durchlauf 2 (Opus): Punkte 1–2 oben.
+- M1 Durchlauf 3 (Opus): Punkte 1–2 oben.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

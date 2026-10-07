@@ -48,7 +48,7 @@ class ArchitekturTest {
 
     @Test
     fun `kern-Produktionscode importiert nur Stdlib, kotlinx-serialization und sich selbst`() = erwarteLeer(
-        ":kern/src/main nur kotlin.*, kotlinx.serialization.*, de.ble1st.vigil.kern.* (Plan §2.1)",
+        ":kern/src/main nur kotlin.*, kotlinx.serialization.*, de.ble1st.vigil.kern.* und JDK-PBKDF2 (Plan §2.1)",
         verletzt(modul("kern").filter { it.path.contains("/src/main/") }) { n ->
             KERN_ERLAUBT.none { n.startsWith(it) }
         },
@@ -164,7 +164,13 @@ class ArchitekturTest {
     private companion object {
         const val PRUEFMODUL = "pruefung-architektur"
         const val MAX_ACTIVITIES = 3
-        val KERN_ERLAUBT = listOf("kotlin.", "kotlinx.serialization.", "de.ble1st.vigil.kern.")
+        // JDK-Kryptografie nur für die PIN-Hash-Logik (sicherheit/PinHash.kt, M1 Dl. 2): PBKDF2, zeitkonstanter
+        // Vergleich, Base64 – Teil der JVM, kein Android, keine Fremdbibliothek. Keystore/Zufall bleiben Ports.
+        val KERN_ERLAUBT = listOf(
+            "kotlin.", "kotlinx.serialization.", "de.ble1st.vigil.kern.",
+            "javax.crypto.SecretKeyFactory", "javax.crypto.spec.PBEKeySpec", "java.security.MessageDigest",
+            "java.util.Base64",
+        )
         val GEHEIMNISTRAEGER = setOf("PinNachweis", "Code", "PinHash")
         val VERBOTEN_FUER_UI = listOf(
             "de.ble1st.vigil.daten", "de.ble1st.vigil.geraet", "de.ble1st.vigil.waechter", "de.ble1st.vigil.laufzeit",
