@@ -34,7 +34,17 @@ class PfadWelt(
     var fremderDienst: Boolean = false
     val pin = FrischePin(uhr) { fremderDienst }
     val reaktionsSpeicher = FakeReaktionsSpeicher()
-    val pfad = Aenderungen(geraet, speicher, protokoll, uhr, pin, reaktionsSpeicher)
+
+    /** Stand des Prüfstellen-Selbsttests (Standard: bestanden). */
+    var selbsttestBestanden: Boolean = true
+    val pfad = Aenderungen(
+        geraet,
+        speicher,
+        protokoll,
+        uhr,
+        pin,
+        Pfadumgebung(reaktionsSpeicher) { selbsttestBestanden },
+    )
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =
         pfad.ausfuehren(auftrag, freigabe) { checkNotNull(fakten) { "Fakten nicht lesbar" } }

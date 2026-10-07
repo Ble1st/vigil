@@ -1,0 +1,172 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "E-31: Solange ein fremder Dienst (Bedienungshilfe, Zugriff, Autofill) aktiv ist, ist der Nachweis ein Einmal-Token nur für genau den auslösenden Auftrag und genau den benötigten Umfang; kein 30-s-Fenster.",
+ "faelle": [
+  {
+   "name": "token_gilt_einmal_fuer_den_ausloesenden_auftrag",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "GEBUNDEN",
+    "fremderDienst": true,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      false
+     ]
+    ]
+   },
+   "erwartetNochmal": {
+    "ergebnis": "BRAUCHT_FRISCHE_PIN",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "token_fuer_anderen_auftrag_gilt_nicht",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "GEBUNDEN_ANDERER",
+    "fremderDienst": true,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "BRAUCHT_FRISCHE_PIN",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "ungebundener_nachweis_gilt_nicht",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "UNGEBUNDEN",
+    "fremderDienst": true,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "BRAUCHT_FRISCHE_PIN",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "token_mit_groesserem_umfang_gilt_nicht",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "GEBUNDEN_GROSS",
+    "fremderDienst": true,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "BRAUCHT_FRISCHE_PIN",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "ohne_fremden_dienst_gilt_der_nachweis_im_umfang",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "UNGEBUNDEN",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      false
+     ]
+    ]
+   }
+  }
+ ]
+}

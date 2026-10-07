@@ -5,6 +5,8 @@ import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Schrittergebnis
 import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.kern.plan.Planschritt
+import de.ble1st.vigil.kern.reaktion.ReaktionsSpeicher
+import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 
 /**
  * Was mit einem Planschritt geschah.
@@ -50,3 +52,9 @@ sealed interface Ergebnis {
     /** Ein Port fiel vor jeder Wirkung aus (Soll, Gerät, Protokoll nicht lesbar/schreibbar); nichts geändert. */
     data class Abgebrochen(val grund: String) : Ergebnis
 }
+
+/**
+ * Zustände, die der Änderungspfad außer Soll und Gerät liest bzw. schreibt: die Reaktionstabelle (E-13) und den
+ * Stand des Prüfstellen-Selbsttests (fail-closed).
+ */
+data class Pfadumgebung(val reaktionen: ReaktionsSpeicher, val selbsttest: SelbsttestStand)

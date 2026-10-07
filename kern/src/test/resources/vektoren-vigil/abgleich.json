@@ -1,0 +1,192 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "E-24: Anfrageart ABGLEICH prüft nur fail-closed-Regeln (FAKTEN_UNLESBAR, L2B, L3, L4, L5), keine L1-Frische, keine L6/L7/L8-Rückfragen; ohne Dialog.",
+ "faelle": [
+  {
+   "name": "abgleich_trio_ohne_codes_und_export_erlaubt",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [
+      "factory_reset",
+      "safe_boot"
+     ],
+     "nachher": [
+      "debugging",
+      "factory_reset",
+      "safe_boot"
+     ]
+    },
+    "fakten": {
+     "codesUebrig": 0,
+     "letzterExportWandMs": null,
+     "katalogAktiv": [
+      "factory_reset",
+      "safe_boot"
+     ]
+    }
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "ERLAUBEN",
+     "codes": [],
+     "betroffen": [],
+     "ausstiege": 1,
+     "wort": null
+    }
+   }
+  },
+  {
+   "name": "abgleich_ohne_ausstieg_verweigert",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [
+      "factory_reset",
+      "safe_boot"
+     ],
+     "nachher": [
+      "debugging",
+      "factory_reset",
+      "safe_boot"
+     ]
+    },
+    "fakten": {
+     "codesUebrig": 0,
+     "pinGesetzt": false,
+     "katalogAktiv": [
+      "factory_reset",
+      "safe_boot"
+     ]
+    }
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "VERWEIGERN",
+     "codes": [
+      "L2B_ZU_WENIG_AUSSTIEGE"
+     ],
+     "betroffen": [
+      "debugging"
+     ],
+     "ausstiege": 0,
+     "wort": null
+    }
+   }
+  },
+  {
+   "name": "abgleich_wlan_schalter_ohne_netzweg_verweigert",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [],
+     "nachher": [
+      "wifi_state"
+     ]
+    },
+    "fakten": {
+     "mobileDatenAn": null
+    }
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "VERWEIGERN",
+     "codes": [
+      "L5_KEIN_NETZWEG"
+     ],
+     "betroffen": [
+      "wifi_state"
+     ],
+     "ausstiege": 2,
+     "wort": null
+    }
+   }
+  },
+  {
+   "name": "abgleich_installsperre_ohne_wort_erlaubt",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [],
+     "nachher": [
+      "install_apps"
+     ]
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "ERLAUBEN",
+     "codes": [],
+     "betroffen": [],
+     "ausstiege": 2,
+     "wort": null
+    }
+   }
+  },
+  {
+   "name": "abgleich_uhrsperre_ohne_auto_zeit_erlaubt",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [],
+     "nachher": [
+      "config_date_time"
+     ]
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "ERLAUBEN",
+     "codes": [],
+     "betroffen": [],
+     "ausstiege": 2,
+     "wort": null
+    }
+   }
+  },
+  {
+   "name": "abgleich_tastatur_fehlt_verweigert",
+   "funktion": "GATE",
+   "eingabe": {
+    "anfrage": {
+     "art": "ABGLEICH",
+     "vorher": [],
+     "nachher": [
+      "accessibility_ime_allowlist"
+     ]
+    },
+    "fakten": {
+     "aktiveIme": "com.touchtype.swiftkey"
+    }
+   },
+   "erwartet": {
+    "status": "OK",
+    "wert": {
+     "urteil": "VERWEIGERN",
+     "codes": [
+      "L4_IME_FEHLT"
+     ],
+     "betroffen": [
+      "accessibility_ime_allowlist"
+     ],
+     "ausstiege": 2,
+     "wort": null
+    }
+   }
+  }
+ ]
+}

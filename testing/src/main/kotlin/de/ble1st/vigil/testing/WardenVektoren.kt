@@ -124,10 +124,12 @@ object WardenVektoren {
         )
     }
 
-    private fun anfrage(a: JsonObject): Anfrage = when (val art = a.text("art")) {
+    /** Anfrage im Vektorformat (auch für die Vigil-Vektoren, dort zusätzlich `ABGLEICH`, E-24). */
+    fun anfrage(a: JsonObject): Anfrage = when (val art = a.text("art")) {
         "RICHTLINIEN" -> Anfrage.Einzeln(aenderung(a))
         "PROFIL" -> Anfrage.Profil(aenderung(a))
         "REGEL" -> Anfrage.Reaktion(aenderung(a))
+        "ABGLEICH" -> Anfrage.Abgleich(aenderung(a))
         "KIOSK_BOOT" -> Anfrage.KioskBoot
         "PAKETE_SPERREN" -> Anfrage.PaketeSperren(a.textMenge("pakete").mapTo(sortedSetOf(), ::paket))
         "KIOSK_SCHARF" -> Anfrage.KioskScharf(
@@ -146,11 +148,12 @@ object WardenVektoren {
 
     /** Fälle mit `loeschen = true` sind vorher ausgeschlossen ([GRUND_LOESCHEN]). */
     private fun aenderung(a: JsonObject): Aenderung {
-        check(!a.getValue("loeschen").jsonPrimitive.boolean) { "Lösch-Fall nicht ausgeschlossen" }
+        check(a["loeschen"]?.jsonPrimitive?.boolean != true) { "Lösch-Fall nicht ausgeschlossen" }
         return Aenderung(a.idMenge("vorher"), a.idMenge("nachher"))
     }
 
-    private fun fakten(o: JsonObject) = Fakten(
+    /** Fakten im Vektorformat (Feldnamen wie `Fakten`, `frpKonten` = `null`). */
+    fun fakten(o: JsonObject): Fakten = Fakten(
         katalogAktiv = o.idMenge("katalogAktiv"),
         kioskEigene = o.idMenge("kioskEigene"),
         codesUebrig = o.oder("codesUebrig") { it.jsonPrimitive.int },
@@ -178,7 +181,8 @@ object WardenVektoren {
         frpKonten = null,
     )
 
-    private fun urteil(w: JsonObject): Urteil {
+    /** Erwartetes Urteil im Vektorformat. */
+    fun urteil(w: JsonObject): Urteil {
         val codes = w.getValue("codes").jsonArray.map { Pruefcode.valueOf(it.jsonPrimitive.content) }
         val betroffen = w.textMenge("betroffen").mapTo(sortedSetOf(), ::abbildenBetroffen)
         val ausstiege = w.getValue("ausstiege").jsonPrimitive.int

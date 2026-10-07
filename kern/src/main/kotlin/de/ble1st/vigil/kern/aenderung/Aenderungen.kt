@@ -54,6 +54,9 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
  * 9. **Soll abschließen:** offen bleibt jede ID ohne bestätigtes Rücklesen (nie als bestätigt gespeichert).
  * 10. **Eine Schrittzeile je Planschritt** mit Ergebnis und Soll-Stand.
  *
+ * **Selbsttest fail-closed** (Plan §5.4 #64): Ist der Prüfstellen-Selbsttest nicht bestanden (oder nicht gelaufen),
+ * verweigert der Pfad jede Verschärfung, die am Gerät wirkt; Lockerungen und reine Soll-Schritte bleiben möglich.
+ *
  * Die **Reaktionstabelle** (E-13, [Auftrag.Reaktionswahl]) ändert sich ebenfalls nur hier: Herkunft OBERFLAECHE,
  * Aktionen in der erlaubten Menge, frischer Nachweis (auch zum Verschärfen), Kopfzeile vor dem Speichern.
  *
@@ -65,8 +68,10 @@ class Aenderungen(
     private val protokoll: Protokoll,
     private val uhr: Uhr,
     private val frischePin: FrischePin,
-    private val reaktionsSpeicher: ReaktionsSpeicher,
+    private val umgebung: Pfadumgebung,
 ) {
+    private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
+
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
         val soll: Soll,
@@ -93,6 +98,7 @@ class Aenderungen(
         val plan = Planung.planen(auftrag, lage.soll, lage.ist, lage.unterstuetzt, lage.fakten?.frpKonten)
         val ablehnung = herkunftsregel(auftrag, plan, lage.soll)
             ?: einfuehrungsregel(plan, lage)
+            ?: selbsttestregel(plan)
             ?: pruefstelle(auftrag, plan, lage, freigabe)
             ?: nachweis(auftrag, plan, freigabe)
         return if (ablehnung != null) {
@@ -173,6 +179,16 @@ class Aenderungen(
         val darueber = plan.ein - lage.soll.ids
         return if (lage.soll.einfuehrungOffen && darueber.isNotEmpty() && !einfuehrungFertig(lage.fakten)) {
             verweigert("Einführung nach der Übernahme offen (PIN, Codes, Export): ${darueber.sorted()} nicht")
+        } else {
+            null
+        }
+    }
+
+    /** Plan §5.4 #64: ohne bestandenen Selbsttest keine Verschärfung am Gerät (fail-closed). */
+    private fun selbsttestregel(plan: Aenderungsplan): Ablehnung? {
+        val bestanden = runCatching { umgebung.selbsttest.bestanden() }.getOrDefault(false)
+        return if (plan.einAmGeraet.isNotEmpty() && !bestanden) {
+            verweigert("Prüfstellen-Selbsttest nicht bestanden: keine Verschärfung ${plan.einAmGeraet.sorted()}")
         } else {
             null
         }

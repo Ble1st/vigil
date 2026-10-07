@@ -1,6 +1,35 @@
 # Änderungen
 
-## Unreleased (Vorbereitung 0.2.0) – M1 Kern, Durchlauf 2 – 08.10.2026
+## 0.2.0 (versionCode 2) – M1 Kern – 08.10.2026
+
+### Durchlauf 3 – 08.10.2026
+
+- Plan: Entscheidungen E-27 (Übernahme prüft wie Abgleich, Einführung danach Pflicht), E-28 (kein ungepfefferter
+  Rückfall), E-29 (Protokoll nicht schreibbar ⇒ keine Änderung; M2 Kürzung, M6 Ausweg-Zustand), E-30 (PinBremse nach
+  Neustart voll), E-31 (Einmal-Token bei fremdem Dienst).
+- `:kern/aenderung`: `Auftrag.Uebernahme` (Ist als Soll, nur bei leerem Soll, keine Gerätewirkung, Prüfung wie
+  Abgleich), `Soll.einfuehrungOffen` sperrt Verschärfungen über den Ist bis PIN, Codes und Export; Selbsttest
+  fail-closed (keine Verschärfung am Gerät ohne bestandenen Selbsttest); `Auftrag.Reaktionswahl` (E-13: Tabelle nur
+  Oberfläche mit frischer PIN); `Pfadumgebung` (Reaktionstabelle, Selbsttest-Stand).
+- `:kern/sicherheit`: `FrischePin` bindet den Nachweis bei fremdem Dienst an den Auftrag (Einmal-Token, genau der
+  Umfang, kein 30-s-Fenster).
+- `:kern/ereignis`: 30 Ereignisarten (Plan §5.5) mit Standardstufe und Pflichtfeldern, `Ereignis` (serialisierbar),
+  Entprellung (60 s), Flutschutz (10 je Art und Stunde, dann Zusammenfassung), `Waechterbefund` (Ausfall/Zustand,
+  kein Ereignis), Pipeline `Ereignisse` (Entprellen → Flutschutz → Protokoll → Reaktion) über Port `Strang`.
+- `:kern/reaktion`: 10 Aktionen ohne Löschen, Reaktionstabelle (erlaubte Menge + Standard je Art), `Belegung`,
+  `Reaktionsplanung`, `Neustartregel` (nur AFU, Anruf/unlesbar ⇒ kein Neustart, 1× je 10 min auch über Neustarts),
+  `Reaktionen` (Richtlinien nur über den Änderungspfad mit Herkunft REAKTION, Kiosk/Pakete erst nach L2/L3).
+- `:kern/protokoll`: Kettenzeile (Laufnummer, SHA-256 des Vorgängers, HMAC-SHA256 über Port `ProtokollSchluessel`),
+  Kettenkopf, Port `ProtokollDatei` (Vertrag Zeile fsync → Kopf fsync), Kettenprüfung (INTAKT/ABBRUCH/BRUCH/nicht
+  prüfbar), Kopf nachziehen, Kürzung mit verkettetem Vermerk, `Protokollschreiber`.
+- `:kern/bericht`: Wochenbericht (Zählung je Typ/Art/Stufe, Hinweise der Woche, Export-Alter, Ausfälle, Zustände,
+  Kette). `:kern/selbsttest`: Prüfstellen-Selbsttest (21 Goldfälle, alle 19 Codes, Katalog↔Maßnahmen-Abgleich).
+- Tests: 38 eigene Vigil-Vektoren (`vigil-testvektoren`: Abgleich, Übernahme, Kachel, Einmal-Token, Reaktion,
+  Selbsttest), Eigenschaften PE1–PE7 und PF13 (Einmal-Token); Konsist: `neustart`/`sperrenJetzt` nur in Reaktion und
+  Änderungspfad, jede Ereignisart mit Tabellenzeile, Erzeuger-Regel vorbereitet (bis M4 abgeschaltet).
+- `:app`: versionCode 2, versionName 0.2.0 (Meilenstein M1).
+
+### Durchlauf 2 – 08.10.2026
 
 - Plan: Entscheidungen E-22 (L9/`LOESCHEN` gestrichen, 19 Codes), E-23 (Kachel nur verschärfen), E-24 (Abgleich nur
   fail-closed), E-25 (kein Einfrieren), E-26 (Funk-Auto-Aus als Automatik-Einstellung).
@@ -21,7 +50,7 @@
 - Tests: Warden-Vektoren 123/25 (L9-Löschfall ausgeschlossen), Pfad-Eigenschaften PF1–PF13, Konsist „setzen nur
   im Änderungspfad“ und „kein Modell kennt Löschen“; `:kern` erlaubt zusätzlich JDK-PBKDF2-Importe.
 
-## M1 Kern, Durchlauf 1 – 07.10.2026
+### Durchlauf 1 – 07.10.2026
 
 - `:kern/modell`: `KatalogId`, `Richtlinie` (Ebene, Zuordnung, Wirkungsart, Risiko, Prüfregeln), `Stufe`/`Zusatz`/
   `Richtlinienwahl`, `Richtlinienzustand` (Soll/Ist), `Herkunft` (5, Plan §2.6), `PinNachweis` (Token ohne Inhalt in

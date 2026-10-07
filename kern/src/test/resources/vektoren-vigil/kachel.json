@@ -1,0 +1,138 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "E-23: Kacheln dürfen nur verschärfen; jede Lockerung mit Herkunft KACHEL wird mit KACHEL_NUR_IN_APP verweigert, auch mit gültigem Nachweis. Die Entschärfen-Activity erteilt den Auftrag als OBERFLAECHE.",
+ "faelle": [
+  {
+   "name": "kachel_einzelschalter_aus_mit_nachweis_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "KACHEL"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "codes": [
+     "KACHEL_NUR_IN_APP"
+    ],
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "kachel_stufe_senken_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": "FESTUNG",
+     "ein": []
+    },
+    "geraetAn": [
+     "@FESTUNG"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "WAHL",
+     "stufe": "ALLTAG",
+     "herkunft": "KACHEL"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": true
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "codes": [
+     "KACHEL_NUR_IN_APP"
+    ],
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "kachel_neutrale_verschaerfung_ohne_nachweis_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": true,
+     "herkunft": "KACHEL"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "name": "entschaerfen_activity_als_oberflaeche_mit_nachweis_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      false
+     ]
+    ],
+    "sollIds": []
+   }
+  }
+ ]
+}

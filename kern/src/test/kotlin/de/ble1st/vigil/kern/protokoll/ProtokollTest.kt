@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.protokoll
 
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
@@ -142,7 +143,8 @@ class ProtokollTest {
     fun `Aenderungspfad ueber den Protokollschreiber - intakte Kette, ohne Protokoll keine Aenderung`() {
         val uhr = FakeUhr()
         val geraet = FakeGeraet()
-        val pfad = Aenderungen(geraet, FakeSollSpeicher(), schreiber, uhr, FrischePin(uhr), FakeReaktionsSpeicher())
+        val umgebung = Pfadumgebung(FakeReaktionsSpeicher()) { true }
+        val pfad = Aenderungen(geraet, FakeSollSpeicher(), schreiber, uhr, FrischePin(uhr), umgebung)
         val faktenQuelle = { Beispiele.fakten() }
         fun ein(id: String) = Auftrag.Einzeln(KatalogId(id), true, Herkunft.OBERFLAECHE)
         val e = pfad.ausfuehren(ein("credentials"), Freigabe.KEINE, faktenQuelle)

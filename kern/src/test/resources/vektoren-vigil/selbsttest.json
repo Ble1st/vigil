@@ -1,0 +1,154 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "Prüfstellen-Selbsttest gescheitert (oder nicht gelaufen) ⇒ fail-closed: jede Verschärfung am Gerät verweigert (auch Abgleich und Reaktion), Lockerungen mit Nachweis erlaubt.",
+ "faelle": [
+  {
+   "name": "selbsttest_gescheitert_verschaerfung_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": true,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": false,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "selbsttest_gescheitert_abgleich_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [],
+    "fakten": {},
+    "auftrag": {
+     "art": "ABGLEICH",
+     "ids": [
+      "credentials"
+     ]
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": false,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "selbsttest_gescheitert_reaktion_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "camera_dpm",
+     "an": true,
+     "herkunft": "REAKTION"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": false,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "selbsttest_gescheitert_lockerung_mit_nachweis_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": false,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "name": "selbsttest_gescheitert_soll_schritt_ohne_geraetewirkung_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": true,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": false,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [],
+    "sollIds": [
+     "credentials"
+    ]
+   }
+  }
+ ]
+}

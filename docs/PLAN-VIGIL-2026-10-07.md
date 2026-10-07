@@ -465,6 +465,11 @@ L4, L5), keine L1-Frische.
   *Änderung 07.10.2026 (E-8 entschieden):* **kein eigener Löschcode**, kein Hauptschalter, keine Aktion `LOESCHEN`;
   die drei Wächter reagieren mit Neustart/Sperren. Falls später gewünscht, nur über den OS-Mechanismus
   `setMaximumFailedPasswordsForWipe` – Entscheidung nach M7.
+- *Umsetzung M1 Dl. 3 (08.10.2026, `:kern/reaktion`):* 10 Aktionen – die oben genannten ohne `LOESCHEN` plus
+  `PAKETE_PAUSIEREN` und `RECHTE_ENTZIEHEN` (Supervisor; nur bei Arten mit Paket, erst nach L3). `ABGESICHERTER_START`
+  und `UNERWARTETER_NEUSTART` erlauben zusätzlich zur Grundmenge nur `SPERREN`, keinen Neustart (beide kommen nach
+  einem Neustart, Schleifengefahr wie Warden `NEUSTART_SCHLEIFEN_AUSLOESER`). Gefaltete Ereignisse (Flutschutz)
+  lösen ihre Reaktion ohne Meldung aus.
 
 ### 4.4 Protokoll und Berichte
 

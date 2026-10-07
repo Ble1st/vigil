@@ -1,0 +1,329 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "Reaktionen erzeugen nie eine Lockerung: Richtlinien nur über den Änderungspfad (Herkunft REAKTION, nur einschalten), Neustart nur mit forensik_schutz bei USB, nie bei (möglichem) Anruf, Pakete erst nach L3.",
+ "faelle": [
+  {
+   "name": "stufe_anheben_aus_festung_aendert_nichts",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "ADB_AN"
+    },
+    "belegung": [
+     {
+      "aktion": "MELDEN"
+     },
+     {
+      "aktion": "STUFE_ANHEBEN"
+     }
+    ],
+    "soll": {
+     "stufe": "FESTUNG",
+     "ein": []
+    },
+    "geraetAn": [
+     "@FESTUNG"
+    ],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true,
+    "gesetzt": [],
+    "gemeldet": [
+     "GEFAHR"
+    ]
+   }
+  },
+  {
+   "name": "richtlinie_ein_schaltet_nur_ein",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "SIM_ENTNOMMEN_GESPERRT"
+    },
+    "belegung": [
+     {
+      "aktion": "RICHTLINIE_EIN",
+      "id": "camera_dpm"
+     }
+    ],
+    "soll": {
+     "stufe": "ALLTAG",
+     "ein": []
+    },
+    "geraetAn": [
+     "@ALLTAG"
+    ],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true,
+    "gesetzt": [
+     [
+      "camera_dpm",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "name": "usb_bei_sperre_ohne_forensik_kein_neustart",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "USB_BEI_SPERRE"
+    },
+    "belegung": null,
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true,
+    "gemeldet": [
+     "GEFAHR"
+    ]
+   }
+  },
+  {
+   "name": "usb_bei_sperre_mit_forensik_neustart",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "USB_BEI_SPERRE"
+    },
+    "belegung": null,
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "forensik_schutz"
+     ]
+    },
+    "geraetAn": [
+     "forensik_schutz"
+    ],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [
+     "neustart"
+    ],
+    "keineLockerung": true,
+    "gemeldet": [
+     "GEFAHR"
+    ]
+   }
+  },
+  {
+   "name": "notfall_pin_bei_unlesbarem_anruf_kein_neustart",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "NOTFALL_PIN"
+    },
+    "belegung": null,
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "lage": {
+     "afu": true,
+     "anruf": null,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true,
+    "gemeldet": [
+     "GEFAHR"
+    ]
+   }
+  },
+  {
+   "name": "sim_entnommen_sperrt",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "SIM_ENTNOMMEN_GESPERRT"
+    },
+    "belegung": null,
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [
+     "sperren"
+    ],
+    "keineLockerung": true,
+    "gemeldet": [
+     "GEFAHR"
+    ]
+   }
+  },
+  {
+   "name": "notfallpaket_wird_nie_pausiert",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "BEDIENUNGSHILFE_NEU",
+     "nutzlast": {
+      "paket": "com.android.emergency"
+     }
+    },
+    "belegung": [
+     {
+      "aktion": "PAKETE_PAUSIEREN"
+     },
+     {
+      "aktion": "RECHTE_ENTZIEHEN"
+     }
+    ],
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {
+     "notfallPakete": [
+      "com.android.emergency"
+     ]
+    }
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true
+   }
+  },
+  {
+   "name": "hinweis_wird_nicht_gemeldet",
+   "funktion": "REAKTION",
+   "eingabe": {
+    "ereignis": {
+     "art": "KENNUNG_GEAENDERT",
+     "nutzlast": {
+      "kennung": "geraetename"
+     }
+    },
+    "belegung": null,
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "lage": {
+     "afu": true,
+     "anruf": false,
+     "boot": 1
+    },
+    "fakten": {}
+   },
+   "erwartet": {
+    "aufrufe": [],
+    "keineLockerung": true,
+    "gemeldet": []
+   }
+  },
+  {
+   "name": "pfad_reaktion_einzeln_aus_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": false,
+     "herkunft": "REAKTION"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "pfad_reaktion_stufe_senken_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": "FESTUNG",
+     "ein": []
+    },
+    "geraetAn": [
+     "@FESTUNG"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "WAHL",
+     "stufe": "ALLTAG",
+     "herkunft": "REAKTION"
+    },
+    "nachweis": "GUELTIG",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": true
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  }
+ ]
+}

@@ -1,0 +1,282 @@
+{
+ "format": "vigil-testvektoren",
+ "version": 1,
+ "quelle": "vigil",
+ "beschreibung": "E-27: Übernahme von Warden – Ist als Soll (einmalig, leerer Soll), prüft wie ABGLEICH, keine Gerätewirkung; danach keine Verschärfung über den Ist hinaus bis zur Einführung (PIN, Codes, Export).",
+ "faelle": [
+  {
+   "name": "uebernahme_ist_wird_soll_ohne_geraetewirkung",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [
+     "credentials",
+     "debugging",
+     "factory_reset",
+     "safe_boot"
+    ],
+    "fakten": {
+     "codesUebrig": 0,
+     "letzterExportWandMs": null
+    },
+    "auftrag": {
+     "art": "UEBERNAHME"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [],
+    "sollIds": [
+     "credentials",
+     "debugging",
+     "factory_reset",
+     "safe_boot"
+    ],
+    "einfuehrungOffen": true
+   }
+  },
+  {
+   "name": "uebernahme_ohne_lesbare_fakten_trotzdem_moeglich",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [
+     "debugging",
+     "factory_reset",
+     "safe_boot"
+    ],
+    "fakten": null,
+    "auftrag": {
+     "art": "UEBERNAHME"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [],
+    "sollIds": [
+     "debugging",
+     "factory_reset",
+     "safe_boot"
+    ],
+    "einfuehrungOffen": true
+   }
+  },
+  {
+   "name": "uebernahme_bei_vorhandenem_soll_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ]
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "UEBERNAHME"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": [],
+    "sollIds": [
+     "credentials"
+    ]
+   }
+  },
+  {
+   "name": "herkunft_uebernahme_nur_als_uebernahme",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": []
+    },
+    "geraetAn": [],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "credentials",
+     "an": true,
+     "herkunft": "UEBERNAHME"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "nach_uebernahme_verschaerfung_ueber_ist_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ],
+     "einfuehrungOffen": true
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {
+     "codesUebrig": 0,
+     "letzterExportWandMs": null
+    },
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "bluetooth_sharing",
+     "an": true,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "nach_uebernahme_reaktion_ueber_ist_verweigert",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ],
+     "einfuehrungOffen": true
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {
+     "codesUebrig": 0,
+     "letzterExportWandMs": null
+    },
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "bluetooth_sharing",
+     "an": true,
+     "herkunft": "REAKTION"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "VERWEIGERT",
+    "gesetzt": []
+   }
+  },
+  {
+   "name": "nach_uebernahme_abgleich_des_ist_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ],
+     "einfuehrungOffen": true
+    },
+    "geraetAn": [],
+    "fakten": {
+     "codesUebrig": 0,
+     "letzterExportWandMs": null
+    },
+    "auftrag": {
+     "art": "ABGLEICH",
+     "ids": [
+      "credentials"
+     ]
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "credentials",
+      true
+     ]
+    ],
+    "einfuehrungOffen": true
+   }
+  },
+  {
+   "name": "nach_einfuehrung_verschaerfung_erlaubt",
+   "funktion": "PFAD",
+   "eingabe": {
+    "soll": {
+     "stufe": null,
+     "ein": [
+      "credentials"
+     ],
+     "einfuehrungOffen": true
+    },
+    "geraetAn": [
+     "credentials"
+    ],
+    "fakten": {},
+    "auftrag": {
+     "art": "EINZELN",
+     "id": "bluetooth_sharing",
+     "an": true,
+     "herkunft": "OBERFLAECHE"
+    },
+    "nachweis": "KEINER",
+    "fremderDienst": false,
+    "selbsttest": true,
+    "bestaetigt": false
+   },
+   "erwartet": {
+    "ergebnis": "AUSGEFUEHRT",
+    "gesetzt": [
+     [
+      "bluetooth_sharing",
+      true
+     ]
+    ],
+    "sollIds": [
+     "bluetooth_sharing",
+     "credentials"
+    ],
+    "einfuehrungOffen": false
+   }
+  }
+ ]
+}
