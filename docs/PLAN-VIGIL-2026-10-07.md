@@ -872,6 +872,10 @@ Multimodul-Gerüst].
 | E-29 *(Supervisor)* | **Protokoll nicht schreibbar ⇒ keine Änderung** (auch kein Abgleich) | bestätigt (M1 Dl. 2); **M2:** vor der Verweigerung wird die Kürzung (verketteter Vermerk) versucht; **M6:** der Ausweg-Bewerter meldet „Protokoll nicht schreibbar“ als Zustand |
 | E-30 *(Supervisor)* | **PinBremse nach Neustart** beginnt in voller gedeckelter Länge neu | bestätigt (M1 Dl. 2) |
 | E-31 *(Supervisor)* | **Fremde Bedienungshilfe aktiv ⇒ Nachweis ist Einmal-Token:** Er gilt nur für genau die Anfrage (Auftrag und Umfang), die ihn ausgelöst hat; kein 30-s-Fenster | `sicherheit/FrischePin` bindet den Nachweis an den Auftrag, `aenderung` löst ihn nur dafür ein; Eigenschaft PF13 ergänzt |
+| E-32 *(Supervisor, M2 Dl. 1)* | **Aktionsmenge** mit 10 Aktionen (`MELDEN`, `SPERREN`, `NEUSTART_BFU`, `RICHTLINIE_EIN`, `STUFE_ANHEBEN`, `WLAN_AUS`, `BT_AUS`, `KIOSK_EIN`, `PAKETE_PAUSIEREN`, `RECHTE_ENTZIEHEN`; kein Löschen) bestätigt; **kein Neustart** als Reaktion auf `ABGESICHERTER_START`/`UNERWARTETER_NEUSTART` bestätigt | §4.3 (Umsetzung M1 Dl. 3) gilt unverändert |
+| E-33 *(Supervisor)* | **Kiosk als Reaktion** läuft im Modus STRENG; ohne bestätigten Notruf (L2C) wird er verweigert (fail-closed) | bestätigt; umgesetzt in `kern/reaktion` (M1 Dl. 3), Gerätewirkung M6 |
+| E-34 *(Supervisor)* | **Flutschutz** 10 je Art und Stunde, **Entprellung** 60 s bestätigt; der Entprell- und Flutschutzstand wird **ab M2 persistent** gespeichert, damit ein Prozessneustart ihn nicht umgeht | Port `Ereignisstandspeicher` in `kern/ereignis`, Datei in `:daten` (mit Neustartzähler: ein neuer Boot beginnt leer) |
+| E-35 *(Supervisor)* | **Kettenbefund `Unpruefbar`** (Protokollschlüssel rechnet nicht) = Ausfall-Meldung WARNUNG, **kein** `PROTOKOLL_BRUCH` | `:daten/DatenStart` liefert dafür einen Wächterbefund `AUSFALL`; `PROTOKOLL_BRUCH` nur bei `Bruch` |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
