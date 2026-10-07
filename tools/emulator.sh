@@ -2,10 +2,13 @@
 # Vigil-Testemulator (AVD vigil-api35, API 35 google_apis, x86_64). Vorlage: Warden/tools/emulator.sh.
 # Port 5556, damit die Warden-AVD (5554) nicht kollidiert – trotzdem nie beide gleichzeitig betreiben.
 # Einrichtung einmalig: tools/emulator-einrichten.sh
-# Aufruf: tools/emulator.sh start | start-fenster | stop | reset | status
+# Aufruf: tools/emulator.sh start | start-fenster | stop | reset | snapshot-sichern | provisionieren [apk] | status
 #   start          ohne Snapshot (Kaltstart, Snapshot wird NICHT geladen)
 #   reset          Snapshot vigil-do-basis laden (läuft der Emulator, per Konsole; sonst Start damit)
 #   snapshot-sichern  aktuellen Zustand als vigil-do-basis speichern (nach Provisioning)
+#   provisionieren [apk]  Debug-APK installieren und Vigil als Device Owner setzen, mit Wiederholung:
+#                  direkt nach dem Boot meldet dpm „already some accounts“, solange die GMS-Kontosuche
+#                  läuft (Befund 1, GERAETETEST-VIGIL-M0) – bis zu 8 Versuche im Abstand von 15 s.
 set -euo pipefail
 
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -16,6 +19,7 @@ SNAPSHOT="${VIGIL_SNAPSHOT:-vigil-do-basis}"
 EMU="$SDK/emulator/emulator"
 ADB="$SDK/platform-tools/adb"
 LOG="${VIGIL_EMU_LOG:-${TMPDIR:-/tmp}/vigil-emulator.log}"
+ADMIN="de.ble1st.vigil/.VigilDeviceAdminReceiver"
 
 warten() {
   "$ADB" -s "$SERIAL" wait-for-device
@@ -46,9 +50,20 @@ case "${1:-}" in
       starten headless -snapshot "$SNAPSHOT"
     fi ;;
   snapshot-sichern) "$ADB" -s "$SERIAL" emu avd snapshot save "$SNAPSHOT" ;;
+  provisionieren)
+    APK="${2:-app/build/outputs/apk/debug/app-debug.apk}"
+    "$ADB" -s "$SERIAL" install -r "$APK"
+    for versuch in $(seq 1 8); do
+      if ausgabe=$("$ADB" -s "$SERIAL" shell dpm set-device-owner "$ADMIN" 2>&1) && grep -q '^Success' <<<"$ausgabe"; then
+        echo "$ausgabe"; exit 0
+      fi
+      echo "Versuch $versuch: $(head -1 <<<"$ausgabe") – neuer Versuch in 15 s" >&2
+      sleep 15
+    done
+    echo "Device Owner nach 8 Versuchen nicht gesetzt." >&2; exit 1 ;;
   status)
     "$ADB" devices | grep "$SERIAL" || { echo "Emulator läuft nicht."; exit 1; }
     echo "boot_completed=$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
     "$ADB" -s "$SERIAL" emu avd snapshot list || true ;;
-  *) echo "Aufruf: $0 start|start-fenster|stop|reset|snapshot-sichern|status" >&2; exit 2 ;;
+  *) echo "Aufruf: $0 start|start-fenster|stop|reset|snapshot-sichern|provisionieren [apk]|status" >&2; exit 2 ;;
 esac

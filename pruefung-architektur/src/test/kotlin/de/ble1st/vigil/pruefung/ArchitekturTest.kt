@@ -33,15 +33,32 @@ class ArchitekturTest {
 
     @Test
     fun `projekt wird gefunden`() {
-        // Schutz gegen „grün, weil nichts gelesen“: :design und :ui haben schon in M0 Quelltext.
-        assertTrue(modul("design").isNotEmpty()) { "Konsist findet :design nicht" }
-        assertTrue(modul("ui").isNotEmpty()) { "Konsist findet :ui nicht" }
+        // Schutz gegen „grün, weil nichts gelesen“: :design und :ui seit M0, :kern und :testing seit M1.
+        listOf("design", "ui", "kern", "testing").forEach { m ->
+            assertTrue(modul(m).isNotEmpty()) { "Konsist findet :$m nicht" }
+        }
     }
 
     @Test
     fun `kern importiert nichts Android-haftes und keine Coroutines`() = erwarteLeer(
         ":kern ohne android/androidx/coroutines (Plan §2.1)",
         verletzt(modul("kern")) { n -> listOf("android.", "androidx.", "kotlinx.coroutines").any { n.startsWith(it) } },
+    )
+
+    @Test
+    fun `kern-Produktionscode importiert nur Stdlib, kotlinx-serialization und sich selbst`() = erwarteLeer(
+        ":kern/src/main nur kotlin.*, kotlinx.serialization.*, de.ble1st.vigil.kern.* (Plan §2.1)",
+        verletzt(modul("kern").filter { it.path.contains("/src/main/") }) { n ->
+            KERN_ERLAUBT.none { n.startsWith(it) }
+        },
+    )
+
+    @Test
+    fun `Klassen mit Geheimnissen ueberschreiben toString`() = erwarteLeer(
+        "PinNachweis, Code, PinHash: toString ohne Inhalt (Plan §6.4 Regel 10)",
+        produktion().flatMap { d -> d.classes().filter { it.name in GEHEIMNISTRAEGER } }
+            .filter { k -> k.functions().none { it.name == "toString" && it.hasOverrideModifier } }
+            .map { "${it.path}: ${it.name}" },
     )
 
     @Test
@@ -104,6 +121,8 @@ class ArchitekturTest {
     private companion object {
         const val PRUEFMODUL = "pruefung-architektur"
         const val MAX_ACTIVITIES = 3
+        val KERN_ERLAUBT = listOf("kotlin.", "kotlinx.serialization.", "de.ble1st.vigil.kern.")
+        val GEHEIMNISTRAEGER = setOf("PinNachweis", "Code", "PinHash")
         val VERBOTEN_FUER_UI = listOf(
             "de.ble1st.vigil.daten", "de.ble1st.vigil.geraet", "de.ble1st.vigil.waechter", "de.ble1st.vigil.laufzeit",
         )

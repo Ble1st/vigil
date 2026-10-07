@@ -1,21 +1,39 @@
 # Stand Vigil
 
-**Stand:** 07.10.2026 · Version 0.1.0 (versionCode 1) · Meilenstein **M0 Durchlauf 1 umgesetzt**, Emulatortest offen.
+**Stand:** 07.10.2026 · Version 0.1.0 (versionCode 1) · Meilenstein **M1 Kern, Durchlauf 1 von 3 umgesetzt**
+(Modell, Katalog, Profile, Prüfstelle, Vektoren, Eigenschaften). M0 am Emulator grün
+(`docs/GERAETETEST-VIGIL-M0-2026-10-07.md`).
 
-## Erledigt (M0, Durchlauf 1)
+## Erledigt
 
-- Gerüst mit 10 Modulen und `build-logic/` (6 Plugins); Pflicht-Build grün
-  (`pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug`).
-- `pruefeModulgraph` nachweislich rot bei absichtlichem Verstoß `:waechter → :geraet`, danach wieder grün.
-- `:design` (Wald-Tokens, Theme, 8 Komponenten, Kontrast-Test, Roborazzi-Katalog), `:ui` (Platzhalter aller Seiten),
-  `:app` (MainActivity → `VigilApp()`), `device_admin.xml` ohne `wipe-data`, `VigilAdminService`-Hülle, Startsymbol.
-- AVD `vigil-api35` angelegt (Systemabbild API 35 `google_apis` x86_64), Port 5556. Snapshot `vigil-do-basis` gibt es
-  noch nicht.
+### M0 (Gerüst)
+
+- 10 Module, `build-logic/` (6 Plugins), `pruefeModulgraph`, Konsist-Grundregeln, `:design` (Wald), `:ui`
+  (Platzhalter), `device_admin.xml` ohne `wipe-data`, `VigilAdminService`-Hülle, Startsymbol, AVD `vigil-api35`,
+  Snapshot `vigil-do-basis`.
+
+### M1 Durchlauf 1 (`:kern`, `:testing`)
+
+- Pakete `modell`, `katalog`, `profil`, `pruefstelle`, `ports` (1 191 Zeilen `main`).
+- Katalog 48 IDs: 26 Kern, 7 Zusatz Unterwegs, 15 Experte (≤ 20).
+- Prüfstelle L1–L11 als reine Funktionen, 20 Codes (19 laut Plan-Tabelle + `FAKTEN_UNLESBAR`).
+- Warden-Vektoren eingefroren unter `kern/src/test/resources/vektoren/` (Herkunft und SHA-256 in der README dort):
+  148 Fälle, 124 anwendbar und grün, 24 begründet ausgeschlossen (10 Import, 4 `password_quality`, 1 zulässige
+  fremde Kiosk-App, 9 JSON-Schema der JNI-Grenze); alle 20 Codes getroffen.
+- 20 Eigenschaften (P1–P15 Prüfstelle, PR1–PR5 Profile) mit kotest-property, je 2 000 Fälle, fester Startwert.
+- 186 Tests in `:kern`, 12 Konsist-Regeln; Pflicht-Build grün.
+- `tools/emulator.sh provisionieren` (Device Owner mit Wiederholung, Befund 1 M0).
+
+## Offen in M1 (Durchlauf 2/3)
+
+1. `plan` (Auftrag → Schritte mit `unterstuetzt`), `aenderung` (der eine Pfad mit Ports `Geraet`, `SollSpeicher`,
+   `Protokoll`, `Uhr`), Pfad-Eigenschaften (ABGLEICH/REAKTION nie Aus-Schritte, Kachel nur mit Nachweis).
+2. `sicherheit`: FrischePin (30 s, Epoche, einmalig), PIN-Hash-Logik (Verfahren festlegen, E-3), PinBremse.
+3. `ereignis` (Pipeline-Gerüst, 30 Ereignisarten §5.5), `reaktion` (Tabelle), `protokoll` (Zeilenformat,
+   Kettenprüfung), `bericht`, Prüfstellen-Selbsttest; eigene Vigil-Vektoren (`format: vigil-testvektoren`).
+4. Danach Sonnet-Rauchtest V-M1-01 (App unverändert lauffähig).
 
 ## Nächste Schritte
 
-1. **Sonnet-Emulatortest M0** (V-M0-01…04): `tools/emulator.sh start`, APK installieren, `dpm set-device-owner`,
-   Start hell/dunkel, 200 % Schrift, DAS gebunden (`dumpsys device_policy`); danach
-   `tools/emulator.sh snapshot-sichern` → `vigil-do-basis`. Bericht `docs/tests/EMULATORTEST-M0-1-<datum>.md`.
-2. Danach M1 (`:kern`: Modell, Katalog, Prüfstelle L1–L11, Änderungspfad, Vektoren, Eigenschaften).
-3. Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).
+- M1 Durchlauf 2 (Opus): Punkte 1–2 oben.
+- Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

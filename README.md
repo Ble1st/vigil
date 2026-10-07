@@ -12,8 +12,8 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 
 | Modul | Art | Inhalt | darf abhängen von |
 |---|---|---|---|
-| `:kern` | Kotlin/JVM | Modell, Prüfstelle, Änderungspfad, Pipeline (ab M1) | nichts (Stdlib, kotlinx-serialization) |
-| `:testing` | Kotlin/JVM | Fakes, Generatoren für Tests | `:kern` |
+| `:kern` | Kotlin/JVM | Modell, Katalog, Profile, Prüfstelle L1–L11 (M1); Änderungspfad, Pipeline folgen | nichts (Stdlib, kotlinx-serialization) |
+| `:testing` | Kotlin/JVM | Fakes, Generatoren, Warden-Vektor-Adapter | `:kern` |
 | `:daten` | Android | DataStore, Protokolldatei, Keystore (ab M2) | `:kern` |
 | `:geraet` | Android | einzige DPM-Setter (ab M2) | `:kern` |
 | `:waechter` | Android | Leser der Wächter (ab M4) | `:kern`, `:daten` – **nie** `:geraet` |
@@ -58,8 +58,14 @@ tools/emulator.sh status | stop
 Provisioning (Gerät/Emulator ohne Konten):
 
 ```sh
+tools/emulator.sh provisionieren    # installiert die Debug-APK und setzt den Device Owner (mit Wiederholung)
+# von Hand:
 adb -s emulator-5556 install app/build/outputs/apk/debug/app-debug.apk
 adb -s emulator-5556 shell dpm set-device-owner de.ble1st.vigil/.VigilDeviceAdminReceiver
 ```
+
+Direkt nach dem Boot lehnt `dpm` mit „already some accounts on the device“ ab, solange die GMS-Kontosuche noch
+läuft (auch ohne Konto). **30–60 s nach dem Boot warten** oder `provisionieren` nutzen (bis zu 8 Versuche alle
+15 s). Ab dem Snapshot `vigil-do-basis` entfällt das.
 
 Der Komponentenname `de.ble1st.vigil/.VigilDeviceAdminReceiver` ist nach dem Provisioning fest.
