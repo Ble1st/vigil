@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status OK: Häkchen im Kreis. Eigene Zeichnung im Stil Material Symbols Rounded (24-dp-Raster), keine Warden-Datei. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,2A10,10 0,1 0,12 22A10,10 0,1 0,12 2Z M10,16.2L6.4,12.6L7.8,11.2L10,13.4L16.2,7.2L17.6,8.6Z" />
+</vector>

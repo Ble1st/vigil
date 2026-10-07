@@ -1,0 +1,27 @@
+package de.ble1st.vigil.buildlogic
+
+import com.android.build.api.dsl.ApplicationExtension
+import org.gradle.api.Plugin
+import org.gradle.api.Project
+import org.gradle.kotlin.dsl.configure
+
+/**
+ * `vigil.android.app`: das Anwendungsmodul :app (Kompositionswurzel). Release bleibt unsigniert und
+ * mit R8; Signatur erst mit dem Nutzer-Schlüssel (E-9, vor M7).
+ */
+class VigilAndroidAppPlugin : Plugin<Project> {
+    override fun apply(target: Project) = with(target) {
+        pluginManager.apply("com.android.application")
+        pluginManager.apply("vigil.detekt")
+        extensions.configure<ApplicationExtension> {
+            vigilAndroid(target)
+            defaultConfig.targetSdk = Vigil.TARGET_SDK
+            buildTypes.getByName("release") {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
+        }
+        Unit
+    }
+}

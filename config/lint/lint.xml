@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lint-Konfiguration für alle Vigil-Module (Plan §6.4: warningsAsErrors für Sicherheits-Checks).
+     Sicherheitsrelevante Prüfungen sind auf "error" hochgestuft; abortOnError bricht den Build. -->
+<lint>
+    <issue id="AllowBackup" severity="error" />
+    <issue id="ExportedReceiver" severity="error" />
+    <issue id="ExportedService" severity="error" />
+    <issue id="ExportedContentProvider" severity="error" />
+    <issue id="HardcodedDebugMode" severity="error" />
+    <issue id="SetJavaScriptEnabled" severity="error" />
+    <issue id="WorldReadableFiles" severity="error" />
+    <issue id="WorldWriteableFiles" severity="error" />
+    <issue id="TrustAllX509TrustManager" severity="error" />
+    <issue id="BadHostnameVerifier" severity="error" />
+    <issue id="SecureRandom" severity="error" />
+    <issue id="GetInstance" severity="error" />
+    <issue id="PackageManagerGetSignatures" severity="error" />
+    <issue id="UnspecifiedRegisterReceiverFlag" severity="error" />
+    <issue id="UnsafeIntentLaunch" severity="error" />
+    <issue id="UnsafeImplicitIntentLaunch" severity="error" />
+    <issue id="UnsafeProtectedBroadcastReceiver" severity="error" />
+    <issue id="MutableImplicitPendingIntent" severity="error" />
+    <issue id="InsecureBaseConfiguration" severity="error" />
+    <issue id="UnprotectedSMSBroadcastReceiver" severity="error" />
+    <issue id="UseCheckPermission" severity="error" />
+    <!-- Versionshinweise auf neuere Bibliotheken sind kein Fehler; Versionen legt der Catalog fest. -->
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="informational" />
+</lint>

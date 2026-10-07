@@ -1,0 +1,30 @@
+# detekt-Projektregeln für Vigil (baut auf der Standardkonfiguration auf, --build-upon-default-config).
+# Baseline config/detekt/baseline.xml ist leer und soll leer bleiben.
+naming:
+  FunctionNaming:
+    # Composables heißen wie Klassen (VigilSeite, StatusBanner).
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+complexity:
+  LongParameterList:
+    # Composables haben viele optionale Parameter (modifier, Farben, Inhalt).
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    ignorePrivate: true
+style:
+  MagicNumber:
+    # Token-Werte (Farben, dp) sind benannte Eigenschaften; Tests dürfen Zahlen enthalten.
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    # Meilenstein-Nummern u. ä. in Enum-Tabellen.
+    ignoreEnums: true
+    ignoreAnnotated: ['Composable', 'Preview']
+    excludes: ['**/test/**', '**/build-logic/**']
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: true

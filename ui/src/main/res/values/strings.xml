@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seitentitel und Zweck laut Bildschirmliste (Plan §3.4). M0: nur Platzhalter. -->
+<resources>
+    <string name="platzhalter">Platzhalter. Diese Seite entsteht in Meilenstein M%1$d.</string>
+    <string name="abschnitt_seiten">Weiter zu</string>
+    <string name="schliessen">Schließen</string>
+    <string name="detail_schritt">Schritt %1$d</string>
+    <string name="detail_id">Kennung: %1$s</string>
+
+    <string name="seite_start">Vigil</string>
+    <string name="zweck_start">Lage auf einen Blick.</string>
+    <string name="seite_einfuehrung">Einführung</string>
+    <string name="zweck_einfuehrung">Pflichtschritte nach der Einrichtung: PIN, Wiederherstellungscodes, erster Export, Stufe wählen.</string>
+    <string name="seite_nicht_verwaltet">Nicht verwaltet</string>
+    <string name="zweck_nicht_verwaltet">Vigil ist nicht Geräteeigentümer. Hier steht später die Anleitung zur Einrichtung per adb.</string>
+
+    <string name="seite_schutz">Schutz</string>
+    <string name="zweck_schutz">Stufe wählen: Alltag oder Festung, Zusatz Unterwegs, Einzelschalter.</string>
+    <string name="seite_vorschau">Vorschau</string>
+    <string name="zweck_vorschau">Genau zeigen, was sich ändert, bevor etwas angewendet wird.</string>
+    <string name="seite_katalog">Katalog</string>
+    <string name="zweck_katalog">Alle Einzelschalter, Experten-Schalter eingeklappt.</string>
+    <string name="seite_richtlinie">Richtlinie</string>
+    <string name="zweck_richtlinie">Eine Richtlinie mit Folgen, Plattformgrenze und gelesenem Stand.</string>
+    <string name="seite_apps">Apps</string>
+    <string name="zweck_apps">App-Prüfung und Freigabe neuer Apps.</string>
+    <string name="seite_eingabe">Eingabe</string>
+    <string name="zweck_eingabe">Freigabe von Tastaturen und Bedienungshilfen.</string>
+
+    <string name="seite_waechter">Wächter</string>
+    <string name="zweck_waechter">Zustand aller Wächter.</string>
+    <string name="seite_waechter_detail">Wächter im Detail</string>
+    <string name="zweck_waechter_detail">Ein Wächter: Zustand, letzte Prüfung, Befunde.</string>
+    <string name="seite_meldungen">Meldungen</string>
+    <string name="zweck_meldungen">Offene und quittierte Ereignisse.</string>
+    <string name="seite_reaktionen">Reaktionen</string>
+    <string name="zweck_reaktionen">Was bei welchem Ereignis geschieht, innerhalb fester Grenzen.</string>
+    <string name="seite_automatik">Automatik</string>
+    <string name="zweck_automatik">Fristen und automatische Abläufe.</string>
+    <string name="seite_kiosk">Kiosk</string>
+    <string name="zweck_kiosk">Kiosk einrichten und starten.</string>
+
+    <string name="seite_protokoll">Protokoll</string>
+    <string name="zweck_protokoll">Die Protokollkette und ihr Zustand.</string>
+    <string name="seite_sicherheitsprotokoll">Sicherheitsprotokoll</string>
+    <string name="zweck_sicherheitsprotokoll">Ereignisse aus dem Sicherheitsprotokoll des Systems.</string>
+    <string name="seite_wochenbericht">Wochenbericht</string>
+    <string name="zweck_wochenbericht">Die Hinweise der Woche an einer Stelle.</string>
+    <string name="seite_export">Export</string>
+    <string name="zweck_export">Protokoll und Lagebericht signiert exportieren.</string>
+    <string name="seite_export_pruefen">Export prüfen</string>
+    <string name="zweck_export_pruefen">Eine Exportdatei am Gerät prüfen, nur lesen.</string>
+
+    <string name="seite_einstellungen">Einstellungen</string>
+    <string name="zweck_einstellungen">PIN, Codes, Darstellung, Benachrichtigungen, Hilfe.</string>
+    <string name="seite_codes">Wiederherstellungscodes</string>
+    <string name="zweck_codes">Codes für den Rückweg ohne PIN.</string>
+    <string name="seite_update">Update</string>
+    <string name="zweck_update">Vigil aus einer Datei aktualisieren.</string>
+    <string name="seite_info">Info</string>
+    <string name="zweck_info">Version, Integrität und Geräteeigentümer-Status.</string>
+
+    <string name="seite_nachweis">Nachweis</string>
+    <string name="zweck_nachweis">Bestätigung mit PIN, Biometrie oder Bestätigungswort.</string>
+</resources>

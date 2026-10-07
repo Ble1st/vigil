@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Minimales Plattform-Theme; das eigentliche Aussehen kommt aus Compose (VigilTheme). -->
-    <style name="Theme.Vigil" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Plattform-Theme nur für Fenster und Start; das Aussehen kommt aus Compose (VigilTheme).
+         Fensterfläche = Seitenfläche Wald, damit beim Start nichts weiß aufblitzt (dunkel: values-night). -->
+    <style name="Theme.Vigil" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/vigil_fenster</item>
+    </style>
 </resources>

@@ -1,21 +1,65 @@
 # Vigil
 
-Vigil – schlanke Device-Owner-Härtungs-App, Neuentwurf mit Warden als Referenz.
+Vigil – Device-Owner-Härtung für Android 15+, Neuentwurf mit Warden als Referenz.
+Plan: `docs/PLAN-VIGIL-2026-10-07.md` (inkl. Entscheidungsstand 07.10.2026), Konzept: `docs/KONZEPT-VIGIL-2026-10-07.md`,
+Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 
-- Android 15+ (`minSdk 35`), `compileSdk`/`targetSdk 37`
-- Kotlin, Jetpack Compose (Material3), Gradle Kotlin-DSL mit Version Catalog
-- Paket: `de.ble1st.vigil`
+- Android 15+ (`minSdk 35`), `compileSdk`/`targetSdk 37`, Paket `de.ble1st.vigil`
+- Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
+- Gradle 9.7.1, AGP 9.4.0 (Kotlin eingebaut), Kotlin 2.4.20, Version Catalog `gradle/libs.versions.toml`
 
-## Stand
+## Module (10, Plan §2.1 / E-15)
 
-Reines Grundgerüst: Eine Activity mit Platzhalter-Text und ein leerer Device-Admin-Empfänger.
-Funktionsumfang ist noch keiner vorhanden. Release-Builds sind unsigniert.
+| Modul | Art | Inhalt | darf abhängen von |
+|---|---|---|---|
+| `:kern` | Kotlin/JVM | Modell, Prüfstelle, Änderungspfad, Pipeline (ab M1) | nichts (Stdlib, kotlinx-serialization) |
+| `:testing` | Kotlin/JVM | Fakes, Generatoren für Tests | `:kern` |
+| `:daten` | Android | DataStore, Protokolldatei, Keystore (ab M2) | `:kern` |
+| `:geraet` | Android | einzige DPM-Setter (ab M2) | `:kern` |
+| `:waechter` | Android | Leser der Wächter (ab M4) | `:kern`, `:daten` – **nie** `:geraet` |
+| `:laufzeit` | Android | `VigilAdminService`, Empfänger, Worker (ab M4) | `:kern`, `:daten`, `:geraet`, `:waechter` |
+| `:design` | Android/Compose | Wald-Tokens, `VigilTheme`, 8 Grundkomponenten | nichts |
+| `:ui` | Android/Compose | NavHost, Seiten als Pakete `ui.<bereich>` | `:kern`, `:design` |
+| `:app` | Anwendung | `MainActivity`, `VigilDeviceAdminReceiver`, Manifest | alle |
+| `:pruefung-architektur` | JVM, nur Tests | Konsist-Regeln | – |
+
+`build-logic/` (includeBuild) liefert die Convention-Plugins `vigil.jvm`, `vigil.android.lib`,
+`vigil.android.compose`, `vigil.android.app`, `vigil.detekt`, `vigil.modulregeln`.
+Die erlaubten Richtungen prüft `./gradlew pruefeModulgraph`, die Importgrenzen Konsist.
 
 ## Bauen
 
-Voraussetzung: JDK 25 und Android-SDK mit Plattform 37 (`sdk.dir` in `local.properties`).
+Voraussetzung: JDK 25 und Android-SDK mit Plattform 37 (`sdk.dir` in `local.properties`). Nie parallel zu
+anderen Gradle-Builds (auch nicht Warden):
 
 ```sh
 export JAVA_HOME=$(ls -d ~/.gradle/jdks/jdk-25* | head -1)
-./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+flock -w 3600 ~/.warden-build.lock ./gradlew --no-daemon pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug
 ```
+
+In den JVM-Modulen sind `testDebugUnitTest` und `lintDebug` Sammeltasks für `test` bzw. `lint`.
+Referenzbilder des Komponentenkatalogs: `./gradlew :design:recordRoborazziDebug` (aufnehmen),
+`:design:verifyRoborazziDebug` (vergleichen). Release-Builds bleiben unsigniert (Schlüssel E-9 vor M7).
+CI: `.github/workflows/ci.yml` (gleicher Pflicht-Build, JDK 25, keine Secrets).
+
+## Emulator
+
+Eigene AVD `vigil-api35` (API 35 `google_apis` x86_64, ohne Play Store), Port **5556** (Warden nutzt 5554;
+trotzdem nie beide gleichzeitig betreiben), Snapshot `vigil-do-basis`.
+
+```sh
+tools/emulator-einrichten.sh        # einmalig: Systemabbild laden, AVD anlegen (--neu: neu anlegen)
+tools/emulator.sh start             # Kaltstart ohne Snapshot, headless
+tools/emulator.sh reset             # Snapshot vigil-do-basis laden (Testkarten beginnen hiermit)
+tools/emulator.sh snapshot-sichern  # aktuellen Zustand als vigil-do-basis sichern
+tools/emulator.sh status | stop
+```
+
+Provisioning (Gerät/Emulator ohne Konten):
+
+```sh
+adb -s emulator-5556 install app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5556 shell dpm set-device-owner de.ble1st.vigil/.VigilDeviceAdminReceiver
+```
+
+Der Komponentenname `de.ble1st.vigil/.VigilDeviceAdminReceiver` ist nach dem Provisioning fest.

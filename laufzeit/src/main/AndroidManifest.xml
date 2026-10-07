@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Prozessanker des Device Owners (Plan §2.8, E-4: kein Vordergrunddienst). Das System bindet ihn,
+             solange Vigil Device Owner ist; nur das System darf binden (BIND_DEVICE_ADMIN). -->
+        <service
+            android:name=".VigilAdminService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

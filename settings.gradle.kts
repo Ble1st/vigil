@@ -1,4 +1,7 @@
 pluginManagement {
+    // Convention-Plugins (Plan §2.3): vigil.jvm, vigil.android.lib, vigil.android.compose,
+    // vigil.android.app, vigil.detekt, vigil.modulregeln.
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -16,9 +19,21 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
 rootProject.name = "Vigil"
-include(":app")
+
+// 10 Module (Plan §2.1, Entscheidung E-15 vom 07.10.2026). Erlaubte Richtungen prüft ./gradlew pruefeModulgraph.
+include(
+    ":app",
+    ":kern",
+    ":geraet",
+    ":daten",
+    ":waechter",
+    ":laufzeit",
+    ":design",
+    ":ui",
+    ":testing",
+    ":pruefung-architektur",
+)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Allgemeine Wörter der Gestaltung (domänenfrei). Statuswörter: Farbe nie allein (Plan §3.1). -->
+<resources>
+    <string name="vigil_status_ok">In Ordnung</string>
+    <string name="vigil_status_hinweis">Hinweis</string>
+    <string name="vigil_status_warnung">Warnung</string>
+    <string name="vigil_status_ausfall">Ausfall</string>
+    <string name="vigil_status_gefahr">Gefahr</string>
+    <string name="vigil_status_gesperrt">Gesperrt</string>
+    <string name="vigil_zurueck">Zurück</string>
+    <string name="vigil_abbrechen">Abbrechen</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seitenfläche Wald hell (= WaldFarben.HELL.seite). -->
+    <color name="vigil_fenster">#FBFCFA</color>
+    <!-- Startsymbol: dunkles Moos als Hintergrund, helles Moos als Zeichen (Wald-Akzent, E-16). -->
+    <color name="ic_launcher_hintergrund">#2E4A10</color>
+    <color name="ic_launcher_zeichen">#E3EBD3</color>
+</resources>

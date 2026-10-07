@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Device-Admin-Deklaration. Als Device Owner braucht Vigil keine klassischen Admin-Policies;
-     die Liste bleibt daher leer. -->
+<!-- Device-Admin-Deklaration (Plan §4.1, Entscheidungen E-1/E-8 vom 07.10.2026).
+     limit-password: nötig für onPasswordChanged (Displaysperre-Wächter).
+     watch-login: onPasswordFailed/Succeeded (Fehlversuche).
+     force-lock: lockNow. disable-keyguard-features, disable-camera: Katalog.
+     Bewusst KEIN wipe-data (E-8: kein eigener Löschcode).
+     support-transfer-ownership: Übergabe Warden → Vigil per transferOwnership (E-1, nach Emulator-Nachweis). -->
 <device-admin>
-    <uses-policies />
+    <support-transfer-ownership />
+    <uses-policies>
+        <limit-password />
+        <watch-login />
+        <force-lock />
+        <disable-keyguard-features />
+        <disable-camera />
+    </uses-policies>
 </device-admin>

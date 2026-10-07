@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seitenfläche Wald dunkel (= WaldFarben.DUNKEL.seite). -->
+    <color name="vigil_fenster">#101310</color>
+</resources>

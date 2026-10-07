@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptives Startsymbol mit Monochrom-Ebene (E-16). minSdk 35: keine Rastergrafiken nötig. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@color/ic_launcher_hintergrund" />
+    <foreground android:drawable="@drawable/ic_launcher_zeichen" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrom" />
 </adaptive-icon>
