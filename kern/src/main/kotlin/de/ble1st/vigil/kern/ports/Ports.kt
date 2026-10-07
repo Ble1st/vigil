@@ -30,7 +30,7 @@ interface Geraet {
 }
 
 /**
- * Port: der gespeicherte Soll (`:daten`, DataStore, M2). [schreiben] ist synchron abgeschlossen (atomar,
+ * Port: der gespeicherte Soll (`:daten`, atomare Datei, M2). [schreiben] ist synchron abgeschlossen (atomar,
  * fsync), bevor der Pfad das Gerät anfasst. Wirft [lesen], kann der Pfad nicht planen und bricht ab.
  */
 interface SollSpeicher {
