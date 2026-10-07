@@ -39,14 +39,21 @@ object Profile {
      * Wirksame Soll-Menge: Stufe ∪ Zusätze ∪ Einzelschalter, ohne IDs, die laut [fakten] nicht wirken
      * (`frp_policy` nur mit mindestens einem FRP-Konto; unlesbar ⇒ aus).
      */
-    fun wirksam(stufe: Stufe?, zusatz: Set<Zusatz>, einzelschalter: Set<KatalogId>, fakten: Fakten): Set<KatalogId> {
+    fun wirksam(stufe: Stufe?, zusatz: Set<Zusatz>, einzelschalter: Set<KatalogId>, fakten: Fakten): Set<KatalogId> =
+        wirksam(stufe, zusatz, einzelschalter, fakten.frpKonten)
+
+    /** Wie oben mit dem einzigen Fakt, den die Wirksamkeit braucht (`null` = nicht lesbar ⇒ `frp_policy` aus). */
+    fun wirksam(stufe: Stufe?, zusatz: Set<Zusatz>, einzelschalter: Set<KatalogId>, frpKonten: Int?): Set<KatalogId> {
         val alle = ids(stufe) + zusatz.flatMap { ids(it) } + einzelschalter
-        return alle.filterTo(sortedSetOf()) { wirkt(it, fakten) }
+        return alle.filterTo(sortedSetOf()) { wirkt(it, frpKonten) }
     }
 
     /** Wirksame Soll-Menge einer [Richtlinienwahl] (einzeln abgewählte IDs fallen heraus). */
-    fun wirksam(wahl: Richtlinienwahl, fakten: Fakten): Set<KatalogId> =
-        (wirksam(wahl.stufe, wahl.zusatz, wahl.ein, fakten) - wahl.aus).toSortedSet()
+    fun wirksam(wahl: Richtlinienwahl, fakten: Fakten): Set<KatalogId> = wirksam(wahl, fakten.frpKonten)
+
+    /** Wie oben; der Änderungspfad nutzt diese Form, weil eine Lockerung auch ohne lesbare Fakten gehen muss. */
+    fun wirksam(wahl: Richtlinienwahl, frpKonten: Int?): Set<KatalogId> =
+        (wirksam(wahl.stufe, wahl.zusatz, wahl.ein, frpKonten) - wahl.aus).toSortedSet()
 
     /**
      * Stufenwechsel als Zielzustand: Einzelne Abwahlen von Stufen- und Zusatz-IDs verfallen, einzeln
@@ -69,8 +76,8 @@ object Profile {
     /** Die Anfrage an die Prüfstelle für einen Profilwechsel, ausgehend vom Ist des Geräts. */
     fun anfrage(plan: Plan, fakten: Fakten): Anfrage.Profil = Anfrage.Profil(plan.aenderung(fakten.katalogAktiv))
 
-    private fun wirkt(id: KatalogId, fakten: Fakten): Boolean {
+    private fun wirkt(id: KatalogId, frpKonten: Int?): Boolean {
         val r = Katalog.finde(id) ?: return true
-        return !r.brauchtKonto || (fakten.frpKonten ?: 0) >= 1
+        return !r.brauchtKonto || (frpKonten ?: 0) >= 1
     }
 }

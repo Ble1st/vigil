@@ -19,4 +19,10 @@ internal object L11Freigaben {
             fehlen.isNotEmpty() -> s.befund(Pruefcode.L11_NOTFALL_OHNE_FREIGABE, Art.VERWEIGERN, listOf(id))
         }
     }
+
+    /** Nur die fail-closed-Hälfte (Soll-Abgleich, E-24): unlesbarer Fakt ⇒ `FAKTEN_UNLESBAR`. */
+    fun unlesbar(s: Sammler, neu: Set<KatalogId>, f: Fakten) {
+        val id = Relevanz.AUTO_DENY
+        if (id in neu && f.notfallRechteFehlen == null) s.befund(Pruefcode.FAKTEN_UNLESBAR, Art.VERWEIGERN, listOf(id))
+    }
 }

@@ -3,10 +3,16 @@ package de.ble1st.vigil.testing
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Protokollzeile
+import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Wirkungsart
 import de.ble1st.vigil.kern.ports.FaktenQuelle
+import de.ble1st.vigil.kern.ports.Geraet
 import de.ble1st.vigil.kern.ports.Massnahme
 import de.ble1st.vigil.kern.ports.Massnahmen
+import de.ble1st.vigil.kern.ports.Protokoll
+import de.ble1st.vigil.kern.ports.SollSpeicher
+import de.ble1st.vigil.kern.ports.Uhr
 
 /** Fakten-Port mit festen Werten; `wirft` simuliert einen Sammler, der gar nichts lesen kann. */
 class FakeFaktenQuelle(var fakten: Fakten = Beispiele.fakten(), var wirft: Boolean = false) : FaktenQuelle {
@@ -41,4 +47,91 @@ class FakeMassnahmen(
     val liste: List<FakeMassnahme> = Katalog.alle.map { FakeMassnahme(it.id, it.wirkung) },
 ) : Massnahmen {
     override fun alle(): List<Massnahme> = liste
+}
+
+/**
+ * Gerät im Speicher: merkt Zustand und jeden Setz-Aufruf. [ignoriertStill] simuliert eine Maßnahme, die
+ * Erfolg meldet, aber nichts ändert (Rücklese-Abweichung); [schlaegtFehl] eine, die einen Fehler meldet;
+ * [unlesbar] IDs ohne Rücklesen; [wirft] einen Port, der bei jedem Aufruf wirft.
+ */
+class FakeGeraet(
+    var unterstuetzt: Set<KatalogId> = Katalog.ids,
+    val zustand: MutableMap<KatalogId, Boolean> = mutableMapOf(),
+    var ignoriertStill: Set<KatalogId> = emptySet(),
+    var schlaegtFehl: Set<KatalogId> = emptySet(),
+    var unlesbar: Set<KatalogId> = emptySet(),
+    var wirft: Boolean = false,
+) : Geraet {
+    val aufrufe: MutableList<Pair<KatalogId, Boolean>> = mutableListOf()
+
+    val aktiv: Set<KatalogId> get() = zustand.filterValues { it }.keys.toSortedSet()
+
+    override fun unterstuetzt(): Set<KatalogId> {
+        check(!wirft) { "Gerät nicht erreichbar" }
+        return unterstuetzt
+    }
+
+    override fun ist(id: KatalogId): Boolean? {
+        check(!wirft) { "Gerät nicht erreichbar" }
+        return if (id !in unterstuetzt || id in unlesbar) null else zustand[id] ?: false
+    }
+
+    override fun setzen(id: KatalogId, an: Boolean): Result<Unit> {
+        check(!wirft) { "Gerät nicht erreichbar" }
+        aufrufe += id to an
+        if (id in schlaegtFehl) return Result.failure(IllegalStateException("Setzen fehlgeschlagen: $id"))
+        if (id !in ignoriertStill) zustand[id] = an
+        return Result.success(Unit)
+    }
+}
+
+/** Soll-Speicher im Speicher; [schreibenFehlerAb] = ab dem n-ten Schreiben (1-basiert) schlägt es fehl. */
+class FakeSollSpeicher(
+    var soll: Soll = Soll.LEER,
+    var lesenWirft: Boolean = false,
+    var schreibenFehlerAb: Int? = null,
+) : SollSpeicher {
+    val geschrieben: MutableList<Soll> = mutableListOf()
+
+    override fun lesen(): Soll {
+        check(!lesenWirft) { "Soll nicht lesbar" }
+        return soll
+    }
+
+    override fun schreiben(soll: Soll): Result<Unit> {
+        val nr = geschrieben.size + 1
+        if (schreibenFehlerAb?.let { nr >= it } == true) {
+            geschrieben += soll
+            return Result.failure(IllegalStateException("Soll nicht schreibbar"))
+        }
+        geschrieben += soll
+        this.soll = soll
+        return Result.success(Unit)
+    }
+}
+
+/** Protokoll im Speicher; [fehlerAb] = ab der n-ten Zeile (1-basiert) schlägt das Schreiben fehl. */
+class FakeProtokoll(var fehlerAb: Int? = null) : Protokoll {
+    val zeilen: MutableList<Protokollzeile> = mutableListOf()
+    private var versuche = 0
+
+    override fun schreiben(zeile: Protokollzeile): Result<Unit> {
+        versuche++
+        if (fehlerAb?.let { versuche >= it } == true) return Result.failure(IllegalStateException("Platte voll"))
+        zeilen += zeile
+        return Result.success(Unit)
+    }
+}
+
+/** Stellbare Uhr: [laufMs] = elapsedRealtime, [wandMs] = Wanduhr. */
+class FakeUhr(var wand: Long = Beispiele.JETZT, var lauf: Long = 1_000_000L) : Uhr {
+    override fun wandMs(): Long = wand
+
+    override fun laufMs(): Long = lauf
+
+    /** Beide Uhren um [ms] vorstellen. */
+    fun weiter(ms: Long) {
+        wand += ms
+        lauf += ms
+    }
 }

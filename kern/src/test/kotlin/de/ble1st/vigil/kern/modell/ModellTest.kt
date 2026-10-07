@@ -33,16 +33,16 @@ class ModellTest {
 
     @Test
     fun `Nachweis verraet in toString nichts`() {
-        val n = PinNachweis(ids("debugging"), ausgestelltLaufMs = 1, ausgestelltWandMs = 2, epoche = 3, nummer = 4)
+        val n = PinNachweis(ids("debugging"), 1, 2, epoche = 3, nummer = 4, unmittelbar = true)
         assertEquals("PinNachweis(…)", n.toString())
         assertEquals(30_000L, PinNachweis.GUELTIG_MS)
     }
 
     @Test
-    fun `nur Oberflaeche und Kachel duerfen abschwaechen, nur die Oberflaeche zeigt Dialoge`() {
-        val abschwaechend = Herkunft.entries.filter { it.darfAbschwaechen }.toSet()
-        assertEquals(setOf(Herkunft.OBERFLAECHE, Herkunft.KACHEL), abschwaechend)
+    fun `nur die Oberflaeche darf abschwaechen und zeigt Dialoge, Kachel nur mit Nachweis (E-23)`() {
+        assertEquals(listOf(Herkunft.OBERFLAECHE), Herkunft.entries.filter { it.darfAbschwaechen })
         assertEquals(listOf(Herkunft.OBERFLAECHE), Herkunft.entries.filter { it.dialog })
+        assertEquals(listOf(Herkunft.OBERFLAECHE, Herkunft.KACHEL), Herkunft.entries.filter { it.nachweisPflicht })
     }
 
     @Test

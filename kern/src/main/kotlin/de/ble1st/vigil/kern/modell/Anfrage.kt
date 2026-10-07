@@ -27,6 +27,13 @@ sealed interface Anfrage {
     data class Reaktion(val aenderung: Aenderung) : Anfrage
 
     /**
+     * Soll-Abgleich (E-24, Herkunft ABGLEICH): Verschärfungen je ID auf den schon beurteilten Soll. Nur die
+     * fail-closed-Regeln (`FAKTEN_UNLESBAR`, L2B Ausstiege, L3, L4, L5); keine L1-Frische (Codes, Export,
+     * Wort) – die wurde beim Setzen des Solls erbracht. Ohne Dialog.
+     */
+    data class Abgleich(val aenderung: Aenderung) : Anfrage
+
+    /**
      * Kiosk scharfschalten.
      *
      * @property setzt Restriktionen, die der Kiosk beim Scharfschalten setzt.

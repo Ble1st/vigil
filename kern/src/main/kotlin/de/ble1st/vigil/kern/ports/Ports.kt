@@ -3,6 +3,8 @@ package de.ble1st.vigil.kern.ports
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Protokollzeile
+import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Wirkungsart
 
 /**
@@ -11,6 +13,58 @@ import de.ble1st.vigil.kern.modell.Wirkungsart
  */
 fun interface FaktenQuelle {
     fun fakten(): Fakten
+}
+
+/**
+ * Port: das Gerät (Implementierung `:geraet/DpmGeraet` über die [Massnahmen], M2). **Schreibend nur aus
+ * `kern/aenderung`** (Konsist „setzen nur im Änderungspfad“, Plan §6.4 Regel 2); Lesen ist frei.
+ */
+interface Geraet {
+    /** Katalog-IDs, für die auf diesem Gerät eine Maßnahme wirkt (Hardware, Plattform). */
+    fun unterstuetzt(): Set<KatalogId>
+
+    /** Rücklesen; `null` = nicht lesbar oder nicht unterstützt. */
+    fun ist(id: KatalogId): Boolean?
+
+    fun setzen(id: KatalogId, an: Boolean): Result<Unit>
+}
+
+/**
+ * Port: der gespeicherte Soll (`:daten`, DataStore, M2). [schreiben] ist synchron abgeschlossen (atomar,
+ * fsync), bevor der Pfad das Gerät anfasst. Wirft [lesen], kann der Pfad nicht planen und bricht ab.
+ */
+interface SollSpeicher {
+    fun lesen(): Soll
+
+    fun schreiben(soll: Soll): Result<Unit>
+}
+
+/** Port: das Protokoll (`:daten/ProtokollDatei`, Zeile + fsync; Kette ab M1 Dl. 3). */
+fun interface Protokoll {
+    fun schreiben(zeile: Protokollzeile): Result<Unit>
+}
+
+/**
+ * Port: Uhren. [laufMs] = `elapsedRealtime` (monoton, nicht verstellbar, beginnt nach jedem Neustart bei
+ * null), [wandMs] = Wanduhr (verstellbar, überlebt Neustarts).
+ */
+interface Uhr {
+    fun wandMs(): Long
+
+    fun laufMs(): Long
+}
+
+/**
+ * Port: PIN-Pfeffer – HMAC mit einem nicht exportierbaren Keystore-Schlüssel (`:daten/Schluessel`, M2,
+ * Plan §2.7). `null` = Schlüssel fehlt oder ist unbrauchbar (dann ist keine PIN prüfbar, kein Fehlversuch).
+ */
+fun interface Pfeffer {
+    fun hmac(wert: ByteArray): ByteArray?
+}
+
+/** Port: kryptografischer Zufall (`SecureRandom` in `:daten`, M2) für Salz und Wiederherstellungscodes. */
+fun interface Zufall {
+    fun bytes(anzahl: Int): ByteArray
 }
 
 /**

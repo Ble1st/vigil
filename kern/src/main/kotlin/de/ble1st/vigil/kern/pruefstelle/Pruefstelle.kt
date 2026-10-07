@@ -3,6 +3,7 @@ package de.ble1st.vigil.kern.pruefstelle
 import de.ble1st.vigil.kern.modell.Aenderung
 import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Fakten
+import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Pruefregel
 import de.ble1st.vigil.kern.modell.Urteil
 
@@ -29,12 +30,13 @@ object Pruefstelle {
             is Anfrage.Einzeln -> aenderung(s, anfrage.aenderung, f, zielmenge = false, einzeln = true)
             is Anfrage.Profil -> aenderung(s, anfrage.aenderung, f, zielmenge = true, einzeln = false)
             is Anfrage.Reaktion -> aenderung(s, anfrage.aenderung, f, zielmenge = true, einzeln = false)
+            is Anfrage.Abgleich -> abgleich(s, anfrage.aenderung, f, ausstiege)
             is Anfrage.KioskScharf -> L02Kiosk.scharf(s, anfrage, f, ausstiege)
             Anfrage.KioskBoot -> L02Kiosk.boot(s, f, ausstiege)
             is Anfrage.PaketeSperren -> L03Pakete.pakete(s, anfrage, f)
         }
-        // Reaktion und Kiosk-Boot haben keinen Dialog: BESTÄTIGEN gilt dort als VERWEIGERN.
-        val ohneDialog = anfrage is Anfrage.Reaktion || anfrage == Anfrage.KioskBoot
+        // Reaktion, Abgleich und Kiosk-Boot haben keinen Dialog: BESTÄTIGEN gilt dort als VERWEIGERN.
+        val ohneDialog = anfrage is Anfrage.Reaktion || anfrage is Anfrage.Abgleich || anfrage == Anfrage.KioskBoot
         val ueberKachel = anfrage is Anfrage.KioskScharf && anfrage.ueberKachel
         return s.urteil(ausstiege, ohneDialog, ueberKachel)
     }
@@ -66,5 +68,23 @@ object Pruefstelle {
         L07Update.pruefen(s, neu, vorher, nachher, einzeln)
         L08Uhr.pruefen(s, neu, nachher)
         L11Freigaben.pruefen(s, neu, f)
+    }
+
+    /**
+     * Soll-Abgleich (E-24): nur fail-closed. Aussperr-relevante IDs werden ohne prüfbaren Ausstieg nicht
+     * wiederhergestellt (L2B wie beim Kiosk-Boot); L3/L4/L5 wie beim Übergang; L11 nur „unlesbar“. Keine
+     * L1-, L6-, L7-, L8-Rückfragen – der Soll wurde beim Setzen mit ihnen beurteilt.
+     */
+    private fun abgleich(s: Sammler, a: Aenderung, f: Fakten, ausstiege: Int) {
+        val neu = a.neu
+        if (neu.isEmpty()) return
+        val relevant = neu.filter(Relevanz::istRelevant)
+        if (relevant.isNotEmpty() && ausstiege == 0) {
+            s.befund(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE, Art.VERWEIGERN, relevant)
+        }
+        L03Pakete.richtlinie(s, neu, f)
+        L04Eingabe.pruefen(s, neu, f)
+        L05Netzweg.pruefen(s, neu, a.nachher + f.kioskEigene, f, zielmenge = false)
+        L11Freigaben.unlesbar(s, neu, f)
     }
 }

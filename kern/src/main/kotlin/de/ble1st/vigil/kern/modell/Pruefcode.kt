@@ -39,7 +39,7 @@ const val BESTAETIGUNGSWORT: String = "AUSSPERREN"
 /**
  * Die Regeln der Prüfstelle (eine Datei je Regel in `pruefstelle/`) mit den Codes, die sie vergeben.
  * [Pruefcode.FAKTEN_UNLESBAR] vergeben mehrere Regeln, [Pruefcode.KACHEL_NUR_IN_APP] das Urteil bzw. der
- * Änderungspfad. L10 (Übertragungsfenster) war in Warden nie bewertet und entfällt, L9 (Löschen) entfällt mit E-22.
+ * Änderungspfad. L10 (Übertragungsfenster) war in Warden nie bewertet und entfällt, L9 (Löschen) mit E-22.
  */
 enum class Pruefregel(vararg codes: Pruefcode) {
     L1_TRIO(Pruefcode.L1_TRIO_KEINE_CODES, Pruefcode.L1_TRIO_EXPORT_ALT, Pruefcode.L1_TRIO_BESTAETIGEN),

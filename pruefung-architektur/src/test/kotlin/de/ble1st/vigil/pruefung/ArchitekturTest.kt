@@ -3,6 +3,7 @@ package de.ble1st.vigil.pruefung
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.container.KoScope
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -91,6 +92,37 @@ class ArchitekturTest {
         alleOhnePruefmodul().filter { d -> LOESCHAUFRUFE.any { d.text.contains(it) } }.map { it.path },
     )
 
+    /**
+     * Plan §6.4 Regel 2 (Vorbereitung des Warden-`AenderungsWegeTest`): Setz-Aufrufe auf den Ports `Geraet` und
+     * `Massnahme` (`.setzen(`) nur im einen Änderungspfad und in den namentlich erlaubten Stellen. Geprüft wird
+     * der Quelltext ohne Kommentare und Zeichenketten in `src/main` **aller** Module (ohne `:testing`, dessen
+     * Fakes die Ports implementieren) – neue Module (`:geraet`, `:laufzeit`, `:ui`) sind damit automatisch erfasst.
+     */
+    @Test
+    fun `setzen nur im Aenderungspfad`() = erwarteLeer(
+        "Geraet/Massnahme.setzen( nur in kern/aenderung (+ erlaubte Stellen, Plan §6.4 Regel 2)",
+        produktion().filter { it.moduleName != "testing" }.filter { d ->
+            SETZEN.containsMatchIn(nurCode(d.text)) && SETZEN_ERLAUBT.keys.none { d.path.contains(it) }
+        }.map { it.path },
+    )
+
+    @Test
+    fun `setzen-Regel erkennt Aufrufe, aber keine Kommentare, Texte oder Deklarationen`() {
+        assertTrue(SETZEN.containsMatchIn(nurCode("val r = geraet.setzen(id, true)")))
+        assertTrue(SETZEN.containsMatchIn(nurCode("m\n    .setzen(an)")))
+        val harmlos = "// geraet.setzen(id)\n/* x.setzen( */ val t = \"a.setzen(\"\noverride fun setzen(an: Boolean)"
+        assertFalse(SETZEN.containsMatchIn(nurCode(harmlos)))
+    }
+
+    @Test
+    fun `Positivliste fuer setzen ohne Leichen und mit Begruendung`() {
+        val treffer = produktion().filter { SETZEN.containsMatchIn(nurCode(it.text)) }.map { it.path }
+        SETZEN_ERLAUBT.forEach { (stelle, grund) ->
+            assertTrue(treffer.any { it.contains(stelle) }) { "Erlaubte Stelle ohne setzen (streichen): $stelle" }
+            assertTrue(grund.length >= MIN_BEGRUENDUNG) { "Begründung fehlt für $stelle" }
+        }
+    }
+
     @Test
     fun `kein Modell kennt Loeschen`() = erwarteLeer(
         "E-8/E-22: in :kern weder Aktion noch Feld, Typ oder Code für Löschen (ersetzt Eigenschaft P15)",
@@ -141,6 +173,32 @@ class ArchitekturTest {
         // Zusammengesetzt, damit dieser Test sich nicht selbst findet.
         val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device")
         val LOESCHNAMEN = listOf("loesch", "wipe")
+        const val MIN_BEGRUENDUNG = 20
+
+        /** Ein Setz-Aufruf auf einem Empfänger: `geraet.setzen(`, `it.setzen(`, `massnahme.setzen(`. */
+        val SETZEN = Regex("""\.\s*setzen\s*\(""")
+
+        /**
+         * Erlaubte Stellen (Pfadteil → Begründung). Später kommen hinzu: `laufzeit/…/AutomatikAusfuehrer.kt`
+         * (Laufzeitwirkung der Automaten, Plan §2.4) und die `Geraet`-Implementierung in `:geraet` (M2).
+         */
+        val SETZEN_ERLAUBT = mapOf(
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/" to
+                "der eine Änderungspfad: Prüfstelle, Nachweis, Soll und Protokoll vor jedem Setzen",
+        )
+
+        private val BLOCKKOMMENTAR = Regex("/\\*[\\s\\S]*?\\*/")
+        private val ROHTEXT = Regex("\"\"\"[\\s\\S]*?\"\"\"")
+        private val TEXT = Regex("\"(?:\\\\.|[^\"\\\\])*\"")
+        private val ZEILENKOMMENTAR = Regex("//[^\\n]*")
+
+        /** Quelltext ohne Block-/Zeilenkommentare und Zeichenketten (Muster Warden `SchichtRegel.nurCode`). */
+        fun nurCode(text: String): String = text
+            .replace(BLOCKKOMMENTAR, " ")
+            .replace(ROHTEXT, " ")
+            .replace(TEXT, " ")
+            .replace(ZEILENKOMMENTAR, " ")
+
         val NUR_LAUFZEIT_IMPORTE = listOf(
             "android.app.AlarmManager", "androidx.work.", "android.app.job.", "android.database.ContentObserver",
         )

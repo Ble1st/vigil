@@ -1,0 +1,65 @@
+package de.ble1st.vigil.kern.aenderung
+
+import de.ble1st.vigil.kern.katalog.Katalog
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
+import de.ble1st.vigil.kern.modell.Fakten
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.PinNachweis
+import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.modell.Soll
+import de.ble1st.vigil.kern.sicherheit.FrischePin
+import de.ble1st.vigil.testing.FakeGeraet
+import de.ble1st.vigil.testing.FakeProtokoll
+import de.ble1st.vigil.testing.FakeSollSpeicher
+import de.ble1st.vigil.testing.FakeUhr
+import de.ble1st.vigil.testing.NachweisArt
+import de.ble1st.vigil.testing.PfadFall
+
+/** Ein Änderungspfad mit Fakes für alle Ports (Unit- und Eigenschaftstests). */
+class PfadWelt(
+    soll: Soll = Soll.LEER,
+    geraetAn: Set<KatalogId> = emptySet(),
+    unterstuetzt: Set<KatalogId> = Katalog.ids,
+    var fakten: Fakten? = null,
+) {
+    val uhr = FakeUhr()
+    val geraet = FakeGeraet(unterstuetzt = unterstuetzt, zustand = geraetAn.associateWith { true }.toMutableMap())
+    val speicher = FakeSollSpeicher(soll)
+    val protokoll = FakeProtokoll()
+    val pin = FrischePin(uhr)
+    val pfad = Aenderungen(geraet, speicher, protokoll, uhr, pin)
+
+    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =
+        pfad.ausfuehren(auftrag, freigabe) { checkNotNull(fakten) { "Fakten nicht lesbar" } }
+
+    /** Gültiger Nachweis direkt nach einer PIN-Eingabe. */
+    fun nachweis(umfang: Set<KatalogId> = Katalog.ids): PinNachweis {
+        pin.bestaetigt()
+        return checkNotNull(pin.nachweis(umfang))
+    }
+
+    /** Nachweis der gewünschten Art; `null` bei [NachweisArt.KEINER]. */
+    fun nachweis(art: NachweisArt): PinNachweis? = when (art) {
+        NachweisArt.KEINER -> null
+        NachweisArt.GUELTIG -> nachweis()
+        NachweisArt.ABGELAUFEN -> nachweis().also { uhr.weiter(PinNachweis.GUELTIG_MS) }
+        NachweisArt.ZU_KLEIN -> nachweis(emptySet())
+        NachweisArt.ALTE_EPOCHE -> nachweis().also { pin.verfallen() }
+        NachweisArt.VERBRAUCHT -> nachweis().also { check(pin.einloesen(it, emptySet())) }
+    }
+
+    companion object {
+        /** Freigabe, die jede Rückfrage mit Wort bestätigt. */
+        fun allesBestaetigt(n: PinNachweis?): Freigabe =
+            Freigabe(nachweis = n, bestaetigt = Pruefcode.entries.toSet(), wort = BESTAETIGUNGSWORT)
+
+        fun aus(f: PfadFall): Pair<PfadWelt, Freigabe> {
+            val w = PfadWelt(f.soll, f.geraetAn, f.unterstuetzt, f.fakten)
+            w.geraet.ignoriertStill = f.ignoriertStill
+            val n = w.nachweis(f.nachweis)
+            return w to if (f.allesBestaetigt) allesBestaetigt(n) else Freigabe(nachweis = n)
+        }
+    }
+}

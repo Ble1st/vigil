@@ -3,6 +3,8 @@ package de.ble1st.vigil.kern.pruefstelle
 import de.ble1st.vigil.kern.modell.Aenderung
 import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
+import de.ble1st.vigil.kern.modell.Fakten
+import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Pruefregel
@@ -126,6 +128,35 @@ class PruefstelleTest {
         val mitAutoZeit = einzeln("config_date_time", vorher = setOf("auto_time"))
         assertEquals(Urteil.Erlaubt(2), Pruefstelle.bewerten(mitAutoZeit, gut))
         assertEquals(Urteil.Erlaubt(2), Pruefstelle.bewerten(einzeln("date_time"), gut))
+    }
+
+    @Test
+    fun `Abgleich prueft keine L1-Frische, aber Ausstiege und fail-closed-Regeln (E-24)`() {
+        val trio = ids("debugging", "factory_reset", "safe_boot")
+        fun abgleich(neu: Set<KatalogId>, f: Fakten) =
+            Pruefstelle.bewerten(Anfrage.Abgleich(Aenderung(emptySet(), neu)), f)
+        val ohneRueckweg = gut.copy(codesUebrig = 0, letzterExportWandMs = null)
+        assertEquals(Urteil.Erlaubt(1), abgleich(trio, ohneRueckweg))
+        assertEquals(Urteil.Erlaubt(1), abgleich(ids("install_apps", "config_date_time"), ohneRueckweg))
+        val ohneAusstieg = ohneRueckweg.copy(pinGesetzt = false)
+        val u = abgleich(trio, ohneAusstieg)
+        val betroffen = trio.mapTo(sortedSetOf()) { it.wert }
+        assertEquals(Urteil.Verweigert(listOf(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE), betroffen, 0), u)
+        assertEquals(Urteil.Erlaubt(0), abgleich(ids("credentials"), ohneAusstieg))
+        val ohneSystemIme = gut.copy(imeAllowlist = setOf(SPIEL))
+        assertEquals(
+            listOf(Pruefcode.L4_IME_FEHLT, Pruefcode.L4_KEINE_SYSTEM_IME),
+            abgleich(ids("accessibility_ime_allowlist"), ohneSystemIme).codes,
+        )
+        val ohneNetz = gut.copy(simBereit = false)
+        assertEquals(listOf(Pruefcode.L5_KEIN_NETZWEG), abgleich(ids("wifi_state"), ohneNetz).codes)
+        val rechteUnlesbar = gut.copy(notfallRechteFehlen = null)
+        val autoDeny = ids("permission_policy_auto_deny")
+        assertEquals(listOf(Pruefcode.FAKTEN_UNLESBAR), abgleich(autoDeny, rechteUnlesbar).codes)
+        val rechteFehlen = gut.copy(notfallRechteFehlen = setOf(Beispiele.NOTFALL))
+        assertEquals(Urteil.Erlaubt(2), abgleich(autoDeny, rechteFehlen))
+        val lockerung = Anfrage.Abgleich(Aenderung(trio, emptySet()))
+        assertEquals(Urteil.Erlaubt(0), Pruefstelle.bewerten(lockerung, ohneAusstieg))
     }
 
     @Test
