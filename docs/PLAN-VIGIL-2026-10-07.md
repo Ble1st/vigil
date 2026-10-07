@@ -32,7 +32,7 @@ Release 1.0 = Vigil läuft als Device Owner auf dem Core-M6, alle Pflicht-Gerät
 | Nr | Vorgabe | Folge gegenüber dem Konzept |
 |---|---|---|
 | V1 | Reines Kotlin, kein Rust/JNI/NDK, **kein PC-Werkzeug** | Konzept-Skript `tools/protokoll-pruefen.kts` entfällt; Kettenprüfung nur am Gerät (§4.6) |
-| V2 | Gradle-Multimodul mit `build-logic/` | 15 Module statt `:kern` + `:app` (§2.1) |
+| V2 | Gradle-Multimodul mit `build-logic/` | ~~15~~ **10** Module statt `:kern` + `:app` (§2.1; *Änderung 07.10.2026, E-15: ein `:ui` statt sechs `:ui-…`*) |
 | V3 | UI ganz in Compose (M3), Navigation Compose, eine Activity + nötige Sonder-Activities | 3 Activities: Haupt, Kachel-Entschärfen, Kiosk (§3.3) |
 | V4 | Design „Wald“ aus Warden | `:design` übernimmt die Wald-Tokens (§3) |
 | V5 | **Alle** Warden-Wächter und Automatiken, auch die im Konzept gestrichenen | Inventur mit 67 Einträgen (§5); Kiosk, SIM-Notschalter, Funk-Auto-Aus, Auto-Reset, täglicher Neustart, Netzweg, Kennungen, Standard-App kommen zurück; Löschreaktionen hinter Schalter + offene Entscheidung |
@@ -62,9 +62,9 @@ Unversehrtheitsnachweis (Konzept §1.3).
                                    └──┬──────────┬──────────┬─────────────┘
               ┌───────────────────────┘          │          └──────────────────────┐
               ▼                                  ▼                                 ▼
-   :ui-start :ui-schutz :ui-waechter        :laufzeit                          (alle anderen,
-   :ui-protokoll :ui-einstellungen          Dienst, Empfänger, Worker,          nur zur Verdrahtung)
-   :ui-nachweis                             Alarme, Kanäle/Melder, Kacheln,
+   :ui  (Pakete start, schutz,              :laufzeit                          (alle anderen,
+   waechter, protokoll,                     Dienst, Empfänger, Worker,          nur zur Verdrahtung)
+   einstellungen, nachweis)                 Alarme, Kanäle/Melder, Kacheln,
         │      │                            Strang, AutomatikAusfuehrer
         │      │                              │        │        │
         │      ▼                              ▼        │        ▼
@@ -88,6 +88,14 @@ Unversehrtheitsnachweis (Konzept §1.3).
    build-logic/ (includeBuild): Convention-Plugins, Modulregel-Prüfung.
 ```
 
+**Änderung 07.10.2026 (E-15, Nutzer):** Statt sechs Feature-Modulen `:ui-start … :ui-nachweis` gibt es **ein** Modul
+`:ui` (plus `:design`, `:app`) – insgesamt **10 Module**: `:app`, `:kern`, `:geraet`, `:daten`, `:waechter`,
+`:laufzeit`, `:design`, `:ui`, `:testing`, `:pruefung-architektur`. Die Bereiche bleiben als Pakete
+`de.ble1st.vigil.ui.<bereich>` getrennt; wo dieser Plan `:ui-<bereich>` schreibt, ist ab jetzt dieses Paket in `:ui`
+gemeint, und die Regel „kein `:ui-*` kennt ein anderes“ entfällt (Konsist darf sie später als Paketregel prüfen).
+Geteilt wird erst ab ~3000 Zeilen je Bereich oder bei messbaren Bauzeitproblemen. Mit nur einem Feature-Modul entfällt
+das Plugin `vigil.android.feature` (§2.3).
+
 **Erlaubte Richtungen** (alles andere bricht `./gradlew pruefeModulgraph` und den Konsist-Test):
 
 | Modul | darf abhängen von | darf nie |
@@ -98,7 +106,7 @@ Unversehrtheitsnachweis (Konzept §1.3).
 | `:geraet` | `:kern`, Coroutines | `:daten`, `:waechter`, `:laufzeit`, `:ui-*` |
 | `:waechter` | `:kern`, `:daten` | `:geraet` (Wächter schreiben nie; Kompiliergrenze statt Disziplin) |
 | `:laufzeit` | `:kern`, `:daten`, `:geraet`, `:waechter`, WorkManager | `:ui-*`, `:design` |
-| `:ui-*` | `:kern`, `:design`, Navigation, Lifecycle | `:daten`, `:geraet`, `:waechter`, `:laufzeit`, andere `:ui-*` |
+| `:ui` (vorher `:ui-*`, E-15) | `:kern`, `:design`, Navigation, Lifecycle | `:daten`, `:geraet`, `:waechter`, `:laufzeit` |
 | `:app` | alle | – |
 | `:testing` | `:kern`, kotest-property, JUnit 5 | Android |
 | `:pruefung-architektur` | Konsist (nur `test`) | Produktionscode |
@@ -119,6 +127,7 @@ Unversehrtheitsnachweis (Konzept §1.3).
 | `:ui-protokoll` | Feature | Protokoll, Sicherheitsprotokoll, Wochenbericht, Export | (wie oben) | |
 | `:ui-einstellungen` | Feature | Einstellungen, Codes, Update, Info, Hilfe | (wie oben) | |
 | `:ui-nachweis` | Feature | PIN-Eingabe, Biometrie, Bestätigungswort, Prüfstellen-Dialoge, Kachel-Entschärfen-Inhalt | sicherheitskritische Oberfläche mit eigenen Regeln (FLAG_SECURE, keine IME, Geheimnisse nicht im State) und eigener Testtiefe | |
+| *→ E-15:* `:ui` | Feature | die sechs Zeilen darüber als Pakete `ui.start`, `ui.schutz`, `ui.waechter`, `ui.protokoll`, `ui.einstellungen`, `ui.nachweis` in **einem** Modul | Teilung erst ab ~3000 Zeilen je Bereich oder bei Bauzeitproblemen | 4–7 k |
 | `:app` | Anwendung | `VigilApp` (Verdrahtung von Hand, kein DI-Framework), Activities, NavHost, Manifest, Build-Typen, `src/debug` (Simulatoren, DS-Katalog) | Kompositionswurzel; einziges Modul, das alles kennt | 1 k |
 | `:testing` | Kotlin/JVM | `FakeGeraet`, `FakeUhr`, `FakeSpeicher`, `FakeProtokollDatei` (Stromausfall nach n Bytes), `FakeMelder`, Arb-Generatoren, Warden-Vektor-Adapter | Fakes für Ports aus `:kern` werden in `:kern`, `:daten`, `:laufzeit` und `:ui-*` gebraucht | 1 k |
 | `:pruefung-architektur` | JVM, nur Tests | Konsist-Regeln (§6.4) | Konsist liest alle Quellmengen; eigener Testlauf, kein Produktionscode | 0,4 k |
@@ -141,6 +150,8 @@ es. So kennen Features weder Speicher noch Gerät.
   JVM-Ziel, Lint-Konfiguration, Robolectric-Testoption), `vigil.android.compose` (Compose-Compiler, BOM, Material 3,
   Tooling nur debug), `vigil.android.feature` (= lib + compose + Navigation + ViewModel + Serialization für typsichere
   Routen + `:kern`, `:design`), `vigil.android.app`, `vigil.detekt`, `vigil.modulregeln` (Wurzel).
+  *Änderung 07.10.2026 (E-15):* `vigil.android.feature` entfällt, `:ui` nutzt `vigil.android.lib` + `vigil.android.compose`
+  direkt → 6 Plugins.
   AGP 9 bringt Kotlin für Android-Module selbst mit; `:kern`/`:testing` nutzen `org.jetbrains.kotlin.jvm`
   [belegt: Kommentar `vigil/build.gradle.kts`; Plugin-API von AGP 9 für Convention-Plugins [Wissen]].
 - **Version Catalog** bleibt `gradle/libs.versions.toml`, ergänzt um: kotlinx-serialization, kotlinx-coroutines,
@@ -204,8 +215,8 @@ abgeschlossen) → (5) `Geraet.setzen` + Rücklesen → (6) eine Protokollzeile 
 
 **Herkünfte** (V5 erweitert): `OBERFLAECHE` (darf abschwächen, Dialog), `KACHEL` (darf abschwächen nur mit Nachweis aus
 der Kachel-Entschärfen-Activity), `ABGLEICH`, `REAKTION`, `UEBERNAHME` (einmalig nach `transferOwnership`, nur
-einschalten). Neue Auftragsarten neben Konzept §4.4: `Rechte(paket, entziehen)` (Berechtigungs-Wächter,
-Auto-Reset), `Kiosk(an)`, `Notschalter(art, an)` (Duress/SIM, E-8).
+einschalten). Neue Auftragsarten neben Konzept §4.4: `Rechte(paket, entziehen)` (Berechtigungs-Wächter;
+Auto-Reset entfällt, E-17), `Kiosk(an)`, `Notschalter(art, an)` (Duress/SIM, E-8).
 **Ausnahmen, die keine sind:** Diebstahl-Sperre, USB-Auto-Sperre, Netzweg-Aussetzung und Kiosk-Restriktionen ändern den
 **Soll nie**; sie sind Laufzeitwirkung mit Besitzliste (Warden WD-04, `sentinel/LockscreenLockdownManager.kt`) über den
 `AutomatikAusfuehrer`. Der Soll-Abgleich kennt diese Besitzlisten und meldet sie nicht als Abweichung (Warden N-6).
@@ -245,7 +256,7 @@ ersten Entsperren unlesbar. Geheimnisse liegen nur als gepfefferte Hashes vor. K
 - **Empfänger** (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, DAR-Callbacks) reihen nur ein (`goAsync`, kurze Frist,
   `receiver/BackgroundWork.kt`); Boot-Abgleich läuft als beschleunigte einmalige Arbeit.
 - **Takte:** WorkManager periodisch 6 h (Abgleich + Nachholung aller Wächter + Kettenprüfung + Termin-Selbstheilung),
-  24 h (Berechtigungs-Wächter, Auto-Reset), 7 d (Wochenbericht, Export-Erinnerung). AlarmManager
+  24 h (Berechtigungs-Wächter, Auto-Revoke-Zustand – E-17), 7 d (Wochenbericht, Export-Erinnerung). AlarmManager
   (`setAndAllowWhileIdle`, inexakt, ohne `SCHEDULE_EXACT_ALARM`) nur für Inaktivitäts-Neustart, täglichen Neustart,
   Funk-Auto-Aus und die SIM-Bestätigungsfrist (Warden-Muster `sentinel/InactivityRebootManager.kt`). Offline/Netzweg
   ereignisgetrieben über `NetworkCallback` + verzögerten Auftrag statt Warden-Minutentakt [Einschätzung].
@@ -394,7 +405,7 @@ Grundlage Konzept Kap. 2; Änderungen durch V5/V7 sind **fett**. „Herkunft“ 
   (täglicher Neustart, `sentinel/InactivityRebootManager.kt` O-03). `forensik_schutz`, `usb_otg` bleiben Einzelschalter.
 - **Device-Admin-Policies:** `force-lock`, `watch-login`, `limit-password` (nötig für `onPasswordChanged`,
   `sentinel/ScreenLockWatch.kt` KDoc), `disable-keyguard-features`, `disable-camera`; `wipe-data` nur nach E-8
-  [Wissen: ob `wipeDevice` auf API 34+ für den DO die Policy verlangt, am Emulator prüfen]; dazu
+  (*E-8 entschieden 07.10.2026: `wipe-data` wird nicht deklariert*) [Wissen: ob `wipeDevice` auf API 34+ für den DO die Policy verlangt, am Emulator prüfen]; dazu
   `<support-transfer-ownership/>` ab M0.
 - **Profile:** Stufen **Alltag** und **Festung**, Zusatz **Unterwegs**, Einzelschalter (Konzept §2.4, W1 §2.1).
   Keine weiteren Profile (V6). Stufenwechsel nach unten = Diff + PIN; kein „Deaktivieren“.
@@ -445,6 +456,9 @@ Grundregeln aus `pruefstelle/mod.rs:15-18`: Lockerung ⇒ ERLAUBEN; unlesbarer F
   erst nach 15 s Bestätigungsfrist (`sentinel/SimKillswitch.kt:67`), nie in einem neuen Boot (BOOT_COUNT-Regel ebd.),
   nie bei laufendem Anruf, Protokollzeile mit fsync **vor** dem Löschbefehl. Bis zur Entscheidung wird der
   `Loeschen`-Adapter nicht gebaut; der Architekturtest verbietet `wipeDevice`/`wipeData` dann im ganzen Code.
+  *Änderung 07.10.2026 (E-8 entschieden):* **kein eigener Löschcode**, kein Hauptschalter, keine Aktion `LOESCHEN`;
+  die drei Wächter reagieren mit Neustart/Sperren. Falls später gewünscht, nur über den OS-Mechanismus
+  `setMaximumFailedPasswordsForWipe` – Entscheidung nach M7.
 
 ### 4.4 Protokoll und Berichte
 
@@ -521,7 +535,7 @@ L = Leser in `:waechter`, B = Bewerter in `:kern`, A = Automat in `:kern`, LZ = 
 | 13 | `WardenDeviceAdminService.checkRequestedPermissions` | Update fordert neue Rechte an | `PACKAGE_REPLACED/ADDED`, gebündelt | Meldung | App-Prüfung; `APP_AUFFAELLIG` Warnung | M4 |
 | 14 | `data/AppScanner.kt` (+ `data/TrustedApps.kt`) | Muster: Sideload, Bedienungshilfe, Overlay, Admin, kein Startsymbol | Paketereignisse, Seite | Befunde | L `AppPruefung` + B; vertraute Apps ausgenommen | M4 |
 | 15 | `sentinel/PermissionGuardManager.kt`, `receiver/PermissionGuardAlarmReceiver.kt` | verdächtigen Apps gefährliche Rechte entziehen, optional einfrieren | Alarmkette, nach Paket-Scan | `setPermissionGrantState(DENIED)` | Worker 24 h + nach Paketereignis → `Auftrag.Rechte`/`Pakete` (L3); Einfrieren nur Einzelschalter | M4 |
-| 16 | `sentinel/PermissionAutoResetManager.kt`, `receiver/PermissionAutoResetAlarmReceiver.kt` | ungenutzte Rechte zurücknehmen (DENIED → DEFAULT) | Alarm täglich | Rechte entziehen | Worker 24 h → `Auftrag.Rechte`; braucht Nutzungszugriff [Wissen] (E-17) | M6 |
+| 16 | `sentinel/PermissionAutoResetManager.kt`, `receiver/PermissionAutoResetAlarmReceiver.kt` | ungenutzte Rechte zurücknehmen (DENIED → DEFAULT) | Alarm täglich | Rechte entziehen | ~~Worker 24 h → `Auftrag.Rechte`; braucht Nutzungszugriff~~ *Änderung 07.10.2026 (E-17):* **nicht selbst gebaut**; L `AutoRevoke` prüft im 24-h-Takt nur, ob die Android-Systemfunktion (Auto-Revoke seit Android 11) aktiv ist, und zeigt das als **Zustand** (keine Ereignisart, kein Auftrag) [Wissen: Lesbarkeit für fremde Pakete in M6 prüfen, sonst „nicht lesbar“] | M6 |
 | 17 | `sentinel/IdentWatch.kt` | Gerätename, BT-Name/-Sichtbarkeit, Suche, Privates DNS, Captive Portal geändert | Observer Global, SCREEN_ON, 6 h | Hinweis | L `Kennungen` + `MengenBewerter`; `KENNUNG_GEAENDERT` Hinweis | M4 |
 | 18 | `sentinel/AccountWatch.kt` | Konto hinzu/weg (FRP) | `addOnAccountsUpdatedListener`, `ACCOUNT_REMOVED`, 6 h | Warnung/Gefahr | L `Konten` (Namen gekürzt); `KONTO_GEAENDERT` | M4 |
 | 19 | `sentinel/MediaWatch.kt` | microSD/USB-Stick eingehängt | `StorageVolumeCallback`, `MEDIA_*`, 6 h | Hinweis, gesperrt Warnung | L `Datentraeger`; `DATENTRAEGER_EIN/AUS` | M4 |
@@ -729,17 +743,17 @@ Push, versionCode erhöht, CHANGELOG-Zeile, keine neue Prüfregel/Ereignisart/Ka
 
 | M | Inhalt | Ergebnis / DoD-Zusatz | Testkarten (Auswahl) | Opus KI-h | Sonnet KI-h | Dl. | hängt ab von |
 |---|---|---|---|---|---|---|---|
-| **M0 Gerüst, Module, Design** | `build-logic` mit 7 Plugins, 15 Module leer, Version Catalog ergänzt (Versionen festgelegt), `pruefeModulgraph`, Konsist-Grundregeln (leer grün), `:design` mit Wald-Tokens, Theme, 8 Grundkomponenten, Kontrast-Test, Roborazzi-Katalog; `MainActivity` + NavHost mit Platzhaltern; `device_admin.xml` (Policies + Transfer), `VigilAdminService`-Hülle; detekt/Lint; CI-Workflow; `tools/emulator.sh`, AVD `vigil-api35`, Snapshot `vigil-do-basis`, adb-Provisioning am Emulator | Modulgraph wird durch Verstoß-Test nachweislich rot; App startet als DO im Emulator | V-M0-01 Provisioning, 02 Start hell/dunkel, 03 200 % Schrift, 04 DAS gebunden (`dumpsys device_policy`) | 5–6 | 1–1,5 | 2 | – |
+| **M0 Gerüst, Module, Design** | `build-logic` mit ~~7~~ 6 Plugins, ~~15~~ 10 Module leer (*E-15*), Version Catalog ergänzt (Versionen festgelegt), `pruefeModulgraph`, Konsist-Grundregeln (leer grün), `:design` mit Wald-Tokens, Theme, 8 Grundkomponenten, Kontrast-Test, Roborazzi-Katalog; `MainActivity` + NavHost mit Platzhaltern; `device_admin.xml` (Policies + Transfer, *ohne `wipe-data`, E-8*), `VigilAdminService`-Hülle, eigenes adaptives Icon (*E-16*); detekt/Lint; CI-Workflow; `tools/emulator.sh`, AVD `vigil-api35`, Snapshot `vigil-do-basis`, adb-Provisioning am Emulator | Modulgraph wird durch Verstoß-Test nachweislich rot; App startet als DO im Emulator | V-M0-01 Provisioning, 02 Start hell/dunkel, 03 200 % Schrift, 04 DAS gebunden (`dumpsys device_policy`) | 5–6 | 1–1,5 | 2 | – |
 | **M1 Kern** | `:kern` Modell, Katalog, Profile, Prüfstelle L1–L11 (19 Codes), Fakten, Plan, `Aenderungen` mit Ports, FrischePin, PIN-Hash-Logik, PinBremse, Pipeline-Gerüst, Reaktionstabelle, Protokollformat + Kettenprüfung, Prüfstellen-Selbsttest; `:testing` Fakes + Arbs; Vektor-Adapter (138 Fälle), Eigenschaften P1–P12 + Pfad-Eigenschaften | alle Warden-Vektoren außer begründeten Ausschlüssen grün; 100 % der Codes mindestens einmal getroffen | V-M1-01 App unverändert lauffähig (Rauchtest) | 7–9 | 0,5 | 3 | M0 |
 | **M2 Daten und Gerät** | `:daten` (DataStore, Protokolldatei fsync, Kopf, Kürzung, Flutschutz, Keystore-Schlüssel, Migration), `:geraet` (DpmGeraet, Massnahmen Kern + Experte, FaktenSammler, Rücklesen inkl. asynchronem DHCP-Rücklesen), Verdrahtung `VigilApp` | Änderungspfad am Emulator per Debug-Knopf: Einzel-ID an/aus mit Rücklesen; Stromausfall-Test grün | V-M2-01 Kette nach `emu kill` = Abbruch statt Bruch, 02 Restriktion setzen/rücklesen, 03 unlesbarer Fakt ⇒ Verweigern | 5–6 | 1–1,5 | 2 | M1 |
 | **M3 Bedienung Kern** | `:ui-start` (Start, Einführung, NichtVerwaltet), `:ui-nachweis` (PIN, Biometrie Class 3, Wort, Urteil-Dialoge), `:ui-schutz` (Stufen, Vorschau, Katalog), `:ui-protokoll` (Protokoll), `:ui-einstellungen` (Grund, Codes); Sitzungsende bei Display aus/Hintergrund; Kacheln USB-Übertragung + Neustart + `KachelEntschaerfenActivity` | Einführung vollständig; Stufenwechsel ohne Fußangel; Kachel-Abschwächen nur mit Nachweis | V-M3-01 Einführung, 02 Alltag anwenden (Diff), 03 Festung → Alltag nur mit PIN, 04 L1-Wort, 05 Kachel ohne PIN ⇒ verweigert, 06 Sitzung ≠ Nachweis, 07 FLAG_SECURE | 7–9 | 2–3 | 3 | M2 |
 | **M4 Wächter K-B + Infrastruktur** | `:laufzeit` (DAS-Host, Empfänger, Boot-Abgleich, Worker 6 h, Strang, Kanäle, Melder privat, SelfGrant), Wächter #1–#24, Zero-Trust, App-Prüfung, Berechtigungs-Wächter, Soll-Abgleich, Kettenalarm, Wächter-Gesundheit, `:ui-waechter` (Wächter, Meldungen), `Apps`, `Eingabe`, `Sicherheitsprotokoll`; Debug-Simulatoren | jede K-B-Ereignisart am Emulator einmal ausgelöst (echt oder Simulator), richtiger Kanal; Ausfall ≠ Zustand sichtbar | V-M4-01 Bedienungshilfe, 02 Benachr.-Zugriff, 03 Admin, 04 Overlay, 05 ADB an, 06 Nutzer-CA, 07 Sicherheitslog-Tag, 08 App installieren ⇒ pausiert, 09 Soll-Abweichung repariert, 10 Konto, 11 microSD (Simulator), 12 Uhr | 9–11 | 3–4 | 4 | M3 |
 | **M5 Gerät in fremder Hand, Automatiken, Reaktionen** | Automaten #25–#41, Forensik-Neustart, Fehlversuche, Displaysperre-/Biometrie-/Boot-Spur-Wächter, SIM-Notschalter (ohne Löschen), Offline, Netzweg + `wifi_state`/`bluetooth` + L5, Funk-Auto-Aus, Inaktivitäts- und täglicher Neustart, Notfall-PIN (Neustart), Termin-Selbstheilung, Reaktionstabelle vollständig + Seiten `Reaktionen`, `Automatik`; Snapshot `vigil-do-gesperrt` | Neustart-Wege nur einer (`Neustart` in `:geraet`) mit Anruf-Regel; Besitzlisten nach Entsperren leer | V-M5-01 Display aus ⇒ Diebstahl-/USB-Sperre, 02 Entsperren ⇒ frei, 03 USB bei Sperre ⇒ Neustart 1×/10 min, 04 AOA vertraut ⇒ kein Neustart (Sim.), 05 Inaktivität kurz eingestellt ⇒ Neustart, 06 Fehlversuche, 07 Displaysperre entfernt, 08 Biometrie (wenn Emulator-Fingerabdruck möglich), 09 SIM (Sim.), 10 Offline/Netzweg (Sim.), 11 Alarme nach `force-stop` wiederhergestellt | 8–10 | 3–4 | 4 | M4, E-20 |
-| **M6 Kiosk, Berichte, Export** | Kiosk (#46–#48, L2, Kachel, Reaktion `KIOSK_EIN`), Ausweg-Zustand, Auto-Reset (#16), Netzprotokoll (E-14), Wochenbericht, Export-Erinnerung, signierter Export + `ExportPruefen`, Seiten `Kiosk`, `Wochenbericht`, `Export` | Kiosk-Ausstieg nur per PIN/Code; Export am Gerät als „intakt“ geprüft, manipulierte Kopie als „Bruch“ | V-M6-01 Kiosk Start/Ausstieg (ohne Notrufpfad), 02 Kiosk nach Neustart, 03 Wochenbericht jetzt (Sim.), 04 Export + Prüfung, 05 manipulierte Exportzeile erkannt, 06 Auto-Reset (Sim.) | 7–9 | 2–3 | 3 | M5, E-12, E-14, E-17 |
+| **M6 Kiosk, Berichte, Export** | Kiosk (#46–#48, L2, Kachel, Reaktion `KIOSK_EIN`), Ausweg-Zustand, ~~Auto-Reset~~ Auto-Revoke-Zustand (#16, *E-17: nur Systemfunktion prüfen*), Netzprotokoll (E-14), Wochenbericht, Export-Erinnerung, signierter Export + `ExportPruefen`, Seiten `Kiosk`, `Wochenbericht`, `Export` | Kiosk-Ausstieg nur per PIN/Code; Export am Gerät als „intakt“ geprüft, manipulierte Kopie als „Bruch“ | V-M6-01 Kiosk Start/Ausstieg (ohne Notrufpfad), 02 Kiosk nach Neustart, 03 Wochenbericht jetzt (Sim.), 04 Export + Prüfung, 05 manipulierte Exportzeile erkannt, 06 Auto-Revoke-Zustand angezeigt | ~~7–9~~ 6,5–8,5 | 2–3 | 3 | M5, E-12, E-14, E-17 |
 | **M7 Betriebsreife** | Selbstschutz, Selbstupdate + Ergebnis, Signatur-Selbstprüfung, Absturz-Erfassung, Backup-Status, `Info`, `Update`, Release-Skript, `r8test`, `apkanalyzer`-Prüfung, Barrierefreiheits-Abnahme aller Seiten, Roborazzi-Referenzen, Android-16-Weichen | Selbstupdate vc n → n+1 unter Festung am Emulator; r8test ohne Simulatoren | V-M7-01 Update gleiches Zertifikat, 02 Downgrade verweigert, 03 fremdes Zertifikat verweigert, 04 Stopp erzwingen/Deinstallieren gesperrt, 05 r8test-Rauchtest aller Seiten, 06 API-36-AVD-Lauf | 5–6 | 2–2,5 | 2 | M6, E-9 (Fingerabdruck) |
-| **M8 Löschreaktionen** (nur bei E-8 = ja) | `:geraet/Loeschen` (`wipeDevice`), Hauptschalter mit PIN + Wort, `LOESCHEN` in Tabelle für Notfall-PIN, SIM, Fehlversuche; L9-Pfade; Konsist-Regel 2 umgestellt | Löschen nur gesperrt, nach Frist, mit Protokollzeile davor | V-M8-01 Schalter ohne Wort ⇒ verweigert, 02 SIM-Fall Abbruch bei Entsperren (Sim.), 03 **zerstörend, angekündigt:** Notfall-PIN ⇒ Emulator gelöscht, 04 L9 bei Reaktions-Herkunft | 2–3 | 1–1,5 | 1 | M7, E-8 |
+| ~~**M8 Löschreaktionen**~~ *entfällt vorerst (E-8 07.10.2026: kein eigener Löschcode; Entscheidung über `setMaximumFailedPasswordsForWipe` nach M7); Werte unten nicht mehr in der Summe* | `:geraet/Loeschen` (`wipeDevice`), Hauptschalter mit PIN + Wort, `LOESCHEN` in Tabelle für Notfall-PIN, SIM, Fehlversuche; L9-Pfade; Konsist-Regel 2 umgestellt | Löschen nur gesperrt, nach Frist, mit Protokollzeile davor | V-M8-01 Schalter ohne Wort ⇒ verweigert, 02 SIM-Fall Abbruch bei Entsperren (Sim.), 03 **zerstörend, angekündigt:** Notfall-PIN ⇒ Emulator gelöscht, 04 L9 bei Reaktions-Herkunft | 2–3 | 1–1,5 | 1 | M7, E-8 |
 | **M9 Übergabe und Inbetriebnahme Core-M6 → Release 1.0** | (a) Emulator-Nachweis `transferOwnership` Warden → Vigil; (b) Gerätekarten Core-M6 (Nutzer-Go, Gerät ohne Konto bzw. per Übergabe), 48-h-Akku-/Empfängerbeobachtung (E-4), Release 1.0 signiert vom Nutzer, Tag | Release 1.0 läuft als DO auf dem Core-M6; Pflicht-Gerätekarten grün/begründet gelb | V-M9-01 Übergabe am Emulator, 02 Provisioning/Übergabe am Gerät, 03 Alltag → Festung, 04 Display-aus-Automaten nach 24 h, 05 Selbstupdate am Gerät, 06 Kette nach echtem Neustart | 3–4 | 1,5–2 (+ Nutzertermin) | 2 | M7 (M8 optional), E-1, E-11 |
-| **Summe** | | | | **58–73** | **17–23,5** | 26 | |
+| **Summe** | *Änderung 07.10.2026: ohne M8, M6 −0,5 h (vorher 58–73 / 17–23,5 / 26)* | | | **55,5–69,5** | **16–22** | 25 | |
 
 Zum Vergleich: Konzept §6.4 nannte 22–29 / 7–11 KI-h für den schlanken Umfang ohne V2/V5/V7 [Einschätzung: der
 Mehraufwand stammt zu etwa gleichen Teilen aus den zusätzlichen Wächtern/Kiosk, der vollen Prüfstelle und dem
@@ -809,6 +823,36 @@ Multimodul-Gerüst].
     speichern lassen; sonst bleiben die Sperr-Karten bis M9 „nicht belegt“.
 21. **E-21 Overlay- und Install-Erlaubnis-Wächter (Stufe 3 B, in Warden nicht gebaut):** Empfehlung übernehmen (Review §6
     „lohnt“), ohne neuen Kanal, im Zugriffs-Bündel bzw. in der App-Prüfung.
+
+### Entscheidungsstand 07.10.2026 (Nutzer)
+
+| Nr. | Entscheidung | Folge für den Plan |
+|---|---|---|
+| E-1 | Ja: Core-M6 läuft jetzt mit Warden; Übergabe an Vigil erst nach Emulator-Nachweis | M9a bleibt Pflicht vor jedem Gerätetermin; `<support-transfer-ownership/>` ab M0 |
+| E-2 | Kotlin | wie V1 |
+| E-3 | Ja, eigene Vigil-PIN: PBKDF2/Argon2, Keystore-Schlüssel mit Nutzer-Authentifizierung, Ratenbremse, 5 Codes | §4.5 unverändert; Hash-Verfahren wird in M1 festgelegt |
+| E-4 | Nur `DeviceAdminService`; Vordergrunddienst erst nach gemessenem Ausfall | §2.8 unverändert, kein 4. Kanal |
+| E-5 | Alltag, Festung, Zusatz Unterwegs | §4.1 unverändert |
+| E-6 | Nein (Standort erzwingen nur Experte) | – |
+| E-7 | Kein Import | nur Export + `ExportPruefen` |
+| E-8 | **Kein eigener Löschcode**; `wipe-data` wird nicht deklariert; falls später gewünscht nur über `setMaximumFailedPasswordsForWipe` (OS-Mechanismus), Entscheidung nach M7 | **M8 entfällt vorerst**; keine Aktion `LOESCHEN`, kein `Loeschen`-Adapter, Konsist verbietet `wipe*` (§4.3, §8) |
+| E-9 | Eigener Schlüssel, vom Nutzer vor M7 erzeugt; Signaturschema v3 mit Rotations-Lineage von Anfang an | Rückfrage an den Nutzer vor M7; `tools/release-fingerprint.txt` danach |
+| E-10 | Alle Experte-Einträge, Standard aus, ≤ 20 | §4.1 unverändert |
+| E-11 | Ja, Google-Konto zum Schluss, ohne Sync, mit 2FA | M9 |
+| E-12 | Nur Vigil-Kiosk | L2D nur als Verweigerung |
+| E-13 | Reaktionstabelle einstellbar innerhalb fester Mengen, mit PIN, kein „Löschen“ | §4.3; Menge ohne `LOESCHEN` |
+| E-14 | Netzprotokoll Experte, Standard aus, Aufbewahrung ≤ 7 Tage mit automatischer Löschung | M6 |
+| E-15 | **Weniger UI-Module:** ein `:ui` (plus `:design`, `:app`) statt sechs `:ui-…`; Teilung erst ab ~3000 Zeilen je Bereich oder bei Bauzeitproblemen | **10 Module**: `:app`, `:kern`, `:geraet`, `:daten`, `:waechter`, `:laufzeit`, `:design`, `:ui`, `:testing`, `:pruefung-architektur`; Plugin `vigil.android.feature` entfällt (§2.1, §2.3, M0) |
+| E-16 | Eigenes adaptives Icon mit Monochrom-Ebene | M0 |
+| E-17 | **Berechtigungs-Auto-Reset nicht selbst bauen**; Vigil prüft nur, ob die Android-Systemfunktion (Auto-Revoke seit Android 11) aktiv ist | Inventur #16 angepasst (Zustand statt Auftrag); M6 −0,5 h |
+| E-18 | Funk-Auto-Aus übernehmen, Standard aus | M5 |
+| E-19 | Täglicher Neustart Experte, Standard aus | M5 |
+| E-20 | Nutzer gibt `adb shell locksettings` am Emulator einmal frei | Snapshot `vigil-do-gesperrt` in M5; Rückfrage an den Nutzer |
+| E-21 | Ja (Overlay- und Install-Erlaubnis-Wächter) | M4 |
+| Zusatz | `limit-password` wird deklariert (für `onPasswordChanged`), `wipe-data` nicht | `device_admin.xml` ab M0 |
+
+**Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
+Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
 
 ---
 
