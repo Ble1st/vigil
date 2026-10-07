@@ -1,0 +1,166 @@
+package de.ble1st.vigil.daten.protokoll
+
+import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.daten.datei.Dauerhaft
+import de.ble1st.vigil.kern.protokoll.Kette
+import de.ble1st.vigil.kern.protokoll.Kettenkopf
+import de.ble1st.vigil.kern.protokoll.ProtokollDatei
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+
+/** Das Protokoll ist voll (Obergrenze [JsonlProtokollDatei.hoechstBytes]); vor der Verweigerung kürzen (E-29). */
+class ProtokollVoll(text: String) : IOException(text)
+
+/** Was [JsonlProtokollDatei.endeBereinigen] am Dateiende vorfand. */
+sealed interface Endebefund {
+    /** Datei leer oder endet mit einem Zeilenende. */
+    data object Sauber : Endebefund
+
+    /** Die letzte Zeile war vollständig, nur das `\n` fehlte – es wurde ergänzt (nichts verworfen). */
+    data object Ergaenzt : Endebefund
+
+    /** Ein unvollständiges Ende (Bruchstück, Null-Bytes) von [bytes] Byte wurde abgeschnitten. */
+    data class Abgeschnitten(val bytes: Int) : Endebefund
+}
+
+/**
+ * Die Protokolldatei (Port [ProtokollDatei], Plan §2.7/§4.4) im App-internen Speicher:
+ * `<verzeichnis>/protokoll.jsonl` (JSON Lines, eine [de.ble1st.vigil.kern.protokoll.Kettenzeile] je Zeile) und
+ * `<verzeichnis>/kopf.json` (Kettenkopf: letzte Laufnummer und Hash).
+ *
+ * **Schreibreihenfolge** (Vertrag des Ports, Warden-Fix `b585bf6`): [anhaengen] schreibt Zeile + `\n` und kehrt
+ * erst nach `fsync` zurück; erst danach schreibt der Aufrufer mit [kopfSetzen] den Kopf – atomar über eine
+ * Temp-Datei, `fsync`, Umbenennen und `fsync` des Verzeichnisses. Ein Stromausfall hinterlässt so höchstens eine
+ * unvollständige letzte Zeile oder einen Kopf eine Zeile zurück („Abbruch“), nie einen Kopf ohne Zeile („Bruch“).
+ *
+ * **Unvollständiges Ende:** Vor jedem Anhängen (und beim Start über `DatenStart`) bereinigt [endeBereinigen] das
+ * Dateiende: Fehlt nur das `\n` hinter einer gültigen Zeile, wird es ergänzt; jedes andere Bruchstück (auch
+ * Null-Bytes aus einem Stromausfall, Warden `JsonLinesStore`) wird abgeschnitten. So können unlesbare Zeilen nur
+ * am Ende stehen.
+ *
+ * [ersetzen] (nur für die Kürzung) tauscht die Datei atomar. Alle Methoden sind über die Instanz synchronisiert;
+ * je Verzeichnis darf es nur eine Instanz im Prozess geben.
+ *
+ * @param hoechstBytes eigene Obergrenze der Datei; darüber verweigert [anhaengen] mit [ProtokollVoll], außer
+ *   während [kuerzungsreserve] (dann bis [RESERVE_BYTES] darüber, damit der Kürzungsvermerk Platz hat).
+ */
+class JsonlProtokollDatei internal constructor(
+    val verzeichnis: File,
+    val hoechstBytes: Long,
+    vorUmbenennen: () -> Unit,
+) : ProtokollDatei {
+    constructor(verzeichnis: File, hoechstBytes: Long = HOECHST_BYTES) : this(verzeichnis, hoechstBytes, {})
+
+    val datei: File = File(verzeichnis, DATEI)
+    private val ersatz = AtomareDatei(datei, vorUmbenennen)
+    private val kopfDatei = AtomareDatei(File(verzeichnis, KOPF))
+    @Volatile
+    private var reserve = false
+
+    @Synchronized
+    override fun zeilen(): List<String> {
+        if (!datei.isFile) return emptyList()
+        return String(datei.readBytes(), Charsets.UTF_8).split('\n').dropLastWhile { it.isEmpty() }
+    }
+
+    /** `null`, wenn kein Kopf geschrieben ist **oder** die Kopfdatei unlesbar ist (gilt dann als leerer Kopf). */
+    @Synchronized
+    override fun kopf(): Kettenkopf? = runCatching {
+        kopfDatei.lesen()?.let { json.decodeFromString(KopfForm.serializer(), String(it, Charsets.UTF_8)) }
+    }.getOrNull()?.takeIf { it.v == KOPF_VERSION }?.let { Kettenkopf(it.n, it.hash) }
+
+    @Synchronized
+    override fun anhaengen(zeile: String): Result<Unit> = runCatching<Unit> {
+        require('\n' !in zeile) { "Zeilenumbruch in einer Protokollzeile" }
+        Dauerhaft.anlegen(verzeichnis)
+        endeBereinigen()
+        val bytes = (zeile + "\n").toByteArray(Charsets.UTF_8)
+        val grenze = if (reserve) hoechstBytes + RESERVE_BYTES else hoechstBytes
+        if (datei.length() + bytes.size > grenze) throw ProtokollVoll("Protokoll hat die Obergrenze erreicht")
+        val neu = !datei.exists()
+        Dauerhaft.schreiben(datei, bytes, anhaengen = true)
+        if (neu) Dauerhaft.verzeichnis(verzeichnis)
+    }
+
+    @Synchronized
+    override fun kopfSetzen(kopf: Kettenkopf): Result<Unit> {
+        val text = json.encodeToString(KopfForm.serializer(), KopfForm(KOPF_VERSION, kopf.n, kopf.hash))
+        return kopfDatei.schreiben(text.toByteArray(Charsets.UTF_8))
+    }
+
+    @Synchronized
+    override fun ersetzen(zeilen: List<String>): Result<Unit> = runCatching {
+        require(zeilen.none { '\n' in it }) { "Zeilenumbruch in einer Protokollzeile" }
+        ersatz.schreiben(zeilen.joinToString("") { it + "\n" }.toByteArray(Charsets.UTF_8)).getOrThrow()
+    }
+
+    /**
+     * Bereinigt das Dateiende (siehe Klassenbeschreibung) und meldet, was es vorfand. Wirft bei Ein-/Ausgabefehlern.
+     */
+    @Synchronized
+    fun endeBereinigen(): Endebefund {
+        if (!datei.isFile || datei.length() == 0L || endetMitZeilenende()) return Endebefund.Sauber
+        val bytes = datei.readBytes()
+        val ende = bytes.lastIndexOf(ZEILENENDE) + 1
+        val rest = String(bytes, ende, bytes.size - ende, Charsets.UTF_8)
+        return if (Kette.lesen(rest) != null) {
+            Dauerhaft.schreiben(datei, byteArrayOf(ZEILENENDE), anhaengen = true)
+            Endebefund.Ergaenzt
+        } else {
+            RandomAccessFile(datei, "rw").use { f ->
+                f.setLength(ende.toLong())
+                f.fd.sync()
+            }
+            Endebefund.Abgeschnitten(bytes.size - ende)
+        }
+    }
+
+    /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
+    @Synchronized
+    fun laenge(): Long = if (datei.isFile) datei.length() else 0L
+
+    /** Noch keine Zeile geschrieben (dann darf z. B. ein fehlender Protokollschlüssel neu erzeugt werden). */
+    @Synchronized
+    fun leer(): Boolean = laenge() == 0L
+
+    /** Endet die Datei mit `\n` (oder ist leer)? */
+    @Synchronized
+    fun endetMitZeilenende(): Boolean = laenge() == 0L || RandomAccessFile(datei, "r").use { f ->
+        f.seek(f.length() - 1)
+        f.read() == ZEILENENDE.toInt()
+    }
+
+    /**
+     * Führt [block] mit erlaubter Reserve über [hoechstBytes] aus (nur für den Kürzungsvermerk, E-29). Bewusst
+     * nicht synchronisiert (keine Sperre um fremden Code); Schreiber serialisiert `DatenProtokoll`.
+     */
+    fun <T> kuerzungsreserve(block: () -> T): T {
+        reserve = true
+        try {
+            return block()
+        } finally {
+            reserve = false
+        }
+    }
+
+    @Serializable
+    private data class KopfForm(val v: Int, val n: Long, val hash: String)
+
+    companion object {
+        const val DATEI: String = "protokoll.jsonl"
+        const val KOPF: String = "kopf.json"
+
+        /** Obergrenze 4 MiB (≈ 2000 Zeilen wie Warden `AuditLog.MAX_ENTRIES` mit viel Luft). */
+        const val HOECHST_BYTES: Long = 4L * 1024 * 1024
+
+        /** Platz für den Kürzungsvermerk über der Obergrenze. */
+        const val RESERVE_BYTES: Long = 64L * 1024
+
+        private const val KOPF_VERSION = 1
+        private const val ZEILENENDE: Byte = '\n'.code.toByte()
+        private val json = Json { ignoreUnknownKeys = true }
+    }
+}

@@ -1,0 +1,212 @@
+package de.ble1st.vigil.daten
+
+import de.ble1st.vigil.daten.protokoll.Endebefund
+import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
+import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Kette
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.protokoll.Kettenkopf
+import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.ProtokollDatei
+import de.ble1st.vigil.kern.protokoll.Protokollschreiber
+import de.ble1st.vigil.testing.FakeProtokollSchluessel
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class ProtokollDateiTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun welt(
+        schluessel: FakeProtokollSchluessel = FakeProtokollSchluessel(),
+        hoechstBytes: Long = JsonlProtokollDatei.HOECHST_BYTES,
+        hoechstZeilen: Int = 2000,
+        vorUmbenennen: () -> Unit = {},
+    ) = ProtokollWelt(tmp.root, schluessel, hoechstBytes, hoechstZeilen, vorUmbenennen)
+
+    @Test
+    fun `Zeile liegt mit fsync in der Datei, bevor der Kopf geschrieben wird`() {
+        val w = welt()
+        val reihenfolge = mutableListOf<String>()
+        val spion = object : ProtokollDatei by w.datei {
+            override fun anhaengen(zeile: String): Result<Unit> =
+                w.datei.anhaengen(zeile).also { reihenfolge += "Zeile" }
+
+            override fun kopfSetzen(kopf: Kettenkopf): Result<Unit> {
+                // Zum Zeitpunkt des Kopfes steht seine Zeile schon in der Datei (frisch von der Platte gelesen).
+                val zuletzt = checkNotNull(Kette.lesen(File(tmp.root, JsonlProtokollDatei.DATEI).readLines().last()))
+                assertEquals(kopf, Kette.kopf(zuletzt))
+                reihenfolge += "Kopf"
+                return w.datei.kopfSetzen(kopf)
+            }
+        }
+        val schreiber = Protokollschreiber(spion, w.schluessel)
+        repeat(3) { schreiber.eintragen(w.eintrag("Eintrag $it")).getOrThrow() }
+        assertEquals(List(3) { listOf("Zeile", "Kopf") }.flatten(), reihenfolge)
+        assertEquals(Kettenbefund.Intakt(3), w.protokoll.pruefen())
+        assertFalse("keine liegengebliebene Temp-Datei", File(tmp.root, "kopf.json.neu").exists())
+        assertTrue(w.bytes().last() == '\n'.code.toByte())
+    }
+
+    @Test
+    fun `leeres Protokoll ist intakt, Start fasst nichts an`() {
+        val b = welt().start.pruefen()
+        assertEquals(Kettenbefund.Intakt(0), b.vorher)
+        assertNull(b.ende)
+        assertNull(b.ereignis)
+        assertNull(b.ausfall)
+    }
+
+    @Test
+    fun `abgeschnittene letzte Zeile mit Null-Bytes ist Abbruch statt Bruch, Start bereinigt und vermerkt`() {
+        val w = welt()
+        w.schreiben(3)
+        val naechste = checkNotNull(Kette.anhaengen(checkNotNull(w.datei.kopf()), w.eintrag("halb"), w.schluessel))
+        val text = Kette.text(naechste).toByteArray()
+        w.roh(text.copyOf(text.size / 2) + ByteArray(40))
+        val roh = Kettenpruefung.pruefen(w.datei.zeilen(), w.datei.kopf(), w.schluessel)
+        assertTrue("$roh", roh is Kettenbefund.Abbruch)
+
+        val b = w.start.pruefen()
+        assertTrue(b.vorher is Kettenbefund.Abbruch)
+        assertEquals(Endebefund.Abgeschnitten(text.size / 2 + 40), b.ende)
+        assertEquals(Kettenbefund.Intakt(3), b.nachher)
+        assertNull("Abbruch ist keine Manipulation", b.ereignis)
+        assertNull(b.ausfall)
+        assertEquals(Befundart.ZUSTAND, checkNotNull(b.vermerk).art)
+        // Vermerkt: die Zustandszeile steht verkettet im Protokoll; weiteres Anhängen bleibt intakt.
+        assertEquals(Eintragstyp.WAECHTER.name, Kette.lesen(w.datei.zeilen().last())?.typ)
+        w.schreiben(2)
+        assertEquals(Kettenbefund.Intakt(6), w.protokoll.pruefen())
+    }
+
+    @Test
+    fun `Zeile ohne Kopf - Start zieht den Kopf nach`() {
+        val w = welt()
+        w.schreiben(2)
+        val z = checkNotNull(Kette.anhaengen(checkNotNull(w.datei.kopf()), w.eintrag("ohne Kopf"), w.schluessel))
+        w.datei.anhaengen(Kette.text(z)).getOrThrow()
+        assertTrue(w.protokoll.pruefen() is Kettenbefund.Abbruch)
+        val b = w.start.pruefen()
+        assertTrue(b.kopfNachgezogen)
+        assertEquals(Endebefund.Sauber, b.ende)
+        assertEquals(Kettenbefund.Intakt(3), b.nachher)
+        assertEquals(Kettenbefund.Intakt(4), w.protokoll.pruefen())
+    }
+
+    @Test
+    fun `vollstaendige letzte Zeile ohne Zeilenende wird ergaenzt, nicht verworfen`() {
+        val w = welt()
+        w.schreiben(2)
+        val z = checkNotNull(Kette.anhaengen(checkNotNull(w.datei.kopf()), w.eintrag("ohne \\n"), w.schluessel))
+        w.roh(Kette.text(z).toByteArray())
+        val b = w.start.pruefen()
+        assertEquals(Endebefund.Ergaenzt, b.ende)
+        assertTrue(b.kopfNachgezogen)
+        assertEquals(Kettenbefund.Intakt(3), b.nachher)
+    }
+
+    @Test
+    fun `manipulierte Zeile ist Bruch mit PROTOKOLL_BRUCH, die Datei bleibt unveraendert`() {
+        val w = welt()
+        w.schreiben(5)
+        val zeilen = w.datei.zeilen().toMutableList()
+        zeilen[1] = zeilen[1].replace("Zeile 1", "Zeile 9")
+        w.datei.datei.writeText(zeilen.joinToString("") { it + "\n" })
+        val vorher = w.bytes()
+        val b = w.start.pruefen()
+        assertTrue("${b.vorher}", b.vorher is Kettenbefund.Bruch)
+        assertEquals(Ereignisart.PROTOKOLL_BRUCH, checkNotNull(b.ereignis).art)
+        assertNull(b.ausfall)
+        assertArrayEquals("Beweis bleibt liegen", vorher, w.bytes())
+    }
+
+    @Test
+    fun `Schluessel rechnet nicht - Ausfall WARNUNG statt PROTOKOLL_BRUCH (E-35)`() {
+        welt().schreiben(3)
+        val ohne = welt(FakeProtokollSchluessel(fehlt = true))
+        val b = ohne.start.pruefen()
+        assertTrue(b.vorher is Kettenbefund.Unpruefbar)
+        assertNull(b.ereignis)
+        assertEquals(Befundart.AUSFALL, checkNotNull(b.ausfall).art)
+        assertTrue("ohne Schlüssel wird nichts geschrieben", ohne.protokoll.eintragen(ohne.eintrag("x")).isFailure)
+        assertEquals(3, ohne.datei.zeilen().size)
+    }
+
+    @Test
+    fun `Kuerzung schreibt erst den Vermerk und ergibt eine intakte Kette`() {
+        val w = welt()
+        w.schreiben(20)
+        assertTrue(w.protokoll.kuerzen(5).getOrThrow())
+        val zeilen = w.datei.zeilen()
+        assertEquals(6, zeilen.size)
+        assertEquals(Eintragstyp.KUERZUNG.name, Kette.lesen(zeilen.last())?.typ)
+        assertEquals(Kettenbefund.Intakt(6), w.protokoll.pruefen())
+        w.schreiben(3)
+        assertEquals(Kettenbefund.Intakt(9), w.protokoll.pruefen())
+    }
+
+    @Test
+    fun `Regelkuerzung ueber der Zeilengrenze`() {
+        val w = welt(hoechstZeilen = 10)
+        w.schreiben(10 + 100 + 1)
+        val anzahl = w.datei.zeilen().size
+        assertTrue("$anzahl Zeilen", anzahl <= 11)
+        assertEquals(Kettenbefund.Intakt(anzahl), w.protokoll.pruefen())
+    }
+
+    @Test
+    fun `ersetzen ist atomar - Abbruch vor dem Umbenennen laesst die alte Datei intakt`() {
+        val w = welt(vorUmbenennen = { throw IOException("Stromausfall vor dem Umbenennen") })
+        w.schreiben(10)
+        assertTrue(w.protokoll.kuerzen(3).isFailure)
+        // Vermerk ist geschrieben, die Datei aber nicht ersetzt: ungekürzt und intakt (kern/Kuerzung).
+        assertEquals(Kettenbefund.Intakt(11), w.protokoll.pruefen())
+        assertTrue("Temp-Datei bleibt liegen", File(tmp.root, JsonlProtokollDatei.DATEI + ".neu").exists())
+        // Nach dem „Neustart“ (neue Instanz ohne Störung) geht alles weiter; die Temp-Datei stört nicht.
+        val neu = welt()
+        assertEquals(Kettenbefund.Intakt(11), neu.start.pruefen().nachher)
+        neu.schreiben(1)
+        assertTrue(neu.protokoll.kuerzen(3).getOrThrow())
+        assertEquals(Kettenbefund.Intakt(4), neu.protokoll.pruefen())
+    }
+
+    @Test
+    fun `E-29 - volles Protokoll wird vor der Verweigerung gekuerzt`() {
+        val w = welt(hoechstBytes = 3_000)
+        w.schreiben(60)
+        assertTrue(w.datei.laenge() <= 3_000 + JsonlProtokollDatei.RESERVE_BYTES)
+        assertEquals(Kettenbefund.Intakt(w.datei.zeilen().size), w.protokoll.pruefen())
+        assertTrue(w.datei.zeilen().any { Kette.lesen(it)?.typ == Eintragstyp.KUERZUNG.name })
+    }
+
+    @Test
+    fun `ohne Kuerzungsmoeglichkeit bleibt die Verweigerung`() {
+        val w = welt(hoechstBytes = 10)
+        assertTrue(w.protokoll.eintragen(w.eintrag("passt nicht")).isFailure)
+        assertTrue(w.datei.leer())
+    }
+
+    @Test
+    fun `Kopf ist eine eigene atomare Datei mit Schemafeld`() {
+        val w = welt()
+        w.schreiben(1)
+        val kopf = File(tmp.root, JsonlProtokollDatei.KOPF).readText()
+        assertTrue(kopf, kopf.contains("\"v\":1"))
+        assertNotNull(w.datei.kopf())
+        File(tmp.root, JsonlProtokollDatei.KOPF).writeText("kaputt")
+        assertNull("unlesbarer Kopf gilt als leer", w.datei.kopf())
+        assertTrue(w.start.pruefen().vorher is Kettenbefund.Abbruch)
+    }
+}

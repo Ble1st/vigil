@@ -1,0 +1,79 @@
+package de.ble1st.vigil.daten.protokoll
+
+import de.ble1st.vigil.kern.modell.Protokollzeile
+import de.ble1st.vigil.kern.ports.Protokoll
+import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintrag
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.Protokollbuch
+import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
+import de.ble1st.vigil.kern.protokoll.Protokollschreiber
+
+/**
+ * Das Protokoll der App (Ports [Protokoll] für den Änderungspfad und [Protokollbuch] für Ereignisse, Reaktionen,
+ * Wächter): der [Protokollschreiber] aus `:kern` über der [JsonlProtokollDatei], dazu die Kürzung.
+ *
+ * * **Regelkürzung:** Nach einem Eintrag mit mehr als [hoechstZeilen] + [SPIELRAUM] Zeilen wird auf
+ *   [hoechstZeilen] gekürzt (verketteter Vermerk zuerst, dann atomares Ersetzen; Warden `AuditKuerzung`).
+ * * **E-29:** Scheitert ein Eintrag, wird **vor** der Verweigerung gekürzt (auf die Hälfte, mit Reserve für den
+ *   Vermerk) und der Eintrag einmal wiederholt – nur wenn der gescheiterte Versuch keine vollständige Zeile
+ *   hinterlassen hat (sonst stünde sie doppelt da; der Kopf wird beim nächsten Eintrag nachgezogen).
+ *
+ * Ohne nutzbaren Schlüssel schreibt der Schreiber nichts (keine unsignierten Zeilen); der Änderungspfad verweigert
+ * dann (E-29), der Start meldet einen Ausfall (E-35).
+ */
+class DatenProtokoll(
+    val datei: JsonlProtokollDatei,
+    val schluessel: ProtokollSchluessel,
+    private val uhr: Uhr,
+    private val hoechstZeilen: Int = HOECHST_ZEILEN,
+) : Protokoll,
+    Protokollbuch {
+    private val schreiber = Protokollschreiber(datei, schluessel)
+
+    @Synchronized
+    override fun eintragen(eintrag: Eintrag): Result<Unit> {
+        val vorher = runCatching { datei.laenge() }.getOrDefault(-1L)
+        val erst = schreiber.eintragen(eintrag)
+        if (erst.isSuccess) {
+            regelkuerzung()
+            return erst
+        }
+        val gelandet = runCatching { datei.laenge() != vorher && datei.endetMitZeilenende() }.getOrDefault(true)
+        val gekuerzt = notkuerzung()
+        return if (gekuerzt && !gelandet) schreiber.eintragen(eintrag) else erst
+    }
+
+    override fun schreiben(zeile: Protokollzeile): Result<Unit> = eintragen(Eintraege.vorgang(zeile))
+
+    /** Kettenprüfung der Datei mit dem Schlüssel (6-h-Takt ab M4, Debug-Empfänger, Start). */
+    @Synchronized
+    fun pruefen(): Kettenbefund = runCatching { Kettenpruefung.pruefen(datei.zeilen(), datei.kopf(), schluessel) }
+        .getOrElse { Kettenbefund.Unpruefbar("Protokoll nicht lesbar: ${it.javaClass.simpleName}") }
+
+    /** Kürzt auf höchstens [behalten] alte Zeilen plus Vermerk; `true` = gekürzt. */
+    @Synchronized
+    fun kuerzen(behalten: Int): Result<Boolean> = schreiber.kuerzen(behalten, uhr.wandMs(), uhr.laufMs())
+
+    private fun regelkuerzung() {
+        val anzahl = runCatching { datei.zeilen().size }.getOrDefault(0)
+        if (anzahl > hoechstZeilen + SPIELRAUM) kuerzen(hoechstZeilen)
+    }
+
+    private fun notkuerzung(): Boolean {
+        val anzahl = runCatching { datei.zeilen().size }.getOrDefault(0)
+        if (anzahl < 2) return false
+        val behalten = maxOf(1, anzahl / 2)
+        return datei.kuerzungsreserve { kuerzen(behalten) }.getOrDefault(false)
+    }
+
+    companion object {
+        /** Wie Warden `AuditLog.MAX_ENTRIES`. */
+        const val HOECHST_ZEILEN: Int = 2000
+
+        /** Gekürzt wird erst 100 Zeilen darüber (Warden `JsonLinesStore.trimSlack`): Kürzen kostet einen Durchlauf. */
+        const val SPIELRAUM: Int = 100
+    }
+}
