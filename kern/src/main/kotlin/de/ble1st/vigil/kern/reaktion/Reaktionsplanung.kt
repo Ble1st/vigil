@@ -1,0 +1,158 @@
+package de.ble1st.vigil.kern.reaktion
+
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.PAKET
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Soll
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.profil.Profile
+
+/**
+ * Lage für eine Reaktion (Fakten zum Ausführungszeitpunkt, `:laufzeit`/`:geraet` ab M4).
+ *
+ * @property afu Gerät seit dem Start mindestens einmal entsperrt (`UserManager.isUserUnlocked`).
+ * @property anrufAktiv laufender Anruf (Notruf!); `null` = nicht lesbar ⇒ wie „ja“ (Neustart wartet).
+ * @property boot `Settings.Global.BOOT_COUNT`, −1 = unbekannt.
+ * @property laufMs `elapsedRealtime` jetzt.
+ * @property soll gespeicherter Soll (für `STUFE_ANHEBEN` und den Einzelschalter `forensik_schutz`).
+ */
+data class Reaktionslage(
+    val afu: Boolean,
+    val anrufAktiv: Boolean?,
+    val boot: Long,
+    val laufMs: Long,
+    val soll: Soll,
+) {
+    val forensikSchutz: Boolean get() = FORENSIK_SCHUTZ in soll.ids
+
+    companion object {
+        val FORENSIK_SCHUTZ: KatalogId = KatalogId("forensik_schutz")
+    }
+}
+
+/** Merker des letzten Vigil-Reaktionsneustarts (persistent, **vor** dem Neustart geschrieben; `:daten`, M2). */
+data class Neustartmarke(val boot: Long, val laufMs: Long)
+
+/** Entscheidung über einen Reaktionsneustart (Warden `sentinel/RegelNeustart.kt`, `RegelNeustartRegel`). */
+enum class Neustartentscheidung(val grund: String) {
+    NEUSTART("Neustart in den BFU-Zustand"),
+    SCHLEIFE("Art erlaubt keinen Neustart (Schleifengefahr)"),
+    FORENSIK_AUS("USB bei Sperre ohne Einzelschalter forensik_schutz"),
+    BEREITS_BFU("bereits im BFU-Zustand"),
+    ANRUF("Anruf läuft oder nicht lesbar – Neustart übersprungen"),
+    ZU_FRUEH("letzter Reaktionsneustart vor weniger als 10 min (Schleifenschutz)"),
+}
+
+/** Schleifenschutz und Anruf-Regel des Reaktionsneustarts (rein). */
+object Neustartregel {
+    const val SPERRFRIST_MS: Long = 10 * 60_000L
+
+    fun entscheiden(art: Ereignisart, lage: Reaktionslage, marke: Neustartmarke?): Neustartentscheidung = when {
+        Aktion.NEUSTART_BFU !in Reaktionstabelle.erlaubt(art) -> Neustartentscheidung.SCHLEIFE
+        art == Ereignisart.USB_BEI_SPERRE && !lage.forensikSchutz -> Neustartentscheidung.FORENSIK_AUS
+        !lage.afu -> Neustartentscheidung.BEREITS_BFU
+        lage.anrufAktiv != false -> Neustartentscheidung.ANRUF
+        zuFrueh(lage, marke) -> Neustartentscheidung.ZU_FRUEH
+        else -> Neustartentscheidung.NEUSTART
+    }
+
+    /**
+     * Im selben Boot zählt die Laufzeit seit der Marke; nach einem Neustart ist die Laufzeit des neuen Boots die
+     * Untergrenze der vergangenen Zeit (Warden: in den ersten 10 min nach einem Reaktionsneustart keiner mehr).
+     */
+    fun zuFrueh(lage: Reaktionslage, marke: Neustartmarke?): Boolean = when {
+        marke == null -> false
+        marke.boot == lage.boot && lage.boot >= 0 && lage.laufMs >= marke.laufMs ->
+            lage.laufMs - marke.laufMs < SPERRFRIST_MS
+        else -> lage.laufMs < SPERRFRIST_MS
+    }
+}
+
+/** Ein auszuführender Schritt einer Reaktion. */
+sealed interface Befehl {
+    val aktion: Aktion
+
+    data class Melden(val stufe: Meldestufe) : Befehl {
+        override val aktion: Aktion get() = Aktion.MELDEN
+    }
+
+    /** Über den Änderungspfad (Herkunft REAKTION) – `RICHTLINIE_EIN`, `STUFE_ANHEBEN`. */
+    data class Aenderung(override val aktion: Aktion, val auftrag: Auftrag) : Befehl
+
+    data class Paket(override val aktion: Aktion, val paket: String) : Befehl
+
+    data class Geraet(override val aktion: Aktion) : Befehl
+
+    data class Uebersprungen(override val aktion: Aktion, val grund: String) : Befehl
+}
+
+/**
+ * Ereignis + Belegung + Lage → Befehle (rein, deterministisch). Reihenfolge: melden, Änderungen, Pakete, Funk,
+ * Kiosk, sperren, zuletzt der Neustart (danach läuft nichts mehr). Reaktionen erzeugen nur Verschärfungen:
+ * Richtlinien nur als Einschalten bzw. Stufenanhebung über den Änderungspfad (Herkunft REAKTION, der selbst nie
+ * lockert), alles andere ist Laufzeitwirkung ohne Soll-Änderung.
+ */
+object Reaktionsplanung {
+    private val REIHENFOLGE = listOf(
+        Aktion.MELDEN, Aktion.RICHTLINIE_EIN, Aktion.STUFE_ANHEBEN, Aktion.PAKETE_PAUSIEREN, Aktion.RECHTE_ENTZIEHEN,
+        Aktion.WLAN_AUS, Aktion.BT_AUS, Aktion.KIOSK_EIN, Aktion.SPERREN, Aktion.NEUSTART_BFU,
+    )
+
+    /** @param gefaltet vom Flutschutz nur gezählt: keine Meldung, die übrigen Reaktionen laufen. */
+    fun planen(
+        e: Ereignis,
+        reaktionen: Set<Reaktion>,
+        lage: Reaktionslage,
+        marke: Neustartmarke?,
+        gefaltet: Boolean,
+    ): List<Befehl> {
+        val erlaubt = Reaktionstabelle.erlaubt(e.art)
+        return reaktionen.sortedWith(compareBy({ REIHENFOLGE.indexOf(it.aktion) }, { it.id?.wert.orEmpty() }))
+            .map { r ->
+                if (r.aktion !in erlaubt) {
+                    Befehl.Uebersprungen(r.aktion, "für ${e.art} nicht erlaubt")
+                } else {
+                    befehl(e, r, lage, marke, gefaltet)
+                }
+            }
+    }
+
+    private fun befehl(
+        e: Ereignis,
+        r: Reaktion,
+        lage: Reaktionslage,
+        marke: Neustartmarke?,
+        gefaltet: Boolean,
+    ): Befehl =
+        when (r.aktion) {
+            Aktion.MELDEN -> melden(e, gefaltet)
+            Aktion.RICHTLINIE_EIN ->
+                Befehl.Aenderung(r.aktion, Auftrag.Einzeln(checkNotNull(r.id), true, Herkunft.REAKTION))
+            Aktion.STUFE_ANHEBEN -> anheben(lage)
+            Aktion.PAKETE_PAUSIEREN, Aktion.RECHTE_ENTZIEHEN ->
+                e.nutzlast[PAKET]?.let { Befehl.Paket(r.aktion, it) } ?: Befehl.Uebersprungen(r.aktion, "kein Paket")
+            Aktion.NEUSTART_BFU -> when (val n = Neustartregel.entscheiden(e.art, lage, marke)) {
+                Neustartentscheidung.NEUSTART -> Befehl.Geraet(r.aktion)
+                else -> Befehl.Uebersprungen(r.aktion, n.grund)
+            }
+            Aktion.SPERREN, Aktion.WLAN_AUS, Aktion.BT_AUS, Aktion.KIOSK_EIN -> Befehl.Geraet(r.aktion)
+        }
+
+    private fun melden(e: Ereignis, gefaltet: Boolean): Befehl = when {
+        gefaltet -> Befehl.Uebersprungen(Aktion.MELDEN, "Flutschutz: zusammengefasst")
+        e.stufe == Meldestufe.HINWEIS -> Befehl.Uebersprungen(Aktion.MELDEN, "Hinweis: nur Wochenbericht")
+        else -> Befehl.Melden(e.stufe)
+    }
+
+    /** Alltag (oder keine Stufe) → Festung, nur additiv (`Profile.stufenwechsel`). */
+    private fun anheben(lage: Reaktionslage): Befehl = if (lage.soll.wahl.stufe == Stufe.FESTUNG) {
+        Befehl.Uebersprungen(Aktion.STUFE_ANHEBEN, "Stufe ist schon Festung")
+    } else {
+        val wahl = Profile.stufenwechsel(lage.soll.wahl, Stufe.FESTUNG)
+        Befehl.Aenderung(Aktion.STUFE_ANHEBEN, Auftrag.Wahl(wahl, Herkunft.REAKTION))
+    }
+}

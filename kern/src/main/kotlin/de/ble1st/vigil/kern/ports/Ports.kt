@@ -45,6 +45,14 @@ fun interface Protokoll {
 }
 
 /**
+ * Port: der eine serielle Ausführer (Plan §2.8, Warden `sentinel/RegelAusfuehrer.kt`): FIFO, ein Faden, nie der
+ * Hauptfaden. Implementierung in `:laufzeit` (M4, `limitedParallelism(1)`); `:kern` bleibt synchron.
+ */
+fun interface Strang {
+    fun einreihen(aufgabe: () -> Unit)
+}
+
+/**
  * Port: Uhren. [laufMs] = `elapsedRealtime` (monoton, nicht verstellbar, beginnt nach jedem Neustart bei
  * null), [wandMs] = Wanduhr (verstellbar, überlebt Neustarts).
  */

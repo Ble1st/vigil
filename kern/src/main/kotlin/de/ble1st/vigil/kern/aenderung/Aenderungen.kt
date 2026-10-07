@@ -25,6 +25,8 @@ import de.ble1st.vigil.kern.ports.Protokoll
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
+import de.ble1st.vigil.kern.reaktion.ReaktionsSpeicher
+import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.kern.pruefstelle.Relevanz
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 
@@ -52,6 +54,9 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
  * 9. **Soll abschließen:** offen bleibt jede ID ohne bestätigtes Rücklesen (nie als bestätigt gespeichert).
  * 10. **Eine Schrittzeile je Planschritt** mit Ergebnis und Soll-Stand.
  *
+ * Die **Reaktionstabelle** (E-13, [Auftrag.Reaktionswahl]) ändert sich ebenfalls nur hier: Herkunft OBERFLAECHE,
+ * Aktionen in der erlaubten Menge, frischer Nachweis (auch zum Verschärfen), Kopfzeile vor dem Speichern.
+ *
  * Wirft nie; jeder Port-Fehler wird zum [Ergebnis]. Läuft synchron auf dem einen Strang (`:laufzeit`).
  */
 class Aenderungen(
@@ -60,6 +65,7 @@ class Aenderungen(
     private val protokoll: Protokoll,
     private val uhr: Uhr,
     private val frischePin: FrischePin,
+    private val reaktionsSpeicher: ReaktionsSpeicher,
 ) {
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
@@ -72,7 +78,14 @@ class Aenderungen(
     /** Ablehnung vor jeder Wirkung, mit der Entscheidung für die Kopfzeile. */
     private class Ablehnung(val ergebnis: Ergebnis, val entscheidung: Vorgangsentscheidung, val codes: List<Pruefcode>)
 
-    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
+    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis =
+        if (auftrag is Auftrag.Reaktionswahl) {
+            reaktionWaehlen(uhr.laufMs(), auftrag, freigabe)
+        } else {
+            richtlinien(auftrag, freigabe, fakten)
+        }
+
+    private fun richtlinien(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
         val vorgang = uhr.laufMs()
         val lage = lageLesen(fakten).getOrElse { fehler ->
             return ablehnen(vorgang, auftrag, abgebrochen("Lage nicht lesbar (${fehler.javaClass.simpleName})"))
@@ -86,6 +99,35 @@ class Aenderungen(
             ablehnen(vorgang, auftrag, ablehnung)
         } else {
             durchfuehren(vorgang, auftrag, einfuehrungAbschliessen(plan, lage), lage)
+        }
+    }
+
+    /** E-13: Reaktionstabelle einstellen – nur Oberfläche, erlaubte Menge, frischer Nachweis, Kopfzeile zuerst. */
+    private fun reaktionWaehlen(vorgang: Long, a: Auftrag.Reaktionswahl, freigabe: Freigabe): Ergebnis {
+        val fehler = Reaktionstabelle.fehler(a.art, a.reaktionen)
+        val ablehnung = when {
+            a.herkunft == Herkunft.KACHEL ->
+                verweigert("Reaktionstabelle nur in der App", listOf(Pruefcode.KACHEL_NUR_IN_APP))
+            a.herkunft != Herkunft.OBERFLAECHE -> verweigert("Reaktionstabelle nur über die Oberfläche (E-13)")
+            fehler != null -> verweigert(fehler)
+            freigabe.nachweis?.let { frischePin.einloesen(it, emptySet(), a) } != true -> Ablehnung(
+                Ergebnis.BrauchtFrischePin(emptySet()),
+                Vorgangsentscheidung.BRAUCHT_FRISCHE_PIN,
+                emptyList(),
+            )
+            else -> null
+        }
+        val kopf = zeile(vorgang, a, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, beschreibung(a))
+        return when {
+            ablehnung != null -> ablehnen(vorgang, a, ablehnung)
+            protokollieren(kopf).isFailure -> Ergebnis.Abgebrochen("Protokoll nicht schreibbar")
+            else -> {
+                val gespeichert = runCatching {
+                    reaktionsSpeicher.schreiben(reaktionsSpeicher.lesen().mit(a.art, a.reaktionen)).getOrThrow()
+                }.isSuccess
+                val abbruch = if (gespeichert) null else "Reaktionstabelle nicht gespeichert"
+                Ergebnis.Ausgefuehrt(emptyList(), gespeichert, abbruch)
+            }
         }
     }
 
@@ -105,7 +147,7 @@ class Aenderungen(
         val unbekannt = when (auftrag) {
             is Auftrag.Einzeln -> setOf(auftrag.id) - Katalog.ids
             is Auftrag.Wahl -> auftrag.wahl.ein + auftrag.wahl.aus - Katalog.ids
-            is Auftrag.Abgleich, Auftrag.Uebernahme -> emptySet()
+            is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl -> emptySet()
         }
         return when {
             (h == Herkunft.ABGLEICH) != (auftrag is Auftrag.Abgleich) ->
@@ -349,14 +391,15 @@ class Aenderungen(
             }
         }
 
-        private fun beschreibung(auftrag: Auftrag, plan: Aenderungsplan): String {
-            val was = when (auftrag) {
-                is Auftrag.Einzeln -> "Einzeln ${auftrag.id} ${if (auftrag.an) "an" else "aus"}"
-                is Auftrag.Wahl -> "Wahl Stufe ${auftrag.wahl.stufe}, Zusatz ${auftrag.wahl.zusatz.sorted()}"
-                is Auftrag.Abgleich -> "Abgleich ${auftrag.ids.sorted()}"
-                Auftrag.Uebernahme -> "Übernahme des Ist als Soll"
-            }
-            return "$was; aus ${plan.aus.sorted()}; ein ${plan.ein.sorted()}"
+        private fun beschreibung(auftrag: Auftrag, plan: Aenderungsplan): String =
+            "${beschreibung(auftrag)}; aus ${plan.aus.sorted()}; ein ${plan.ein.sorted()}"
+
+        private fun beschreibung(auftrag: Auftrag): String = when (auftrag) {
+            is Auftrag.Einzeln -> "Einzeln ${auftrag.id} ${if (auftrag.an) "an" else "aus"}"
+            is Auftrag.Wahl -> "Wahl Stufe ${auftrag.wahl.stufe}, Zusatz ${auftrag.wahl.zusatz.sorted()}"
+            is Auftrag.Abgleich -> "Abgleich ${auftrag.ids.sorted()}"
+            Auftrag.Uebernahme -> "Übernahme des Ist als Soll"
+            is Auftrag.Reaktionswahl -> "Reaktion ${auftrag.art} → ${auftrag.reaktionen.map { it.toString() }.sorted()}"
         }
     }
 }

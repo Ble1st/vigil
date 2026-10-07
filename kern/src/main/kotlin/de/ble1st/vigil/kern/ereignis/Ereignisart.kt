@@ -1,0 +1,73 @@
+package de.ble1st.vigil.kern.ereignis
+
+/**
+ * Meldestufe (Warden `sentinel/WaechterMeldungen.kt` `MeldeStufe`, Plan §4.3): [HINWEIS] steht nur im Protokoll
+ * und im Wochenbericht, [WARNUNG] und [GEFAHR] werden gemeldet (Kanäle in `:laufzeit`, M4).
+ */
+enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
+
+/**
+ * Die **30 Ereignisarten** von Vigil (Plan §5.5) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
+ * Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und ab M4/M5 einen Erzeuger.
+ *
+ * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
+ *
+ * @property stufe Standard-Meldestufe (Plan §5.1/§5.2); ein Bewerter darf sie je Ereignis anpassen (etwa
+ *   `ADB_AN` vor der Einrichtung als Hinweis, Datenträger bei gesperrtem Gerät als Warnung).
+ * @property pflicht Pflichtfelder der Nutzlast (nie Kennungen oder Geheimnisse: Paketname, Katalog-IDs, Zahlen).
+ * @property schluessel Felder, die zusammen mit der Art den Entprell-Schlüssel bilden (Teilmenge von [pflicht]).
+ */
+enum class Ereignisart(
+    val stufe: Meldestufe,
+    val pflicht: List<String> = emptyList(),
+    val schluessel: List<String> = pflicht,
+) {
+    // K-B: Schadsoftware (Plan §5.1)
+    BEDIENUNGSHILFE_NEU(Meldestufe.GEFAHR, listOf(PAKET)),
+    ZUGRIFF_NEU(Meldestufe.GEFAHR, listOf(PAKET)),
+    GERAETEADMIN_NEU(Meldestufe.GEFAHR, listOf(PAKET)),
+    AUTOFILL_NEU(Meldestufe.WARNUNG, listOf(PAKET)),
+    OVERLAY_NEU(Meldestufe.WARNUNG, listOf(PAKET)),
+    APP_AUFFAELLIG(Meldestufe.WARNUNG, listOf(PAKET, BEFUND)),
+    ADB_AN(Meldestufe.GEFAHR),
+    NUTZER_CA_NEU(Meldestufe.GEFAHR, listOf(SHA256)),
+    SICHERHEITSPROTOKOLL(Meldestufe.WARNUNG, listOf(TAG)),
+    STANDARD_APP_GEAENDERT(Meldestufe.WARNUNG, listOf(ROLLE, PAKET)),
+    KENNUNG_GEAENDERT(Meldestufe.HINWEIS, listOf(KENNUNG)),
+    KONTO_GEAENDERT(Meldestufe.WARNUNG, listOf(RICHTUNG)),
+    DATENTRAEGER_EIN(Meldestufe.HINWEIS),
+    DATENTRAEGER_AUS(Meldestufe.HINWEIS),
+    UHR_VERSTELLT(Meldestufe.HINWEIS, listOf(SPRUNG_MS), schluessel = emptyList()),
+    SOLL_ABWEICHUNG(Meldestufe.WARNUNG, listOf(IDS)),
+    PROTOKOLL_BRUCH(Meldestufe.GEFAHR, listOf(BEFUND)),
+
+    // K-C: Gerät in fremder Hand (Plan §5.2)
+    USB_BEI_SPERRE(Meldestufe.GEFAHR),
+    FEHLVERSUCH(Meldestufe.HINWEIS, listOf(ANZAHL)),
+    FEHLVERSUCHE_SCHWELLE(Meldestufe.GEFAHR, listOf(ANZAHL)),
+    DISPLAYSPERRE_SCHWAECHER(Meldestufe.GEFAHR),
+    BIOMETRIE_NEU(Meldestufe.GEFAHR),
+    ABGESICHERTER_START(Meldestufe.WARNUNG),
+    UNERWARTETER_NEUSTART(Meldestufe.HINWEIS),
+    SIM_ENTNOMMEN_GESPERRT(Meldestufe.GEFAHR),
+    OFFLINE_SEIT(Meldestufe.WARNUNG, listOf(MINUTEN)),
+    NOTFALL_PIN(Meldestufe.GEFAHR),
+
+    // Zustandswechsel, die nur als Auslöser dienen (Warden SCREEN_OFF, USER_PRESENT, BOOT_COMPLETED)
+    BILDSCHIRM_AUS(Meldestufe.HINWEIS),
+    ENTSPERRT(Meldestufe.HINWEIS),
+    GESTARTET(Meldestufe.HINWEIS),
+}
+
+/** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
+const val PAKET: String = "paket"
+const val BEFUND: String = "befund"
+const val SHA256: String = "sha256"
+const val TAG: String = "tag"
+const val ROLLE: String = "rolle"
+const val KENNUNG: String = "kennung"
+const val RICHTUNG: String = "richtung"
+const val SPRUNG_MS: String = "sprungMs"
+const val IDS: String = "ids"
+const val ANZAHL: String = "anzahl"
+const val MINUTEN: String = "minuten"

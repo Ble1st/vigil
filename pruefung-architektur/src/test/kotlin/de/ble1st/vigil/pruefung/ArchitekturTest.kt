@@ -5,6 +5,7 @@ import com.lemonappdev.konsist.api.container.KoScope
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 /**
@@ -134,6 +135,58 @@ class ArchitekturTest {
         },
     )
 
+    /**
+     * Plan §6.4 Regel 2 (zweiter Teil): `neustart(`/`sperrenJetzt(` nur in `kern/reaktion`, `kern/aenderung` und
+     * `laufzeit/AutomatikAusfuehrer.kt` (ab M5). Die Fakes in `:testing` implementieren den Port nur.
+     */
+    @Test
+    fun `neustart und sperrenJetzt nur in Reaktion und Aenderungspfad`() = erwarteLeer(
+        "neustart(/sperrenJetzt( nur in kern/reaktion, kern/aenderung, laufzeit/AutomatikAusfuehrer.kt",
+        produktion().filter { it.moduleName != "testing" }.filter { d ->
+            NEUSTART_SPERREN.containsMatchIn(nurCode(d.text)) && NEUSTART_ERLAUBT.none { d.path.contains(it) }
+        }.map { it.path },
+    )
+
+    /** Die Ereignisarten laut `kern/ereignis/Ereignisart.kt` (Konsist liest die Enum-Konstanten). */
+    private fun ereignisarten(): List<String> = modul("kern").filter { it.path.endsWith("/ereignis/Ereignisart.kt") }
+        .flatMap { d -> d.classes().filter { it.name == "Ereignisart" } }
+        .flatMap { k -> k.enumConstants.map { it.name } }
+
+    /**
+     * Plan §6.4 Regel 4, Teil „Tabellenzeile“: Jede Ereignisart steht ausdrücklich in beiden `when`-Zweigen der
+     * Reaktionstabelle (erlaubte Menge und Standard) – der Compiler erzwingt die Vollständigkeit, dieser Test,
+     * dass niemand sie durch einen `else`-Zweig ersetzt.
+     */
+    @Test
+    fun `jede Ereignisart hat eine Zeile in der Reaktionstabelle`() {
+        val arten = ereignisarten()
+        assertTrue(arten.size == ANZAHL_EREIGNISARTEN) { "${arten.size} statt $ANZAHL_EREIGNISARTEN Arten (Plan §5.5)" }
+        val tabelle = modul("kern").single { it.path.endsWith("/reaktion/Reaktionstabelle.kt") }
+        val code = nurCode(tabelle.text).lines().filterNot { it.startsWith("import ") }.joinToString("\n")
+        assertFalse(ELSE_ZWEIG.containsMatchIn(code)) { "Reaktionstabelle mit else-Zweig" }
+        erwarteLeer(
+            "jede Ereignisart in erlaubt() und standard() der Reaktionstabelle (Plan §6.4 Regel 4)",
+            arten.filter { a -> Regex("\\b$a\\b").findAll(code).count() < 2 },
+        )
+    }
+
+    /**
+     * Plan §6.4 Regel 4, Teil „Produktionserzeuger“: Jede Ereignisart wird außerhalb von `kern/ereignis` und
+     * `kern/reaktion` von Produktionscode erzeugt (Bewerter, Automaten, Wächter). Die Erzeuger entstehen ab M4
+     * (Wächter K-B) und M5 (Automaten); bis dahin ist die Regel vorbereitet, aber abgeschaltet – nicht weggelassen.
+     */
+    @Disabled("ab M4: Erzeuger der Ereignisarten (Bewerter, Automaten) entstehen in M4/M5 (Plan §8)")
+    @Test
+    fun `jede Ereignisart hat einen Produktionserzeuger`() {
+        val erzeuger = produktion().filter { it.moduleName != "testing" }
+            .filterNot { d -> listOf("/kern/ereignis/", "/kern/reaktion/").any { d.path.contains(it) } }
+            .map { nurCode(it.text) }
+        erwarteLeer(
+            "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
+            ereignisarten().filter { a -> erzeuger.none { Regex("\\bEreignisart\\.$a\\b").containsMatchIn(it) } },
+        )
+    }
+
     @Test
     fun `keine Simulatoren in main`() = erwarteLeer(
         "src/main ohne Simulator/Simulation, Debug-Hilfen nur in src/debug (Plan §6.4 Regel 8)",
@@ -180,6 +233,16 @@ class ArchitekturTest {
         val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device")
         val LOESCHNAMEN = listOf("loesch", "wipe")
         const val MIN_BEGRUENDUNG = 20
+        const val ANZAHL_EREIGNISARTEN = 30
+
+        /** Aufruf `x.neustart(` oder `x.sperrenJetzt(` (Deklarationen ohne Punkt zählen nicht). */
+        val NEUSTART_SPERREN = Regex("""\.\s*(neustart|sperrenJetzt)\s*\(""")
+        val NEUSTART_ERLAUBT = listOf(
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/reaktion/",
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/",
+            "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/AutomatikAusfuehrer.kt",
+        )
+        val ELSE_ZWEIG = Regex("""\belse\s*->""")
 
         /** Ein Setz-Aufruf auf einem Empfänger: `geraet.setzen(`, `it.setzen(`, `massnahme.setzen(`. */
         val SETZEN = Regex("""\.\s*setzen\s*\(""")

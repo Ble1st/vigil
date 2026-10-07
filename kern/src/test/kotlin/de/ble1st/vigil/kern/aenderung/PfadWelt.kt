@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakeProtokoll
+import de.ble1st.vigil.testing.FakeReaktionsSpeicher
 import de.ble1st.vigil.testing.FakeSollSpeicher
 import de.ble1st.vigil.testing.FakeUhr
 import de.ble1st.vigil.testing.NachweisArt
@@ -32,7 +33,8 @@ class PfadWelt(
     /** Fremder Dienst (Bedienungshilfe, Zugriff, Autofill) aktiv – Nachweis nur als Einmal-Token (E-31). */
     var fremderDienst: Boolean = false
     val pin = FrischePin(uhr) { fremderDienst }
-    val pfad = Aenderungen(geraet, speicher, protokoll, uhr, pin)
+    val reaktionsSpeicher = FakeReaktionsSpeicher()
+    val pfad = Aenderungen(geraet, speicher, protokoll, uhr, pin, reaktionsSpeicher)
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =
         pfad.ausfuehren(auftrag, freigabe) { checkNotNull(fakten) { "Fakten nicht lesbar" } }

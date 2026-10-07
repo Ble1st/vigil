@@ -1,0 +1,182 @@
+package de.ble1st.vigil.kern.reaktion
+
+import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.modell.Anfrage
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.modell.Soll
+import de.ble1st.vigil.kern.modell.Urteil
+import de.ble1st.vigil.kern.ports.FaktenQuelle
+import de.ble1st.vigil.kern.ports.SollSpeicher
+import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Protokollbuch
+import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
+
+/**
+ * Port: Laufzeitwirkungen einer Reaktion (`:geraet`/`:laufzeit`, M4–M6). Ändert nie einen Soll. Wirft nicht;
+ * [neustart] liefert bei laufendem Anruf einen Fehler (DPM `IllegalStateException`, Warden AF-07).
+ */
+interface Reaktionsgeraet {
+    fun sperrenJetzt(): Result<Unit>
+
+    fun neustart(): Result<Unit>
+
+    fun wlanAus(): Result<Unit>
+
+    fun btAus(): Result<Unit>
+
+    /** Vigil-Kiosk streng starten (M6); die Prüfstelle (L2) hat vorher erlaubt. */
+    fun kioskEin(): Result<Unit>
+
+    /** Paket pausieren (M4); die Prüfstelle (L3) hat vorher erlaubt. */
+    fun paketPausieren(paket: String): Result<Unit>
+
+    /** Gefährliche Rechte entziehen (M4); die Prüfstelle (L3) hat vorher erlaubt. */
+    fun rechteEntziehen(paket: String): Result<Unit>
+}
+
+/** Port: Gerätezustand für die Lage (AFU, Anruf, Neustartzähler; `:geraet`, M4/M5). */
+interface Geraetezustand {
+    fun afu(): Boolean
+
+    /** `null` = nicht lesbar. */
+    fun anrufAktiv(): Boolean?
+
+    fun boot(): Long
+}
+
+/** Port: Merker des letzten Reaktionsneustarts (`:daten`, M2). */
+interface NeustartMerker {
+    fun lesen(): Neustartmarke?
+
+    fun schreiben(marke: Neustartmarke?): Result<Unit>
+}
+
+/** Port: Benachrichtigungen (`:laufzeit/meldung`, 3 Kanäle, M4). Hinweise erreichen ihn nie. */
+interface Melder {
+    fun melden(ereignis: Ereignis, stufe: Meldestufe)
+
+    /** Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. */
+    fun ausfall(befund: Waechterbefund)
+}
+
+/** Port: die eingestellte Reaktionstabelle (Zustand, `:daten`, M2). Schreiben nur aus dem Änderungspfad (E-13). */
+interface ReaktionsSpeicher {
+    fun lesen(): Belegung
+
+    fun schreiben(belegung: Belegung): Result<Unit>
+}
+
+/** Lesende Ports einer Reaktion: eingestellte Tabelle, Fakten (Prüfstelle), Soll. */
+data class Reaktionsquellen(val tabelle: ReaktionsSpeicher, val fakten: FaktenQuelle, val soll: SollSpeicher)
+
+/** Die Laufzeit-Ports einer Reaktion, gebündelt. */
+data class Reaktionsports(
+    val geraet: Reaktionsgeraet,
+    val zustand: Geraetezustand,
+    val merker: NeustartMerker,
+    val melder: Melder,
+)
+
+/** Was mit einem Befehl geschah. */
+data class Reaktionsbericht(val befehl: Befehl, val ok: Boolean, val text: String)
+
+/**
+ * Führt die Reaktion auf ein Ereignis aus (Plan §2.5, §4.3), seriell auf dem einen Strang (Aufrufer: `Ereignisse`).
+ * Richtlinien ändert sie **nur** über [Aenderungen.ausfuehren] mit Herkunft REAKTION (verschärfen, ohne Dialog);
+ * Kiosk und Pakete erst nach der Prüfstelle (L2/L3, ohne Dialog: Rückfrage = Verweigerung; unlesbare Fakten =
+ * Verweigerung). Vor dem Neustart: Merker schreiben (sonst kein Neustart) und Protokollzeile; scheitert der
+ * Neustart, gilt wieder der alte Merker. Je Befehl eine Protokollzeile `REAKTION`.
+ */
+class Reaktionen(
+    private val aenderungen: Aenderungen,
+    private val quellen: Reaktionsquellen,
+    private val ports: Reaktionsports,
+    private val buch: Protokollbuch,
+    private val uhr: Uhr,
+) {
+    fun reagieren(e: Ereignis, gefaltet: Boolean): List<Reaktionsbericht> {
+        val belegung = runCatching { quellen.tabelle.lesen() }.getOrDefault(Belegung.STANDARD)
+        val lage = Reaktionslage(
+            afu = runCatching { ports.zustand.afu() }.getOrDefault(true),
+            anrufAktiv = runCatching { ports.zustand.anrufAktiv() }.getOrNull(),
+            boot = runCatching { ports.zustand.boot() }.getOrDefault(-1L),
+            laufMs = uhr.laufMs(),
+            soll = runCatching { quellen.soll.lesen() }.getOrDefault(Soll.LEER),
+        )
+        val marke = runCatching { ports.merker.lesen() }.getOrNull()
+        val befehle = Reaktionsplanung.planen(e, belegung.fuer(e.art), lage, marke, gefaltet)
+        return befehle.map { b -> ausfuehren(e, b, lage, marke).also { protokollieren(e, it) } }
+    }
+
+    private fun ausfuehren(e: Ereignis, b: Befehl, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
+        when (b) {
+            is Befehl.Uebersprungen -> Reaktionsbericht(b, ok = true, text = "übersprungen: ${b.grund}")
+            is Befehl.Melden -> bericht(b, runCatching { ports.melder.melden(e, b.stufe) })
+            is Befehl.Aenderung -> {
+                val r = aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, quellen.fakten)
+                Reaktionsbericht(b, r is Ergebnis.Ausgefuehrt, r.javaClass.simpleName)
+            }
+            is Befehl.Paket -> paket(b)
+            is Befehl.Geraet -> geraet(e, b, lage, marke)
+        }
+
+    private fun paket(b: Befehl.Paket): Reaktionsbericht {
+        val urteil = pruefen(Anfrage.PaketeSperren(setOf(b.paket)))
+        if (urteil !is Urteil.Erlaubt) return Reaktionsbericht(b, false, "Prüfstelle: ${urteilText(urteil)}")
+        val r = if (b.aktion == Aktion.PAKETE_PAUSIEREN) {
+            ports.geraet.paketPausieren(b.paket)
+        } else {
+            ports.geraet.rechteEntziehen(b.paket)
+        }
+        return bericht(b, r)
+    }
+
+    private fun geraet(e: Ereignis, b: Befehl.Geraet, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
+        when (b.aktion) {
+            Aktion.SPERREN -> bericht(b, ports.geraet.sperrenJetzt())
+            Aktion.WLAN_AUS -> bericht(b, ports.geraet.wlanAus())
+            Aktion.BT_AUS -> bericht(b, ports.geraet.btAus())
+            Aktion.KIOSK_EIN -> {
+                val urteil = pruefen(Anfrage.KioskScharf(KioskStrenge.STRENG, emptySet(), null, ueberKachel = false))
+                if (urteil is Urteil.Erlaubt) {
+                    bericht(b, ports.geraet.kioskEin())
+                } else {
+                    Reaktionsbericht(b, false, "Prüfstelle: ${urteilText(urteil)}")
+                }
+            }
+            Aktion.NEUSTART_BFU -> neustart(e, b, lage, marke)
+            else -> Reaktionsbericht(b, false, "kein Gerätebefehl")
+        }
+
+    private fun neustart(e: Ereignis, b: Befehl.Geraet, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht {
+        val neu = Neustartmarke(lage.boot, lage.laufMs)
+        if (runCatching { ports.merker.schreiben(neu) }.getOrElse { Result.failure(it) }.isFailure) {
+            return Reaktionsbericht(b, false, "Neustart-Merker nicht schreibbar – kein Neustart (Schleifenschutz)")
+        }
+        protokollieren(e, Reaktionsbericht(b, true, "Neustart wird ausgelöst"))
+        val r = runCatching { ports.geraet.neustart() }.getOrElse { Result.failure(it) }
+        if (r.isFailure) ports.merker.schreiben(marke)
+        return bericht(b, r)
+    }
+
+    private fun pruefen(a: Anfrage): Urteil? =
+        runCatching { Pruefstelle.bewerten(a, quellen.fakten.fakten()) }.getOrNull()
+
+    private fun urteilText(u: Urteil?): String = u?.codes?.joinToString().takeUnless { it.isNullOrEmpty() }
+        ?: if (u == null) "Fakten nicht lesbar" else "Rückfrage ohne Dialog"
+
+    private fun bericht(b: Befehl, r: Result<Unit>): Reaktionsbericht =
+        Reaktionsbericht(b, r.isSuccess, if (r.isSuccess) "ausgeführt" else "fehlgeschlagen")
+
+    private fun protokollieren(e: Ereignis, r: Reaktionsbericht) {
+        val text = "${e.art}: ${r.befehl.aktion} – ${r.text}"
+        buch.eintragen(Eintraege.text(Eintragstyp.REAKTION, uhr.wandMs(), uhr.laufMs(), text))
+    }
+}

@@ -1,0 +1,108 @@
+package de.ble1st.vigil.kern.protokoll
+
+/** Ergebnis der Kettenprüfung (Plan §4.4: „Abbruch“ ≠ „Manipulation“). Positionen sind Dateizeilen ab 1. */
+sealed interface Kettenbefund {
+    /** Lückenlos, jede MAC stimmt (wenn geprüft), Kopf passt. */
+    data class Intakt(val zeilen: Int) : Kettenbefund
+
+    /**
+     * Schreiben wurde unterbrochen (Stromausfall): unvollständige letzte Zeile (Null-Bytes, abgeschnittenes JSON)
+     * oder Kopf genau eine gültige Zeile zurück. Warnung, keine Manipulation; der Schreiber zieht den Kopf nach.
+     */
+    data class Abbruch(val position: Int, val grund: String) : Kettenbefund
+
+    /** Manipulation oder Verlust: geänderte, vertauschte, fehlende oder eingeschobene Zeile, Kopf ohne Zeile. */
+    data class Bruch(val position: Int, val grund: String) : Kettenbefund
+
+    /** Der Protokollschlüssel rechnet nicht – die MACs sind nicht prüfbar (Ausfall, kein Bruch). */
+    data class Unpruefbar(val grund: String) : Kettenbefund
+}
+
+/**
+ * Kettenprüfung ohne Gerät (Warden `data/AuditChain.kt`, `JsonLinesStore.kt`; Plan §4.4, §5.1 #22): rein über
+ * die rohen Dateizeilen, den getrennt gespeicherten [Kettenkopf] und – wenn vorhanden – den MAC-Schlüssel.
+ * Ohne Schlüssel (Export-Prüfung am Gerät, M6) prüft sie nur Laufnummern und SHA-256-Verkettung.
+ *
+ * Regeln:
+ * * Nur die **letzte** Zeile darf unlesbar sein (Abbruch); weiter vorn ist eine unlesbare Zeile ein Bruch, denn
+ *   der Schreiber schneidet ein unvollständiges Ende vor dem nächsten Anhängen ab ([ProtokollDatei]).
+ * * Laufnummern lückenlos aufsteigend, `prev` = SHA-256 der Vorgängerzeile, MAC über den Rumpf.
+ * * Anfang: `n = 1` mit `prev` = [Kette.ANFANG], oder ein gekürzter Anfang, den ein verketteter
+ *   [Kuerzungsvermerk] genau belegt (`bis = n − 1`, `letzterHash = prev`; Warden `AuditKuerzung`).
+ * * Ende: Kopf = letzte Zeile (intakt) oder genau eine Zeile zurück (Abbruch zwischen Zeile und Kopf);
+ *   alles andere ist ein Bruch (abgeschnittenes Ende, Kopf ohne Zeile).
+ */
+object Kettenpruefung {
+    fun pruefen(zeilen: List<String>, kopf: Kettenkopf?, schluessel: ProtokollSchluessel? = null): Kettenbefund {
+        val roh = zeilen.dropLastWhile { it.isEmpty() }
+        val k = kopf ?: Kettenkopf.LEER
+        if (roh.isEmpty()) return if (k.n == 0L) Kettenbefund.Intakt(0) else bruch(1, "Datei leer, Kopf n=${k.n}")
+        val gelesen = roh.map(Kette::lesen)
+        val unlesbar = gelesen.dropLast(1).indexOfFirst { it == null }
+        val letzteUnlesbar = gelesen.last() == null
+        val gueltig = gelesen.filterNotNull()
+        return when {
+            unlesbar >= 0 -> bruch(unlesbar + 1, "unlesbare Zeile mitten in der Kette")
+            gueltig.isEmpty() && k.n == 0L -> Kettenbefund.Abbruch(1, "erste Zeile unvollständig")
+            gueltig.isEmpty() -> bruch(1, "einzige Zeile unlesbar")
+            else -> anfang(gueltig) ?: verkettung(gueltig) ?: macs(gueltig, schluessel)
+                ?: ende(gueltig, k, letzteUnlesbar)
+        }
+    }
+
+    /**
+     * Kopf nach einem Abbruch zwischen Zeile und Kopf nachziehen (Warden `AuditLog.kopfNachziehen`): Ist die
+     * letzte Zeile genau die Nachfolgerin des Kopfes (Laufnummer, Hash, gültige MAC), rückt der Kopf auf sie vor;
+     * sonst bleibt er. Ein fremd angehängter Eintrag besteht die MAC-Prüfung nicht.
+     */
+    fun kopfNachziehen(letzteZeile: String?, kopf: Kettenkopf, schluessel: ProtokollSchluessel): Kettenkopf {
+        val z = letzteZeile?.let(Kette::lesen) ?: return kopf
+        val folgt = z.n == kopf.n + 1 && z.prev == kopf.hash && Kette.mac(schluessel, Kette.rumpf(z)) == z.mac
+        return if (folgt) Kette.kopf(z) else kopf
+    }
+
+    private fun anfang(z: List<Kettenzeile>): Kettenbefund? {
+        val erste = z.first()
+        val vermerke = z.mapNotNull(Kuerzung::vermerk)
+        val belegt = erste.n == 1L && erste.prev == Kette.ANFANG ||
+            erste.n > 1L && vermerke.any { it.bis == erste.n - 1 && it.letzterHash == erste.prev }
+        return if (belegt) null else bruch(1, "Anfang der Kette fehlt ohne passenden Kürzungsvermerk")
+    }
+
+    private fun verkettung(z: List<Kettenzeile>): Kettenbefund? = (1 until z.size).firstNotNullOfOrNull { i ->
+        when {
+            z[i].n != z[i - 1].n + 1 -> bruch(i + 1, "Laufnummer ${z[i].n} statt ${z[i - 1].n + 1}")
+            z[i].prev != Kette.hash(z[i - 1]) -> bruch(i + 1, "Vorgänger-Hash passt nicht")
+            else -> null
+        }
+    }
+
+    private fun macs(z: List<Kettenzeile>, schluessel: ProtokollSchluessel?): Kettenbefund? =
+        if (schluessel == null) {
+            null
+        } else {
+            z.withIndex().firstNotNullOfOrNull { (i, zeile) ->
+                val soll = Kette.mac(schluessel, Kette.rumpf(zeile))
+                when {
+                    soll == null -> Kettenbefund.Unpruefbar("Schlüssel rechnet nicht")
+                    soll != zeile.mac -> bruch(i + 1, "MAC passt nicht")
+                    else -> null
+                }
+            }
+        }
+
+    private fun ende(z: List<Kettenzeile>, k: Kettenkopf, letzteUnlesbar: Boolean): Kettenbefund {
+        val letzte = z.last()
+        val pos = z.size
+        return when {
+            k.n == letzte.n && k.hash == Kette.hash(letzte) && letzteUnlesbar ->
+                Kettenbefund.Abbruch(pos + 1, "unvollständige letzte Zeile")
+            k.n == letzte.n && k.hash == Kette.hash(letzte) -> Kettenbefund.Intakt(pos)
+            k.n == letzte.n - 1 && k.hash == letzte.prev ->
+                Kettenbefund.Abbruch(pos, "Kopf eine Zeile zurück: Schreiben zwischen Zeile und Kopf unterbrochen")
+            else -> bruch(pos, "Kopf (n=${k.n}) passt nicht zum Dateiende (n=${letzte.n})")
+        }
+    }
+
+    private fun bruch(position: Int, grund: String) = Kettenbefund.Bruch(position, grund)
+}

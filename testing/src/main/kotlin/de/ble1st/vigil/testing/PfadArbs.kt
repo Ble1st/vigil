@@ -89,6 +89,7 @@ object PfadArbs {
             is Auftrag.Abgleich ->
                 if (h == Herkunft.ABGLEICH) a else Auftrag.Einzeln(a.ids.firstOrNull() ?: ID_AUSWAHL[0], false, h)
             Auftrag.Uebernahme -> if (h == Herkunft.UEBERNAHME) a else Auftrag.Einzeln(ID_AUSWAHL[0], true, h)
+            is Auftrag.Reaktionswahl -> a.copy(herkunft = h)
         },
     )
 }

@@ -1,0 +1,208 @@
+package de.ble1st.vigil.kern.reaktion
+
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.PAKET
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.modell.Richtlinienwahl
+import de.ble1st.vigil.kern.modell.Soll
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.modell.ids
+import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.testing.Beispiele
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ReaktionTest {
+    private val lage = Reaktionslage(afu = true, anrufAktiv = false, boot = 3, laufMs = 20 * 60_000L, soll = forensik())
+
+    private fun forensik(): Soll {
+        val wahl = Richtlinienwahl(stufe = null, ein = ids("forensik_schutz"))
+        return Soll(wahl, Profile.wirksam(wahl, 1))
+    }
+
+    @Test
+    fun `Standardbelegung laut Plan 4_3, KIOSK nur SIM und Offline, kein Loeschen`() {
+        val melden = Reaktion(Aktion.MELDEN)
+        assertEquals(
+            setOf(melden, Reaktion(Aktion.NEUSTART_BFU)),
+            Reaktionstabelle.standard(Ereignisart.USB_BEI_SPERRE),
+        )
+        assertEquals(
+            setOf(melden, Reaktion(Aktion.SPERREN)),
+            Reaktionstabelle.standard(Ereignisart.SIM_ENTNOMMEN_GESPERRT),
+        )
+        assertEquals(setOf(Reaktion(Aktion.MELDEN)), Reaktionstabelle.standard(Ereignisart.OFFLINE_SEIT))
+        val mitKiosk = Ereignisart.entries.filter { Aktion.KIOSK_EIN in Reaktionstabelle.erlaubt(it) }
+        assertEquals(listOf(Ereignisart.SIM_ENTNOMMEN_GESPERRT, Ereignisart.OFFLINE_SEIT), mitKiosk)
+        listOf(Ereignisart.ENTSPERRT, Ereignisart.BILDSCHIRM_AUS, Ereignisart.GESTARTET).forEach {
+            val grund = setOf(
+                Aktion.MELDEN, Aktion.RICHTLINIE_EIN, Aktion.STUFE_ANHEBEN, Aktion.WLAN_AUS, Aktion.BT_AUS,
+            )
+            assertEquals(grund, Reaktionstabelle.erlaubt(it))
+        }
+        assertTrue(Aktion.entries.none { it.name.contains("LOESCH") })
+        assertThrows(IllegalArgumentException::class.java) {
+            Belegung().mit(Ereignisart.ADB_AN, setOf(Reaktion(Aktion.KIOSK_EIN)))
+        }
+        assertThrows(IllegalArgumentException::class.java) { Reaktion(Aktion.RICHTLINIE_EIN) }
+        assertThrows(IllegalArgumentException::class.java) {
+            Reaktion(Aktion.RICHTLINIE_EIN, KatalogId("gibt_es_nicht"))
+        }
+    }
+
+    @Test
+    fun `Neustartregel - Schleife, Forensik, BFU, Anruf, Sperrfrist`() {
+        fun pin(l: Reaktionslage, m: Neustartmarke? = null) = Neustartregel.entscheiden(Ereignisart.NOTFALL_PIN, l, m)
+        val usb = Ereignisart.USB_BEI_SPERRE
+        assertEquals(Neustartentscheidung.NEUSTART, Neustartregel.entscheiden(usb, lage, null))
+        assertEquals(Neustartentscheidung.SCHLEIFE, Neustartregel.entscheiden(Ereignisart.ENTSPERRT, lage, null))
+        assertEquals(
+            Neustartentscheidung.SCHLEIFE,
+            Neustartregel.entscheiden(Ereignisart.UNERWARTETER_NEUSTART, lage, null),
+        )
+        assertEquals(
+            Neustartentscheidung.FORENSIK_AUS,
+            Neustartregel.entscheiden(usb, lage.copy(soll = Soll.LEER), null),
+        )
+        assertEquals(Neustartentscheidung.NEUSTART, pin(lage.copy(soll = Soll.LEER)))
+        assertEquals(Neustartentscheidung.BEREITS_BFU, pin(lage.copy(afu = false)))
+        assertEquals(Neustartentscheidung.ANRUF, pin(lage.copy(anrufAktiv = true)))
+        assertEquals(Neustartentscheidung.ANRUF, pin(lage.copy(anrufAktiv = null)))
+        val marke = Neustartmarke(boot = 3, laufMs = lage.laufMs - 9 * 60_000L)
+        assertEquals(Neustartentscheidung.ZU_FRUEH, pin(lage, marke))
+        assertEquals(Neustartentscheidung.NEUSTART, pin(lage, marke.copy(laufMs = lage.laufMs - 10 * 60_000L)))
+        // Neuer Boot: die Laufzeit seit dem Start ist die Untergrenze.
+        assertEquals(Neustartentscheidung.ZU_FRUEH, pin(lage.copy(boot = 4, laufMs = 60_000), marke))
+        assertEquals(Neustartentscheidung.NEUSTART, pin(lage.copy(boot = 4), marke))
+    }
+
+    @Test
+    fun `Fehlversuchs-Schwelle - melden und Neustart, Merker vor dem Neustart`() {
+        val w = ReaktionsWelt()
+        val berichte = w.reaktionen.reagieren(w.ereignis(Ereignisart.FEHLVERSUCHE_SCHWELLE), gefaltet = false)
+        assertEquals(listOf(Aktion.MELDEN, Aktion.NEUSTART_BFU), berichte.map { it.befehl.aktion })
+        assertTrue(berichte.all { it.ok })
+        assertEquals(listOf("neustart"), w.laufzeit.aufrufe)
+        assertEquals(Neustartmarke(1, w.pfad.uhr.lauf), w.merker.marke)
+        val texte = w.buch.eintraege.filter { it.typ == Eintragstyp.REAKTION }.map { it.inhalt }
+        assertTrue(texte.any { it.contains("Neustart wird ausgelöst") })
+        // Zweites Ereignis innerhalb von 10 min: kein zweiter Neustart.
+        w.pfad.uhr.weiter(60_000)
+        w.reaktionen.reagieren(w.ereignis(Ereignisart.FEHLVERSUCHE_SCHWELLE), gefaltet = false)
+        assertEquals(1, w.laufzeit.aufrufe.count { it == "neustart" })
+    }
+
+    @Test
+    fun `Neustart bei Anruf scheitert, der alte Merker gilt wieder, ohne Merker kein Neustart`() {
+        val w = ReaktionsWelt()
+        w.laufzeit.anruf = true // Anruf-Fakt sagt „nein“, DPM wirft trotzdem
+        val b = w.reaktionen.reagieren(w.ereignis(Ereignisart.NOTFALL_PIN), false).last()
+        assertFalse(b.ok)
+        assertEquals(null, w.merker.marke)
+        val w2 = ReaktionsWelt()
+        w2.merker.schreibenScheitert = true
+        val b2 = w2.reaktionen.reagieren(w2.ereignis(Ereignisart.NOTFALL_PIN), false).last()
+        assertFalse(b2.ok)
+        assertTrue(w2.laufzeit.aufrufe.isEmpty())
+    }
+
+    @Test
+    fun `Richtlinie und Stufe nur ueber den Aenderungspfad mit Herkunft REAKTION`() {
+        val alltag = Soll(Richtlinienwahl(Stufe.ALLTAG), Profile.ALLTAG)
+        val w = ReaktionsWelt(alltag, Profile.ALLTAG)
+        w.pfad.reaktionsSpeicher.belegung = Belegung().mit(
+            Ereignisart.ADB_AN,
+            setOf(Reaktion(Aktion.RICHTLINIE_EIN, KatalogId("bluetooth")), Reaktion(Aktion.STUFE_ANHEBEN)),
+        )
+        val berichte = w.reaktionen.reagieren(w.ereignis(Ereignisart.ADB_AN), false)
+        assertEquals(listOf(Aktion.RICHTLINIE_EIN, Aktion.STUFE_ANHEBEN), berichte.map { it.befehl.aktion })
+        assertTrue(w.pfad.protokoll.zeilen.all { it.herkunft == Herkunft.REAKTION })
+        assertTrue(KatalogId("bluetooth") in w.pfad.speicher.soll.ids)
+        assertTrue(w.pfad.geraet.aufrufe.none { !it.second }) // nie ausgeschaltet
+        if (berichte[1].ok) assertEquals(Stufe.FESTUNG, w.pfad.speicher.soll.wahl.stufe)
+        assertTrue(w.pfad.speicher.soll.ids.containsAll(Profile.ALLTAG))
+    }
+
+    @Test
+    fun `Pakete nur nach L3 - Notfall-App nie, fremde App ja`() {
+        val w = ReaktionsWelt()
+        w.pfad.reaktionsSpeicher.belegung = Belegung().mit(
+            Ereignisart.BEDIENUNGSHILFE_NEU,
+            setOf(Reaktion(Aktion.PAKETE_PAUSIEREN), Reaktion(Aktion.RECHTE_ENTZIEHEN)),
+        )
+        val fremd = w.reaktionen.reagieren(w.ereignis(Ereignisart.BEDIENUNGSHILFE_NEU), false)
+        assertTrue(fremd.all { it.ok }) { "$fremd" }
+        assertEquals(listOf("pausieren:${ReaktionsWelt.APP}", "rechte:${ReaktionsWelt.APP}"), w.laufzeit.aufrufe)
+        val notfall = w.ereignis(Ereignisart.BEDIENUNGSHILFE_NEU, mapOf(PAKET to Beispiele.NOTFALL))
+        val r = w.reaktionen.reagieren(notfall, false)
+        assertTrue(r.none { it.ok }) { "$r" }
+        assertTrue(r.first().text.contains(Pruefcode.L3_KRITISCHES_PAKET.name))
+        assertEquals(2, w.laufzeit.aufrufe.size)
+    }
+
+    @Test
+    fun `Kiosk als Reaktion nur nach L2 - ohne Dialog ist die Notruf-Rueckfrage eine Verweigerung`() {
+        val w = ReaktionsWelt()
+        val kiosk = setOf(Reaktion(Aktion.KIOSK_EIN))
+        w.pfad.reaktionsSpeicher.belegung = Belegung().mit(Ereignisart.SIM_ENTNOMMEN_GESPERRT, kiosk)
+        val r = w.reaktionen.reagieren(w.ereignis(Ereignisart.SIM_ENTNOMMEN_GESPERRT), false).single()
+        assertFalse(r.ok)
+        assertTrue(w.laufzeit.aufrufe.isEmpty())
+        w.pfad.fakten = w.pfad.fakten!!.copy(notrufBestaetigt = true)
+        assertTrue(w.reaktionen.reagieren(w.ereignis(Ereignisart.SIM_ENTNOMMEN_GESPERRT), false).single().ok)
+        assertEquals(listOf("kiosk"), w.laufzeit.aufrufe)
+    }
+
+    @Test
+    fun `Hinweis wird nie gemeldet, nur protokolliert`() {
+        val w = ReaktionsWelt()
+        val b = w.reaktionen.reagieren(w.ereignis(Ereignisart.KENNUNG_GEAENDERT), false).single()
+        assertInstanceOf(Befehl.Uebersprungen::class.java, b.befehl)
+        assertTrue(w.melder.meldungen.isEmpty())
+    }
+
+    @Test
+    fun `Reaktionstabelle aendern nur ueber den Aenderungspfad - Oberflaeche mit frischer PIN (E-13)`() {
+        val w = ReaktionsWelt()
+        val wunsch = setOf(Reaktion(Aktion.MELDEN), Reaktion(Aktion.SPERREN))
+        val auftrag = Auftrag.Reaktionswahl(Ereignisart.ADB_AN, wunsch, Herkunft.OBERFLAECHE)
+        assertEquals(Ergebnis.BrauchtFrischePin(emptySet()), w.pfad.ausfuehren(auftrag))
+        assertEquals(Belegung.STANDARD, w.pfad.reaktionsSpeicher.belegung)
+        val e = w.pfad.ausfuehren(auftrag, Freigabe(w.pfad.nachweis(emptySet())))
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, e)
+        assertEquals(wunsch, w.pfad.reaktionsSpeicher.belegung.fuer(Ereignisart.ADB_AN))
+        assertEquals(Herkunft.OBERFLAECHE, w.pfad.protokoll.zeilen.last().herkunft)
+
+        val kachel = w.pfad.ausfuehren(auftrag.copy(herkunft = Herkunft.KACHEL), Freigabe(w.pfad.nachweis(emptySet())))
+        assertEquals(listOf(Pruefcode.KACHEL_NUR_IN_APP), (kachel as Ergebnis.Verweigert).codes)
+        val reaktion = w.pfad.ausfuehren(auftrag.copy(herkunft = Herkunft.REAKTION))
+        assertInstanceOf(Ergebnis.Verweigert::class.java, reaktion)
+        val unerlaubt = auftrag.copy(reaktionen = setOf(Reaktion(Aktion.KIOSK_EIN)))
+        val e2 = w.pfad.ausfuehren(unerlaubt, Freigabe(w.pfad.nachweis(emptySet())))
+        assertInstanceOf(Ergebnis.Verweigert::class.java, e2)
+        val leer = auftrag.copy(reaktionen = emptySet())
+        val e3 = w.pfad.ausfuehren(leer, Freigabe(w.pfad.nachweis(emptySet())))
+        assertInstanceOf(Ergebnis.Verweigert::class.java, e3)
+        assertEquals(wunsch, w.pfad.reaktionsSpeicher.belegung.fuer(Ereignisart.ADB_AN))
+    }
+
+    @Test
+    fun `Reaktionstabelle - ohne Protokoll keine Aenderung (E-29)`() {
+        val w = ReaktionsWelt()
+        w.pfad.protokoll.fehlerAb = 1
+        val auftrag = Auftrag.Reaktionswahl(Ereignisart.ADB_AN, setOf(Reaktion(Aktion.SPERREN)), Herkunft.OBERFLAECHE)
+        val e = w.pfad.ausfuehren(auftrag, Freigabe(w.pfad.nachweis(emptySet())))
+        assertInstanceOf(Ergebnis.Abgebrochen::class.java, e)
+        assertEquals(Belegung.STANDARD, w.pfad.reaktionsSpeicher.belegung)
+    }
+}

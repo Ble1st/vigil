@@ -1,5 +1,8 @@
 package de.ble1st.vigil.kern.modell
 
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.reaktion.Reaktion
+
 /**
  * Ein Änderungswunsch an den einen Änderungspfad (`aenderung/Aenderungen`, Plan §2.6, Konzept §4.4).
  * Oberfläche, Kachel, Soll-Abgleich, Reaktionen und die Übernahme erzeugen nur solche Objekte; was am Gerät
@@ -34,6 +37,13 @@ sealed interface Auftrag {
     data object Uebernahme : Auftrag {
         override val herkunft: Herkunft get() = Herkunft.UEBERNAHME
     }
+
+    /**
+     * Reaktionstabelle einstellen (E-13): für [art] die Reaktionen [reaktionen] (⊆ erlaubte Menge, nicht leer).
+     * Nur Herkunft OBERFLAECHE, immer mit frischem Nachweis (jede Änderung, auch eine Verschärfung).
+     */
+    data class Reaktionswahl(val art: Ereignisart, val reaktionen: Set<Reaktion>, override val herkunft: Herkunft) :
+        Auftrag
 }
 
 /**

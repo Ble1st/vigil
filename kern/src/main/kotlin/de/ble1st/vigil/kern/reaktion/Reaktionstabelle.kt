@@ -1,0 +1,119 @@
+package de.ble1st.vigil.kern.reaktion
+
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisart.ABGESICHERTER_START
+import de.ble1st.vigil.kern.ereignis.Ereignisart.ADB_AN
+import de.ble1st.vigil.kern.ereignis.Ereignisart.APP_AUFFAELLIG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.AUTOFILL_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BEDIENUNGSHILFE_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BILDSCHIRM_AUS
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BIOMETRIE_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_AUS
+import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_EIN
+import de.ble1st.vigil.kern.ereignis.Ereignisart.DISPLAYSPERRE_SCHWAECHER
+import de.ble1st.vigil.kern.ereignis.Ereignisart.ENTSPERRT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCH
+import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCHE_SCHWELLE
+import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.GESTARTET
+import de.ble1st.vigil.kern.ereignis.Ereignisart.KENNUNG_GEAENDERT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.KONTO_GEAENDERT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.NOTFALL_PIN
+import de.ble1st.vigil.kern.ereignis.Ereignisart.NUTZER_CA_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.OVERLAY_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.PROTOKOLL_BRUCH
+import de.ble1st.vigil.kern.ereignis.Ereignisart.SICHERHEITSPROTOKOLL
+import de.ble1st.vigil.kern.ereignis.Ereignisart.SIM_ENTNOMMEN_GESPERRT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.SOLL_ABWEICHUNG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.STANDARD_APP_GEAENDERT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.UHR_VERSTELLT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.UNERWARTETER_NEUSTART
+import de.ble1st.vigil.kern.ereignis.Ereignisart.USB_BEI_SPERRE
+import de.ble1st.vigil.kern.ereignis.Ereignisart.ZUGRIFF_NEU
+import de.ble1st.vigil.kern.reaktion.Aktion.BT_AUS
+import de.ble1st.vigil.kern.reaktion.Aktion.KIOSK_EIN
+import de.ble1st.vigil.kern.reaktion.Aktion.MELDEN
+import de.ble1st.vigil.kern.reaktion.Aktion.NEUSTART_BFU
+import de.ble1st.vigil.kern.reaktion.Aktion.PAKETE_PAUSIEREN
+import de.ble1st.vigil.kern.reaktion.Aktion.RECHTE_ENTZIEHEN
+import de.ble1st.vigil.kern.reaktion.Aktion.RICHTLINIE_EIN
+import de.ble1st.vigil.kern.reaktion.Aktion.SPERREN
+import de.ble1st.vigil.kern.reaktion.Aktion.STUFE_ANHEBEN
+import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
+
+/**
+ * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
+ * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 30 Arten, Konsist-Regel 4).
+ *
+ * Mengen:
+ * * **Grundmenge** für jede Art: `MELDEN`, `RICHTLINIE_EIN`, `STUFE_ANHEBEN`, `WLAN_AUS`, `BT_AUS`.
+ * * **Zustandswechsel** (`ENTSPERRT`, `BILDSCHIRM_AUS`, `GESTARTET`): nur die Grundmenge – kein Sperren, kein
+ *   Neustart (Schleifen, Plan §4.3).
+ * * **Nach einem Neustart gemeldet** (`ABGESICHERTER_START`, `UNERWARTETER_NEUSTART`): Grundmenge + Sperren, kein
+ *   Neustart (Schleifengefahr wie Warden `NEUSTART_SCHLEIFEN_AUSLOESER`).
+ * * **Alle übrigen**: Grundmenge + `SPERREN` + `NEUSTART_BFU`.
+ * * `KIOSK_EIN` nur bei `SIM_ENTNOMMEN_GESPERRT` und `OFFLINE_SEIT` (E-12).
+ * * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` nur bei Arten mit Paket in der Nutzlast.
+ *
+ * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
+ * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
+ */
+object Reaktionstabelle {
+    private val GRUND = setOf(MELDEN, RICHTLINIE_EIN, STUFE_ANHEBEN, WLAN_AUS, BT_AUS)
+    private val VOLL = GRUND + SPERREN + NEUSTART_BFU
+    private val NACH_NEUSTART = GRUND + SPERREN
+    private val MIT_PAKET = VOLL + PAKETE_PAUSIEREN + RECHTE_ENTZIEHEN
+    private val MIT_KIOSK = VOLL + KIOSK_EIN
+
+    /** Erlaubte Aktionen je Art. */
+    fun erlaubt(art: Ereignisart): Set<Aktion> = when (art) {
+        BEDIENUNGSHILFE_NEU, ZUGRIFF_NEU, GERAETEADMIN_NEU, AUTOFILL_NEU, OVERLAY_NEU, APP_AUFFAELLIG -> MIT_PAKET
+        ADB_AN, NUTZER_CA_NEU, SICHERHEITSPROTOKOLL, STANDARD_APP_GEAENDERT, KENNUNG_GEAENDERT, KONTO_GEAENDERT,
+        DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH,
+        -> VOLL
+        USB_BEI_SPERRE, FEHLVERSUCH, FEHLVERSUCHE_SCHWELLE, DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, NOTFALL_PIN,
+        -> VOLL
+        SIM_ENTNOMMEN_GESPERRT, OFFLINE_SEIT -> MIT_KIOSK
+        ABGESICHERTER_START, UNERWARTETER_NEUSTART -> NACH_NEUSTART
+        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET -> GRUND
+    }
+
+    /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
+    fun standard(art: Ereignisart): Set<Reaktion> = when (art) {
+        USB_BEI_SPERRE, FEHLVERSUCHE_SCHWELLE, NOTFALL_PIN -> setOf(Reaktion(MELDEN), Reaktion(NEUSTART_BFU))
+        SIM_ENTNOMMEN_GESPERRT -> setOf(Reaktion(MELDEN), Reaktion(SPERREN))
+        BEDIENUNGSHILFE_NEU, ZUGRIFF_NEU, GERAETEADMIN_NEU, AUTOFILL_NEU, OVERLAY_NEU, APP_AUFFAELLIG, ADB_AN,
+        NUTZER_CA_NEU, SICHERHEITSPROTOKOLL, STANDARD_APP_GEAENDERT, KENNUNG_GEAENDERT, KONTO_GEAENDERT,
+        DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
+        DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
+        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET,
+        -> setOf(Reaktion(MELDEN))
+    }
+
+    /** Warum [reaktionen] für [art] nicht zulässig sind; `null` = zulässig. */
+    fun fehler(art: Ereignisart, reaktionen: Set<Reaktion>): String? {
+        val fremd = reaktionen.map { it.aktion }.toSet() - erlaubt(art)
+        if (reaktionen.isEmpty()) return "$art: mindestens eine Reaktion"
+        return "$art: nicht erlaubt ${fremd.sorted()}".takeIf { fremd.isNotEmpty() }
+    }
+}
+
+/** Die eingestellte Tabelle (Zustand, `:daten` in M2): fehlende Arten haben die Standardbelegung. */
+data class Belegung(val je: Map<Ereignisart, Set<Reaktion>> = emptyMap()) {
+    init {
+        je.forEach { (art, r) ->
+            val fehler = Reaktionstabelle.fehler(art, r)
+            require(fehler == null) { fehler.orEmpty() }
+        }
+    }
+
+    fun fuer(art: Ereignisart): Set<Reaktion> = je[art] ?: Reaktionstabelle.standard(art)
+
+    fun mit(art: Ereignisart, reaktionen: Set<Reaktion>): Belegung = Belegung(je + (art to reaktionen))
+
+    companion object {
+        val STANDARD: Belegung = Belegung()
+    }
+}
