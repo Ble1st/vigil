@@ -1,0 +1,113 @@
+package de.ble1st.vigil.kern.katalog
+
+import de.ble1st.vigil.kern.modell.Ebene
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Richtlinie
+import de.ble1st.vigil.kern.modell.Risiko
+import de.ble1st.vigil.kern.modell.Risiko.AUSSPERRGEFAHR
+import de.ble1st.vigil.kern.modell.Risiko.EMPFOHLEN
+import de.ble1st.vigil.kern.modell.Risiko.KOMFORTVERLUST
+import de.ble1st.vigil.kern.modell.Wirkungsart
+import de.ble1st.vigil.kern.modell.Wirkungsart.APP_LOGIK
+import de.ble1st.vigil.kern.modell.Wirkungsart.DPM_METHODE
+import de.ble1st.vigil.kern.modell.Wirkungsart.KEYGUARD_BIT
+import de.ble1st.vigil.kern.modell.Wirkungsart.RESTRIKTION
+import de.ble1st.vigil.kern.modell.Zuordnung
+import de.ble1st.vigil.kern.modell.Zuordnung.ALLTAG
+import de.ble1st.vigil.kern.modell.Zuordnung.EINZELSCHALTER
+import de.ble1st.vigil.kern.modell.Zuordnung.EXPERTE
+import de.ble1st.vigil.kern.modell.Zuordnung.FESTUNG
+import de.ble1st.vigil.kern.modell.Zuordnung.UNTERWEGS
+import de.ble1st.vigil.kern.pruefstelle.Relevanz
+
+/**
+ * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **26 Kern** (Alltag 16 = Warden „Produktiv“, Festung +8,
+ * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **15 Experte** (E-10: ≤ 20,
+ * Standard aus). IDs wie in Warden `data/HardeningPolicy.kt`, außer `config_date_time` (Plan §4.1; Warden
+ * `date_time`). Neue IDs nur mit Nutzerentscheidung (Prozessregel).
+ *
+ * Abweichend von Warden-Festung: `location_enforce` ist Experte (E-6), `unknown_sources_global` gestrichen
+ * (Review #52), `forensik_schutz` Einzelschalter (W1 §2.2).
+ */
+object Katalog {
+    /** Höchstzahl der Experte-Einträge (E-10). */
+    const val EXPERTE_HOECHSTENS: Int = 20
+
+    val alle: List<Richtlinie> = listOf(
+        // Alltag (16)
+        eintrag("usb_file_transfer", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("usb_autolock_on_screen_off", ALLTAG, APP_LOGIK, EMPFOHLEN),
+        eintrag("failed_attempts_guard", ALLTAG, APP_LOGIK, EMPFOHLEN),
+        eintrag("unknown_sources", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("keyguard_hide_notifications", ALLTAG, KEYGUARD_BIT, EMPFOHLEN),
+        eintrag("security_logging", ALLTAG, DPM_METHODE, EMPFOHLEN),
+        eintrag("credentials", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("bluetooth_sharing", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("add_user", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("lockscreen_lockdown", ALLTAG, APP_LOGIK, KOMFORTVERLUST),
+        eintrag("dhcp_hostname", ALLTAG, DPM_METHODE, EMPFOHLEN),
+        eintrag("content_suggestions", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        eintrag("nearby_streaming", ALLTAG, DPM_METHODE, EMPFOHLEN),
+        eintrag("debugging", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("factory_reset", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("frp_policy", ALLTAG, DPM_METHODE, AUSSPERRGEFAHR, brauchtKonto = true),
+        // Festung zusätzlich (8)
+        eintrag("accessibility_ime_allowlist", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
+        eintrag("app_allowlist_suspension", FESTUNG, APP_LOGIK, AUSSPERRGEFAHR),
+        eintrag("cellular_2g", FESTUNG, RESTRIKTION, EMPFOHLEN),
+        eintrag("user_ca_watch", FESTUNG, APP_LOGIK, EMPFOHLEN),
+        eintrag("permission_guard", FESTUNG, APP_LOGIK, EMPFOHLEN),
+        eintrag("inactivity_reboot", FESTUNG, APP_LOGIK, KOMFORTVERLUST),
+        eintrag("system_updates", FESTUNG, DPM_METHODE, EMPFOHLEN),
+        eintrag("self_protection", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
+        // Einzelschalter außerhalb jeder Stufe (2)
+        eintrag("forensik_schutz", EINZELSCHALTER, APP_LOGIK, KOMFORTVERLUST),
+        eintrag("usb_otg", EINZELSCHALTER, RESTRIKTION, KOMFORTVERLUST),
+        // Zusatz Unterwegs (7)
+        eintrag("wifi_min_security", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("strong_auth_timeout", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("biometric_lockdown", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
+        eintrag("camera_dpm", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("keyguard_disable_secure_camera", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
+        eintrag("keyguard_disable_shortcuts", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
+        eintrag("max_time_to_lock", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        // Experte (15)
+        eintrag("usb_data_signaling", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
+        eintrag("safe_boot", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("private_dns_enforced", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("location_enforce", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("required_password_complexity", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("wifi_state", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
+        eintrag("bluetooth", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
+        eintrag("install_apps", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("uninstall_apps", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("apps_control", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
+        eintrag("config_date_time", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
+        eintrag("auto_time", EXPERTE, DPM_METHODE, EMPFOHLEN),
+        eintrag("permission_policy_auto_deny", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
+        eintrag("network_logging", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
+        eintrag("daily_reboot", EXPERTE, APP_LOGIK, KOMFORTVERLUST),
+    )
+
+    private val nachId: Map<KatalogId, Richtlinie> = alle.associateBy { it.id }
+
+    val ids: Set<KatalogId> = alle.mapTo(sortedSetOf()) { it.id }
+
+    fun finde(id: KatalogId): Richtlinie? = nachId[id]
+
+    fun mit(zuordnung: Zuordnung): Set<KatalogId> =
+        alle.filter { it.zuordnung == zuordnung }.mapTo(sortedSetOf()) { it.id }
+
+    fun auf(ebene: Ebene): Set<KatalogId> = alle.filter { it.ebene == ebene }.mapTo(sortedSetOf()) { it.id }
+
+    private fun eintrag(
+        id: String,
+        zuordnung: Zuordnung,
+        wirkung: Wirkungsart,
+        risiko: Risiko,
+        brauchtKonto: Boolean = false,
+    ): Richtlinie {
+        val k = KatalogId(id)
+        return Richtlinie(k, zuordnung, wirkung, risiko, Relevanz.regelnFuer(k), brauchtKonto)
+    }
+}

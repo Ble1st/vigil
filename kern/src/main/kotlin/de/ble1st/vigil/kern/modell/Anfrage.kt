@@ -1,0 +1,55 @@
+package de.ble1st.vigil.kern.modell
+
+/**
+ * Änderung der aktiven Richtlinien (wirksame Mengen vor und nach dem Vorgang).
+ *
+ * @property loeschen die Anfrage enthält eine Lösch-/Wipe-Aktion. Vigil hat keine (E-8); L9 bleibt als
+ *   zweite Linie und verweigert jede solche Anfrage.
+ */
+data class Aenderung(
+    val vorher: Set<KatalogId>,
+    val nachher: Set<KatalogId>,
+    val loeschen: Boolean = false,
+) {
+    /** In dieser Änderung neu eingeschaltete IDs; leer = reine Lockerung (kann nie aussperren). */
+    val neu: Set<KatalogId> get() = nachher - vorher
+}
+
+/** Kiosk-Strenge (Warden `SentinelTriggerProfile`): nur [STRENG] verlangt die Notruf-Bestätigung (L2C). */
+enum class KioskStrenge { STRENG, STANDARD, SCHNELL }
+
+/**
+ * Anfrage an die Prüfstelle. Die Art bestimmt, wie streng L1/L5 schauen (Übergang oder Zielmenge), ob ein
+ * Dialog möglich ist und ob L7 das Wort zulässt (Warden `fakten.rs` `Anfrage`; `IMPORT` entfällt, E-7).
+ */
+sealed interface Anfrage {
+    /** Einzelschalter im Katalog (Oberfläche): Übergang; L7-Installationssperre nur hier mit Wort. */
+    data class Einzeln(val aenderung: Aenderung) : Anfrage
+
+    /** Stufe oder Zusatz anwenden: L1-Trio und L5 prüfen die Zielmenge. */
+    data class Profil(val aenderung: Aenderung) : Anfrage
+
+    /** Reaktion ohne Dialog (Herkunft REAKTION): Zielmenge, BESTÄTIGEN gilt als VERWEIGERN. */
+    data class Reaktion(val aenderung: Aenderung) : Anfrage
+
+    /**
+     * Kiosk scharfschalten.
+     *
+     * @property setzt Restriktionen, die der Kiosk beim Scharfschalten setzt.
+     * @property fremdApp Paket einer fremden Kiosk-App; Vigil hat nur den eigenen Kiosk (E-12), jede fremde
+     *   App wird mit `L2D_FREMD_APP` verweigert.
+     * @property ueberKachel aus der Schnellkachel: keine Rückfrage möglich.
+     */
+    data class KioskScharf(
+        val strenge: KioskStrenge,
+        val setzt: Set<KatalogId>,
+        val fremdApp: String?,
+        val ueberKachel: Boolean,
+    ) : Anfrage
+
+    /** Wiederanheften des Kiosks nach dem Neustart (kein Dialog). */
+    data object KioskBoot : Anfrage
+
+    /** Pakete pausieren oder verstecken (Zero-Trust, Berechtigungs-Wächter, Kiosk-Liste). */
+    data class PaketeSperren(val pakete: Set<String>) : Anfrage
+}
