@@ -215,7 +215,9 @@ abgeschlossen) → (5) `Geraet.setzen` + Rücklesen → (6) eine Protokollzeile 
 
 **Herkünfte** (V5 erweitert): `OBERFLAECHE` (darf abschwächen, Dialog), `KACHEL` (darf abschwächen nur mit Nachweis aus
 der Kachel-Entschärfen-Activity), `ABGLEICH`, `REAKTION`, `UEBERNAHME` (einmalig nach `transferOwnership`, nur
-einschalten). Neue Auftragsarten neben Konzept §4.4: `Rechte(paket, entziehen)` (Berechtigungs-Wächter;
+einschalten). *Änderung 07.10.2026 (E-23):* `KACHEL` darf **nicht** abschwächen – jede Lockerung aus einer Kachel wird mit
+`KACHEL_NUR_IN_APP` verweigert; die Entschärfen-Activity erteilt den Auftrag als `OBERFLAECHE` mit frischer PIN.
+*E-24:* `ABGLEICH` stellt nur den schon beurteilten Soll wieder her (eigene Anfrageart, keine L1-Frische). Neue Auftragsarten neben Konzept §4.4: `Rechte(paket, entziehen)` (Berechtigungs-Wächter;
 Auto-Reset entfällt, E-17), `Kiosk(an)`, `Notschalter(art, an)` (Duress/SIM, E-8).
 **Ausnahmen, die keine sind:** Diebstahl-Sperre, USB-Auto-Sperre, Netzweg-Aussetzung und Kiosk-Restriktionen ändern den
 **Soll nie**; sie sind Laufzeitwirkung mit Besitzliste (Warden WD-04, `sentinel/LockscreenLockdownManager.kt`) über den
@@ -427,12 +429,15 @@ Grundregeln aus `pruefstelle/mod.rs:15-18`: Lockerung ⇒ ERLAUBEN; unlesbarer F
 | L6 Komplexität | `l06_komplexitaet.rs` | `L6_KOMPLEXITAET` | Passwortkomplexität (Experte) |
 | L7 Update | `l07_update.rs` | `L7_INSTALL_SPERRE`, `L7_UPDATE_WEG` | Installationssperren (Experte), `self_protection` |
 | L8 Uhr | `l08_uhr.rs` | `L8_UHR` | Datum/Uhrzeit-Sperre (Experte) |
-| L9 Löschen | `l09_loeschen.rs` | `L9_LOESCHEN` | Löschreaktion in der Tabelle: nur Herkunft `OBERFLAECHE` mit Nachweis + Wort, nie `REAKTION`/`ABGLEICH` |
+| ~~L9 Löschen~~ | `l09_loeschen.rs` | ~~`L9_LOESCHEN`~~ | *entfällt (E-22): keine Löschaktion, kein Modell dafür* |
 | L11 Freigaben | `l11_freigaben.rs` | `L11_NOTFALL_OHNE_FREIGABE` | `permission_policy_auto_deny` (Experte) |
-| Kachel | `urteil.rs` | `KACHEL_NUR_IN_APP` | Kachel will mehr als ihre eigene ID ändern |
+| Kachel | `urteil.rs` | `KACHEL_NUR_IN_APP` | Kachel will mehr als ihre eigene ID ändern; *E-23: jede Lockerung mit Herkunft `KACHEL`* |
 
 **Nicht portiert:** `L5_VPN_FEHLT`, `L5_VPN_OFFLINE`, `L10_ADB` (in Warden „noch nicht bewertet“, nie vergeben,
 `eigenschaften.rs:217`), `KERN_NOTBETRIEB` (nur Kotlin-Notbetrieb, entfällt mit dem Rust-Kern). Ergebnis: 19 Codes.
+*Änderung 07.10.2026 (E-22):* `L9_LOESCHEN` entfällt, dafür zählt der Grundregel-Code `FAKTEN_UNLESBAR` – weiterhin
+**19 Codes**. *E-24:* Anfrageart `ABGLEICH` (Soll-Abgleich) prüft nur die fail-closed-Regeln (`FAKTEN_UNLESBAR`, L2B, L3,
+L4, L5), keine L1-Frische.
 **Fakten** wie `fakten.rs` (camelCase-Namen der Vektoren beibehalten), gesammelt in `:geraet/FaktenSammler`;
 `jetztWandMs` = max(Wanduhr, Uhr-Hochwassermarke) (`sentinel/ClockWatch.kt`).
 
@@ -443,7 +448,7 @@ Grundregeln aus `pruefstelle/mod.rs:15-18`: Lockerung ⇒ ERLAUBEN; unlesbarer F
 - **Aktionen** (= alle Warden-Aktionen, `sentinel/RuleEngine.kt:153`, plus Löschen): `MELDEN`, `SPERREN`
   (`lockNow`), `NEUSTART_BFU` (nur AFU, max. 1×/10 min, Anruf ⇒ übersprungen, Schleifenschutz gegen
   `ENTSPERRT`/`GESTARTET`, `sentinel/RegelNeustart.kt`), `RICHTLINIE_EIN(id)`, `STUFE_ANHEBEN` (nur additiv, ersetzt
-  `APPLY_PROFILE`), `WLAN_AUS`, `BT_AUS`, `KIOSK_EIN` (mit L2), `LOESCHEN` (nur E-8).
+  `APPLY_PROFILE`), `WLAN_AUS`, `BT_AUS`, `KIOSK_EIN` (mit L2), ~~`LOESCHEN` (nur E-8)~~ *(entfällt, E-22)*.
 - **Reaktionstabelle** (`:kern/reaktion`): je `EreignisArt` Standardaktion + erlaubte Menge; der Nutzer wählt in der
   Tabelle (PIN für jede Änderung, Abschwächen einer Reaktion = Abschwächung). Standard: `USB_BEI_SPERRE` →
   `NEUSTART_BFU` (wenn `forensik_schutz`), `FEHLVERSUCHE_SCHWELLE` → `NEUSTART_BFU`, `SIM_ENTNOMMEN_GESPERRT` →
@@ -534,7 +539,7 @@ L = Leser in `:waechter`, B = Bewerter in `:kern`, A = Automat in `:kern`, LZ = 
 | 12 | `sentinel/AppAllowlistGuardManager.kt` | Zero-Trust: neue Apps pausieren | `PACKAGE_ADDED` (nicht replacing) über DAS; Nachhol-Abgleich Boot/Dienststart | `setPackagesSuspended` | LZ Paketempfänger → `Auftrag.Pakete(REAKTION)` → L3; Freigabe nur mit PIN | M4 |
 | 13 | `WardenDeviceAdminService.checkRequestedPermissions` | Update fordert neue Rechte an | `PACKAGE_REPLACED/ADDED`, gebündelt | Meldung | App-Prüfung; `APP_AUFFAELLIG` Warnung | M4 |
 | 14 | `data/AppScanner.kt` (+ `data/TrustedApps.kt`) | Muster: Sideload, Bedienungshilfe, Overlay, Admin, kein Startsymbol | Paketereignisse, Seite | Befunde | L `AppPruefung` + B; vertraute Apps ausgenommen | M4 |
-| 15 | `sentinel/PermissionGuardManager.kt`, `receiver/PermissionGuardAlarmReceiver.kt` | verdächtigen Apps gefährliche Rechte entziehen, optional einfrieren | Alarmkette, nach Paket-Scan | `setPermissionGrantState(DENIED)` | Worker 24 h + nach Paketereignis → `Auftrag.Rechte`/`Pakete` (L3); Einfrieren nur Einzelschalter | M4 |
+| 15 | `sentinel/PermissionGuardManager.kt`, `receiver/PermissionGuardAlarmReceiver.kt` | verdächtigen Apps gefährliche Rechte entziehen, optional einfrieren | Alarmkette, nach Paket-Scan | `setPermissionGrantState(DENIED)` | Worker 24 h + nach Paketereignis → `Auftrag.Rechte`/`Pakete` (L3); ~~Einfrieren nur Einzelschalter~~ *E-25: kein Einfrieren – Rechteentzug + Zero-Trust-Pausieren (Festung) reichen* | M4 |
 | 16 | `sentinel/PermissionAutoResetManager.kt`, `receiver/PermissionAutoResetAlarmReceiver.kt` | ungenutzte Rechte zurücknehmen (DENIED → DEFAULT) | Alarm täglich | Rechte entziehen | ~~Worker 24 h → `Auftrag.Rechte`; braucht Nutzungszugriff~~ *Änderung 07.10.2026 (E-17):* **nicht selbst gebaut**; L `AutoRevoke` prüft im 24-h-Takt nur, ob die Android-Systemfunktion (Auto-Revoke seit Android 11) aktiv ist, und zeigt das als **Zustand** (keine Ereignisart, kein Auftrag) [Wissen: Lesbarkeit für fremde Pakete in M6 prüfen, sonst „nicht lesbar“] | M6 |
 | 17 | `sentinel/IdentWatch.kt` | Gerätename, BT-Name/-Sichtbarkeit, Suche, Privates DNS, Captive Portal geändert | Observer Global, SCREEN_ON, 6 h | Hinweis | L `Kennungen` + `MengenBewerter`; `KENNUNG_GEAENDERT` Hinweis | M4 |
 | 18 | `sentinel/AccountWatch.kt` | Konto hinzu/weg (FRP) | `addOnAccountsUpdatedListener`, `ACCOUNT_REMOVED`, 6 h | Warnung/Gefahr | L `Konten` (Namen gekürzt); `KONTO_GEAENDERT` | M4 |
@@ -850,6 +855,11 @@ Multimodul-Gerüst].
 | E-20 | Nutzer gibt `adb shell locksettings` am Emulator einmal frei | Snapshot `vigil-do-gesperrt` in M5; Rückfrage an den Nutzer |
 | E-21 | Ja (Overlay- und Install-Erlaubnis-Wächter) | M4 |
 | Zusatz | `limit-password` wird deklariert (für `onPasswordChanged`), `wipe-data` nicht | `device_admin.xml` ab M0 |
+| E-22 *(Supervisor, M1 Dl. 2)* | **Codes:** `FAKTEN_UNLESBAR` bestätigt; **L9 Löschen gestrichen**, die Aktion `LOESCHEN` entfällt aus Aktions- und Reaktionsmodell (E-8: kein Löschcode, auch kein Modell dafür) | **19 Codes** (§4.2); P15 entfällt und wird zur Regel „kein Modell kennt Löschen“ (Konsist); Konsist-Regel 4 ohne Ausnahme; Warden-Vektoren, die nur L9 treffen, begründet ausgeschlossen |
+| E-23 *(Supervisor)* | **Kachel:** `KACHEL_NUR_IN_APP` gilt für **jede Lockerung** mit Herkunft `KACHEL` (Kiosk aus, Einzelschalter aus, Zusatz aus); Kacheln dürfen nur verschärfen, Lockern nur in der App mit frischer PIN | §2.6: `KACHEL` darf nicht abschwächen; Pfad-Eigenschaft PF4 |
+| E-24 *(Supervisor)* | **Soll-Abgleich:** Anfrageart `ABGLEICH` = Verschärfungen je ID auf den bereits beurteilten Soll; die Prüfstelle prüft nur fail-closed-Regeln (`FAKTEN_UNLESBAR`, L2 Ausstiege, L3 kritische Pakete, L4 System-IME, L5 Netzweg), **keine** L1-Frische (Codes/Export/Wort) – die wurde beim Setzen des Solls erbracht; ein Abgleich kann nie lockern | `Anfrage.Abgleich` in `:kern`; Pfad-Eigenschaft PF3 |
+| E-25 *(Supervisor)* | **Einfrieren:** kein dritter Einzelschalter; verdächtige Apps werden nicht separat eingefroren – Rechteentzug (Berechtigungs-Wächter) + Zero-Trust-Pausieren in Festung reichen | §5 #15 angepasst |
+| E-26 *(Supervisor)* | **Funk-Auto-Aus** ist eine Automatik-Einstellung, keine Katalog-ID (wie in M1 Dl. 1 umgesetzt) | Katalog bleibt bei 48 IDs |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
