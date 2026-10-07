@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vigil</string>
+    <string name="device_admin_description">Ermöglicht Vigil, Sicherheitsrichtlinien auf diesem Gerät durchzusetzen.</string>
+</resources>

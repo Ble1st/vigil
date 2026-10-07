@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device-Admin-Deklaration. Als Device Owner braucht Vigil keine klassischen Admin-Policies;
+     die Liste bleibt daher leer. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

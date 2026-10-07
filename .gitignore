@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Artefakte
+*.apk
+*.aab
+
+# Geheimnisse – niemals committen
+keystore.properties
+*.jks
+*.keystore
+
+# Sonstiges
+__pycache__/
+.DS_Store
