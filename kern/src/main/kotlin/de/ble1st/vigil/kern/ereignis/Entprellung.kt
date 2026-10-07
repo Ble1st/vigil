@@ -5,8 +5,8 @@ package de.ble1st.vigil.kern.ereignis
  * [FENSTER_MS] auf der Laufuhr wird verworfen. Ein unterdrücktes Ereignis verlängert das Fenster nicht
  * (idempotent); eine kleinere Laufuhr als gemerkt (Neustart dazwischen) beendet das Fenster.
  *
- * Rein: [Stand] ist ein Wert; `Ereignisse` hält ihn im Speicher (nach einem Prozessneustart darf ein Ereignis
- * wieder durch, wie in Warden).
+ * Rein: [Stand] ist ein Wert; `Ereignisse` hält ihn im Speicher und ab M2 auch in einer Datei (E-34: ein
+ * Prozessneustart setzt das Fenster nicht zurück, anders als in Warden).
  */
 object Entprellung {
     const val FENSTER_MS: Long = 60_000L

@@ -1,5 +1,23 @@
 # Änderungen
 
+## Unreleased – M2 Daten und Gerät
+
+### Durchlauf 1 – 08.10.2026
+
+- Plan: Entscheidungen E-32 (Aktionsmenge, Neustart-Verbot), E-33 (Kiosk-Reaktion streng, fail-closed), E-34
+  (Flutschutz/Entprellung bestätigt, Stand persistent), E-35 (Kette nicht prüfbar = Ausfall WARNUNG).
+- `:daten` (neu): `JsonlProtokollDatei` (Zeile + fsync vor atomarem Kopf, unvollständiges Ende ergänzen/abschneiden,
+  `ersetzen` atomar), `DatenProtokoll` (Regelkürzung, E-29 Kürzung vor Verweigerung), `DatenStart.pruefen()`
+  (Abbruch vermerkt, Kopf nachgezogen, Bruch ⇒ `PROTOKOLL_BRUCH`, nicht prüfbar ⇒ Ausfall), Keystore-Ports
+  `KeystoreProtokollSchluessel`/`KeystorePfeffer` (TEE, StrongBox nur versucht), `SicherZufall`, atomare
+  JSON-Zustandsdateien mit Schemafeld `v` und Migration (Soll, Reaktionen, Neustart-Merker im DE-Speicher, PIN/Codes,
+  PinBremse, Flutschutz, Uhr-Hochwassermarke, Besitzlisten), `Daten`/`DatenOrte`.
+- `:kern/ereignis`: Port `Ereignisstandspeicher`; `Ereignisse` hält Entprell-/Flutschutzstand über Prozessneustarts
+  (E-34).
+- `app/src/debug`: `ProtokollDebugReceiver` (anhängen, prüfen, start, kürzen, schlüssel) für V-M2-01.
+- Tests: 34 in `:daten` (inkl. Eigenschaften PD1/PD2 auf echten Dateien), 3 in `:kern`, Konsist-Regel „`:daten`
+  ohne `:geraet`“.
+
 ## 0.2.0 (versionCode 2) – M1 Kern – 08.10.2026
 
 ### Durchlauf 3 – 08.10.2026

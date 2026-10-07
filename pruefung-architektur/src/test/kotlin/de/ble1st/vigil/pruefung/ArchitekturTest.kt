@@ -35,8 +35,8 @@ class ArchitekturTest {
 
     @Test
     fun `projekt wird gefunden`() {
-        // Schutz gegen „grün, weil nichts gelesen“: :design und :ui seit M0, :kern und :testing seit M1.
-        listOf("design", "ui", "kern", "testing").forEach { m ->
+        // Schutz gegen „grün, weil nichts gelesen“: :design/:ui seit M0, :kern/:testing seit M1, :daten seit M2.
+        listOf("design", "ui", "kern", "testing", "daten").forEach { m ->
             assertTrue(modul(m).isNotEmpty()) { "Konsist findet :$m nicht" }
         }
     }
@@ -73,6 +73,14 @@ class ArchitekturTest {
     fun `waechter importiert nichts aus geraet`() = erwarteLeer(
         ":waechter darf nie :geraet kennen – Wächter schreiben nie (Plan §2.1)",
         verletzt(modul("waechter")) { it.startsWith("de.ble1st.vigil.geraet") },
+    )
+
+    @Test
+    fun `daten kennt weder Geraet noch Waechter noch Laufzeit noch Oberflaeche`() = erwarteLeer(
+        ":daten ohne :geraet/:waechter/:laufzeit/:ui (Plan §2.1)",
+        verletzt(modul("daten")) { n ->
+            listOf("geraet", "waechter", "laufzeit", "ui", "design").any { n.startsWith("de.ble1st.vigil.$it.") }
+        },
     )
 
     @Test

@@ -39,8 +39,11 @@ sealed interface Verarbeitung {
  * [verarbeiten] seriell. Wächter-Gesundheit ist **kein** Ereignis: [befund] schreibt eine eigene Zeile und meldet
  * einen Ausfall, ohne Reaktion (Ausfall ≠ Zustand ≠ Ereignis).
  *
- * Entprell- und Flutschutzstand liegen im Speicher (nach einem Prozessneustart beginnen sie leer – wie Warden);
- * die Logik selbst ist rein ([Entprellung], [Flutschutz]).
+ * Entprell- und Flutschutzstand liegen im Speicher und – mit [speicher] – zusätzlich in einer Datei (E-34): Ein
+ * Prozessneustart setzt sie nicht zurück, sonst ließe sich der Flutschutz durch einen erzwungenen Absturz umgehen.
+ * Gelesen wird einmal beim ersten Ereignis, geschrieben nach jeder Änderung **nach** den Protokollzeilen (bricht
+ * der Prozess dazwischen ab, kommt ein Ereignis höchstens doppelt ins Protokoll, nie gar nicht). Die Logik selbst
+ * ist rein ([Entprellung], [Flutschutz]).
  */
 class Ereignisse(
     private val buch: Protokollbuch,
@@ -48,15 +51,32 @@ class Ereignisse(
     private val melder: Melder,
     private val strang: Strang,
     private val uhr: Uhr,
+    private val speicher: Ereignisstandspeicher? = null,
 ) {
     private var entprellung = Entprellung.Stand()
     private var flut = Flutschutz.Stand()
+    private var geladen = speicher == null
+
+    /** Gespeicherten Stand einmal übernehmen; ein Lesefehler lässt den leeren Stand stehen. */
+    private fun laden() {
+        if (geladen) return
+        geladen = true
+        runCatching { speicher?.lesen() }.getOrNull()?.let {
+            entprellung = it.entprellung
+            flut = it.flut
+        }
+    }
+
+    private fun sichern() {
+        runCatching { speicher?.schreiben(Ereignisstand(entprellung, flut)) }
+    }
 
     /** Von Erzeugern aufzurufen (jeder Faden): reiht die Verarbeitung auf dem Strang ein. */
     fun einreihen(e: Ereignis) = strang.einreihen { verarbeiten(e) }
 
     @Synchronized
     fun verarbeiten(e: Ereignis): Verarbeitung {
+        laden()
         val ent = Entprellung.pruefen(entprellung, e)
         if (!ent.durch) return Verarbeitung.Entprellt(e)
         entprellung = ent.stand
@@ -65,6 +85,7 @@ class Ereignisse(
         val eintraege = f.zusammenfassungen.map { Eintraege.zusammenfassung(it, e.laufMs) } +
             listOfNotNull(Eintraege.ereignis(e).takeIf { f.einzeln })
         val geschrieben = eintraege.map { buch.eintragen(it).isSuccess }
+        sichern()
         val berichte = reaktionen.reagieren(e, gefaltet = !f.einzeln)
         return Verarbeitung.Weitergegeben(e, eintraege, !f.einzeln, geschrieben.all { it }, berichte)
     }
@@ -79,9 +100,12 @@ class Ereignisse(
     /** Offene Flutschutz-Zusammenfassungen schreiben (6-h-Takt, vor Bericht und Export). */
     @Synchronized
     fun abschliessen(erzwingen: Boolean = false): List<Eintrag> {
+        laden()
         val jetzt = uhr.laufMs()
         val (zusammen, stand) = Flutschutz.abschliessen(flut, jetzt, erzwingen)
         flut = stand
-        return zusammen.map { Eintraege.zusammenfassung(it, jetzt) }.onEach { buch.eintragen(it) }
+        val eintraege = zusammen.map { Eintraege.zusammenfassung(it, jetzt) }.onEach { buch.eintragen(it) }
+        if (eintraege.isNotEmpty()) sichern()
+        return eintraege
     }
 }

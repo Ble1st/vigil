@@ -1,0 +1,122 @@
+package de.ble1st.vigil.daten.speicher
+
+import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.ereignis.Entprellung
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisstand
+import de.ble1st.vigil.kern.ereignis.Ereignisstandspeicher
+import de.ble1st.vigil.kern.ereignis.Flutschutz
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import kotlinx.serialization.Serializable
+import java.io.File
+
+/**
+ * Port [Ereignisstandspeicher] (E-34): Entprell- und Flutschutzstand in `waechter/ereignisstand.json`, damit ein
+ * Prozessneustart (Absturz, `force-stop`) den Flutschutz nicht umgeht. Beide Stände rechnen mit der Laufuhr
+ * (`elapsedRealtime`), die nach einem Geräte-Neustart wieder bei null beginnt – deshalb wird der Neustartzähler
+ * ([boot], `Settings.Global.BOOT_COUNT`, −1 = unbekannt) mitgespeichert: aus einem anderen Boot gilt nichts.
+ * Unlesbares ⇒ `null` (Pipeline beginnt leer); Ereignisarten mit unbekanntem Namen werden übergangen.
+ */
+class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisstandspeicher {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), StandForm.serializer())
+
+    override fun lesen(): Ereignisstand? = runCatching {
+        val f = speicher.lesen() ?: return@runCatching null
+        val jetzt = boot()
+        if (f.boot != jetzt) return@runCatching null
+        Ereignisstand(Entprellung.Stand(f.entprellung), Flutschutz.Stand(f.flut.alsFenster()))
+    }.getOrNull()
+
+    override fun schreiben(stand: Ereignisstand): Result<Unit> = runCatching {
+        speicher.schreiben(StandForm(boot(), stand.entprellung.zuletzt, stand.flut.je.alsForm())).getOrThrow()
+    }
+
+    @Serializable
+    internal data class FensterForm(
+        val beginnLaufMs: Long,
+        val einzeln: Int,
+        val gefaltet: Int,
+        val ersteWandMs: Long,
+        val letzteWandMs: Long,
+        val letzteStufe: String,
+    ) {
+        fun alsFenster() = Flutschutz.Fenster(
+            beginnLaufMs,
+            einzeln,
+            gefaltet,
+            ersteWandMs,
+            letzteWandMs,
+            Meldestufe.valueOf(letzteStufe),
+        )
+
+        companion object {
+            fun aus(f: Flutschutz.Fenster) =
+                FensterForm(f.beginnLaufMs, f.einzeln, f.gefaltet, f.ersteWandMs, f.letzteWandMs, f.letzteStufe.name)
+        }
+    }
+
+    @Serializable
+    internal data class StandForm(
+        val boot: Long,
+        val entprellung: Map<String, Long> = emptyMap(),
+        val flut: Map<String, FensterForm> = emptyMap(),
+    )
+
+    private fun Map<String, FensterForm>.alsFenster(): Map<Ereignisart, Flutschutz.Fenster> =
+        entries.mapNotNull { (art, f) -> runCatching { Ereignisart.valueOf(art) to f.alsFenster() }.getOrNull() }
+            .toMap()
+
+    private fun Map<Ereignisart, Flutschutz.Fenster>.alsForm(): Map<String, FensterForm> =
+        entries.associate { (art, f) -> art.name to FensterForm.aus(f) }
+}
+
+/**
+ * Hochwassermarke der Wanduhr (Uhr-Wächter, Plan §5.4): die höchste je gesehene Wanduhrzeit in
+ * `waechter/uhr.json`. [anheben] schreibt nur, wenn die Zeit größer ist – eine zurückgestellte Uhr senkt die Marke
+ * nie (daran erkennt der Bewerter in M4 das Zurückstellen).
+ */
+class Hochwassermarke(datei: File) {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), MarkeForm.serializer())
+
+    /** Die Marke oder `null` (noch keine, oder unlesbar). */
+    fun lesen(): Long? = runCatching { speicher.lesen()?.hoechsteWandMs }.getOrNull()
+
+    /** Hebt die Marke auf [wandMs], falls größer; liefert die gültige Marke. */
+    @Synchronized
+    fun anheben(wandMs: Long): Result<Long> = runCatching {
+        val alt = lesen()
+        if (alt != null && alt >= wandMs) return@runCatching alt
+        speicher.schreiben(MarkeForm(wandMs)).getOrThrow()
+        wandMs
+    }
+
+    @Serializable
+    internal data class MarkeForm(val hoechsteWandMs: Long)
+}
+
+/**
+ * Besitzlisten der Laufzeitwirkungen (Plan §2.6; vorbereitet für M5: Diebstahl-Sperre, USB-Auto-Sperre,
+ * Netzweg-Aussetzung, Kiosk): je Besitzer die Restriktionen, die **Vigil zur Laufzeit** gesetzt hat und selbst
+ * wieder zurücknimmt – sie ändern den Soll nie, und der Soll-Abgleich meldet sie nicht als Abweichung
+ * (Warden WD-04, N-6). `zustand/besitz.json`; der Aufrufer trägt **vor** der Wirkung ein und entfernt **nach**
+ * dem Zurücknehmen. Unlesbar ⇒ Fehler (der Abgleich darf dann nichts als „eigene Laufzeitwirkung“ übergehen).
+ */
+class Besitzlisten(datei: File) {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), BesitzForm.serializer())
+
+    fun lesen(): Result<Map<String, Set<String>>> =
+        runCatching { speicher.lesen()?.je.orEmpty().mapValues { it.value.toSortedSet() } }
+
+    fun liste(besitzer: String): Result<Set<String>> = lesen().map { it[besitzer].orEmpty() }
+
+    /** Ersetzt die Liste von [besitzer]; eine leere Liste entfernt den Besitzer. */
+    @Synchronized
+    fun ersetzen(besitzer: String, eintraege: Set<String>): Result<Unit> = runCatching {
+        val alt = lesen().getOrThrow()
+        val neu = if (eintraege.isEmpty()) alt - besitzer else alt + (besitzer to eintraege)
+        speicher.schreiben(BesitzForm(neu.toSortedMap().mapValues { it.value.sorted() })).getOrThrow()
+    }
+
+    @Serializable
+    internal data class BesitzForm(val je: Map<String, List<String>> = emptyMap())
+}

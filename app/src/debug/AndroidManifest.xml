@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur im Debug-Build (Plan §6.4 Regel 8): Hilfen für Emulatortests. Nichts davon gelangt in src/main. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Protokoll-Debug (V-M2-01 „Kette nach emu kill = Abbruch statt Bruch“): per adb shell am broadcast
+             an de.ble1st.vigil/.debug.ProtokollDebugReceiver mit dem Extra „befehl“ (siehe Klassenbeschreibung).
+             DUMP hat die adb-Shell, aber keine gewöhnliche App – nur adb kann ihn auslösen. -->
+        <receiver
+            android:name=".debug.ProtokollDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>
