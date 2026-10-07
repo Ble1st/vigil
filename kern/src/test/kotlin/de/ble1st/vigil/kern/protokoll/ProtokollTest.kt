@@ -1,0 +1,158 @@
+package de.ble1st.vigil.kern.protokoll
+
+import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.sicherheit.FrischePin
+import de.ble1st.vigil.testing.Beispiele
+import de.ble1st.vigil.testing.FakeGeraet
+import de.ble1st.vigil.testing.FakeProtokollDatei
+import de.ble1st.vigil.testing.FakeProtokollSchluessel
+import de.ble1st.vigil.testing.FakeReaktionsSpeicher
+import de.ble1st.vigil.testing.FakeSollSpeicher
+import de.ble1st.vigil.testing.FakeUhr
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ProtokollTest {
+    private val datei = FakeProtokollDatei()
+    private val schluessel = FakeProtokollSchluessel()
+    private val schreiber = Protokollschreiber(datei, schluessel)
+
+    private fun schreiben(anzahl: Int, ab: Int = 0) = repeat(anzahl) { i ->
+        val e = Eintrag(Eintragstyp.REAKTION, 1_000L + ab + i, 10L + ab + i, "Zeile ${ab + i}")
+        assertTrue(schreiber.eintragen(e).isSuccess)
+    }
+
+    private fun pruefen(mitSchluessel: Boolean = true) =
+        Kettenpruefung.pruefen(datei.zeilen(), datei.kopf(), schluessel.takeIf { mitSchluessel })
+
+    @Test
+    fun `geschriebene Kette ist intakt, mit und ohne Schluessel`() {
+        assertEquals(Kettenbefund.Intakt(0), pruefen())
+        schreiben(5)
+        assertEquals(Kettenbefund.Intakt(5), pruefen())
+        assertEquals(Kettenbefund.Intakt(5), pruefen(mitSchluessel = false))
+        val erste = Kette.lesen(datei.inhalt[0])!!
+        assertEquals(1L, erste.n)
+        assertEquals(Kette.ANFANG, erste.prev)
+        assertEquals(Kettenkopf(5, Kette.hash(Kette.lesen(datei.inhalt[4])!!)), datei.kopf())
+    }
+
+    @Test
+    fun `manipulierte Zeile ergibt BRUCH - in der Mitte und am Ende, auch ohne Schluessel`() {
+        schreiben(5)
+        val original = datei.inhalt.toList()
+        for (i in original.indices) {
+            datei.ersetzen(original)
+            val z = Kette.lesen(original[i])!!
+            datei.inhalt[i] = Kette.text(z.copy(inhalt = z.inhalt + "!"))
+            assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen(), "Zeile $i mit Schlüssel")
+            assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen(mitSchluessel = false), "Zeile $i ohne Schlüssel")
+        }
+        // Neu verkettet ohne Schlüssel (SHA stimmt, MAC nicht): nur die MAC-Prüfung findet es.
+        datei.ersetzen(original)
+        val letzte = Kette.lesen(original.last())!!
+        val gefaelscht = letzte.copy(inhalt = "gefälscht")
+        datei.inhalt[datei.inhalt.lastIndex] = Kette.text(gefaelscht)
+        datei.kopfSetzen(Kette.kopf(gefaelscht))
+        assertEquals(Kettenbefund.Bruch(5, "MAC passt nicht"), pruefen())
+    }
+
+    @Test
+    fun `abgeschnittene letzte Zeile ergibt ABBRUCH, der naechste Eintrag heilt`() {
+        schreiben(3)
+        datei.stromausfall = FakeProtokollDatei.Abbruch.MITTEN_IN_ZEILE
+        assertTrue(schreiber.eintragen(Eintrag(Eintragstyp.REAKTION, 2_000, 20, "halb")).isFailure)
+        val b = pruefen()
+        assertInstanceOf(Kettenbefund.Abbruch::class.java, b)
+        assertEquals(4, (b as Kettenbefund.Abbruch).position)
+        datei.stromausfall = FakeProtokollDatei.Abbruch.KEINER
+        schreiben(1, ab = 10)
+        assertEquals(Kettenbefund.Intakt(4), pruefen())
+    }
+
+    @Test
+    fun `Abbruch zwischen Zeile und Kopf ergibt ABBRUCH, der Kopf wird nachgezogen`() {
+        schreiben(3)
+        datei.stromausfall = FakeProtokollDatei.Abbruch.NACH_ZEILE
+        assertTrue(schreiber.eintragen(Eintrag(Eintragstyp.REAKTION, 2_000, 20, "ohne Kopf")).isFailure)
+        assertInstanceOf(Kettenbefund.Abbruch::class.java, pruefen())
+        datei.stromausfall = FakeProtokollDatei.Abbruch.KEINER
+        schreiben(1, ab = 10)
+        assertEquals(Kettenbefund.Intakt(5), pruefen())
+    }
+
+    @Test
+    fun `vertauschte, fehlende oder eingeschobene Zeilen ergeben BRUCH`() {
+        schreiben(5)
+        val original = datei.inhalt.toList()
+        datei.ersetzen(original.toMutableList().also { java.util.Collections.swap(it, 1, 2) })
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
+        datei.ersetzen(original.filterIndexed { i, _ -> i != 2 })
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
+        datei.ersetzen(original.drop(1))
+        assertEquals(Kettenbefund.Bruch(1, "Anfang der Kette fehlt ohne passenden Kürzungsvermerk"), pruefen())
+        datei.ersetzen(original.dropLast(1))
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen()) // Kopf ohne Zeile
+        datei.ersetzen(original.take(2) + original[1] + original.drop(2))
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
+        datei.ersetzen(original.take(2) + "\u0000\u0000" + original.drop(2))
+        assertEquals(Kettenbefund.Bruch(3, "unlesbare Zeile mitten in der Kette"), pruefen())
+    }
+
+    @Test
+    fun `Kuerzung mit verkettetem Vermerk bleibt INTAKT, ohne Vermerk ist es ein Bruch`() {
+        schreiben(10)
+        assertEquals(true, schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50).getOrThrow())
+        assertEquals(5, datei.inhalt.size) // 4 alte + Vermerk
+        val erste = Kette.lesen(datei.inhalt.first())!!
+        assertEquals(7L, erste.n)
+        val vermerk = Kuerzung.vermerk(Kette.lesen(datei.inhalt.last())!!)!!
+        assertEquals(Kuerzungsvermerk(1, 6, 6, erste.prev), vermerk)
+        assertEquals(Kettenbefund.Intakt(5), pruefen())
+        schreiben(2, ab = 100)
+        assertEquals(Kettenbefund.Intakt(7), pruefen())
+        assertEquals(false, schreiber.kuerzen(behalten = 100, wandMs = 0, laufMs = 0).getOrThrow())
+        // Ein zweites Mal kürzen, dabei fällt der erste Vermerk weg – der neue belegt den Anfang.
+        assertEquals(true, schreiber.kuerzen(behalten = 2, wandMs = 6_000, laufMs = 60).getOrThrow())
+        assertEquals(Kettenbefund.Intakt(3), pruefen())
+        // Vermerk entfernt: Anfang nicht mehr belegt.
+        datei.ersetzen(datei.inhalt.dropLast(1))
+        datei.kopfSetzen(Kette.kopf(Kette.lesen(datei.inhalt.last())!!))
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
+    }
+
+    @Test
+    fun `ohne Schluessel wird nichts geschrieben (E-29) und die Pruefung ist nicht moeglich`() {
+        schreiben(2)
+        schluessel.fehlt = true
+        assertTrue(schreiber.eintragen(Eintrag(Eintragstyp.REAKTION, 1, 1, "x")).isFailure)
+        assertEquals(2, datei.inhalt.size)
+        assertInstanceOf(Kettenbefund.Unpruefbar::class.java, pruefen())
+        assertEquals(Kettenbefund.Intakt(2), pruefen(mitSchluessel = false))
+    }
+
+    @Test
+    fun `Aenderungspfad ueber den Protokollschreiber - intakte Kette, ohne Protokoll keine Aenderung`() {
+        val uhr = FakeUhr()
+        val geraet = FakeGeraet()
+        val pfad = Aenderungen(geraet, FakeSollSpeicher(), schreiber, uhr, FrischePin(uhr), FakeReaktionsSpeicher())
+        val faktenQuelle = { Beispiele.fakten() }
+        fun ein(id: String) = Auftrag.Einzeln(KatalogId(id), true, Herkunft.OBERFLAECHE)
+        val e = pfad.ausfuehren(ein("credentials"), Freigabe.KEINE, faktenQuelle)
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, e)
+        val typen = datei.inhalt.map { Kette.lesen(it)!!.typ }
+        assertEquals(listOf(Eintragstyp.VORGANG.name, Eintragstyp.SCHRITT.name), typen)
+        assertEquals(Kettenbefund.Intakt(2), pruefen())
+        datei.anhaengenScheitert = true
+        val nichts = pfad.ausfuehren(ein("bluetooth_sharing"), Freigabe.KEINE, faktenQuelle)
+        assertEquals(Ergebnis.Abgebrochen("Protokoll nicht schreibbar"), nichts)
+        assertEquals(1, geraet.aufrufe.size)
+    }
+}
