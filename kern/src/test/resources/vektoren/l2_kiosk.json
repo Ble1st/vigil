@@ -1,0 +1,982 @@
+{
+  "format": "warden-testvektoren",
+  "version": 1,
+  "quelle": "rust",
+  "beschreibung": "L2 Kiosk-Ausweg und Kiosk-Boot (Aufrufer ab K-07).",
+  "faelle": [
+    {
+      "name": "l2_standard_pin_und_codes_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_fast_nur_pin_bestaetigen",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "FAST",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [
+            "L2B_ZU_WENIG_AUSSTIEGE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_pin_speicher_beschaedigt_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": true,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": false,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [
+            "L2A_PIN_SPEICHER"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_pin_speicher_unbekannt_fakten_unlesbar",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": null,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [
+            "L2B_ZU_WENIG_AUSSTIEGE",
+            "FAKTEN_UNLESBAR"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_ohne_pin_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "FAST",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": false,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [
+            "L2A_PIN_SPEICHER",
+            "L2B_ZU_WENIG_AUSSTIEGE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_streng_ohne_notruf_bestaetigen",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STRICT",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [
+            "L2C_NOTRUF_UNBESTAETIGT"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_streng_mit_notruf_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STRICT",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": true,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_fremde_app_unzulaessig",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": {
+            "paket": "org.example.spiel",
+            "zulaessig": false
+          },
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [
+            "L2D_FREMD_APP"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_fremde_app_zulaessig",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": {
+            "paket": "org.example.lesen",
+            "zulaessig": true
+          },
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_kachel_bestaetigen_wird_verweigern",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "FAST",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": true
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [
+            "L2B_ZU_WENIG_AUSSTIEGE",
+            "KACHEL_NUR_IN_APP"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_kiosk_bei_debugging_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "debugging"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "debugging",
+            "factory_reset",
+            "safe_boot"
+          ],
+          "codes": [
+            "L1_TRIO_BESTAETIGEN"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l2_kiosk_bei_debugging_ohne_codes",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_SCHARF",
+          "fremdApp": null,
+          "profil": "STANDARD",
+          "setzt": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "ueberKachel": false
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "debugging"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [
+            "debugging",
+            "factory_reset",
+            "safe_boot"
+          ],
+          "codes": [
+            "L1_TRIO_KEINE_CODES",
+            "L2B_ZU_WENIG_AUSSTIEGE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_boot_mit_ausstieg_anheften",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_BOOT"
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_boot_ohne_ausstieg_loesen",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_BOOT"
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": false,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": false,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 0,
+          "betroffen": [],
+          "codes": [
+            "L2B_ZU_WENIG_AUSSTIEGE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_boot_notweg_displaysperre_zaehlt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_BOOT"
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": false,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_boot_trio_ohne_codes_loesen",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_BOOT"
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": true,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "debugging"
+          ],
+          "kioskEigene": [
+            "factory_reset",
+            "safe_boot"
+          ],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "debugging",
+            "factory_reset",
+            "safe_boot"
+          ],
+          "codes": [
+            "L1_TRIO_KEINE_CODES"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l2_boot_trio_alter_export_anheften",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "KIOSK_BOOT"
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "debugging",
+            "factory_reset",
+            "safe_boot"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": null,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    }
+  ]
+}

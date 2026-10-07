@@ -1,0 +1,1216 @@
+{
+  "format": "warden-testvektoren",
+  "version": 1,
+  "quelle": "rust",
+  "beschreibung": "L7 Installationssperre (Plan Malware-Schutz §3.3, P-03, Warden 1.11.12): install_apps, uninstall_apps und apps_control verlangen im Katalog das Wort AUSSPERREN; Profil, Import und Regel verweigern (L7_INSTALL_SPERRE); Aufheben ist Lockerung. L7_UPDATE_WEG nur noch für Selbstschutz zu einer bestehenden install_apps; die Sideload-Sperre zählt nicht mehr (Gerätetest U-01).",
+  "faelle": [
+    {
+      "name": "l7_install_katalog_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "install_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_install_katalog_deinstallation_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "uninstall_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "uninstall_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_install_katalog_app_verwaltung_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "apps_control",
+            "camera"
+          ],
+          "vorher": [
+            "camera"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "camera"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "apps_control"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_install_katalog_ohne_rueckwege_trotzdem_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "install_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 0,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": null,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_install_katalog_mit_l6_wort",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "install_apps",
+            "password_quality"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps",
+            "password_quality"
+          ],
+          "codes": [
+            "L6_KOMPLEXITAET",
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_install_mit_selbstschutz_nur_sperre",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "install_apps",
+            "self_protection"
+          ],
+          "vorher": [
+            "self_protection"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "self_protection"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": "AUSSPERREN"
+        }
+      }
+    },
+    {
+      "name": "l7_selbstschutz_zur_installsperre_bestaetigen",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "install_apps",
+            "self_protection"
+          ],
+          "vorher": [
+            "install_apps"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "install_apps"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps",
+            "self_protection"
+          ],
+          "codes": [
+            "L7_UPDATE_WEG"
+          ],
+          "urteil": "BESTAETIGEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_selbstschutz_zu_sideload_global_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "self_protection",
+            "unknown_sources_global"
+          ],
+          "vorher": [
+            "unknown_sources_global"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "unknown_sources_global"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_sideload_zum_selbstschutz_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [
+            "self_protection",
+            "unknown_sources"
+          ],
+          "vorher": [
+            "self_protection"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "self_protection"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_profil_selbstschutz_und_sideload_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "credentials",
+            "self_protection",
+            "unknown_sources",
+            "unknown_sources_global"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_profil_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "camera",
+            "credentials",
+            "install_apps"
+          ],
+          "vorher": [
+            "camera"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "camera"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_profil_deinstallation_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "uninstall_apps",
+            "usb_file_transfer"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "uninstall_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_profil_mit_adb_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "debugging",
+            "install_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "debugging",
+            "install_apps"
+          ],
+          "codes": [
+            "L1_ADB_BESTAETIGEN",
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_profil_schon_aktiv_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "camera",
+            "install_apps"
+          ],
+          "vorher": [
+            "install_apps"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "install_apps"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_import_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "IMPORT",
+          "loeschen": false,
+          "nachher": [
+            "camera",
+            "install_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_import_deinstallation_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "IMPORT",
+          "loeschen": false,
+          "nachher": [
+            "apps_control",
+            "camera",
+            "uninstall_apps"
+          ],
+          "vorher": [
+            "camera"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "camera"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "apps_control",
+            "uninstall_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_regel_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "REGEL",
+          "loeschen": false,
+          "nachher": [
+            "install_apps"
+          ],
+          "vorher": []
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "install_apps"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_regel_app_verwaltung_verweigert",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "REGEL",
+          "loeschen": false,
+          "nachher": [
+            "apps_control",
+            "camera"
+          ],
+          "vorher": [
+            "camera"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "camera"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [
+            "apps_control"
+          ],
+          "codes": [
+            "L7_INSTALL_SPERRE"
+          ],
+          "urteil": "VERWEIGERN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_aufheben_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "RICHTLINIEN",
+          "loeschen": false,
+          "nachher": [],
+          "vorher": [
+            "apps_control",
+            "install_apps",
+            "uninstall_apps"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": 3,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "apps_control",
+            "install_apps",
+            "uninstall_apps"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 2,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    },
+    {
+      "name": "l7_install_profil_aufheben_erlaubt",
+      "funktion": "GATE",
+      "eingabe": {
+        "anfrage": {
+          "art": "PROFIL",
+          "loeschen": false,
+          "nachher": [
+            "camera"
+          ],
+          "vorher": [
+            "camera",
+            "install_apps"
+          ]
+        },
+        "fakten": {
+          "aktiveIme": "com.google.android.inputmethod.latin",
+          "apm": null,
+          "biometrieKlasse3": false,
+          "codesUebrig": null,
+          "dialer": "com.samsung.android.dialer",
+          "displaysperre": true,
+          "eigenesPaket": "de.ble1st.warden",
+          "flugmodusAn": false,
+          "imeAllowlist": [
+            "com.google.android.inputmethod.latin"
+          ],
+          "installer": "com.google.android.packageinstaller",
+          "jetztWandMs": 1800000000000,
+          "katalogAktiv": [
+            "camera",
+            "install_apps"
+          ],
+          "kioskEigene": [],
+          "komplexitaetNeueSperre": null,
+          "launcher": "com.sec.android.app.launcher",
+          "letzterExportWandMs": 1799913600000,
+          "mobileDatenAn": true,
+          "notfallPakete": [],
+          "notrufBestaetigt": false,
+          "pinGesetzt": true,
+          "pinSpeicherLesbar": true,
+          "simBereit": true,
+          "systemImes": [
+            "com.google.android.inputmethod.latin"
+          ]
+        },
+        "v": 1
+      },
+      "erwartet": {
+        "status": "OK",
+        "wert": {
+          "ausstiege": 1,
+          "betroffen": [],
+          "codes": [],
+          "urteil": "ERLAUBEN",
+          "wort": null
+        }
+      }
+    }
+  ]
+}

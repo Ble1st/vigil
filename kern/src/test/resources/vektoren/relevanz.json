@@ -1,0 +1,28 @@
+{
+  "format": "warden-relevanz",
+  "version": 1,
+  "quelle": "rust",
+  "beschreibung": "warden_kern::pruefstelle::AUSSPERR_RELEVANT (Plan v3 §4.2). Der Kotlin-Spiegel GateNotbetrieb.AUSSPERR_RELEVANT muss diese Liste enthalten; Rust prüft Gleichheit mit der Konstante.",
+  "aussperrRelevant": [
+    "factory_reset",
+    "safe_boot",
+    "debugging",
+    "usb_data_signaling",
+    "app_allowlist_suspension",
+    "accessibility_ime_allowlist",
+    "password_quality",
+    "required_password_complexity",
+    "install_apps",
+    "uninstall_apps",
+    "apps_control",
+    "unknown_sources",
+    "unknown_sources_global",
+    "self_protection",
+    "date_time",
+    "auto_time",
+    "wifi_state",
+    "airplane_mode",
+    "cellular_config",
+    "permission_policy_auto_deny"
+  ]
+}
