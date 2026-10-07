@@ -57,6 +57,8 @@ data class Aenderungsplan(val schritte: List<Planschritt>, val sollNeu: Soll) {
  *   IDs außerhalb des Solls, die am Gerät an sind („zuviel“), fasst eine Wahl nicht an – sie zu lösen wäre
  *   eine Lockerung, die niemand bestellt hat (der Abgleich meldet sie nur).
  * * [Auftrag.Abgleich]: die genannten IDs des Solls, die am Gerät nicht an sind; nie eine Lockerung.
+ * * [Auftrag.Uebernahme] (E-27): alle unterstützten Katalog-IDs, die am Gerät an sind, werden Soll (Wahl ohne
+ *   Stufe, IDs einzeln); am Gerät ändert sich nichts (nur Soll-Schritte).
  *
  * **Reihenfolge** (Warden `ConfigExporter.computePreview`: erst Deaktivierungen, dann Aktivierungen), in
  * Vigil verfeinert:
@@ -79,22 +81,13 @@ object Planung {
         // Unlesbare Konto-Zahl: wie bisher (eine Lockerung darf nicht an fehlenden Fakten scheitern und
         // `frp_policy` nicht still aus dem Soll fallen).
         val frp = frpKonten ?: if (soll.ids.any { Katalog.finde(it)?.brauchtKonto == true }) 1 else 0
-        val sollNeu = when (auftrag) {
-            is Auftrag.Einzeln -> {
-                // Nur diese eine ID ändert ihre Soll-Zugehörigkeit (und nur, wenn sie wirkt).
-                val wahl = einzeln(soll.wahl, auftrag.id, auftrag.an)
-                val an = auftrag.an && auftrag.id in Profile.wirksam(wahl, frp)
-                val ids = if (an) soll.ids + auftrag.id else soll.ids - auftrag.id
-                soll.copy(wahl = wahl, ids = ids.toSortedSet())
-            }
-            is Auftrag.Wahl -> soll.copy(wahl = auftrag.wahl, ids = Profile.wirksam(auftrag.wahl, frp))
-            is Auftrag.Abgleich -> soll
-        }
+        val sollNeu = sollNeu(auftrag, soll, ist, unterstuetzt, frp)
         val bereich: Set<KatalogId> = when (auftrag) {
             is Auftrag.Einzeln -> setOf(auftrag.id)
             is Auftrag.Wahl -> (soll.ids - sollNeu.ids) + (sollNeu.ids - soll.ids) +
                 sollNeu.ids.filter { ist(it) != true }
             is Auftrag.Abgleich -> auftrag.ids.filter { it in soll.ids && ist(it) != true }.toSet()
+            Auftrag.Uebernahme -> soll.ids + sollNeu.ids
         }
         val schritte = bereich.mapNotNull { id ->
             val an = id in sollNeu.ids
@@ -103,6 +96,32 @@ object Planung {
             if (sollAendert || geraetNoetig) Planschritt(id, an, id in unterstuetzt, geraetNoetig) else null
         }
         return Aenderungsplan(reihenfolge(schritte), sollNeu)
+    }
+
+    private fun sollNeu(
+        auftrag: Auftrag,
+        soll: Soll,
+        ist: (KatalogId) -> Boolean?,
+        unterstuetzt: Set<KatalogId>,
+        frp: Int,
+    ): Soll = when (auftrag) {
+        is Auftrag.Einzeln -> {
+            // Nur diese eine ID ändert ihre Soll-Zugehörigkeit (und nur, wenn sie wirkt).
+            val wahl = einzeln(soll.wahl, auftrag.id, auftrag.an)
+            val an = auftrag.an && auftrag.id in Profile.wirksam(wahl, frp)
+            val ids = if (an) soll.ids + auftrag.id else soll.ids - auftrag.id
+            soll.copy(wahl = wahl, ids = ids.toSortedSet())
+        }
+        is Auftrag.Wahl -> soll.copy(wahl = auftrag.wahl, ids = Profile.wirksam(auftrag.wahl, frp))
+        is Auftrag.Abgleich -> soll
+        Auftrag.Uebernahme -> uebernahme(ist, unterstuetzt, frp)
+    }
+
+    /** Der rückgelesene Ist (nur lesbar „an“, nur Katalog-IDs) als Soll; Einführung danach Pflicht (E-27). */
+    private fun uebernahme(ist: (KatalogId) -> Boolean?, unterstuetzt: Set<KatalogId>, frp: Int): Soll {
+        val an = (unterstuetzt intersect Katalog.ids).filterTo(sortedSetOf()) { ist(it) == true }
+        val wahl = Richtlinienwahl(stufe = null, ein = an)
+        return Soll(wahl, Profile.wirksam(wahl, frp), einfuehrungOffen = true)
     }
 
     /**

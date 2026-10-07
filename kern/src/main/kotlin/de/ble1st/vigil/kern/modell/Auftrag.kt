@@ -24,6 +24,16 @@ sealed interface Auftrag {
     data class Abgleich(val ids: Set<KatalogId>) : Auftrag {
         override val herkunft: Herkunft get() = Herkunft.ABGLEICH
     }
+
+    /**
+     * Übernahme von Warden (E-27, einmalig nach `transferOwnership`, nur bei leerem Soll): Der rückgelesene
+     * Ist aller unterstützten Katalog-IDs wird als Soll übernommen (Wahl ohne Stufe, IDs einzeln). Am Gerät
+     * ändert sich dabei nichts; geprüft wird wie beim Abgleich (nur fail-closed-Regeln, keine L1-Frische).
+     * Danach ist die Einführung Pflicht ([Soll.einfuehrungOffen]).
+     */
+    data object Uebernahme : Auftrag {
+        override val herkunft: Herkunft get() = Herkunft.UEBERNAHME
+    }
 }
 
 /**

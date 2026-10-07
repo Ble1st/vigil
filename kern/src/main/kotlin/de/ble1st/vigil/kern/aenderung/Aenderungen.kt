@@ -35,14 +35,17 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
  * Ablauf von [ausfuehren] – jede Stufe kann ablehnen, dann ist **nichts** geändert:
  * 1. **Lage lesen:** Soll, unterstützte IDs, Rücklesen je ID; Fakten tolerant (unlesbar ⇒ `null`).
  * 2. **Plan** (`plan/Planung`): Schritte je ID mit Richtung und „nicht unterstützt“, feste Reihenfolge.
- * 3. **Herkunft:** `ABGLEICH` nur als Soll-Abgleich; nur `OBERFLAECHE` darf lockern, `KACHEL` wird mit
- *    `KACHEL_NUR_IN_APP` verweigert (E-23), `REAKTION`/`ABGLEICH`/`UEBERNAHME` schalten nie ab.
+ * 3. **Herkunft:** `ABGLEICH` nur als Soll-Abgleich, `UEBERNAHME` nur als Übernahme bei leerem Soll (E-27);
+ *    nur `OBERFLAECHE` darf lockern, `KACHEL` wird mit `KACHEL_NUR_IN_APP` verweigert (E-23),
+ *    `REAKTION`/`ABGLEICH`/`UEBERNAHME` schalten nie ab. Nach einer Übernahme keine Verschärfung über den Soll
+ *    hinaus, bis die Einführung (PIN, Codes, Export) abgeschlossen ist (E-27).
  * 4. **Relevanz → Prüfstelle → Urteil:** nur wenn am Gerät etwas neu eingeschaltet wird und es eine
  *    Zielmenge ist oder eine aussperr-relevante ID betrifft; zum Ausführungszeitpunkt mit frischen Fakten.
  *    Unlesbare Fakten verweigern jede solche Verschärfung; Lockerungen brauchen keine Fakten.
  * 5. **Bestätigung:** ohne Dialog (Kachel, Reaktion, Abgleich, Übernahme) gilt BESTÄTIGEN als VERWEIGERN.
  * 6. **Frischer Nachweis** (erst nach der Prüfstelle eingelöst, damit eine Ablehnung ihn nicht verbraucht):
- *    Herkünfte mit Nachweispflicht brauchen ihn für jede Lockerung und jede L1-relevante Verschärfung.
+ *    Herkünfte mit Nachweispflicht brauchen ihn für jede Lockerung und jede L1-relevante Verschärfung; bei
+ *    aktivem fremdem Dienst nur als Einmal-Token für genau diesen Auftrag (E-31).
  * 7. **Kopfzeile** ins Protokoll – vor jeder Wirkung; scheitert sie, bricht der Vorgang ohne Wirkung ab.
  * 8. **Soll vormerken** (alle wirkenden IDs „offen“), dann **setzen + rücklesen** Schritt für Schritt; der erste
  *    Fehler beim Setzen bricht ab (Teilabbruch, Rest „nicht ausgeführt“).
@@ -75,13 +78,14 @@ class Aenderungen(
             return ablehnen(vorgang, auftrag, abgebrochen("Lage nicht lesbar (${fehler.javaClass.simpleName})"))
         }
         val plan = Planung.planen(auftrag, lage.soll, lage.ist, lage.unterstuetzt, lage.fakten?.frpKonten)
-        val ablehnung = herkunftsregel(auftrag, plan)
+        val ablehnung = herkunftsregel(auftrag, plan, lage.soll)
+            ?: einfuehrungsregel(plan, lage)
             ?: pruefstelle(auftrag, plan, lage, freigabe)
-            ?: nachweis(auftrag.herkunft, plan, freigabe)
+            ?: nachweis(auftrag, plan, freigabe)
         return if (ablehnung != null) {
             ablehnen(vorgang, auftrag, ablehnung)
         } else {
-            durchfuehren(vorgang, auftrag, plan, lage)
+            durchfuehren(vorgang, auftrag, einfuehrungAbschliessen(plan, lage), lage)
         }
     }
 
@@ -96,16 +100,20 @@ class Aenderungen(
         Lage(sollJetzt, unterstuetzt, runCatching { fakten.fakten() }.getOrNull(), ist)
     }
 
-    private fun herkunftsregel(auftrag: Auftrag, plan: Aenderungsplan): Ablehnung? {
+    private fun herkunftsregel(auftrag: Auftrag, plan: Aenderungsplan, soll: Soll): Ablehnung? {
         val h = auftrag.herkunft
         val unbekannt = when (auftrag) {
             is Auftrag.Einzeln -> setOf(auftrag.id) - Katalog.ids
             is Auftrag.Wahl -> auftrag.wahl.ein + auftrag.wahl.aus - Katalog.ids
-            is Auftrag.Abgleich -> emptySet()
+            is Auftrag.Abgleich, Auftrag.Uebernahme -> emptySet()
         }
         return when {
             (h == Herkunft.ABGLEICH) != (auftrag is Auftrag.Abgleich) ->
                 verweigert("Herkunft ABGLEICH nur als Soll-Abgleich und umgekehrt")
+            (h == Herkunft.UEBERNAHME) != (auftrag is Auftrag.Uebernahme) ->
+                verweigert("Herkunft UEBERNAHME nur als Übernahme und umgekehrt")
+            auftrag is Auftrag.Uebernahme && soll != Soll.LEER ->
+                verweigert("Übernahme nur einmalig in der Einrichtungsphase (Soll nicht leer)")
             unbekannt.isNotEmpty() -> verweigert("unbekannte Katalog-ID: ${unbekannt.sorted()}")
             plan.aus.isEmpty() || h.darfAbschwaechen -> null
             h == Herkunft.KACHEL ->
@@ -113,6 +121,28 @@ class Aenderungen(
             else -> verweigert("$h schwächt nie ab: ${plan.aus.sorted()}")
         }
     }
+
+    /**
+     * E-27: Nach der Übernahme keine Verschärfung über den übernommenen Soll hinaus, bis die Einführung
+     * abgeschlossen ist. Wiederherstellen (Abgleich) und Lockern bleiben möglich; unlesbare Fakten zählen als
+     * „nicht abgeschlossen“.
+     */
+    private fun einfuehrungsregel(plan: Aenderungsplan, lage: Lage): Ablehnung? {
+        val darueber = plan.ein - lage.soll.ids
+        return if (lage.soll.einfuehrungOffen && darueber.isNotEmpty() && !einfuehrungFertig(lage.fakten)) {
+            verweigert("Einführung nach der Übernahme offen (PIN, Codes, Export): ${darueber.sorted()} nicht")
+        } else {
+            null
+        }
+    }
+
+    /** Einführung abgeschlossen: Marke im neuen Soll löschen (E-27). */
+    private fun einfuehrungAbschliessen(plan: Aenderungsplan, lage: Lage): Aenderungsplan =
+        if (lage.soll.einfuehrungOffen && plan.sollNeu.einfuehrungOffen && einfuehrungFertig(lage.fakten)) {
+            plan.copy(sollNeu = plan.sollNeu.copy(einfuehrungOffen = false))
+        } else {
+            plan
+        }
 
     private fun pruefstelle(auftrag: Auftrag, plan: Aenderungsplan, lage: Lage, freigabe: Freigabe): Ablehnung? {
         val neu = plan.einAmGeraet
@@ -148,12 +178,12 @@ class Aenderungen(
         }
     }
 
-    private fun nachweis(herkunft: Herkunft, plan: Aenderungsplan, freigabe: Freigabe): Ablehnung? {
-        val benoetigt = nachweisFuer(herkunft, plan)
+    private fun nachweis(auftrag: Auftrag, plan: Aenderungsplan, freigabe: Freigabe): Ablehnung? {
+        val benoetigt = nachweisFuer(auftrag.herkunft, plan)
         val n = freigabe.nachweis
         return when {
             benoetigt.isEmpty() -> null
-            n != null && frischePin.einloesen(n, benoetigt) -> null
+            n != null && frischePin.einloesen(n, benoetigt, auftrag) -> null
             else -> Ablehnung(
                 Ergebnis.BrauchtFrischePin(benoetigt),
                 Vorgangsentscheidung.BRAUCHT_FRISCHE_PIN,
@@ -295,16 +325,25 @@ class Aenderungen(
             emptySet()
         }
 
+        /**
+         * Einführung abgeschlossen (E-27): PIN gesetzt und lesbar, mindestens ein Code, ein Export. Unlesbar ⇒
+         * nicht abgeschlossen.
+         */
+        fun einfuehrungFertig(f: Fakten?): Boolean =
+            f != null && f.pinGesetzt && f.pinSpeicherLesbar == true && (f.codesUebrig ?: 0) > 0 &&
+                f.letzterExportWandMs != null
+
         /** Profil und Reaktion prüfen die Zielmenge (L1-Trio, L5), Einzelschalter und Abgleich den Übergang. */
         private fun zielmenge(auftrag: Auftrag): Boolean =
-            auftrag is Auftrag.Wahl || auftrag.herkunft == Herkunft.REAKTION || auftrag.herkunft == Herkunft.UEBERNAHME
+            auftrag is Auftrag.Wahl || auftrag.herkunft == Herkunft.REAKTION
 
         /** Prüfstellen-Anfrage zum Plan; `vorher` ist der Ist laut Fakten. */
         private fun anfrage(auftrag: Auftrag, plan: Aenderungsplan, f: Fakten): Anfrage {
             val a = Aenderung(f.katalogAktiv, f.katalogAktiv - plan.ausAmGeraet + plan.einAmGeraet)
             return when (auftrag.herkunft) {
-                Herkunft.ABGLEICH -> Anfrage.Abgleich(a)
-                Herkunft.REAKTION, Herkunft.UEBERNAHME -> Anfrage.Reaktion(a)
+                // E-27: die Übernahme prüft wie der Abgleich (nur fail-closed-Regeln).
+                Herkunft.ABGLEICH, Herkunft.UEBERNAHME -> Anfrage.Abgleich(a)
+                Herkunft.REAKTION -> Anfrage.Reaktion(a)
                 Herkunft.OBERFLAECHE, Herkunft.KACHEL ->
                     if (auftrag is Auftrag.Wahl) Anfrage.Profil(a) else Anfrage.Einzeln(a)
             }
@@ -315,6 +354,7 @@ class Aenderungen(
                 is Auftrag.Einzeln -> "Einzeln ${auftrag.id} ${if (auftrag.an) "an" else "aus"}"
                 is Auftrag.Wahl -> "Wahl Stufe ${auftrag.wahl.stufe}, Zusatz ${auftrag.wahl.zusatz.sorted()}"
                 is Auftrag.Abgleich -> "Abgleich ${auftrag.ids.sorted()}"
+                Auftrag.Uebernahme -> "Übernahme des Ist als Soll"
             }
             return "$was; aus ${plan.aus.sorted()}; ein ${plan.ein.sorted()}"
         }

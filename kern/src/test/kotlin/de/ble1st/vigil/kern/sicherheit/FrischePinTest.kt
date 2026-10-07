@@ -1,5 +1,8 @@
 package de.ble1st.vigil.kern.sicherheit
 
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.ids
 import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
@@ -17,6 +20,8 @@ class FrischePinTest {
     private var fremd = false
     private val pin = FrischePin(uhr) { fremd }
     private val umfang = ids("credentials", "debugging")
+    private val auftrag = Auftrag.Einzeln(KatalogId("credentials"), false, Herkunft.OBERFLAECHE)
+    private val andererAuftrag = Auftrag.Einzeln(KatalogId("debugging"), false, Herkunft.OBERFLAECHE)
 
     @Test
     fun `ohne bestandene Abfrage gibt es keinen Nachweis - eine offene Sitzung ist keiner`() {
@@ -51,30 +56,38 @@ class FrischePinTest {
     }
 
     @Test
-    fun `fremder Dienst - nur der unmittelbare Nachweis gilt (keine Frist)`() {
+    fun `fremder Dienst - nur ein unmittelbarer, gebundener Nachweis, kein 30-s-Fenster (E-31)`() {
         fremd = true
         pin.bestaetigt()
-        val n = pin.nachweis(umfang)!!
+        assertNull(pin.nachweis(umfang)) // ungebunden: kein Einmal-Token
+        val n = pin.nachweis(umfang, auftrag)!!
         assertTrue(n.unmittelbar)
-        assertNull(pin.nachweis(umfang)) // kein zweiter Nachweis aus derselben Eingabe
-        assertTrue(pin.einloesen(n, umfang))
+        assertFalse(pin.nochFrisch()) // die Eingabe ist mit dem Token verbraucht
+        assertNull(pin.nachweis(umfang, auftrag)) // kein zweiter Nachweis aus derselben Eingabe
+        assertFalse(pin.einloesen(n, ids("debugging"), auftrag)) // nur genau der Umfang
+        assertFalse(pin.einloesen(n, umfang, andererAuftrag)) // nur genau dieser Auftrag
+        assertFalse(pin.einloesen(n, umfang)) // ohne Auftrag nie
+        assertTrue(pin.einloesen(n, umfang, auftrag))
+        assertFalse(pin.einloesen(n, umfang, auftrag)) // einmalig
         // Dienst wird erst nach dem Ausstellen aktiv: ein nicht unmittelbarer Nachweis gilt dann nicht mehr.
         fremd = false
         pin.bestaetigt()
         pin.nachweis(umfang)
-        val spaet = pin.nachweis(umfang)!!
+        val spaet = pin.nachweis(umfang, auftrag)!!
         assertFalse(spaet.unmittelbar)
         fremd = true
-        assertFalse(pin.einloesen(spaet, umfang))
+        assertFalse(pin.einloesen(spaet, umfang, auftrag))
     }
 
     @Test
     fun `Lesefehler beim fremden Dienst zaehlt als aktiv`() {
         val p = FrischePin(uhr) { error("nicht lesbar") }
         p.bestaetigt()
-        val n = p.nachweis(umfang)!!
         assertNull(p.nachweis(umfang))
-        assertTrue(p.einloesen(n, umfang))
+        val n = p.nachweis(umfang, auftrag)!!
+        assertNull(p.nachweis(umfang, auftrag))
+        assertFalse(p.einloesen(n, umfang))
+        assertTrue(p.einloesen(n, umfang, auftrag))
     }
 
     @Test
@@ -98,6 +111,44 @@ class FrischePinTest {
                             u.lauf - n.ausgestelltLaufMs < PinNachweis.GUELTIG_MS
                         assertTrue(ok == darf) { "Nachweis ${n.nummer}: eingelöst=$ok, erlaubt=$darf" }
                         if (ok) eingeloest += n.nummer
+                    }
+                }
+            }
+        }
+
+    /**
+     * PF13 (E-31): Solange ein fremder Dienst aktiv ist, wird jeder Nachweis höchstens einmal eingelöst, nur für
+     * den Auftrag, an den er gebunden ist, nur mit genau seinem Umfang, und aus einer Eingabe entsteht höchstens
+     * ein Nachweis.
+     */
+    @Test
+    fun `PF13 fremder Dienst - Einmal-Token nur fuer genau Auftrag und Umfang`() =
+        fuerAlle(Arb.list(Arb.int(0..6), 1..30)) { schritte ->
+            val u = FakeUhr()
+            val p = FrischePin(u) { true }
+            val auftraege = listOf(auftrag, andererAuftrag)
+            val umfaenge = listOf(umfang, ids("debugging"))
+            val nachweise = mutableListOf<PinNachweis>()
+            val eingeloest = mutableSetOf<Long>()
+            var ausgestelltSeitEingabe = 0
+            for ((i, s) in schritte.withIndex()) {
+                when (s) {
+                    0 -> { p.bestaetigt(); ausgestelltSeitEingabe = 0 }
+                    1, 2 -> p.nachweis(umfaenge[s - 1], auftraege[i % 2])?.let {
+                        nachweise += it
+                        ausgestelltSeitEingabe++
+                        assertTrue(ausgestelltSeitEingabe <= 1) { "zwei Nachweise aus einer Eingabe" }
+                    }
+                    3 -> p.verfallen()
+                    4 -> u.lauf += 10_000L
+                    else -> nachweise.lastOrNull()?.let { n ->
+                        val a = auftraege[i % 2]
+                        val b = umfaenge[(i / 2) % 2]
+                        val ok = p.einloesen(n, b, a)
+                        if (ok) {
+                            assertTrue(n.nummer !in eingeloest && n.auftrag == a && n.umfang == b && n.unmittelbar)
+                            eingeloest += n.nummer
+                        }
                     }
                 }
             }

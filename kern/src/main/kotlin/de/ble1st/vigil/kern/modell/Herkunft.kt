@@ -23,6 +23,6 @@ enum class Herkunft(val darfAbschwaechen: Boolean, val dialog: Boolean, val nach
     /** Reaktionstabelle: nur verschärfen (`RICHTLINIE_EIN`, `STUFE_ANHEBEN`, …). */
     REAKTION(darfAbschwaechen = false, dialog = false, nachweisPflicht = false),
 
-    /** Einmalig nach `transferOwnership` von Warden: nur einschalten. */
+    /** Einmalig nach `transferOwnership` von Warden: Ist als Soll, nur einschalten, prüft wie ABGLEICH (E-27). */
     UEBERNAHME(darfAbschwaechen = false, dialog = false, nachweisPflicht = false),
 }

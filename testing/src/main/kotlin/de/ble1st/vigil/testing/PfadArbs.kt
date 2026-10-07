@@ -12,6 +12,7 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.choice
+import io.kotest.property.arbitrary.constant
 import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
@@ -57,6 +58,7 @@ object PfadArbs {
         arbitrary { Auftrag.Einzeln(id.bind(), Arb.boolean().bind(), Arb.enum<Herkunft>().bind()) },
         arbitrary { Auftrag.Wahl(VigilArbs.wahl.bind(), Arb.enum<Herkunft>().bind()) },
         arbitrary { Auftrag.Abgleich(VigilArbs.teilmenge(ID_AUSWAHL, FLIPS + 1).bind()) },
+        Arb.constant(Auftrag.Uebernahme),
     )
 
     /** Fall mit beliebiger Herkunft; Tests grenzen über [mitHerkunft] ein. */
@@ -86,6 +88,7 @@ object PfadArbs {
             is Auftrag.Wahl -> a.copy(herkunft = h)
             is Auftrag.Abgleich ->
                 if (h == Herkunft.ABGLEICH) a else Auftrag.Einzeln(a.ids.firstOrNull() ?: ID_AUSWAHL[0], false, h)
+            Auftrag.Uebernahme -> if (h == Herkunft.UEBERNAHME) a else Auftrag.Einzeln(ID_AUSWAHL[0], true, h)
         },
     )
 }

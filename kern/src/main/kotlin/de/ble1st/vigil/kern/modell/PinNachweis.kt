@@ -14,6 +14,9 @@ package de.ble1st.vigil.kern.modell
  * @property nummer fortlaufende Nummer gegen doppeltes Einlösen.
  * @property unmittelbar direkt nach der PIN-Eingabe ausgestellt – nur ein solcher Nachweis gilt, solange ein
  *   fremder Dienst (Bedienungshilfe, Benachrichtigungszugriff, Autofill) aktiv ist (Warden S5-3).
+ * @property auftrag der Auftrag, für den der Nachweis angefordert wurde (`null` = ungebunden). Solange ein
+ *   fremder Dienst aktiv ist, ist der Nachweis ein **Einmal-Token** genau für diesen Auftrag und genau den
+ *   benötigten Umfang (E-31).
  */
 class PinNachweis internal constructor(
     val umfang: Set<KatalogId>,
@@ -22,6 +25,7 @@ class PinNachweis internal constructor(
     val epoche: Long,
     val nummer: Long,
     val unmittelbar: Boolean,
+    val auftrag: Auftrag? = null,
 ) {
     override fun toString(): String = "PinNachweis(…)"
 

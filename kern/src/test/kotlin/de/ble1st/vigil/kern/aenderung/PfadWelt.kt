@@ -28,16 +28,19 @@ class PfadWelt(
     val geraet = FakeGeraet(unterstuetzt = unterstuetzt, zustand = geraetAn.associateWith { true }.toMutableMap())
     val speicher = FakeSollSpeicher(soll)
     val protokoll = FakeProtokoll()
-    val pin = FrischePin(uhr)
+
+    /** Fremder Dienst (Bedienungshilfe, Zugriff, Autofill) aktiv – Nachweis nur als Einmal-Token (E-31). */
+    var fremderDienst: Boolean = false
+    val pin = FrischePin(uhr) { fremderDienst }
     val pfad = Aenderungen(geraet, speicher, protokoll, uhr, pin)
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =
         pfad.ausfuehren(auftrag, freigabe) { checkNotNull(fakten) { "Fakten nicht lesbar" } }
 
-    /** Gültiger Nachweis direkt nach einer PIN-Eingabe. */
-    fun nachweis(umfang: Set<KatalogId> = Katalog.ids): PinNachweis {
+    /** Gültiger Nachweis direkt nach einer PIN-Eingabe, optional an [auftrag] gebunden (E-31). */
+    fun nachweis(umfang: Set<KatalogId> = Katalog.ids, auftrag: Auftrag? = null): PinNachweis {
         pin.bestaetigt()
-        return checkNotNull(pin.nachweis(umfang))
+        return checkNotNull(pin.nachweis(umfang, auftrag))
     }
 
     /** Nachweis der gewünschten Art; `null` bei [NachweisArt.KEINER]. */

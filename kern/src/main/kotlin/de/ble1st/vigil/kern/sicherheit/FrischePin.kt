@@ -1,5 +1,6 @@
 package de.ble1st.vigil.kern.sicherheit
 
+import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.ports.Uhr
@@ -13,10 +14,11 @@ import de.ble1st.vigil.kern.ports.Uhr
  * Hintergrund, Sitzung gesperrt – verdrahtet in `:laufzeit`/`:app`) beendet die Epoche: Kein älterer Nachweis
  * gilt danach mehr.
  *
- * **Verschärfung bei fremdem Dienst** (Warden S5-3, `WardenApplication.kt`): Ist eine Bedienungshilfe, ein
- * Benachrichtigungszugriff oder ein Autofill-Dienst einer Dritt-App aktiv ([fremderDienst]), gibt es keine
- * 30-s-Frist für weitere Nachweise: Nur der erste Nachweis unmittelbar nach der Eingabe wird ausgestellt, und
- * nur ein solcher („unmittelbar“) lässt sich dann einlösen. Ein Lesefehler zählt als „aktiv“.
+ * **Einmal-Token bei fremdem Dienst** (Warden S5-3, `WardenApplication.kt`; E-31): Ist eine Bedienungshilfe,
+ * ein Benachrichtigungszugriff oder ein Autofill-Dienst einer Dritt-App aktiv ([fremderDienst]), gibt es kein
+ * 30-s-Fenster: Aus einer Eingabe entsteht genau ein Nachweis („unmittelbar“), nur wenn er an den auslösenden
+ * [Auftrag] gebunden wird, und die Frische endet mit dem Ausstellen. Eingelöst wird er nur für genau diesen
+ * Auftrag und genau den benötigten Umfang (nicht für eine Teilmenge). Ein Lesefehler zählt als „aktiv“.
  *
  * Uhr ist `elapsedRealtime` ([Uhr.laufMs]) – die Wanduhr ist verstellbar und spielt für die Frist keine Rolle.
  */
@@ -47,29 +49,36 @@ class FrischePin(private val uhr: Uhr, private val fremderDienst: () -> Boolean 
     fun nochFrisch(): Boolean = bestaetigtLaufMs?.let { frisch(it, uhr.laufMs()) } == true
 
     /**
-     * Stellt einen Nachweis für [umfang] aus, oder `null` ohne frische Eingabe bzw. – bei aktivem fremdem
-     * Dienst – wenn der eine unmittelbare Nachweis schon ausgestellt ist.
+     * Stellt einen Nachweis für [umfang] aus, gebunden an [auftrag] (die Oberfläche übergibt den Auftrag, der
+     * `BrauchtFrischePin` geliefert hat). `null` ohne frische Eingabe; bei aktivem fremdem Dienst außerdem, wenn
+     * der eine unmittelbare Nachweis schon ausgestellt ist oder kein Auftrag genannt wird (E-31).
      */
     @Synchronized
-    fun nachweis(umfang: Set<KatalogId>): PinNachweis? {
+    fun nachweis(umfang: Set<KatalogId>, auftrag: Auftrag? = null): PinNachweis? {
         val direkt = unmittelbar
-        if (!nochFrisch() || !direkt && fremderDienstAktiv()) return null
+        val frisch = nochFrisch()
+        val fremd = frisch && fremderDienstAktiv()
+        val tokenMoeglich = direkt && auftrag != null
+        if (!frisch || fremd && !tokenMoeglich) return null
         unmittelbar = false
+        // E-31: kein 30-s-Fenster – mit dem Einmal-Token ist die Eingabe verbraucht.
+        if (fremd) bestaetigtLaufMs = null
         zaehler++
-        return PinNachweis(umfang.toSortedSet(), uhr.laufMs(), uhr.wandMs(), epoche, zaehler, direkt)
+        return PinNachweis(umfang.toSortedSet(), uhr.laufMs(), uhr.wandMs(), epoche, zaehler, direkt, auftrag)
     }
 
     /**
-     * Löst [n] für [benoetigt] ein: gleiche Epoche, ≤ 30 s alt (Laufuhr), [benoetigt] ⊆ Umfang, noch nie
-     * eingelöst und – bei aktivem fremdem Dienst – unmittelbar ausgestellt. `true` = gültig, danach verbraucht.
+     * Löst [n] für [benoetigt] (beim [auftrag]) ein: gleiche Epoche, ≤ 30 s alt (Laufuhr), [benoetigt] ⊆ Umfang
+     * und noch nie eingelöst. Bei aktivem fremdem Dienst zusätzlich (E-31): unmittelbar ausgestellt, an genau
+     * diesen [auftrag] gebunden und Umfang = [benoetigt]. `true` = gültig, danach verbraucht.
      */
     @Synchronized
-    fun einloesen(n: PinNachweis, benoetigt: Set<KatalogId>): Boolean {
-        val gueltig = n.epoche == epoche &&
+    fun einloesen(n: PinNachweis, benoetigt: Set<KatalogId>, auftrag: Auftrag? = null): Boolean {
+        val grund = n.epoche == epoche &&
             frisch(n.ausgestelltLaufMs, uhr.laufMs()) &&
             n.umfang.containsAll(benoetigt) &&
-            n.nummer !in eingeloest &&
-            (n.unmittelbar || !fremderDienstAktiv())
+            n.nummer !in eingeloest
+        val gueltig = grund && (!fremderDienstAktiv() || einmalToken(n, benoetigt, auftrag))
         if (!gueltig) return false
         eingeloest += n.nummer
         // Ältere Nummern sind ohnehin abgelaufen; die Liste bleibt klein.
@@ -78,6 +87,10 @@ class FrischePin(private val uhr: Uhr, private val fremderDienst: () -> Boolean 
     }
 
     private fun fremderDienstAktiv(): Boolean = runCatching(fremderDienst).getOrDefault(true)
+
+    /** E-31: unmittelbar, für genau diesen Auftrag ausgestellt und genau der benötigte Umfang. */
+    private fun einmalToken(n: PinNachweis, benoetigt: Set<KatalogId>, auftrag: Auftrag?): Boolean =
+        n.unmittelbar && auftrag != null && n.auftrag == auftrag && n.umfang == benoetigt
 
     companion object {
         private const val MERKEN = 64
