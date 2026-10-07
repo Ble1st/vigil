@@ -11,7 +11,7 @@ import de.ble1st.vigil.kern.modell.Urteil
  * deterministische Funktion `Anfrage + Fakten → Urteil`, ohne Uhr, Zufall oder Gerät.
  *
  * Grundregeln (Warden `mod.rs`):
- * * **Lockerung** (nichts neu eingeschaltet, keine Löschaktion) ⇒ immer ERLAUBEN.
+ * * **Lockerung** (nichts neu eingeschaltet) ⇒ immer ERLAUBEN.
  * * **Unlesbarer Fakt** bei einer Verschärfung, den eine Regel braucht ⇒ VERWEIGERN `FAKTEN_UNLESBAR`.
  * * Ein Urteil ≠ ERLAUBEN nennt nur IDs aus [Relevanz.AUSSPERR_RELEVANT] (bzw. bei L3 Paketnamen).
  *
@@ -53,7 +53,6 @@ object Pruefstelle {
 
     /** `zielmenge`: Profil und Reaktion (L1-Trio, L5 prüfen die Zielmenge); `einzeln`: nur dort L7 mit Wort. */
     private fun aenderung(s: Sammler, a: Aenderung, f: Fakten, zielmenge: Boolean, einzeln: Boolean) {
-        L09Loeschen.pruefen(s, a)
         val neu = a.neu
         if (neu.isEmpty()) return // reine Lockerung: kann nie aussperren
         val vorher = a.vorher + f.kioskEigene

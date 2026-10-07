@@ -2,11 +2,12 @@ package de.ble1st.vigil.kern.modell
 
 /**
  * Codes der Prüfstelle in fester Reihenfolge (Ausgabe sortiert danach; Reihenfolge wie Warden
- * `pruefstelle/urteil.rs` `ALLE_CODES`). Plan §4.2: 19 Regel-Codes aus der Tabelle plus der Grundregel-Code
- * [FAKTEN_UNLESBAR] (§4.2 „unlesbarer Fakt bei Verschärfung ⇒ VERWEIGERN `FAKTEN_UNLESBAR`“).
+ * `pruefstelle/urteil.rs` `ALLE_CODES`). **19 Codes** (Plan §4.2, E-22): 17 Regel-Codes, [KACHEL_NUR_IN_APP] und der
+ * Grundregel-Code [FAKTEN_UNLESBAR] (§4.2 „unlesbarer Fakt bei Verschärfung ⇒ VERWEIGERN `FAKTEN_UNLESBAR`“).
  *
  * Nicht portiert (Plan §4.2): `L5_VPN_FEHLT`, `L5_VPN_OFFLINE`, `L10_ADB` (in Warden nie vergeben),
- * `KERN_NOTBETRIEB` (Kotlin-Notbetrieb entfällt mit dem Rust-Kern). Neue Codes nur mit Nutzerentscheidung.
+ * `KERN_NOTBETRIEB` (Kotlin-Notbetrieb entfällt mit dem Rust-Kern), `L9_LOESCHEN` (E-22: Vigil hat keine
+ * Löschaktion und kein Modell dafür, E-8). Neue Codes nur mit Nutzerentscheidung.
  *
  * @property verlangtWort ein BESTÄTIGEN mit diesem Code verlangt das [BESTAETIGUNGSWORT].
  */
@@ -27,7 +28,6 @@ enum class Pruefcode(val verlangtWort: Boolean = false) {
     L7_UPDATE_WEG,
     L7_INSTALL_SPERRE(verlangtWort = true),
     L8_UHR,
-    L9_LOESCHEN,
     L11_NOTFALL_OHNE_FREIGABE,
     FAKTEN_UNLESBAR,
     KACHEL_NUR_IN_APP,
@@ -38,8 +38,8 @@ const val BESTAETIGUNGSWORT: String = "AUSSPERREN"
 
 /**
  * Die Regeln der Prüfstelle (eine Datei je Regel in `pruefstelle/`) mit den Codes, die sie vergeben.
- * [Pruefcode.FAKTEN_UNLESBAR] vergeben mehrere Regeln, [Pruefcode.KACHEL_NUR_IN_APP] das Urteil selbst.
- * L10 (Übertragungsfenster) war in Warden nie bewertet und entfällt.
+ * [Pruefcode.FAKTEN_UNLESBAR] vergeben mehrere Regeln, [Pruefcode.KACHEL_NUR_IN_APP] das Urteil bzw. der
+ * Änderungspfad. L10 (Übertragungsfenster) war in Warden nie bewertet und entfällt, L9 (Löschen) entfällt mit E-22.
  */
 enum class Pruefregel(vararg codes: Pruefcode) {
     L1_TRIO(Pruefcode.L1_TRIO_KEINE_CODES, Pruefcode.L1_TRIO_EXPORT_ALT, Pruefcode.L1_TRIO_BESTAETIGEN),
@@ -54,7 +54,6 @@ enum class Pruefregel(vararg codes: Pruefcode) {
     L6_KOMPLEXITAET(Pruefcode.L6_KOMPLEXITAET),
     L7_UPDATE(Pruefcode.L7_INSTALL_SPERRE, Pruefcode.L7_UPDATE_WEG),
     L8_UHR(Pruefcode.L8_UHR),
-    L9_LOESCHEN(Pruefcode.L9_LOESCHEN),
     L11_FREIGABEN(Pruefcode.L11_NOTFALL_OHNE_FREIGABE),
     ;
 

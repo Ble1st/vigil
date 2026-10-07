@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test
 /**
  * Eigenschaften der Prüfstelle (Plan §6.1, Nummern wie Warden `eigenschaften.rs`): P1 Lockerung, P2 Trio,
  * P3 unlesbar ⇒ verweigert, P4 nur relevante IDs, P5 Monotonie, P6 Determinismus, P7 ADB, P8 L7-Sperre,
- * P9 Notfall-Pakete, P10 System-Tastatur, P11 Netzweg, P12 Auto-Deny; dazu Vigil-eigene P13–P15.
+ * P9 Notfall-Pakete, P10 System-Tastatur, P11 Netzweg, P12 Auto-Deny; dazu Vigil-eigene P13–P14. P15 (Löschaktion
+ * ⇒ L9) entfällt mit E-22; an seine Stelle tritt die Konsist-Regel „kein Modell kennt Löschen“.
  */
 class EigenschaftenTest {
     private val arten = Arb.int(0..2)
@@ -39,7 +40,7 @@ class EigenschaftenTest {
 
     @Test
     fun `P1 Lockerung wird immer erlaubt`() = fuerAlle(VigilArbs.aenderung, VigilArbs.fakten, arten) { a, f, art ->
-        val locker = Aenderung(a.vorher, a.nachher intersect a.vorher, loeschen = false)
+        val locker = Aenderung(a.vorher, a.nachher intersect a.vorher)
         assertEquals(Urteil.Erlaubt(Pruefstelle.ausstiege(f)), Pruefstelle.bewerten(aenderungsart(locker, art), f))
     }
 
@@ -104,8 +105,8 @@ class EigenschaftenTest {
             else -> {
                 val a = requireNotNull(aenderungVon(anfrage))
                 assertTrue(u.betroffen.all { Relevanz.istRelevant(KatalogId(it)) }) { "${u.betroffen}" }
-                assertTrue(a.loeschen || u.betroffen.isNotEmpty())
-                if (anfrage is Anfrage.Einzeln) assertTrue(a.loeschen || a.neu.any(Relevanz::istRelevant))
+                assertTrue(u.betroffen.isNotEmpty())
+                if (anfrage is Anfrage.Einzeln) assertTrue(a.neu.any(Relevanz::istRelevant))
             }
         }
     }
@@ -246,13 +247,6 @@ class EigenschaftenTest {
             // Reaktion prüft mindestens so streng wie der Einzelschalter (Zielmenge ⊇ Übergang).
             if (!boot && einzeln !is Urteil.Erlaubt) assertTrue(u is Urteil.Verweigert) { "$einzeln → $u" }
         }
-
-    @Test
-    fun `P15 eine Loeschaktion wird immer verweigert`() =
-        fuerAlle(VigilArbs.aenderung, VigilArbs.fakten, arten) { a, f, art ->
-        val u = Pruefstelle.bewerten(aenderungsart(a.copy(loeschen = true), art), f)
-        assertTrue(u is Urteil.Verweigert && u.hat(Pruefcode.L9_LOESCHEN)) { "$u" }
-    }
 
     private companion object {
         const val STUNDE = 60L * 60 * 1000

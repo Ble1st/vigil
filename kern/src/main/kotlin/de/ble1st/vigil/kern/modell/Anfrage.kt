@@ -1,16 +1,10 @@
 package de.ble1st.vigil.kern.modell
 
 /**
- * Änderung der aktiven Richtlinien (wirksame Mengen vor und nach dem Vorgang).
- *
- * @property loeschen die Anfrage enthält eine Lösch-/Wipe-Aktion. Vigil hat keine (E-8); L9 bleibt als
- *   zweite Linie und verweigert jede solche Anfrage.
+ * Änderung der aktiven Richtlinien (wirksame Mengen vor und nach dem Vorgang). Eine Lösch-Aktion gibt es in
+ * Vigil nicht, auch nicht als Modell (E-8, E-22).
  */
-data class Aenderung(
-    val vorher: Set<KatalogId>,
-    val nachher: Set<KatalogId>,
-    val loeschen: Boolean = false,
-) {
+data class Aenderung(val vorher: Set<KatalogId>, val nachher: Set<KatalogId>) {
     /** In dieser Änderung neu eingeschaltete IDs; leer = reine Lockerung (kann nie aussperren). */
     val neu: Set<KatalogId> get() = nachher - vorher
 }

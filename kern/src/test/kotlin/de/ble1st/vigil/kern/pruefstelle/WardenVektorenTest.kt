@@ -4,6 +4,7 @@ import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.testing.WardenVektoren
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_FREMD_APP
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_IMPORT
+import de.ble1st.vigil.testing.WardenVektoren.GRUND_LOESCHEN
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_PASSWORT_QUALITAET
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_SCHEMA
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -104,6 +105,7 @@ class WardenVektorenTest {
             "l6_sperre_reicht_qualitaet_fragt_trotzdem" to GRUND_PASSWORT_QUALITAET,
             "l7_install_katalog_mit_l6_wort" to GRUND_PASSWORT_QUALITAET,
             "l2_fremde_app_zulaessig" to GRUND_FREMD_APP,
+            "l9_regel_loeschen_verweigert" to GRUND_LOESCHEN,
             "schema_leeres_objekt" to GRUND_SCHEMA,
             "schema_falsche_version" to GRUND_SCHEMA,
             "schema_nullbares_feld_fehlt" to GRUND_SCHEMA,

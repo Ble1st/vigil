@@ -57,10 +57,13 @@ object WardenVektoren {
             " password_quality fragt in Warden ohne Fakt immer nach – keine gleichwertige Abbildung."
     const val GRUND_FREMD_APP: String =
         "Zulässige fremde Kiosk-App: Vigil hat nur den eigenen Kiosk (E-12), jede fremde App ⇒ L2D."
+    const val GRUND_LOESCHEN: String =
+        "Lösch-Aktion (L9): Vigil hat keine Löschaktion und kein Modell dafür (E-8, E-22) – L9 entfällt."
     const val GRUND_SCHEMA: String =
         "Erwartet INTERN (JSON-Schema der JNI-Gerätegrenze): Vigil übergibt Fakten typisiert ohne JSON-Grenze (V1)."
 
-    val GRUENDE: List<String> = listOf(GRUND_IMPORT, GRUND_PASSWORT_QUALITAET, GRUND_FREMD_APP, GRUND_SCHEMA)
+    val GRUENDE: List<String> =
+        listOf(GRUND_IMPORT, GRUND_PASSWORT_QUALITAET, GRUND_FREMD_APP, GRUND_LOESCHEN, GRUND_SCHEMA)
 
     private val json = Json { isLenient = false }
 
@@ -105,6 +108,7 @@ object WardenVektoren {
             anfrage.text("art") == "IMPORT" -> GRUND_IMPORT
             "\"password_quality\"" in f.toString() -> GRUND_PASSWORT_QUALITAET
             fremd != null && fremd.getValue("zulaessig").jsonPrimitive.boolean -> GRUND_FREMD_APP
+            anfrage["loeschen"]?.jsonPrimitive?.boolean == true -> GRUND_LOESCHEN
             else -> null
         }
     }
@@ -140,8 +144,11 @@ object WardenVektoren {
         else -> error("Anfrageart $art unbekannt")
     }
 
-    private fun aenderung(a: JsonObject) =
-        Aenderung(a.idMenge("vorher"), a.idMenge("nachher"), a.getValue("loeschen").jsonPrimitive.boolean)
+    /** Fälle mit `loeschen = true` sind vorher ausgeschlossen ([GRUND_LOESCHEN]). */
+    private fun aenderung(a: JsonObject): Aenderung {
+        check(!a.getValue("loeschen").jsonPrimitive.boolean) { "Lösch-Fall nicht ausgeschlossen" }
+        return Aenderung(a.idMenge("vorher"), a.idMenge("nachher"))
+    }
 
     private fun fakten(o: JsonObject) = Fakten(
         katalogAktiv = o.idMenge("katalogAktiv"),

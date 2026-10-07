@@ -129,12 +129,6 @@ class PruefstelleTest {
     }
 
     @Test
-    fun `L9 verweigert jede Loeschaktion, auch ohne neue ID`() {
-        val u = Pruefstelle.bewerten(Anfrage.Einzeln(Aenderung(emptySet(), emptySet(), loeschen = true)), gut)
-        assertEquals(Urteil.Verweigert(listOf(Pruefcode.L9_LOESCHEN), emptySet(), 2), u)
-    }
-
-    @Test
     fun `L11 verweigert Auto-Deny, solange einer Notfall-App ein Recht fehlt`() {
         val f = gut.copy(notfallRechteFehlen = setOf(Beispiele.NOTFALL))
         val u = Pruefstelle.bewerten(einzeln("permission_policy_auto_deny"), f)
@@ -157,9 +151,9 @@ class PruefstelleTest {
         assertEquals(ausRegeln.size, ausRegeln.toSet().size)
         val ohneGrundregeln = Pruefcode.entries.toSet() - Pruefcode.FAKTEN_UNLESBAR - Pruefcode.KACHEL_NUR_IN_APP
         assertEquals(ohneGrundregeln, ausRegeln.toSet())
-        // Plan §4.2: 19 Codes der Regel-Tabelle (18 aus Regeln + KACHEL_NUR_IN_APP), dazu FAKTEN_UNLESBAR.
-        assertEquals(PLAN_CODES, ausRegeln.size + 1)
-        assertEquals(PLAN_CODES + 1, Pruefcode.entries.size)
+        // Plan §4.2/E-22: 19 Codes = 17 aus Regeln + KACHEL_NUR_IN_APP + FAKTEN_UNLESBAR (L9 entfällt).
+        assertEquals(PLAN_CODES, ausRegeln.size + 2)
+        assertEquals(PLAN_CODES, Pruefcode.entries.size)
         assertEquals(Pruefregel.entries, Pruefstelle.REGELN)
     }
 

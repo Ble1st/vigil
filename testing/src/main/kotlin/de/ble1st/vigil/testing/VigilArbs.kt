@@ -99,7 +99,7 @@ object VigilArbs {
     }
 
     val aenderung: Arb<Aenderung> = arbitrary {
-        Aenderung(ids().bind(), ids().bind(), loeschen = Arb.int(0..19).bind() == 0)
+        Aenderung(ids().bind(), ids().bind())
     }
 
     val kiosk: Arb<Anfrage.KioskScharf> = arbitrary {

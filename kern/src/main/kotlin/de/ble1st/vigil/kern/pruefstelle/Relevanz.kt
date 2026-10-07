@@ -53,7 +53,7 @@ object Relevanz {
     /** L11: Berechtigungs-Auto-Deny. */
     val AUTO_DENY: KatalogId = KatalogId("permission_policy_auto_deny")
 
-    /** IDs je Regel; L2 und L9 hängen nicht an IDs (Kiosk-Anfrage bzw. Löschaktion). */
+    /** IDs je Regel; nur L2 hängt nicht an IDs (Kiosk-Anfrage). L9 entfällt (E-22). */
     val JE_REGEL: Map<Pruefregel, Set<KatalogId>> = mapOf(
         Pruefregel.L1_TRIO to TRIO,
         Pruefregel.L1_ADB to ADB,

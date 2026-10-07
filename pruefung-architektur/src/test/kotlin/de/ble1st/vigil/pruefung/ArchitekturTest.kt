@@ -92,6 +92,17 @@ class ArchitekturTest {
     )
 
     @Test
+    fun `kein Modell kennt Loeschen`() = erwarteLeer(
+        "E-8/E-22: in :kern weder Aktion noch Feld, Typ oder Code für Löschen (ersetzt Eigenschaft P15)",
+        modul("kern").filter { it.path.contains("/src/main/") }.flatMap { d ->
+            val namen = d.classes().flatMap { k -> k.enumConstants.map { it.name } } +
+                d.classesAndInterfacesAndObjects().map { it.name } +
+                d.properties(includeNested = true).map { it.name }
+            namen.filter { n -> LOESCHNAMEN.any { n.contains(it, ignoreCase = true) } }.map { "${d.path}: $it" }
+        },
+    )
+
+    @Test
     fun `keine Simulatoren in main`() = erwarteLeer(
         "src/main ohne Simulator/Simulation, Debug-Hilfen nur in src/debug (Plan §6.4 Regel 8)",
         produktion().filter { d ->
@@ -129,6 +140,7 @@ class ArchitekturTest {
 
         // Zusammengesetzt, damit dieser Test sich nicht selbst findet.
         val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device")
+        val LOESCHNAMEN = listOf("loesch", "wipe")
         val NUR_LAUFZEIT_IMPORTE = listOf(
             "android.app.AlarmManager", "androidx.work.", "android.app.job.", "android.database.ContentObserver",
         )
