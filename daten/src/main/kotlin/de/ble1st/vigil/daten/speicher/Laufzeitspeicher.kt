@@ -120,3 +120,20 @@ class Besitzlisten(datei: File) {
     @Serializable
     internal data class BesitzForm(val je: Map<String, List<String>> = emptyMap())
 }
+
+/**
+ * Merkliste des Geräts (`zustand/geraetemerker.json`, Port `Geraetemerker` in `:geraet`, verdrahtet in `:app`):
+ * Katalog-IDs, deren „an“ es nur als Vigil-Wunsch gibt – App-Logik-IDs (Wächter, Automaten) und `auto_time` auf
+ * API 35. Fehlt die Datei, ist die Liste leer; ist sie unlesbar, wirft [lesen] (Rücklesen dann „nicht lesbar“).
+ */
+class Merkerliste(datei: File) {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), MerkerForm.serializer())
+
+    fun lesen(): Set<String> = speicher.lesen()?.ids.orEmpty().toSortedSet()
+
+    @Synchronized
+    fun schreiben(ids: Set<String>): Result<Unit> = speicher.schreiben(MerkerForm(ids.sorted()))
+
+    @Serializable
+    internal data class MerkerForm(val ids: List<String> = emptyList())
+}

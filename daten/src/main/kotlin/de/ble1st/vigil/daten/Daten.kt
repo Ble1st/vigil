@@ -15,6 +15,7 @@ import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
 import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
+import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.PinSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import java.io.File
@@ -36,10 +37,10 @@ data class DatenOrte(val ce: File, val de: File) {
 }
 
 /**
- * Alle Speicher von `:daten` an einer Stelle gebaut (die Verdrahtung in `VigilApp` folgt in M2 Dl. 2). Je Prozess
+ * Alle Speicher von `:daten` an einer Stelle gebaut (verdrahtet in `:app/Dienste`, M2 Dl. 2). Je Prozess
  * genau **eine** Instanz: Die Dateien sind über ihre Objekte synchronisiert, nicht über Prozesse.
  *
- * @param boot Neustartzähler (`Settings.Global.BOOT_COUNT`, −1 = unbekannt; liefert `:geraet` in Dl. 2).
+ * @param boot Neustartzähler (`Settings.Global.BOOT_COUNT`, −1 = unbekannt; liest `:geraet/AndroidGeraetezustand`).
  */
 class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Long) {
     val protokollDatei: JsonlProtokollDatei = JsonlProtokollDatei(orte.protokoll)
@@ -50,6 +51,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val soll: DateiSollSpeicher = DateiSollSpeicher(File(orte.zustand, "soll.json"))
     val reaktionen: DateiReaktionsSpeicher = DateiReaktionsSpeicher(File(orte.zustand, "reaktionen.json"))
     val besitz: Besitzlisten = Besitzlisten(File(orte.zustand, "besitz.json"))
+    val geraetemerker: Merkerliste = Merkerliste(File(orte.zustand, "geraetemerker.json"))
 
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }

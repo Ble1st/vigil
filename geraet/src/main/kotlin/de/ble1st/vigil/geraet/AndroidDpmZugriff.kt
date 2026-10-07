@@ -1,0 +1,256 @@
+package de.ble1st.vigil.geraet
+
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
+import android.app.admin.FactoryResetProtectionPolicy
+import android.app.admin.SystemUpdatePolicy
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Looper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * [DpmZugriff] gegen das echte System. Admin-Komponente ist `de.ble1st.vigil/.VigilDeviceAdminReceiver` (nach dem
+ * Provisioning fest, nie umbenennen). Konstruktion ohne Binder-Aufruf; jeder Aufruf geht direkt ans System.
+ *
+ * **Die einzige SDK-Weiche von Vigil** (Plan §6.4 Regel 7, Konzept §5a): die automatische Zeit. Ab API 36 gibt es
+ * `setAutoTimePolicy` (sperrt den Schalter, kennt „nicht gesteuert“), auf API 35 nur `setAutoTimeEnabled`.
+ */
+@Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
+class AndroidDpmZugriff(context: Context) : DpmZugriff {
+    private val app: Context = context.applicationContext
+    private val dpm: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
+    private val admin: ComponentName = admin(app)
+    private val paket: String = app.packageName
+
+    private val zeit: Zeitweg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+        ZeitRichtlinie(dpm, admin)
+    } else {
+        ZeitSchalter(dpm, admin)
+    }
+
+    override fun istDeviceOwner(): Boolean = dpm.isDeviceOwnerApp(paket)
+
+    override fun hauptfaden(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
+    override fun hatFunktion(funktion: String): Boolean = app.packageManager.hasSystemFeature(funktion)
+
+    override fun restriktionen(): Set<String> {
+        val b = dpm.getUserRestrictions(admin)
+        return b.keySet().filterTo(sortedSetOf()) { b.getBoolean(it, false) }
+    }
+
+    override fun restriktionSetzen(schluessel: String, an: Boolean) =
+        if (an) dpm.addUserRestriction(admin, schluessel) else dpm.clearUserRestriction(admin, schluessel)
+
+    override fun keyguardBits(): Int = dpm.getKeyguardDisabledFeatures(admin)
+
+    override fun keyguardBitsSetzen(bits: Int) = dpm.setKeyguardDisabledFeatures(admin, bits)
+
+    override fun kameraAus(): Boolean = dpm.getCameraDisabled(admin)
+
+    override fun kameraAusSetzen(aus: Boolean) = dpm.setCameraDisabled(admin, aus)
+
+    override fun sicherheitsprotokoll(): Boolean = dpm.isSecurityLoggingEnabled(admin)
+
+    override fun sicherheitsprotokollSetzen(an: Boolean) = dpm.setSecurityLoggingEnabled(admin, an)
+
+    override fun netzprotokoll(): Boolean = dpm.isNetworkLoggingEnabled(admin)
+
+    override fun netzprotokollSetzen(an: Boolean) = dpm.setNetworkLoggingEnabled(admin, an)
+
+    override fun frpUnterstuetzt(): Boolean {
+        // Ohne Persistent-Data-Block (Emulator ohne PDB) wirft das Lesen (Warden FrpUnterstuetzung, Befund 3).
+        val pdb = runCatching { dpm.getFactoryResetProtectionPolicy(admin) }
+            .exceptionOrNull() !is UnsupportedOperationException
+        // FRP erzwingen die Play-Dienste (Warden HardeningManager: ohne sie kein ehrliches „aktiv“).
+        val gms = runCatching { app.packageManager.getPackageInfo(GMS, 0) }.isSuccess
+        return pdb && gms
+    }
+
+    override fun frpAn(): Boolean = dpm.getFactoryResetProtectionPolicy(admin)?.isFactoryResetProtectionEnabled == true
+
+    override fun frpSetzen(an: Boolean, konten: List<String>) {
+        val p = if (an) {
+            FactoryResetProtectionPolicy.Builder().setFactoryResetProtectionEnabled(true)
+                .setFactoryResetProtectionAccounts(konten).build()
+        } else {
+            null
+        }
+        dpm.setFactoryResetProtectionPolicy(admin, p)
+    }
+
+    override fun usbAbschaltbar(): Boolean = dpm.canUsbDataSignalingBeDisabled()
+
+    override fun usbDatenAn(): Boolean = dpm.isUsbDataSignalingEnabled
+
+    override fun usbDatenSetzen(an: Boolean) {
+        dpm.isUsbDataSignalingEnabled = an
+    }
+
+    override fun eingabelisten(): Eingabelisten =
+        Eingabelisten(dpm.getPermittedAccessibilityServices(admin), dpm.getPermittedInputMethods(admin))
+
+    override fun eingabelistenSetzen(pakete: List<String>?): Boolean {
+        val a = dpm.setPermittedAccessibilityServices(admin, pakete)
+        val t = dpm.setPermittedInputMethods(admin, pakete)
+        return a && t
+    }
+
+    override fun updatevorgabe(): Updatevorgabe? =
+        dpm.systemUpdatePolicy?.let { Updatevorgabe(it.policyType, it.installWindowStart, it.installWindowEnd) }
+
+    override fun updatevorgabeSetzen(vorgabe: Updatevorgabe?) {
+        val p = when (vorgabe?.typ) {
+            null -> null
+            SystemUpdatePolicy.TYPE_INSTALL_AUTOMATIC -> SystemUpdatePolicy.createAutomaticInstallPolicy()
+            SystemUpdatePolicy.TYPE_INSTALL_WINDOWED ->
+                SystemUpdatePolicy.createWindowedInstallPolicy(vorgabe.startMinute, vorgabe.endeMinute)
+            // Aufschieben gibt es bewusst nicht (Warden Plan v2 §5.2).
+            else -> throw IllegalArgumentException("Systemupdate-Vorgabe ${vorgabe.typ} nicht erlaubt")
+        }
+        dpm.setSystemUpdatePolicy(admin, p)
+    }
+
+    // Laut Javadoc (API 35) genügt der Device Owner; NETWORK_SETTINGS gilt nur für andere Aufrufer (Warden O-05).
+    @SuppressLint("MissingPermission")
+    override fun dhcpSetzen(flags: Int) = wlan().setSendDhcpHostnameRestriction(flags)
+
+    @SuppressLint("MissingPermission")
+    override fun dhcpLesen(warteMs: Long): Int? {
+        if (hauptfaden()) return null
+        val latch = CountDownLatch(1)
+        val wert = AtomicInteger(-1)
+        wlan().querySendDhcpHostnameRestriction({ it.run() }) { flags ->
+            wert.set(flags)
+            latch.countDown()
+        }
+        return if (latch.await(warteMs, TimeUnit.MILLISECONDS)) wert.get() else null
+    }
+
+    override fun wlanMindeststufe(): Int = dpm.minimumRequiredWifiSecurityLevel
+
+    override fun wlanMindeststufeSetzen(stufe: Int) {
+        dpm.minimumRequiredWifiSecurityLevel = stufe
+    }
+
+    override fun komplexitaet(): Int = dpm.requiredPasswordComplexity
+
+    override fun komplexitaetSetzen(stufe: Int) {
+        dpm.requiredPasswordComplexity = stufe
+    }
+
+    override fun starkeAuthMs(): Long = dpm.getRequiredStrongAuthTimeout(admin)
+
+    override fun starkeAuthMsSetzen(ms: Long) = dpm.setRequiredStrongAuthTimeout(admin, ms)
+
+    override fun sperrzeitMs(): Long = dpm.getMaximumTimeToLock(admin)
+
+    override fun sperrzeitMsSetzen(ms: Long) = dpm.setMaximumTimeToLock(admin, ms)
+
+    override fun selbstschutz(): Boolean =
+        paket in dpm.getUserControlDisabledPackages(admin) && dpm.isUninstallBlocked(admin, paket)
+
+    override fun selbstschutzSetzen(an: Boolean) {
+        dpm.setUserControlDisabledPackages(admin, if (an) listOf(paket) else emptyList())
+        dpm.setUninstallBlocked(admin, paket, an)
+    }
+
+    override fun dnsModus(): Int = dpm.getGlobalPrivateDnsMode(admin)
+
+    override fun dnsHostSetzen(host: String): Int = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)
+
+    override fun dnsOpportunistisch(): Int = dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+
+    override fun standortAn(): Boolean = app.getSystemService(LocationManager::class.java).isLocationEnabled
+
+    override fun standortSetzen(an: Boolean) = dpm.setLocationEnabled(admin, an)
+
+    override fun nearbyGesperrt(): Boolean =
+        dpm.nearbyNotificationStreamingPolicy == DevicePolicyManager.NEARBY_STREAMING_DISABLED &&
+            dpm.nearbyAppStreamingPolicy == DevicePolicyManager.NEARBY_STREAMING_DISABLED
+
+    override fun nearbySetzen(gesperrt: Boolean) {
+        val wert = if (gesperrt) {
+            DevicePolicyManager.NEARBY_STREAMING_DISABLED
+        } else {
+            DevicePolicyManager.NEARBY_STREAMING_NOT_CONTROLLED_BY_POLICY
+        }
+        dpm.nearbyNotificationStreamingPolicy = wert
+        dpm.nearbyAppStreamingPolicy = wert
+    }
+
+    override fun autoZeitDurchgesetzt(): Boolean = zeit.durchgesetzt()
+
+    override fun autoZeitSetzen(an: Boolean) = zeit.schalten(an)
+
+    override fun berechtigungsRichtlinie(): Int = dpm.getPermissionPolicy(admin)
+
+    override fun berechtigungsRichtlinieSetzen(richtlinie: Int) = dpm.setPermissionPolicy(admin, richtlinie)
+
+    override fun pausieren(pakete: List<String>, an: Boolean): List<String> =
+        dpm.setPackagesSuspended(admin, pakete.toTypedArray(), an).toList()
+
+    override fun pausiert(paket: String): Boolean = dpm.isPackageSuspended(admin, paket)
+
+    override fun sperren() = dpm.lockNow()
+
+    override fun neustarten() = dpm.reboot(admin)
+
+    private fun wlan(): WifiManager =
+        app.getSystemService(WifiManager::class.java) ?: throw UnsupportedOperationException("kein WLAN-Dienst")
+
+    /** Automatische Zeit (L8): die eine SDK-Weiche. */
+    private interface Zeitweg {
+        fun durchgesetzt(): Boolean
+
+        fun schalten(an: Boolean)
+    }
+
+    /**
+     * API 36: echte Richtlinie, Aus = „nicht von der Richtlinie gesteuert“. Gebaut wird sie nur in der einen
+     * SDK-Weiche oben (`zeit`); deshalb NewApi hier unterdrückt (androidx.annotation ist keine Abhängigkeit).
+     */
+    @SuppressLint("NewApi")
+    private class ZeitRichtlinie(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
+        override fun durchgesetzt(): Boolean =
+            dpm.autoTimePolicy == DevicePolicyManager.AUTO_TIME_ENABLED && dpm.getAutoTimeZoneEnabled(admin)
+
+        override fun schalten(an: Boolean) {
+            dpm.autoTimePolicy = if (an) {
+                DevicePolicyManager.AUTO_TIME_ENABLED
+            } else {
+                DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY
+            }
+            if (an) dpm.setAutoTimeZoneEnabled(admin, true)
+        }
+    }
+
+    /**
+     * API 35: nur ein Schalter, kein Zustand „nicht gesteuert“. Abschalten lässt die automatische Zeit an (Vigil
+     * erzwingt sie nur nicht mehr, Warden `autoTimeSetzen`); ob Vigil sie erzwingt, hält der Gerätemerker fest.
+     */
+    private class ZeitSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
+        override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin) && dpm.getAutoTimeZoneEnabled(admin)
+
+        override fun schalten(an: Boolean) {
+            if (!an) return
+            dpm.setAutoTimeEnabled(admin, true)
+            dpm.setAutoTimeZoneEnabled(admin, true)
+        }
+    }
+
+    companion object {
+        /** Klassenname des Device-Admin-Empfängers in `:app` (fest seit dem Provisioning). */
+        const val ADMIN_KLASSE: String = "de.ble1st.vigil.VigilDeviceAdminReceiver"
+        private const val GMS = "com.google.android.gms"
+
+        fun admin(context: Context): ComponentName = ComponentName(context.packageName, ADMIN_KLASSE)
+    }
+}

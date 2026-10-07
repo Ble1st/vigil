@@ -1,0 +1,286 @@
+package de.ble1st.vigil.geraet
+
+import android.app.admin.DevicePolicyManager
+import android.app.admin.SystemUpdatePolicy
+import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
+import android.os.UserManager
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Wirkungsart
+import de.ble1st.vigil.kern.ports.Massnahme
+import de.ble1st.vigil.kern.ports.Massnahmen
+
+/**
+ * Einstellbare Werte der Maßnahmen (Nutzereinstellungen ab M3; bis dahin die Vorgaben = Warden-Standard,
+ * `data/WardenSettings.kt`). Kommt über eine Funktion herein, damit `:geraet` `:daten` nicht kennt (Plan §2.1).
+ *
+ * @property eingabeFreigabe Dritt-Pakete, die trotz `accessibility_ime_allowlist` Tastatur/Bedienungshilfe sein
+ *   dürfen (System-Dienste lässt Android ohnehin zu).
+ * @property frpKonten Konto-IDs für `frp_policy` (ohne Eintrag lässt das Profil `frp_policy` aus).
+ */
+data class Massnahmenwerte(
+    val eingabeFreigabe: Set<String> = emptySet(),
+    val frpKonten: List<String> = emptyList(),
+    val starkeAuthMs: Long = STARKE_AUTH_MS,
+    val sperrzeitMs: Long = SPERRZEIT_MS,
+    val dnsHost: String = "dns.quad9.net",
+    val komplexitaet: Int = DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH,
+    val update: Updatevorgabe = Updatevorgabe(SystemUpdatePolicy.TYPE_INSTALL_WINDOWED, FENSTER_START, FENSTER_ENDE),
+)
+
+/** Vorgaben wie Warden (`WardenSettings`): starke Authentifizierung 4 h, Sperre nach 60 s, Updates 02:00–04:00. */
+private const val STARKE_AUTH_MS: Long = 4 * 3_600_000L
+private const val SPERRZEIT_MS: Long = 60_000L
+private const val FENSTER_START: Int = 120
+private const val FENSTER_ENDE: Int = 240
+
+/**
+ * Port: kleine Merkliste von `:geraet` (`:daten/Merkerliste`, verdrahtet in `:app`): Katalog-IDs, deren „an“ es
+ * **nur** als Vigil-Wunsch gibt – die App-Logik-IDs (Wächter, Automaten; ihr Ist ist dieser Merker, die Laufzeit
+ * richtet sich ab M4/M5 danach) und `auto_time` auf API 35 (dort kennt Android kein „nicht gesteuert“).
+ * [lesen] wirft, wenn die Datei unlesbar ist (dann ist das Rücklesen `null`).
+ */
+interface Geraetemerker {
+    fun lesen(): Set<String>
+
+    fun schreiben(merker: Set<String>): Result<Unit>
+}
+
+/** Eine Maßnahme mit Geräteprüfung: [unterstuetzt] = auf diesem Gerät wirksam (Hardware, Plattform). */
+interface Geraetemassnahme : Massnahme {
+    fun unterstuetzt(): Boolean
+}
+
+/**
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 48 Einträge (17
+ * Nutzerrestriktionen, 4 Keyguard-Bits, 18 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ *
+ * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
+ * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
+ * `null` = nicht lesbar (wirft nie). Nicht unterstützte IDs ([Geraetemassnahme.unterstuetzt]) setzt der Pfad nicht.
+ *
+ * **Rücklesen asynchron (`dhcp_hostname`, API 35):** Android liefert den Wert nur über einen Rückruf
+ * (`querySendDhcpHostnameRestriction`). Vertrag in Vigil: **Rücklesen nach dem Rückruf, höchstens
+ * [DHCP_WARTEN_MS]**, nie auf dem Hauptfaden; kommt keine Antwort, ist der Ist `null` = „ungeprüft“ (der Pfad
+ * meldet `UNLESBAR`, der Soll bleibt offen, der Abgleich versucht es später erneut). Kein Merker als Ersatz –
+ * Warden zeigte so „aktiv“, ohne es gelesen zu haben (O-05).
+ */
+class Massnahmentabelle(
+    private val z: DpmZugriff,
+    private val werte: () -> Massnahmenwerte,
+    private val merker: Geraetemerker,
+) : Massnahmen {
+    private val liste: List<Geraetemassnahme> = listOf(
+        // Nutzerrestriktionen (17)
+        restriktion("usb_file_transfer", UserManager.DISALLOW_USB_FILE_TRANSFER),
+        restriktion("unknown_sources", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES),
+        restriktion("credentials", UserManager.DISALLOW_CONFIG_CREDENTIALS),
+        restriktion("bluetooth_sharing", UserManager.DISALLOW_BLUETOOTH_SHARING, PackageManager.FEATURE_BLUETOOTH),
+        restriktion("add_user", UserManager.DISALLOW_ADD_USER),
+        restriktion("content_suggestions", UserManager.DISALLOW_CONTENT_SUGGESTIONS),
+        restriktion("debugging", UserManager.DISALLOW_DEBUGGING_FEATURES),
+        restriktion("factory_reset", UserManager.DISALLOW_FACTORY_RESET),
+        restriktion("cellular_2g", UserManager.DISALLOW_CELLULAR_2G, PackageManager.FEATURE_TELEPHONY),
+        restriktion("usb_otg", UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA),
+        restriktion("safe_boot", UserManager.DISALLOW_SAFE_BOOT),
+        restriktion("wifi_state", UserManager.DISALLOW_CHANGE_WIFI_STATE, PackageManager.FEATURE_WIFI),
+        restriktion("bluetooth", UserManager.DISALLOW_BLUETOOTH, PackageManager.FEATURE_BLUETOOTH),
+        restriktion("install_apps", UserManager.DISALLOW_INSTALL_APPS),
+        restriktion("uninstall_apps", UserManager.DISALLOW_UNINSTALL_APPS),
+        restriktion("apps_control", UserManager.DISALLOW_APPS_CONTROL),
+        restriktion("config_date_time", UserManager.DISALLOW_CONFIG_DATE_TIME),
+        // Keyguard-Bits (4; ihre Bits überschneiden sich nicht – Test KEYGUARD_BITS)
+        keyguard("keyguard_hide_notifications"),
+        keyguard("biometric_lockdown"),
+        keyguard("keyguard_disable_secure_camera"),
+        keyguard("keyguard_disable_shortcuts"),
+        // DPM-Methoden (18)
+        dpm("security_logging", z::sicherheitsprotokoll, z::sicherheitsprotokollSetzen),
+        dpm("dhcp_hostname", { dhcpIst() }, { an -> z.dhcpSetzen(if (an) DHCP_BEIDE else 0) }, WLAN),
+        dpm("nearby_streaming", z::nearbyGesperrt, z::nearbySetzen),
+        dpm("frp_policy", z::frpAn, { an -> z.frpSetzen(an, werte().frpKonten) }, unterstuetzt = z::frpUnterstuetzt),
+        dpm("accessibility_ime_allowlist", { eingabeIst() }, { an -> eingabeSetzen(an) }),
+        dpm("system_updates", { updateIst() }, { an -> z.updatevorgabeSetzen(if (an) werte().update else null) }),
+        dpm("self_protection", z::selbstschutz, z::selbstschutzSetzen),
+        dpm(
+            "wifi_min_security",
+            { z.wlanMindeststufe() >= DevicePolicyManager.WIFI_SECURITY_PERSONAL },
+            { an -> z.wlanMindeststufeSetzen(if (an) PERSONAL else DevicePolicyManager.WIFI_SECURITY_OPEN) },
+            WLAN,
+        ),
+        dpm(
+            "strong_auth_timeout",
+            { z.starkeAuthMs() > 0L },
+            { an -> z.starkeAuthMsSetzen(if (an) werte().starkeAuthMs else 0L) },
+        ),
+        dpm("camera_dpm", z::kameraAus, z::kameraAusSetzen),
+        dpm("max_time_to_lock", { z.sperrzeitMs() > 0L }, { z.sperrzeitMsSetzen(if (it) werte().sperrzeitMs else 0L) }),
+        dpm("usb_data_signaling", { !z.usbDatenAn() }, { an -> usbSetzen(an) }, unterstuetzt = z::usbAbschaltbar),
+        dpm("private_dns_enforced", { z.dnsModus() == DNS_HOST }, { an -> dnsSetzen(an) }),
+        dpm("location_enforce", { standortIst() }, { an -> standortSetzen(an) }),
+        dpm(
+            "required_password_complexity",
+            { z.komplexitaet() != KEINE_KOMPLEXITAET },
+            { an -> z.komplexitaetSetzen(if (an) werte().komplexitaet else KEINE_KOMPLEXITAET) },
+        ),
+        dpm("auto_time", { AUTO_TIME in merker.lesen() && z.autoZeitDurchgesetzt() }, { an -> autoZeitSetzen(an) }),
+        dpm(
+            "permission_policy_auto_deny",
+            { z.berechtigungsRichtlinie() == DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY },
+            { an -> z.berechtigungsRichtlinieSetzen(if (an) AUTO_DENY else NACHFRAGEN) },
+        ),
+        dpm("network_logging", z::netzprotokoll, z::netzprotokollSetzen),
+        // App-Logik (9): Ist = Gerätemerker; Wirkung durch Wächter/Automaten ab M4/M5
+        appLogik("usb_autolock_on_screen_off"),
+        appLogik("failed_attempts_guard"),
+        appLogik("lockscreen_lockdown"),
+        appLogik("app_allowlist_suspension"),
+        appLogik("user_ca_watch"),
+        appLogik("permission_guard"),
+        appLogik("inactivity_reboot"),
+        appLogik("forensik_schutz"),
+        appLogik("daily_reboot"),
+    )
+
+    private val nachId: Map<KatalogId, Geraetemassnahme> = liste.associateBy { it.id }
+
+    override fun alle(): List<Geraetemassnahme> = liste
+
+    fun finde(id: KatalogId): Geraetemassnahme? = nachId[id]
+
+    private fun dhcpIst(): Boolean? = z.dhcpLesen(DHCP_WARTEN_MS)?.let { (it and DHCP_BEIDE) == DHCP_BEIDE }
+
+    private fun eingabeIst(): Boolean = z.eingabelisten().let { it.bedienungshilfen != null && it.tastaturen != null }
+
+    /** Beide Listen oder keine: Lehnt Android eine ab, wird zurückgenommen (halb gesetzt = „aktiv“ ohne Wirkung). */
+    private fun eingabeSetzen(an: Boolean) {
+        if (!an) {
+            z.eingabelistenSetzen(null)
+            return
+        }
+        if (!z.eingabelistenSetzen(werte().eingabeFreigabe.sorted())) {
+            z.eingabelistenSetzen(null)
+            error("Android lehnt die Eingabeliste ab – eine aktive Dritt-Tastatur fehlt darin")
+        }
+    }
+
+    private fun updateIst(): Boolean = z.updatevorgabe()?.typ in UPDATE_GESETZT
+
+    private fun usbSetzen(an: Boolean) {
+        if (an && !z.usbAbschaltbar()) throw UnsupportedOperationException("USB-Datenleitung nicht abschaltbar")
+        z.usbDatenSetzen(!an)
+    }
+
+    private fun dnsSetzen(an: Boolean) {
+        check(!z.hauptfaden()) { "Privates DNS nie auf dem Hauptfaden (@WorkerThread)" }
+        val code = if (an) z.dnsHostSetzen(werte().dnsHost) else z.dnsOpportunistisch()
+        check(code == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) { "Privates DNS nicht übernommen (Code $code)" }
+    }
+
+    /** Durchgesetzt = Standort aus **und** Standort-Einstellungen gesperrt. */
+    private fun standortIst(): Boolean =
+        UserManager.DISALLOW_CONFIG_LOCATION in z.restriktionen() && !z.standortAn()
+
+    /** Aus = nur die Sperre weg; den Standort schaltet der Nutzer selbst wieder ein (Warden O-05). */
+    private fun standortSetzen(an: Boolean) {
+        if (an) z.standortSetzen(false)
+        z.restriktionSetzen(UserManager.DISALLOW_CONFIG_LOCATION, an)
+    }
+
+    /** Merker zuerst beim Einschalten, zuletzt beim Ausschalten: ein Abbruch lässt nie „an“ ohne Wunsch stehen. */
+    private fun autoZeitSetzen(an: Boolean) {
+        if (an) merkerSetzen(AUTO_TIME, true)
+        z.autoZeitSetzen(an)
+        if (!an) merkerSetzen(AUTO_TIME, false)
+    }
+
+    private fun merkerSetzen(id: String, an: Boolean) {
+        val alt = merker.lesen()
+        merker.schreiben(if (an) alt + id else alt - id).getOrThrow()
+    }
+
+    private fun restriktion(id: String, schluessel: String, funktion: String? = null) = Eintrag(
+        KatalogId(id),
+        Wirkungsart.RESTRIKTION,
+        lesen = { schluessel in z.restriktionen() },
+        schreiben = { an -> z.restriktionSetzen(schluessel, an) },
+        unterstuetztWenn = { funktion == null || z.hatFunktion(funktion) },
+    )
+
+    private fun keyguard(id: String, bit: Int = KEYGUARD_BITS.getValue(id)) = Eintrag(
+        KatalogId(id),
+        Wirkungsart.KEYGUARD_BIT,
+        lesen = { (z.keyguardBits() and bit) == bit },
+        schreiben = { an ->
+            val alt = z.keyguardBits()
+            z.keyguardBitsSetzen(if (an) alt or bit else alt and bit.inv())
+        },
+    )
+
+    private fun dpm(
+        id: String,
+        lesen: () -> Boolean?,
+        schreiben: (Boolean) -> Unit,
+        funktion: String? = null,
+        unterstuetzt: () -> Boolean = { true },
+    ) = Eintrag(
+        KatalogId(id),
+        Wirkungsart.DPM_METHODE,
+        lesen,
+        schreiben,
+        unterstuetztWenn = { (funktion == null || z.hatFunktion(funktion)) && unterstuetzt() },
+    )
+
+    private fun appLogik(id: String) = Eintrag(
+        KatalogId(id),
+        Wirkungsart.APP_LOGIK,
+        lesen = { id in merker.lesen() },
+        schreiben = { an -> merkerSetzen(id, an) },
+    )
+
+    /** Eine Zeile der Tabelle. Wirft nie: Lesefehler ⇒ `null`, Setzfehler ⇒ `Result.failure`. */
+    private class Eintrag(
+        override val id: KatalogId,
+        override val wirkung: Wirkungsart,
+        private val lesen: () -> Boolean?,
+        private val schreiben: (Boolean) -> Unit,
+        private val unterstuetztWenn: () -> Boolean = { true },
+    ) : Geraetemassnahme {
+        override fun ist(): Boolean? = runCatching { lesen() }.getOrNull()
+
+        override fun setzen(an: Boolean): Result<Unit> = runCatching { schreiben(an) }
+
+        /** Nicht feststellbar ⇒ nicht unterstützt (kein Setzen ins Ungewisse). */
+        override fun unterstuetzt(): Boolean = runCatching { unterstuetztWenn() }.getOrDefault(false)
+
+        override fun toString(): String = "Massnahme($id, $wirkung)"
+    }
+
+    companion object {
+        /** Höchste Wartezeit auf den DHCP-Rückruf (Warden O-05: 2 s). */
+        const val DHCP_WARTEN_MS: Long = 2_000L
+
+        /** Hostname weder an offene noch an gesicherte Netze. */
+        const val DHCP_BEIDE: Int =
+            WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN or
+                WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE
+
+        /** Die vier Keyguard-Bits der Tabelle (überschneidungsfrei, sonst schaltete eine ID die andere mit). */
+        val KEYGUARD_BITS: Map<String, Int> = mapOf(
+            "keyguard_hide_notifications" to DevicePolicyManager.KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
+            "biometric_lockdown" to DevicePolicyManager.KEYGUARD_DISABLE_BIOMETRICS,
+            "keyguard_disable_secure_camera" to DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA,
+            "keyguard_disable_shortcuts" to DevicePolicyManager.KEYGUARD_DISABLE_SHORTCUTS_ALL,
+        )
+
+        private const val AUTO_TIME = "auto_time"
+        private val UPDATE_GESETZT =
+            setOf(SystemUpdatePolicy.TYPE_INSTALL_AUTOMATIC, SystemUpdatePolicy.TYPE_INSTALL_WINDOWED)
+        private const val DNS_HOST = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+        private const val PERSONAL = DevicePolicyManager.WIFI_SECURITY_PERSONAL
+        private const val AUTO_DENY = DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY
+        private const val NACHFRAGEN = DevicePolicyManager.PERMISSION_POLICY_PROMPT
+        private const val KEINE_KOMPLEXITAET = DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
+        private const val WLAN = PackageManager.FEATURE_WIFI
+    }
+}

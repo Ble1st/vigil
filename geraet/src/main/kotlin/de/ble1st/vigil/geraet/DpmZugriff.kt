@@ -1,0 +1,140 @@
+package de.ble1st.vigil.geraet
+
+/**
+ * Systemupdate-Vorgabe wie gelesen bzw. zu setzen (`SystemUpdatePolicy`): [typ] = `TYPE_INSTALL_*`,
+ * [startMinute]/[endeMinute] nur beim Wartungsfenster.
+ */
+data class Updatevorgabe(val typ: Int, val startMinute: Int = 0, val endeMinute: Int = 0)
+
+/** Die beiden Freigabelisten von „Bedienungshilfen und Tastaturen begrenzen“; `null` = nicht begrenzt. */
+data class Eingabelisten(val bedienungshilfen: List<String>?, val tastaturen: List<String>?)
+
+/**
+ * **Dünne Hülle um DevicePolicyManager, UserManager, WifiManager und LocationManager** (Plan §2.2: `:geraet` ist
+ * die einzige Stelle mit Systemsettern). Keine Logik: jede Methode ist genau ein Systemaufruf (oder ein festes
+ * Paar), damit die [Massnahmentabelle] ohne Gerät gegen eine Fälschung testbar bleibt. Jede Methode darf werfen
+ * (`SecurityException` ohne Device Owner, `UnsupportedOperationException`, `IllegalStateException` …); die
+ * Maßnahmen machen daraus `null` (Rücklesen) bzw. einen Fehler (Setzen).
+ *
+ * Werte sind die SDK-Konstanten selbst (`DevicePolicyManager.*`, `UserManager.DISALLOW_*`), keine eigenen Abbilder.
+ */
+@Suppress("TooManyFunctions") // eine Methode je Systemaufruf ist der Zweck dieser Hülle
+interface DpmZugriff {
+    fun istDeviceOwner(): Boolean
+
+    /** Läuft der Aufruf auf dem Hauptfaden? (DPM, Binder und Netztests nie dort, Plan §2.8.) */
+    fun hauptfaden(): Boolean
+
+    /** `PackageManager.hasSystemFeature`. */
+    fun hatFunktion(funktion: String): Boolean
+
+    /** Gesetzte Nutzerrestriktionen dieses Admins (`getUserRestrictions(admin)`, ein Binder-Aufruf). */
+    fun restriktionen(): Set<String>
+
+    fun restriktionSetzen(schluessel: String, an: Boolean)
+
+    fun keyguardBits(): Int
+
+    fun keyguardBitsSetzen(bits: Int)
+
+    fun kameraAus(): Boolean
+
+    fun kameraAusSetzen(aus: Boolean)
+
+    fun sicherheitsprotokoll(): Boolean
+
+    fun sicherheitsprotokollSetzen(an: Boolean)
+
+    fun netzprotokoll(): Boolean
+
+    fun netzprotokollSetzen(an: Boolean)
+
+    /** FRP durchsetzbar: Persistent-Data-Block vorhanden (Lesen wirft nicht) und Play-Dienste installiert. */
+    fun frpUnterstuetzt(): Boolean
+
+    fun frpAn(): Boolean
+
+    fun frpSetzen(an: Boolean, konten: List<String>)
+
+    /** `canUsbDataSignalingBeDisabled()` (USB-HAL ≥ 1.3). */
+    fun usbAbschaltbar(): Boolean
+
+    fun usbDatenAn(): Boolean
+
+    fun usbDatenSetzen(an: Boolean)
+
+    fun eingabelisten(): Eingabelisten
+
+    /** Setzt beide Listen gleich; `false`, wenn Android eine davon ablehnt. */
+    fun eingabelistenSetzen(pakete: List<String>?): Boolean
+
+    fun updatevorgabe(): Updatevorgabe?
+
+    fun updatevorgabeSetzen(vorgabe: Updatevorgabe?)
+
+    /** `WifiManager.setSendDhcpHostnameRestriction` (API 35). */
+    fun dhcpSetzen(flags: Int)
+
+    /** `querySendDhcpHostnameRestriction`: wartet höchstens [warteMs] auf den Rückruf; `null` = keine Antwort. */
+    fun dhcpLesen(warteMs: Long): Int?
+
+    fun wlanMindeststufe(): Int
+
+    fun wlanMindeststufeSetzen(stufe: Int)
+
+    fun komplexitaet(): Int
+
+    fun komplexitaetSetzen(stufe: Int)
+
+    fun starkeAuthMs(): Long
+
+    fun starkeAuthMsSetzen(ms: Long)
+
+    fun sperrzeitMs(): Long
+
+    fun sperrzeitMsSetzen(ms: Long)
+
+    /** Eigenes Paket in `getUserControlDisabledPackages` **und** Deinstallation gesperrt. */
+    fun selbstschutz(): Boolean
+
+    fun selbstschutzSetzen(an: Boolean)
+
+    fun dnsModus(): Int
+
+    /** `setGlobalPrivateDnsModeSpecifiedHost` (`@WorkerThread`, Verbindungstest); Rückgabecode der API. */
+    fun dnsHostSetzen(host: String): Int
+
+    fun dnsOpportunistisch(): Int
+
+    /** `LocationManager.isLocationEnabled`. */
+    fun standortAn(): Boolean
+
+    /** `setLocationEnabled` (nur Device Owner). */
+    fun standortSetzen(an: Boolean)
+
+    /** Benachrichtigungs- **und** App-Streaming an Geräte in der Nähe gesperrt. */
+    fun nearbyGesperrt(): Boolean
+
+    fun nearbySetzen(gesperrt: Boolean)
+
+    /** Automatische Zeit und Zeitzone durchgesetzt (die einzige API-36-Weiche, [AndroidDpmZugriff]). */
+    fun autoZeitDurchgesetzt(): Boolean
+
+    /** Setzt die automatische Zeit; auf API 35 nur einschaltend (ohne Zustand „nicht gesteuert“). */
+    fun autoZeitSetzen(an: Boolean)
+
+    fun berechtigungsRichtlinie(): Int
+
+    fun berechtigungsRichtlinieSetzen(richtlinie: Int)
+
+    /** `setPackagesSuspended`; Rückgabe: Pakete, die Android **nicht** umgestellt hat. */
+    fun pausieren(pakete: List<String>, an: Boolean): List<String>
+
+    fun pausiert(paket: String): Boolean
+
+    /** `lockNow()`. */
+    fun sperren()
+
+    /** `reboot(admin)`; wirft `IllegalStateException` bei laufendem Anruf. */
+    fun neustarten()
+}

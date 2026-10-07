@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- :geraet (Plan §2.2): Rechte und Paketsichtbarkeit, die DpmGeraet, Massnahmentabelle und FaktenSammler brauchen.
+     Alles Rechte der Schutzstufe „normal“; DPM-Aufrufe brauchen keine, Vigil ist Device Owner. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Netzweg-Fakt (TelephonyManager.isDataEnabled) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- dhcp_hostname (WifiManager, API 35) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Fakt biometrieKlasse3 (BiometricManager.canAuthenticate) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Fakt komplexitaetNeueSperre (DevicePolicyManager.getPasswordComplexity) -->
+    <uses-permission android:name="android.permission.REQUEST_PASSWORD_COMPLEXITY" />
+
+    <!-- Paketsichtbarkeit ohne QUERY_ALL_PACKAGES: Notfall-/SOS-/Update-Pakete (L3/L11, Notfallpakete.LISTE),
+         Play-Dienste (FRP), Startbildschirm und Paketinstaller (L3 kritische Pakete). -->
+    <queries>
+        <package android:name="com.android.emergency" />
+        <package android:name="com.google.android.apps.safetyhub" />
+        <package android:name="com.android.cellbroadcastreceiver" />
+        <package android:name="com.google.android.cellbroadcastreceiver" />
+        <package android:name="com.google.android.cellbroadcastservice" />
+        <package android:name="com.android.cellbroadcastservice" />
+        <package android:name="com.crosscall.xtrack" />
+        <package android:name="com.crosscall.fota" />
+        <package android:name="com.crosscall.xspace.menu" />
+        <package android:name="com.google.android.gms" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
+</manifest>

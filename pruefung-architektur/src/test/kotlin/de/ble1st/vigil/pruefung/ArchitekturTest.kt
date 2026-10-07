@@ -35,8 +35,8 @@ class ArchitekturTest {
 
     @Test
     fun `projekt wird gefunden`() {
-        // Schutz gegen „grün, weil nichts gelesen“: :design/:ui seit M0, :kern/:testing seit M1, :daten seit M2.
-        listOf("design", "ui", "kern", "testing", "daten").forEach { m ->
+        // Schutz gegen „grün, weil nichts gelesen“: :design/:ui M0, :kern/:testing M1, :daten/:geraet M2.
+        listOf("design", "ui", "kern", "testing", "daten", "geraet").forEach { m ->
             assertTrue(modul(m).isNotEmpty()) { "Konsist findet :$m nicht" }
         }
     }
@@ -130,6 +130,36 @@ class ArchitekturTest {
             assertTrue(treffer.any { it.contains(stelle) }) { "Erlaubte Stelle ohne setzen (streichen): $stelle" }
             assertTrue(grund.length >= MIN_BEGRUENDUNG) { "Begründung fehlt für $stelle" }
         }
+    }
+
+    /**
+     * Plan §6.4 Regel 1: DPM-, UserManager- und WifiManager-**Setter** nur in `:geraet`. Geprüft: Produktionsdateien
+     * außerhalb von `:geraet`, die einen dieser Dienste importieren, rufen keinen Setter (`.set…(`, `.add…(`,
+     * `.clear…(`, `lockNow`, `reboot`) auf – Lesen bleibt erlaubt (Wächter in `:waechter`, ab M4).
+     */
+    @Test
+    fun `Systemsetter nur in geraet`() = erwarteLeer(
+        "DPM-/UserManager-/WifiManager-Setter nur in :geraet (Plan §6.4 Regel 1)",
+        produktion().filter { it.moduleName != "geraet" }
+            .filter { d -> d.imports.any { it.name in SYSTEMDIENSTE } && SYSTEMSETTER.containsMatchIn(nurCode(d.text)) }
+            .map { it.path },
+    )
+
+    /**
+     * Plan §6.4 Regel 7 (Konzept §5a): `Build.VERSION.SDK_INT` nur in `:geraet` und nur als Vergleich `>= 36`
+     * (`BAKLAVA`) – genau **eine** Weiche (automatische Zeit); minSdk 35 macht alle älteren überflüssig.
+     */
+    @Test
+    fun `genau eine SDK-Weiche, nur in geraet, nur ab 36`() {
+        val stellen = alleOhnePruefmodul().filter { it.path.contains("/src/") }.flatMap { d ->
+            SDK_INT.findAll(nurCode(d.text)).map { d to it.value }.toList()
+        }
+        erwarteLeer(
+            "SDK_INT nur in :geraet/src/main und nur >= BAKLAVA/36",
+            stellen.filter { (d, v) -> !d.path.contains("/geraet/src/main/") || !SDK_AB_36.matches(v) }
+                .map { (d, v) -> "${d.path}: $v" },
+        )
+        assertTrue(stellen.size == 1) { "genau eine SDK-Weiche erwartet, gefunden: ${stellen.map { it.first.path }}" }
     }
 
     @Test
@@ -262,7 +292,19 @@ class ArchitekturTest {
         val SETZEN_ERLAUBT = mapOf(
             "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/" to
                 "der eine Änderungspfad: Prüfstelle, Nachweis, Soll und Protokoll vor jedem Setzen",
+            "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/DpmGeraet.kt" to
+                "Implementierung des Ports Geraet: reicht Geraet.setzen an genau eine Maßnahme weiter (M2)",
         )
+
+        /** Systemdienste mit Settern (Plan §6.4 Regel 1). */
+        val SYSTEMDIENSTE = setOf(
+            "android.app.admin.DevicePolicyManager", "android.os.UserManager", "android.net.wifi.WifiManager",
+        )
+        val SYSTEMSETTER = Regex("""\.\s*(set[A-Z]\w*|add[A-Z]\w*|clear[A-Z]\w*|lockNow|reboot)\s*\(""")
+
+        /** `SDK_INT` samt Vergleich (Regel 7). */
+        val SDK_INT = Regex("""SDK_INT\s*[<>=!]*\s*[\w.]*""")
+        val SDK_AB_36 = Regex("""SDK_INT\s*>=\s*(36|(Build\.)?(VERSION_CODES\.)?BAKLAVA)""")
 
         private val BLOCKKOMMENTAR = Regex("/\\*[\\s\\S]*?\\*/")
         private val ROHTEXT = Regex("\"\"\"[\\s\\S]*?\"\"\"")

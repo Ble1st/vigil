@@ -9,6 +9,7 @@ import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
 import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
+import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.PinSpeicher
 import de.ble1st.vigil.daten.speicher.PinStand
 import de.ble1st.vigil.kern.ereignis.Ereignisart
@@ -193,5 +194,16 @@ class SpeicherTest {
         AtomareDatei(f).schreiben("neu".toByteArray()).getOrThrow()
         assertEquals("neu", f.readText())
         assertTrue("fsync des Verzeichnisses klappt unter Linux", Dauerhaft.verzeichnis(checkNotNull(f.parentFile)))
+    }
+
+    @Test
+    fun `Geraetemerker - fehlt ergibt leer, Rundweg, unlesbar wirft`() {
+        val f = datei("geraetemerker.json")
+        val m = Merkerliste(f)
+        assertTrue(m.lesen().isEmpty())
+        m.schreiben(setOf("forensik_schutz", "auto_time")).getOrThrow()
+        assertEquals(setOf("auto_time", "forensik_schutz"), Merkerliste(f).lesen())
+        f.writeText("{kaputt")
+        assertThrows(Exception::class.java) { Merkerliste(f).lesen() }
     }
 }
