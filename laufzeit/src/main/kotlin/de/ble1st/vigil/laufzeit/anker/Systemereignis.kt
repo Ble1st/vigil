@@ -32,6 +32,12 @@ enum class Signal {
     AUTOFILL,
     OVERLAY_RECHT,
 
+    /** Kennungen (#17): Gerätename, Privates DNS, Captive Portal (Settings.Global). */
+    KENNUNG,
+
+    /** Konten (#18): `OnAccountsUpdateListener`. */
+    KONTEN,
+
     // Device-Admin-Rückrufe (VigilAdminEmpfaenger)
     PASSWORT_FALSCH,
     PASSWORT_RICHTIG,

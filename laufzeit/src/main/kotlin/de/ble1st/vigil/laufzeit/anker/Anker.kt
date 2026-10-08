@@ -1,5 +1,7 @@
 package de.ble1st.vigil.laufzeit.anker
 
+import android.accounts.AccountManager
+import android.accounts.OnAccountsUpdateListener
 import android.app.AppOpsManager
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
@@ -9,7 +11,10 @@ import android.content.IntentFilter
 import android.database.ContentObserver
 import android.hardware.usb.UsbManager
 import android.net.Uri
+import android.os.Environment
 import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.os.storage.StorageVolume
 import android.provider.Settings
 
 /**
@@ -20,17 +25,22 @@ import android.provider.Settings
  * Empfänger: Bildschirm an/aus, Entsperren, USB-Zustand, USB-Gerät/-Zubehör angesteckt, Zeit und Zeitzone,
  * Herunterfahren, SIM-Zustand (ein Filter); Paket neu/ersetzt/entfernt (Schema `package`); Datenträger ein/aus
  * (Schema `file`). Beobachter: Bedienungshilfen, Benachrichtigungszugriff, ADB, Entwickleroptionen, Autofill-Dienst
- * (M4 Dl. 2) und AppOps „Über anderen Apps einblenden“ (`startWatchingMode`, #5; ohne `WATCH_APPOPS` meldet
- * Android womöglich nur eigene Änderungen [Wissen, ungeprüft] – Pakete, Dienststart und 6-h-Lauf holen nach).
+ * (M4 Dl. 2) und AppOps „Über anderen Apps einblenden“ (`startWatchingMode`, #5; meldet laut Emulatortest M4 Dl. 2
+ * auch fremde Änderungen live – verbindlich bleibt die Nachholung über Pakete, Dienststart und 6 h, E-64); seit
+ * Dl. 3 die Kennungen (#17: Gerätename, Privates DNS, Captive Portal), Konten (#18, `OnAccountsUpdateListener`) und
+ * Datenträger (#19, `StorageVolumeCallback`).
  * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
  */
 class Anker(private val ziel: (Systemereignis) -> Unit) {
     private val empfaenger = mutableListOf<BroadcastReceiver>()
     private val beobachter = mutableListOf<ContentObserver>()
     private var appOps: AppOpsManager.OnOpChangedListener? = null
+    private var konten: OnAccountsUpdateListener? = null
+    private var volumes: StorageManager.StorageVolumeCallback? = null
 
     val empfaengerZahl: Int get() = empfaenger.size
-    val beobachterZahl: Int get() = beobachter.size + if (appOps != null) 1 else 0
+    val beobachterZahl: Int
+        get() = beobachter.size + listOfNotNull(appOps, konten, volumes).size
 
     fun anmelden(context: Context) {
         if (empfaenger.isNotEmpty() || beobachter.isNotEmpty() || appOps != null) return
@@ -38,7 +48,30 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
         registrieren(context, paketFilter())
         registrieren(context, datentraegerFilter())
         BEOBACHTET.forEach { (uri, signal) -> beobachten(context.contentResolver, uri, signal) }
+        KENNUNGEN.forEach { uri -> beobachten(context.contentResolver, uri, Signal.KENNUNG) }
         overlayBeobachten(context)
+        kontenBeobachten(context)
+        datentraegerBeobachten(context)
+    }
+
+    /** #18: Konten (`addOnAccountsUpdatedListener`, API 26; Rückruf auf dem Hauptfaden, nur einreihen). */
+    private fun kontenBeobachten(context: Context) {
+        val l = OnAccountsUpdateListener { ziel(Systemereignis(Signal.KONTEN, wand(), lauf())) }
+        val ok = runCatching { AccountManager.get(context).addOnAccountsUpdatedListener(l, null, false) }.isSuccess
+        if (ok) konten = l
+    }
+
+    /** #19: Datenträger (`registerStorageVolumeCallback`, API 30) zusätzlich zu `MEDIA_MOUNTED/EJECT`. */
+    private fun datentraegerBeobachten(context: Context) {
+        val sm = context.getSystemService(StorageManager::class.java) ?: return
+        val cb = object : StorageManager.StorageVolumeCallback() {
+            override fun onStateChanged(volume: StorageVolume) {
+                val ein = volume.state in setOf(Environment.MEDIA_MOUNTED, Environment.MEDIA_MOUNTED_READ_ONLY)
+                ziel(Systemereignis(if (ein) Signal.DATENTRAEGER_EIN else Signal.DATENTRAEGER_AUS, wand(), lauf()))
+            }
+        }
+        val ok = runCatching { sm.registerStorageVolumeCallback(Runnable::run, cb) }.isSuccess
+        if (ok) volumes = cb
     }
 
     private fun overlayBeobachten(context: Context) {
@@ -55,6 +88,12 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
         beobachter.clear()
         appOps?.let { l -> runCatching { context.getSystemService(AppOpsManager::class.java)?.stopWatchingMode(l) } }
         appOps = null
+        konten?.let { l -> runCatching { AccountManager.get(context).removeOnAccountsUpdatedListener(l) } }
+        konten = null
+        volumes?.let { cb ->
+            runCatching { context.getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cb) }
+        }
+        volumes = null
     }
 
     private fun registrieren(context: Context, filter: IntentFilter) {
@@ -114,6 +153,11 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
             Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) to Signal.ENTWICKLEROPTIONEN,
             Settings.Secure.getUriFor(AUTOFILL_DIENST) to Signal.AUTOFILL,
         )
+
+        /** #17 Kennungen: Settings.Global-Schlüssel mit Beobachter (Bluetooth hat keinen – Bildschirm an holt nach). */
+        private val KENNUNGEN: List<Uri> = listOf(
+            Settings.Global.DEVICE_NAME, "private_dns_mode", "private_dns_specifier", "captive_portal_mode",
+        ).map { Settings.Global.getUriFor(it) }
 
         private fun systemFilter() = IntentFilter().apply { SYSTEM.keys.forEach(::addAction) }
 

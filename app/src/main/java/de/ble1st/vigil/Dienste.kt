@@ -55,6 +55,12 @@ import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.AdbWaechter
 import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
+import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
+import de.ble1st.vigil.kern.waechter.DatentraegerWaechter
+import de.ble1st.vigil.kern.waechter.KennungenWaechter
+import de.ble1st.vigil.kern.waechter.KontenWaechter
+import de.ble1st.vigil.kern.waechter.RestriktionLage
+import de.ble1st.vigil.kern.waechter.UhrWaechter
 import de.ble1st.vigil.kern.waechter.Appquellen
 import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
 import de.ble1st.vigil.kern.waechter.Element
@@ -92,6 +98,11 @@ import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.waechter.AdbLeser
 import de.ble1st.vigil.waechter.AppLeser
+import de.ble1st.vigil.waechter.AutoRevokeLeser
+import de.ble1st.vigil.waechter.DatentraegerLeser
+import de.ble1st.vigil.waechter.KennungenLeser
+import de.ble1st.vigil.waechter.KontenLeser
+import de.ble1st.vigil.waechter.UhrLeser
 import de.ble1st.vigil.waechter.AppOpsLeser
 import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
@@ -214,7 +225,7 @@ class Dienste(context: Context) {
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
 
-    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + appwaechter() + listOf(
+    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + appwaechter() + systemwaechter() + listOf(
         AdbWaechter(
             AdbLeser(app),
             waechterumgebung,
@@ -272,6 +283,40 @@ class Dienste(context: Context) {
         },
     )
 
+    /**
+     * #16 Auto-Revoke (nur Zustand, E-17), #17 Kennungen, #18 Konten (GEFAHR nur mit `frp_policy` im Soll), #19
+     * Datenträger (`usb_otg` im Soll ⇒ Soll-Abweichung + Abgleich), #20 Uhr (Hochwassermarke für die Export-Frische).
+     */
+    private fun systemwaechter(): List<Waechterlauf> = listOf(
+        AutoRevokeWaechter(AutoRevokeLeser(app), waechterumgebung),
+        KennungenWaechter(KennungenLeser(app), waechterumgebung),
+        KontenWaechter(KontenLeser(app), waechterumgebung) { FRP_ID in daten.soll.lesen().ids },
+        DatentraegerWaechter(
+            DatentraegerLeser(app),
+            waechterumgebung,
+            otgImSoll = { USB_OTG_ID in daten.soll.lesen().ids },
+            abgleich = { abgleich.laufen() },
+        ),
+        UhrWaechter(UhrLeser(app), daten.uhrmarke, waechterumgebung),
+    )
+
+    /**
+     * E-65: Lage einer vom System zurückgenommenen Restriktion (Sicherheitsprotokoll B-A) – Katalog-ID aus der
+     * `Massnahmentabelle`; keine ID oder nicht im Soll ⇒ „nicht im Soll“, im Soll ⇒ gesetzt/fehlt laut Rücklesen;
+     * Soll oder Gerät unlesbar ⇒ `null` (Warnung wie Warden).
+     */
+    private fun restriktionslage(schluessel: String): RestriktionLage? = runCatching {
+        val id = massnahmen.idFuerRestriktion(schluessel)
+        when {
+            id == null || id !in daten.soll.lesen().ids -> RestriktionLage.NICHT_IM_SOLL
+            else -> when (geraet.ist(id)) {
+                true -> RestriktionLage.IM_SOLL_GESETZT
+                false -> RestriktionLage.IM_SOLL_FEHLT
+                null -> null
+            }
+        }
+    }.getOrNull()
+
     /** SMS-, Telefon- und Startbildschirm-App: Zero-Trust pausiert sie nie (zusätzlich zu L3). */
     private fun rolleninhaber(): Set<String> = StandardAppsLeser(app, paketlage).lesen()
         .filter { it.schluessel.substringBefore('=') in GESCHUETZTE_ROLLEN }
@@ -284,6 +329,7 @@ class Dienste(context: Context) {
             eigenesPaket = app.packageName,
             boot = zustand::boot,
             imSoll = { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids },
+            lage = ::restriktionslage,
             caPruefen = { waechter.laufen(NUTZER_CA) },
         ),
         daten.sicherheitsprotokoll,
@@ -463,5 +509,7 @@ class Dienste(context: Context) {
         val ZERO_TRUST_ID = KatalogId("app_allowlist_suspension")
         val BERECHTIGUNGS_ID = KatalogId("permission_guard")
         val GESCHUETZTE_ROLLEN = setOf("SMS", "Telefon", "Startbildschirm")
+        val FRP_ID = KatalogId("frp_policy")
+        val USB_OTG_ID = KatalogId("usb_otg")
     }
 }

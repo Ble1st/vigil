@@ -29,6 +29,7 @@ import de.ble1st.vigil.kern.reaktion.Neustartmarke
 import de.ble1st.vigil.kern.reaktion.Reaktion
 import de.ble1st.vigil.kern.sicherheit.Bremsstand
 import de.ble1st.vigil.kern.ports.Appstand
+import de.ble1st.vigil.kern.waechter.Uhrstand
 import de.ble1st.vigil.kern.sicherheit.Codesatz
 import de.ble1st.vigil.kern.sicherheit.PinBremse
 import de.ble1st.vigil.kern.sicherheit.PinVerfahren
@@ -172,6 +173,12 @@ class SpeicherTest {
         assertEquals(100L, h.anheben(50).getOrThrow())
         assertEquals(200L, h.anheben(200).getOrThrow())
         assertEquals(200L, Hochwassermarke(datei("uhr.json")).lesen())
+        // M2-Datei nur mit Marke: Bezug fehlt ⇒ „anderer Boot“ (bezugBoot null)
+        assertEquals(Uhrstand(200L, -1L, null, 200L), h.stand())
+        // Bezug speichern; eine kleinere Marke senkt sie nie
+        h.schreiben(Uhrstand(150L, 10L, 3L, 120L, 5L)).getOrThrow()
+        assertEquals(Uhrstand(150L, 10L, 3L, 200L, 5L), Hochwassermarke(datei("uhr.json")).stand())
+        assertEquals(200L, h.lesen())
     }
 
     @Test

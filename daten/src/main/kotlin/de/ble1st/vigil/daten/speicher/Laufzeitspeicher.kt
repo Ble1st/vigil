@@ -7,6 +7,8 @@ import de.ble1st.vigil.kern.ereignis.Ereignisstand
 import de.ble1st.vigil.kern.ereignis.Ereignisstandspeicher
 import de.ble1st.vigil.kern.ereignis.Flutschutz
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.waechter.Uhrablage
+import de.ble1st.vigil.kern.waechter.Uhrstand
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -77,11 +79,12 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
 }
 
 /**
- * Hochwassermarke der Wanduhr (Uhr-Wächter, Plan §5.4): die höchste je gesehene Wanduhrzeit in
- * `waechter/uhr.json`. [anheben] schreibt nur, wenn die Zeit größer ist – eine zurückgestellte Uhr senkt die Marke
- * nie (daran erkennt der Bewerter in M4 das Zurückstellen).
+ * Hochwassermarke der Wanduhr (Uhr-Wächter #20, Plan §5.1): die höchste je gesehene Wanduhrzeit in
+ * `waechter/uhr.json`, seit M4 Dl. 3 zusammen mit dem **Bezug** des Uhr-Bewerters (Wand, Lauf, `BOOT_COUNT`,
+ * Netzzeit-Abweichung; Port `Uhrablage`). Die Marke sinkt nie – [schreiben] und [anheben] behalten das Maximum.
+ * Alte Dateien (nur Marke, M2) bleiben lesbar: ohne Bezug gilt der nächste Lauf als „anderer Boot“.
  */
-class Hochwassermarke(datei: File) {
+class Hochwassermarke(datei: File) : Uhrablage {
     private val speicher = JsonSpeicher(AtomareDatei(datei), MarkeForm.serializer())
 
     /** Die Marke oder `null` (noch keine, oder unlesbar). */
@@ -90,14 +93,39 @@ class Hochwassermarke(datei: File) {
     /** Hebt die Marke auf [wandMs], falls größer; liefert die gültige Marke. */
     @Synchronized
     fun anheben(wandMs: Long): Result<Long> = runCatching {
-        val alt = lesen()
-        if (alt != null && alt >= wandMs) return@runCatching alt
-        speicher.schreiben(MarkeForm(wandMs)).getOrThrow()
+        val alt = speicher.lesen()
+        if (alt != null && alt.hoechsteWandMs >= wandMs) return@runCatching alt.hoechsteWandMs
+        speicher.schreiben((alt ?: MarkeForm(wandMs)).copy(hoechsteWandMs = wandMs)).getOrThrow()
         wandMs
     }
 
+    /** Bezug und Marke; `null` = noch nichts gespeichert; unlesbar ⇒ wirft. */
+    @Synchronized
+    override fun stand(): Uhrstand? = speicher.lesen()?.let { f ->
+        Uhrstand(f.bezugWandMs ?: f.hoechsteWandMs, f.bezugLaufMs ?: -1L, f.bezugBoot, f.hoechsteWandMs, f.netzAbwMs)
+    }
+
+    @Synchronized
+    override fun schreiben(stand: Uhrstand): Result<Unit> = runCatching {
+        val alt = runCatching { speicher.lesen()?.hoechsteWandMs }.getOrNull() ?: Long.MIN_VALUE
+        val form = MarkeForm(
+            hoechsteWandMs = maxOf(alt, stand.markeMs),
+            bezugWandMs = stand.bezugWandMs,
+            bezugLaufMs = stand.bezugLaufMs,
+            bezugBoot = stand.bezugBoot,
+            netzAbwMs = stand.netzAbwMs,
+        )
+        speicher.schreiben(form).getOrThrow()
+    }
+
     @Serializable
-    internal data class MarkeForm(val hoechsteWandMs: Long)
+    internal data class MarkeForm(
+        val hoechsteWandMs: Long,
+        val bezugWandMs: Long? = null,
+        val bezugLaufMs: Long? = null,
+        val bezugBoot: Long? = null,
+        val netzAbwMs: Long? = null,
+    )
 }
 
 /**

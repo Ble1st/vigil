@@ -41,6 +41,16 @@ class MassnahmenTest {
     }
 
     @Test
+    fun `E-65 Restriktion zu Katalog-ID fuer jede Restriktions-Massnahme`() {
+        val restriktionen = tabelle.alle().filter { it.wirkung == Wirkungsart.RESTRIKTION }
+        assertEquals(17, restriktionen.size)
+        assertEquals(KatalogId("usb_file_transfer"), tabelle.idFuerRestriktion("no_usb_file_transfer"))
+        assertEquals(KatalogId("cellular_2g"), tabelle.idFuerRestriktion("no_cellular_2g"))
+        assertEquals(KatalogId("location_enforce"), tabelle.idFuerRestriktion("no_config_location"))
+        assertEquals(null, tabelle.idFuerRestriktion("no_install_unknown_sources_globally"))
+    }
+
+    @Test
     fun `der Pruefstellen-Selbsttest besteht mit der echten Tabelle`() {
         assertEquals(Selbsttestergebnis.Bestanden, Selbsttest.ausfuehren(tabelle))
     }

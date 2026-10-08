@@ -67,7 +67,9 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Signal.ADB to listOf(Waechter.ADB),
             Signal.ENTWICKLEROPTIONEN to listOf(Waechter.ADB),
             Signal.OVERLAY_RECHT to listOf(Waechter.OVERLAY),
-            Signal.BILDSCHIRM_AN to listOf(Waechter.GERAETEADMINS, Waechter.AUTOFILL, Waechter.STANDARD_APPS),
+            Signal.BILDSCHIRM_AN to listOf(
+                Waechter.GERAETEADMINS, Waechter.AUTOFILL, Waechter.STANDARD_APPS, Waechter.KENNUNGEN,
+            ),
             Signal.PAKET_NEU to PAKET_NEU,
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(
@@ -75,6 +77,12 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
                 Waechter.STANDARD_APPS,
             ),
             Signal.SICHERHEITSPROTOKOLL to listOf(Waechter.SICHERHEITSPROTOKOLL),
+            Signal.KENNUNG to listOf(Waechter.KENNUNGEN),
+            Signal.KONTEN to listOf(Waechter.KONTEN),
+            Signal.DATENTRAEGER_EIN to listOf(Waechter.DATENTRAEGER),
+            Signal.DATENTRAEGER_AUS to listOf(Waechter.DATENTRAEGER),
+            Signal.ZEIT_GEAENDERT to listOf(Waechter.UHR),
+            Signal.ZEITZONE_GEAENDERT to listOf(Waechter.UHR),
         )
     }
 }

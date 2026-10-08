@@ -100,6 +100,9 @@ class Massnahmentabelle(
     private val werte: () -> Massnahmenwerte,
     private val merker: Geraetemerker,
 ) : Massnahmen {
+    /** Restriktionsschlüssel → Katalog-ID (E-65), gefüllt beim Aufbau der [liste]. */
+    private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
+
     private val liste: List<Geraetemassnahme> = listOf(
         // Nutzerrestriktionen (17)
         restriktion("usb_file_transfer", UserManager.DISALLOW_USB_FILE_TRANSFER),
@@ -182,6 +185,12 @@ class Massnahmentabelle(
 
     fun finde(id: KatalogId): Geraetemassnahme? = nachId[id]
 
+    /**
+     * E-65: zu einem Restriktionsschlüssel (`no_…`, Sicherheitsprotokoll `USER_RESTRICTION_REMOVED`) die Katalog-ID,
+     * die ihn setzt; `null` = Vigil setzt diese Restriktion nie.
+     */
+    fun idFuerRestriktion(schluessel: String): KatalogId? = restriktionen[schluessel]
+
     private fun dhcpIst(): Boolean? = z.dhcpLesen(DHCP_WARTEN_MS)?.let { (it and DHCP_BEIDE) == DHCP_BEIDE }
 
     /** Genau die Freigabe aus den Werten (E-43): beide Listen gesetzt und gleich der eingestellten Menge. */
@@ -240,7 +249,7 @@ class Massnahmentabelle(
     }
 
     private fun restriktion(id: String, schluessel: String, funktion: String? = null) = Eintrag(
-        KatalogId(id),
+        KatalogId(id).also { restriktionen[schluessel] = it },
         Wirkungsart.RESTRIKTION,
         lesen = { schluessel in z.restriktionen() },
         schreiben = { an -> z.restriktionSetzen(schluessel, an) },
