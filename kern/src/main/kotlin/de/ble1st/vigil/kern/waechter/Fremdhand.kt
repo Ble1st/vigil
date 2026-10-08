@@ -18,7 +18,8 @@ import de.ble1st.vigil.kern.modell.KatalogId
  * zurück – nur eine erfolgreiche Entsperrung).
  *
  * @property anzahl Fehlversuche in Folge an der Displaysperre.
- * @property schwelleGemeldet `FEHLVERSUCHE_SCHWELLE` ist für diese Folge schon gemeldet (genau einmal je Folge).
+ * @property schwelleGemeldet `FEHLVERSUCHE_SCHWELLE` ist für diese Folge schon mindestens einmal gemeldet (nur
+ *   Anzeige; seit E-82 löst jeder weitere Fehlversuch über der Schwelle erneut aus).
  */
 data class Fehlversuchsstand(
     val anzahl: Int = 0,
@@ -38,9 +39,10 @@ data class Fehlversuchsbefund(val stand: Fehlversuchsstand, val arten: List<Erei
 
 /**
  * **Fehlversuchs-Regel** (rein, Warden `LoginWatchdog`): jeder Fehlversuch ⇒ `FEHLVERSUCH` (HINWEIS, E-63
- * protokolliert, nie gemeldet); erreicht die Folge die Schwelle ⇒ **genau ein** `FEHLVERSUCHE_SCHWELLE` (WARNUNG,
- * Reaktionstabelle Standard `NEUSTART_BFU`) je Folge. Eine erfolgreiche Entsperrung setzt die Folge zurück
- * (Eigenschaft **PF-S1**). **Nie Löschen** (E-8).
+ * protokolliert, nie gemeldet); **jeder** Fehlversuch mit Folge ≥ Schwelle ⇒ `FEHLVERSUCHE_SCHWELLE` (WARNUNG,
+ * Reaktionstabelle Standard `NEUSTART_BFU`) – **E-82**: scheiterte der Neustart (Anruf, 10-min-Schutz), löst der
+ * nächste Fehlversuch erneut aus, bis eine Entsperrung gelingt; den Schleifenschutz hält `Neustartregel`. Eine
+ * erfolgreiche Entsperrung setzt die Folge zurück (Eigenschaft **PF-S1**). **Nie Löschen** (E-8).
  */
 object Fehlversuchsregel {
     /** Warden `WardenSettings.LOCKSCREEN_FAILED_THRESHOLD`: 3/4/5/7/10, Standard 5. */
@@ -48,7 +50,7 @@ object Fehlversuchsregel {
 
     fun falsch(s: Fehlversuchsstand, schwelle: Int, wandMs: Long): Fehlversuchsbefund {
         val n = s.anzahl + 1
-        val erreicht = n >= schwelle && !s.schwelleGemeldet
+        val erreicht = n >= schwelle
         val neu = Fehlversuchsstand(n, s.ersterWandMs ?: wandMs, s.schwelleGemeldet || erreicht)
         val arten = listOf(Ereignisart.FEHLVERSUCH) +
             if (erreicht) listOf(Ereignisart.FEHLVERSUCHE_SCHWELLE) else emptyList()

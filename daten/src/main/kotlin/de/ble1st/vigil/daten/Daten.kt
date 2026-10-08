@@ -26,6 +26,7 @@ import de.ble1st.vigil.daten.speicher.GesundheitSpeicher
 import de.ble1st.vigil.daten.speicher.GrundlinienSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
+import de.ble1st.vigil.daten.speicher.NotfallSpeicher
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
 import de.ble1st.vigil.daten.speicher.SicherheitsprotokollSpeicher
@@ -80,6 +81,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }
     val bremse: BremseSpeicher = BremseSpeicher(File(orte.sicherheit, "bremse.json"))
+
+    /** E-83: Notfall-Sperre bis zum Neustart (`BOOT_COUNT` des Auslösens). */
+    val notfall: NotfallSpeicher = NotfallSpeicher(File(orte.sicherheit, "notfall.json"))
     val zufall: SicherZufall = SicherZufall()
     val biometrie: BiometrieSchluessel = BiometrieSchluessel()
 

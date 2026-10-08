@@ -182,6 +182,8 @@ class Dienste(context: Context) {
         daten.pin, daten.bremse, daten.pfeffer, daten.zufall, uhr, zustand::boot, frischePin,
         // #43: Notfall-PIN ⇒ Ereignis auf dem Strang (die Antwort „falsch“ geht zuerst an den Dialog).
         notfall = { e -> strang.einreihen { verteiler.ereignis(e) } },
+        // E-83: die Sperre „jede Eingabe falsch bis zum Neustart“ überlebt einen Prozessneustart.
+        marke = daten.notfall,
         buch = daten.protokoll,
     )
 

@@ -30,12 +30,13 @@ class FremdhandTest {
     }
 
     /**
-     * **PF-S1** „Fehlversuchs-Schwelle ⇒ genau ein SCHWELLE-Ereignis, Erfolg setzt zurück“: Für jede Folge von
-     * Fehlversuchen (`true`) und Erfolgen (`false`) entsteht je zusammenhängender Fehlversuchsfolge, die die Schwelle
-     * erreicht, **genau ein** `FEHLVERSUCHE_SCHWELLE`; jeder Fehlversuch ist genau ein `FEHLVERSUCH`.
+     * **PF-S1** (neu mit E-82) „SCHWELLE bei jedem Fehlversuch ≥ Schwelle, bis Erfolg“: Für jede Folge von
+     * Fehlversuchen (`true`) und Erfolgen (`false`) entsteht für **jeden** Fehlversuch, dessen laufende Folge die
+     * Schwelle erreicht oder überschreitet, genau ein `FEHLVERSUCHE_SCHWELLE`; ein Erfolg setzt zurück; jeder
+     * Fehlversuch ist genau ein `FEHLVERSUCH`.
      */
     @Test
-    fun `PF-S1 Schwelle genau einmal je Folge, Erfolg setzt zurueck`() =
+    fun `PF-S1 Schwelle bei jedem Fehlversuch ab der Schwelle, Erfolg setzt zurueck`() =
         Eigenschaft.fuerAlle(Arb.list(Arb.boolean(), 0..40), Arb.element(SCHWELLEN)) { folge, schwelle ->
             val w = WaechterWelt()
             val z = Zaehler()
@@ -46,7 +47,7 @@ class FremdhandTest {
                 if (falsch) {
                     f.falsch()
                     lauf++
-                    if (lauf == schwelle) erwartet++
+                    if (lauf >= schwelle) erwartet++
                 } else {
                     f.richtig()
                     lauf = 0
@@ -70,9 +71,10 @@ class FremdhandTest {
         assertEquals(listOf("5", "5"), w.ereignisse.map { it.nutzlast.getValue(ANZAHL) })
         assertEquals(Ereignisart.FEHLVERSUCHE_SCHWELLE, w.ereignisse.last().art)
         assertTrue(z.s.schwelleGemeldet)
-        // Nach dem Neustart (Zähler bleibt) kein zweites SCHWELLE in derselben Folge.
+        // E-82: nach einem gescheiterten Neustart (Zähler bleibt) löst der nächste Fehlversuch erneut aus.
         f.falsch()
-        assertEquals(1, w.ereignisse.count { it.art == Ereignisart.FEHLVERSUCHE_SCHWELLE })
+        assertEquals(2, w.ereignisse.count { it.art == Ereignisart.FEHLVERSUCHE_SCHWELLE })
+        assertEquals("6", w.ereignisse.last().nutzlast.getValue(ANZAHL))
         f.richtig()
         assertEquals(0, z.s.anzahl)
         assertTrue(w.zustaende().any { it.contains("zurückgesetzt") })

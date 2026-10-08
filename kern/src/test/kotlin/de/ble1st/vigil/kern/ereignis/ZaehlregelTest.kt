@@ -65,9 +65,11 @@ class ZaehlregelTest {
         Eigenschaft.fuerAlle(Arb.enum<Ereignisart>(), Arb.enum<Meldestufe>(), Arb.boolean(), durchlaeufe = 500) {
             art, stufe, mehr ->
             val w = ReaktionsWelt()
-            // BT_AUS gehört zur Grundmenge jeder Art (Reaktionstabelle).
-            assertTrue(Aktion.BT_AUS in Reaktionstabelle.erlaubt(art))
-            val aktionen = if (mehr) setOf(Aktion.MELDEN, Aktion.BT_AUS) else setOf(Aktion.MELDEN)
+            // BT_AUS gehört zur Grundmenge jeder Art außer der Ausnahmeliste (E-81: NOTFALL_PIN nur still).
+            val ausnahme = art in Reaktionstabelle.AUSNAHMEN_GRUNDMENGE
+            assertEquals(!ausnahme, Reaktionstabelle.GRUNDMENGE.all { it in Reaktionstabelle.erlaubt(art) })
+            val zweite = if (ausnahme) Aktion.SPERREN else Aktion.BT_AUS
+            val aktionen = if (mehr) setOf(Aktion.MELDEN, zweite) else setOf(Aktion.MELDEN)
             w.pfad.reaktionsSpeicher.belegung = Belegung().mit(art, aktionen.mapTo(mutableSetOf()) { Reaktion(it) })
             val e = w.ereignis(art).copy(stufe = stufe)
             val v = w.ereignisse.verarbeiten(e)

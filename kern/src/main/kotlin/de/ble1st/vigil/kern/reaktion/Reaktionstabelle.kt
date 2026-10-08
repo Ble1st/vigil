@@ -48,7 +48,8 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 30 Arten, Konsist-Regel 4).
  *
  * Mengen:
- * * **Grundmenge** für jede Art: `MELDEN`, `RICHTLINIE_EIN`, `STUFE_ANHEBEN`, `WLAN_AUS`, `BT_AUS`.
+ * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
+ *   `STUFE_ANHEBEN`, `WLAN_AUS`, `BT_AUS`.
  * * **Zustandswechsel** (`ENTSPERRT`, `BILDSCHIRM_AUS`, `GESTARTET`): nur die Grundmenge – kein Sperren, kein
  *   Neustart (Schleifen, Plan §4.3).
  * * **Nach einem Neustart gemeldet** (`ABGESICHERTER_START`, `UNERWARTETER_NEUSTART`): Grundmenge + Sperren, kein
@@ -56,7 +57,9 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * **Alle übrigen**: Grundmenge + `SPERREN` + `NEUSTART_BFU`.
  * * `KIOSK_EIN` nur bei `SIM_ENTNOMMEN_GESPERRT` und `OFFLINE_SEIT` (E-12).
  * * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` nur bei Arten mit Paket in der Nutzlast.
- * * `NOTFALL_PIN` (M5 Dl. 2, PN-1): Standard `MELDEN` (stumm, `Meldekanal.STUMM`) + `NEUSTART_BFU`; nie Löschen.
+ * * `NOTFALL_PIN` (M5 Dl. 2, PN-1; **E-81**): nur `MELDEN` (stumm, `Meldekanal.STUMM`), `SPERREN`, `NEUSTART_BFU` –
+ *   der Angreifer darf nichts sehen (kein Funk aus, keine Richtlinie, keine Stufe); Standard Melden + Neustart; nie
+ *   Löschen. Einzige Art der Ausnahmeliste.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -68,14 +71,23 @@ object Reaktionstabelle {
     private val MIT_PAKET = VOLL + PAKETE_PAUSIEREN + RECHTE_ENTZIEHEN
     private val MIT_KIOSK = VOLL + KIOSK_EIN
 
+    /** E-81: Notfall-PIN – still, ohne sichtbare Wirkung außer Sperren und Neustart. */
+    private val STILL = setOf(MELDEN, SPERREN, NEUSTART_BFU)
+
+    /** E-81: Arten, die die Grundmenge **nicht** haben (ausdrückliche Ausnahmeliste, Eigenschaft PE-Z). */
+    val AUSNAHMEN_GRUNDMENGE: Set<Ereignisart> = setOf(NOTFALL_PIN)
+
+    /** Die Grundmenge (für jede Art außer [AUSNAHMEN_GRUNDMENGE]). */
+    val GRUNDMENGE: Set<Aktion> = GRUND
+
     /** Erlaubte Aktionen je Art. */
     fun erlaubt(art: Ereignisart): Set<Aktion> = when (art) {
         BEDIENUNGSHILFE_NEU, ZUGRIFF_NEU, GERAETEADMIN_NEU, AUTOFILL_NEU, OVERLAY_NEU, APP_AUFFAELLIG -> MIT_PAKET
         ADB_AN, NUTZER_CA_NEU, SICHERHEITSPROTOKOLL, STANDARD_APP_GEAENDERT, KENNUNG_GEAENDERT, KONTO_GEAENDERT,
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH,
         -> VOLL
-        USB_BEI_SPERRE, FEHLVERSUCH, FEHLVERSUCHE_SCHWELLE, DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, NOTFALL_PIN,
-        -> VOLL
+        USB_BEI_SPERRE, FEHLVERSUCH, FEHLVERSUCHE_SCHWELLE, DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU -> VOLL
+        NOTFALL_PIN -> STILL
         SIM_ENTNOMMEN_GESPERRT, OFFLINE_SEIT -> MIT_KIOSK
         ABGESICHERTER_START, UNERWARTETER_NEUSTART -> NACH_NEUSTART
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET -> GRUND
@@ -112,7 +124,9 @@ data class Belegung(val je: Map<Ereignisart, Set<Reaktion>> = emptyMap()) {
 
     fun fuer(art: Ereignisart): Set<Reaktion> = je[art] ?: Reaktionstabelle.standard(art)
 
-    fun mit(art: Ereignisart, reaktionen: Set<Reaktion>): Belegung = Belegung(je + (art to reaktionen))
+    /** Neue Belegung für [art]; gleich der Standardbelegung ⇒ der Eintrag entfällt („Standard wiederherstellen“). */
+    fun mit(art: Ereignisart, reaktionen: Set<Reaktion>): Belegung =
+        if (reaktionen == Reaktionstabelle.standard(art)) Belegung(je - art) else Belegung(je + (art to reaktionen))
 
     companion object {
         val STANDARD: Belegung = Belegung()

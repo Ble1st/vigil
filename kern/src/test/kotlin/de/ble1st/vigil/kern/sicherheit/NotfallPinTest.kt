@@ -85,6 +85,43 @@ class NotfallPinTest {
         assertEquals(1, ereignisse.size)
     }
 
+    /**
+     * **E-83:** Die Sperre nach der Notfall-PIN ist an `BOOT_COUNT` gebunden und gespeichert – eine **neue**
+     * Nachweisstelle (Prozessneustart) mit derselben Marke antwortet weiter „falsch“; ein neuer Boot hebt sie auf; eine
+     * unlesbare Marke sperrt nie.
+     */
+    @Test
+    fun `E-83 Notfall-Sperre ueberlebt einen Prozessneustart, nicht einen Neustart`() {
+        val marke = Notfallmarke.nurImSpeicher()
+        fun stelle() = Nachweisstelle(
+            ablage, bremse, FakePfeffer(), FakeZufall(), uhr, { boot }, frisch, notfall = { ereignisse += it },
+            marke = marke,
+        ) { Result.success(Unit) }
+        val erste = stelle()
+        assertEquals(PinSetzung.Gesetzt, erste.pinSetzen(pin(HAUPT), pin(HAUPT)))
+        assertEquals(NotfallSetzung.Gesetzt, erste.notfallSetzen(pin(NOTFALL), pin(NOTFALL)))
+        assertTrue(erste.pinPruefen(pin(NOTFALL)) is Pinantwort.Falsch)
+        assertEquals(1L, marke.lesen())
+        // Prozessneustart: neue Instanz, gleicher Boot ⇒ weiter „falsch“, auch die richtige PIN.
+        val zweite = stelle()
+        assertTrue(zweite.pinPruefen(pin(HAUPT)) is Pinantwort.Falsch)
+        assertFalse(zweite.biometrieBestanden {})
+        // Neuer Boot ⇒ wieder richtig.
+        boot = 2L
+        assertEquals(Pinantwort.Bestanden, stelle().pinPruefen(pin(HAUPT)))
+        // Unlesbare Marke ⇒ keine Dauersperre.
+        val kaputt = object : Notfallmarke {
+            override fun lesen(): Long? = error("unlesbar")
+
+            override fun schreiben(boot: Long): Result<Unit> = Result.failure(IllegalStateException())
+        }
+        val dritte =
+            Nachweisstelle(ablage, bremse, FakePfeffer(), FakeZufall(), uhr, { boot }, frisch, marke = kaputt) {
+                Result.success(Unit)
+            }
+        assertEquals(Pinantwort.Bestanden, dritte.pinPruefen(pin(HAUPT)))
+    }
+
     @Test
     fun `PIN-Wechsel und PIN vergessen behalten die Notfall-PIN`() {
         einrichten()

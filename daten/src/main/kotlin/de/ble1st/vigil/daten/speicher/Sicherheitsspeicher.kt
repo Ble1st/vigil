@@ -4,6 +4,7 @@ import de.ble1st.vigil.daten.datei.AtomareDatei
 import de.ble1st.vigil.kern.sicherheit.BremsAblage
 import de.ble1st.vigil.kern.sicherheit.Bremsstand
 import de.ble1st.vigil.kern.sicherheit.Codesatz
+import de.ble1st.vigil.kern.sicherheit.Notfallmarke
 import de.ble1st.vigil.kern.sicherheit.PinAblage
 import de.ble1st.vigil.kern.sicherheit.PinBremse
 import de.ble1st.vigil.kern.sicherheit.PinHash
@@ -85,4 +86,21 @@ class BremseSpeicher(datei: File) : BremsAblage {
             return Bremsstand(GEDECKELT, d, jetzt.wandMs + d, jetzt.laufMs, jetzt.laufMs + d, jetzt.boot)
         }
     }
+}
+
+/**
+ * Port [Notfallmarke] (E-83): `sicherheit/notfall.json` – der `BOOT_COUNT`, in dem die Notfall-PIN eingegeben wurde.
+ * Bis zu einem neuen Boot ist danach jede Eingabe „falsch“, auch nach einem Prozessneustart. Fehlt die Datei ⇒ keine
+ * Marke; unlesbar ⇒ wirft (die Nachweisstelle nutzt dann nur ihren Speicherstand).
+ */
+class NotfallSpeicher(datei: File) : Notfallmarke {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
+
+    override fun lesen(): Long? = speicher.lesen()?.boot
+
+    @Synchronized
+    override fun schreiben(boot: Long): Result<Unit> = speicher.schreiben(Form(boot))
+
+    @Serializable
+    internal data class Form(val boot: Long)
 }

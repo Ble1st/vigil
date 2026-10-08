@@ -30,6 +30,8 @@ import java.time.Instant
  * <pkg>` (Debug ohne PIN), `rechte_entziehen --es paket <pkg>`, `uhr_test --el sprung_ms <ms>`, `datentraeger_test
  * --ez ein true|false`, `konto_test [--ez weg true]`.
  *
+ * Seit M5 Dl. 3: `ausfall_test --es id <WAECHTER>` (E-84) – Ausfall-Meldung WARNUNG mit Deep-Link.
+ *
  * Seit M5 Dl. 2 ([FremdhandDebugBefehle]): `fehlversuch --ei anzahl n [--ez richtig true]`, `displaysperre_test
  * [--ez sicher false] [--ei stufe <DPM>] [--ez soll true]`, `biometrie_test`, `boot_spur [--ez shutdown false]
  * [--ez safe true] [--ei luecke n] [--ez vigil true]`, `notfall_pin_setzen --es pin <Ziffern> [--ez entfernen true]`.
@@ -75,6 +77,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             }
             "zustand" -> zustand(d)
             "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
+            "ausfall_test" -> ausfall(d, id)
             else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | $NEU")
         }
     }
@@ -97,6 +100,17 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             )
             "notfall_pin_setzen" -> f.notfallPin(i.getStringExtra("pin"), i.getBooleanExtra("entfernen", false))
         }
+    }
+
+    /**
+     * **E-84** (M4-Gesamttest Befund 1): einen Wächter-**Ausfall** provozieren – über die echte Gesundheit (`Gesundheit
+     * .ausfall`), also mit Ausfall-Meldung WARNUNG (Kanal `warnungen`) und Deep-Link `Waechter/{id}`. Der nächste
+     * erfolgreiche Lauf des Wächters meldet die Rückkehr (`lauf --es id <id>`).
+     */
+    private fun ausfall(d: Dienste, id: String?) {
+        val w = waechter(id)
+        val folge = d.gesundheit.ausfall(w, "Debug: provozierter Ausfall (ausfall_test, E-84)")
+        Log.i(TAG, "ausfall_test ${w.name}: $folge – Meldung Kanal warnungen, Deep-Link Waechter/${w.name}")
     }
 
     private fun waechter(id: String?): Waechter =
@@ -157,8 +171,9 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         const val NS_JE_MS = 1_000_000L
         const val FREMD = "com.fremd.verwaltung"
         const val SPRUNG_STANDARD = 7_200_000L
-        const val NEU = "seclog_test | app_pruefen | zero_trust_abgleich | freigeben | rechte_entziehen | uhr_test | " +
-            "datentraeger_test | konto_test | fehlversuch | displaysperre_test | biometrie_test | boot_spur | " +
+        const val NEU = "seclog_test | ausfall_test | app_pruefen | zero_trust_abgleich | freigeben | " +
+            "rechte_entziehen | uhr_test | datentraeger_test | konto_test | fehlversuch | displaysperre_test | " +
+            "biometrie_test | boot_spur | " +
             "notfall_pin_setzen"
         val FREMDHAND = setOf("fehlversuch", "displaysperre_test", "biometrie_test", "boot_spur", "notfall_pin_setzen")
 

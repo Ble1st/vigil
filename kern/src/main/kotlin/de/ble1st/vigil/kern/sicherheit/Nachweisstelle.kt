@@ -118,6 +118,27 @@ data class Nachweislage(
     val notfallGesetzt: Boolean? = null,
 )
 
+/**
+ * Port (E-83): `BOOT_COUNT`, in dem die Notfall-PIN eingegeben wurde (`:daten`, `sicherheit/notfall.json`). [lesen]
+ * `null` = keine Marke; wirft bei unlesbarer Datei.
+ */
+interface Notfallmarke {
+    fun lesen(): Long?
+
+    fun schreiben(boot: Long): Result<Unit>
+
+    companion object {
+        /** Nur im Speicher (Tests, Oberflächen-Tests): überlebt keinen Prozessneustart. */
+        fun nurImSpeicher(): Notfallmarke = object : Notfallmarke {
+            private var boot: Long? = null
+
+            override fun lesen(): Long? = boot
+
+            override fun schreiben(boot: Long): Result<Unit> = Result.success(Unit).also { this.boot = boot }
+        }
+    }
+}
+
 /** Ergebnis von [Nachweisstelle.notfallSetzen] (#43 Notfall-PIN). */
 sealed interface NotfallSetzung {
     data object Gesetzt : NotfallSetzung
@@ -161,6 +182,8 @@ class Nachweisstelle(
      * zuerst, die Reaktion `NEUSTART_BFU` danach).
      */
     private val notfall: (Ereignis) -> Unit = {},
+    /** E-83: die Notfall-Sperre („jede Eingabe falsch bis zum Neustart“) persistent, gebunden an `BOOT_COUNT`. */
+    private val marke: Notfallmarke = Notfallmarke.nurImSpeicher(),
     private val buch: Protokollbuch,
 ) {
     /** Gemerkter Treffer der Code-Vorprüfung (E-56); nur im Speicher, nie gespeichert. */
@@ -168,7 +191,8 @@ class Nachweisstelle(
 
     /**
      * #43: Boot, in dem die Notfall-PIN eingegeben wurde – bis zum Neustart verhält sich jeder Nachweis (PIN, Code,
-     * Biometrie) wie „falsch“. Nur im Speicher (der Neustart folgt sofort; bleibt er aus, gilt es bis zum Prozessende).
+     * Biometrie) wie „falsch“. Im Speicher **und** (E-83) in der [marke]: ein Prozessneustart hebt die Sperre nicht
+     * auf, ein neuer Boot schon.
      */
     private var notfallBoot: Long? = null
 
@@ -218,11 +242,22 @@ class Nachweisstelle(
         return PinVerfahren.pruefen(pin, h, pfeffer) == Pinpruefung.PASST
     }
 
-    private fun notfallAktiv(): Boolean = notfallBoot != null && notfallBoot == boot()
+    /**
+     * E-83: aktiv, wenn der Speicher **oder** die gespeicherte Marke den jetzigen Boot nennt. Eine unlesbare Marke
+     * zählt nicht (nur der Speicher) – nie eine Dauersperre aus einer beschädigten Datei.
+     */
+    private fun notfallAktiv(): Boolean {
+        val jetzt = boot()
+        if (notfallBoot != null && notfallBoot == jetzt) return true
+        val gespeichert = runCatching { marke.lesen() }.getOrNull()
+        return gespeichert != null && gespeichert == jetzt
+    }
 
-    /** Ab jetzt „falsch“ bis zum Neustart; Ereignis `NOTFALL_PIN` (GEFAHR, stumm) an die Senke. */
+    /** Ab jetzt „falsch“ bis zum Neustart (Marke **vor** dem Ereignis); Ereignis `NOTFALL_PIN` (GEFAHR, stumm). */
     private fun notfallAusloesen() {
-        notfallBoot = boot()
+        val jetzt = boot()
+        notfallBoot = jetzt
+        runCatching { marke.schreiben(jetzt) }
         runCatching { notfall(Ereignis(Ereignisart.NOTFALL_PIN, uhr.wandMs(), uhr.laufMs(), NOTFALL_QUELLE)) }
     }
 
