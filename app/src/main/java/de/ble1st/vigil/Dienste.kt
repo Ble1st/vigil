@@ -1,6 +1,8 @@
 package de.ble1st.vigil
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.daten.Daten
@@ -17,6 +19,7 @@ import de.ble1st.vigil.geraet.Eigenquelle
 import de.ble1st.vigil.geraet.Eigenstand
 import de.ble1st.vigil.geraet.FaktenSammler
 import de.ble1st.vigil.geraet.Geraetemerker
+import de.ble1st.vigil.geraet.Laufzeitrestriktionen
 import de.ble1st.vigil.geraet.Massnahmentabelle
 import de.ble1st.vigil.geraet.Massnahmenwerte
 import de.ble1st.vigil.geraet.Neustart
@@ -27,6 +30,7 @@ import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
+import de.ble1st.vigil.kern.aenderung.Laufzeitumgebung
 import de.ble1st.vigil.kern.aenderung.Paketumgebung
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.BEFUND
@@ -88,7 +92,12 @@ import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
+import de.ble1st.vigil.laufzeit.alarm.Alarme
+import de.ble1st.vigil.laufzeit.anker.Usbkennung
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
+import de.ble1st.vigil.laufzeit.automatik.Automatikumgebung
+import de.ble1st.vigil.laufzeit.automatik.Lagequelle
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Bootschritte
 import de.ble1st.vigil.laufzeit.boot.Bootumgebung
@@ -173,6 +182,8 @@ class Dienste(context: Context) {
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
         Paketumgebung(pakete, daten.apps),
+        // M5: Laufzeitwirkungen der Automaten (Diebstahl-/USB-Sperre) mit Besitzlisten, Soll unverändert.
+        Laufzeitumgebung(Laufzeitrestriktionen(zugriff, massnahmen), daten.besitz),
     )
 
     /** Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“. */
@@ -372,6 +383,46 @@ class Dienste(context: Context) {
             "${b.count { it.ausfall != null }} Ausfall")
     }
 
+    /** Die vier Alarme (M5, Plan §2.8) – einzige `AlarmManager`-Stelle ist `laufzeit/alarm`. */
+    val alarme: Alarme = Alarme(app)
+
+    /**
+     * Ports der Automaten #25–#31 (M5). [gesperrt] und [verbunden] sind Parameter, damit der Debug-Build am Emulator
+     * (ohne Sperrbildschirm) einen eigenen Ausführer mit Debug-Fakt „gesperrt“ bauen kann; `src/main` nutzt immer die
+     * echten Leser.
+     */
+    fun automatikumgebung(
+        gesperrt: () -> Boolean? = zustand::gesperrt,
+        verbunden: () -> List<String> = { Usbkennung.verbunden(app) },
+    ): Automatikumgebung = Automatikumgebung(
+        aenderungen = aenderungen,
+        fakten = fakten,
+        automatikNeustart = reaktionen::automatikNeustart,
+        ereignis = verteiler::ereignis,
+        befund = { b -> ereignisse.befund(b) },
+        gesundheit = gesundheit,
+        alarme = alarme,
+        termine = daten.termine,
+        zubehoer = daten.zubehoer,
+        besitz = daten.besitz,
+        lage = Lagequelle(
+            soll = { daten.soll.lesen().ids },
+            gesperrt = gesperrt,
+            afu = zustand::afu,
+            anruf = zustand::anrufAktiv,
+            boot = zustand::boot,
+            werte = { daten.werte.lesen() },
+            usbAbschaltbar = zustand::usbAbschaltbar,
+            verbunden = verbunden,
+            naechsterTaeglich = { minute, wand -> Alarme.naechsterTermin(minute, wand) },
+        ),
+        uhr = uhr,
+        warten = { ms, aufgabe -> Handler(Looper.getMainLooper()).postDelayed({ strang.einreihen(aufgabe) }, ms) },
+    )
+
+    /** Automaten #25–#31 (M5 Dl. 1): hört am Verteiler, bekommt Alarme und Boot. */
+    val automatik: AutomatikAusfuehrer by lazy { AutomatikAusfuehrer(automatikumgebung()) }
+
     /** Laufzeit (M4): Strang, Verteiler; Gesundheit, Takte, Boot-Abgleich und Wächter beim ersten Gebrauch. */
     val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
         Ablaeufe(
@@ -379,6 +430,7 @@ class Dienste(context: Context) {
             Taktwaechter(abgleich, kette) { ereignisse.abschliessen() },
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
             waechter,
+            automatik,
         )
     }
 
@@ -397,6 +449,7 @@ class Dienste(context: Context) {
         verteiler = verteiler,
         uhr = uhr,
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
+        automatik = { automatik.boot() },
     )
 
     /** Ergebnis der Startroutine dieses Prozesses (`null` = noch nicht gelaufen). */
@@ -409,6 +462,10 @@ class Dienste(context: Context) {
         startroutine()
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)
+        // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
+        verteiler.anmelden(automatik)
+        runCatching { Log.i(TAG, "Automatik beim Start: ${automatik.boot()}") }
+            .onFailure { Log.e(TAG, "Automatik beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, laufzeit.dienststart()) }
             .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
         // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.

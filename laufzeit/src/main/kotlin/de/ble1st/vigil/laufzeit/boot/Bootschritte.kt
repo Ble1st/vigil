@@ -40,12 +40,15 @@ class Bootumgebung(
     val uhr: Uhr,
     /** #10: wertet die Vor-Neustart-Einträge mit der Tag → Stufe-Tabelle aus (Herkunft „vor Neustart“). */
     val sicherheit: Sicherheitslogwaechter? = null,
+    /** M5: Automaten nach dem Boot (Diebstahl-/USB-Sperre bei gesperrtem Gerät, Termine neu planen, #50). */
+    val automatik: (() -> String)? = null,
 )
 
 /**
  * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 9 – Lockdown/Zero-Trust/Kiosk
  * sind M5/M6-Hooks): (1) Daten und Migration, (2) Selbsttest, (3) Selbstschutz nachziehen (nur wenn im Soll),
- * (4) Soll-Abgleich, (5) Boot-Spur-Marke, (6) Vor-Neustart-Sicherheitsprotokoll holen, (7) Takte neu planen,
+ * (4) Soll-Abgleich, (5) Boot-Spur-Marke, (6) Vor-Neustart-Sicherheitsprotokoll holen, (7) Takte und – seit M5 –
+ * Automaten-Termine neu planen (Alarme überleben keinen Neustart; gesperrt ⇒ Diebstahl-/USB-Sperre setzen),
  * (8) Kiosk fortsetzen (M6), (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
  */
 object Bootschritte {
@@ -64,7 +67,9 @@ object Bootschritte {
             "BOOT_COUNT ${m.boot} (vorher ${m.vorherBoot ?: "–"})"
         },
         Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) { anlass -> vorNeustart(u, anlass) },
-        Bootschritt("Takte planen") { Takte.planen(u.context) },
+        Bootschritt("Takte planen") {
+            listOfNotNull(Takte.planen(u.context), u.automatik?.invoke()).joinToString("; ")
+        },
         Bootschritt("Kiosk fortsetzen") { "ab M6" },
         Bootschritt("Gestartet") { anlass ->
             if (anlass != BootEmpfaenger.NEUSTART) {

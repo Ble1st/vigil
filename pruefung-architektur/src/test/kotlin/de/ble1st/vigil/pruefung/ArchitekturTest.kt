@@ -476,6 +476,30 @@ class ArchitekturTest {
             .map { it.path },
     )
 
+    /**
+     * M5 Dl. 1 (Plan §2.8, §6.4 Regel 5 verschärft): `AlarmManager` nur in `laufzeit/alarm` – genau vier Alarme an
+     * einer Stelle (Warden hatte sieben Alarmketten verteilt).
+     */
+    @Test
+    fun `AlarmManager nur in laufzeit-alarm`() {
+        val treffer = produktion().filter { d -> d.imports.any { it.name == "android.app.AlarmManager" } }
+            .map { it.path }
+        erwarteLeer("AlarmManager nur in $ALARM_PAKET", treffer.filterNot { it.contains(ALARM_PAKET) })
+        assertTrue(treffer.isNotEmpty()) { "keine Alarm-Hülle gefunden (Leiche?)" }
+    }
+
+    /**
+     * M5 Dl. 1: Laufzeitwirkungen (`Auftrag.Laufzeit`) erzeugen in `src/main` nur die Automaten (`kern/automatik`) –
+     * Herkunft REAKTION mit Besitzliste ist kein allgemeiner Lockerungsweg.
+     */
+    @Test
+    fun `Laufzeitwirkung nur aus den Automaten`() = erwarteLeer(
+        "Auftrag.Laufzeit( in src/main nur in kern/automatik",
+        produktion().filter { it.moduleName != "testing" }
+            .filter { d -> nurCode(d.text).contains("Auftrag.Laufzeit(") && !d.path.contains(AUTOMATIK_PAKET) }
+            .map { it.path },
+    )
+
     @Test
     fun `Systemplanung und Empfaenger nur in laufzeit`() = erwarteLeer(
         "AlarmManager/WorkManager/JobScheduler/ContentObserver/registerReceiver nur in :laufzeit (Plan §6.4 Regel 5)",
@@ -523,6 +547,8 @@ class ArchitekturTest {
             "BEDIENUNGSHILFE_NEU", "ZUGRIFF_NEU", "GERAETEADMIN_NEU", "AUTOFILL_NEU", "OVERLAY_NEU", "APP_AUFFAELLIG",
             "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT",
             "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
+            // M5 Dl. 1: USB-Wächter #27 (kern/automatik/UsbForensik)
+            "USB_BEI_SPERRE",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -539,9 +565,9 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5). */
+        /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5 Dl. 2/3). */
         val OFFEN = listOf(
-            "USB_BEI_SPERRE", "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
+            "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
             "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
         )
 
@@ -661,6 +687,9 @@ class ArchitekturTest {
             }
             return code.substring(auf)
         }
+
+        const val ALARM_PAKET = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/alarm/"
+        const val AUTOMATIK_PAKET = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/"
 
         val NUR_LAUFZEIT_IMPORTE = listOf(
             "android.app.AlarmManager", "androidx.work.", "android.app.job.", "android.database.ContentObserver",

@@ -20,6 +20,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Die vier Alarme (M5, Plan §2.8): nur der eigene PendingIntent erreicht den Empfänger (nicht exportiert). -->
+        <receiver
+            android:name=".alarm.AlarmEmpfaenger"
+            android:exported="false" />
+
         <!-- Prozessanker des Device Owners (Plan §2.8, E-4: kein Vordergrunddienst). Das System bindet ihn,
              solange Vigil Device Owner ist; nur das System darf binden (BIND_DEVICE_ADMIN). -->
         <service

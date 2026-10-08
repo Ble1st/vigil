@@ -34,5 +34,11 @@
             android:name=".debug.WaechterDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Automaten (M5 Dl. 1): usb_state, signal, Zubehör, Inaktivität/täglich jetzt, Alarme, Besitzliste – mit
+             Debug-Fakt „gesperrt“ (der Emulator hat keinen Sperrbildschirm). Nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.AutomatikDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

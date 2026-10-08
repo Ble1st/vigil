@@ -99,7 +99,9 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
     private fun registrieren(context: Context, filter: IntentFilter) {
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                signal(intent)?.let { (s, zusatz) -> ziel(Systemereignis(s, wand(), lauf(), zusatz)) }
+                // USB_STATE ist ein Sticky-Broadcast: der erste Wert bei der Registrierung ist nur Grundlinie (#27).
+                val anfang = if (isInitialStickyBroadcast) mapOf("anfang" to "true") else emptyMap()
+                signal(intent)?.let { (s, zusatz) -> ziel(Systemereignis(s, wand(), lauf(), zusatz + anfang)) }
             }
         }
         context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -187,6 +189,8 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
                 Intent.ACTION_MEDIA_MOUNTED -> Signal.DATENTRAEGER_EIN to emptyMap()
                 Intent.ACTION_MEDIA_EJECT -> Signal.DATENTRAEGER_AUS to emptyMap()
                 USB_STATE -> Signal.USB_ZUSTAND to usb(intent)
+                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_ACCESSORY_ATTACHED ->
+                    SYSTEM.getValue(a) to Usbkennung.zusatz(intent)
                 SIM_ZUSTAND -> Signal.SIM_ZUSTAND to mapOf("zustand" to (intent.getStringExtra("ss") ?: "?"))
                 else -> SYSTEM[a]?.let { it to emptyMap() }
             }
@@ -194,9 +198,14 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
 
         private fun ersetzt(intent: Intent): Boolean = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
 
-        /** USB-Zustand: verbunden, Datenfunktion (MTP/PTP) an – Grundlage der USB-Wächter in M5. */
+        /**
+         * USB-Zustand (#27): verbunden, **konfiguriert** (ein Host hat das Gerät eingerichtet – ein Ladegerät nicht),
+         * Zubehör-Modus (AOA), Datenfunktion (MTP/PTP) an.
+         */
         private fun usb(intent: Intent): Map<String, String> = mapOf(
             "verbunden" to intent.getBooleanExtra("connected", false).toString(),
+            "konfiguriert" to intent.getBooleanExtra("configured", false).toString(),
+            "zubehoer" to intent.getBooleanExtra("accessory", false).toString(),
             "daten" to (intent.getBooleanExtra("mtp", false) || intent.getBooleanExtra("ptp", false)).toString(),
         )
 

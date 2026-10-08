@@ -3,6 +3,7 @@ package de.ble1st.vigil.laufzeit
 import android.util.Log
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Schrittausgang
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
@@ -12,12 +13,13 @@ import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 /** Die Wächter und Abläufe der Takte, gebündelt (gebaut von `:app/Dienste`). */
 class Taktwaechter(val abgleich: Abgleichlauf, val kette: Kettenwaechter, val flutAbschliessen: () -> Unit)
 
-/** Gesundheit, Takt-Wächter, Boot-Abgleich und die Wächter K-B (gebaut von `:app/Dienste`). */
+/** Gesundheit, Takt-Wächter, Boot-Abgleich, die Wächter K-B und die Automaten (gebaut von `:app/Dienste`). */
 class Ablaeufe(
     val gesundheit: Gesundheit,
     val takt: Taktwaechter,
     val bootabgleich: Bootabgleich,
     val waechter: Waechterbereich,
+    val automatik: AutomatikAusfuehrer? = null,
 )
 
 /**
@@ -36,7 +38,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     /**
      * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), Nachholung aller Wächter K-B gegen ihre
-     * Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen. Hook: Termin-Selbstheilung (M5).
+     * Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
      */
     fun sechsStunden(): String {
         val t = ablaeufe.takt
@@ -48,7 +50,8 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
             ?: "abweichend=${a.befund?.abweichend?.size ?: 0} unlesbar=${a.befund?.unlesbar?.size ?: 0}"
         val ausfall = w.count { it.ausfall != null }
         val waechter = "${w.size} gelaufen, ${w.sumOf { it.ereignisse }} Ereignisse, $ausfall Ausfall"
-        return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Wächter $waechter; Termine: ab M5"
+        val termine = ablaeufe.automatik?.let { runCatching { it.selbstheilung() }.getOrElse { e -> "Ausfall ($e)" } }
+        return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Wächter $waechter; ${termine ?: "Termine: –"}"
     }
 
     /** Dienststart (Prozessstart): alle Wächter K-B einmal gegen ihre Grundlinien (Warden „bei Dienststart“). */
