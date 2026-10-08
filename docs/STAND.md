@@ -1,11 +1,11 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
-Reaktionen – Durchlauf 3 von 4** (SIM-Notschalter, Offline, Netzweg mit WLAN-/Bluetooth-Sperre und L5, Funk-Auto-Aus,
-Reaktionstabelle einstellbar, Ereignisarten 30/30; E-81…E-84; M5-D2-Befund Notfall-PIN gespeichert; Dl. 1/2: USB,
-Diebstahl-Sperre, Alarme, Neustarts, Gerät in fremder Hand, Notfall-PIN). Offen: Sonnet-Test „Emulatortest M5 Dl. 3“
-(Anleitung unten). M5 Dl. 2 getestet (`docs/GERAETETEST-VIGIL-M5-D2-2026-10-08.md`), M4 abgeschlossen, M3 im Kern
-grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.6.0 (versionCode 6)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
+Reaktionen – Durchlauf 4 von 4 (Code abgeschlossen)**: Seiten Reaktionen und Automatik, Wächter-Seite mit allen
+Automaten, Simulator K-C (30/30), E-85 (fünfter Alarm `OFFLINE_PRUEFUNG`), E-86, M5-D1/D2/D3-Befunde. Offen:
+Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung unten) und E-20 (`locksettings`-Freigabe). M5 Dl. 3 getestet
+(`docs/GERAETETEST-VIGIL-M5-D3-2026-10-08.md`, Notfall-PIN grün), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1
+abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -752,6 +752,82 @@ grün, M2 grün, M1 abgeschlossen, M0 grün.
   `:laufzeit` 2 078 (1 994), `:daten` 2 101 (1 994), `:geraet` 1 548 (1 421), `:app` 1 484 (1 459; `src/debug` 1 875,
   vorher 1 637), `:waechter` 606, `:ui` 6 713 (6 708), `:design` 1 127. versionCode bleibt 5.
 
+### M5 Durchlauf 4 (Seiten Reaktionen und Automatik, Simulator K-C; E-85, E-86) – Version 0.6.0 – 08.10.2026
+
+- **Entscheidungen E-85/E-86** im Plan (eigener Commit): §2.8 „5 Alarme“, Inventur §5.2 vermerkt E-86.
+- **E-85** `Alarmart.OFFLINE_PRUEFUNG` (ELAPSED, Code 4207): `Offline.naechstePruefung` = Marke + nächste noch
+  nicht gemeldete Schwelle (frühestens jetzt); der Offline-Automat plant ihn bei jedem Eingang, wenn er fehlt/abweicht
+  oder gerade kam, und sagt ihn ab, sobald online, ohne Schwellen oder nach der letzten Schwelle. Die
+  Termin-Selbstheilung kennt ihn (aktiv nur offline mit offener Schwelle dieses Boots, nie verschoben). Eigenschaft
+  **PO-A** (beliebige Online/Offline-/Alarm-Folgen: geplant nur offline mit offener Schwelle, genau auf die nächste)
+  und Ablauftest 15 → 30 → abgesagt; Konsist „genau fünf Alarme“ (Einträge + eindeutige `requestCode`s).
+- **Seite Reaktionen** (`ui.waechter.ReaktionenSeite`, Weg: Wächter → Reaktionen): drei Gruppen (Gerät in fremder
+  Hand, Schadsoftware und Einstellungen, Zustandswechsel), je Art Klartext, Stufe (Badge), wirksame Reaktionen im
+  Klartext und „Standard“/„eigene Wahl“. Antippen öffnet die Auswahl (Dialog, sicheres Fenster) – **nur die erlaubte
+  Menge** als Schalter (`Reaktionenlogik.angebot`, die Auswahl nimmt nichts anderes an); Notfall-PIN mit Hinweis
+  „stumm“, nur Melden/Sperren/Neustart (E-81); Kiosk nur bei SIM/Offline mit „wirkt erst mit dem Kiosk (M6)“;
+  „Richtlinie einschalten“ über eine aufklappbare Liste aller Katalog-IDs (Klartextnamen). „Mit PIN speichern“ und
+  „Standard wiederherstellen (mit PIN)“ sind je ein `Auftrag.Reaktionswahl` (OBERFLAECHE) durch den Pfad, der immer
+  die frische PIN verlangt. Hinweis „Löschen gibt es nicht“.
+- **Seite Automatik** (`ui.waechter.AutomatikSeite`, Weg: Wächter → Automatik): USB-Auto-Sperre (Katalog-ID, Stand
+  der Besitzliste), **USB-Datenleitung kappen (E-78)**: Einschalten nur wenn `canUsbDataSignalingBeDisabled`, mit
+  Bestätigungswort (Rückfrage L1-ADB) **und** frischer PIN (`Nachweisfluss.mitWortUndPin`), Ausschalten mit PIN; zur
+  Laufzeit prüft der `Laufzeitpfad` die Datenleitung der USB-Auto-Sperre nur fail-closed (`Anfrage.Abgleich`), jeder
+  andere Besitzer bleibt bei „Rückfrage = Verweigerung“. **Zubehör**: Liste mit Art („Zubehör-Modus“ bzw.
+  „USB-Gerät (nicht vertrauensfähig)“), „Vertrauen (mit PIN)“ **nur für AOA** (D1-3; `Bedienung.zubehoerVertrauen`
+  verweigert Nicht-AOA zusätzlich), „Entfernen“ ohne PIN (nimmt das Vertrauen, Verschärfung wie E-80; Port
+  `Zubehoerablage.entfernen`). Diebstahl-Sperre (Katalog-ID, Besitzlisten-Stand), Inaktivitäts-Neustart (Katalog-ID +
+  Frist aus der festen Auswahl), täglicher Neustart (Experte, Uhrzeit volle Stunden), Fehlversuch-Schwelle (3/4/5/7/10),
+  **Notfall-PIN** einrichten/ändern (zweimal in derselben PIN-Fläche, Regeln, dann Haupt-PIN; „gleich der Haupt-PIN“ ⇒
+  eigener Fehlertext) und entfernen (Haupt-PIN), SIM-Notschalter („sperrt, löscht nie“), Offline-Schwellen
+  (15/30/60/120 einzeln), Funk-Auto-Aus (WLAN/BT getrennt, Frist), Forensik-Schutz (Einzelschalter, Verweis auf Schutz).
+  Katalog-Schalter laufen als `Auftrag.Einzeln` über den Pfad; Automatik-Einstellwerte (E-86) mit frischer PIN
+  (`Bedienung.automatikMitPin`, Zeile SICHERHEIT „Automatik-Einstellungen geändert: …“). Geänderte Frist, Uhrzeit,
+  Funk-Werte oder Schwellen verwerfen ihren Termin und planen neu (`AutomatikAusfuehrer.neuPlanen`, Log `VigilTakt:
+  Automatik-Einstellungen: Termine geplant=…`).
+- **Wächter-Seite**: „Kommt mit M5“ entfernt; Abschnitt **„Automaten“** mit allen zehn Automaten (Zustand + Prüfung):
+  „aus (nicht im Soll)“ bzw. „aus (Automatik-Einstellung)“, Netzweg „WLAN-Sperre ausgesetzt – kein
+  Mobilfunk-Datenweg“ (WARNUNG), sonst „läuft (ohne Grundlinie)“; Knöpfe „Reaktionen“ und „Automatik“.
+- **Startseite**: Lage-Zeilen „Netzweg: WLAN-Sperre ausgesetzt …“ (Besitzliste `netzweg`), „Netz: offline seit n min“
+  (Offline-Marke dieses Boots), „Ausfall: ‹Wächter›“; mit mindestens einem Ausfall die Aussage **„Achtung – Wächter
+  ausgefallen.“** (Form AUSFALL, nach dem Kettenbruch, vor allem anderen) und der Knopf „Zu den Wächtern“.
+- **Befunde M5-D1/D2:** D1-1 jedes von der Pipeline entprellte Ereignis (auch aus den Automaten) schreibt die Logzeile
+  `VigilTakt: entprellt <ART> (60 s, gleiche Art/Sache) – Quelle …, keine Protokollzeile` (nie Protokoll); D1-3 oben;
+  D2-3 Anleitung: eine pausierte App zeigt den System-Dialog „Blocked by work policy“ (Text vom System); **D2-6 eine
+  PIN-Fläche** (`ui.nachweis.PinFlaeche`): Kopf oben (scrollt), unten ein Block fester Höhe (Punkte, zweizeilige
+  Meldung, Ziffernblock) am unteren Rand – PIN-Dialog (fensterfüllend, `PinFenster`), Kachel-Seite, Einführung
+  (PIN-Schritt), „PIN ändern“/„PIN vergessen“ und Notfall-PIN-Eingabe nutzen dieselbe Fläche (`VigilSeite(scrollen =
+  false)`); die „1“ steht damit überall gleich weit über dem unteren Rand.
+- **Befunde M5-D3** (Koordinator): 1 Startseite färbt sich bei Ausfall (oben, Test `Start - Ausfall faerbt …`);
+  2 Diebstahl-Sperre prüft den Netzweg mit dem **neuen** Netzstand desselben Eingangs (`Automaten.auf`, Test); 3 =
+  D1-1 (die Logzeile hängt am Verteiler, über den auch die Automaten melden); 4 Protokoll-Liste nutzt die Meldetexte
+  (Klartext je Art, auch für die drei Zustandswechsel, kein Enum-Name; `NOTFALL_PIN` mit Text), Tests
+  `MeldetexteTest`/`ProtokollTest`; 5 Ablehnung der Reaktionswahl ohne PIN: „frischer Nachweis fehlt für die
+  Reaktionstabelle“.
+- **Simulator K-C** (`app/src/debug/.../SimulatorFremdhand.kt`, Seite „Simulator (Debug)“): jetzt **alle 30 Arten**,
+  Schalter **„Debug-Fakt gesperrt“** (Standard an). USB bei Sperre (echter `UsbForensik`: Flanke, Wartezeit, Prüfung;
+  entsperrt ⇒ kein Ereignis), Fehlversuch / Schwelle (echter Fehlversuchs-Wächter gegen einen Kopie-Zähler),
+  Displaysperre (echter Bewerter, „Sperre entfernt“), Biometrie (Kanarienschlüssel „ungültig“), abgesicherter Start /
+  unerwarteter Neustart (echter Boot-Spur-Bewerter), SIM entnommen (echter Notschalter gegen einen Kopie-Netzstand,
+  ohne Frist-Alarm), offline (echter Offline-Automat, Kopie-Marke 16 min, Schwelle 15), Notfall-PIN (Ereignis stumm:
+  Zeile „Kanal keiner – stumm, keine Benachrichtigung erwartet“), Zustandswechsel (nur gezählt). Echte Zähler,
+  Grundlinien und Netzstände bleiben; Pipeline, **Reaktionstabelle** und Melder sind echt (Neustart möglich).
+  Konsist „Simulator deckt alle 30 Arten ab“. **Release ohne Simulator** (erneut geprüft): `assembleRelease` ⇒
+  `app-release-unsigned.apk`; `apkanalyzer dex packages … | grep -ci simulat` ⇒ `0`, Paket `de.ble1st.vigil.debug`
+  ⇒ `0`, `unzip -p … 'classes*.dex' | grep -ac Simulator` ⇒ `0`; Gegenprobe Debug-APK: `de.ble1st.vigil.debug.Simulator`.
+- Tests: gesamt **733** (688 Unit + 45 Konsist, 0 abgeschaltet; vorher 709); neu u. a. **PO-A** (E-85) und
+  Ablauf 15 → 30 → abgesagt, E-78 zur Laufzeit (USB-Auto-Sperre fail-closed, andere Besitzer verweigert, unlesbar ⇒
+  nichts), `AutomatikwerteTest`, Diebstahl-Reihenfolge (D3-2), Meldetexte/Protokoll-Klartexte (D3-4), Zubehör entfernen
+  (Datei), `M5SeitenTest` 10 (Reaktionen: Angebot nur erlaubte Menge, NOTFALL_PIN-Menge, Auswahl außerhalb nicht
+  angenommen, Speichern/Standard als Auftrag mit frischer PIN, Abbruch; Automatik: USB-Hardware Wort + PIN bzw. nicht
+  möglich, Zubehör nur AOA, Notfall-PIN Regeln/ungleich/≠ Haupt-PIN/entfernen, Katalog-Schalter + Werte; Startseite
+  Ausfall), `M5ComposeTest` 3, Roborazzi `reaktionen`, `automatik` hell/dunkel (dazu neu aufgenommen: PIN-Fläche in
+  `nachweis_pin`, `nachweis_code`, `einfuehrung_pin`, `waechter`, `protokoll`), Konsist „genau fünf Alarme“ und
+  „Simulator deckt alle 30 Arten ab“. Zeilen `main`: `:kern` 10 076 (vorher 9 969), `:ui` 8 172 (6 713), `:laufzeit`
+  2 091 (2 078), `:app` 1 600 (1 484; `src/debug` 2 083, vorher 1 875), `:daten` 2 109 (2 101), `:geraet` 1 548,
+  `:waechter` 606, `:design` 1 131 (1 127). **versionCode 6, versionName 0.6.0.**
+- **Platzhalter-Routen** jetzt 5: M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -1218,58 +1294,99 @@ einstellt (hier keine).
 Am Ende: Funk-Auto-Aus aus, `svc wifi enable`, Reaktionen Standard, `tools/emulator.sh reset`. Bericht
 `docs/GERAETETEST-VIGIL-M5-D3-2026-10-08.md`.
 
+## Emulatortest M5 (Gesamt) – Anleitung für Sonnet
+
+Fasst M5 zusammen: die Karten aus „Emulatortest M5 Dl. 1/2/3“ (oben, **unverändert gültig**, dort die genauen
+Erwartungen) werden einmal komplett wiederholt, dazu die Karten von Dl. 4. Grundlage: `tools/emulator.sh reset`
+(Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK **0.6.0 (6)** installieren, App einmal öffnen, Einführung
+abschließen (PIN, Codes als „Test-Code“ notieren, Export, Stufe Alltag). Abkürzungen `A`, `L`, `W`, `U`,
+`S=adb -s emulator-5556 shell` wie oben; Bedienung per `uiautomator dump` + `input tap` (Bildschirmschutz vorher aus,
+am Ende an). **Neustart-Karten** vorher ankündigen, ≥ 10 min Abstand zwischen Reaktionsneustarts; sonst Reaktion
+vorher auf Melden stellen (Seite Reaktionen oder `${U} reaktion_setzen`). Nie Notruf/Dialer, nichts aus „Nie am
+Emulator setzen“ (auch nicht `usb_data_signaling` – die Hardware-Option nur bis zur Wort-Rückfrage bzw. mit
+„Gerät kann es nicht“ prüfen), keine Uhrverstellung, kein `locksettings` ohne E-20-Freigabe (Abschnitt unten).
+
+### Teil A – Karten V-M5-01…11 (Wiederholung Dl. 1–3)
+
+| Karte | Wo | Erwartung (Kurzform; Details in den Dl.-Anleitungen) |
+|---|---|---|
+| V-M5-01 Display aus ⇒ Diebstahl-/USB-Sperre | Dl. 1 | Besitzlisten gesetzt, Soll unverändert, keine Protokollzeile für den Erfolg |
+| V-M5-02 Entsperren ⇒ frei | Dl. 1 | Besitzlisten leer, WD-04 (Vorgesetztes bleibt) |
+| V-M5-03 USB bei Sperre ⇒ Neustart 1×/10 min | Dl. 1 (**Neustart**) | Neustart, Merker-Anlass; zweites Mal „übersprungen“ |
+| V-M5-04 AOA vertraut ⇒ kein Neustart | Dl. 1 + **Seite Automatik** | Zubehör per `${U} zubehoer_merken` anlegen, dann **auf der Seite** „Vertrauen (mit PIN)“ (nur beim AOA-Eintrag sichtbar; beim OTG-Eintrag `1234:5678` **kein** Vertrauen-Knopf – D1-3); danach `usb_state … aoa` ⇒ „vertrautes Zubehör – kein Neustart“ |
+| V-M5-05 Inaktivität ⇒ Neustart | Dl. 1 (**Neustart**) | Frist jetzt über die Seite Automatik (10 min, PIN) statt `${U} frist`: `${U} alarme` zeigt sofort den neuen Termin (≈ 10 min, `neuPlanen`) |
+| V-M5-06 Fehlversuche | Dl. 2 + E-82 aus Dl. 3 | Schwelle über die Seite Automatik (z. B. 3, PIN) ⇒ `${W} fehlversuch --ei anzahl 3` löst bei 3 aus |
+| V-M5-07 Displaysperre | Dl. 2 | wie dort |
+| V-M5-08 Biometrie | Dl. 2 | wie dort (gelb ohne Emulator-Fingerabdruck) |
+| V-M5-09 SIM (Sim.) | Dl. 3 | Notschalter jetzt über die Seite Automatik einschalten (PIN), dann `sim_test` usw. |
+| V-M5-10 Offline/Netzweg (Sim.) | Dl. 3 + **E-85** (Teil B) | Schwellen über die Seite Automatik |
+| V-M5-11 Alarme nach `force-stop` | Dl. 1 | auch `OFFLINE_PRUEFUNG` (Teil B) wird mit gleichem Termin geheilt |
+| Notfall-PIN (Wiederholung, **Neustart**) | Dl. 2/Dl. 3 | jetzt **über die Seite Automatik** einrichten: „Einrichten“ ⇒ PIN-Fläche „Neue Notfall-PIN eingeben“, zweimal, dann Haupt-PIN; Versuch mit der **Haupt-PIN als Notfall-PIN** ⇒ „Die Notfall-PIN darf nicht gleich deiner PIN sein.“; zu einfache (`123456`) ⇒ Regeltext; danach Einstellungen → „PIN prüfen“: falsche PIN, dann Notfall-PIN ⇒ „Falsche PIN“, **keine** Benachrichtigung, Protokoll `Notfall-PIN eingegeben` (Klartext, D3-4), Neustart; nach dem Start „Entfernen (mit PIN)“ |
+| Dl.-1–3-Zusatzkarten | Dl. 1–3 | Täglich (E-79), Ablehnung fremder Lockerung, Boot-Spur a–d, M4-Befunde, Reaktionswahl (E-13/E-81), E-84 Ausfall, E-83 |
+
+### Teil B – Dl. 4
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Seite Reaktionen | Start → Wächter → „Reaktionen“; „Notfall-PIN eingegeben“ antippen; „Gerät offline“ antippen, „Sperren“ an, „Mit PIN speichern“, PIN; erneut öffnen, „Standard wiederherstellen (mit PIN)“ | Gruppen „Gerät in fremder Hand“, „Schadsoftware und Einstellungen“, „Zustandswechsel (nur gezählt)“; Hinweis „Löschen gibt es nicht …“; Notfall-PIN-Auswahl zeigt **nur** Melden, Sperren, Neustart (+ Hinweis stumm), kein WLAN/BT/Stufe/Richtlinie; Offline zeigt „Kiosk einschalten – wählbar, wirkt erst mit dem Kiosk (M6)“; nach dem Speichern „eigene Wahl“, Protokoll Vorgang „Reaktion OFFLINE_SEIT → [MELDEN, SPERREN]“ und **keine** Zeile „frischer Nachweis fehlt für []“ (D3-5: „… für die Reaktionstabelle“); `${U} reaktion_setzen --es art OFFLINE_SEIT --ez standard true` nicht nötig |
+| Seite Automatik – Schalter | Wächter → „Automatik“; Diebstahl-Sperre an (keine PIN), aus (PIN); Offline-Schwelle 15 an (PIN); Funk-Auto-Aus WLAN an (PIN), dann aus | Katalog-Schalter als Auftrag (Protokoll Vorgang), Abschalten fragt die PIN; Werte mit PIN, Zeile SICHERHEIT „Automatik-Einstellungen geändert: …“; Log `VigilTakt: Automatik-Einstellungen: Termine geplant=…`; Wächter-Seite: „Offline“ nicht mehr „aus (Automatik-Einstellung)“ |
+| E-78 USB-Hardware | „Zusätzlich die Datenleitung kappen“ antippen | am Emulator meist „Dieses Gerät kann die USB-Datenleitung nicht abschalten.“ (Schalter gesperrt) – dann gelb mit Verweis auf `M5SeitenTest` „USB-Hardware verlangt Wort und PIN“; kann der Emulator es (`${A} fakten` ⇒ `usbAbschaltbar=true`): Rückfrage mit Bestätigungswort erscheint, falsches Wort ⇒ Fehlertext, **dann abbrechen** (nicht einschalten, E-53) |
+| Zubehör entfernen | Zubehör-Eintrag „Entfernen“ | ohne PIN entfernt, `${U} zubehoer` ohne Eintrag |
+| Wächter-Seite | Start → Wächter | kein „Kommt mit M5“; Abschnitt „Automaten“ mit zehn Einträgen (USB-Auto-Sperre … Funk-Auto-Aus), je Zustand + Prüfzeile; „Jetzt prüfen“ |
+| Startseite Lage | `${U} netzweg_test --ez mobilfunk false --ez soll true` reicht nicht (nur Plan) – stattdessen `${U} offline_test --ei minuten 35 --es schwellen 15,30` und Startseite öffnen; `${W} ausfall_test --es id UHR`, Startseite | Zeile „Netz: offline seit 35 min“ (bis zum nächsten Eingang mit Netz); bei Ausfall Aussage **„Achtung – Wächter ausgefallen.“**, Zeile „Ausfall: Uhr“, Knopf „Zu den Wächtern“ (D3-1); nach `${W} lauf --es id UHR` wieder „Geschützt – Alltag.“ |
+| E-85 Offline-Prüfalarm | Offline-Schwellen 15,30 (Seite); `${U} offline_test --ei minuten 1 --es schwellen 15,30`; `${U} alarme`; `${U} alarm_verlieren --es art OFFLINE_PRUEFUNG`; `${U} selbstheilung`; `${U} alarme`; Bildschirm aus/an (online) ; `${U} alarme` | nach `offline_test`: `alarm OFFLINE_PRUEFUNG gebaut=true geplant=true … restMs≈840000` (Marke + 15 min); nach Verlieren + Selbstheilung **derselbe** Termin; nach einem Eingang mit Netz `gelöscht OFFLINE_PRUEFUNG` und `geplant=false` |
+| D1-1/D3-3 entprellt | zweimal binnen 60 s `${U} offline_test --ei minuten 35` | zweites Mal Log `VigilTakt: entprellt OFFLINE_SEIT (60 s, gleiche Art/Sache) – Quelle Offline …`, keine Protokollzeile |
+| D3-2 Reihenfolge | `${A} setzen --es id lockscreen_lockdown --ez ziel true`; `${U} offline_test --ei minuten 65`; dann (online) `${U} netzweg_test --ez mobilfunk true --ez gesperrt true`, `${U} signal --es art BILDSCHIRM_AUS --ez gesperrt true`; `${U} besitzliste` | Besitzliste `diebstahl_sperre` enthält **schon beim ersten** Bildschirm-aus `no_change_wifi_state`, `no_config_mobile_networks` |
+| D3-4 Protokoll-Klartexte | Seite Protokoll nach Notfall-PIN-/Fehlversuch-Karten | „Notfall-PIN eingegeben (Gefahr)“, „Fehlversuche an der Displaysperre (Warnung)“, „USB-Debugging eingeschaltet …“ – nie „Notfall pin“, „Fehlversuche schwelle“, „Adb an“ |
+| D2-6 Ziffernblock | `uiautomator dump` im PIN-Dialog einer App-Seite, auf der Kachel-Seite „Gerät neu starten“, in „PIN ändern“, im Einführungs-PIN-Schritt (nach `reset`) und in der Notfall-PIN-Eingabe | die Taste „1“ hat überall **dieselbe** y-Koordinate (±2 px), ebenso „Prüfen/Weiter“ |
+| Simulator 30/30 | Einstellungen → „Simulator (Debug)“; Schalter „Debug-Fakt gesperrt“ an; vorher `${U} reaktion_setzen` für `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` auf `MELDEN` (sonst **Neustart**); dann jeden Knopf (30) einmal, je Art ≥ 60 s Abstand nur bei Wiederholung | je Knopf Zeile `simulator <ART> (Stufe …, Kanal …): …`; K-C: USB „Ereignis USB_BEI_SPERRE/GEFAHR“ (Schalter aus ⇒ „kein Ereignis“), Fehlversuch HINWEIS ohne Meldung, Schwelle WARNUNG `warnungen`, Displaysperre/Biometrie GEFAHR `gefahr`, abgesicherter Start WARNUNG, unerwarteter Neustart HINWEIS ohne Meldung, SIM GEFAHR (Schalter aus ⇒ „bewusst nicht ausgelöst“), offline WARNUNG, **Notfall-PIN „Kanal keiner – stumm, keine Benachrichtigung erwartet“** (`dumpsys notification` ohne neue Vigil-Meldung), Zustandswechsel „nur gezählt“; echte Zähler unverändert (`${W} lauf --es id FEHLVERSUCHE` ⇒ 0) |
+| Release ohne Simulator | (Opus belegt, siehe Dl. 4) | optional `apkanalyzer` wiederholen |
+
+Am Ende: Reaktionen auf Standard, Automatik-Werte zurück (Seite oder `${U} automatik_werte`), Notfall-PIN entfernt,
+Bildschirmschutz an, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-GESAMT-2026-10-08.md`.
+
+### E-20: was mit der `locksettings`-Freigabe zusätzlich echt belegt würde
+
+Bis heute laufen alle „gesperrt“-Karten über den **Debug-Fakt** (der Emulator hat ohne Displaysperre keinen
+Sperrbildschirm, `USER_PRESENT` kommt nie, `isDeviceSecure=false`). Mit einer Displaysperre am Emulator wären
+zusätzlich **echt** belegbar: Keyguard „gesperrt“ für Diebstahl-/USB-Sperre (V-M5-01/02 mit echtem Entsperren und
+`USER_PRESENT`), Inaktivitäts- und täglicher Neustart mit echtem `inaktivitaet_jetzt --ez echt true` (V-M5-05),
+Forensik-Neustart (V-M5-03) ohne Debug-Ausführer, Fehlversuche über echte falsche Eingaben am Sperrbildschirm
+(`onPasswordFailed`, V-M5-06), Displaysperre-Wächter mit echter Grundlinie „sicher“ und echter Entfernung (V-M5-07),
+Fingerabdruck einrichten (V-M5-08, `adb -e emu finger touch`), SIM-Frist mit echtem Sperrzustand (V-M5-09 e), und
+der Pfeffer-Schlüssel „nur entsperrt“ (E-36) unter echter Sperre.
+
+**Vorgehen des Testagenten, falls der Nutzer die Freigabe erteilt hat** (die Regel setzt **nur der Nutzer**; liegt
+sie nicht vor, Karten mit Debug-Fakt und „nicht belegt (E-20)“): `tools/emulator.sh reset` (Snapshot
+`vigil-do-basis`), Debug-APK installieren, Einführung abschließen; `adb -s emulator-5556 shell locksettings set-pin
+<Test-Sperr-PIN>` (im Bericht nur „Test-Sperr-PIN“); prüfen `${A} fakten` ⇒ `displaysperre=true`; Snapshot speichern
+als **`vigil-do-gesperrt`** (`tools/emulator.sh` bzw. `adb emu avd snapshot save vigil-do-gesperrt`). Danach je Karte
+`reset` auf diesen Snapshot (Variable `SNAPSHOT=vigil-do-gesperrt`), Sperren mit `input keyevent KEYCODE_SLEEP`,
+Entsperren per `input keyevent KEYCODE_WAKEUP` + `input text <Test-Sperr-PIN>` + `input keyevent 66`; Karten 01–09
+ohne `--ez gesperrt`. Am Ende `locksettings clear --old <Test-Sperr-PIN>` und `reset` auf `vigil-do-basis`.
+
 ## Offen
 
-1. Sonnet-Test **„Emulatortest M5 Dl. 3“** (Anleitung oben). Dl. 1/Dl. 2 getestet (Berichte `docs/GERAETETEST-VIGIL-
-   M5-D1/-D2-2026-10-08.md`); M5-D2-Befund 1 (Notfall-PIN nicht gespeichert) behoben – die Notfall-PIN-Karte wird im
-   M5-Gesamttest wiederholt. M4-Befund 1 (Ausfall) jetzt mit `ausfall_test` (E-84); 7 (Commit-Stempel, M7-Skript),
-   10 (`ENTSPERRT` am Emulator) bleiben Hinweise.
-2. **Offline-Prüftakt (Entscheidungsvorschlag):** `OFFLINE_SEIT` wird nur bei Eingängen geprüft (Netz-Rückruf,
-   Bildschirm, Entsperren, Alarme, Dienststart, 6 h). Liegt ein gestohlenes Gerät offline und ungenutzt, kommt die
-   15-min-Schwelle womöglich erst mit dem 6-h-Lauf. Vorschlag: **5. Alarm `OFFLINE_PRUEFUNG`** (ELAPSED, Code 4207,
-   nur geplant, solange offline **und** Schwellen eingestellt, Zeitpunkt = nächste Schwelle; inexakt) – oder
-   alternativ die Prüfung an den Inaktivitäts-Alarm hängen (nur mit `inactivity_reboot` im Soll, daher nicht
-   allgemein). Bis zur Entscheidung: nur Eingänge + 6 h.
-3. **E-20:** echte Sperr-Belege (Entsperren/`USER_PRESENT`, Keyguard „gesperrt“, Inaktivität und Forensik ohne
-   Debug-Fakt) brauchen `adb shell locksettings` am Emulator (Nutzerfreigabe) oder das Core-M6; bis dahin gelten
-   V-M5-01…05 mit Debug-Fakt „gesperrt“ (01/02 auch echt über Bildschirm aus/an ohne Sperrbildschirm).
-4. USB-Hardware-Variante (`usb_data_signaling` zur Laufzeit): **E-78** – Wort + PIN beim Einschalten der Option;
-   Seite Automatik und Laufzeitpfad (zur Laufzeit nur fail-closed) zusammen in Dl. 4. Bis dahin verweigert die
-   Prüfstelle (L1-ADB) sie ohne Dialog; die Option hat in `src/main` keinen Weg. Am Emulator nicht prüfbar.
-5. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
-   SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter; ob ein Hersteller-Build die Device-Owner-
-   Ausnahme für `setWifiEnabled`/`BluetoothAdapter.disable` respektiert, belegt erst das Core-M6 (Warden: ja).
-6. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
-7. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-8. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
-9. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
-   `Update`).
-10. Boot-Spur (#35–#37) bewertet; am Core-M6 prüfen: liefert `retrievePreRebootSecurityLogs` dort Einträge (Gegenprobe
-    `TAG_OS_SHUTDOWN`), schickt `adb reboot` dort ein `ACTION_SHUTDOWN` (Emulator: nein, M5-D2), und läuft Vigil nach einem
-    Start ohne Entsperren wirklich nicht (Lücke ⇒ „vermutlich abgesicherter Modus“).
-11. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
-    prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
-12. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart; die Freigabeliste überlebt eine Deinstallation.
-13. D2-Befund 6 (`dhcp_hostname` nach dem Start, E-75: Boot-Frist 10 min) am Core-M6 prüfen (M9).
-14. M4-D3-Befunde: 1/3/5/10 umgesetzt (E-73/E-71/E-72/E-74); 8 (Zero-Trust-Grundlinie fällt erst beim nächsten Lauf
-    weg) offen als Hinweis; `KENNUNGEN` am Core-M6 mit E-67/E-74 prüfen.
-15. Automaten-Termine werden nach jedem ausgeführten Richtlinien-Auftrag der Oberfläche (`Gesamtlauf.nachAuftrag`)
-    und bei jedem Bildschirm aus/Entsperren geheilt; ein Debug-`setzen` plant erst beim nächsten Sperren bzw. mit
-    `${U} selbstheilung`.
-16. #32 Fehlversuche: seit **E-82** löst jeder Fehlversuch ab der Schwelle erneut aus (Flutschutz 10/h,
-    Neustart 1×/10 min).
-17. #34 Biometrie echt nur am Core-M6 (Fingerabdruck einrichten braucht die Displaysperre, E-20); Notfall-PIN- und
-    Fehlversuchs-Seiten (Einstellung der Schwelle, Notfall-PIN einrichten) in Dl. 4.
-18. Automatik-Einstellungen SIM-Notschalter, Offline-Schwellen, Funk-Auto-Aus (keine Katalog-IDs, als Einstellwerte
-    gelöst) und die Reaktionswahl haben bis Dl. 4 nur Debug-Wege; die Wächter-Seite zeigt die neuen Automaten noch
-    nicht (Abschnitt „Kommt mit M5“ unverändert, Seite Automatik in Dl. 4).
-19. Reaktion `KIOSK_EIN` (SIM, Offline) ist wählbar, wirkt aber erst mit M6 („kommt in M6“ als Fehlschlag-Zeile).
+1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
+2. **E-20** `locksettings`-Freigabe (Nutzer) – sonst bleiben die Sperr-Karten mit Debug-Fakt, echte Belege am Core-M6.
+3. USB-Hardware-Sperre (E-78) am Emulator nicht einschaltbar (E-53, meist nicht unterstützt); am Core-M6 prüfen, ob
+   `canUsbDataSignalingBeDisabled` dort `true` liefert.
+4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
+   SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter.
+5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
+6. Kiosk-Fakten bis M6 leer; Reaktion `KIOSK_EIN` wählbar, wirkt mit M6; signierter Export + `ExportPruefen` in M6.
+7. FRP-Konten-Einstellung in M7 (E-54).
+8. 5 Platzhalter-Routen (M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`).
+9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
+10. #16 Auto-Revoke lesbar? (Core-M6); Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
+11. **`failed_attempts_guard`** (Katalog-ID, Alltag) hat **keine** Laufzeitwirkung: der Fehlversuchs-Schutz #32 läuft
+    immer (Wirkung über die Reaktionstabelle). Die Seite Automatik zeigt deshalb keinen Schalter dafür
+    (Entscheidungsvorschlag im Bericht).
+12. Wochenbericht-Zähler der Laufzeitwirkungen (E-77) in M6.
 
 ## Nächste Schritte
 
-- Sonnet-Test „Emulatortest M5 Dl. 3“ (Anleitung oben) mit `reset` und neuer Debug-APK.
-- M5 Dl. 4: Seiten Reaktionen (Reaktionswahl-UI) und Automatik (E-78 USB-Hardware, Fehlversuch-Schwelle, Notfall-PIN
-  einrichten, Zubehör vertrauen nur AOA, SIM-Notschalter, Offline-Schwellen, Funk-Auto-Aus), Simulator K-C, Snapshot
-  `vigil-do-gesperrt` (E-20), Gesamttest M5 (mit den Karten aus M4-Befund 15 und der Notfall-PIN-Karte), Version
-  0.6.0; Entscheidung Offline-Prüftakt (Offen 2).
+- Sonnet-Test „Emulatortest M5 (Gesamt)“ mit `reset` und Debug-APK 0.6.0 (6); danach M5 abgeschlossen.
+- M6: Kiosk (#46–#48, L2, `KIOSK_EIN` echt), Wochenbericht, signierter Export + `ExportPruefen`, Auto-Revoke-Zustand,
+  Netzprotokoll (E-14), Ausweg-Bewerter; Seiten `Kiosk`, `Wochenbericht`, `Export`.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).

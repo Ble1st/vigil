@@ -1,6 +1,33 @@
 # Änderungen
 
-## Unreleased – 0.6.0 (M5 Gerät in fremder Hand, Automatiken, Reaktionen)
+## 0.6.0 – M5 Gerät in fremder Hand, Automatiken, Reaktionen (versionCode 6, 08.10.2026, Dl. 1–4)
+
+### Durchlauf 4 – 08.10.2026 (Seiten Reaktionen und Automatik, Simulator K-C, E-85/E-86)
+
+- Plan: E-85 fünfter Alarm `OFFLINE_PRUEFUNG` (ELAPSED, Code 4207, nur offline mit offener Schwelle, Zeitpunkt =
+  nächste Schwelle, Selbstheilung), E-86 SIM-Notschalter/Offline/Funk-Auto-Aus bleiben Automatik-Einstellwerte.
+- `:kern/automatik`: `Alarmart.OFFLINE_PRUEFUNG`, `Offline.naechstePruefung`, Termin-Selbstheilung kennt ihn;
+  `Automatikwerte` (Unterschied, neu zu planende Termine); Diebstahl-Sperre prüft den Netzweg mit dem neuen
+  Netzstand desselben Eingangs (M5-D3-Befund 2). `Laufzeitpfad`: E-78 – `usb_data_signaling` der USB-Auto-Sperre zur
+  Laufzeit nur fail-closed (Option mit Wort + PIN eingeschaltet), andere Besitzer weiter „Rückfrage = Verweigerung“.
+- Seite **Reaktionen** (E-13): Tabelle je Ereignisart (Klartext, Stufe, Standard/eigene Wahl), Auswahl nur aus der
+  erlaubten Menge (E-81 Notfall-PIN still; Kiosk nur SIM/Offline, „wirkt ab M6“), Speichern und „Standard
+  wiederherstellen“ als `Auftrag.Reaktionswahl` mit frischer PIN; Hinweis „Löschen gibt es nicht“.
+- Seite **Automatik**: USB-Auto-Sperre, USB-Hardware-Option (E-78: Wort + PIN beim Einschalten, PIN beim
+  Ausschalten), Zubehör (vertrauen nur AOA mit PIN – D1-3, entfernen), Diebstahl-Sperre mit Besitzlisten-Stand,
+  Inaktivitäts-/täglicher Neustart mit Frist/Uhrzeit, Fehlversuch-Schwelle, Notfall-PIN einrichten/ändern/entfernen
+  (zweimal, Regeln, nie gleich der Haupt-PIN), SIM-Notschalter, Offline-Schwellen, Funk-Auto-Aus, Forensik-Schutz.
+  Geänderte Fristen planen ihre Termine neu (`AutomatikAusfuehrer.neuPlanen`).
+- Wächter-Seite: Abschnitt „Automaten“ mit Zustand und Gesundheit (aus/ausgesetzt/läuft), „Kommt mit M5“ entfernt,
+  Wege zu Reaktionen und Automatik. Startseite: Lage-Zeilen „Netzweg: WLAN-Sperre ausgesetzt“, „offline seit n min“,
+  „Ausfall: ‹Wächter›“ und Aussage „Achtung – Wächter ausgefallen.“ (M5-D3-Befund 1).
+- Befunde: D1-1/D3-3 Logzeile „entprellt“ (`VigilTakt`) für jedes entprellte Pipeline-Ereignis; D1-3; D2-6 eine
+  PIN-Fläche für alle PIN-Dialoge und -Seiten (Ziffernblock unten an derselben Stelle); D3-4 Protokoll-Klartexte aus
+  den Meldetexten (kein Enum-Name, Notfall-PIN mit Text); D3-5 Ablehnungstext der Reaktionswahl.
+- Debug-Simulator: alle 30 Arten (K-C neu, Zustandswechsel nur gezählt), Schalter „gesperrt“, Notfall-PIN „stumm –
+  keine Benachrichtigung erwartet“; Release ohne Simulator (`apkanalyzer`).
+- Konsist: „genau fünf Alarme“, „Simulator deckt alle 30 Arten ab“.
+
 
 ### Durchlauf 3 – 08.10.2026 (SIM, Offline, Netzweg, Funk-Auto-Aus, Reaktionswahl; E-81…E-84)
 
