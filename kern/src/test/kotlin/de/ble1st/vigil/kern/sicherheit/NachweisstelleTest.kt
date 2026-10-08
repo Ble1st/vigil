@@ -179,4 +179,51 @@ class NachweisstelleTest {
         assertTrue(ablage.stand.codes === codes)
         assertTrue(zeilen.any { it.typ == Eintragstyp.SICHERHEIT && it.inhalt == "PIN geändert" })
     }
+
+    @Test
+    fun `PIN vergessen - Code wird verbraucht und setzt die neue PIN, Zeile SICHERHEIT (E-51)`() {
+        pinSetzen()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        // Regeln und Gleichheit zuerst: kein Code verbraucht, kein Fehlversuch.
+        assertEquals(PinNeuMitCode.Ungleich, stelle.pinMitCode(c(codes[0]), c("739164"), c("739165")))
+        assertEquals(PinNeuMitCode.Mangel(PinMangel.FOLGE), stelle.pinMitCode(c(codes[0]), c("123456"), c("123456")))
+        assertEquals(Wiederherstellungscodes.ANZAHL, ablage.stand.codes?.uebrig)
+        val code = c(codes[0].lowercase())
+        val neu = c("739164")
+        val r = stelle.pinMitCode(code, neu, c("739164"))
+        assertEquals(PinNeuMitCode.Gesetzt(Wiederherstellungscodes.ANZAHL - 1), r)
+        assertTrue(code.all { it == '\u0000' } && neu.all { it == '\u0000' })
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("739164")))
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.pinPruefen(c("482915")))
+        // Derselbe Code ein zweites Mal: verbraucht.
+        val wieder = stelle.pinMitCode(c(codes[0]), c("592816"), c("592816"))
+        assertInstanceOf(Pinantwort.Falsch::class.java, (wieder as PinNeuMitCode.CodeAbgelehnt).antwort)
+        val zeile = zeilen.single { it.inhalt.startsWith("PIN mit Wiederherstellungscode") }
+        assertEquals(Eintragstyp.SICHERHEIT, zeile.typ)
+        assertFalse(zeile.inhalt.contains(codes[0]) || zeile.inhalt.contains("739164"))
+    }
+
+    @Test
+    fun `PIN vergessen - falscher Code zaehlt in dieselbe Bremse, gesperrt wird nicht geprueft, nichts geaendert`() {
+        pinSetzen()
+        requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        val vorher = ablage.stand
+        repeat(5) { stelle.pinMitCode(c("AAAA-AAAA"), c("739164"), c("739164")) }
+        assertEquals(5, bremse.stand.fehlversuche)
+        val gesperrt = stelle.pinMitCode(c("AAAA-AAAA"), c("739164"), c("739164"))
+        assertInstanceOf(Pinantwort.Gesperrt::class.java, (gesperrt as PinNeuMitCode.CodeAbgelehnt).antwort)
+        assertTrue(ablage.stand === vorher)
+        assertEquals(Pinantwort.Gesperrt::class.java, stelle.pinPruefen(c("482915")).javaClass)
+    }
+
+    @Test
+    fun `PIN vergessen - ohne Codes KeinePin, ohne Pfeffer nichts verbraucht`() {
+        pinSetzen()
+        val ohne = stelle.pinMitCode(c("AAAA-AAAA"), c("739164"), c("739164"))
+        assertEquals(PinNeuMitCode.CodeAbgelehnt(Pinantwort.KeinePin), ohne)
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        pfeffer.fehlt = true
+        assertEquals(PinNeuMitCode.NichtSpeicherbar, stelle.pinMitCode(c(codes[1]), c("739164"), c("739164")))
+        assertEquals(Wiederherstellungscodes.ANZAHL, ablage.stand.codes?.uebrig)
+    }
 }

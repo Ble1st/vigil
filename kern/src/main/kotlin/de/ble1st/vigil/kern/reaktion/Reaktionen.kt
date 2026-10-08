@@ -84,6 +84,21 @@ data class Reaktionsports(
     val melder: Melder,
 )
 
+/** Ergebnis von [Reaktionen.neustartVonHand]. */
+enum class Handneustart {
+    /** Merker und Protokollzeile geschrieben, Neustart ausgelöst. */
+    AUSGELOEST,
+
+    /** Ein Anruf läuft (oder das ist nicht lesbar) – kein Neustart (Notruf!). */
+    ANRUF,
+
+    /** Neustart-Merker nicht schreibbar – kein Neustart (Schleifenschutz). */
+    MERKER,
+
+    /** Android hat den Neustart abgelehnt (z. B. kein Device Owner). */
+    FEHLGESCHLAGEN,
+}
+
 /** Was mit einem Befehl geschah. */
 data class Reaktionsbericht(val befehl: Befehl, val ok: Boolean, val text: String)
 
@@ -164,6 +179,41 @@ class Reaktionen(
         val r = runCatching { ports.geraet.neustart() }.getOrElse { Result.failure(it) }
         if (r.isFailure) ports.merker.schreiben(marke)
         return bericht(b, r)
+    }
+
+    /**
+     * **Neustart von Hand** (Neustart-Kachel, M3 Dl. 3): derselbe eine Neustart-Weg wie die Reaktion
+     * `NEUSTART_BFU` – Anruf-Regel zuerst (läuft ein Anruf oder ist das nicht lesbar ⇒ [Handneustart.ANRUF]), dann
+     * Merker (sonst kein Neustart), dann Protokollzeile REAKTION, dann der Neustart; scheitert er, gilt wieder der
+     * alte Merker. Die frische PIN dafür prüft der Aufrufer (`Nachweisstelle.mitPin`). [anlass] steht im Protokoll.
+     */
+    fun neustartVonHand(anlass: String): Handneustart {
+        val anruf = runCatching { ports.zustand.anrufAktiv() }.getOrNull()
+        val marke = runCatching { ports.merker.lesen() }.getOrNull()
+        val boot = runCatching { ports.zustand.boot() }.getOrDefault(-1L)
+        val ergebnis = when {
+            anruf != false -> Handneustart.ANRUF
+            runCatching { ports.merker.schreiben(Neustartmarke(boot, uhr.laufMs())) }.getOrNull()?.isSuccess != true ->
+                Handneustart.MERKER
+            else -> {
+                handzeile("$anlass: Neustart wird ausgelöst")
+                val r = runCatching { ports.geraet.neustart() }.getOrElse { Result.failure(it) }
+                if (r.isFailure) runCatching { ports.merker.schreiben(marke) }
+                if (r.isSuccess) Handneustart.AUSGELOEST else Handneustart.FEHLGESCHLAGEN
+            }
+        }
+        when (ergebnis) {
+            Handneustart.AUSGELOEST -> Unit
+            Handneustart.ANRUF -> handzeile("$anlass: übersprungen – Anruf läuft oder nicht lesbar")
+            Handneustart.MERKER -> handzeile("$anlass: Neustart-Merker nicht schreibbar – kein Neustart")
+            Handneustart.FEHLGESCHLAGEN -> handzeile("$anlass: Neustart fehlgeschlagen")
+        }
+        return ergebnis
+    }
+
+    private fun handzeile(text: String) {
+        val zeile = "VON_HAND: NEUSTART_BFU – $text"
+        buch.eintragen(Eintraege.text(Eintragstyp.REAKTION, uhr.wandMs(), uhr.laufMs(), zeile))
     }
 
     private fun pruefen(a: Anfrage): Urteil? =

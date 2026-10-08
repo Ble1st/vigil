@@ -86,6 +86,22 @@ sealed interface PinAenderung {
     data object NichtSpeicherbar : PinAenderung
 }
 
+/** Ergebnis von [Nachweisstelle.pinMitCode] („PIN vergessen“, E-51). */
+sealed interface PinNeuMitCode {
+    /** Neue PIN gespeichert, der Code ist verbraucht; [codesUebrig] gelten noch. */
+    data class Gesetzt(val codesUebrig: Int) : PinNeuMitCode
+
+    data object Ungleich : PinNeuMitCode
+
+    data class Mangel(val mangel: PinMangel) : PinNeuMitCode
+
+    /** Der Code wurde nicht angenommen (falsch, gesperrt, nicht prüfbar, keine Codes) – nichts geändert. */
+    data class CodeAbgelehnt(val antwort: Pinantwort) : PinNeuMitCode
+
+    /** Pfeffer fehlt oder Speicher nicht schreibbar – alte PIN und Code bleiben (E-28). */
+    data object NichtSpeicherbar : PinNeuMitCode
+}
+
 /** Was die Oberfläche über den Nachweis wissen darf (keine Hashes). `null` = nicht lesbar. */
 data class Nachweislage(val pinGesetzt: Boolean?, val codesUebrig: Int?, val sperreRestMs: Long)
 
@@ -197,6 +213,59 @@ class Nachweisstelle(
             PinAenderung.Geaendert
         } else {
             PinAenderung.NichtSpeicherbar
+        }
+    }
+
+    /**
+     * **PIN vergessen** (E-51): neue PIN mit einem Wiederherstellungscode setzen. Erst die neue PIN (zweimal gleich,
+     * ohne [PinMangel] – ein Tippfehler kostet keinen Code), dann der Code gegen die [PinBremse] (gesperrt ⇒ nicht
+     * geprüft; ein falscher Code ist ein Fehlversuch derselben Bremse), dann **ein** Schreibvorgang: neue PIN und
+     * verbrauchter Code zusammen – scheitert er, gilt beides wie vorher. Die Bremse wird bei Erfolg **nicht**
+     * zurückgesetzt, und der Code-Weg bestätigt keine [FrischePin] (er ist kein Nachweis für einen Auftrag). Zeile
+     * SICHERHEIT ohne Geheimnis. Alle drei Eingaben werden überschrieben.
+     */
+    @Synchronized
+    fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode = try {
+        val mangel = PinRegeln.mangel(neu)
+        when {
+            !neu.contentEquals(wiederholung) -> PinNeuMitCode.Ungleich
+            mangel != null -> PinNeuMitCode.Mangel(mangel)
+            else -> codeUndPin(code, neu)
+        }
+    } finally {
+        code.fill('\u0000')
+        neu.fill('\u0000')
+        wiederholung.fill('\u0000')
+    }
+
+    private fun codeUndPin(code: CharArray, neu: CharArray): PinNeuMitCode {
+        val gesperrt = sperre()
+        val stand = ablage.lesen().getOrNull()
+        val satz = stand?.codes
+        // Hash der neuen PIN vor der Code-Prüfung: ohne Pfeffer wird kein Code verbraucht (E-28).
+        val offen = !gesperrt.gesperrt && satz != null && satz.uebrig > 0
+        val hash = if (offen) PinVerfahren.erzeugen(neu, zufall, pfeffer) else null
+        return when {
+            gesperrt.gesperrt -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.Gesperrt(gesperrt.restMs))
+            stand == null -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
+            satz == null || satz.uebrig == 0 -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.KeinePin)
+            hash == null -> PinNeuMitCode.NichtSpeicherbar
+            else -> codeEinloesen(Wiederherstellungscodes.pruefen(code, satz, pfeffer), hash, gesperrt.stand)
+        }
+    }
+
+    private fun codeEinloesen(p: Codepruefung, hash: PinHash, stand: Bremsstand): PinNeuMitCode = when (p.ergebnis) {
+        Pinpruefung.PASST_NICHT -> {
+            val n = PinBremse.fehlversuch(stand, jetzt())
+            bremse.schreiben(n)
+            PinNeuMitCode.CodeAbgelehnt(Pinantwort.Falsch(PinBremse.pruefen(n, jetzt()).restMs, n.fehlversuche))
+        }
+        Pinpruefung.NICHT_PRUEFBAR -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
+        Pinpruefung.PASST -> if (ablage.schreiben(PinStand(hash, p.satz)).isSuccess) {
+            notieren("PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig ${p.satz.uebrig}")
+            PinNeuMitCode.Gesetzt(p.satz.uebrig)
+        } else {
+            PinNeuMitCode.NichtSpeicherbar
         }
     }
 
