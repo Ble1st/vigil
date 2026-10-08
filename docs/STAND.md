@@ -7,6 +7,15 @@ Befunde; keine Platzhalter-Route mehr. Offen: **E-9** (Release-Schlüssel, Anlei
 Sonnet-Test **„Emulatortest M7 Dl. 1“** (Anleitung unten), M7 Dl. 2. M6 am Emulator grün (Bericht
 `GERAETETEST-VIGIL-M6-2026-10-08.md`), M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
+## Arbeitsregeln
+
+- **E-102 Parallelarbeit (geteilter Arbeitsbaum und Index):** Testagenten committen nur ihre eine Berichtsdatei mit
+  `git commit -o docs/GERAETETEST-….md`; Implementierungsagenten stagen gezielt (`git add <Datei> …`) **nur unmittelbar
+  vor dem Commit** – nie `git add -A`, nie `git stash`; `git pull --rebase origin main` nur bei sauberem `git status`.
+- Build nie parallel: `flock -w 3600 ~/.warden-build.lock ./gradlew --no-daemon …` (gilt auch für `tools/release.sh`).
+- Agenten lesen und erzeugen keinen Release-Schlüssel, öffnen keine `keystore.properties` und tragen keinen
+  Fingerabdruck in `tools/release-fingerprint.txt` ein (E-9, E-98).
+
 ## Erledigt
 
 ### M0 (Gerüst)
