@@ -1,11 +1,10 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)**, Unreleased 0.5.0 · Meilenstein **M4 Wächter K-B +
-Infrastruktur, Durchlauf 3 von 4 fertig** (Wächter #12–#20, E-63…E-65; alle 20 K-B-Ereignisarten haben einen echten
-Erzeuger). Offen: Sonnet-Kurztest „Emulatortest M4 Dl. 3“ (Anleitung unten), danach M4 Dl. 4 (Seiten Wächter/
-Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulatoren-Seite, E-55, Version 0.5.0).
-M4 Dl. 2 am Emulator grün mit Einschränkungen (`docs/GERAETETEST-VIGIL-M4-D2-2026-10-08.md`; E-64: der AppOps-Beobachter
-meldet fremde Änderungen live). M4 Dl. 1 grün, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M4 Wächter K-B + Infrastruktur
+abgeschlossen (Durchlauf 4 von 4)**: Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulator für
+jede K-B-Ereignisart, E-55, E-66…E-70, Befunde D1/D2. Offen: Sonnet-Gesamttest „Emulatortest M4 (Gesamt)“ (Anleitung
+unten), danach M5. M4 Dl. 3 am Emulator grün mit Einschränkungen (`docs/GERAETETEST-VIGIL-M4-D3-2026-10-08.md`),
+Dl. 2 grün mit Einschränkungen, Dl. 1 grün; M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -470,6 +469,90 @@ meldet fremde Änderungen live). M4 Dl. 1 grün, M3 im Kern grün, M2 grün, M1 
   E-65-Tabelle, `Pakete` DENIED/DEFAULT. Zeilen `main`: `:waechter` 551, `:kern` 7 400, `:laufzeit` 1 445,
   `:geraet` 1 370, `:daten` 1 746, `:app` 1 117.
 
+### M4 Durchlauf 4 (Seiten, Simulator, Befunde, E-66…E-70) – Version 0.5.0 – 08.10.2026
+
+- **Entscheidungen E-66…E-70** im Plan: Zero-Trust nie rückwirkend (E-66, bestätigt), `BLUETOOTH_CONNECT` als Device
+  Owner selbst gewährt, nie `BLUETOOTH_SCAN` (E-67), keine Reaktionszeile „MELDEN übersprungen (Hinweis)“ (E-68),
+  `:testapk` = 11. Modul (E-69, Plan §2.1), Gesamtlauf nach Einführung und Stufenwechsel (E-70).
+- **Seiten** (`:ui`, je ein ViewModel, Abhängigkeits-Interfaces `WaechterAbhaengigkeiten`, `AppsAbhaengigkeiten`,
+  `EingabeAbhaengigkeiten`, `SicherheitsprotokollAbhaengigkeiten`; `:app/Seitenlagen` liest auf dem Strang):
+  - **Wächter** (`Waechter`): K-B #1–#20 und Abläufe (#21–#23, Boot), je Zeile **Zustand** als Badge mit Wort („in
+    Ordnung (n bekannt)“, „n gemeldet, nicht übernommen“ – ADB GEFAHR, sonst WARNUNG –, „noch keine Grundlinie“, „aus
+    (nicht im Soll)“) und **getrennt** die Prüfung (#23): „Prüfung: zuletzt … · letzter Erfolg …“ bzw. Badge **Ausfall**
+    mit Grund und „seit“. M5-Wächter als „… – kommt“ ausgegraut. „Jetzt prüfen“ = Gesamtlauf (`Dienste.gesamtlauf`).
+  - **Wächter-Detail** (`Waechter/{id}`): Beschreibung, Zustand + Prüfung, Grundlinie (höchstens 15, Name und Kennung,
+    gemeldete zuerst), letzte 10 Ereignisse/Zustände aus dem Protokoll, „Grundlinie übernehmen (mit PIN)“ nur bei
+    Mengen-Wächtern (#1–#6, #8, #11) über `Nachweisfluss.mitPin` → `Dienste.grundlinieUebernehmen` (frische PIN im
+    selben Vorgang, ohne Code/Biometrie).
+  - **Meldungen**: Ereignisse ab WARNUNG aus dem Protokoll, neueste zuerst, Filter Gefahr/Warnung, Detail-Dialog (Was
+    ist passiert, Was tun, Detaildaten), „Neu: …“ bis gelesen; **gelesen nur lokal** (`zustand/oberflaeche.json`,
+    höchstens 2 000 Laufnummern; das Protokoll bleibt unberührt).
+  - **Apps**: Dritt-Apps (ohne System und Vigil) mit Status (pausiert/auffällig/vertraut/freigegeben/unauffällig) und
+    Befunden; App-Detail (Paket, Quelle mit Installer, Befunde, gefährliche Rechte angefordert/gewährt/von Vigil
+    entzogen) mit **Freigeben** (nur von Vigil pausierte), **Vertrauen geben/entziehen**, **Rechte zurückgeben** (nur
+    von Vigil entzogene **ohne** Sensorrechte; Sensorrechte nur als Hinweis „erteile sie selbst“) – je ein Auftrag mit
+    Herkunft OBERFLAECHE durch den Pfad, der frische Nachweis gilt nur für genau diesen Auftrag. Zero-Trust aus ⇒
+    Hinweisband. Weg: Schutz → Apps.
+  - **Eingabe**: installierte Tastaturen und Bedienungshilfen; System (`FLAG_SYSTEM`/`FLAG_UPDATED_SYSTEM_APP`)
+    „System – immer erlaubt“ ohne Schalter, Dritt-Dienste schaltbar (frische PIN, speichern; bei aktiver
+    `accessibility_ime_allowlist` danach `Auftrag.Einzeln` über den Pfad, wie die Maßnahmenwerte; Verweigerung ⇒ Wert
+    zurück). L4 sichtbar: aktive Dritt-Tastatur nicht freigegeben ⇒ Band „Prüfstelle L4: …“ mit „was tun“, ebenso ohne
+    System-Tastatur. Weg: Schutz → Eingabe.
+  - **Sicherheitsprotokoll**: gesicherte Einträge (`SicherheitsprotokollSpeicher`) neueste zuerst mit Stufe (Tag →
+    Stufe-Tabelle), Tag-Titel, Zeit, Daten (antippen), Herkunft „vor Neustart“ (aus der Vor-Neustart-Ablage); Filter
+    Alle/Gefahr/Warnung/Hinweis/Ohne Alarm; ohne `security_logging` im Soll Band „aus (nicht im Soll)“ mit Weg zur
+    Richtlinie. Weg: Protokoll → Sicherheitsprotokoll.
+- **Deep-Link:** Melder-Ziele `Meldungen`, `Waechter/{id}` (Ausfall) und jetzt auch `Apps` (Mitteilungen „Neue App
+  pausiert“/„Rechte entzogen“) öffnen die Seite (`VigilNavigation`, `MainActivity` mit `Meldeziel.EXTRA`).
+- **E-55:** Neustart-Kachel: frische PIN **oder** Class-3-Biometrie (`Nachweisfluss.mitPinOderBiometrie`,
+  `Bedienung.neustartMitBiometrie`: Krypto-Probe und Neustart-Weg in einem Strang-Schritt), kein Code.
+- **E-70:** `Gesamtlauf` – nach „Einführung abschließen“ (Erfolg) und nach jedem ausgeführten `Auftrag.Wahl` reiht
+  `Dienste.gesamtlaufEinreihen` den Wächter-Gesamtlauf ein (Log `Vigil: Gesamtlauf (…): n Wächter, …`).
+- **Befunde:** D1-4 Anleitung (`dumpsys notification` statt `list_channels`, `hasBound=true`); D2-3 = E-70; D2-4
+  OS_STARTUP mit leerem Prüfzustand ⇒ „unbekannt“; D2-5 jedes Boot-Schrittergebnis als Logzeile `VigilTakt: Boot-Schritt
+  …` und das Vor-Neustart-Ergebnis als Zustandszeile „Vor-Neustart-Sicherheitsprotokoll: …“; D2-6 siehe unten; D2-7
+  Debug-Übernahme schreibt „Grundlinie übernommen (Debug, ohne PIN)“.
+- **D2-6 `dhcp_hostname` nach dem Neustart [Einschätzung]:** Der Abgleich las „aus“ und die Reparatur sofort danach
+  „an“ – die Restriktion war also gespeichert, nur das **Rücklesen kurz nach dem Start** lieferte über den Rückruf von
+  `querySendDhcpHostnameRestriction` den Vorgabewert 0 (der WLAN-Dienst lädt seine gespeicherten Einstellungen
+  asynchron nach dem Start). Lösung `laufzeit/takt/Nachlesen`: für asynchron rückgelesene IDs (nur `dhcp_hostname`)
+  wird ein „aus“ bis zu 2× nach je 3 s neu gelesen (an ⇒ in Ordnung, unlesbar ⇒ nur Zustand); bleibt es **innerhalb
+  10 min nach dem Start** „aus“, zieht der Abgleich es über den Pfad nach (nur Einschalten) und schreibt nur die
+  Zustandszeile „kurz nach dem Start „aus“ gelesen (Rücklesen asynchron), ohne Meldung nachgezogen: dhcp_hostname“ –
+  **kein** `SOLL_ABWEICHUNG`. Außerhalb der Frist bleibt es eine echte Abweichung. Am Core-M6 prüfen.
+- **E-67:** `Selbstgewaehrung.bluetooth()` beim Start (Log `Bluetooth-Recht selbst gewährt (E-67): true`), Manifest
+  `:laufzeit` mit `BLUETOOTH_CONNECT`.
+- **Debug-Simulator** (`app/src/debug`, Seite „Simulator (Debug)“ unter Einstellungen ganz unten): 17 Knöpfe, je K-B-
+  Ereignisart außer den nur gezählten Zustandswechseln (`BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET` – echt auslösbar).
+  Jeder Fall läuft auf dem Strang **durch den echten Bewerter** und die echte Pipeline (Entprellung, Flutschutz,
+  Protokoll, Reaktion, Melder); Mengen-/ADB-/Kennungen-Wächter laufen gegen eine **Kopie** der Grundlinie mit eigener
+  Gesundheit (echte Grundlinien und Gesundheit bleiben). Fälle: Mengen-Wächter mit synthetischem fremdem Element
+  „Vigil-Simulator“ (`de.ble1st.vigil.simulator`, CA „CN=Vigil Simulator-CA“, Rolle Browser), ADB an (Phase laut
+  Einführung), Sicherheitsprotokoll `LOGGING_STOPPED` (wird gesichert, Herkunft „Simulator“), Gerätename
+  „Vigil-Simulator“, Konto/Datenträger/Uhr wie `konto_test`/`datentraeger_test`/`uhr_test` (−2 h), Soll-Abweichung (echter
+  `Abgleichlauf`, eine gesetzte Soll-ID – bevorzugt `usb_file_transfer` – wird als „aus“ gelesen, Reparatur über den
+  echten Pfad), Kettenbruch (echter `Kettenwaechter` mit synthetischem `Bruch(0, Simulator)`, eigene Gesundheit).
+  Ergebnis je Knopf auf der Seite und im Logcat (`VigilDebug: simulator <ART> (Standard …, Kanal …): …` und `simulator
+  eingespeist <ART> stufe=… kanal=…: protokolliert|entprellt (60 s)|Flutschutz…`). In `src/main` steht nur die neutrale
+  `Zusatzseite`; `src/release/Debugseiten` liefert eine leere Liste.
+- **Release ohne Simulator** (geprüft): `assembleRelease` baut **ohne** Keystore (kein `signingConfig`, R8 an) ⇒
+  `app/build/outputs/apk/release/app-release-unsigned.apk`; `apkanalyzer dex packages <apk> | grep -ci simulat` ⇒ `0`,
+  kein Paket `de.ble1st.vigil.debug` im Release-Dex, `unzip -p <apk> 'classes*.dex' | grep -ac Simulator` ⇒ `0`;
+  Gegenprobe Debug-APK: `de.ble1st.vigil.debug.Simulator` vorhanden.
+- Konsist +2: „Simulator nur im Debug-Build“ (Bezeichner `Simulator…` nur in `app/src/debug`), „Erzeuger-Regel K-B
+  vollständig und Simulator deckt K-B ab“ (20 K-B-Arten in `ERZEUGT`, keine in `OFFEN`, jeder K-B-Fall außer den
+  Zustandswechseln in `Simulator.kt`); „Sensorrechte nie GRANTED“ prüft auch `BLUETOOTH_SCAN`.
+- Tests: gesamt **640** (602 Unit + 38 Konsist, 1 abgeschaltet); neu u. a. `M4SeitenTest` 12 (Zustand ≠ Ausfall,
+  Jetzt prüfen, Übernehmen nur mit PIN, Meldungen/gelesen lokal, Freigeben/Rechte/Vertrauen als Auftrag, Eingabe mit
+  Auftrag, L4, Sicherheitsprotokoll-Filter, E-55 Biometrie/gescheiterte Probe), `M4ComposeTest` 5 (Ausfall getrennt
+  vom Zustand sichtbar, Sensorrecht ohne Knopf, Zero-Trust-Band, System-IME nicht abschaltbar), Roborazzi `waechter`,
+  `waechter_detail`, `meldungen`, `apps`, `app_detail`, `eingabe`, `sicherheitsprotokoll` hell/dunkel,
+  `GesamtlaufTest` 2 (E-70), Nachlesen (D2-6), Vor-Neustart-Zeile (D2-5), OS_STARTUP (D2-4), E-68.
+  Zeilen `main`: `:ui` 6 614, `:kern` 7 414, `:laufzeit` 1 544, `:app` 1 319 (+ `src/debug` 1 255), `:daten` 1 761,
+  `:geraet` 1 386, `:waechter` 552, `:design` 1 127.
+- **Platzhalter-Routen** (noch ohne Seite, 7): M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`,
+  `ExportPruefen`; M7 `Update`.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -538,6 +621,10 @@ befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I Vi
 | `datentraeger_test` | `--ez ein true\|false` | synthetische „Vigil-Test-Karte“ (UUID `VIGIL-TEST`) ein- bzw. ausgehängt gegen die echte Grundlinie (vorher einmal `lauf --es id DATENTRAEGER`) |
 | `konto_test` | optional `--ez weg true` | synthetisches Konto `com.google (v…@gmail.com)` hinzu bzw. weg gegen die echte Grundlinie (vorher `lauf --es id KONTEN`) |
 | `zustand` | – | wie Dl. 2, dazu `apps=Appstand(…)` und `uhr=Uhrstand(…)` |
+
+**Seit M4 Dl. 4:** Seite **„Simulator (Debug)“** (App → Einstellungen → ganz unten; nur Debug-Build), je K-B-Ereignisart
+ein Knopf (Beschreibung unter „M4 Durchlauf 4“). `grundlinie_uebernehmen` schreibt jetzt „Grundlinie übernommen (Debug,
+ohne PIN)“. Der Simulator-Fall `SOLL_ABWEICHUNG` braucht eine gesetzte Soll-ID (nach der Einführung bzw. `${A} stufe`).
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -649,22 +736,36 @@ Hinweise zu den übernommenen Karten: Die Stufen-Karte „Stufe (Debug)“ wähl
 „Nie am Emulator setzen“ ab (`factory_reset` bleibt drin, E-53). „Alltag anwenden“ über die Oberfläche (V-M3-02 a) ist
 mit Schalter „ADB-Sperre jetzt“ **aus** ungefährlich.
 
-## Emulatortest M4 Dl. 1 – Kurzanleitung für Sonnet
+## Emulatortest M4 (Gesamt) – Anleitung für Sonnet
 
-Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
-öffnen. Abkürzungen: `L=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.LaufzeitDebugReceiver --es
-befehl`, `A=… .debug.AenderungDebugReceiver --es befehl`. Nur in der Vigil-App testen (nie Dialer/Notruf).
+Fasst die Karten aus Dl. 1–3 zusammen (die Einzelanleitungen sind hierin aufgegangen) und ergänzt Dl. 4 (Seiten,
+Simulator, Deep-Link, Befunde). Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute**
+Debug-APK **0.5.0 (5)** installieren, App einmal öffnen (Dienststart: alle Wächter setzen ihre Grundlinie; Zero-Trust und
+Berechtigungs-Wächter sind ohne Soll „aus“). Abkürzungen: `W=adb -s emulator-5556 shell am broadcast -n
+de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl`, `L=… .debug.LaufzeitDebugReceiver --es befehl`, `A=…
+.debug.AenderungDebugReceiver --es befehl`, `S=adb -s emulator-5556 shell`. Bedienung per `uiautomator dump` + `input
+tap` (vorher `… OberflaecheDebugReceiver --es befehl bildschirmschutz --ez an false`, Home + App; am Ende wieder an).
+**Test-APK:** `testapk/build/outputs/apk/debug/testapk-debug.apk` (Paket `de.ble1st.vigil.testapp`, „Vigil-Testapp“,
+fordert `CAMERA` an; baut mit `assembleDebug`). Nur in der Vigil-App bzw. der Test-App testen (nie Dialer/Notruf).
+**Nie** `adb_enabled`/`development_settings_enabled` auf 0 setzen, **Uhr nie verstellen** (nur `uhr_test`/Simulator).
+Meldungen: `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`; Protokoll über die Seiten Protokoll/Meldungen
+oder den Debug-Export. **Entprellung:** dieselbe Art/Sache binnen 60 s kommt nur einmal an (Debug-/Simulator-Zeile
+zeigt dann „entprellt (60 s)“), höchstens 10 je Art und Stunde (Flutschutz). **Quoting** für Extras mit `|` (D3-Befund
+6): `adb -s emulator-5556 shell "am broadcast -n … --es daten 'NULL|0|no_x'"`. Liste „Nie am Emulator setzen“ unverändert
+(oben).
+
+### Teil A – Infrastruktur (Dl. 1)
 
 | Karte | Schritte | Erwartung / Beleg |
 |---|---|---|
-| Anker gebunden (#51/#52) | nach dem Start `logcat -d -s VigilAnker:I` | `Prozessanker gebunden: Empfänger/Beobachter 3/4`; `dumpsys activity services de.ble1st.vigil` zeigt `VigilAdminService` |
+| Anker gebunden (#51/#52) | nach dem Start `logcat -d -s VigilAnker:I` | `Prozessanker gebunden: Empfänger/Beobachter 3/12` (bzw. 3/11); `dumpsys activity services de.ble1st.vigil` zeigt `VigilAdminService … hasBound=true` (D1-Befund 4: keine Literale `[bound]`) |
 | Signale → Ereignisse | `input keyevent KEYCODE_SLEEP`, dann `KEYCODE_WAKEUP` + wischen (Emulator ohne Keyguard: `USER_PRESENT` kommt evtl. nicht, Befund M3-4); `${L} signale` | `BILDSCHIRM_AUS≥1` (und `ENTSPERRT`, falls `USER_PRESENT` kam); Protokoll-Seite: Ereignis „Bildschirm aus (Hinweis)“; **keine** Benachrichtigung (HINWEIS, E-59) |
-| Kanäle + SelfGrant (#61) | `dumpsys notification \| grep -A3 "de.ble1st.vigil"` bzw. `cmd notification list_channels de.ble1st.vigil 0`; `dumpsys package de.ble1st.vigil \| grep POST_NOTIFICATIONS` | genau drei Kanäle `gefahr` (Wichtigkeit 4), `warnungen` (3), `bericht` (2); `POST_NOTIFICATIONS: granted=true` (ohne Dialog) |
-| Melder | `${L} melder_test --es stufe GEFAHR`, `… WARNUNG`, `… HINWEIS` | GEFAHR ⇒ `kanal=gefahr gepostet=true`, Meldung „Schutz weicht vom Soll ab“ mit Ton; WARNUNG ⇒ `kanal=warnungen`; HINWEIS ⇒ `kanal=keiner gepostet=false`, keine neue Meldung. `dumpsys notification --noredact \| grep -E "vis=PRIVATE\|publicVersion"`; Antippen der Meldung öffnet die App auf „Meldungen“ (Platzhalter) |
+| Kanäle + SelfGrant (#61) | `dumpsys notification \| grep -A3 "de.ble1st.vigil"` (API 35 kennt `cmd notification list_channels` nicht, D1-Befund 4); `dumpsys package de.ble1st.vigil \| grep -E "POST_NOTIFICATIONS\|BLUETOOTH_CONNECT"` | genau drei Kanäle `gefahr` (Wichtigkeit 4), `warnungen` (3), `bericht` (2); `POST_NOTIFICATIONS: granted=true` und **`BLUETOOTH_CONNECT: granted=true`** (E-67, ohne Dialog; Log `Bluetooth-Recht selbst gewährt (E-67): true`); **kein** `BLUETOOTH_SCAN` |
+| Melder | `${L} melder_test --es stufe GEFAHR`, `… WARNUNG`, `… HINWEIS` | GEFAHR ⇒ `kanal=gefahr gepostet=true`, Meldung „Schutz weicht vom Soll ab“ mit Ton; WARNUNG ⇒ `kanal=warnungen`; HINWEIS ⇒ `kanal=keiner gepostet=false`, keine neue Meldung. `dumpsys notification --noredact \| grep -E "vis=PRIVATE\|publicVersion"`; Antippen der Meldung öffnet die App auf der Seite **„Meldungen“** |
 | V-M4-09 Soll-Abweichung repariert | Einführung abschließen oder `${A} stufe --es stufe ALLTAG`; `${A} ruecklesen --es id usb_file_transfer` ⇒ `ist=true`; dann `${L} abweichung_simulieren --es id usb_file_transfer` | Log: `am Kern vorbei aus ok ist=false`, `sechs_stunden: Soll-Abgleich abweichend=1 …`, `danach ist=true`; Protokoll: Vorgang **Abgleich · ausgeführt · USB-Dateiübertragung sperren an** und Ereignis „Soll abweichung (Warnung)“ mit `ids: usb_file_transfer`, `reparatur: repariert`; Benachrichtigung im Kanal `warnungen` („Schutz weicht vom Soll ab“) |
 | Abgleich ohne Abweichung | sofort noch einmal `${L} sechs_stunden` | `abweichend=0`; keine neue Meldung |
 | Kettenalarm | `${L} kette_pruefen` | `Intakt(…)`; `${L} gesundheit` ⇒ `PROTOKOLLKETTE … ausfall=-` |
-| Boot-Abgleich | `${L} boot`; danach angekündigter echter Neustart: `adb -s emulator-5556 reboot`, warten auf `sys.boot_completed=1`, nach 30–60 s `logcat -d -s VigilTakt:I` | `boot: nach Neustart: 9 Schritte, 0 gescheitert` (am Emulator „Vor-Neustart-Sicherheitsprotokoll: keine …“ erwartet); nach dem echten Neustart `Boot-Abgleich: nach Neustart: 9 Schritte, …`; Protokoll: Ereignis „Gestartet (Hinweis)“ und Zeile „Boot-Abgleich: nach Neustart …“ |
+| Boot-Abgleich | `${L} boot`; danach angekündigter echter Neustart: `adb -s emulator-5556 reboot`, warten auf `sys.boot_completed=1`, nach 30–60 s `logcat -d -s VigilTakt:I` | `boot: nach Neustart: 9 Schritte, 0 gescheitert` (am Emulator „Vor-Neustart-Sicherheitsprotokoll: keine …“ erwartet); nach dem echten Neustart je Schritt `VigilTakt: Boot-Schritt <Name>: …` (D2-Befund 5) und `Boot-Abgleich: nach Neustart: 9 Schritte, …`; Protokoll: Zustand „Vor-Neustart-Sicherheitsprotokoll: …“ (D2-Befund 5), Zeile „Boot-Abgleich: nach Neustart …“; **kein** `SOLL_ABWEICHUNG` für `dhcp_hostname` (D2-Befund 6, s. Karte unten); „Gestartet“ wird nur gezählt (E-63) |
 | Takte geplant | `adb shell dumpsys jobscheduler \| grep -i de.ble1st.vigil` | drei periodische Jobs (WorkManager `SystemJobService`), Intervalle 6 h, 24 h, 7 d |
 | Gesundheit | `${L} gesundheit` | vier Zeilen (`SOLL_ABGLEICH`, `PROTOKOLLKETTE`, `BOOT_ABGLEICH`, `MELDER`), nach den Karten ohne Ausfall |
 | M3-Befund 1 | `OberflaecheDebugReceiver bildschirmschutz --ez an false`, Home + App, Protokollzeile antippen; `dumpsys window windows \| grep -E "SECURE"` | Dialogfenster **ohne** SECURE, Foto sichtbar; nach dem Schließen bleibt die Seite fotografierbar |
@@ -673,26 +774,13 @@ befehl`, `A=… .debug.AenderungDebugReceiver --es befehl`. Nur in der Vigil-App
 | M3-Befund 6 | `settings put system font_scale 2.0`, PIN-Ziffernblock | Taste „Weiter“/„PIN speichern“ einzeilig (Schrift kleiner), kein „Weite / r“; danach `font_scale 1.0` |
 | M3-Befund 8 | Stufen-Seite Festung (nicht anwenden), Protokoll-Seite | „Vigil fragt vor diesen Sperren nach …“ mit Klartextnamen; Protokollzeilen „App · ausgeführt · USB-Dateiübertragung sperren an“, Kopf „Änderung“ statt „VORGANG“ |
 
-**Kachel-Testweg (M3-Befunde 5 und 11):** `cmd statusbar click-tile` wirkt nur bei **aufgeklappter** Schnellleiste –
-immer erst `adb shell cmd statusbar expand-settings`, dann `click-tile`. **V-M3-05 Reihenfolge:** zuerst
-`usb_file_transfer` in der App ausschalten (Richtlinie → „Ausschalten (mit PIN)“), erst dann `kachel … --ez ziel true`
-(sonst `stand=AKTIV: ENTSCHAERFEN`, weil Alltag die Sperre schon setzt). **APK-Stand (Befund 9):** nach einem
-Versions-Commit die APK neu bauen; „Info“ zeigt dann den Vorgänger-Hash des Versions-Commits.
-
-## Emulatortest M4 Dl. 2 – Kurzanleitung für Sonnet
-
-Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
-öffnen (Dienststart: alle Wächter setzen ihre Grundlinie). Abkürzungen: `W=adb -s emulator-5556 shell am broadcast -n
-de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl`, `L=… .debug.LaufzeitDebugReceiver --es befehl`,
-`S=adb -s emulator-5556 shell`. Nur in der Vigil-App testen (nie Dialer/Notruf). **Nie** `adb_enabled` oder
-`development_settings_enabled` auf 0 setzen (trennt adb). Meldungen: `dumpsys notification --noredact | grep -A4
-de.ble1st.vigil`; Protokoll über die Protokoll-Seite oder den Debug-Export.
+### Teil B – Wächter #1–#11 (Dl. 2)
 
 | Karte | Schritte | Erwartung / Beleg |
 |---|---|---|
 | Grundlinien | nach dem Start `${W} zustand`, `logcat -s VigilWaechter:I Vigil:I` | 10 Zeilen `zustand <WÄCHTER> … bekannt=…`; Log `Dienststart: 10 Wächter, … Ereignisse`; Protokoll: je Wächter Zustand „Grundlinie gesetzt: …“; `SICHERHEITSPROTOKOLL` vor der Einführung „aus (nicht im Soll)“ als Zustand (einmal) |
 | E-60 | `input keyevent KEYCODE_SLEEP`, `KEYCODE_WAKEUP`; `${L} signale`; `${W} zustand` | `BILDSCHIRM_AUS≥1` im Signalzähler, `zustand gezaehlt={BILDSCHIRM_AUS=…}`; **keine** Protokollzeile „Bildschirm aus“ mehr, keine Reaktionszeile (Dl.-1-Befund 2 erledigt) |
-| V-M4-01 Bedienungshilfe | `${S} settings put secure enabled_accessibility_services com.example.fremd/.SpyDienst` (synthetisch, Paket nicht installiert ⇒ fremd); falls keine Logzeile `VigilWaechter: BEDIENUNGSHILFEN:` kommt, `${W} lauf --es id BEDIENUNGSHILFEN` | Log `… neu gemeldet 1`; Protokoll: Ereignis `BEDIENUNGSHILFE_NEU` (Gefahr) mit `paket`, Reaktionszeile MELDEN; Meldung im Kanal `gefahr` „Neue Bedienungshilfe aktiv“ mit „Was tun“ und „Detail: Paket …“ (ohne Label zeigt der Name das Paket); `${W} zustand` ⇒ `fremdAktiv=true`, `fremderDienst=true` (#24, Einmal-Token; Wirkung per Unit-Test `FremddienstTokenTest`); zweiter `lauf` ⇒ `neu gemeldet 0`. Danach `${S} settings delete secure enabled_accessibility_services` ⇒ Zustand „nicht mehr da: …“, `fremderDienst=false` |
+| V-M4-01 Bedienungshilfe | echt nur der Nicht-Fremd-Zweig (D2-Befund 1: das System verwirft nicht installierte Komponenten): `${S} settings put secure enabled_accessibility_services com.android.systemui.accessibility.accessibilitymenu/.AccessibilityMenuService` ⇒ live `0 Dritt-Apps`, kein Ereignis; danach `settings delete`. **Fremder Zweig über den Simulator** (Karte „Simulator“ unten); die folgende Erwartung gilt für den Simulator-Fall | Log `… neu gemeldet 1`; Protokoll: Ereignis `BEDIENUNGSHILFE_NEU` (Gefahr) mit `paket`, Reaktionszeile MELDEN; Meldung im Kanal `gefahr` „Neue Bedienungshilfe aktiv“ mit „Was tun“ und „Detail: Paket …“ (ohne Label zeigt der Name das Paket); `${W} zustand` ⇒ `fremdAktiv=true`, `fremderDienst=true` (#24, Einmal-Token; Wirkung per Unit-Test `FremddienstTokenTest`); zweiter `lauf` ⇒ `neu gemeldet 0`. Danach `${S} settings delete secure enabled_accessibility_services` ⇒ Zustand „nicht mehr da: …“, `fremderDienst=false` |
 | V-M4-02 Benachr.-Zugriff | `${S} cmd notification allow_listener com.example.fremd/.Mitleser` (scheitert bei nicht installiertem Paket: dann `${S} settings put secure enabled_notification_listeners com.example.fremd/.Mitleser`); ggf. `${W} lauf --es id BENACHRICHTIGUNGSZUGRIFF` | `ZUGRIFF_NEU` (Gefahr), Meldung „Neuer Benachrichtigungszugriff“; zurück mit `cmd notification disallow_listener …` bzw. dem alten Wert (vorher mit `settings get` sichern) |
 | V-M4-03 Admin (nur Zustand) | `${W} lauf --es id GERAETEADMINS`, `${W} zustand`; `${S} dumpsys device_policy \| grep -i admin` | `bekannt=1` (Vigil selbst, nicht fremd), `ereignisse=0`; kein `GERAETEADMIN_NEU` |
 | V-M4-04 Overlay | `${S} pm list packages -3`: gibt es außer `de.ble1st.vigil` eine Dritt-App ‹P›, `${S} appops set ‹P› SYSTEM_ALERT_WINDOW allow`, sonst eine System-App; dann `${W} lauf --es id OVERLAY` | Dritt-App ⇒ `OVERLAY_NEU` (Warnung, Kanal `warnungen`, „Neues Overlay-Recht“); System-App ⇒ **kein** Ereignis, `zustand OVERLAY bekannt` um 1 größer (System = nicht fremd). Zurück: `appops set ‹P› SYSTEM_ALERT_WINDOW default` + `lauf` ⇒ Zustand „nicht mehr da“. Zusatz #6: `appops set ‹P› REQUEST_INSTALL_PACKAGES allow` + `lauf --es id INSTALL_ERLAUBNIS` ⇒ `APP_AUFFAELLIG` „… darf unbekannte Apps installieren“ (nur bei Dritt-App) |
@@ -700,27 +788,17 @@ de.ble1st.vigil`; Protokoll über die Protokoll-Seite oder den Debug-Export.
 | V-M4-06 Nutzer-CA | `${W} seclog_test --es tag TAG_CERT_AUTHORITY_INSTALLED`; `logcat -s VigilWaechter:I` | `seclog_test … 1 Alarme`; Ereignis `SICHERHEITSPROTOKOLL` (Warnung, `tag: CERT_AUTHORITY_INSTALLED`, Detail „CN=Vigil Test-CA“); direkt danach Log `NUTZER_CA: 0 Einträge …` (Wächter #8 angestoßen). Ein echtes Nutzer-CA ist ohne UI nicht installierbar – #8 selbst per Unit-Test |
 | V-M4-07 Sicherheitslog-Tag | nacheinander `seclog_test --es tag` `TAG_LOGGING_STOPPED`, `TAG_OS_STARTUP`, `TAG_ADB_SHELL_CMD` (2×), `TAG_KEYGUARD_DISMISS_AUTH_ATTEMPT`, `TAG_USER_RESTRICTION_REMOVED` | `LOGGING_STOPPED` ⇒ GEFAHR (Kanal `gefahr`); `OS_STARTUP` ⇒ nur Zustand „Gerät startete mit Prüfzustand orange …“, keine Meldung; `ADB_SHELL_CMD` ⇒ HINWEIS nur gezählt, das zweite Mal gar nicht (einmal je Boot); `KEYGUARD_DISMISS_AUTH_ATTEMPT` ⇒ `0 Alarme`; `USER_RESTRICTION_REMOVED` ⇒ WARNUNG, Text ohne Paketnamen, Detail „Restriktion: no_sms, Verwaltung: com.fremd.verwaltung“ |
 | Sicherheitsprotokoll echt | nach der Einführung (Alltag enthält `security_logging`): `${W} lauf --es id SICHERHEITSPROTOKOLL` | `laufend: n Einträge, m Alarme` oder `nichts abrufbar (Ratenbegrenzung oder leer)`; **kein** Ausfall; nach `adb reboot` im Boot-Log `Vor-Neustart-Sicherheitsprotokoll: n Einträge gesichert; vor Neustart: …` |
-| V-M4-11 Standard-App | `${S} cmd role get-role-holders android.app.role.BROWSER` (bzw. `…HOME`); eine andere fähige App ‹B› wählen (`pm query-activities -a android.intent.action.VIEW -d http://x`), `${S} cmd role add-role-holder android.app.role.BROWSER ‹B›`; Bildschirm aus/an oder `${W} lauf --es id STANDARD_APPS` | `STANDARD_APP_GEAENDERT` (Warnung) „Neue Standard-App für Browser: „‹Label›““, Zustand „nicht mehr da: …“ für den alten Inhaber; zurück mit `add-role-holder` des alten Pakets |
-| Übernehmen | `${W} grundlinie_uebernehmen --es id BEDIENUNGSHILFEN`, `${W} zustand` | `true`; `gemeldet=[]`, Zustandszeile „Grundlinie übernommen (mit PIN)“ (Debug ohne PIN) |
+| Standard-App (#11) | am Emulator ohne zweiten Inhaber nicht echt auslösbar (D2-Befund 2) ⇒ **Simulator** „STANDARD_APP_GEAENDERT“ | `STANDARD_APP_GEAENDERT` (Warnung) „Neue Standard-App für Browser: „‹Label›““, Zustand „nicht mehr da: …“ für den alten Inhaber; zurück mit `add-role-holder` des alten Pakets |
+| Übernehmen | `${W} grundlinie_uebernehmen --es id BEDIENUNGSHILFEN`, `${W} zustand` | `true`; `gemeldet=[]`, Zustandszeile „Grundlinie übernommen (Debug, ohne PIN)“ (D2-Befund 7) |
 | Melder (Dl.-1-Befund 1) | `${L} melder_test --es stufe GEFAHR`, dann `… WARNUNG` | beide Meldungen stehen gleichzeitig (`gefahr` und `warnungen`), Titel „Schutz weicht vom Soll ab“ |
-| Gesundheit | `${L} gesundheit` | 14 Zeilen, nach den Karten ohne Ausfall |
 
-## Emulatortest M4 Dl. 3 – Kurzanleitung für Sonnet
-
-Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
-öffnen (Dienststart: alle Wächter setzen ihre Grundlinie; Zero-Trust und Berechtigungs-Wächter sind ohne Soll „aus“).
-Abkürzungen: `W=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl`,
-`A=… .debug.AenderungDebugReceiver --es befehl`, `L=… .debug.LaufzeitDebugReceiver --es befehl`,
-`S=adb -s emulator-5556 shell`; Test-APK **`testapk/build/outputs/apk/debug/testapk-debug.apk`** (Paket
-`de.ble1st.vigil.testapp`, Startsymbol „Vigil-Testapp“, fordert `CAMERA` an; baut mit `assembleDebug`). Nur in der
-Vigil-App bzw. der Test-App testen (nie Dialer/Notruf). **Uhr am Emulator nie verstellen** (kein `date`, kein `cmd alarm
-set-time`) – nur `uhr_test`. Meldungen: `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`.
+### Teil C – Wächter #12–#20 (Dl. 3)
 
 | Karte | Schritte | Erwartung / Beleg |
 |---|---|---|
 | Grundlinien Dl. 3 | nach dem Start `${W} zustand` | 18 Wächter-Zeilen (neu `ZERO_TRUST` – ohne Grundlinie, `APP_PRUEFUNG`, `KENNUNGEN`, `KONTEN`, `DATENTRAEGER` mit `bekannt=…`, `UHR`, `AUTO_REVOKE`, `BERECHTIGUNGEN`); `zustand uhr=Uhrstand(…markeMs=…)`; Protokoll: Zustand „Grundlinie gesetzt: n Dritt-Apps, davon k auffällig“ (App-Prüfung), „Uhr-Marke gesetzt“; `Prozessanker gebunden: Empfänger/Beobachter 3/12` (bzw. 3/11, falls ein Rückruf fehlt) |
 | V-M4-08 a Zero-Trust an | `${A} setzen --es id app_allowlist_suspension --ez ziel true` (App-Logik, ungefährlich; meldet der Pfad `BRAUCHT_BESTAETIGUNG`, mit `--ez bestaetigen true` wiederholen); `${W} zero_trust_abgleich` | `AUSGEFUEHRT … app_allowlist_suspension an GESETZT`; `lauf ZERO_TRUST: Grundlinie gesetzt (n Pakete)`; Zustand „Zero-Trust an: n Pakete als Grundlinie (nie rückwirkend)“ – **keine** vorhandene App pausiert |
-| V-M4-08 b Installation ⇒ pausiert | `adb -s emulator-5556 install testapk/build/outputs/apk/debug/testapk-debug.apk`; 5 s warten; `logcat -d -s VigilWaechter:I VigilSignal:I` | `Signal PAKET_NEU {paket=de.ble1st.vigil.testapp}`, danach `ZERO_TRUST: … neu 1` **vor** `APP_PRUEFUNG`; `${S} dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=true`; Meldung Kanal `warnungen` „Neue App pausiert: Vigil-Testapp“ mit Knopf **„Freigeben“** (Antippen öffnet die App auf „Apps“ – Platzhalter bis Dl. 4); Protokoll: Änderung Herkunft Reaktion „Apps [de.ble1st.vigil.testapp]: pausieren“ + Schritt `GESETZT`, Zustand „neue App pausiert: Vigil-Testapp“, Ereignis `APP_AUFFAELLIG` (Warnung, „wurde ohne App-Store installiert“); App-Start (`${S} monkey -p de.ble1st.vigil.testapp 1`) ⇒ System-Dialog „App pausiert“ |
+| V-M4-08 b Installation ⇒ pausiert | `adb -s emulator-5556 install testapk/build/outputs/apk/debug/testapk-debug.apk`; 5 s warten; `logcat -d -s VigilWaechter:I VigilSignal:I` | `Signal PAKET_NEU {paket=de.ble1st.vigil.testapp}`, danach `ZERO_TRUST: … neu 1` **vor** `APP_PRUEFUNG`; `${S} dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=true`; Meldung Kanal `warnungen` „Neue App pausiert: Vigil-Testapp“ mit Knopf **„Freigeben“** (Antippen öffnet die App auf der Seite **„Apps“**, Deep-Link-Karte unten); Protokoll: Änderung Herkunft Reaktion „Apps [de.ble1st.vigil.testapp]: pausieren“ + Schritt `GESETZT`, Zustand „neue App pausiert: Vigil-Testapp“, Ereignis `APP_AUFFAELLIG` (Warnung, „wurde ohne App-Store installiert“); App-Start (`${S} monkey -p de.ble1st.vigil.testapp 1`) ⇒ System-Dialog „App pausiert“ |
 | V-M4-08 c Freigeben nur mit PIN | `${W} freigeben --es paket de.ble1st.vigil.testapp`; dann `${W} zero_trust_abgleich` | `versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT bestaetigt=true`; `suspended=false`; `apps=Appstand(freigegeben=[de.ble1st.vigil.testapp] …)`; der Abgleich pausiert sie **nicht** wieder; Protokoll: Vorgang Oberfläche `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` „freigeben“ |
 | #13 App-Prüfung | `${W} app_pruefen --es paket de.ble1st.vigil.testapp` | `quelle=SIDELOAD installer=… startsymbol=true rechte=[CAMERA] befunde=[SIDELOAD] verdaechtig=true`; zweiter Aufruf ⇒ `lauf APP_PRUEFUNG: … neu gemeldet 0` (je Befundmenge einmal) |
 | #15 Berechtigungs-Wächter | `${A} setzen --es id permission_guard --ez ziel true`; `adb -s emulator-5556 install -r -g testapk/…/testapk-debug.apk` (gewährt CAMERA, Signal `PAKET_ERSETZT`); `${W} lauf --es id BERECHTIGUNGEN` | `lauf BERECHTIGUNGEN: … 1 verdächtig mit gewährten Rechten` (bzw. 0, wenn das Paket-Signal schon entzog); `${S} dumpsys package de.ble1st.vigil.testapp \| grep -A1 CAMERA` ⇒ `granted=false` mit `POLICY_FIXED`; Meldung „Rechte entzogen: Vigil-Testapp“ (Kanal `warnungen`); Protokoll Vorgang Reaktion „Rechte entziehen (alle gefährlichen)“; **nie** ein `granted=true` durch Vigil. Gegenprobe direkt: `${W} rechte_entziehen --es paket de.ble1st.vigil.testapp` ⇒ `AUSGEFUEHRT`; `rechte_entziehen --es paket com.android.settings` ⇒ `VERWEIGERT codes=[L3_KRITISCHES_PAKET]` |
@@ -728,35 +806,91 @@ set-time`) – nur `uhr_test`. Meldungen: `dumpsys notification --noredact | gre
 | #17 Kennungen (E-63) | `${S} settings get global device_name` (merken), `${S} settings put global device_name Vigil-Test`; 5 s; danach alten Wert zurück | live `Signal KENNUNG`, `KENNUNGEN: … geändert 1`; Protokoll: Ereignis „Kennung geändert“ (**Hinweis**) „Gerätename: „…“ → „Vi…““; **keine** Benachrichtigung; `zustand gezaehlt=` enthält **kein** `KENNUNG_GEAENDERT` (nur Zustandswechsel werden gezählt) |
 | V-M4-10 Konto (Simulator) | `${W} lauf --es id KONTEN`; `${W} konto_test`; `${W} konto_test --ez weg true` | `konto_test weg=false frp=false: hinzu=[com.google (v…@gmail.com)] … [KONTO_GEAENDERT/WARNUNG]` ⇒ Meldung „Konto hinzugefügt“ (Kanal `warnungen`); `weg=true` ⇒ `KONTO_GEAENDERT/WARNUNG` „Konto entfernt“ (GEFAHR nur mit `frp_policy` im Soll – am Emulator nicht, E-54); Grundlinie unverändert (`zustand KONTEN bekannt=…` gleich) |
 | V-M4-11 microSD (Simulator) | `${W} lauf --es id DATENTRAEGER`; `${W} datentraeger_test --ez ein true`; `… --ez ein false`; dann `${A} setzen --es id usb_otg --ez ziel true` (ungefährlich), `datentraeger_test --ez ein true`, danach `usb_otg` wieder aus (mit PIN-Simulation) | 1.: `[DATENTRAEGER_EIN/HINWEIS]` – Protokoll „Datenträger eingehängt“, **keine** Meldung (E-63); 2.: `[DATENTRAEGER_AUS/HINWEIS]`; 3.: `[DATENTRAEGER_EIN/HINWEIS, SOLL_ABWEICHUNG/WARNUNG]` ⇒ Meldung „Schutz weicht vom Soll ab“ (`ids: usb_otg`), Log `Soll-Abgleich` danach `abweichend=0` (Restriktion steht) |
-| V-M4-12 Uhr (Simulator) | `${W} uhr_test --el sprung_ms 7200000`; `${W} uhr_test --el sprung_ms -7200000`; `${W} uhr_test --el sprung_ms 60000`; `${W} zustand` | +2 h ⇒ `stufe=HINWEIS … Uhr um +2 h verstellt` (Protokoll, keine Meldung); −2 h ⇒ `stufe=WARNUNG` ⇒ Meldung „Uhr verstellt“ (Kanal `warnungen`, Detail „Sprung -7200000 ms“); 1 min ⇒ `stufe=null`, nichts; `zustand uhr=` Marke unverändert (synthetisch, nichts gespeichert) |
+| V-M4-12 Uhr (Simulator) | `${W} uhr_test --el sprung_ms 7200000`; **> 60 s warten** (Entprellung, D3-Befund 4); `${W} uhr_test --el sprung_ms -7200000`; `${W} uhr_test --el sprung_ms 60000`; `${W} zustand` | +2 h ⇒ `stufe=HINWEIS … Uhr um +2 h verstellt` (Protokoll, keine Meldung); −2 h ⇒ `stufe=WARNUNG` ⇒ Meldung „Uhr verstellt“ (Kanal `warnungen`, Detail „Sprung -7200000 ms“); 1 min ⇒ `stufe=null`, nichts; `zustand uhr=` Marke unverändert (synthetisch, nichts gespeichert) |
 | E-65 Restriktionslage | `${W} seclog_test --es tag TAG_USER_RESTRICTION_REMOVED --es daten "NULL\|0\|no_cellular_2g"` | ohne `cellular_2g` im Soll: Zustand/Hinweis „Systemdienst räumte eine Restriktion beim Gerätestart ab – nicht im Soll“ (kein WARNUNG mehr wie vor E-65) |
 | Tageslauf | `${L} sechs_stunden`; Takte unverändert | `Wächter 16 gelaufen …` (ohne #15/#16); `adb shell dumpsys jobscheduler \| grep -i vigil` drei Jobs |
-| Gesundheit | `${L} gesundheit` | 22 Zeilen, nach den Karten ohne Ausfall |
+| Gesundheit | `${L} gesundheit` | 22 Zeilen, nach den Karten ohne Ausfall (die Simulator-Fälle ändern die Gesundheit nicht) |
+
+### Teil D – Dl. 4: Seiten, Simulator, Deep-Link, Befunde
+
+Seiten über die App öffnen: Start → Wächter; Wächter → Meldungen; Start → Schutz → Apps bzw. Eingabe; Start →
+Protokoll → Sicherheitsprotokoll; Simulator: Start → Einstellungen → ganz unten „Simulator (Debug)“.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Wächter-Seite (Ausfall ≠ Zustand) | Start → Wächter | Abschnitte „Wächter gegen Schadsoftware“ (18 Zeilen für #1–#20; #9/#10 und #13/#14 je eine), „Abläufe“ (4), „Kommt mit M5“ (7 Zeilen „… – kommt“, grau); je Zeile Badge **„Zustand: …“** (z. B. „in Ordnung (n bekannt)“, „noch keine Grundlinie“, „aus (nicht im Soll)“ bei Zero-Trust/Berechtigungs-Wächter/Sicherheitsprotokoll ohne Soll) und **darunter getrennt** „Prüfung: zuletzt … · letzter Erfolg …“ bzw. ein eigenes Badge „Ausfall: …“; Status nie nur Farbe (Symbol + Wort) |
+| Ausfall sichtbar | [Wissen, ungeprüft] `${S} appops set de.ble1st.vigil POST_NOTIFICATION ignore`, dann `${L} melder_test --es stufe WARNUNG`, danach Wächter-Seite (Home + App) | Zeile „Benachrichtigungen“ (Abläufe): Zustand „läuft im Takt“ **und getrennt** Badge „Ausfall: …“; danach `appops set … POST_NOTIFICATION allow`, `melder_test` erneut ⇒ Ausfall weg, Protokoll „wieder in Ordnung“. Greift `appops` nicht (kein Ausfall), Karte gelb mit Verweis auf `M4ComposeTest` „Ausfall getrennt vom Zustand“ |
+| Jetzt prüfen (E-70-Weg) | Wächter → „Jetzt prüfen“ | Text „16 Wächter geprüft.“ (ohne die täglichen #15/#16); Log `Vigil: Gesamtlauf (Jetzt prüfen): 16 Wächter, … Ereignisse, … Ausfall`; Prüfzeilen mit neuer Uhrzeit |
+| Wächter-Detail + Übernehmen | Wächter → „Benachrichtigungszugriff“ (nach V-M4-02 mit `com.example.fremd` aktiv) | Beschreibung, Zustand „1 gemeldet, nicht übernommen“, Grundlinie mit „com.example.fremd – gemeldet“, „Letzte Ereignisse“ mit `ZUGRIFF_NEU`; „Grundlinie übernehmen (mit PIN)“ ⇒ PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; falsche PIN ⇒ „Falsche PIN …“; ‹PIN› ⇒ „Grundlinie übernommen.“, Zustand „in Ordnung“, Protokoll Zustand „Grundlinie übernommen (mit PIN): …“. Bei Wächtern ohne Mengen-Grundlinie (z. B. ADB, Uhr) gibt es den Knopf nicht |
+| Meldungen | Wächter → Meldungen (nach einigen Karten mit WARNUNG/GEFAHR) | Liste nur Gefahr/Warnung, neueste zuerst, „n Meldungen, davon k ungelesen“, „Neu: …“; Filter „Gefahr“/„Warnung“; Antippen ⇒ Dialog mit „Was ist passiert“, „Was tun“, „Detaildaten“ (art, quelle, nutzlast); danach ohne „Neu:“; „Alle als gelesen markieren“; Protokoll-Seite unverändert (Zeilenzahl gleich – gelesen ist nur lokal) |
+| Apps + Freigeben (V-M4-08 c über die Seite) | V-M4-08 a/b (Teil C) ausführen, dann Schutz → Apps | Band „Zero-Trust ist aus.“ nur ohne `app_allowlist_suspension`; Zeile „Vigil-Testapp“ mit Badge „pausiert“ und Befund „wurde ohne App-Store installiert“; Antippen ⇒ App-Detail (Paket, „Quelle: von Hand installiert (…)“, Befunde, Rechte); „Freigeben (mit PIN)“ ⇒ PIN-Dialog; „Abbrechen“ ⇒ „Nichts geändert.“; ‹PIN› ⇒ „Ausgeführt.“, Status „freigegeben“, `dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=false`; Protokoll Vorgang Oberfläche `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` |
+| Apps: Vertrauen + Rechte zurück | nach Karte #15 (Teil C, CAMERA entzogen) App-Detail öffnen | „Gefährliche Rechte: CAMERA – von Vigil entzogen“; **kein** Knopf „Rechte zurückgeben“ (CAMERA ist Sensorrecht), stattdessen Hinweis „Entzogene Sensorrechte (CAMERA) gibt Vigil nie zurück …“; „Vertrauen geben (mit PIN)“ ⇒ ‹PIN› ⇒ Status „vertraut“, `${W} zustand` ⇒ `apps=Appstand(… vertraut=[de.ble1st.vigil.testapp] …)`; „Vertrauen entziehen (mit PIN)“ ⇒ wieder weg |
+| Eingabe | Schutz → Eingabe | Text je nach `accessibility_ime_allowlist` (Alltag: aus); Abschnitte Tastaturen/Bedienungshilfen; System-Einträge (z. B. „AOSP“/Gboard, TalkBack falls installiert) mit „System – immer erlaubt“ und **ausgegrautem** Schalter (Tippen bewirkt nichts); Dritt-Einträge (am Emulator meist keine) schaltbar mit PIN. **Festung nicht anwenden** (Liste „Nie am Emulator setzen“ betrifft `accessibility_ime_allowlist` nicht, aber Festung enthält `self_protection`) – L4-Band nur per Unit-Test (`M4SeitenTest` L4) |
+| Sicherheitsprotokoll | vor der Einführung: Protokoll → Sicherheitsprotokoll; nach der Einführung (Alltag enthält `security_logging`) + `${W} seclog_test --es tag TAG_LOGGING_STOPPED` erneut öffnen | vorher Band „Sicherheitsprotokoll aus (nicht im Soll).“ mit Knopf „Zur Richtlinie …“ (öffnet Richtlinie `security_logging`); nachher kein Band, Liste neueste zuerst mit Badge „Gefahr“ und Titel „Sicherheitsprotokoll wurde ausgeschaltet“, Filter „Gefahr“/„Ohne Alarm“; antippen zeigt Daten; nach `adb reboot` Einträge mit „vor Neustart“, falls Android welche liefert |
+| Deep-Link | Meldung „Neue App pausiert: Vigil-Testapp“ (V-M4-08 b) bzw. eine GEFAHR-/WARNUNG-Meldung bzw. eine Ausfall-Meldung antippen (`cmd statusbar expand-notifications`, `uiautomator dump`, `input tap`) | „Neue App pausiert“ (Text und Knopf „Freigeben“) ⇒ Seite **Apps**; Ereignis-Meldung ⇒ Seite **Meldungen**; Ausfall-Meldung ⇒ **Wächter-Detail** des Wächters; bei laufender App ebenso (`onNewIntent`) |
+| E-70 Gesamtlauf nach Einführung | Einführung über die Oberfläche abschließen (Schalter „ADB-Sperre jetzt“ **aus**), **ohne** `${W} lauf` | binnen weniger Sekunden Log `Vigil: Gesamtlauf (Einführung abgeschlossen): …` und `ADB_AN` GEFAHR (Protokoll + Meldung „USB-Debugging ist an“) – ohne weiteren Auslöser (D2-Befund 3); ebenso nach einem Stufenwechsel auf der Stufen-Seite `Gesamtlauf (Stufenwechsel)` |
+| D2-Befund 6 dhcp nach Neustart | nach der Einführung (Alltag enthält `dhcp_hostname`) angekündigter Neustart `adb -s emulator-5556 reboot`; nach 60 s `logcat -d -s VigilTakt:I Vigil:I` | **kein** `SOLL_ABWEICHUNG` (keine Meldung „Schutz weicht vom Soll ab“); entweder nichts (Nachlesen las „an“) oder Protokoll-Zustand „kurz nach dem Start „aus“ gelesen (Rücklesen asynchron), ohne Meldung nachgezogen: dhcp_hostname“; `${A} ruecklesen --es id dhcp_hostname` ⇒ `ist=true` (oder `null`) |
+| D2-Befund 4/5 | nach dem Neustart Protokoll-Seite | Zustand „Gerät startete mit Prüfzustand unbekannt / dm-verity …“ (kein doppeltes Leerzeichen); Zustand „Vor-Neustart-Sicherheitsprotokoll: …“ |
+| E-55 Neustart-Kachel | Kachel-Testweg wie M3 (`${A} kachel --es id neustart --ez oeffnen true`), „Jetzt neu starten (mit PIN)“ | PIN-Dialog **ohne** Code-Umschalter; Knopf „Mit Biometrie“ nur, wenn Biometrie zugelassen ist (am Emulator meist nicht ⇒ nur PIN; Biometrie-Weg per Unit-Test `M4SeitenTest` E-55). Mit ‹PIN› nur als angekündigte Karte (Neustart) |
+
+**Simulator-Karten** (Start → Einstellungen → „Simulator (Debug)“; je Knopf einmal tippen, **zwischen gleichen Arten
+> 60 s**; Ergebnis steht oben auf der Seite und im Log `logcat -d -s VigilDebug:I`; Meldung per `dumpsys notification
+--noredact | grep -A6 de.ble1st.vigil`). Erwartung je Knopf: Log `simulator <ART> (Standard <STUFE>, Kanal <kanal>): …`
+und `simulator eingespeist <ART> stufe=… kanal=…: protokolliert`; Protokoll-Ereignis der Art; Meldung im genannten Kanal
+(HINWEIS: **keine** Meldung).
+
+| Knopf | Erwartung (Stufe → Kanal, Text) |
+|---|---|
+| BEDIENUNGSHILFE_NEU | GEFAHR → `gefahr`, „Neue Bedienungshilfe aktiv“, „„Vigil-Simulator“ kann jetzt den Bildschirm lesen …“, Detail mit Paket `de.ble1st.vigil.simulator` (V-M4-01 fremder Zweig) |
+| ZUGRIFF_NEU | GEFAHR → `gefahr`, „Neuer Benachrichtigungszugriff“ |
+| GERAETEADMIN_NEU | GEFAHR → `gefahr`, „Neuer Geräteadministrator“ (V-M4-03 fremder Zweig) |
+| AUTOFILL_NEU | WARNUNG → `warnungen`, „Autofill-Dienst gewechselt“ |
+| OVERLAY_NEU | WARNUNG → `warnungen`, „Neues Overlay-Recht“ (V-M4-04 Dritt-App-Zweig) |
+| APP_AUFFAELLIG | WARNUNG → `warnungen`, „Auffällige App: Vigil-Simulator“, „… darf unbekannte Apps installieren“ |
+| ADB_AN | vor der Einführung HINWEIS → keine Meldung (protokolliert); nach der Einführung GEFAHR → `gefahr`, „USB-Debugging ist an“ |
+| NUTZER_CA_NEU | GEFAHR → `gefahr`, „Neues Nutzer-Zertifikat“ mit „CN=Vigil Simulator-CA“ (V-M4-06: echt ohne UI nicht installierbar) |
+| SICHERHEITSPROTOKOLL | GEFAHR → `gefahr`, „Sicherheitsprotokoll: Sicherheitsprotokoll wurde ausgeschaltet“ (Eintrag erscheint auf der Seite Sicherheitsprotokoll, Herkunft „Simulator“) |
+| STANDARD_APP_GEAENDERT | WARNUNG → `warnungen`, „Standard-App geändert“, „Neue Standard-App für Browser: „Vigil-Simulator“.“ (#11) |
+| KENNUNG_GEAENDERT | HINWEIS → keine Meldung; Protokoll „Gerätename: „…“ → „Vi…““ (echter Gerätename bleibt) |
+| KONTO_GEAENDERT | WARNUNG → `warnungen`, „Konto hinzugefügt“ (V-M4-10) |
+| DATENTRAEGER_EIN | HINWEIS → keine Meldung (bei gesperrtem Gerät WARNUNG); mit `usb_otg` im Soll zusätzlich `SOLL_ABWEICHUNG` |
+| DATENTRAEGER_AUS | HINWEIS → keine Meldung (V-M4-11 microSD) |
+| UHR_VERSTELLT | −2 h ⇒ WARNUNG → `warnungen`, „Uhr verstellt“; Uhr-Marke unverändert (V-M4-12) |
+| SOLL_ABWEICHUNG | nach der Einführung: WARNUNG → `warnungen`, „Schutz weicht vom Soll ab“, `ids: usb_file_transfer`, `reparatur: repariert` (echter Abgleich, Gerät unverändert); vorher „keine gesetzte Soll-ID …“ (V-M4-09 ergänzend) |
+| PROTOKOLL_BRUCH | GEFAHR → `gefahr`, „Protokollkette gebrochen“, Detail „Zeile 0: Simulator“ (synthetisch – die echte Kette bleibt intakt: `${L} kette_pruefen` ⇒ `Intakt`) |
+
+**DoD-Tabelle für den Bericht:** je K-B-Ereignisart (20) eine Zeile „echt / Simulator / gezählt“, Stufe und Kanal laut
+Beleg; `BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET` nur gezählt (E-63, `${W} zustand` ⇒ `gezaehlt=`).
 
 Zum Schluss `adb -s emulator-5556 uninstall de.ble1st.vigil.testapp` und `${A} setzen --es id app_allowlist_suspension
 --ez ziel false` bzw. `permission_guard … false` (PIN-Simulation) – oder `tools/emulator.sh reset`.
 
 ## Offen
 
-1. Sonnet-Kurztest **M4 Dl. 3** (Anleitung oben).
+1. Sonnet-Gesamttest **„Emulatortest M4 (Gesamt)“** (Anleitung oben) inkl. DoD-Tabelle je K-B-Ereignisart.
 2. Konsist-Regel 4 „Produktionserzeuger“: 10 Arten offen (Liste `OFFEN`, nur K-C, M5).
 3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-5. App-Logik-IDs wirken als Merker (E-40); seit Dl. 3 lesen Zero-Trust (`app_allowlist_suspension`) und
-   Berechtigungs-Wächter (`permission_guard`) den **Soll**; die Automaten folgen in M5.
+5. App-Logik-IDs wirken als Merker (E-40); Zero-Trust und Berechtigungs-Wächter lesen den **Soll**; Automaten in M5.
 6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
-7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7; die Mitteilungen „Neue App pausiert“/„Rechte
-   entzogen“ öffnen `Apps` (Platzhalter bis Dl. 4: Freigeben, Vertrauen, Rechte zurückgeben mit PIN).
-8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Boot-Spur-Marke wird geschrieben, bewertet ab M5.
-9. „Übernehmen“ mit PIN: Kernweg `Dienste.grundlinieUebernehmen` fertig, Oberfläche (Wächter-Seite) in Dl. 4.
-10. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
-    prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
-11. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart (der Prozess startet als Device Admin); ein eigener
+7. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
+   `Update`).
+8. Boot-Spur-Marke wird geschrieben, bewertet ab M5.
+9. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
+   prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
+10. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart (der Prozess startet als Device Admin); ein eigener
     Boot-Schritt wäre doppelt. Die Freigabeliste überlebt eine Deinstallation (wie Warden `TrustedApps`).
-12. Debug-Befunde Dl. 2 (Testbericht) – Bearbeitung in Dl. 4 mit den Seiten.
+11. D2-Befund 6 (`dhcp_hostname` nach dem Start) am Core-M6 prüfen: kommt die Zustandszeile „ohne Meldung
+    nachgezogen“ auch dort, oder liest das Nachlesen „an“? [Einschätzung: asynchrones Laden der WLAN-Einstellungen]
+12. M4-Dl.-3-Befunde (Testbericht D3): 1 „Rechte entziehen“ ohne erteiltes Recht nagelt nichts fest (vermutlich
+    gewollt), 3 Systemrücknahme außerhalb der zwei Boot-Restriktionen nennt im Detail den Android-Schlüssel statt
+    Katalog-ID/Klartext, 4/6/7 Anleitung (Entprellung, Quoting, Abgleich-Log – in die Gesamtanleitung übernommen), 5
+    Einmal-Schlüssel der Systemrücknahme wird auch bei Entprellung verbraucht, 8 Zero-Trust-Grundlinie fällt erst beim
+    nächsten Lauf weg, 10 `KENNUNGEN` am Emulator „1 von 6 lesbar“ (am Core-M6 mit E-67 prüfen). Bearbeitung in M5 nach
+    Supervisor-Entscheidung.
 
 ## Nächste Schritte
 
-- Sonnet-Kurztest M4 Dl. 3 mit `reset` und `:testapk`, danach Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/
-  Sicherheitsprotokoll, „übernehmen“ und Freigeben/Vertrauen mit PIN, Debug-Simulatoren-Seite, E-55, Version 0.5.0).
+- Sonnet-Gesamttest M4 mit `reset`, Debug-APK 0.5.0 und `:testapk`; danach M5 (Gerät in fremder Hand, Automaten,
+  Reaktionen, Seiten `Reaktionen`/`Automatik`).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

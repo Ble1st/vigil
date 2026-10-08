@@ -1,8 +1,41 @@
 # Änderungen
 
-## Unreleased – 0.5.0 – M4 Wächter K-B + Infrastruktur
+## 0.5.0 (versionCode 5) – 08.10.2026 – M4 Wächter gegen Schadsoftware
 
-versionCode bleibt 4 bis Durchlauf 4 (Version 0.5.0).
+Zusammenfassung Durchlauf 1–4: Laufzeit-Infrastruktur (Strang, Prozessanker, Device-Admin-Rückrufe, Boot-Abgleich,
+Worker-Takte 6 h/24 h/7 d, Melder mit genau drei Kanälen, SelfGrant), Soll-Abgleich #21, Kettenalarm #22,
+Wächter-Gesundheit #23 (Ausfall ≠ Zustand), alle **Wächter K-B #1–#20** mit Lesern in `:waechter`, Bewertern in
+`:kern` und Auslösern in `:laufzeit` (alle 20 K-B-Ereignisarten mit echtem Erzeuger), Aufträge an Apps im einen
+Änderungspfad (Zero-Trust, App-Prüfung, Berechtigungs-Wächter), die Seiten **Wächter**, **Wächter-Detail**,
+**Meldungen**, **Apps**, **Eingabe**, **Sicherheitsprotokoll**, der Debug-**Simulator** für jede K-B-Ereignisart (nur
+Debug-Build) und das Testmodul `:testapk`. Entscheidungen E-55…E-70.
+
+### Durchlauf 4 – 08.10.2026 (Seiten, Simulator, Befunde, E-66…E-70)
+
+- Plan: Entscheidungen E-66 (Zero-Trust nie rückwirkend), E-67 (`BLUETOOTH_CONNECT` selbst gewährt), E-68 (keine
+  Reaktionszeile „MELDEN übersprungen (Hinweis)“), E-69 (`:testapk` als 11. Modul), E-70 (Gesamtlauf nach
+  Einführung und Stufenwechsel).
+- `:ui`: Seiten Wächter (Zustand und Prüfung/Ausfall getrennt, „Jetzt prüfen“, M5-Wächter „kommt“), Wächter-Detail
+  (Beschreibung, Grundlinie gekürzt, letzte Ereignisse, „Grundlinie übernehmen“ mit frischer PIN), Meldungen
+  (ab WARNUNG, Filter, Detail, „gelesen“ nur lokal), Apps (Status/Befunde, Freigeben/Vertrauen/Rechte zurück als
+  Auftrag mit frischem Nachweis, Sensorrechte ohne Knopf, Zero-Trust-Band), Eingabe (System „immer erlaubt“, Dritt
+  schaltbar, L4 erklärt), Sicherheitsprotokoll (Stufe/Tag/Zeit, Filter, „vor Neustart“, „aus (nicht im Soll)“ mit Weg
+  zur Richtlinie); Wege von Schutz (Apps, Eingabe) und Protokoll (Sicherheitsprotokoll); Deep-Link „Apps“;
+  `Nachweisfluss.mitPinOderBiometrie` (E-55); neutrale Debug-Zusatzseite (`Zusatzseite`).
+- `:app`: `Seitenlagen` (Lagen der neuen Seiten), `Gesamtlauf` (E-70), `Bedienung` für alle neuen Seiten,
+  `neustartMitBiometrie` (E-55); `src/debug`: Seite „Simulator (Debug)“ (17 K-B-Arten durch die echten Bewerter,
+  Grundlinien/Gesundheit unberührt), `Debugseiten` (Release: leer).
+- `:kern`: E-68 in `Reaktionsplanung`; `Waechterlauf.uebernehmen(nachweis)`/`uebernehmbar`; OS_STARTUP-Text mit
+  „unbekannt“ (D2-Befund 4).
+- `:laufzeit`: `Nachlesen` im Soll-Abgleich (D2-Befund 6, `dhcp_hostname` nach dem Start ohne Fehlalarm),
+  Boot-Schritte im Logcat und Vor-Neustart-Ergebnis als Protokollzeile (D2-Befund 5), `Waechterbereich.uebernehmbar`;
+  Manifest `BLUETOOTH_CONNECT`.
+- `:geraet`: `Selbstgewaehrung.bluetooth()` (E-67). `:daten`: `OberflaechenSpeicher` mit gelesenen Meldungen.
+- Debug-Übernahme schreibt „Debug, ohne PIN“ (D2-Befund 7).
+- Konsist +2 („Simulator nur im Debug-Build“, „Erzeuger-Regel K-B vollständig und Simulator deckt K-B ab“),
+  Sensorrecht-Regel prüft auch `BLUETOOTH_SCAN`. Release (`assembleRelease`, unsigniert, R8) ohne Simulator-Klasse.
+- Tests: gesamt 640 (602 Unit + 38 Konsist, 1 abgeschaltet); neu u. a. `M4SeitenTest` 12, `M4ComposeTest` 5,
+  Roborazzi 7 Bilder hell/dunkel, `GesamtlaufTest` 2, Nachlesen-/Boot-/OS_STARTUP-Tests.
 
 ### Durchlauf 3 – 08.10.2026 (Wächter K-B #12–#20, E-63…E-65)
 
