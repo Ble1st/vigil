@@ -1,8 +1,10 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
@@ -103,5 +105,22 @@ class ProtokollTest {
         val vm = ProtokollViewModel(ui).also { it.laden() }
         vm.typ(Typfilter.SONSTIGE)
         assertEquals(listOf(fremd), vm.stand.value.gefiltert)
+    }
+
+    @Test
+    fun `Nachtest 081 Befund 4 - Rueckkehr nennt den Waechter und einmal wieder in Ordnung`() {
+        fun befund(art: Befundart, text: String): Kettenzeile {
+            val b = Waechterbefund("Soll-Abgleich", art, text, 1L, 1L)
+            val inhalt = Eintraege.json.encodeToString(Waechterbefund.serializer(), b)
+            return Beispielprotokoll.zeile(1, Eintragstyp.WAECHTER, inhalt)
+        }
+        val rueckkehr = ProtokollZustand.kurz(befund(Befundart.IN_ORDNUNG, "wieder in Ordnung"))
+        assertEquals("Soll-Abgleich: wieder in Ordnung", rueckkehr)
+        assertEquals(1, Regex("wieder in Ordnung").findAll(rueckkehr).count())
+        assertEquals("Soll-Abgleich: wieder in Ordnung", ProtokollZustand.kurz(befund(Befundart.IN_ORDNUNG, "")))
+        assertEquals(
+            "Soll-Abgleich: Ausfall – Debug: provozierter Ausfall",
+            ProtokollZustand.kurz(befund(Befundart.AUSFALL, "Debug: provozierter Ausfall")),
+        )
     }
 }

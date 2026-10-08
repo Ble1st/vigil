@@ -19,6 +19,7 @@
     <string name="schutz_unterwegs_text">Für Reisen und Grenzen: kurze Fristen, Biometrie und Kamera am Sperrbildschirm aus. Aus schaltet nur seine eigenen Richtlinien ab.</string>
     <string name="schutz_adb_jetzt">ADB-Sperre jetzt</string>
     <string name="schutz_adb_jetzt_text">Aus: USB-Debugging bleibt vorerst erlaubt, der Rest der Stufe gilt. Die Startseite zeigt dann „ADB-Sperre offen“.</string>
+    <string name="schutz_adb_jetzt_an_text">An: USB-Debugging wird mit der Stufe gesperrt; der adb-Zugriff endet und die Entwickleroptionen gehen aus. Rückweg: unter „Alle Richtlinien“ die Sperre „USB-Debugging (adb) sperren“ aufheben (PIN) und USB-Debugging danach selbst in den Entwickleroptionen einschalten – das Aufheben allein schaltet adb nicht wieder ein.</string>
     <string name="schutz_vorschau">Vorschau</string>
     <string name="schutz_vorschau_zahlen">Richtlinien an: %1$d · aus: %2$d</string>
     <string name="schutz_vorschau_leer">Keine Änderung gegenüber dem Soll.</string>

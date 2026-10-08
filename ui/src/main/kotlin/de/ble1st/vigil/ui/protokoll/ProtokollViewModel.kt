@@ -114,7 +114,7 @@ data class ProtokollZustand(
                 ).joinToString(" · ")
                 // M5-D3-Befund 4: der Klartext-Titel der Art (Meldetexte), nie aus dem Enum-Namen gebaut.
                 else -> Eintraege.alsEreignis(z)?.let { "${Meldetexte.fuer(it).titel} (${wort(it.stufe.name)})" }
-                    ?: Eintraege.alsWaechterbefund(z)?.let { "${it.quelle}: ${wort(it.art.name)} – ${it.text}" }
+                    ?: Eintraege.alsWaechterbefund(z)?.let { befundKurz(it.quelle, wort(it.art.name), it.text) }
                     ?: z.inhalt
             }
             return if (text.length > KURZ) text.take(KURZ) + "…" else text
@@ -153,6 +153,17 @@ data class ProtokollZustand(
         )
 
         fun wort(roh: String): String = WOERTER[roh] ?: roh.lowercase().replace('_', ' ')
+
+        /**
+         * Befundzeile „Wächter: Art – Text“; 0.8.1-Nachtest Befund 4: sagt der Text nichts über die Art hinaus (leer
+         * oder gleich, z. B. „wieder in Ordnung“), steht die Art nur einmal da.
+         */
+        fun befundKurz(quelle: String, art: String, text: String): String =
+            if (text.isBlank() || text.trim().equals(art, ignoreCase = true)) {
+                "$quelle: $art"
+            } else {
+                "$quelle: $art – $text"
+            }
 
         private const val KURZ = 140
     }

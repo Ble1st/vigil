@@ -49,11 +49,25 @@ Eigene AVD `vigil-api35` (API 35 `google_apis` x86_64, ohne Play Store), Port **
 trotzdem nie beide gleichzeitig betreiben), Snapshot `vigil-do-basis`.
 
 ```sh
-tools/emulator-einrichten.sh        # einmalig: Systemabbild laden, AVD anlegen (--neu: neu anlegen)
-tools/emulator.sh start             # Kaltstart ohne Snapshot, headless
+tools/emulator-einrichten.sh        # einmalig: Systemabbild laden, AVD anlegen (--neu: neu anlegen, --name AVD)
+tools/emulator.sh start             # Kaltstart ohne Snapshot, headless (Datenpartition samt Device Owner bleibt)
+tools/emulator.sh start-neu         # frischer Zustand ohne Device Owner: LÖSCHT die Datenpartition (siehe unten)
 tools/emulator.sh reset             # Snapshot vigil-do-basis laden (Testkarten beginnen hiermit)
 tools/emulator.sh snapshot-sichern  # aktuellen Zustand als vigil-do-basis sichern
 tools/emulator.sh status | stop
+```
+
+**Frischer Zustand ohne Device Owner** (z. B. Karte „Provisioning-Erststart“): `start` lädt keinen Snapshot, behält
+aber die Datenpartition samt Device Owner. `tools/emulator.sh start-neu [--fenster]` startet mit `-wipe-data
+-no-snapshot-load -no-snapshot-save` – die Datenpartition der AVD wird gelöscht, beim Beenden wird kein Snapshot
+geschrieben. Bei der AVD, die den Basis-Snapshot `vigil-do-basis` trägt, verweigert `start-neu` ohne `--ja-loeschen`.
+Empfohlen ist eine **zweite AVD** nur für frische Tests (Name frei wählbar):
+
+```sh
+tools/emulator-einrichten.sh --name vigil-api35-frisch
+VIGIL_AVD=vigil-api35-frisch tools/emulator.sh start-neu
+VIGIL_AVD=vigil-api35-frisch tools/emulator.sh provisionieren
+VIGIL_AVD=vigil-api35-frisch tools/emulator.sh stop
 ```
 
 Provisioning (Gerät/Emulator ohne Konten):

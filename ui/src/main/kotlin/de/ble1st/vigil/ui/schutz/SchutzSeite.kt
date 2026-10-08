@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.schutz
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -111,7 +112,7 @@ fun SchutzInhalt(z: SchutzZustand, zurueck: (() -> Unit)?, a: Schutzaktionen) {
             Trennlinie()
             SchalterZeile(
                 titel = stringResource(R.string.schutz_adb_jetzt),
-                beschreibung = stringResource(R.string.schutz_adb_jetzt_text).takeIf { lage.hinweise },
+                beschreibung = stringResource(adbJetztText(e.adbSperre)).takeIf { lage.hinweise },
                 an = e.adbSperre,
                 onAenderung = a.adbSperre,
                 modifier = Modifier.testTag("adb_jetzt"),
@@ -239,3 +240,12 @@ private fun Einzelschalter(lage: Schutzlage, aktiv: Boolean, einzeln: (KatalogId
         }
     }
 }
+
+/**
+ * 0.8.1-Nachtest Befund 5: der Text unter „ADB-Sperre jetzt“ beschreibt den **aktuellen** Schalterzustand (an: Sperre
+ * mit der Stufe samt Rückweg, Konzept „Aufheben stellt adb nicht her“; aus: adb bleibt vorerst offen). Einführung
+ * (Stufen-Schritt) und Stufen-Seite nutzen denselben Text (E-48).
+ */
+@StringRes
+internal fun adbJetztText(an: Boolean): Int =
+    if (an) R.string.schutz_adb_jetzt_an_text else R.string.schutz_adb_jetzt_text

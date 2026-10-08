@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.8.2 – Restbefunde Emulator-Nachtest 0.8.1 (versionCode 10) – 08.10.2026
+
+- **Protokoll** (Befund 4): Die Zeile am Ende eines Ausfalls lautet „Soll-Abgleich: wieder in Ordnung“ statt
+  „Soll-Abgleich: wieder in Ordnung – wieder in Ordnung“ (Wächtername und „wieder in Ordnung“ je einmal).
+- **Schalter „ADB-Sperre jetzt“** (Befund 5) in der Einführung und auf der Stufen-Seite: Der Text darunter folgt dem
+  Schalter. An: USB-Debugging wird mit der Stufe gesperrt, der adb-Zugriff endet, samt Rückweg (Sperre unter „Alle
+  Richtlinien“ aufheben, adb danach selbst in den Entwickleroptionen einschalten); aus: bisheriger Text.
+- **`tools/emulator.sh start-neu`** (Befund 2): frischer Zustand ohne Device Owner (`-wipe-data -no-snapshot-load
+  -no-snapshot-save`) mit deutlicher Warnung; verweigert bei der AVD mit dem Basis-Snapshot `vigil-do-basis` ohne
+  `--ja-loeschen`. `tools/emulator-einrichten.sh --name <AVD>` legt eine zweite AVD für frische Tests an (empfohlen
+  `vigil-api35-frisch`). `start`, `reset`, `snapshot-sichern`, `stop` unverändert.
+- Anleitung Karte „Provisioning-Erststart“: Bildschirmschutz für Screenshots aus, PIN-Feld auf API 36 rund 63 px
+  höher, Fehlerpfad „Versuch 1“ nur auf API 36 belegt.
+- Update-Probe jetzt 0.8.2-probe (vc 11).
+
 ## 0.8.1 – M7-Gesamttest-Befunde (versionCode 9) – 08.10.2026
 
 - **Kein stehender Ausfall mehr nach der Provisionierung per adb** (Befund 1): `dpm set-device-owner` aktiviert erst

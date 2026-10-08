@@ -34,6 +34,7 @@ import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
+import de.ble1st.vigil.ui.schutz.adbJetztText
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.protokoll.Exportname
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
@@ -220,7 +221,7 @@ private fun StufenSchritt(z: EinfuehrungZustand, a: Einfuehrungsaktionen) {
     }
     SchalterZeile(
         titel = stringResource(R.string.schutz_adb_jetzt),
-        beschreibung = stringResource(R.string.schutz_adb_jetzt_text),
+        beschreibung = stringResource(adbJetztText(z.adbSperre)),
         an = z.adbSperre,
         onAenderung = a.adbSperre,
         modifier = Modifier.testTag("adb_jetzt"),
