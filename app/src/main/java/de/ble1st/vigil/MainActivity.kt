@@ -7,14 +7,20 @@ import androidx.fragment.app.FragmentActivity
 
 /**
  * Die Haupt-Activity (Plan §3.3): alle Seiten über Navigation Compose. `FragmentActivity`, weil `BiometricPrompt`
- * (androidx.biometric 1.1.0) eine braucht. Sichere Fenster setzen ab M3 die PIN-, Codes- und Nachweis-Seiten selbst
- * (`ui/nachweis/SichererBereich`); die übrigen Seiten bleiben in Dl. 1 fotografierbar.
+ * (androidx.biometric 1.1.0) eine braucht. **Sichere Fenster** (E-50): [Fensterregeln] vor dem Inhalt und bei jedem
+ * Fortsetzen (der Debug-Schalter wirkt so nach Home + App); Dialoge setzen `sichereDialogEigenschaften()`.
  */
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        Fensterregeln.anwenden(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val bedienung = (application as VigilApplication).dienste.bedienung
         setContent { VigilApp(bedienung) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Fensterregeln.anwenden(this)
     }
 }

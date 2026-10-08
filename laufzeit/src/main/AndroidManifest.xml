@@ -11,5 +11,32 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
             </intent-filter>
         </service>
+
+        <!-- Schnelleinstellungs-Kacheln (M3 Dl. 3): nur das System darf binden (BIND_QUICK_SETTINGS_TILE).
+             USB-Übertragung ist ein Schalter (TOGGLEABLE_TILE); Ausschalten nur über die Entschärfen-Activity. -->
+        <service
+            android:name=".kachel.UsbUebertragungKachel"
+            android:exported="true"
+            android:icon="@drawable/vigil_kachel_usb"
+            android:label="@string/kachel_usb"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <!-- Neustart ist eine Aktion, kein Schalter (kein TOGGLEABLE_TILE). -->
+        <service
+            android:name=".kachel.NeustartKachel"
+            android:exported="true"
+            android:icon="@drawable/vigil_kachel_neustart"
+            android:label="@string/kachel_neustart"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

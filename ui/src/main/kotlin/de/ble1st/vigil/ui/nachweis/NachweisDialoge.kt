@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
 import de.ble1st.vigil.design.VigilTypo
@@ -47,6 +46,9 @@ import kotlinx.coroutines.launch
 
 /** Weg zu „Codes neu erzeugen“ (bereitgestellt von der Navigation); `null` = nur der Hinweistext. */
 val LocalCodesOeffnen = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Weg zu „PIN vergessen“ (E-51, bereitgestellt von der Navigation); `null` = kein Link (Entschärfen-Activity). */
+val LocalPinVergessenOeffnen = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Zeigt den Dialog des [fluss] (PIN, Wort, Urteil, Code-Hinweis) – nichts, solange keiner offen ist. */
 @Composable
@@ -64,7 +66,7 @@ fun NachweisDialoge(fluss: Nachweisfluss, schutz: Boolean) {
 /** PIN-Eingabe als Dialog mit eigenem sicheren Fenster. */
 @Composable
 fun PinDialog(d: Dialogzustand.Pin, fluss: Nachweisfluss, schutz: Boolean) {
-    Dialog(onDismissRequest = fluss::abbrechen, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = fluss::abbrechen, properties = sichereDialogEigenschaften(systembreite = false)) {
         SichererBereich(schutz)
         PinInhalt(d, fluss)
     }
@@ -118,6 +120,12 @@ fun PinInhalt(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
                         }
                     }
                 }) { Text(stringResource(R.string.nachweis_biometrie)) }
+            }
+            LocalPinVergessenOeffnen.current?.let { vergessen ->
+                TextButton(onClick = {
+                    fluss.abbrechen()
+                    vergessen()
+                }) { Text(stringResource(R.string.pin_vergessen_link)) }
             }
             TextButton(onClick = fluss::abbrechen) { Text(stringResource(R.string.abbrechen)) }
         }
@@ -177,6 +185,7 @@ private fun CodeEingabe(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
 fun CodeHinweisDialog(uebrig: Int, codesOeffnen: (() -> Unit)?, onSchliessen: () -> Unit) {
     AlertDialog(
         onDismissRequest = onSchliessen,
+        properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(R.string.code_hinweis_titel), style = MaterialTheme.typography.headlineSmall) },
         text = {
@@ -221,6 +230,7 @@ fun WortDialog(d: Dialogzustand.Wort, fluss: Nachweisfluss, schutz: Boolean) {
     var eingabe by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = fluss::abbrechen,
+        properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(R.string.wort_titel), style = MaterialTheme.typography.headlineSmall) },
         text = {
@@ -266,6 +276,7 @@ fun WortDialog(d: Dialogzustand.Wort, fluss: Nachweisfluss, schutz: Boolean) {
 fun UrteilDialog(codes: List<Pruefcode>, grund: String, onSchliessen: () -> Unit) {
     AlertDialog(
         onDismissRequest = onSchliessen,
+        properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(R.string.urteil_titel), style = MaterialTheme.typography.headlineSmall) },
         text = { UrteilInhalt(codes, grund) },

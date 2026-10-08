@@ -36,5 +36,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.fragment)
+    // KachelEntschaerfenActivity: ViewModel der Seite aus :ui (viewModel { … }).
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.core)
 }

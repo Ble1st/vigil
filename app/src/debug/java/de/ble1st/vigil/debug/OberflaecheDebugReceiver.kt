@@ -12,8 +12,9 @@ import java.io.File
  * **Nur Debug** (`app/src/debug`): Hilfen für den Emulatortest der Oberfläche (M3). Ausgabe per
  * `adb logcat -s VigilDebug:I`. Befehle (`--es befehl …`):
  *
- * * `bildschirmschutz` – `--ez an false` schaltet FLAG_SECURE auf PIN-, Codes- und Nachweis-Seiten für Fotos ab,
- *   `--ez an true` wieder an (Standard: an, wie im Release). Wirkt beim nächsten Öffnen der Seite.
+ * * `bildschirmschutz` – `--ez an false` schaltet FLAG_SECURE **global** für Fotos ab (alle Activities und Dialoge,
+ *   E-50), `--ez an true` wieder an (Standard: an, wie im Release). Wirkt beim nächsten Öffnen bzw. Fortsetzen einer
+ *   Seite (Home + App) und für jeden danach geöffneten Dialog.
  * * `export` – derselbe einfache Export wie der Einführungsschritt (E-46), aber ohne SAF-Dialog in
  *   `/sdcard/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip` (per `adb pull`); setzt
  *   `letzterExportWandMs` und schreibt die Zeile SICHERHEIT „Export geschrieben …“.

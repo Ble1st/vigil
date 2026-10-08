@@ -1,5 +1,12 @@
 package de.ble1st.vigil
 
+import de.ble1st.vigil.ui.nachweis.Neustartantwort
+import de.ble1st.vigil.ui.nachweis.Kachellage
+import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
+import de.ble1st.vigil.kern.reaktion.Handneustart
+import de.ble1st.vigil.kern.aenderung.Kachelstand
+import de.ble1st.vigil.kern.aenderung.Kachelart
+import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -194,6 +201,9 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             letzterExportWandMs = d.daten.export.letzterExportWandMs(),
             version = version(),
             commit = BuildConfig.COMMIT,
+            buildTyp = BuildConfig.BUILD_TYPE,
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE.toLong(),
         )
     }
 
@@ -202,6 +212,28 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
 
     override suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung =
         strang<PinAenderung>(PinAenderung.NichtSpeicherbar) { d.nachweis.pinAendern(alt, neu, wiederholung) }
+
+    override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =
+        strang<PinNeuMitCode>(PinNeuMitCode.NichtSpeicherbar) { d.nachweis.pinMitCode(code, neu, wiederholung) }
+
+    // --- Kachel-Entschärfen ---
+
+    /** Keyguard aktiv (auch ohne sichere Sperre) – dann nur der Hinweis „Erst Gerät entsperren“. */
+    override fun geraetGesperrt(): Boolean =
+        runCatching { app.getSystemService(KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(true)
+
+    override suspend fun kachellage(art: Kachelart): Kachellage =
+        strang(Kachellage(Kachelstand.NICHT_VERFUEGBAR, null)) {
+            Kachellage(d.kachelschalter.stand(art), runCatching { d.zustand.anrufAktiv() }.getOrNull())
+        }
+
+    /** Frische PIN im selben Vorgang (`Nachweisstelle.mitPin`), dann der eine Neustart-Weg mit Anruf-Regel. */
+    override suspend fun neustartMitPin(pin: CharArray): Neustartantwort =
+        strang(Neustartantwort(Pinantwort.NichtPruefbar, null)) {
+            var neustart: Handneustart? = null
+            val a = d.nachweis.mitPin(pin) { neustart = d.reaktionen.neustartVonHand("Kachel, mit PIN") }
+            Neustartantwort(a, neustart)
+        }
 
     override suspend fun codesNeu(pin: CharArray): Codeserneuerung = strang(CODES_UNPRUEFBAR) {
         var codes: List<String>? = null

@@ -7,6 +7,7 @@ import de.ble1st.vigil.ui.einstellungen.Einstellungen
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
+import de.ble1st.vigil.ui.einstellungen.PinVergessen
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.nachweis.Nachweis
 import de.ble1st.vigil.ui.protokoll.Export
@@ -71,9 +72,10 @@ enum class Seite(
     EINSTELLUNGEN(Einstellungen, R.string.seite_einstellungen, R.string.zweck_einstellungen, 3),
     CODES(Codes, R.string.seite_codes, R.string.zweck_codes, 3),
     PIN_AENDERN(PinAendern, R.string.seite_pin_aendern, R.string.zweck_pin_aendern, 3),
+    PIN_VERGESSEN(PinVergessen, R.string.seite_pin_vergessen, R.string.zweck_pin_vergessen, 3),
     WERTE(Massnahmenwerte, R.string.seite_werte, R.string.zweck_werte, 3),
     UPDATE(Update, R.string.seite_update, R.string.zweck_update, 7),
-    INFO(Info, R.string.seite_info, R.string.zweck_info, 7),
+    INFO(Info, R.string.seite_info, R.string.zweck_info, 3),
     NACHWEIS(Nachweis, R.string.seite_nachweis, R.string.zweck_nachweis, 3),
     ;
 
@@ -88,6 +90,7 @@ enum class Seite(
             WAECHTER -> listOf(WAECHTER_DETAIL, MELDUNGEN, REAKTIONEN, AUTOMATIK, KIOSK)
             PROTOKOLL -> listOf(SICHERHEITSPROTOKOLL, WOCHENBERICHT, EXPORT, EXPORT_PRUEFEN)
             EINSTELLUNGEN -> listOf(PIN_AENDERN, CODES, WERTE, UPDATE, INFO)
+            PIN_AENDERN, NACHWEIS -> listOf(PIN_VERGESSEN)
             else -> emptyList()
         }
 }

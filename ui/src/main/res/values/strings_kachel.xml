@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Entschärfen aus einer Kachel, PIN vergessen, Info (M3 Dl. 3). -->
+<resources>
+    <string name="kachel_usb_titel">USB-Dateiübertragung erlauben</string>
+    <string name="kachel_usb_text">Das Lockern aus der Schnelleinstellung braucht deinen Nachweis: PIN, Wiederherstellungscode oder Fingerabdruck.</string>
+    <string name="kachel_usb_erlaubt">USB-Dateiübertragung erlaubt.</string>
+    <string name="kachel_neustart_titel">Gerät neu starten</string>
+    <string name="kachel_neustart_text">Nach dem Neustart ist das Gerät im Zustand vor der ersten Entsperrung: Die Schlüssel sind aus dem Speicher, nur deine Displaysperre öffnet es wieder, ein Fingerabdruck reicht nicht. Der Neustart braucht deine Vigil-PIN.</string>
+    <string name="kachel_neustart_knopf">Jetzt neu starten (mit PIN)</string>
+    <string name="kachel_neustart_anruf">Während eines Anrufs startet Vigil nicht neu – der Notruf geht vor. Versuche es nach dem Gespräch noch einmal.</string>
+    <string name="kachel_neustart_laeuft">Neustart wird ausgelöst …</string>
+    <string name="kachel_neustart_fehler">Android hat den Neustart abgelehnt. Einzelheiten stehen im Protokoll.</string>
+    <string name="kachel_laedt">Einen Moment …</string>
+    <string name="kachel_gesperrt">Erst Gerät entsperren. Vigil fragt nach deinem Nachweis nur auf einem entsperrten Gerät.</string>
+    <string name="kachel_nicht_verfuegbar">Nicht verfügbar: Vigil ist nicht Geräteeigentümer, oder der Stand ist gerade nicht lesbar. Nichts geändert.</string>
+    <string name="kachel_schliessen">Schließen</string>
+
+    <!-- PIN vergessen (E-51) -->
+    <string name="pin_vergessen_link">PIN vergessen? Mit Wiederherstellungscode</string>
+    <string name="pin_vergessen_zurueck">Doch mit alter PIN</string>
+    <string name="pin_neu_setzen_knopf">Neue PIN setzen</string>
+    <string name="seite_pin_vergessen">PIN vergessen</string>
+    <string name="zweck_pin_vergessen">Neue PIN mit einem Wiederherstellungscode setzen; der Code wird verbraucht.</string>
+    <string name="pin_code">Einen deiner Wiederherstellungscodes eingeben</string>
+    <string name="pin_code_ungueltig">So sieht ein Code nicht aus (XXXX-XXXX).</string>
+    <string name="pin_neu_gesetzt">Neue PIN gesetzt. Der Code ist verbraucht – noch gültige Codes: %1$d.</string>
+    <string name="pin_code_falsch">Der Code passt nicht (Fehlversuche: %1$d). Bitte neu beginnen.</string>
+    <string name="pin_code_keine">Es gibt keine gültigen Wiederherstellungscodes mehr.</string>
+    <string name="pin_codes_knapp">Weniger als zwei Codes übrig: Erzeuge bald neue (Einstellungen → Wiederherstellungscodes).</string>
+
+    <!-- Info -->
+    <string name="info_version_name">Version</string>
+    <string name="info_version_code">Versionsnummer (versionCode)</string>
+    <string name="info_build">Build-Typ</string>
+    <string name="info_module">Module</string>
+    <string name="info_module_text">:app, :kern, :geraet, :daten, :waechter, :laufzeit, :design, :ui, :testing, :pruefung-architektur</string>
+    <string name="info_lizenzen">Lizenzen</string>
+    <string name="info_lizenzen_text">Vigil ist ein privates Projekt ohne Weitergabe. Verwendete Bibliotheken unter der Apache-Lizenz 2.0: AndroidX (Core, Activity, Fragment, Lifecycle, Navigation, Biometric, Compose mit Material 3), Kotlin-Standardbibliothek, kotlinx.coroutines, kotlinx.serialization. Symbole im Stil Material Symbols (Apache-Lizenz 2.0). Nur zum Testen (nicht in der App): JUnit, Robolectric, Roborazzi, kotest, Konsist.</string>
+</resources>

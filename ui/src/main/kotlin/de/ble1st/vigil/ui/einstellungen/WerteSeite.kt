@@ -41,6 +41,7 @@ import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
 /** Maßnahmenwerte mit ViewModel (E-43). */
 @Composable
@@ -143,6 +144,7 @@ private fun WertDialog(a: Wertart, w: Einstellwerte, onSchliessen: () -> Unit, u
     var neu by remember(a, w) { mutableStateOf(w) }
     AlertDialog(
         onDismissRequest = onSchliessen,
+        properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(a.titel), style = MaterialTheme.typography.headlineSmall) },
         text = {

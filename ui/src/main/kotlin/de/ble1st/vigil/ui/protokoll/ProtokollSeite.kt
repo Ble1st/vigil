@@ -38,6 +38,7 @@ import de.ble1st.vigil.ui.schutz.Wertzeile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
 /** Protokoll-Seite mit ViewModel (liest beim Öffnen einmal). */
 @Composable
@@ -158,6 +159,7 @@ private fun Zeile(k: Kettenzeile, onClick: () -> Unit) {
 private fun Detail(k: Kettenzeile, onSchliessen: () -> Unit) {
     AlertDialog(
         onDismissRequest = onSchliessen,
+        properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(R.string.prot_detail, k.n), style = MaterialTheme.typography.headlineSmall) },
         text = {

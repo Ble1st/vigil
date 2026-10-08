@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import de.ble1st.vigil.Dienste
+import de.ble1st.vigil.KachelEntschaerfenActivity
 import de.ble1st.vigil.VigilApplication
+import de.ble1st.vigil.kern.aenderung.Kachelart
+import de.ble1st.vigil.kern.aenderung.Kachelschritt
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -32,9 +35,15 @@ import de.ble1st.vigil.kern.profil.Profile
  * * `selbsttest` – Prüfstellen-Selbsttest erneut ausführen.
  * * `abgleich` – Soll-Abgleich (Herkunft ABGLEICH, nur verschärfend) für alle Soll-IDs.
  * * `stufe` – `--es stufe ALLTAG|FESTUNG` (M3 Dl. 1): Stufenwahl über den Änderungspfad wie der Einführungsschritt,
- *   aber mit den am Emulator verbotenen IDs ([NIE_AM_EMULATOR]: adb, Installation, Netz, Werksreset, …) als einzeln
+ *   aber mit den am Emulator verbotenen IDs ([NIE_AM_EMULATOR]: adb, Installation, Netz, …) als einzeln
  *   abgewählt – so lässt sich die Einführung am Emulator abschließen, ohne adb zu verlieren. Debug-Nachweis wie bei
  *   `setzen`, Rückfragen werden bestätigt.
+ *
+ * * `kachel` – `--es id usb_file_transfer|neustart` (M3 Dl. 3, Karte V-M3-05): `--ez ziel true` tippt die Kachel an
+ *   wie die Schnelleinstellung (`Kachelschalter.antippen`: aus ⇒ verschärfen mit Herkunft KACHEL, an ⇒
+ *   `ENTSCHAERFEN`); `--ez ziel false` schickt die Lockerung **direkt mit Herkunft KACHEL** durch den Pfad
+ *   (Erwartung `VERWEIGERT codes=[KACHEL_NUR_IN_APP]`); `--ez oeffnen true` öffnet die `KachelEntschaerfenActivity`
+ *   (wie die Kachel bei „an“ bzw. die Neustart-Kachel) – Ersatz, falls `cmd statusbar click-tile` fehlt.
  *
  * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Gearbeitet wird auf dem einen Strang der
  * App (`Dienste.strang`), mit `goAsync`.
@@ -50,9 +59,11 @@ class AenderungDebugReceiver : BroadcastReceiver() {
             herkunft = intent.getStringExtra("herkunft"),
             bestaetigen = intent.getBooleanExtra("bestaetigen", false),
             unlesbar = intent.getStringExtra("unlesbar"),
+            oeffnen = intent.getBooleanExtra("oeffnen", false),
         )
+        val app = context.applicationContext
         d.strang.einreihen {
-            runCatching { ausfuehren(d, befehl, auftrag) }
+            runCatching { if (befehl == "kachel") kachel(app, d, auftrag) else ausfuehren(d, befehl, auftrag) }
                 .onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()
         }
@@ -64,6 +75,7 @@ class AenderungDebugReceiver : BroadcastReceiver() {
         val herkunft: String?,
         val bestaetigen: Boolean,
         val unlesbar: String?,
+        val oeffnen: Boolean,
     )
 
     private fun ausfuehren(d: Dienste, befehl: String, b: Befehlsdaten) {
@@ -87,9 +99,7 @@ class AenderungDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "abgleich ${soll.ids.map { it.wert }}: ${text(r)}")
             }
             "stufe" -> stufe(d, b)
-            else -> Log.i(
-                TAG,
-                "unbekannter Befehl „$befehl“ – setzen | ruecklesen | fakten | selbsttest | abgleich | stufe")
+            else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – $BEFEHLE")
         }
     }
 
@@ -117,6 +127,31 @@ class AenderungDebugReceiver : BroadcastReceiver() {
             }
         }
         ruecklesen(d, id)
+    }
+
+    /** Kachel wie die Schnelleinstellung bzw. Lockerung direkt mit Herkunft KACHEL (V-M3-05). */
+    private fun kachel(app: Context, d: Dienste, b: Befehlsdaten) {
+        val art = if (b.id == "neustart") Kachelart.NEUSTART else Kachelart.entries.firstOrNull { it.id?.wert == b.id }
+        requireNotNull(art) { "--es id usb_file_transfer|neustart" }
+        val stand = d.kachelschalter.stand(art)
+        val id = art.id
+        when {
+            b.oeffnen -> {
+                app.startActivity(KachelEntschaerfenActivity.intent(app, art).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Log.i(TAG, "kachel ${b.id} stand=$stand: Entschärfen-Activity geöffnet")
+            }
+            !b.ziel && id != null -> {
+                val r = d.aenderungen.ausfuehren(Auftrag.Einzeln(id, false, Herkunft.KACHEL), Freigabe.KEINE, d.fakten)
+                Log.i(TAG, "kachel ${id.wert} ziel=false herkunft=KACHEL stand=$stand: ${text(r)}")
+                ruecklesen(d, id)
+            }
+            else -> {
+                val s = d.kachelschalter.antippen(art)
+                val t = if (s is Kachelschritt.Verschaerft) text(s.ergebnis) else s.javaClass.simpleName.uppercase()
+                Log.i(TAG, "kachel ${b.id} antippen stand=$stand: $t")
+                id?.let { ruecklesen(d, it) }
+            }
+        }
     }
 
     /** Stufe ohne die am Emulator verbotenen IDs (einzeln abgewählt) über den Pfad, mit Debug-Nachweis. */
@@ -196,13 +231,15 @@ class AenderungDebugReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "VigilDebug"
         const val VERSUCHE = 3
-        const val BEFEHLE = "setzen | ruecklesen | fakten | selbsttest | abgleich | stufe"
+        const val BEFEHLE = "setzen | ruecklesen | fakten | selbsttest | abgleich | stufe | kachel"
 
-        /** Wie `docs/STAND.md` „Nie am Emulator setzen“: sperren adb, Installation, Netz oder den Werksreset. */
+        /**
+         * Wie `docs/STAND.md` „Nie am Emulator setzen“: sperren adb, Installation, Netz oder den abgesicherten Start.
+         * `factory_reset` ist seit E-53 erlaubt (sperrt nur das Zurücksetzen in den Einstellungen).
+         */
         val NIE_AM_EMULATOR: Set<KatalogId> = listOf(
             "debugging", "usb_data_signaling", "install_apps", "uninstall_apps", "apps_control", "self_protection",
-            "wifi_state", "private_dns_enforced", "location_enforce", "required_password_complexity", "factory_reset",
-            "safe_boot",
+            "wifi_state", "private_dns_enforced", "location_enforce", "required_password_complexity", "safe_boot",
         ).mapTo(sortedSetOf(), ::KatalogId)
     }
 }

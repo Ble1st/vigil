@@ -1,5 +1,11 @@
 package de.ble1st.vigil.ui.einstellungen
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -123,7 +129,8 @@ fun EinstellungenInhalt(
         ListenAbschnitt(titel = stringResource(R.string.einst_info)) {
             Wertzeile(stringResource(R.string.einst_version), l.version)
             Wertzeile(stringResource(R.string.einst_commit), l.commit, code = true)
-            Wertzeile(stringResource(R.string.einst_lizenz), stringResource(R.string.einst_lizenz_text))
+            Trennlinie()
+            NavigationsZeile(stringResource(R.string.seite_info), onClick = wege.info)
         }
     }
 }
@@ -175,53 +182,111 @@ fun CodesInhalt(
     }
 }
 
-/** PIN ändern mit ViewModel; sicheres Fenster (PIN-Eingabe). */
+/** PIN ändern bzw. PIN vergessen (E-51) mit ViewModel; Geheimnis-Bereich (PIN- und Code-Eingabe). */
 @Composable
 fun PinAendernSeite(vm: PinAendernViewModel, zurueck: () -> Unit) {
     val z by vm.stand.collectAsStateWithLifecycle()
-    PinAendernInhalt(z, vm.bildschirmschutz, zurueck, vm::ziffer, vm::loeschen, vm::weiter)
+    PinAendernInhalt(
+        z,
+        vm.bildschirmschutz,
+        zurueck,
+        Pineingabe(vm::ziffer, vm::loeschen, vm::weiter, vm::codeWeiter, vm::codeWeg),
+    )
 }
 
+/** Bedienungen der PIN-Seite (Vorschau und Tests ohne ViewModel). */
+class Pineingabe(
+    val ziffer: (Char) -> Unit = {},
+    val loeschen: () -> Unit = {},
+    val weiter: () -> Unit = {},
+    val codeWeiter: (String) -> Unit = {},
+    val codeWeg: (Boolean) -> Unit = {},
+)
+
 @Composable
-@Suppress("LongParameterList") // Zustand + Ziffernblock-Rückrufe (Vorschau ohne ViewModel)
-fun PinAendernInhalt(
-    z: PinAendernZustand,
-    schutz: Boolean,
-    zurueck: (() -> Unit)?,
-    ziffer: (Char) -> Unit,
-    loeschen: () -> Unit,
-    weiter: () -> Unit,
-) {
-    VigilSeite(titel = stringResource(R.string.seite_pin_aendern), zurueck = zurueck) {
+fun PinAendernInhalt(z: PinAendernZustand, schutz: Boolean, zurueck: (() -> Unit)?, e: Pineingabe) {
+    val titel = if (z.mitCode) R.string.seite_pin_vergessen else R.string.seite_pin_aendern
+    VigilSeite(titel = stringResource(titel), zurueck = zurueck) {
         SichererBereich(schutz)
         z.meldung?.let { m ->
             val farbe = if (z.fertig) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
             Text(stringResource(m, z.meldungZahl), style = MaterialTheme.typography.bodyLarge, color = farbe)
         }
-        if (z.fertig) return@VigilSeite
-        Text(
-            stringResource(
-                when (z.phase) {
-                    PinPhase.ALT -> R.string.pin_alt
-                    PinPhase.NEU -> R.string.pin_neu
-                    PinPhase.WIEDERHOLUNG -> R.string.pin_wdh
-                },
-            ),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        PinPunkte(z.ziffern)
-        PinZiffernblock(
-            onZiffer = ziffer,
-            onLoeschen = loeschen,
-            onBestaetigen = weiter,
-            bestaetigen = stringResource(
-                if (z.phase == PinPhase.WIEDERHOLUNG) R.string.pin_aendern_knopf else R.string.weiter,
-            ),
-            aktiv = !z.laeuft,
-            bestaetigenAktiv = z.ziffern >= PinRegeln.MINDESTLAENGE,
-        )
+        if (z.sperreRestS > 0) {
+            Text(
+                stringResource(R.string.pin_alt_gesperrt, z.sperreRestS),
+                style = VigilTypo.countdown,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (z.fertig) {
+            if (z.codesKnapp) Text(stringResource(R.string.pin_codes_knapp), style = MaterialTheme.typography.bodyLarge)
+            return@VigilSeite
+        }
+        Text(stringResource(schritt(z.phase)), style = MaterialTheme.typography.titleMedium)
+        if (z.phase == PinPhase.CODE) {
+            CodeFeld(z, e.codeWeiter)
+        } else {
+            PinPunkte(z.ziffern)
+            PinZiffernblock(
+                onZiffer = e.ziffer,
+                onLoeschen = e.loeschen,
+                onBestaetigen = e.weiter,
+                bestaetigen = stringResource(knopf(z)),
+                aktiv = !z.laeuft && z.sperreRestS == 0L,
+                bestaetigenAktiv = z.ziffern >= PinRegeln.MINDESTLAENGE,
+            )
+        }
+        TextButton(
+            onClick = { e.codeWeg(!z.mitCode) },
+            enabled = !z.laeuft,
+            modifier = Modifier.testTag("pin_vergessen"),
+        ) { Text(stringResource(if (z.mitCode) R.string.pin_vergessen_zurueck else R.string.pin_vergessen_link)) }
     }
 }
+
+@StringRes
+private fun schritt(p: PinPhase): Int = when (p) {
+    PinPhase.ALT -> R.string.pin_alt
+    PinPhase.CODE -> R.string.pin_code
+    PinPhase.NEU -> R.string.pin_neu
+    PinPhase.WIEDERHOLUNG -> R.string.pin_wdh
+}
+
+@StringRes
+private fun knopf(z: PinAendernZustand): Int = when {
+    z.phase != PinPhase.WIEDERHOLUNG -> R.string.weiter
+    z.mitCode -> R.string.pin_neu_setzen_knopf
+    else -> R.string.pin_aendern_knopf
+}
+
+/** Code-Eingabe ohne Vorschläge (wie im Nachweis-Dialog); geprüft wird erst mit der neuen PIN. */
+@Composable
+private fun CodeFeld(z: PinAendernZustand, weiter: (String) -> Unit) {
+    var eingabe by remember { mutableStateOf("") }
+    OutlinedTextField(
+        value = eingabe,
+        onValueChange = { eingabe = it.take(CODE_MAX) },
+        singleLine = true,
+        label = { Text(stringResource(R.string.code_feld)) },
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Password,
+        ),
+        modifier = Modifier.fillMaxWidth().testTag("pin_code_feld"),
+    )
+    Button(
+        onClick = {
+            weiter(eingabe)
+            eingabe = ""
+        },
+        enabled = !z.laeuft && z.sperreRestS == 0L && eingabe.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("pin_code_weiter"),
+    ) { Text(stringResource(R.string.weiter)) }
+}
+
+private const val CODE_MAX = 32
 
 internal fun datum(wandMs: Long): String =
     DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))

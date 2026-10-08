@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -24,6 +25,9 @@ fun NachweisSeite(vm: NachweisViewModel, zurueck: () -> Unit) {
         if (erbracht) Text(stringResource(R.string.nachweis_bestanden), style = MaterialTheme.typography.bodyLarge)
         Button(onClick = vm::pruefen, modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin)) {
             Text(stringResource(R.string.nachweis_titel))
+        }
+        LocalPinVergessenOeffnen.current?.let { vergessen ->
+            TextButton(onClick = vergessen) { Text(stringResource(R.string.pin_vergessen_link)) }
         }
     }
     NachweisDialoge(vm.fluss, vm.schutz)

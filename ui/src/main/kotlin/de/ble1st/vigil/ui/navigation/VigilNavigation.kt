@@ -18,15 +18,19 @@ import de.ble1st.vigil.ui.einstellungen.EinstellungenSeite
 import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
 import de.ble1st.vigil.ui.einstellungen.Info
+import de.ble1st.vigil.ui.einstellungen.InfoSeite
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
 import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
 import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
+import de.ble1st.vigil.ui.einstellungen.PinVergessen
 import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
+import de.ble1st.vigil.ui.nachweis.LocalBildschirmschutz
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
+import de.ble1st.vigil.ui.nachweis.LocalPinVergessenOeffnen
 import de.ble1st.vigil.ui.nachweis.Nachweis
 import de.ble1st.vigil.ui.nachweis.NachweisSeite
 import de.ble1st.vigil.ui.nachweis.NachweisViewModel
@@ -63,9 +67,9 @@ import de.ble1st.vigil.ui.waechter.Waechter
 import de.ble1st.vigil.ui.waechter.WaechterDetail
 
 /**
- * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]. Ab M3 Dl. 1 echte
- * Seiten für Start, Einführung, Nicht verwaltet und Nachweis (je ein ViewModel, Zustand als `StateFlow`); die
- * übrigen Routen zeigen bis Dl. 2/3 bzw. ihren Meilenstein den Platzhalter.
+ * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]; je Seite ein
+ * ViewModel, Zustand als `StateFlow`. Seit M3 Dl. 3 haben alle M3-Routen eine Seite (dazu Info und PIN vergessen);
+ * die Routen späterer Meilensteine zeigen den Platzhalter. Stellt den Bildschirmschutz für Dialoge bereit (E-50).
  */
 @Composable
 fun VigilNavigation(
@@ -75,7 +79,11 @@ fun VigilNavigation(
 ) {
     val oeffnen: (Seite) -> Unit = { nav.navigate(it.route) }
     val zurueck: () -> Unit = { nav.popBackStack() }
-    CompositionLocalProvider(LocalCodesOeffnen provides { nav.navigate(Codes) }) {
+    CompositionLocalProvider(
+        LocalCodesOeffnen provides { nav.navigate(Codes) },
+        LocalPinVergessenOeffnen provides { nav.navigate(PinVergessen) },
+        LocalBildschirmschutz provides abh.bildschirmschutz,
+    ) {
         Ziele(abh, nav, modifier, oeffnen, zurueck)
     }
 }
@@ -131,14 +139,16 @@ private fun Ziele(
                 pinAendern = { nav.navigate(PinAendern) },
                 codes = { nav.navigate(Codes) },
                 werte = { nav.navigate(Massnahmenwerte) },
+                info = { nav.navigate(Info) },
             )
             EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
         }
         composable<Codes> { CodesSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<PinAendern> { PinAendernSeite(viewModel { PinAendernViewModel(abh) }, zurueck) }
+        composable<PinVergessen> { PinAendernSeite(viewModel { PinAendernViewModel(abh, mitCode = true) }, zurueck) }
         composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Update> { Platzhalter(Seite.UPDATE) }
-        composable<Info> { Platzhalter(Seite.INFO) }
+        composable<Info> { InfoSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }
     }
 }

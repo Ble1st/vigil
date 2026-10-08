@@ -22,6 +22,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Entschärfen aus einer Kachel (M3 Dl. 3): nur die eigene Kachel startet sie (nicht exportiert), nicht in
+             „Zuletzt verwendet“, nie über der Displaysperre. Sichere Fenster setzt die Activity selbst. -->
+        <activity
+            android:name=".KachelEntschaerfenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Vigil" />
+
         <!-- Device-Admin-Empfänger (Device Owner per adb: de.ble1st.vigil/.VigilDeviceAdminReceiver).
              BIND_DEVICE_ADMIN stellt sicher, dass nur das System ihn ansprechen kann. -->
         <receiver

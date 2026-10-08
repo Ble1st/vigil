@@ -19,6 +19,10 @@ data object Info
 @Serializable
 data object PinAendern
 
+/** PIN vergessen (E-51): neue PIN mit einem Wiederherstellungscode. */
+@Serializable
+data object PinVergessen
+
 /** Maßnahmenwerte (E-43). */
 @Serializable
 data object Massnahmenwerte
@@ -28,4 +32,5 @@ class Einstellungswege(
     val pinAendern: () -> Unit = {},
     val codes: () -> Unit = {},
     val werte: () -> Unit = {},
+    val info: () -> Unit = {},
 )

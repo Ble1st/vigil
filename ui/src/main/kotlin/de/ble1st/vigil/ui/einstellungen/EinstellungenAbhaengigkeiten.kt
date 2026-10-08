@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.sicherheit.PinAenderung
+import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
@@ -14,6 +15,7 @@ import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
  *
  * @property werte Maßnahmenwerte (E-43); `null` = Datei unlesbar (dann nichts änderbar).
  * @property soll wirksame Soll-Menge – eine Wertänderung bei aktiver ID läuft als Auftrag über den Pfad.
+ * @property version Anzeige „Name (Code)“; [versionName], [versionCode], [buildTyp] einzeln für die Seite Info.
  */
 data class Einstellungslage(
     val hinweise: Boolean,
@@ -25,6 +27,9 @@ data class Einstellungslage(
     val letzterExportWandMs: Long?,
     val version: String,
     val commit: String,
+    val buildTyp: String = "",
+    val versionName: String = "",
+    val versionCode: Long = 0,
 )
 
 /** Welcher Wert gerade bearbeitet wird. */
@@ -54,6 +59,9 @@ interface EinstellungenAbhaengigkeiten : NachweisAbhaengigkeiten {
     suspend fun hinweiseSetzen(an: Boolean): Boolean
 
     suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung
+
+    /** E-51 „PIN vergessen“: neue PIN mit einem Wiederherstellungscode (`Nachweisstelle.pinMitCode`). */
+    suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode
 
     /** Fünf neue Codes, alte sofort ungültig; Zeile SICHERHEIT. */
     suspend fun codesNeu(pin: CharArray): Codeserneuerung

@@ -23,6 +23,7 @@ import de.ble1st.vigil.geraet.Neustart
 import de.ble1st.vigil.geraet.Pakete
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.Ereignisse
 import de.ble1st.vigil.kern.ports.Uhr
@@ -89,7 +90,9 @@ class Dienste(context: Context) {
     )
 
     private val melder = LogMelder()
-    private val reaktionen = Reaktionen(
+
+    /** Reaktionen (Pipeline) und der Neustart von Hand (Neustart-Kachel, mit PIN). */
+    val reaktionen: Reaktionen = Reaktionen(
         aenderungen,
         Reaktionsquellen(daten.reaktionen, fakten, daten.soll),
         Reaktionsports(
@@ -101,6 +104,9 @@ class Dienste(context: Context) {
         daten.protokoll,
         uhr,
     )
+    /** Kacheln (M3 Dl. 3): verschärfen ohne PIN (Herkunft KACHEL), lockern nur in der Entschärfen-Activity. */
+    val kachelschalter: Kachelschalter = Kachelschalter(aenderungen, geraet, fakten, zustand::deviceOwner)
+
     val ereignisse: Ereignisse = Ereignisse(daten.protokoll, reaktionen, melder, strang, uhr, daten.ereignisstand)
 
     /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]). */

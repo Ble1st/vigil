@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kachel Neustart: Kreispfeil. Eigene Zeichnung im Stil Material Symbols Rounded (24-dp-Raster), einfarbig, keine
+     Warden-Datei. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,5V2.5C12,2.1 11.5,1.9 11.2,2.2L7.7,5.6C7.5,5.8 7.5,6.2 7.7,6.4L11.2,9.8C11.5,10.1 12,9.9 12,9.5V7C15.3,7 18,9.7 18,13C18,16 15.8,18.4 13,18.9C12.4,19 12,19.4 12,20C12,20.6 12.5,21.1 13.1,21C17,20.5 20,17.1 20,13C20,8.6 16.4,5 12,5Z M6,13C6,11.4 6.6,9.9 7.7,8.8L6.3,7.4C4.9,8.8 4,10.8 4,13C4,17.1 7,20.5 10.9,21C11.5,21.1 12,20.6 12,20C12,19.4 11.6,19 11,18.9C8.2,18.4 6,16 6,13Z" />
+</vector>

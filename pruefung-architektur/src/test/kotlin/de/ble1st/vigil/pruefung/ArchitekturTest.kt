@@ -259,6 +259,67 @@ class ArchitekturTest {
         assertTrue(activities.size <= MAX_ACTIVITIES) { "mehr als $MAX_ACTIVITIES Activities (Plan §3.3): $activities" }
     }
 
+    /**
+     * Plan §6.4 Regel 9 / E-50: **jede** Activity in `src/main` setzt die sicheren Fenster über
+     * `Fensterregeln.anwenden` (Release: FLAG_SECURE immer; Debug: Schalter) – in `onCreate` und in `onResume`.
+     */
+    @Test
+    fun `jede Activity nutzt Fensterregeln in onCreate und onResume`() {
+        val activities = produktion().flatMap { d ->
+            d.classes().filter { k -> k.parents().any { it.name.endsWith("Activity") } }
+        }
+        assertTrue(activities.isNotEmpty()) { "keine Activity gefunden" }
+        erwarteLeer(
+            "Activity ohne Fensterregeln.anwenden( in onCreate/onResume (E-50, Plan §6.4 Regel 9)",
+            activities.flatMap { k ->
+                listOf("onCreate", "onResume").filter { f ->
+                    k.functions().none { it.name == f && nurCode(it.text).contains(FENSTERREGELN) }
+                }.map { "${k.path}: ${k.name}.$it" }
+            },
+        )
+    }
+
+    /**
+     * E-50: Jeder Compose-Dialog (`Dialog`, `AlertDialog`, `BasicAlertDialog`, `ModalBottomSheet`) in `:ui` und
+     * `:design` bekommt ein sicheres Fenster: `properties = sichereDialogEigenschaften(…)` (`SecureOn`, Debug-Schalter)
+     * bzw. in `:design` ausdrücklich `SecureFlagPolicy.SecureOn` als Vorgabe.
+     */
+    @Test
+    fun `jeder Dialog in ui und design setzt SecureOn`() {
+        val dateien = (modul("ui") + modul("design")).filter { it.path.contains("/src/main/") }
+        val aufrufe = dateien.flatMap { d -> DIALOG.findAll(nurCode(d.text)).map { d to it }.toList() }
+        assertTrue(aufrufe.isNotEmpty()) { "keine Dialoge gefunden (Muster veraltet?)" }
+        erwarteLeer(
+            "Dialog ohne sicheres Fenster (properties = sichereDialogEigenschaften() bzw. SecureOn, E-50)",
+            aufrufe.filter { (d, m) ->
+                val argumente = klammerInhalt(nurCode(d.text), m.range.last)
+                SICHERER_DIALOG.none { argumente.contains(it) }
+            }.map { (d, m) -> "${d.path}: ${m.value}" },
+        )
+    }
+
+    @Test
+    fun `Dialog-Regel erkennt Aufrufe, aber keine eigenen Dialog-Funktionen`() {
+        val code = "fun PinDialog(x: Int) {}\n" +
+            "AlertDialog(onDismissRequest = {}, properties = sichereDialogEigenschaften())"
+        val m = DIALOG.findAll(code).toList()
+        assertTrue(m.size == 1 && m.single().value.startsWith("AlertDialog"))
+        assertTrue(klammerInhalt(code, m.single().range.last).contains("sichereDialogEigenschaften("))
+    }
+
+    /**
+     * E-23 / Karte V-M3-05: `Herkunft.KACHEL` erteilt in `src/main` nur `kern/aenderung/Kachelschalter.kt` (nur
+     * einschalten); die Entschärfen-Activity lockert als OBERFLAECHE. Modell und Pfad nennen die Herkunft nur.
+     */
+    @Test
+    fun `Herkunft KACHEL nur im Kachelschalter und im Pfad`() = erwarteLeer(
+        "Herkunft.KACHEL in src/main nur in kern/aenderung/Kachelschalter.kt und kern/aenderung/Aenderungen.kt",
+        produktion().filter { it.moduleName != "testing" }
+            .filter { d -> nurCode(d.text).contains("Herkunft.KACHEL") }
+            .filterNot { d -> KACHEL_ERLAUBT.any { d.path.endsWith(it) } }
+            .map { it.path },
+    )
+
     @Test
     fun `Systemplanung und Empfaenger nur in laufzeit`() = erwarteLeer(
         "AlarmManager/WorkManager/JobScheduler/ContentObserver/registerReceiver nur in :laufzeit (Plan §6.4 Regel 5)",
@@ -339,6 +400,26 @@ class ArchitekturTest {
             .replace(ROHTEXT, " ")
             .replace(TEXT, " ")
             .replace(ZEILENKOMMENTAR, " ")
+
+        const val FENSTERREGELN = "Fensterregeln.anwenden("
+        val DIALOG = Regex("""\b(AlertDialog|BasicAlertDialog|Dialog|ModalBottomSheet)\s*\(""")
+        val SICHERER_DIALOG = listOf("sichereDialogEigenschaften(", "SecureFlagPolicy.SecureOn")
+        val KACHEL_ERLAUBT = listOf(
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Kachelschalter.kt",
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Aenderungen.kt",
+        )
+
+        /** Text zwischen der Klammer bei [auf] und der passenden schließenden Klammer. */
+        fun klammerInhalt(code: String, auf: Int): String {
+            var tiefe = 0
+            for (i in auf until code.length) {
+                when (code[i]) {
+                    '(' -> tiefe++
+                    ')' -> if (--tiefe == 0) return code.substring(auf, i + 1)
+                }
+            }
+            return code.substring(auf)
+        }
 
         val NUR_LAUFZEIT_IMPORTE = listOf(
             "android.app.AlarmManager", "androidx.work.", "android.app.job.", "android.database.ContentObserver",

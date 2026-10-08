@@ -1,5 +1,13 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.ui.nachweis.KachelPhase
+import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenInhalt
+import de.ble1st.vigil.ui.einstellungen.Pineingabe
+import de.ble1st.vigil.ui.einstellungen.PinPhase
+import de.ble1st.vigil.ui.einstellungen.PinAendernZustand
+import de.ble1st.vigil.ui.einstellungen.PinAendernInhalt
+import de.ble1st.vigil.ui.einstellungen.InfoInhalt
+import de.ble1st.vigil.kern.aenderung.Kachelart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +59,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi-Referenzbilder der neuen Seiten (M3 Dl. 1) hell und dunkel; dabei kein abgeschnittener Text. Aufnehmen:
+ * Roborazzi-Referenzbilder der Seiten (M3 Dl. 1–3) hell und dunkel; dabei kein abgeschnittener Text. Aufnehmen:
  * `./gradlew :ui:recordRoborazziDebug` (in CI nur aufnehmen, kein Vergleich). Dialoge werden als Inhalt ohne
  * eigenes Fenster aufgenommen (`PinInhalt`, `UrteilInhalt`; ein Dialog wäre ein zweites Fenster).
  */
@@ -159,5 +167,22 @@ class SeitenBilderTest {
 
     @Test fun urteil() = bild("urteil") {
         VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }
+    }
+
+    @Test fun info() = bild("info") {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        InfoInhalt(l.copy(versionName = "0.4.0", versionCode = 4, buildTyp = "debug"), {})
+    }
+
+    @Test fun kachelNeustart() = bild("kachel_neustart") {
+        KachelEntschaerfenInhalt(Kachelart.NEUSTART, KachelPhase.NEUSTART, false, {}, {})
+    }
+
+    @Test fun kachelGesperrt() = bild("kachel_gesperrt") {
+        KachelEntschaerfenInhalt(Kachelart.USB_UEBERTRAGUNG, KachelPhase.GESPERRT, false, {}, {})
+    }
+
+    @Test fun pinVergessen() = bild("pin_vergessen") {
+        PinAendernInhalt(PinAendernZustand(phase = PinPhase.CODE, mitCode = true), false, {}, Pineingabe())
     }
 }

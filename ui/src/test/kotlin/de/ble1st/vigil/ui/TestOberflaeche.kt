@@ -1,5 +1,11 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.ui.nachweis.Neustartantwort
+import de.ble1st.vigil.ui.nachweis.Kachellage
+import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
+import de.ble1st.vigil.kern.reaktion.Handneustart
+import de.ble1st.vigil.kern.aenderung.Kachelstand
+import de.ble1st.vigil.kern.aenderung.Kachelart
 import android.net.Uri
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.katalog.Katalog
@@ -210,4 +216,26 @@ class TestOberflaeche(
     override suspend fun protokollZeilen(): List<Kettenzeile>? = zeilen
 
     override suspend fun protokollBefund(): Kettenbefund? = protokoll
+
+    override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =
+        nachweis.pinMitCode(code, neu, wiederholung)
+
+    // --- Kachel-Entschärfen: Keyguard, Lage und Neustart im Speicher ---
+
+    var gesperrt = false
+    var kachelstand = Kachelstand.AKTIV
+    var anruf: Boolean? = false
+    val neustarts = mutableListOf<String>()
+
+    override fun geraetGesperrt(): Boolean = gesperrt
+
+    override suspend fun kachellage(art: Kachelart): Kachellage = Kachellage(kachelstand, anruf)
+
+    override suspend fun neustartMitPin(pin: CharArray): Neustartantwort {
+        var n: Handneustart? = null
+        val a = nachweis.mitPin(pin) {
+            n = if (anruf != false) Handneustart.ANRUF else Handneustart.AUSGELOEST.also { neustarts += "neustart" }
+        }
+        return Neustartantwort(a, n)
+    }
 }
