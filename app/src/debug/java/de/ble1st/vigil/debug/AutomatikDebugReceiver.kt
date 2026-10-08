@@ -32,7 +32,11 @@ import java.time.Instant
  * * `inaktivitaet_jetzt [--ez gesperrt true] [--ez echt true]` – Inaktivitäts-Alarm sofort (echt: über AlarmManager
  *   und den echten Empfänger mit echtem Sperrzustand);
  * * `taeglich_jetzt [--ez gesperrt true]` – Alarm des täglichen Neustarts sofort;
- * * `alarme` – je Alarm `geplant` (`FLAG_NO_CREATE`), gespeicherter Termin, Restzeit, Versuche;
+ * * `alarme` – je Alarm `geplant` (`FLAG_NO_CREATE`), gespeicherter Termin, Restzeit, Versuche; dazu der
+ *   Neustart-Merker (Anlass des letzten Vigil-eigenen Neustarts);
+ * * `alarm_verlieren --es art INAKTIVITAET|TAEGLICHER_NEUSTART` – nur den `PendingIntent` absagen (Termin bleibt),
+ *   wie nach `force-stop` (V-M5-11);
+ * * `frist --ei minuten <10|30|60|…>` / `uhrzeit --ei minute <0|60|…|1380>` – Automatik-Werte (Debug ohne PIN);
  * * `selbstheilung` – Termin-Selbstheilung #50 jetzt;
  * * `besitzliste` – Besitzlisten der Laufzeitwirkungen;
  * * `lage` – die Lage der Automaten.
@@ -80,21 +84,17 @@ class AutomatikDebugReceiver : BroadcastReceiver() {
                 val g = zeit(z.gesehenWandMs)
                 Log.i(TAG, "zubehoer ${z.schluessel} name=${z.name} aoa=${z.istAoa} vertraut=${z.vertraut} gesehen=$g")
             }
-            "inaktivitaet_jetzt" -> {
-                val boot = d.zustand.boot()
-                d.daten.termine.schreiben(Termin(Alarmart.INAKTIVITAET, d.uhr.laufMs(), boot))
-                if (i.getBooleanExtra("echt", false)) {
-                    Log.i(TAG, "inaktivitaet_jetzt echt: ${d.alarme.planen(Alarmart.INAKTIVITAET, d.uhr.laufMs())}")
-                } else {
-                    val e = Eingang.Alarm(Alarmart.INAKTIVITAET)
-                    melden("inaktivitaet_jetzt gesperrt=${gesperrt ?: "echt"}", ausfuehrer(d, gesperrt).verarbeiten(e))
-                }
-            }
+            "inaktivitaet_jetzt" -> inaktivitaet(d, i, gesperrt)
             "taeglich_jetzt" -> {
                 val e = Eingang.Alarm(Alarmart.TAEGLICHER_NEUSTART)
                 melden("taeglich_jetzt gesperrt=${gesperrt ?: "echt"}", ausfuehrer(d, gesperrt).verarbeiten(e))
             }
             "alarme" -> alarme(d)
+            "alarm_verlieren" -> {
+                val art = Alarmart.valueOf(requireNotNull(i.getStringExtra("art")) { "--es art fehlt" })
+                Log.i(TAG, "alarm_verlieren $art: ${d.alarme.loeschen(art)} geplant=${d.alarme.geplant(art)}")
+            }
+            "frist", "uhrzeit" -> werte(d, befehl, i)
             "selbstheilung" -> Log.i(TAG, "selbstheilung: ${d.automatik.selbstheilung()}")
             "besitzliste" -> {
                 val b = d.daten.besitz.lesen().getOrElse { "unlesbar (${it.javaClass.simpleName})" }
@@ -103,6 +103,26 @@ class AutomatikDebugReceiver : BroadcastReceiver() {
             "lage" -> Log.i(TAG, "lage: ${d.automatik.lage()}")
             else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – $BEFEHLE")
         }
+    }
+
+    private fun inaktivitaet(d: Dienste, i: Intent, gesperrt: Boolean?) {
+        d.daten.termine.schreiben(Termin(Alarmart.INAKTIVITAET, d.uhr.laufMs(), d.zustand.boot()))
+        if (i.getBooleanExtra("echt", false)) {
+            Log.i(TAG, "inaktivitaet_jetzt echt: ${d.alarme.planen(Alarmart.INAKTIVITAET, d.uhr.laufMs())}")
+        } else {
+            val e = Eingang.Alarm(Alarmart.INAKTIVITAET)
+            melden("inaktivitaet_jetzt gesperrt=${gesperrt ?: "echt"}", ausfuehrer(d, gesperrt).verarbeiten(e))
+        }
+    }
+
+    private fun werte(d: Dienste, befehl: String, i: Intent) {
+        val alt = d.daten.werte.lesen()
+        val neu = if (befehl == "frist") {
+            alt.copy(inaktivitaetMinuten = i.getIntExtra("minuten", alt.inaktivitaetMinuten))
+        } else {
+            alt.copy(neustartMinute = i.getIntExtra("minute", alt.neustartMinute))
+        }
+        Log.i(TAG, "$befehl (Debug, ohne PIN): ${d.daten.werte.schreiben(neu)} werte=$neu")
     }
 
     private fun usb(app: Context, d: Dienste, i: Intent, gesperrt: Boolean?) {
@@ -127,6 +147,7 @@ class AutomatikDebugReceiver : BroadcastReceiver() {
                     "restMs=${rest ?: "-"} versuche=${t?.versuche ?: "-"}",
             )
         }
+        Log.i(TAG, "neustartmerker: ${d.daten.neustart.lesen()}")
     }
 
     /** Eigener Ausführer mit Debug-Fakt „gesperrt“ (`null` = echter Sperrzustand). */
@@ -154,6 +175,7 @@ class AutomatikDebugReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "VigilDebug"
         const val BEFEHLE = "usb_state | signal | zubehoer_merken | zubehoer_vertrauen | zubehoer | " +
-            "inaktivitaet_jetzt | taeglich_jetzt | alarme | selbstheilung | besitzliste | lage"
+            "inaktivitaet_jetzt | taeglich_jetzt | alarme | alarm_verlieren | frist | uhrzeit | selbstheilung | " +
+            "besitzliste | lage"
     }
 }

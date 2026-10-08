@@ -1,5 +1,32 @@
 # Änderungen
 
+## Unreleased – 0.6.0 (M5 Gerät in fremder Hand, Automatiken, Reaktionen)
+
+### Durchlauf 1 – 08.10.2026 (USB, Diebstahl-Sperre, Alarme, Neustarts; E-71…E-75)
+
+- Plan: Entscheidungen E-71 (Restriktions-Rücknahme mit Katalog-ID und Klartext), E-72 (Einmal-Schlüssel erst nach
+  nicht entprellter Verarbeitung), E-73 (nie erteilte Rechte verdächtiger Apps festnageln, vertraute nie), E-74
+  (nicht gesetzte Kennungen = leer), E-75 (DHCP-Boot-Frist 10 min, Core-M6).
+- `:kern/automatik`: reine Zustandsautomaten USB-Auto-Sperre (#25), Zubehör-Liste (#26), USB-Wächter/Forensik (#27,
+  erzeugt `USB_BEI_SPERRE`, 3 s AOA-Wartezeit, vertrautes AOA ⇒ kein Ereignis, PC nie), Diebstahl-Sperre (#29),
+  Inaktivitäts- (#30, Folgeversuche bei Anruf) und täglicher Neustart (#31), Termin-Selbstheilung (#50); vier Alarme
+  (Funk-Aus, SIM-Frist reserviert).
+- `:kern/aenderung/Laufzeitpfad`: `Auftrag.Laufzeit` (Herkunft REAKTION) – Laufzeitwirkung mit Besitzliste (WD-04),
+  Soll nie; Lockern nur aus der eigenen Besitzliste, sonst `VERWEIGERT` ohne Prüfcode; Erfolg ohne Protokollzeile.
+- `:kern/reaktion`: `Reaktionen.automatikNeustart` (nur AFU, 1×/10 min, nie bei Anruf), Neustart-Merker mit Anlass.
+- `:kern`: Automatik-Werte in `Einstellwerte` (Inaktivitätsfrist, Uhrzeit, USB-Hardware-Variante), Wächter-Gesundheit
+  je Automat, Klartext `USB_BEI_SPERRE`; E-71/E-72/E-73 in Sicherheitsprotokoll-, Berechtigungs-Wächter und Paketpfad.
+- `:laufzeit`: Alarm-Hülle (`laufzeit/alarm`, einzige `AlarmManager`-Stelle, `setAndAllowWhileIdle`, nicht
+  exportierter Empfänger), `AutomatikAusfuehrer` (Verteiler, Alarme, Boot-Schritt, Dienststart, 6-h-Lauf), Anker mit
+  USB-Details (konfiguriert, Zubehör-Modus, Sticky-Anfang, Kennung ohne Seriennummer).
+- `:daten`: `Terminspeicher`, `Zubehoerliste`, Besitzlisten als Port; `:geraet`: `Laufzeitrestriktionen`,
+  Sperrzustand (Keyguard), `Pakete.rechte` nagelt fest (E-73); `:waechter`: Kennungen „nicht gesetzt“ = leer (E-74).
+- `:app`: Verdrahtung, Termine nach jedem Richtlinien-Auftrag; Debug `AutomatikDebugReceiver` (Debug-Fakt
+  „gesperrt“, USB, Zubehör, Inaktivität/täglich jetzt, Alarme, Selbstheilung, Besitzliste).
+- Konsist +2 (`AlarmManager` nur in `laufzeit/alarm`, `Auftrag.Laufzeit` nur aus den Automaten), Erzeuger
+  `USB_BEI_SPERRE` (21/30). Tests: gesamt 666 (626 Unit + 40 Konsist, 1 abgeschaltet), neu u. a. PA-U1, PA-D1, PA-N1,
+  PA-I1, PA-F1, `AlarmeTest` (Robolectric).
+
 ## 0.5.0 (versionCode 5) – 08.10.2026 – M4 Wächter gegen Schadsoftware
 
 Zusammenfassung Durchlauf 1–4: Laufzeit-Infrastruktur (Strang, Prozessanker, Device-Admin-Rückrufe, Boot-Abgleich,

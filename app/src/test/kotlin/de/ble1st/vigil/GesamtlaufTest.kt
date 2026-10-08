@@ -12,7 +12,8 @@ import org.junit.Test
 /** E-70: Einführungsabschluss und ausgeführter Stufenwechsel stoßen sofort einen Wächter-Gesamtlauf an. */
 class GesamtlaufTest {
     private val anlaesse = mutableListOf<String>()
-    private val g = Gesamtlauf { anlaesse += it }
+    private var termine = 0
+    private val g = Gesamtlauf({ anlaesse += it }) { termine++ }
 
     @Test
     fun `Einfuehrungsabschluss stoesst den Gesamtlauf an, ein gescheiterter nicht`() {
@@ -31,6 +32,8 @@ class GesamtlaufTest {
         assertEquals(emptyList<String>(), anlaesse)
         g.nachAuftrag(wahl, ausgefuehrt())
         assertEquals(listOf(Gesamtlauf.STUFENWECHSEL), anlaesse)
+        // M5: Automaten-Termine nach jedem ausgeführten Richtlinien-Auftrag (Einzeln und Wahl), sonst nicht.
+        assertEquals(2, termine)
     }
 
     private fun ausgefuehrt() = Ergebnis.Ausgefuehrt(emptyList(), true)

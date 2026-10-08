@@ -55,7 +55,8 @@ import kotlin.coroutines.resume
 class Bedienung(
     private val d: Dienste,
     private val app: Context,
-    private val gesamtlauf: Gesamtlauf = Gesamtlauf(d::gesamtlaufEinreihen),
+    private val gesamtlauf: Gesamtlauf =
+        Gesamtlauf(d::gesamtlaufEinreihen) { d.strang.einreihen { d.automatik.selbstheilung() } },
 ) : Oberflaeche {
     override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
 

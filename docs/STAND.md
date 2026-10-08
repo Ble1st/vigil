@@ -1,10 +1,10 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M4 Wächter K-B + Infrastruktur
-abgeschlossen (Durchlauf 4 von 4)**: Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulator für
-jede K-B-Ereignisart, E-55, E-66…E-70, Befunde D1/D2. Offen: Sonnet-Gesamttest „Emulatortest M4 (Gesamt)“ (Anleitung
-unten), danach M5. M4 Dl. 3 am Emulator grün mit Einschränkungen (`docs/GERAETETEST-VIGIL-M4-D3-2026-10-08.md`),
-Dl. 2 grün mit Einschränkungen, Dl. 1 grün; M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
+Reaktionen – Durchlauf 1 von 4** (USB-Auto-Sperre, Zubehör-Liste, USB-Wächter/Forensik, Diebstahl-Sperre, Alarm-Hülle
+mit Termin-Selbstheilung, Inaktivitäts- und täglicher Neustart; E-71…E-75). Offen: Sonnet-Test „Emulatortest M5 Dl. 1“
+(Anleitung unten). M4 abgeschlossen (Gesamttest `docs/GERAETETEST-VIGIL-M4-2026-10-08.md`), M3 im Kern grün, M2 grün,
+M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -553,6 +553,71 @@ Dl. 2 grün mit Einschränkungen, Dl. 1 grün; M3 im Kern grün, M2 grün, M1 ab
 - **Platzhalter-Routen** (noch ohne Seite, 7): M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`,
   `ExportPruefen`; M7 `Update`.
 
+### M5 Durchlauf 1 (USB, Diebstahl-Sperre, Alarme, Neustarts; E-71…E-75) – 08.10.2026
+
+- **Entscheidungen E-71…E-75** im Plan, **D3-Befunde umgesetzt:** E-71 Restriktions-Rücknahme (Sicherheitsprotokoll
+  B-A) nennt im Detail „Richtlinie: ‹Klartext› (‹Katalog-ID›) · Android-Schlüssel: no_…“ (ohne ID „keine
+  Vigil-Richtlinie“); E-72 der Einmal-Schlüssel `sys:<boot>:<schlüssel>` wird erst verbraucht, wenn die Pipeline das
+  Ereignis **nicht** entprellt hat (`Waechterumgebung.durch`); E-73 „Rechte entziehen“ nagelt bei verdächtigen Apps
+  auch **nie erteilte** gefährliche Rechte als DENIED fest (`Pakete.rechte`, Berechtigungs-Wächter nach „offen“ =
+  angefordert/gewährt minus `entzogen`), an **vertrauten** Apps verweigert der Pfad jeden Entzug; E-74 Kennungen
+  „nicht gesetzt“ = leer („nicht gesetzt“ in der Anzeige), „nicht lesbar“ nur bei Ausnahme; E-75 nur Vermerk (M9).
+- **Schablone Automat** (`:kern/automatik`, rein): Eingänge `BildschirmAus/An`, `Entsperrt`, `UsbZustand(daten =
+  verbunden ∧ konfiguriert, Zubehör-Modus, Sticky-Anfang)`, `UsbPruefen` (nach 3 s), `UsbAngesteckt`, `Alarm(art)`,
+  `Boot`, `Zeitwechsel`, `NeustartAusgeblieben`; Lage (Soll, Keyguard gesperrt, AFU, Anruf, Laufzeit/Wand/Boot,
+  Automatik-Werte, Besitzlisten, Termine, Zubehör-Liste, verbundene USB-Kennungen, `canUsbDataSignalingBeDisabled`,
+  nächster täglicher Termin); Befehle `Laufzeit`, `Neustart`, `Ereignis`, `Planen`, `Absagen`, `Warten`, `Merken`,
+  `Zeile`. **Ausführer** `:laufzeit/automatik/AutomatikAusfuehrer` (Signalleser am Verteiler, Alarm-Empfänger,
+  Boot-Schritt „Takte planen“, Dienststart) – keine Logik außer Signal → Eingang; Gesundheit je Automat
+  (`Waechter.USB_AUTOSPERRE`, `USB_FORENSIK`, `DIEBSTAHL_SPERRE`, `INAKTIVITAET`, `TAEGLICHER_NEUSTART`, `TERMINE`;
+  auf der Wächter-Seite noch nicht, Seite Automatik in Dl. 4).
+
+  | # | Automat | Eingänge | Ausgänge | Persistenz |
+  |---|---|---|---|---|
+  | 25 | `Sperrautomaten.USB` (`usb_autolock_on_screen_off`) | Bildschirm aus ⇒ setzen; Entsperrt bzw. Bildschirm an **ohne** Sperrbildschirm ⇒ Eigenes zurück; Boot: gesperrt ⇒ setzen, sonst zurück | `Auftrag.Laufzeit(usb_autosperre, {usb_file_transfer [+ usb_data_signaling]})` | `zustand/besitz.json` |
+  | 26 | Zubehör-Liste (Teil von #27) | `USB_DEVICE/ACCESSORY_ATTACHED` **nur entsperrt** | `Merken` (`vendor:product` bzw. `Hersteller\|Modell`, Name, Zeit; keine Seriennummer; ≤ 50, vertraute bleiben) | `zustand/zubehoer.json` |
+  | 27 | `UsbForensik` | `USB_STATE`-Flanke aus → an (Sticky-Anfang nur Grundlinie) bei **gesperrt**, 30-s-Entprellung | Zubehör-Modus sofort, sonst `Warten(3 s)` → vertrautes **AOA** verbunden ⇒ Zeile „vertrautes Zubehör ‹…› – kein Neustart“, sonst `USB_BEI_SPERRE` (GEFAHR) → Reaktionstabelle (Standard `NEUSTART_BFU` nur mit `forensik_schutz`) | Grundlinie im Prozess (wie Warden) |
+  | 28 | Forensik-Neustart | Reaktion `NEUSTART_BFU` | `Neustartregel` (nur AFU, 1×/10 min, Anruf ⇒ übersprungen + Zeile); Merker **mit Anlass** vor dem Neustart (#37) | `neustart.json` (DE) |
+  | 29 | `Sperrautomaten.DIEBSTAHL` (`lockscreen_lockdown`) | wie #25 | `Auftrag.Laufzeit(diebstahl_sperre, {no_airplane_mode, no_config_location, no_config_wifi, no_config_bluetooth, no_config_tethering})` (Warden-Grundliste; WLAN-Schalter/mobile Daten erst mit Netzweg, Dl. 3) | `zustand/besitz.json` |
+  | 30 | `Inaktivitaet` (`inactivity_reboot`) | Entsperrt ⇒ Alarm jetzt + N min (ELAPSED); Boot/Dienststart: gültiger Termin bleibt, sonst neu; Alarm: gesperrt ∧ AFU ∧ kein Anruf ⇒ `Neustart`, Anruf/ausgeblieben ⇒ Folgeversuch 5 min (≤ 3), nicht gesperrt/BFU ⇒ neu planen; zu früher Alarm wirkt nicht | `Planen`/`Neustart`/`Zeile` | `zustand/termine.json` |
+  | 31 | `TaeglicherNeustart` (`daily_reboot`, Experte) | Alarm (RTC) ⇒ nächster Tag planen, dann nur gesperrt ∧ AFU ∧ kein Anruf ⇒ `Neustart`, sonst Zeile „ausgelassen … nächster Termin morgen HH:MM“; Boot/Zeitwechsel ⇒ neu planen | `Planen`/`Neustart`/`Zeile` | `zustand/termine.json` |
+  | 50 | `Terminheilung` | 6-h-Lauf, Boot-Abgleich, Dienststart, jedes Bildschirm aus/Entsperren | aktiver Alarm ohne `PendingIntent` (`FLAG_NO_CREATE`) oder > 1 h überfällig ⇒ neu planen **mit gespeichertem Zeitpunkt** (nie verschieben); inaktiv ⇒ absagen | `zustand/termine.json` |
+
+- **Lockerung durch Automaten** (`kern/aenderung/Laufzeitpfad`, `Auftrag.Laufzeit`, Herkunft REAKTION, **Soll nie**):
+  verschärfen nur, was weder im Soll steht (auch über die Katalog-ID der Restriktion, E-65 `no_config_location` →
+  `location_enforce`) noch schon gesetzt ist; die Besitzliste ist **vor** der Wirkung geschrieben (sonst nichts
+  gesetzt); Selbsttest fail-closed; aussperr-relevante IDs (`usb_data_signaling` = L1-ADB) prüft die Prüfstelle wie
+  eine Reaktion (ohne Dialog ⇒ Rückfrage = Verweigerung). **Lockern nur aus der eigenen Besitzliste** – sonst
+  `VERWEIGERT` **ohne Prüfcode** (wie jede Herkunfts-Lockerung seit M1; kein neuer Code). Steht ein eigenes Ziel
+  inzwischen im Soll, wird nur der Besitz abgegeben. Erfolg schreibt **keine** Protokollzeile (Warden-Lehre:
+  Display-aus/Entsperren verdrängten sonst das Protokoll), Ablehnung und Fehler je eine Kopfzeile.
+- **Alarm-Hülle** (`:laufzeit/alarm/Alarme`, einzige `AlarmManager`-Stelle): `INAKTIVITAET` (ELAPSED, Code 4201),
+  `TAEGLICHER_NEUSTART` (RTC, 4204), `FUNK_AUS` (4205) und `SIM_FRIST` (4206) **reserviert** (nie geplant);
+  `setAndAllowWhileIdle`, eigener `PendingIntent` je Alarm an den nicht exportierten `AlarmEmpfaenger` (reiht nur ein).
+  Uhrzeit des täglichen Neustarts in Ortszeit (`Alarme.naechsterTermin`, volle Stunden, Standard 04:00).
+- **Neustarts** (#28, #30, #31): einziger Weg bleibt `:geraet/Neustart` mit Anruf-Regel; Automatik über
+  `Reaktionen.automatikNeustart(anlass)` (`Neustartregel.automatik`: nur AFU, nie bei Anruf/unlesbar, 1×/10 min),
+  Protokollzeilen `AUTOMATIK: NEUSTART_BFU – …`; Merker trägt jetzt den Anlass (Reaktion ‹Art›, von Hand, Automatik).
+- **Automatik-Werte** in `Einstellwerte` (`zustand/werte.json`): Inaktivitätsfrist (10/30/60/120/240/**480**/720/1440/
+  4320 min, Warden), Neustart-Uhrzeit (volle Stunden, **04:00**), USB-Hardware-Variante (**aus**). Oberfläche Dl. 4.
+- **Anker:** `USB_STATE` mit `konfiguriert`, `zubehoer`, Sticky-`anfang`; `USB_DEVICE/ACCESSORY_ATTACHED` mit
+  Kennung und Name (`laufzeit/anker/Usbkennung`). `:geraet`: `Laufzeitrestriktionen` (Port `Laufzeitgeraet`),
+  `AndroidGeraetezustand.gesperrt()` (Keyguard).
+- **Ereignisarten:** `USB_BEI_SPERRE` hat jetzt den Erzeuger `kern/automatik/UsbForensik` (Klartext „USB-Verbindung
+  bei gesperrtem Gerät“); `BILDSCHIRM_AUS`/`ENTSPERRT` sind echte Automaten-Eingänge. Erzeugt **21 von 30** (Konsist
+  `OFFEN` = 9).
+- **Konsist** +2: „`AlarmManager` nur in `laufzeit/alarm`“, „`Auftrag.Laufzeit(` nur aus `kern/automatik`“; Erzeuger-
+  Regel um `USB_BEI_SPERRE`; Neustart-Positivliste unverändert (der Ausführer ruft `automatikNeustart`, nie `neustart(`).
+- Tests: gesamt **666** (626 Unit + 40 Konsist, 1 abgeschaltet; vorher 640); neu u. a. **PA-U1/PA-D1** (Sperr-Automaten mit echtem
+  Pfad: nie Fremdes gelockert, Soll unverändert, Vorgesetztes bleibt, nach ENTSPERRT Besitzlisten leer), **PA-N1**
+  (Automatik-Neustart ≤ 1/10 min, nie Anruf, nie BFU, Merker mit Anlass), **PA-I1** (Entsperren plant, Neustart nur
+  gesperrt), **PA-F1** (vertrautes AOA ⇒ kein Ereignis, OTG/PC nie), Forensik-Flanke/3 s/Entprellung, Folgeversuche,
+  täglich, Selbstheilung (nie verschieben, überfällig), Robolectric `AlarmeTest` (ShadowAlarmManager: ELAPSED/RTC,
+  ersetzen, absagen, reservierte nie, Empfänger nicht exportiert, Ortszeit), Speicher (Termine, Zubehör, Merker,
+  Werte), E-71/E-72/E-73, Gesamtlauf plant Termine nach Aufträgen. Zeilen `main`: `:kern` 8 361 (vorher 7 414),
+  `:laufzeit` 1 943 (1 544), `:daten` 1 876 (1 761), `:geraet` 1 421 (1 386), `:app` 1 398 (1 319; `src/debug` 1 436),
+  `:waechter` 560, `:ui` 6 626, `:design` 1 127. versionCode bleibt 5 (bis Dl. 4).
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -625,6 +690,33 @@ befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I Vi
 **Seit M4 Dl. 4:** Seite **„Simulator (Debug)“** (App → Einstellungen → ganz unten; nur Debug-Build), je K-B-Ereignisart
 ein Knopf (Beschreibung unter „M4 Durchlauf 4“). `grundlinie_uebernehmen` schreibt jetzt „Grundlinie übernommen (Debug,
 ohne PIN)“. Der Simulator-Fall `SOLL_ABWEICHUNG` braucht eine gesetzte Soll-ID (nach der Einführung bzw. `${A} stufe`).
+
+**Seit M5 Dl. 1** – `U=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AutomatikDebugReceiver --es
+befehl` (Ausgabe `logcat -d -s VigilDebug:I VigilAutomatik:I VigilSignal:I VigilMelder:I Vigil:I`). Der Emulator hat
+**keinen Sperrbildschirm** (`USER_PRESENT` kommt nie, M4-Gesamttest Befund 10): Befehle mit `--ez gesperrt true` laufen
+durch einen eigenen Ausführer mit dem **Debug-Fakt „gesperrt“** – alles andere ist echt (Pfad, Besitzlisten, Alarme,
+Pipeline, Reaktionstabelle, Neustart-Weg). Extras mit `|` in Einfachquotes **im** Remote-Befehl:
+`adb -s emulator-5556 shell "am broadcast -n de.ble1st.vigil/.debug.AutomatikDebugReceiver --es befehl usb_state --ez
+gesperrt true --es aoa 'Vigil|Testradio'"`.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `signal` | `--es art BILDSCHIRM_AUS\|BILDSCHIRM_AN\|ENTSPERRT\|BOOT`, optional `--ez gesperrt true\|false` | ein Automaten-Eingang: `signal … → <besitzer> setzen\|zurücknehmen [...]: AUSGEFUEHRT\|VERWEIGERT … besitz=[…]`, danach `besitzliste: {…}` |
+| `usb_state` | `--ez connected true --ez gesperrt true`, optional `--ez zubehoer true`, `--es aoa '<Hersteller\|Modell>'` | Grundlinie „keine Daten“, dann die Flanke; `→ warte 3000 ms`, nach 3 s (Tag `VigilAutomatik`) `Ereignis USB_BEI_SPERRE/GEFAHR` oder „Forensik-Schutz: vertrautes Zubehör ‹…› – kein Neustart“; `aoa` gilt nur für diesen Befehl als verbunden |
+| `zubehoer_merken` | `--es kennung '<k>'`, optional `--es name <n>` | wie Anstecken bei entsperrtem Gerät (Liste `zustand/zubehoer.json`) |
+| `zubehoer_vertrauen` | `--es kennung '<k>'`, optional `--ez vertraut false` | **Debug ohne PIN** (`src/main`: Seite Automatik, Dl. 4); `Success(false)` = Kennung unbekannt |
+| `zubehoer` | – | je Eintrag `zubehoer <k> name=… aoa=… vertraut=… gesehen=…` |
+| `inaktivitaet_jetzt` | optional `--ez gesperrt true`, `--ez echt true` | Inaktivitäts-Alarm sofort (Termin = jetzt); `echt`: über `AlarmManager` und den echten `AlarmEmpfaenger` mit echtem Sperrzustand (am Emulator ⇒ nur neu planen) |
+| `taeglich_jetzt` | optional `--ez gesperrt true` | Alarm des täglichen Neustarts sofort |
+| `alarme` | – | je Alarm `alarm <ART> gebaut=… geplant=<FLAG_NO_CREATE> termin=… restMs=… versuche=…`, dazu `neustartmerker: Neustartmarke(boot, laufMs, anlass)` |
+| `alarm_verlieren` | `--es art INAKTIVITAET\|TAEGLICHER_NEUSTART` | nur den `PendingIntent` absagen (Termin bleibt) – wie nach `force-stop` |
+| `selbstheilung` | – | Termin-Selbstheilung #50 jetzt: `Termine geplant=[…] geplant <ART> um <t> …` |
+| `frist` / `uhrzeit` | `--ei minuten 10\|30\|…` bzw. `--ei minute 0\|60\|…\|1380` | Automatik-Werte (Debug ohne PIN), gilt ab dem nächsten Planen |
+| `besitzliste` | – | `besitzliste: {diebstahl_sperre=[…], usb_autosperre=[…]}` |
+| `lage` | – | die Lage der Automaten (Soll, gesperrt, AFU, Anruf, Termine, Zubehör …) |
+
+Der 6-h-Lauf (`${L} sechs_stunden`) endet jetzt mit `Termine geplant=[…]` statt „Termine: ab M5“; der Boot-Schritt
+„Takte planen“ nennt zusätzlich die Automatik (`… ; <Befehle>; Termine geplant=[…]`).
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -865,32 +957,69 @@ Beleg; `BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET` nur gezählt (E-63, `${W} zust
 Zum Schluss `adb -s emulator-5556 uninstall de.ble1st.vigil.testapp` und `${A} setzen --es id app_allowlist_suspension
 --ez ziel false` bzw. `permission_guard … false` (PIN-Simulation) – oder `tools/emulator.sh reset`.
 
+## Emulatortest M5 Dl. 1 – Anleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset`, **neu gebaute** Debug-APK (versionCode 5, Commit laut Info) installieren, App
+einmal öffnen; **ohne** Einführung reicht der Pfad mit PIN-Simulation (`${A} setzen … --ez ziel true`). Abkürzungen wie
+oben (`A`, `L`, `W`, `U`, `S=adb -s emulator-5556 shell`). Restriktionen prüfen: `${S} dumpsys device_policy | grep -A12
+"Global Policies"` bzw. `| grep -i "no_config\|no_airplane\|no_usb_file"`. **Grenze:** Der Emulator hat keinen
+Sperrbildschirm – `USER_PRESENT` (Entsperren) und ein echtes „gesperrt“ gibt es nicht. Karten mit „gesperrt“ laufen
+über den Debug-Fakt (`--ez gesperrt true`); echte Belege brauchen `adb shell locksettings set-pin` (**E-20**,
+Nutzerfreigabe – nicht selbst ausführen) oder das Core-M6. **Neustart-Karten** (03, 05) starten den Emulator neu:
+vorher ankündigen, danach warten bis `adb -s emulator-5556 wait-for-device` + `sys.boot_completed=1`; startet er nicht
+selbst wieder, `tools/emulator.sh start` (lädt keinen Snapshot). Nie Notruf/Dialer, nichts aus „Nie am Emulator
+setzen“ (auch nicht `usb_data_signaling`), keine Uhrverstellung.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M5-01 Display aus ⇒ Diebstahl-/USB-Sperre | `${A} setzen --es id lockscreen_lockdown --ez ziel true`, `${A} setzen --es id usb_autolock_on_screen_off --ez ziel true` (`usb_file_transfer` **nicht** im Soll); `${S} input keyevent KEYCODE_SLEEP` (echtes `SCREEN_OFF`); `${U} besitzliste`; `${A} ruecklesen --es id usb_file_transfer`; Gegenprobe Debug: `${U} signal --es art BILDSCHIRM_AUS --ez gesperrt true` | Log `VigilSignal: Signal BILDSCHIRM_AUS`, `VigilAutomatik: BildschirmAus: diebstahl_sperre setzen […]: AUSGEFUEHRT besitz=[no_airplane_mode, no_config_bluetooth, no_config_location, no_config_tethering, no_config_wifi]` und `usb_autosperre setzen [usb_file_transfer]: AUSGEFUEHRT`; `dumpsys device_policy` zeigt die fünf Restriktionen + `no_usb_file_transfer`; `ruecklesen … ist=true imSoll=false` (**Soll unverändert**); **keine** Protokollzeile für den Erfolg |
+| V-M5-02 Entsperren ⇒ frei, nur Eigenes | Nach 01: `${S} input keyevent KEYCODE_WAKEUP` (Bildschirm an ohne Sperrbildschirm ⇒ zurücknehmen); `${U} besitzliste`; Debug-Variante: erneut `signal BILDSCHIRM_AUS --ez gesperrt true`, dann `${U} signal --es art ENTSPERRT`. **WD-04:** `${A} setzen --es id usb_file_transfer --ez ziel true`, Bildschirm aus/an | `besitzliste: {}`, `dumpsys` ohne die fünf Restriktionen und ohne `no_usb_file_transfer`; Log `zurücknehmen […]: AUSGEFUEHRT`. WD-04: `usb_autosperre` erscheint **nicht** in der Besitzliste, nach dem Wecken bleibt `usb_file_transfer ist=true imSoll=true` |
+| V-M5-03 USB bei Sperre ⇒ Neustart 1×/10 min | `${A} setzen --es id forensik_schutz --ez ziel true`; `${U} usb_state --ez connected true --ez gesperrt true` (**Neustart, angekündigt**); nach dem Start sofort noch einmal `${U} usb_state --ez connected true --ez gesperrt true`; `${U} alarme` (Merker); Gegenprobe ohne `forensik_schutz` (aus mit PIN-Simulation) | 1.: nach 3 s `Ereignis USB_BEI_SPERRE/GEFAHR`, Meldung Kanal `gefahr` „USB-Verbindung bei gesperrtem Gerät“, Protokoll `REAKTION … NEUSTART_BFU – Neustart wird ausgelöst`, Emulator startet neu; 2.: Ereignis + `NEUSTART_BFU – übersprungen: letzter Reaktionsneustart vor weniger als 10 min`, **kein** Neustart; `neustartmerker: Neustartmarke(…, anlass=Reaktion USB_BEI_SPERRE)`; ohne `forensik_schutz`: Meldung, `übersprungen: USB bei Sperre ohne Einzelschalter forensik_schutz` |
+| V-M5-04 AOA vertraut ⇒ kein Neustart (Sim.) | `forensik_schutz` an; `${U} zubehoer_merken --es kennung 'Vigil\|Testradio'`, `${U} zubehoer_vertrauen --es kennung 'Vigil\|Testradio'`, `${U} zubehoer`; `usb_state … --es aoa 'Vigil\|Testradio'` (Quoting oben); Gegenprobe **mit `forensik_schutz` aus**: `zubehoer_merken --es kennung 1234:5678`, vertrauen, `usb_state … --es aoa 1234:5678` | 1.: `zubehoer Vigil\|Testradio … aoa=true vertraut=true`; nach 3 s Zustandszeile „Forensik-Schutz: vertrautes Zubehör ‹Vigil Testradio› – kein Neustart“, **kein** `USB_BEI_SPERRE`, kein Neustart; Gegenprobe: OTG-Gerät ist nie vertrauensfähig ⇒ `USB_BEI_SPERRE` (ein PC erscheint gar nicht in der Liste) |
+| V-M5-05 Inaktivität ⇒ Neustart | `${A} setzen --es id inactivity_reboot --ez ziel true`; `${U} selbstheilung`, `${U} alarme` (geplant, restMs ≈ 8 h); `${U} frist --ei minuten 10`, `${U} signal --es art ENTSPERRT`, `alarme` (restMs ≈ 10 min); `${U} inaktivitaet_jetzt --ez echt true` (echter Alarm, nicht gesperrt); dann `${U} inaktivitaet_jetzt --ez gesperrt true` (**Neustart, angekündigt**; nicht binnen 10 min nach 03) | `alarm INAKTIVITAET gebaut=true geplant=true …`; `echt`: Log `VigilAutomatik: Alarm INAKTIVITAET` und `geplant INAKTIVITAET` (neu geplant, kein Neustart – nicht gesperrt); `gesperrt`: Protokoll `AUTOMATIK: NEUSTART_BFU – Inaktivität: 10 min ohne Entsperren: Neustart wird ausgelöst`, Neustart; danach `neustartmerker … anlass=Inaktivität: 10 min ohne Entsperren`, `alarme` nach dem Start wieder geplant (Boot-Abgleich) |
+| V-M5-11 Alarme nach `force-stop` wiederhergestellt | `inactivity_reboot` an, `${U} alarme` (Termin notieren); `${S} am force-stop de.ble1st.vigil` (am DO beendet das den Prozess evtl. nicht, M4-D3 Befund 5), `${U} alarme`; falls weiter `geplant=true`: `${U} alarm_verlieren --es art INAKTIVITAET` ⇒ `geplant=false`; dann `${L} sechs_stunden` (oder App öffnen = Dienststart) und `${U} alarme`; `${S} dumpsys alarm \| grep -A3 de.ble1st.vigil` | danach `geplant=true` mit **demselben** Termin (nie verschoben); `sechs_stunden: … Termine geplant=[] geplant INAKTIVITAET um <gleicher Wert> …`; `dumpsys alarm` zeigt einen `ELAPSED_WAKEUP`-Alarm von `de.ble1st.vigil` |
+| Täglich (Zusatz) | `${A} setzen --es id daily_reboot --ez ziel true`, `${U} selbstheilung`, `${U} alarme`; `${U} taeglich_jetzt` (nicht gesperrt) | `alarm TAEGLICHER_NEUSTART geplant=true termin=<nächstes 04:00 Ortszeit als UTC>`; Zustandszeile „Täglicher Neustart ausgelassen: Gerät nicht gesperrt – nächster Termin morgen 04:00“, kein Neustart |
+| Ablehnung fremder Lockerung (Zusatz) | `${A} setzen --es id usb_file_transfer --ez ziel true`, dann `${U} signal --es art ENTSPERRT` | Besitzliste leer ⇒ kein Auftrag; `usb_file_transfer` bleibt gesetzt (PA-U1 ist als Eigenschaft belegt) |
+
+Am Ende: `lockscreen_lockdown`, `usb_autolock_on_screen_off`, `forensik_schutz`, `inactivity_reboot`, `daily_reboot`
+aus (PIN-Simulation) oder `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-D1-2026-10-08.md`.
+
 ## Offen
 
-1. Sonnet-Gesamttest **„Emulatortest M4 (Gesamt)“** (Anleitung oben) inkl. DoD-Tabelle je K-B-Ereignisart.
-2. Konsist-Regel 4 „Produktionserzeuger“: 10 Arten offen (Liste `OFFEN`, nur K-C, M5).
-3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
-4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-5. App-Logik-IDs wirken als Merker (E-40); Zero-Trust und Berechtigungs-Wächter lesen den **Soll**; Automaten in M5.
-6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
-7. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
+1. M4-Gesamttest ist gelaufen (`docs/GERAETETEST-VIGIL-M4-2026-10-08.md`, 15 Befunde – Bearbeitung nach
+   Supervisor-Entscheidung); Sonnet-Test **„Emulatortest M5 Dl. 1“** (Anleitung oben).
+2. Konsist-Regel 4 „Produktionserzeuger“: 9 Arten offen (Liste `OFFEN`: `FEHLVERSUCH`, `FEHLVERSUCHE_SCHWELLE`,
+   `DISPLAYSPERRE_SCHWAECHER`, `BIOMETRIE_NEU`, `ABGESICHERTER_START`, `UNERWARTETER_NEUSTART`,
+   `SIM_ENTNOMMEN_GESPERRT`, `OFFLINE_SEIT`, `NOTFALL_PIN` – M5 Dl. 2/3).
+3. **E-20:** echte Sperr-Belege (Entsperren/`USER_PRESENT`, Keyguard „gesperrt“, Inaktivität und Forensik ohne
+   Debug-Fakt) brauchen `adb shell locksettings` am Emulator (Nutzerfreigabe) oder das Core-M6; bis dahin gelten
+   V-M5-01…05 mit Debug-Fakt „gesperrt“ (01/02 auch echt über Bildschirm aus/an ohne Sperrbildschirm).
+4. USB-Hardware-Variante (`usb_data_signaling` zur Laufzeit): nur mit Einstellung `usbHardware` und
+   `canUsbDataSignalingBeDisabled`; die Prüfstelle (L1-ADB) verweigert sie ohne Dialog – Bestätigung beim Einschalten
+   auf der Seite Automatik (Dl. 4, Entscheidungsvorschlag). Am Emulator nicht prüfbar.
+5. Diebstahl-Sperre ohne WLAN-Schalter/mobile Daten (`no_change_wifi_state`, `no_config_mobile_networks`): kommen mit
+   dem Netzweg-Wächter #40 (Dl. 3, P-06).
+6. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
+7. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
+8. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
+9. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
    `Update`).
-8. Boot-Spur-Marke wird geschrieben, bewertet ab M5.
-9. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
-   prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
-10. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart (der Prozess startet als Device Admin); ein eigener
-    Boot-Schritt wäre doppelt. Die Freigabeliste überlebt eine Deinstallation (wie Warden `TrustedApps`).
-11. D2-Befund 6 (`dhcp_hostname` nach dem Start) am Core-M6 prüfen: kommt die Zustandszeile „ohne Meldung
-    nachgezogen“ auch dort, oder liest das Nachlesen „an“? [Einschätzung: asynchrones Laden der WLAN-Einstellungen]
-12. M4-Dl.-3-Befunde (Testbericht D3): 1 „Rechte entziehen“ ohne erteiltes Recht nagelt nichts fest (vermutlich
-    gewollt), 3 Systemrücknahme außerhalb der zwei Boot-Restriktionen nennt im Detail den Android-Schlüssel statt
-    Katalog-ID/Klartext, 4/6/7 Anleitung (Entprellung, Quoting, Abgleich-Log – in die Gesamtanleitung übernommen), 5
-    Einmal-Schlüssel der Systemrücknahme wird auch bei Entprellung verbraucht, 8 Zero-Trust-Grundlinie fällt erst beim
-    nächsten Lauf weg, 10 `KENNUNGEN` am Emulator „1 von 6 lesbar“ (am Core-M6 mit E-67 prüfen). Bearbeitung in M5 nach
-    Supervisor-Entscheidung.
+10. Boot-Spur-Marke wird geschrieben, bewertet ab M5 Dl. 2 (#35–#37; der Neustart-Merker trägt jetzt den Anlass).
+11. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
+    prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
+12. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart; die Freigabeliste überlebt eine Deinstallation.
+13. D2-Befund 6 (`dhcp_hostname` nach dem Start, E-75: Boot-Frist 10 min) am Core-M6 prüfen (M9).
+14. M4-D3-Befunde: 1/3/5/10 umgesetzt (E-73/E-71/E-72/E-74); 8 (Zero-Trust-Grundlinie fällt erst beim nächsten Lauf
+    weg) offen als Hinweis; `KENNUNGEN` am Core-M6 mit E-67/E-74 prüfen.
+15. Automaten-Termine werden nach jedem ausgeführten Richtlinien-Auftrag der Oberfläche (`Gesamtlauf.nachAuftrag`)
+    und bei jedem Bildschirm aus/Entsperren geheilt; ein Debug-`setzen` plant erst beim nächsten Sperren bzw. mit
+    `${U} selbstheilung`.
 
 ## Nächste Schritte
 
-- Sonnet-Gesamttest M4 mit `reset`, Debug-APK 0.5.0 und `:testapk`; danach M5 (Gerät in fremder Hand, Automaten,
-  Reaktionen, Seiten `Reaktionen`/`Automatik`).
-- Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).
+- Sonnet-Test „Emulatortest M5 Dl. 1“ (V-M5-01…05, 11) mit `reset` und neuer Debug-APK.
+- M5 Dl. 2: #32 Fehlversuche, #33 Displaysperre, #34 Biometrie-Kanarienvogel, #35–#37 Boot-Spur/Safe-Mode/Reboot
+  (Merker-Anlass nutzen), #43 Notfall-PIN. Dl. 3: #38 SIM, #39 Offline, #40 Netzweg + `wifi_state`/`bluetooth` + L5,
+  #41 Funk-Auto-Aus (Alarm `FUNK_AUS`), Reaktionstabelle einstellbar (E-13). Dl. 4: Seiten Reaktionen/Automatik,
+  Simulator K-C, Version 0.6.0.
+- Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).

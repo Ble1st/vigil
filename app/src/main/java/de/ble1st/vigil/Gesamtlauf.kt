@@ -8,10 +8,18 @@ import de.ble1st.vigil.kern.modell.Auftrag
  * sofort ein Wächter-Gesamtlauf – sonst bliebe z. B. `ADB_AN` (jetzt GEFAHR statt HINWEIS) bis zum nächsten Auslöser,
  * schlimmstenfalls 6 h, ungemeldet. [anstossen] reiht den Lauf auf dem Strang ein (`Dienste.gesamtlaufEinreihen`).
  */
-class Gesamtlauf(private val anstossen: (anlass: String) -> Unit) {
-    /** Nach einem Auftrag der Oberfläche: nur ein **ausgeführter** Stufenwechsel (`Auftrag.Wahl`) stößt an. */
+class Gesamtlauf(
+    private val anstossen: (anlass: String) -> Unit,
+    /** M5: Termin-Selbstheilung der Automaten (Inaktivität, täglich) nach einem Richtlinien-Auftrag einreihen. */
+    private val termine: () -> Unit = {},
+) {
+    /**
+     * Nach einem Auftrag der Oberfläche: nur ein **ausgeführter** Stufenwechsel (`Auftrag.Wahl`) stößt den
+     * Gesamtlauf an; jeder ausgeführte Richtlinien-Auftrag (Wahl, Einzeln) plant die Automaten-Termine sofort.
+     */
     fun nachAuftrag(a: Auftrag, e: Ergebnis) {
         if (a is Auftrag.Wahl && e is Ergebnis.Ausgefuehrt) anstossen(STUFENWECHSEL)
+        if ((a is Auftrag.Wahl || a is Auftrag.Einzeln) && e is Ergebnis.Ausgefuehrt) termine()
     }
 
     /** Nach „Einführung abschließen“: nur bei Erfolg. */
