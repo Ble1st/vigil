@@ -1,11 +1,13 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.7.0 (versionCode 7)**, Unreleased 0.8.0 · Meilenstein **M7 Betriebsreife –
-Durchlauf 1 von 2**: Selbstupdate aus Datei (#63) mit Seite `Update`, Signatur-Selbstprüfung (#59, E-98), Absturz-
-Erfassung (#60), Backup-Status, Seite `Info` vollständig, Selbstschutz-Rücklesen (#62), E-96…E-99, M6-Gesamttest-
-Befunde; keine Platzhalter-Route mehr. Offen: **E-9** (Release-Schlüssel, Anleitung `docs/RELEASE-SCHLUESSEL.md`),
-Sonnet-Test **„Emulatortest M7 Dl. 1“** (Anleitung unten), M7 Dl. 2. M6 am Emulator grün (Bericht
-`GERAETETEST-VIGIL-M6-2026-10-08.md`), M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.8.0 (versionCode 8)** · Meilenstein **M7 Betriebsreife – Durchlauf 2 von 2
+umgesetzt**: Release-Skript `tools/release.sh` (v3 + Lineage, Fingerabdruck-Vergleich, apkanalyzer, SHA256SUMS,
+Mapping, Tag), Build-Typ `r8test` + `pruefeR8test`, lokale Prüfung `tools/pruefen.sh` (E-104, kein CI),
+Barrierefreiheits-Abnahme, Android-16-Anzeige „Erweiterter Schutz“, Seite FRP-Konten (E-54), M7-D1-Befunde 1–5,
+E-100…E-104. Offen: **E-9** (Release-Schlüssel, Nutzer), **E-103** (Vorschlag: Rotation im Selbstupdate), Sonnet-Test
+**„Emulatortest M7 (Gesamt)“** (Anleitung unten). M7 Dl. 1 am Emulator grün (Bericht
+`GERAETETEST-VIGIL-M7-D1-2026-10-08.md`), M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1
+abgeschlossen, M0 grün.
 
 ## Arbeitsregeln
 
@@ -1073,6 +1075,117 @@ Sonnet-Test **„Emulatortest M7 Dl. 1“** (Anleitung unten), M7 Dl. 2. M6 am E
   `:daten` 2 738 (2 539), `:app` 2 762 (2 421; `src/debug` 2 583), `:laufzeit` 2 260 (2 199), `:geraet` 1 938 (1 723),
   `:waechter` 629 (606), `:design` 1 176.
 
+### M7 Durchlauf 2 (Release-Skript, r8test, Barrierefreiheit, Android 16, FRP-Konten, E-100…E-104) – Version 0.8.0 – 08.10.2026
+
+- **Entscheidungen E-100…E-102** im Plan (eigener Commit), **E-104** (Nutzer: kein CI) mit der Barrierefreiheit.
+  Abschnitt „Arbeitsregeln“ oben (E-102, E-104).
+- **Signierung ohne Schlüssel im Repo (E-9):** `app/build.gradle.kts` liest `keystore.properties` **außerhalb** des
+  Repos (Standard `~/.vigil-keys/keystore.properties`, `-PvigilKeystoreProperties=<datei>`); `signingConfigs.release`
+  nur mit vollständiger Datei (v2 + **v3**, v1/v4 aus); `pruefeReleaseSignatur` + `pruefeReleaseFingerabdruck` an
+  `preReleaseBuild`. Nachweis (Wegwerf-Pfad, keine Datei):
+  ```
+  > E-98: tools/release-fingerprint.txt enthält keinen Release-Fingerabdruck – assembleRelease abgebrochen. …
+  > E-9: keine keystore.properties unter <wegwerf-pfad>/fehlt.properties – assembleRelease abgebrochen (kein
+    Rückfall auf den Debug-Schlüssel). …
+  BUILD FAILED
+  ```
+- **`tools/release.sh`** (+ `tools/apk-pruefen.sh`, gemeinsam mit `pruefeR8test`): Vorbedingungen, `tools/pruefen.sh`,
+  `assembleRelease -PvigilReleaseSignatur=skript` (unsigniert), `apksigner sign` (v3; Lineage ⇒ v3-only `--lineage`),
+  `verify --print-certs -v`, Zertifikat-SHA-256 = Fingerabdruck (sonst Exit 8), apkanalyzer (Dex, Manifest,
+  R8-Mapping), `release/vigil-<v>-vc<n>.apk`, `release/mapping-vc<n>.txt`, `release/SHA256SUMS`, `--tag`. Passwörter
+  nur per Umgebungsvariable. `--fingerprint-file` und `--ohne-tests` nur im Probelauf. Nachweise **nur mit zwei
+  Wegwerf-Testschlüsseln** (`keytool` im Scratchpad des Agenten, Alias `test`, danach gelöscht – nie in
+  `~/.vigil-keys/`, nie im Repo, nie in `tools/release-fingerprint.txt`):
+  - ohne Schlüssel/Fingerabdruck:
+    ```
+    $ tools/release.sh --dry-run --keystore-properties <scratch>/fehlt.properties          # Exit 4
+    release: Fehler: …/tools/release-fingerprint.txt enthält keinen Release-Fingerabdruck (E-98) – der Nutzer trägt
+             ihn nach E-9 ein (docs/RELEASE-SCHLUESSEL.md)
+    $ tools/release.sh --dry-run --fingerprint-file <scratch>/fp1.txt --keystore-properties <scratch>/fehlt.properties
+    release: Fehler: keine keystore.properties unter <scratch>/fehlt.properties (E-9: …)        # Exit 5
+    $ tools/release.sh --fingerprint-file x
+    release: Fehler: --fingerprint-file nur im Probelauf (…)                                     # Exit 2
+    ```
+  - Wegwerf-Schlüssel 1, voller Probelauf (inkl. `tools/pruefen.sh`):
+    ```
+    release: Version 0.8.0 (versionCode 8) – PROBELAUF
+    pruefen: Gradle-Wrapper ok (7a9ce74c…262c5d)
+    apk-pruefen: sauber – debuggable=false, 4308 Klassen im Dex, … Mapping 5090 Klassen geprüft (…/app-r8test.apk)
+    pruefen: grün – Debug-APK, Update-Probe und r8test aus diesem Lauf (Commit ee1d1f3e8c, …)
+    release:   verify: Verified using v3 scheme (APK Signature Scheme v3): true
+    release:   verify: Number of signers: 1
+    release:   verify: V3.0 Signer: certificate DN: CN=Vigil Wegwerf-Testschluessel 1, O=NUR TEST
+    release: Signatur gültig (v3), Fingerabdruck wie erwartet (b1adda24…eccae8), Lineage: keine
+    apk-pruefen: sauber – debuggable=false, 4308 Klassen im Dex, … (…/vigil-0.8.0-vc8.apk)
+    release: geschrieben: release/probelauf/vigil-0.8.0-vc8.apk (SHA-256 a6b68dd1…c484b),
+             release/probelauf/mapping-vc8.txt, SHA256SUMS
+    release: PROBELAUF fertig – nichts getaggt                                                  # Exit 0
+    ```
+  - falscher Schlüssel (Schlüssel 2 gegen Fingerabdruck 1) ⇒ Exit 8; **Rotation** (`apksigner rotate` 1 → 2,
+    Probelauf mit `--lineage`):
+    ```
+    release: Zertifikat: de788aab…aae495 / erwartet: b1adda24…eccae8
+    release: Fehler: Fingerabdruck weicht ab – …                                                # Exit 8
+    $ apksigner rotate --out <scratch>/lineage --old-signer --ks wegwerf1.p12 … --new-signer --ks wegwerf2.p12 …
+    $ tools/release.sh --dry-run --ohne-tests --lineage <scratch>/lineage --keystore-properties <scratch>/wegwerf2…
+    release:   verify: V3.0 Signer: certificate DN: CN=Vigil Wegwerf-Testschluessel 2, O=NUR TEST
+    release:   verify: V3.0 Signer: certificate SHA-256 digest: de788aab…aae495
+    release:   Signer #1 in lineage certificate SHA-256 digest: b1adda24…eccae8
+    release:   Signer #2 in lineage certificate SHA-256 digest: de788aab…aae495
+    release: Signatur gültig (v3), Fingerabdruck wie erwartet (de788aab…), Lineage: 2 Signer in der Lineage   # Exit 0
+    ```
+    `verify --print-certs -v` zeigt den **signierenden** (neuen) Schlüssel; beide Signer stehen in
+    `apksigner lineage --in <apk> --print-certs` (Signer #1 alt, #2 neu) – das Skript gibt beide aus und prüft, dass der
+    neueste Lineage-Eintrag signiert. Ablauf für den Nutzer: `docs/RELEASE-SCHLUESSEL.md` „Schlüsselwechsel“.
+- **Build-Typ `r8test`** (`initWith(release)`, R8 + Shrink, Debug-Signatur, kein Paket-Suffix, `debuggable=false`,
+  Quellen `src/main` + `src/release`, `BuildConfig.R8TEST` nur für Info): `./gradlew :app:assembleR8test` ⇒
+  **`app/build/outputs/apk/r8test/app-r8test.apk`** (0.8.0, vc 8, „Android Debug“-Zertifikat); `:app:pruefeR8test`:
+  ```
+  apk-pruefen: sauber – debuggable=false, 4308 Klassen im Dex, keine Debug-/Simulator-Klasse von Vigil,
+  Mapping 5090 Klassen geprüft (app/build/outputs/apk/r8test/app-r8test.apk)
+  ```
+  Konsist `r8test ohne Debug-Quellen`. Gegenprobe: dieselbe Prüfung auf die Debug-APK meldet `debuggable=true`, alle
+  `de.ble1st.vigil.debug.*`-Empfänger im Manifest und die Simulator-Klassen (Exit 3).
+- **E-104 kein CI:** `.github/` entfernt; **`tools/pruefen.sh`** = Gradle-Wrapper-Prüfsumme
+  (`gradle/wrapper/gradle-wrapper.jar.sha256`, offizieller Wert 9.7.1) + `pruefeModulgraph testDebugUnitTest lintDebug
+  detekt assembleDebug assembleUpdateProbe assembleR8test pruefeR8test` unter `flock`, `--no-daemon`, JDK 25; README
+  und Plan §6.4 angepasst; `tools/release.sh` ruft es als Vorbedingung.
+- **Barrierefreiheits-Abnahme:** `BarrierefreiheitTest` (Robolectric) öffnet **jede Route** des NavHost (hell und
+  dunkel) und prüft jede klick-/umschaltbare Fläche auf Beschreibung, Zielgröße ≥ 48 dp (äußere Layoutgröße inkl.
+  `minimumInteractiveComponentSize`), Überschrift (erste = Seitentitel), doppelte Fokusstellen; Gegenprobe
+  `erkenntMaengel`. `KontrastTokensTest`: **jedes** Farb-Token beider Modi und alle M3-Rollenpaare (Text ≥ 4,5:1,
+  Nicht-Text ≥ 3:1, Vollständigkeit per Reflexion). `BarrierefreiheitKomponentenTest`: Live-Regionen, Karte als
+  Einheit, Fokus-Reihenfolge. **Gefunden und behoben:** (1) Umriss dunkel `#808981` auf `surfaceBright` nur 2,99:1 ⇒
+  `#838C84` (3,11:1); (2) Katalog „Experte“: Zeile **und** Knopf „Anzeigen“ – zwei Fokusstellen für eine Aktion ⇒
+  nur die Zeile; (3) Statusaussage/Banner ohne Live-Region und in Einzelteilen gelesen ⇒ Live-Region (höflich) +
+  `mergeDescendants`; (4) Karten in Einzelteilen gelesen ⇒ `mergeDescendants`; (5) Fokus-Reihenfolge Kopf → Inhalt →
+  Rückmeldung explizit (`traversalIndex`), Rückmeldung als eine Einheit. Ohne Mangel: alle Symbolknöpfe beschriftet
+  („Zurück“, „PIN löschen“), alle Ziele ≥ 48 dp. Roborazzi: 10 Seiten bei **200 %** (`*_200.png`), Info mit
+  Betriebslage und Update neu (hell/dunkel).
+- **Android 16:** `ErweiterterSchutzLeser` (`:geraet`, Interface = API-36-Weiche) mit `ErweiterterSchutzAb36`
+  (`isAdvancedProtectionEnabled` + `registerAdvancedProtectionCallback`, Recht `QUERY_ADVANCED_PROTECTION_MODE`) und
+  `OHNE` (Android 15); gewählt in **derselben** SDK-Weiche wie `setAutoTimePolicy` (`AndroidDpmZugriff.plattform`,
+  Konsist „genau eine SDK-Weiche“ unverändert grün). `ErweiterterSchutzStand` liest beim Start, folgt dem Callback
+  (Logzeile, keine Protokollzeile/Ereignisart). Seite Info: „Erweiterter Schutz (Android 16): an / aus / nicht
+  verfügbar (Android 15) / nicht lesbar“. Kein Setter.
+- **FRP-Konten (E-54):** `Einstellwerte.frpKonten` (Ziffern, ≤ 30 Stellen, ≤ 5, keine doppelt; `Wertmangel.FRP_KONTO`;
+  `betroffen` ⇒ `frp_policy`), gespeichert in `zustand/werte.json`, `Massnahmenwerte.aus` ⇒ Maßnahme `frp_policy`
+  und `Fakten.frpKonten`. Seite **Einstellungen → FRP-Konten**: Google-Konten des Geräts (`KontenLeser`, Typ
+  `com.google`, nur Orientierung – die ID ist als DO nicht lesbar), Eingabe der Konto-ID (nur Ziffern) mit Erklärtext
+  [Wissen: People API `people/me` › `metadata.sources.id`], Speichern/Entfernen **mit PIN**; steht `frp_policy` im Soll,
+  setzt der Pfad die Richtlinie neu (`Auftrag.Einzeln`), sonst Hinweis „wirkt nach erneutem Anwenden der Stufe“.
+  Ohne Konten bleibt `frp_policy` „nicht unterstützt“.
+- **M7-D1-Befunde:** (1) `BuildConfig.COMMIT` mit `-dirty` bei geändertem Arbeitsbaum, Debug-APK/Probe/r8test aus
+  einem Lauf (`tools/pruefen.sh`); (2) Knopf „Auswege prüfen (Wächter)“ beim E-99-Kopf; (3) `ui/gemeinsam/Zeitformat`
+  (`08.10.2026, 18:33`) für Prozessende-Mitteilung, Update-Ergebnis, Start, Einstellungen, Export, Kiosk-Uhr; (4)
+  Wächter-Detail zeigt SICHERHEIT-Zeilen, die mit dem Wächternamen beginnen (Selbstupdate); (5) Anleitung unten.
+- **Version 0.8.0 (vc 8)**; Update-Probe automatisch **0.8.0-probe (vc 9)** (E-101).
+- Tests: gesamt **889** (vorher 855): Barrierefreiheit (Routen hell/dunkel + Gegenprobe, Komponenten 3),
+  Kontrast-Tokens 3, Roborazzi +14 Bilder-Tests, FRP (ViewModel PIN/Fakt, Mängel, Seite), Erweiterter Schutz (Fake +
+  Robolectric-Hülle), FRP-Werte `:geraet`, Zeitformat, M7-D1-Befunde, Konsist r8test. Zeilen `main`:
+  `:kern` 12 406 (vorher 12 363), `:ui` 10 012 (9 828), `:daten` 2 742 (2 738), `:app` 2 791 (2 762; `src/debug`
+  2 583), `:laufzeit` 2 260, `:geraet` 2 028 (1 938), `:waechter` 629, `:design` 1 201 (1 176).
+
 ### M6-Gesamttest-Befunde (Bericht `GERAETETEST-VIGIL-M6-2026-10-08.md`) – Stand
 
 | Befund | Stand |
@@ -1849,7 +1962,7 @@ Seite Automatik in der Mitte, nicht am Ende.
 |---|---|---|
 | Info-Seite | Einstellungen → Info | „Signatur-Selbstprüfung“: Badge „kein Release-Fingerabdruck hinterlegt“, eigener Fingerabdruck gekürzt (`XX:XX:XX:XX … XX:XX:XX:XX`), „Release-Fingerabdruck hinterlegt: nein – …“; Betrieb: Backup-Dienst (am Emulator meist „aus – gut“ oder „an – prüfen“, Wert mit `${X} backup_status` vergleichen), Keystore-Stufe `SOFTWARE`, Selbstschutz „Stopp erzwingen frei, Deinstallieren frei (nicht im Soll)“; „Letzte Prozessenden“; **keine** Platzhalter-Seite mehr (Einstellungen → Update ist eine echte Seite) |
 | Selbstprüfung | `${X} integritaet_jetzt` | `release=false debuggable=true … ⇒ KEIN_FINGERABDRUCK stufe=null …`; keine Mitteilung; Protokoll einmal Zeile „Selbstprüfung: kein Release-Fingerabdruck hinterlegt“ (Typ WAECHTER/ZUSTAND, nicht bei jedem Start erneut) |
-| Prozessenden | `${S} am force-stop de.ble1st.vigil` (harmlos), App öffnen; `${X} exit_gruende`; für einen echten ANR **nicht** sorgen | `exit grund=10 (USER_REQUESTED) art=null …` (harmlos, **keine** Zeile); vorhandene ANR/Abstürze früherer Tests erscheinen einmal als Zeile „Prozessende: …“ ohne Stacktrace und unter Info |
+| Prozessenden | **M7-D1-Befund 5:** `am force-stop` ist am Emulator für den Device Owner wirkungslos. Absturz: `${S} run-as de.ble1st.vigil kill -11 $(${S} pidof de.ble1st.vigil)`, App öffnen, `${X} exit_gruende`; still: dasselbe mit `kill -9` | `-11` ⇒ eine Zeile „Prozessende: Absturz (nativ/Signal) …“ ohne Stacktrace + Mitteilung WARNUNG (höchstens 1 je 24 h), unter Info sichtbar; `-9` ⇒ `exit grund=… SIGNALED` **ohne** Zeile/Mitteilung (gewollt: Signal 9 ist kein Absturz) |
 | V-M7-01 Update gleiches Zertifikat (vc 7 → 8) | Probe nach `/data/local/tmp/probe.apk` pushen und per `run-as` nach `files/probe.apk` (siehe Debug-Abschnitt); `${X} update_pruefen --es datei probe.apk`; dann **über die Oberfläche**: Probe zusätzlich nach `/sdcard/Download/` (Vermerk `usb_file_transfer`), Einstellungen → Update → „APK wählen“ → Datei; Prüfergebnis ansehen; „Installieren (mit PIN)“ → PIN | Log: alle Regeln `ERFUELLT`, `ERLAUBT`; Seite: Badge „Alle Regeln erfüllt“, „✓ Neuere Version …: 0.7.0 (7) → 0.7.0-probe (8)“, „✓ Identisches Signaturzertifikat …“; nach PIN: „Installation gestartet (Session n) …“, Vigil startet neu; `${S} dumpsys package de.ble1st.vigil \| grep versionCode` ⇒ `versionCode=8`; Mitteilung Kanal `bericht` „Vigil-Update – Update installiert: Version 0.7.0-probe (vc 8)“; Protokoll SICHERHEIT „Selbstupdate geprüft: erlaubt …“, „Selbstupdate gestartet: Session n, … SHA-256 … (zweimal geprüft)“, „Selbstupdate installiert: jetzt Version 0.7.0-probe (8)“; Boot-Abgleich „App-Update“; Wächter „Selbstupdate“ grün; `${X} update_stand` ⇒ `letztes=Selbstupdate installiert …`. Alternativ ohne SAF: `${X} update_installieren --es datei probe.apk --ez freigabe true` |
 | V-M7-02 Downgrade verweigert | nach V-M7-01 (vc 8 installiert): vc-7-Debug-APK als `files/alt.apk` ablegen; `${X} update_pruefen --es datei alt.apk`; dieselbe Datei über die Seite | `VERWEIGERT`, `regel VERSION VERLETZT: Downgrade: Datei 0.7.0 (7) ist älter als 0.7.0-probe (8)`; Seite Badge „Verweigert“, **kein** „Installieren“-Knopf; Zeile SICHERHEIT „Selbstupdate geprüft: verweigert – Neuere Version …“. Gleiche Version: Probe noch einmal prüfen ⇒ `gleiche Version` |
 | V-M7-03 fremdes Paket / Zertifikat | `testapk/build/outputs/apk/debug/testapk-debug.apk` als `files/fremd.apk`; `${X} update_pruefen --es datei fremd.apk`; zusätzlich eine Textdatei (`echo x > …`) als `files/kein.apk` | `regel PAKET VERLETZT: Datei ist „de.ble1st.vigil.testapp“, nicht de.ble1st.vigil`; Textdatei ⇒ `regel APK VERLETZT: keine lesbare APK`. **Fremdes Zertifikat** ist am Emulator ohne zweiten Schlüssel nicht herstellbar – belegt nur per Unit-Test (PU-1, `SelbstupdateTest`) – im Bericht „gelb, per Unit-Test belegt“ |
@@ -1860,6 +1973,65 @@ Seite Automatik in der Mitte, nicht am Ende.
 
 Am Ende: `usb_file_transfer` wieder an, Bildschirmschutz an, `tools/emulator.sh reset`. Bericht
 `docs/GERAETETEST-VIGIL-M7-D1-2026-10-08.md`.
+
+## Emulatortest M7 (Gesamt) – Anleitung für Sonnet
+
+Fasst M7 zusammen: die Karten aus „Emulatortest M7 Dl. 1“ (oben, **gültig mit den Vermerken dort**, jetzt
+**0.8.0 vc 8 → Probe 0.8.0-probe vc 9**) einmal komplett, dazu die Karten von Dl. 2. **Vorher (Supervisor, Opus-Lauf):**
+`tools/pruefen.sh` – baut **in einem Lauf** `app/build/outputs/apk/debug/app-debug.apk` (0.8.0, vc 8),
+`app/build/outputs/update-probe/app-updateProbe.apk` (0.8.0-probe, vc 9) und
+`app/build/outputs/apk/r8test/app-r8test.apk` (0.8.0, vc 8, R8, debug-signiert). Info → „Commit“ darf **kein**
+`-dirty` tragen (sonst stammt die APK nicht aus einem Commit – Bericht gelb). Der Testagent baut nichts. Grundlage:
+`tools/emulator.sh reset`, vc-8-Debug-APK, Einführung (PIN, Codes als „Test-Code“, Export, Stufe Alltag).
+Abkürzungen `A`, `L`, `W`, `U`, `X`, `S` wie oben. Notruf nie antippen; kein `pm uninstall`, kein `pm clear`; nichts aus
+„Nie am Emulator setzen“; E-20 (`locksettings`) **unverändert** offen – Sperr-Karten weiter mit Debug-Fakt.
+
+### Teil A – V-M7-01…04 (Wiederholung Dl. 1, Vermerke beachten)
+
+| Karte | Erwartung (Kurzform) |
+|---|---|
+| V-M7-01 Update vc 8 → 9 über die Oberfläche | wie Dl. 1 mit „0.8.0 (8) → 0.8.0-probe (9)“; danach Wächter-Detail **„Selbstupdate“** listet die Zeilen „Selbstupdate geprüft/gestartet/installiert …“ (M7-D1-Befund 4); Ergebnis- und Mitteilungszeit im Format `TT.MM.JJJJ, HH:MM` (Befund 3) |
+| V-M7-02 Downgrade, V-M7-03 fremdes Paket/keine APK | wie Dl. 1 (vc 8 gegen vc 9) |
+| V-M7-04 Selbstschutz (**zerstörend, nur mit Freigabe**) | wie Dl. 1, danach `reset` |
+| Prozessenden (Befund 5) | Karte „Prozessenden“ oben (mit `run-as … kill -11` / `kill -9`); Mitteilung und Info mit deutschem Datum |
+| E-99-Knopf (Befund 2) | am Emulator ist der Kopf „Achtung – Auswege prüfen.“ dauerhaft (E-45): Knopf **„Auswege prüfen (Wächter)“** sichtbar, öffnet die Wächter-Seite |
+
+### Teil B – Dl. 2
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M7-05 r8test-Rauchtest aller Seiten | nach Teil A (`reset`, vc-8-Debug-APK, Einführung): `adb -s emulator-5556 install -r app/build/outputs/apk/r8test/app-r8test.apk` (gleiche Signatur und vc ⇒ `install -r` ohne Datenverlust, DO bleibt); App öffnen; **jede Seite** über die Oberfläche öffnen: Start, Einführung (nur ansehen), Schutz, Katalog (Experte aufklappen), eine Richtlinie, Apps, Eingabe, Wächter, ein Wächter-Detail, Meldungen, Reaktionen, Automatik, Kiosk (nur Seite, **nicht** starten), Protokoll, Sicherheitsprotokoll, Wochenbericht, Export, Export prüfen, Einstellungen, Codes (nur ansehen), PIN ändern (abbrechen), Maßnahmenwerte, FRP-Konten, Update, Info; je Seite `uiautomator dump`; danach `${S} pidof de.ble1st.vigil` und `dumpsys dropbox --print data_app_crash \| grep -c de.ble1st.vigil` | kein Absturz, kein ANR; Info → Build **„r8test (R8-Prüfbau, debug-signiert – nie verteilen)“**, Signatur „Debug-Build …“; **keine** Debug-Seite (Simulator) in den Einstellungen; `${X} …`-Befehle antworten **nicht** (`am broadcast … .debug.…` ⇒ „Broadcast completed: result=0“ ohne Logzeile – kein Debug-Empfänger im r8test); `${S} dumpsys package de.ble1st.vigil \| grep -E "versionCode\|flags="` ⇒ `versionCode=8`, `flags=` **ohne** `DEBUGGABLE`. Am Ende Debug-APK wieder installieren (`install -r`, gleiche vc) |
+| V-M7-06 API-36-AVD-Lauf | Abbild liegt lokal (`system-images;android-36;default;x86_64`, `sdkmanager --list_installed`, 08.10.2026 belegt). Einmalig: `VIGIL_AVD=vigil-api36 VIGIL_ABBILD="system-images;android-36;default;x86_64" tools/emulator-einrichten.sh`; dann **nur** mit `VIGIL_AVD=vigil-api36 VIGIL_SNAPSHOT=vigil-do-basis-36` und **ohne** laufende `vigil-api35`: `tools/emulator.sh start`, `VIGIL_AVD=vigil-api36 tools/emulator.sh provisionieren` (vc-8-Debug-APK), `… snapshot-sichern`. Danach: App öffnen, Einführung, Stufe Alltag; Info ansehen; `${A} setzen --es id auto_time --ez ziel true` (PIN simuliert) und `${S} dumpsys device_policy \| grep -i autotime`; Rauchtest wie V-M7-05 mit der **Debug**-APK (Start, Schutz, Wächter, Protokoll, Einstellungen, Info) | Provisioning `Success`; Info **„Erweiterter Schutz (Android 16): aus“** (oder „an“; **nicht** „nicht verfügbar“); Logzeile `Erweiterter Schutz: …` beim Start; `auto_time` über `setAutoTimePolicy` (Rücklesen ok, Uhr-Schalter in den Systemeinstellungen gesperrt); kein Absturz. Danach Emulator `stop`; die Warden-AVD nie anfassen. Falls `emulator-einrichten.sh` am Abbild scheitert (kein `google_apis` ⇒ DO-Provisioning geht trotzdem): Karte gelb mit Fehlermeldung |
+| Erweiterter Schutz (API 35) | auf `vigil-api35`: Einstellungen → Info | Zeile „Erweiterter Schutz (Android 16): nicht verfügbar (Android 15)“ |
+| FRP-Konten (E-54) | Einstellungen → **FRP-Konten**; Feld „Google-Konto-ID“: `12ab34` tippen | Liste „Google-Konten auf diesem Gerät“: „Keine Google-Konten … (am Emulator ohne Play-Dienste immer leer)“; Feld nimmt nur Ziffern (`1234`); „Konto-ID speichern (mit PIN)“ ⇒ PIN-Dialog; nach PIN Rückmeldung „gespeichert“, Liste zeigt `1234`, Einstellungen-Zeile „1 eingetragen“; `${A} fakten` ⇒ `frpKonten=1`; „Konto-ID 1234 entfernen (mit PIN)“ ⇒ wieder leer, `frpKonten=0`. `frp_policy` bleibt am Emulator „nicht unterstützt“ (kein PDB/GMS) – **nicht** einschalten. Falsche PIN ⇒ nichts gespeichert |
+| Barrierefreiheit – TalkBack | `${S} pm list packages \| grep -i talkback`; **falls vorhanden**: `${S} settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService` und `${S} settings put secure accessibility_enabled 1`, Startseite, Wächter, Info antippen/wischen (Screenshot), danach beide Werte zurücksetzen (`settings delete secure enabled_accessibility_services`, `accessibility_enabled 0`). **Sonst** (google_apis ohne TalkBack erwartet): `uiautomator dump` auf Start, Wächter, Katalog, PIN-Dialog, Einstellungen | ohne TalkBack: jeder `clickable="true"`-Knoten hat `text` oder `content-desc` (Zurück-Pfeil: `content-desc="Zurück"`, PIN-Löschen: `content-desc="PIN löschen"`); Katalog-Kopf „Experte …“ ist **ein** klickbarer Knoten (kein zweiter „Anzeigen“-Knopf); Statusaussage der Startseite als ein Knoten mit Aussage + Satz. Mit TalkBack: Reihenfolge Titel → Aussage → Inhalt → Rückmeldung; Bedienungshilfen-Wächter meldet TalkBack (Erwartung WARNUNG, gewollt). Hinweis: Vigil sperrt mit `accessibility_ime_allowlist` fremde Bedienungshilfen – vorher nicht im Soll (Stufe Alltag ohne Experten-ID) |
+| Barrierefreiheit – 200 % | `${S} settings put system font_scale 2.0`; Start, Wächter, Katalog, FRP-Konten, Info, Update, PIN-Dialog; danach `1.0` | nichts abgeschnitten, Knöpfe vollständig lesbar, Rückmeldung unten lesbar |
+| M7-D1-Befunde | Info → Commit; Prozessende-Mitteilung (Teil A) | Commit ohne `-dirty` (bei sauberem Bau); Datumsformat deutsch überall |
+
+### M7-D1-Befunde (Bericht `GERAETETEST-VIGIL-M7-D1-2026-10-08.md`) – Stand
+
+| Befund | Stand |
+|---|---|
+| 1 MITTEL Probe aus älterem Stand als die Debug-APK | **behoben:** `tools/pruefen.sh` baut Debug, Probe und r8test im selben Lauf; `BuildConfig.COMMIT` mit `-dirty`; Info zeigt es. **Probe und Debug-APK stammen immer aus demselben Lauf.** |
+| 2 GERING kein Knopf beim E-99-Kopf | **behoben:** „Auswege prüfen (Wächter)“ (`start_auswege`) |
+| 3 GERING Datumsformat „10/8/26 6:33 PM“ | **behoben:** `ui/gemeinsam/Zeitformat` überall (Test `ZeitformatTest`, Systemsprache Englisch) |
+| 4 GERING Wächter-Detail Selbstupdate leer | **behoben:** SICHERHEIT-Zeilen mit Wächternamen (Test `M7D1BefundeTest`) |
+| 5 Anleitung `am force-stop` wirkungslos | **übernommen:** Karte „Prozessenden“ mit `run-as … kill -11` / `kill -9`; `usb_file_transfer`-Vermerk bestätigt |
+| *(Platzhalter Supervisor)* | *weitere Befunde aus dem Bericht nachtragen* |
+
+### E-9: was der Nutzer vor M9 liefern muss
+
+1. Vigil-Release-Schlüssel erzeugen und offline sichern (`docs/RELEASE-SCHLUESSEL.md` §1), `~/.vigil-keys/keystore.properties`
+   anlegen (§3).
+2. SHA-256 des Zertifikats als eine Zeile in `tools/release-fingerprint.txt` committen (§2) – erst dann bauen
+   `assembleRelease` und `tools/release.sh`.
+3. Einmal `tools/release.sh --dry-run` (Nutzer, lokal) ⇒ `release/probelauf/` mit gültiger v3-Signatur, danach
+   `tools/release.sh --tag` für 0.9.0/1.0 (M9) und `git push origin v<version>`.
+4. Entscheidung **E-103** (Rotation im Selbstupdate, Vorschlag unten unter „Offen“).
+Ohne Schritt 1–2 bleibt Info „kein Release-Fingerabdruck hinterlegt“ und M9 (Release 1.0 signiert vom Nutzer) blockiert.
+
+Am Ende: `font_scale 1.0`, Bedienungshilfen zurückgesetzt, Debug-APK installiert, `tools/emulator.sh reset` (API 35),
+API-36-Emulator gestoppt. Bericht `docs/GERAETETEST-VIGIL-M7-2026-10-08.md`.
 
 ## Offen
 
@@ -1872,7 +2044,8 @@ Am Ende: `usb_file_transfer` wieder an, Bildschirmschutz an, `tools/emulator.sh 
 5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
    Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
-7. FRP-Konten-Einstellung in M7 Dl. 2 (E-54).
+7. ~~FRP-Konten-Einstellung (E-54)~~ – erledigt (M7 Dl. 2); Wirkung am Core-M6 mit echtem Google-Konto prüfen
+   (Konto-ID-Weg [Wissen] dort bestätigen).
 8. ~~Platzhalter-Route `Update`~~ – erledigt (M7 Dl. 1, keine Platzhalter mehr).
 9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
 10. #16 Auto-Revoke für fremde Apps nicht lesbar (Android ohne öffentliche API) – Anzeige „nicht lesbar“ mit Erklärung seit M6 Dl. 3; am Core-M6 bestätigen; Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
@@ -1887,15 +2060,22 @@ Am Ende: `usb_file_transfer` wieder an, Bildschirmschutz an, `tools/emulator.sh 
     belegen (E-45).
 17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
     und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
-18. M7 Dl. 2: Release-Skript (v3-Lineage, Tag, SHA256SUMS, Mapping), `r8test`, `apkanalyzer`-Prüfung,
-    Barrierefreiheits-Abnahme, Roborazzi-Referenzen (Info/Update neu aufnehmen), Android-16-Weichen, FRP-Konten (E-54),
-    Version 0.8.0 (vc 8 – **Achtung:** die Update-Probe trägt dann vc 9), „Emulatortest M7 (Gesamt)“.
+18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ offen.
+19. **E-103 (Vorschlag, Entscheidung offen):** Das Selbstupdate akzeptiert eine v3-Schlüsselrotation, wenn der
+    **installierte** Signer in der Lineage (`SigningInfo.signingCertificateHistory`) der neuen APK steht und der neue
+    Signer dem (dann neuen) Release-Fingerabdruck entspricht; sonst bleibt „fremdes Zertifikat“. Umsetzung in M9
+    (Regel in `kern/update/Updateregeln`, Lineage-Fakt aus `:geraet/Installierer`, Unit-Test mit Wegwerf-Lineage).
+    Bis dahin: rotiertes Update nur per `adb install -r`.
+20. TalkBack am Emulator (google_apis) vermutlich nicht installiert – Barrierefreiheit dort über `uiautomator`; echter
+    TalkBack-Durchgang am Core-M6 (M9).
 
 ## Nächste Schritte
 
-- Supervisor: Debug-APK und Update-Probe bauen lassen (Opus), dann Sonnet-Test **„Emulatortest M7 Dl. 1“** mit `reset`.
-- Nutzer: **E-9** – Schlüssel erzeugen, offline sichern, Fingerabdruck in `tools/release-fingerprint.txt`
-  (`docs/RELEASE-SCHLUESSEL.md`).
-- M7 Dl. 2: Release-Skript, `r8test`, `apkanalyzer`, Barrierefreiheit, Roborazzi, Android-16-Weichen, FRP-Konten (E-54),
-  0.8.0.
-- Rückfragen an den Nutzer nur für E-9 und E-20 (`locksettings`).
+- Supervisor: `tools/pruefen.sh` (sauberer Arbeitsbaum), dann Sonnet-Test **„Emulatortest M7 (Gesamt)“** mit `reset`.
+- Nutzer: **E-9** (Schlüssel, Fingerabdruck – Abschnitt „E-9: was der Nutzer vor M9 liefern muss“), **E-103**.
+- M9 vorbereiten: Emulator-Nachweis `transferOwnership` Warden → Vigil. Vorhanden: `<support-transfer-ownership/>`
+  in `device_admin.xml`, `VigilAdminEmpfaenger.onTransferOwnershipComplete` reiht `Signal.UEBERTRAGUNG_FERTIG` ein,
+  `Auftrag.Uebernahme`/`Herkunft.UEBERNAHME` (E-27: Ist ⇒ Soll, nur einschalten) samt Planung. Fehlt: Verdrahtung
+  Signal ⇒ `Auftrag.Uebernahme` + Protokollzeile, Warden-Seite (Übergabeknopf oder Shell-Weg, eigener Auftrag mit
+  Nutzerfreigabe), Karte V-M9-01 auf `vigil-api35` (Warden als DO, dann Übergabe, Rücklesen, Neustart).
+- Rückfragen an den Nutzer nur für E-9, E-20 (`locksettings`) und E-103.

@@ -1,6 +1,35 @@
 # Änderungen
 
-## Unreleased – 0.8.0 – M7 Betriebsreife (versionCode bleibt 7 bis Durchlauf 2)
+## 0.8.0 – M7 Betriebsreife (versionCode 8) – 08.10.2026
+
+### Durchlauf 2 – 08.10.2026 (Release-Skript, r8test, Barrierefreiheit, Android 16, FRP-Konten, E-100…E-104)
+
+- Plan: **E-100** eine Installationssperre wird vor einem Selbstupdate nicht automatisch aufgehoben; **E-101** die
+  Update-Probe trägt automatisch versionCode + 1 (jetzt 0.8.0-probe, vc 9); **E-102** Parallelarbeit (Testagenten
+  `git commit -o`, Implementierung stagt erst direkt vor dem Commit); **E-104** kein CI auf GitHub – lokale Prüfung
+  `tools/pruefen.sh` (Gradle-Wrapper-Prüfsumme, Pflicht-Build, Update-Probe, r8test + apkanalyzer in einem Lauf).
+- **Release nur lokal** mit `tools/release.sh`: Vorbedingungen (main, sauberer Arbeitsbaum, CHANGELOG-Abschnitt,
+  Release-Fingerabdruck, `keystore.properties` außerhalb des Repos), `tools/pruefen.sh`, unsignierter Release-Build,
+  Signatur mit `apksigner` (Schema v3; mit Rotations-Lineage nur v3), Prüfung der Signatur und Vergleich des
+  Zertifikat-Fingerabdrucks, apkanalyzer „keine Debug-/Simulator-Klassen, nicht debuggable“, Ablage `release/` mit
+  SHA256SUMS und R8-Mapping, Tag mit `--tag`. Ohne Fingerabdruck oder ohne `keystore.properties` bricht sowohl das
+  Skript als auch `./gradlew assembleRelease` mit klarer Meldung ab. Anleitung Schlüsselwechsel (Lineage) in
+  `docs/RELEASE-SCHLUESSEL.md`.
+- **Build-Typ `r8test`**: wie Release (R8, Shrink, nicht debuggable, gleiches Paket), aber debug-signiert, ohne
+  Debug-Quellen – für Rauchtests per `adb install -r` über die Debug-App; `pruefeR8test` belegt mit apkanalyzer, dass
+  keine Simulator-/Debug-Klasse enthalten ist. Info zeigt „r8test (R8-Prüfbau …)“.
+- **Barrierefreiheit:** jede Seite wird automatisch auf Beschriftung jeder bedienbaren Fläche, 48-dp-Ziele,
+  Überschrift und doppelte Fokusstellen geprüft; Statusaussagen und Banner sind Live-Regionen und werden am Stück
+  vorgelesen, Karten als eine Einheit, Reihenfolge Kopf → Inhalt → Rückmeldung; Katalog: „Anzeigen/Verbergen“ der
+  Experten-Richtlinien ist nur noch eine Fokusstelle; Kontrast für **alle** Farb-Tokens geprüft (Umrisslinie im dunklen
+  Modus leicht aufgehellt, vorher 2,99:1); Referenzbilder bei 200 % Schrift für die zehn wichtigsten Seiten.
+- **Android 16:** Seite Info zeigt „Erweiterter Schutz (Android 16): an / aus / nicht verfügbar (Android 15)“ – nur
+  gelesen, Vigil folgt Änderungen, setzt ihn nie.
+- **FRP-Konten** (Einstellungen → FRP-Konten): Google-Konten des Geräts zur Orientierung, Eingabe der Google-Konto-ID
+  (nur Ziffern, mit Erklärung, wie man sie ermittelt), Speichern und Entfernen mit PIN; danach wirkt `frp_policy`.
+- **Emulatortest M7 Dl. 1:** Commit-Stand in Info mit „-dirty“ bei ungesichertem Arbeitsbaum, Knopf „Auswege prüfen
+  (Wächter)“ beim Kopf „Achtung – Auswege prüfen.“, überall deutsches Datumsformat (auch Prozessende-Mitteilung und
+  Update-Ergebnis), Wächter-Detail „Selbstupdate“ zeigt die Selbstupdate-Zeilen des Protokolls.
 
 ### Durchlauf 1 – 08.10.2026 (Selbstupdate, Selbstprüfung, Prozessenden, Backup, Update/Info, E-96…E-99)
 
