@@ -2,6 +2,7 @@ package de.ble1st.vigil
 
 import androidx.compose.runtime.Composable
 import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.navigation.VigilNavigation
 
 /**
@@ -9,8 +10,8 @@ import de.ble1st.vigil.ui.navigation.VigilNavigation
  * Verdrahtung von Hand (Plan §2.2) steht in [Dienste] (M2), gebaut von [VigilApplication].
  */
 @Composable
-fun VigilApp() {
+fun VigilApp(bedienung: Oberflaeche) {
     VigilTheme {
-        VigilNavigation()
+        VigilNavigation(bedienung)
     }
 }

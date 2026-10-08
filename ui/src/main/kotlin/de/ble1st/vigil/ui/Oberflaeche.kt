@@ -1,0 +1,10 @@
+package de.ble1st.vigil.ui
+
+import de.ble1st.vigil.ui.start.EinfuehrungAbhaengigkeiten
+import de.ble1st.vigil.ui.start.StartAbhaengigkeiten
+
+/**
+ * Alles, was `:ui` von außen braucht – die Summe der Abhängigkeits-Interfaces der Pakete (Plan §2.2). `:app`
+ * implementiert es (`Bedienung`) über die `Dienste`; `:ui` kennt weder Speicher noch Gerät (Konsist).
+ */
+interface Oberflaeche : StartAbhaengigkeiten, EinfuehrungAbhaengigkeiten

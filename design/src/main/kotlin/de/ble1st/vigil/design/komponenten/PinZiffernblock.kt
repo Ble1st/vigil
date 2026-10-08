@@ -1,0 +1,123 @@
+package de.ble1st.vigil.design.komponenten
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import de.ble1st.vigil.design.R
+import de.ble1st.vigil.design.VigilAbstand
+import de.ble1st.vigil.design.VigilTheme
+
+/**
+ * PIN-Punkte (Plan §3.3 `PinZiffernblock`): zeigt nur die **Zahl** der eingegebenen Ziffern, nie die Ziffern
+ * selbst; TalkBack hört „n Ziffern eingegeben“.
+ */
+@Composable
+fun PinPunkte(anzahl: Int, modifier: Modifier = Modifier) {
+    val beschreibung = stringResource(R.string.vigil_pin_ziffern, anzahl)
+    Row(
+        modifier = modifier
+            .heightIn(min = VigilAbstand.xl)
+            .semantics { contentDescription = beschreibung },
+        horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(anzahl) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(12.dp),
+            ) {}
+        }
+    }
+}
+
+/**
+ * Ziffernblock für PIN-Eingaben ohne Tastatur-App (Plan §3.3: „keine IME für PIN“ – eine fremde Tastatur sieht
+ * die PIN nie). Tasten ≥ 64 dp hoch, tonale Akzentfläche (`taste`), runde Form. Unten links Löschen, unten rechts
+ * die Bestätigung ([bestaetigen], Verb zuerst).
+ */
+@Composable
+fun PinZiffernblock(
+    onZiffer: (Char) -> Unit,
+    onLoeschen: () -> Unit,
+    onBestaetigen: () -> Unit,
+    bestaetigen: String,
+    modifier: Modifier = Modifier,
+    aktiv: Boolean = true,
+    bestaetigenAktiv: Boolean = true,
+) {
+    val reihen = listOf("123", "456", "789")
+    Column(
+        modifier = modifier.widthIn(max = 360.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(VigilAbstand.s),
+    ) {
+        reihen.forEach { reihe ->
+            Row(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+                reihe.forEach { z -> Taste(z.toString(), aktiv, Modifier.weight(1f)) { onZiffer(z) } }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+            LoeschTaste(aktiv, Modifier.weight(1f), onLoeschen)
+            Taste("0", aktiv, Modifier.weight(1f)) { onZiffer('0') }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Button(
+                    onClick = onBestaetigen,
+                    enabled = aktiv && bestaetigenAktiv,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.pinTasteMinHoehe),
+                ) { Text(bestaetigen, style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+        Spacer(Modifier.heightIn(min = VigilAbstand.xs))
+    }
+}
+
+/** Löschen als Symbol (kein Wortbruch bei 200 % Schrift), TalkBack sagt „Löschen“. */
+@Composable
+private fun LoeschTaste(aktiv: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val f = VigilTheme.farben
+    Button(
+        onClick = onClick,
+        enabled = aktiv,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = f.taste, contentColor = f.aufTaste),
+        modifier = modifier.heightIn(min = VigilAbstand.pinTasteMinHoehe),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.vigil_zurueck),
+            contentDescription = stringResource(R.string.vigil_pin_loeschen),
+        )
+    }
+}
+
+@Composable
+private fun Taste(text: String, aktiv: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val f = VigilTheme.farben
+    Button(
+        onClick = onClick,
+        enabled = aktiv,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = f.taste, contentColor = f.aufTaste),
+        modifier = modifier.heightIn(min = VigilAbstand.pinTasteMinHoehe),
+    ) { Text(text, style = MaterialTheme.typography.headlineSmall) }
+}

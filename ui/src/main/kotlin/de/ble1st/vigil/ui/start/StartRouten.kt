@@ -6,9 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object Start
 
-/** Pflichtschritte nach dem Provisioning; [schritt] zählt ab 1. */
+/** Pflichtschritte nach dem Provisioning; der Schritt ergibt sich aus dem gespeicherten Stand (nie aus der Route). */
 @Serializable
-data class Einfuehrung(val schritt: Int)
+data object Einfuehrung
 
 /** Vigil ist (noch) nicht Device Owner. */
 @Serializable

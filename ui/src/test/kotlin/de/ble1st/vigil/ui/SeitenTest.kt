@@ -61,7 +61,7 @@ class SeitenTest {
         lateinit var nav: NavHostController
         regel.setContent {
             nav = rememberNavController()
-            VigilTheme(dunkel = false) { VigilNavigation(nav = nav) }
+            VigilTheme(dunkel = false) { VigilNavigation(TestOberflaeche(), nav = nav) }
         }
         assertTrue(regel.onAllNodesWithText(titel(Seite.START)).fetchSemanticsNodes().isNotEmpty())
         Seite.entries.filter { it != Seite.START }.forEach { s ->

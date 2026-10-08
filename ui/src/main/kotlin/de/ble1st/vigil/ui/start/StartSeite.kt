@@ -1,0 +1,150 @@
+package de.ble1st.vigil.ui.start
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.vigil.design.StatusStufe
+import de.ble1st.vigil.design.VigilAbstand
+import de.ble1st.vigil.design.VigilTypo
+import de.ble1st.vigil.design.komponenten.ListenAbschnitt
+import de.ble1st.vigil.design.komponenten.NavigationsZeile
+import de.ble1st.vigil.design.komponenten.StatusAussage
+import de.ble1st.vigil.design.komponenten.Trennlinie
+import de.ble1st.vigil.design.komponenten.VigilKarte
+import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.navigation.Seite
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Startseite mit ViewModel (lädt die Lage bei jeder Rückkehr). */
+@Composable
+fun StartSeite(vm: StartViewModel, onOeffnen: (Seite) -> Unit) {
+    LifecycleResumeEffect(vm) {
+        vm.laden()
+        onPauseOrDispose { }
+    }
+    val z by vm.stand.collectAsStateWithLifecycle()
+    StartInhalt(z, onOeffnen)
+}
+
+/**
+ * Startseite (Plan §3.4): **eine** große Aussage, Lage-Karte (Stufe, offene Abweichungen, letzter Export,
+ * Protokoll) und die Bereiche. Ohne Device Owner „Nicht verwaltet“ (adb-Hinweis, kein Knopf); solange die
+ * Einführung offen ist, führt nur ein Weg weiter – in die Einführung.
+ */
+@Composable
+fun StartInhalt(z: StartZustand, onOeffnen: (Seite) -> Unit) {
+    val lage = z.lage
+    if (lage != null && !lage.deviceOwner) {
+        NichtVerwaltetSeite(zurueck = null)
+        return
+    }
+    VigilSeite(titel = stringResource(R.string.seite_start)) {
+        StatusAussage(
+            aussage = stringResource(z.aussage.text),
+            stufe = z.aussage.stufe,
+            satz = z.aussage.satz?.let { stringResource(it) },
+        )
+        if (lage == null) return@VigilSeite
+        if (lage.einfuehrungOffen) {
+            Button(
+                onClick = { onOeffnen(Seite.EINFUEHRUNG) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
+            ) { Text(stringResource(R.string.start_einfuehrung_fortsetzen)) }
+        }
+        LageKarte(lage)
+        if (!lage.einfuehrungOffen) {
+            ListenAbschnitt(titel = stringResource(R.string.start_bereiche)) {
+                listOf(Seite.SCHUTZ, Seite.WAECHTER, Seite.PROTOKOLL, Seite.EINSTELLUNGEN).forEachIndexed { i, s ->
+                    if (i > 0) Trennlinie()
+                    NavigationsZeile(titel = stringResource(s.titel), onClick = { onOeffnen(s) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LageKarte(l: Lage) {
+    VigilKarte {
+        Text(stringResource(R.string.start_lage), style = MaterialTheme.typography.titleMedium)
+        Zeile(stringResource(R.string.lage_stufe), stufeText(l.stufe))
+        Zeile(
+            stringResource(R.string.lage_offen),
+            when (l.offen) {
+                null -> stringResource(R.string.nicht_lesbar)
+                0 -> stringResource(R.string.offen_keine)
+                else -> l.offen.toString()
+            },
+        )
+        Zeile(
+            stringResource(R.string.lage_export),
+            l.letzterExportWandMs?.let(::datum) ?: stringResource(R.string.export_nie),
+        )
+        Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
+    }
+}
+
+@Composable
+private fun Zeile(titel: String, wert: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
+        Text(titel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(wert, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun stufeText(s: Stufe?): String = stringResource(
+    when (s) {
+        Stufe.ALLTAG -> R.string.stufe_alltag
+        Stufe.FESTUNG -> R.string.stufe_festung
+        null -> R.string.stufe_keine
+    },
+)
+
+@Composable
+private fun protokollText(k: Kettenbefund?): String = when (k) {
+    is Kettenbefund.Intakt -> stringResource(R.string.protokoll_intakt, k.zeilen)
+    is Kettenbefund.Abbruch -> stringResource(R.string.protokoll_abbruch)
+    is Kettenbefund.Bruch -> stringResource(R.string.protokoll_bruch)
+    is Kettenbefund.Unpruefbar -> stringResource(R.string.protokoll_unpruefbar)
+    null -> stringResource(R.string.nicht_lesbar)
+}
+
+private fun datum(wandMs: Long): String =
+    DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
+
+/** Vigil ist nicht Device Owner (Plan §3.4 `NichtVerwaltet`): adb-Anleitung und Kontenhinweis, keine Schalter. */
+@Composable
+fun NichtVerwaltetSeite(zurueck: (() -> Unit)?) {
+    VigilSeite(titel = stringResource(R.string.seite_nicht_verwaltet), zurueck = zurueck) {
+        StatusAussage(
+            aussage = stringResource(R.string.nv_aussage),
+            stufe = StatusStufe.WARNUNG,
+            satz = stringResource(R.string.nv_satz),
+        )
+        VigilKarte {
+            Column(verticalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+                Text(stringResource(R.string.nv_anleitung_titel), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.nv_anleitung), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.nv_befehl), style = VigilTypo.code)
+                Text(stringResource(R.string.nv_konten), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}

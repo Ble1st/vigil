@@ -42,7 +42,7 @@ enum class Seite(
     val meilenstein: Int,
 ) {
     START(Start, R.string.seite_start, R.string.zweck_start, 3),
-    EINFUEHRUNG(Einfuehrung(schritt = 1), R.string.seite_einfuehrung, R.string.zweck_einfuehrung, 3),
+    EINFUEHRUNG(Einfuehrung, R.string.seite_einfuehrung, R.string.zweck_einfuehrung, 3),
     NICHT_VERWALTET(NichtVerwaltet, R.string.seite_nicht_verwaltet, R.string.zweck_nicht_verwaltet, 3),
     SCHUTZ(Schutz, R.string.seite_schutz, R.string.zweck_schutz, 3),
     VORSCHAU(Vorschau, R.string.seite_vorschau, R.string.zweck_vorschau, 3),

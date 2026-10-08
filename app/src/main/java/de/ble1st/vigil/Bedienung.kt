@@ -1,0 +1,185 @@
+package de.ble1st.vigil
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.PinNachweis
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.sicherheit.Nachweislage
+import de.ble1st.vigil.kern.sicherheit.PinSetzung
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.ui.Oberflaeche
+import de.ble1st.vigil.ui.nachweis.Biometriezugang
+import de.ble1st.vigil.ui.start.Einfuehrungslage
+import de.ble1st.vigil.ui.start.Lage
+import de.ble1st.vigil.ui.start.Stufenvorschau
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Die Implementierung des Oberflächen-Interfaces [Oberflaeche] (Plan §2.2) über die [Dienste]. Alles Blockierende
+ * (Dateien, Keystore, PBKDF2, DPM) läuft auf dem **einen Strang** (`Dienste.strang`), nie auf dem Hauptfaden;
+ * Aufträge gehen nur über `Aenderungen.ausfuehren`. Eine Ausnahme wird nie zur Oberfläche durchgereicht, sondern
+ * zum vorsichtigen Wert (nicht lesbar, nicht gespeichert).
+ */
+@Suppress("TooManyFunctions") // je Methode des Oberflächen-Interfaces genau eine Weiterleitung
+class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche {
+    override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
+
+    private suspend fun <T> strang(sonst: T, block: () -> T): T = suspendCancellableCoroutine { k ->
+        d.strang.einreihen {
+            val r = runCatching(block)
+            r.exceptionOrNull()?.let { Log.e(TAG, "Oberfläche: ${it.javaClass.simpleName}") }
+            k.resume(r.getOrDefault(sonst))
+        }
+    }
+
+    // --- Start ---
+
+    override suspend fun lage(): Lage = strang(LAGE_UNLESBAR) {
+        val soll = runCatching { d.daten.soll.lesen() }.getOrNull()
+        val einf = runCatching { d.daten.einfuehrung.lesen() }.getOrNull()
+        Lage(
+            deviceOwner = d.zustand.deviceOwner(),
+            einfuehrungOffen = einf?.abgeschlossen != true || soll?.einfuehrungOffen != false,
+            stufe = soll?.wahl?.stufe,
+            offen = soll?.offen?.size,
+            letzterExportWandMs = d.daten.export.letzterExportWandMs(),
+            protokoll = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
+        )
+    }
+
+    // --- Nachweis ---
+
+    override suspend fun nachweislage(): Nachweislage =
+        strang(Nachweislage(null, null, 0)) { d.nachweis.lage() }
+
+    override suspend fun pinPruefen(pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.pinPruefen(pin) }
+
+    override suspend fun biometrieZugelassen(): Boolean = strang(false) { d.daten.biometrie.vorhanden() }
+
+    override suspend fun biometrieVorbereiten(): Biometriezugang = strang<Biometriezugang>(Biometriezugang.Stoerung) {
+        when (val b = d.daten.biometrie.vorbereiten()) {
+            is Biometriebereitschaft.Bereit -> Biometriezugang.Bereit(b.mac)
+            Biometriebereitschaft.Aus -> Biometriezugang.Aus
+            Biometriebereitschaft.Stoerung -> Biometriezugang.Stoerung
+            Biometriebereitschaft.Ungueltig -> {
+                // E-36: Invalidierung ⇒ Biometrie-Nachweis aus, eine Zeile ins Protokoll (Kanarienvogel-Grundlage M5).
+                d.nachweis.notieren("Biometrie-Schlüssel ungültig (Biometrie geändert) – Nachweis abgeschaltet")
+                Biometriezugang.Ungueltig
+            }
+        }
+    }
+
+    override suspend fun biometrieBestanden(kryptoProbe: () -> Unit): Boolean =
+        strang(false) { d.nachweis.biometrieBestanden(kryptoProbe) }
+
+    override fun nachweisAusstellen(umfang: Set<KatalogId>, auftrag: Auftrag?): PinNachweis? =
+        d.frischePin.nachweis(umfang, auftrag)
+
+    override suspend fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe): Ergebnis =
+        strang<Ergebnis>(Ergebnis.Abgebrochen("Oberfläche: Ausnahme")) {
+            d.aenderungen.ausfuehren(auftrag, freigabe, d.fakten)
+        }
+
+    // --- Einführung ---
+
+    override suspend fun einfuehrungslage(): Einfuehrungslage = strang(LAGE_EINF_UNLESBAR) {
+        val pin = d.daten.pin.lesen().getOrNull()
+        val einf = runCatching { d.daten.einfuehrung.lesen() }.getOrNull()
+        val soll = runCatching { d.daten.soll.lesen() }.getOrNull()
+        Einfuehrungslage(
+            pinGesetzt = pin?.pin != null,
+            codesVorhanden = pin?.codes != null,
+            codesNotiert = einf?.codesNotiert == true,
+            exportiert = d.daten.export.letzterExportWandMs() != null,
+            stufe = soll?.wahl?.stufe,
+            abgeschlossen = einf?.abgeschlossen == true,
+            codesUebrig = pin?.codes?.uebrig ?: 0,
+            biometrieMoeglich = runCatching { d.system.biometrieKlasse3() }.getOrDefault(false),
+            biometrieAn = d.daten.biometrie.vorhanden(),
+        )
+    }
+
+    override suspend fun pinSetzen(pin: CharArray, wiederholung: CharArray): PinSetzung =
+        strang<PinSetzung>(PinSetzung.NichtSpeicherbar) { d.nachweis.pinSetzen(pin, wiederholung) }
+
+    /** Ersetzen nur, solange die Anzeige nicht als „notiert“ bestätigt ist (sonst Codes neu nur in Einstellungen). */
+    override suspend fun codesErzeugen(ersetzen: Boolean): List<String>? = strang(null) {
+        val notiert = d.daten.einfuehrung.lesen().codesNotiert
+        if (ersetzen && notiert) null else d.nachweis.codesErzeugen(ersetzen)
+    }
+
+    override suspend fun codesNotiert(): Boolean = strang(false) {
+        val s = d.daten.einfuehrung.lesen()
+        d.daten.einfuehrung.schreiben(s.copy(codesNotiert = true)).isSuccess
+    }
+
+    override suspend fun exportieren(ziel: Uri): Boolean =
+        strang(false) { d.exportieren { app.contentResolver.openOutputStream(ziel) } }
+
+    override suspend fun vorschau(stufe: Stufe): Stufenvorschau? = strang(null) {
+        val soll = d.daten.soll.lesen()
+        val frp = runCatching { d.fakten.fakten().frpKonten }.getOrNull()
+        val neu = Profile.stufenwechsel(soll.wahl, stufe)
+        val nachher = Profile.wirksam(neu, frp)
+        Stufenvorschau(stufe, nachher - soll.ids, soll.ids - nachher, Auftrag.Wahl(neu, Herkunft.OBERFLAECHE))
+    }
+
+    /**
+     * Biometrie als Nachweis zulassen (Schlüssel `vigil_biometrie` anlegen) – in Dl. 1 nur während der Einführung
+     * (direkt nach dem PIN-Setzen); danach ab Dl. 2 in den Einstellungen mit frischer PIN.
+     */
+    override suspend fun biometrieSetzen(an: Boolean): Boolean = strang(false) {
+        val offen = !d.daten.einfuehrung.lesen().abgeschlossen
+        val ok = when {
+            !offen -> false
+            !an -> true.also { d.daten.biometrie.loeschenStill() }
+            d.system.biometrieKlasse3() -> d.daten.biometrie.erzeugen()
+            else -> false
+        }
+        if (ok) d.nachweis.notieren("Biometrie als Nachweis ${if (an) "zugelassen" else "abgeschaltet"}")
+        ok
+    }
+
+    /** Abschluss nur, wenn jeder Pflichtschritt belegt ist (nie geraten). */
+    override suspend fun abschliessen(): Boolean = strang(false) {
+        val pin = d.daten.pin.lesen().getOrThrow()
+        val einf = d.daten.einfuehrung.lesen()
+        val fertig = pin.pin != null && (pin.codes?.uebrig ?: 0) > 0 && einf.codesNotiert &&
+            d.daten.export.letzterExportWandMs() != null && d.daten.soll.lesen().wahl.stufe != null
+        fertig && d.daten.einfuehrung.schreiben(einf.copy(abgeschlossen = true)).isSuccess &&
+            d.nachweis.notieren("Einführung abgeschlossen").isSuccess
+    }
+
+    private companion object {
+        const val TAG = "Vigil"
+        val LAGE_UNLESBAR = Lage(
+            deviceOwner = true,
+            einfuehrungOffen = true,
+            stufe = null,
+            offen = null,
+            letzterExportWandMs = null,
+            protokoll = null,
+        )
+        val LAGE_EINF_UNLESBAR = Einfuehrungslage(
+            pinGesetzt = false,
+            codesVorhanden = false,
+            codesNotiert = false,
+            exportiert = false,
+            stufe = null,
+            abgeschlossen = false,
+            codesUebrig = 0,
+            biometrieMoeglich = false,
+            biometrieAn = false,
+        )
+    }
+}

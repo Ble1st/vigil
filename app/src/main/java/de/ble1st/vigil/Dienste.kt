@@ -78,6 +78,9 @@ class Dienste(context: Context) {
         daten.pin, daten.bremse, daten.pfeffer, daten.zufall, uhr, zustand::boot, frischePin, daten.protokoll,
     )
 
+    /** Die Oberfläche (`:ui`) über ihr Abhängigkeits-Interface; eine Instanz je Prozess. */
+    val bedienung: Bedienung by lazy { Bedienung(this, app) }
+
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
     )

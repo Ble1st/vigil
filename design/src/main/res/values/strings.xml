@@ -9,4 +9,6 @@
     <string name="vigil_status_gesperrt">Gesperrt</string>
     <string name="vigil_zurueck">Zurück</string>
     <string name="vigil_abbrechen">Abbrechen</string>
+    <string name="vigil_pin_loeschen">Löschen</string>
+    <string name="vigil_pin_ziffern">%1$d Ziffern eingegeben</string>
 </resources>

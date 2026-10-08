@@ -1,0 +1,111 @@
+package de.ble1st.vigil.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.design.komponenten.VigilKarte
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.ui.nachweis.Dialogzustand
+import de.ble1st.vigil.ui.nachweis.Nachweisfluss
+import de.ble1st.vigil.ui.nachweis.PinInhalt
+import de.ble1st.vigil.ui.nachweis.UrteilInhalt
+import de.ble1st.vigil.ui.start.EinfuehrungInhalt
+import de.ble1st.vigil.ui.start.EinfuehrungZustand
+import de.ble1st.vigil.ui.start.Einfuehrungsaktionen
+import de.ble1st.vigil.ui.start.Einfuehrungslage
+import de.ble1st.vigil.ui.start.Lage
+import de.ble1st.vigil.ui.start.Schritt
+import de.ble1st.vigil.ui.start.StartInhalt
+import de.ble1st.vigil.ui.start.StartViewModel
+import de.ble1st.vigil.ui.start.StartZustand
+import de.ble1st.vigil.ui.start.Stufenvorschau
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Roborazzi-Referenzbilder der neuen Seiten (M3 Dl. 1) hell und dunkel; dabei kein abgeschnittener Text. Aufnehmen:
+ * `./gradlew :ui:recordRoborazziDebug` (in CI nur aufnehmen, kein Vergleich). Dialoge werden als Inhalt ohne
+ * eigenes Fenster aufgenommen (`PinInhalt`, `UrteilInhalt`; ein Dialog wäre ein zweites Fenster).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h1400dp-mdpi")
+class SeitenBilderTest {
+    @get:Rule
+    val regel = createComposeRule()
+
+    private fun bild(name: String, inhalt: @Composable () -> Unit) {
+        var dunkel by mutableStateOf(false)
+        regel.setContent { VigilTheme(dunkel = dunkel) { inhalt() } }
+        listOf(false, true).forEach { d ->
+            regel.runOnIdle { dunkel = d }
+            regel.waitForIdle()
+            regel.pruefeKeinAbgeschnittenerText()
+            regel.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (d) "dunkel" else "hell"}.png")
+        }
+    }
+
+    private val lage = Lage(true, false, Stufe.FESTUNG, 0, 1_760_000_000_000L, Kettenbefund.Intakt(42))
+    private val einf = Einfuehrungslage(true, true, true, true, null, false, 5, true, false)
+
+    private fun start(l: Lage) = StartZustand(l, StartViewModel.aussage(l))
+
+    @Test fun startGeschuetzt() = bild("start_festung") { StartInhalt(start(lage)) {} }
+
+    @Test fun startEinfuehrungOffen() =
+        bild("start_einfuehrung") { StartInhalt(start(lage.copy(einfuehrungOffen = true, stufe = null))) {} }
+
+    @Test fun nichtVerwaltet() = bild("nicht_verwaltet") { StartInhalt(start(lage.copy(deviceOwner = false))) {} }
+
+    @Test fun einfuehrungPin() = bild("einfuehrung_pin") {
+        EinfuehrungInhalt(EinfuehrungZustand(Schritt.PIN, einf, pinZiffern = 4), false, Einfuehrungsaktionen())
+    }
+
+    @Test fun einfuehrungCodes() = bild("einfuehrung_codes") {
+        // Beispiel, keine echten Codes.
+        val codes = listOf("ABCD-EFGH", "JKLM-NPQR", "STUV-WXYZ", "2345-6789", "HJKL-MNPQ")
+        EinfuehrungInhalt(EinfuehrungZustand(Schritt.CODES, einf, codes = codes), false, Einfuehrungsaktionen())
+    }
+
+    @Test fun einfuehrungStufe() {
+        val ui = TestOberflaeche()
+        val v = Stufe.entries.associateWith { s -> runBlocking { ui.vorschau(s) } }
+        bild("einfuehrung_stufe") { StufenInhalt(v) }
+    }
+
+    @Composable
+    private fun StufenInhalt(v: Map<Stufe, Stufenvorschau>) {
+        EinfuehrungInhalt(
+            EinfuehrungZustand(Schritt.STUFE, einf, vorschau = v, gewaehlt = Stufe.ALLTAG),
+            false,
+            Einfuehrungsaktionen(),
+        )
+    }
+
+    @Test fun einfuehrungAbschluss() = bild("einfuehrung_abschluss") {
+        EinfuehrungInhalt(EinfuehrungZustand(Schritt.ABSCHLUSS, einf), false, Einfuehrungsaktionen())
+    }
+
+    @Test fun nachweisGesperrt() {
+        val fluss = Nachweisfluss(TestOberflaeche(), MainScope()) { _: Ergebnis? -> }
+        bild("nachweis_pin") { PinInhalt(Dialogzustand.Pin(ziffern = 0, sperreRestS = 28, fehlversuche = 5), fluss) }
+    }
+
+    @Test fun urteil() = bild("urteil") {
+        VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }
+    }
+}

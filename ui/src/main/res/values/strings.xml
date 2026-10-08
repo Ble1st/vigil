@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Seitentitel und Zweck laut Bildschirmliste (Plan §3.4). M0: nur Platzhalter. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="platzhalter">Platzhalter. Diese Seite entsteht in Meilenstein M%1$d.</string>
     <string name="abschnitt_seiten">Weiter zu</string>
-    <string name="schliessen">Schließen</string>
-    <string name="detail_schritt">Schritt %1$d</string>
     <string name="detail_id">Kennung: %1$s</string>
 
     <string name="seite_start">Vigil</string>
@@ -62,4 +60,144 @@
 
     <string name="seite_nachweis">Nachweis</string>
     <string name="zweck_nachweis">Bestätigung mit PIN, Biometrie oder Bestätigungswort.</string>
+    <!-- Allgemein -->
+    <string name="abbrechen">Abbrechen</string>
+    <string name="verstanden">Verstanden</string>
+    <string name="weiter">Weiter</string>
+
+    <!-- Startseite (Plan §3.4) -->
+    <string name="start_aussage_festung">Geschützt – Festung.</string>
+    <string name="start_aussage_alltag">Geschützt – Alltag.</string>
+    <string name="start_aussage_einfuehrung">Einführung offen.</string>
+    <string name="start_satz_einfuehrung">Lege PIN und Wiederherstellungscodes fest, exportiere das Protokoll und wähle eine Stufe. Erst danach schützt Vigil dieses Gerät.</string>
+    <string name="start_aussage_achtung">Achtung.</string>
+    <string name="start_satz_offen">Nicht jede Richtlinie ließ sich bestätigen. Vigil versucht es beim nächsten Abgleich erneut.</string>
+    <string name="start_satz_unpruefbar">Das Protokoll ist nicht prüfbar.</string>
+    <string name="start_aussage_gefahr">Gefahr.</string>
+    <string name="start_satz_bruch">Das Protokoll wurde verändert.</string>
+    <string name="start_aussage_keine_stufe">Keine Stufe gewählt.</string>
+    <string name="start_aussage_laedt">Lage wird gelesen.</string>
+    <string name="start_einfuehrung_fortsetzen">Einführung fortsetzen</string>
+    <string name="start_lage">Lage</string>
+    <string name="start_bereiche">Bereiche</string>
+    <string name="lage_stufe">Stufe</string>
+    <string name="lage_offen">Offene Abweichungen</string>
+    <string name="lage_export">Letzter Export</string>
+    <string name="lage_protokoll">Protokoll</string>
+    <string name="stufe_alltag">Alltag</string>
+    <string name="stufe_festung">Festung</string>
+    <string name="stufe_keine">keine</string>
+    <string name="offen_keine">keine</string>
+    <string name="nicht_lesbar">nicht lesbar</string>
+    <string name="export_nie">noch nie</string>
+    <string name="protokoll_intakt">intakt (Zeilen: %1$d)</string>
+    <string name="protokoll_abbruch">Schreiben unterbrochen</string>
+    <string name="protokoll_bruch">verändert (Bruch)</string>
+    <string name="protokoll_unpruefbar">nicht prüfbar</string>
+
+    <!-- Nicht verwaltet -->
+    <string name="nv_aussage">Nicht verwaltet.</string>
+    <string name="nv_satz">Vigil ist auf diesem Gerät nicht Geräteeigentümer (Device Owner) und kann nichts durchsetzen.</string>
+    <string name="nv_anleitung_titel">Einrichtung per adb</string>
+    <string name="nv_anleitung">Die Einrichtung geschieht einmalig über einen Computer mit adb, auf einem Gerät ohne Konten (oder frisch zurückgesetzt):</string>
+    <string name="nv_befehl">adb shell dpm set-device-owner de.ble1st.vigil/.VigilDeviceAdminReceiver</string>
+    <string name="nv_konten">Sind Konten eingerichtet, lehnt Android den Befehl ab. Entferne sie vorher oder setze das Gerät zurück. Vigil bietet dafür keinen Knopf an.</string>
+
+    <!-- Einführung -->
+    <string name="einf_fortschritt" tools:ignore="PluralsCandidate">Schritt %1$d von %2$d</string>
+    <string name="einf_pin_titel">PIN festlegen</string>
+    <string name="einf_pin_text">Die Vigil-PIN schützt jede Lockerung. Sie ist unabhängig von der Displaysperre: mindestens 6 Ziffern, keine einfachen Folgen wie 123456 oder 111111.</string>
+    <string name="einf_pin_erste">Neue PIN eingeben</string>
+    <string name="einf_pin_zweite">PIN wiederholen</string>
+    <string name="einf_pin_setzen">PIN speichern</string>
+    <string name="einf_pin_ungleich">Die beiden Eingaben waren verschieden. Bitte neu beginnen.</string>
+    <string name="einf_pin_laenge">Die PIN braucht 6 bis 16 Ziffern.</string>
+    <string name="einf_pin_ziffern">Nur Ziffern sind erlaubt.</string>
+    <string name="einf_pin_gleich">Nur eine Ziffer wiederholt ist zu leicht zu erraten.</string>
+    <string name="einf_pin_folge">Eine fortlaufende Folge ist zu leicht zu erraten.</string>
+    <string name="einf_pin_muster">Ein wiederholtes Muster ist zu leicht zu erraten.</string>
+    <string name="einf_pin_fehler">Die PIN konnte nicht gespeichert werden (Schlüssel oder Speicher nicht verfügbar). Es wurde nichts gespeichert.</string>
+    <string name="einf_codes_titel">Wiederherstellungscodes</string>
+    <string name="einf_codes_text">Mit jedem dieser Codes kommst du einmal ohne PIN zurück. Schreibe alle fünf auf Papier und bewahre sie getrennt vom Gerät auf. Vigil zeigt sie nur jetzt – danach nie wieder.</string>
+    <string name="einf_codes_erzeugen">Codes erzeugen</string>
+    <string name="einf_codes_notiert">Ich habe alle fünf Codes notiert</string>
+    <string name="einf_codes_fehler">Die Codes konnten nicht gespeichert werden. Bitte erneut versuchen.</string>
+    <string name="einf_export_titel">Protokoll exportieren</string>
+    <string name="einf_export_text">Sichere das Protokoll einmal außerhalb von Vigil, zum Beispiel auf eine Speicherkarte. So bleibt ein Nachweis, auch wenn das Gerät verloren geht. Der signierte Export folgt später.</string>
+    <string name="einf_export_knopf">Ziel wählen und exportieren</string>
+    <string name="einf_export_fehler">Der Export ist gescheitert. Bitte ein anderes Ziel wählen.</string>
+    <string name="einf_export_dateiname">vigil-protokoll.zip</string>
+    <string name="einf_stufe_titel">Stufe wählen</string>
+    <string name="einf_stufe_text">Alltag schützt gegen die häufigsten Angriffe und bleibt bequem. Festung sperrt zusätzlich Bedienungshilfen, Updates und mehr. Du kannst später wechseln.</string>
+    <string name="einf_stufe_vorschau">Richtlinien an: %1$d · aus: %2$d</string>
+    <string name="einf_stufe_anwenden">%1$s anwenden</string>
+    <string name="einf_stufe_ergebnis">Ausgeführt: %1$d Schritte · nicht bestätigt: %2$d</string>
+    <string name="einf_abschluss_titel">Fertig</string>
+    <string name="einf_abschluss_text">Vigil schützt dieses Gerät jetzt. Zurück kommst du mit deiner PIN oder einem deiner Wiederherstellungscodes (übrig: %1$d).</string>
+    <string name="einf_biometrie">Fingerabdruck als Nachweis zulassen</string>
+    <string name="einf_biometrie_text">Nur starke Biometrie (Klasse 3). Ändert sich die eingerichtete Biometrie, schaltet Vigil sie ab, bis du sie mit PIN neu zulässt.</string>
+    <string name="einf_abschliessen">Einführung abschließen</string>
+    <string name="einf_laedt">Einen Moment.</string>
+
+    <!-- Nachweis -->
+    <string name="nachweis_titel">Mit PIN bestätigen</string>
+    <string name="nachweis_text">Gib deine Vigil-PIN ein.</string>
+    <string name="nachweis_pruefen">Prüfen</string>
+    <string name="nachweis_prueft">Wird geprüft …</string>
+    <string name="nachweis_falsch">Falsche PIN (Fehlversuche: %1$d).</string>
+    <string name="nachweis_gesperrt">Noch %1$d s gesperrt</string>
+    <string name="nachweis_nicht_pruefbar">Die PIN ist gerade nicht prüfbar (Schlüssel oder Speicher). Kein Fehlversuch gezählt.</string>
+    <string name="nachweis_keine_pin">Es ist noch keine PIN festgelegt.</string>
+    <string name="nachweis_biometrie">Mit Fingerabdruck</string>
+    <string name="nachweis_pin_statt">PIN verwenden</string>
+    <string name="nachweis_biometrie_ungueltig">Die Biometrie wurde geändert. Vigil hat sie als Nachweis abgeschaltet; bitte PIN verwenden.</string>
+    <string name="nachweis_biometrie_gescheitert">Biometrie nicht bestätigt. Bitte PIN verwenden.</string>
+    <string name="nachweis_bestanden">Nachweis erbracht. Er gilt 30 Sekunden für genau diesen Vorgang.</string>
+    <string name="wort_titel">Bestätigen</string>
+    <string name="wort_text">Tippe zur Bestätigung %1$s (Groß- und Kleinschreibung egal).</string>
+    <string name="wort_feld">Bestätigungswort</string>
+    <string name="wort_falsch">Das Wort stimmt nicht.</string>
+    <string name="wort_bestaetigen">Bestätigen</string>
+    <string name="urteil_titel">Nicht möglich</string>
+    <string name="urteil_ohne_code">Vigil hat nichts geändert: %1$s</string>
+
+    <!-- Urteil-Codes (19, Plan §4.2): Titel und was tun -->
+    <string name="urteil_l1_trio_keine_codes">Keine Wiederherstellungscodes</string>
+    <string name="tun_l1_trio_keine_codes">Werksreset, abgesicherter Start und USB-Debugging zusammen schließen jeden anderen Rückweg. Erzeuge zuerst Wiederherstellungscodes und notiere sie.</string>
+    <string name="urteil_l1_trio_export_alt">Export zu alt</string>
+    <string name="tun_l1_trio_export_alt">Exportiere zuerst das Protokoll. Ohne frischen Export schaltet Vigil diese drei Sperren nicht gemeinsam ein.</string>
+    <string name="urteil_l1_trio_bestaetigen">Drei Sperren auf einmal</string>
+    <string name="tun_l1_trio_bestaetigen">Werksreset, abgesicherter Start und USB-Debugging gemeinsam können dich aussperren. Bestätige nur, wenn PIN und Codes sicher sind.</string>
+    <string name="urteil_l1_adb_bestaetigen">USB-Debugging wird gesperrt</string>
+    <string name="tun_l1_adb_bestaetigen">Danach gibt es keinen Rückweg über einen Computer (adb). Bestätige nur, wenn PIN und Codes sicher sind.</string>
+    <string name="urteil_l2a_pin_speicher">PIN nicht prüfbar</string>
+    <string name="tun_l2a_pin_speicher">Der Kiosk startet nur, wenn Vigil die PIN prüfen kann. Starte Vigil neu; hilft das nicht, sieh ins Protokoll.</string>
+    <string name="urteil_l2b_ausstiege">Zu wenige Rückwege</string>
+    <string name="tun_l2b_ausstiege">Es braucht mindestens zwei Wege zurück (PIN, Codes, Biometrie). Erzeuge Codes oder richte einen weiteren Weg ein.</string>
+    <string name="urteil_l2c_notruf">Notruf nicht bestätigt</string>
+    <string name="tun_l2c_notruf">Im strengen Kiosk muss der Notruf vorher geprüft und bestätigt sein.</string>
+    <string name="urteil_l2d_fremd_app">Fremde Kiosk-App</string>
+    <string name="tun_l2d_fremd_app">Vigil sperrt nur seinen eigenen Kiosk. Eine andere App lässt sich nicht festsetzen.</string>
+    <string name="urteil_l3_paket">Wichtige App betroffen</string>
+    <string name="tun_l3_paket">Telefon-, Notruf- und Update-Apps dürfen nicht pausiert oder versteckt werden. Nimm sie aus der Auswahl.</string>
+    <string name="urteil_l4_ime_fehlt">Tastatur würde fehlen</string>
+    <string name="tun_l4_ime_fehlt">Die aktive Tastatur ist nicht freigegeben. Gib sie frei, bevor du die Eingabe begrenzt.</string>
+    <string name="urteil_l4_keine_system_ime">Keine vorinstallierte Tastatur</string>
+    <string name="tun_l4_keine_system_ime">Ohne vorinstallierte Tastatur könntest du nichts mehr eingeben. Vigil schaltet die Begrenzung deshalb nicht ein.</string>
+    <string name="urteil_l5_netzweg">Keine Verbindung mehr</string>
+    <string name="tun_l5_netzweg">Ohne WLAN und ohne mobile Daten gäbe es keine Verbindung. Schalte mobile Daten ein oder lass WLAN zu.</string>
+    <string name="urteil_l6_komplexitaet">Displaysperre zu schwach</string>
+    <string name="tun_l6_komplexitaet">Die verlangte Komplexität würde sofort eine neue Displaysperre erzwingen. Ändere zuerst die Displaysperre.</string>
+    <string name="urteil_l7_update_weg">Kein Update-Weg</string>
+    <string name="tun_l7_update_weg">So könnte Vigil sich nicht mehr selbst aktualisieren. Lass die Installation für Vigil frei.</string>
+    <string name="urteil_l7_install_sperre">Installationen gesperrt</string>
+    <string name="tun_l7_install_sperre">Danach lassen sich keine Apps mehr installieren, auch keine Updates aus Dateien. Bestätige nur, wenn du das willst.</string>
+    <string name="urteil_l8_uhr">Uhrzeit nicht sicher</string>
+    <string name="tun_l8_uhr">Datum und Uhrzeit lassen sich nur sperren, wenn die automatische Zeit an ist. Schalte sie zuerst ein.</string>
+    <string name="urteil_l11_notfall">Notfall-App ohne Recht</string>
+    <string name="tun_l11_notfall">Eine Notfall-App hat nicht alle nötigen Rechte. Erteile sie zuerst, sonst würden neue Anfragen automatisch abgelehnt.</string>
+    <string name="urteil_fakten_unlesbar">Gerätezustand nicht lesbar</string>
+    <string name="tun_fakten_unlesbar">Vigil konnte nicht prüfen, ob die Änderung dich aussperrt, und verschärft deshalb nichts. Versuche es später erneut.</string>
+    <string name="urteil_kachel_nur_in_app">Nur in der App</string>
+    <string name="tun_kachel_nur_in_app">Lockern geht nur in der App mit PIN, nicht über die Schnellkachel.</string>
 </resources>

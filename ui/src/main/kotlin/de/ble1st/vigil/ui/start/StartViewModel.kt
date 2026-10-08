@@ -1,0 +1,56 @@
+package de.ble1st.vigil.ui.start
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.ble1st.vigil.design.StatusStufe
+import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.ui.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Die eine große Aussage der Startseite (Plan §3.2: einmal je Bildschirm, Satz mit Punkt). */
+data class Aussage(@param:StringRes val text: Int, val stufe: StatusStufe, @param:StringRes val satz: Int? = null)
+
+/** Zustand der Startseite: [lage] `null` = wird gelesen. */
+data class StartZustand(val lage: Lage? = null, val aussage: Aussage = LAEDT) {
+    companion object {
+        val LAEDT = Aussage(R.string.start_aussage_laedt, StatusStufe.HINWEIS)
+    }
+}
+
+/** Startseite (Plan §3.4): liest die [Lage] beim Öffnen und bei jeder Rückkehr ([laden]). */
+class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
+    private val zustand = MutableStateFlow(StartZustand())
+    val stand: StateFlow<StartZustand> = zustand.asStateFlow()
+
+    fun laden() {
+        viewModelScope.launch {
+            val l = abh.lage()
+            zustand.value = StartZustand(l, aussage(l))
+        }
+    }
+
+    companion object {
+        /**
+         * Reihenfolge: Bruch (Gefahr) vor Einführung vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne
+         * Device Owner zeigt die Seite „Nicht verwaltet“ statt einer Aussage.
+         */
+        fun aussage(l: Lage): Aussage = when {
+            l.protokoll is Kettenbefund.Bruch ->
+                Aussage(R.string.start_aussage_gefahr, StatusStufe.GEFAHR, R.string.start_satz_bruch)
+            l.einfuehrungOffen ->
+                Aussage(R.string.start_aussage_einfuehrung, StatusStufe.HINWEIS, R.string.start_satz_einfuehrung)
+            l.offen == null || l.offen > 0 ->
+                Aussage(R.string.start_aussage_achtung, StatusStufe.WARNUNG, R.string.start_satz_offen)
+            l.protokoll == null || l.protokoll is Kettenbefund.Unpruefbar ->
+                Aussage(R.string.start_aussage_achtung, StatusStufe.WARNUNG, R.string.start_satz_unpruefbar)
+            l.stufe == Stufe.FESTUNG -> Aussage(R.string.start_aussage_festung, StatusStufe.OK)
+            l.stufe == Stufe.ALLTAG -> Aussage(R.string.start_aussage_alltag, StatusStufe.OK)
+            else -> Aussage(R.string.start_aussage_keine_stufe, StatusStufe.HINWEIS)
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sichere Fenster (Plan §3.3, ui.nachweis.SichererBereich): fremde Overlays über PIN-, Codes- und Nachweis-Seiten
+     ausblenden (normale Berechtigung, bei der Installation gewährt). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+</manifest>
