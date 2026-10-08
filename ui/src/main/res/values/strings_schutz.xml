@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schutz-Seiten (Plan §3.4 Schutz, Katalog, Richtlinie; M3 Dl. 2). -->
+<resources>
+    <string name="schutz_laedt">Soll und Gerät werden gelesen.</string>
+    <string name="schutz_nicht_lesbar">Der Soll ist nicht lesbar. Vigil ändert nichts, bis er wieder lesbar ist.</string>
+    <string name="schutz_aussage_festung">Festung.</string>
+    <string name="schutz_aussage_alltag">Alltag.</string>
+    <string name="schutz_aussage_keine">Keine Stufe.</string>
+    <string name="schutz_satz_unterwegs">Zusatz Unterwegs ist an.</string>
+    <string name="schutz_satz_offen">Nicht bestätigt: %1$s</string>
+    <string name="schutz_adb_offen_titel">ADB-Sperre offen</string>
+    <string name="schutz_adb_offen_text">Die Stufe sperrt USB-Debugging, du hast die Sperre aber ausgelassen. Über adb bleibt ein Rückweg offen – und eine Angriffsfläche.</string>
+    <string name="schutz_adb_setzen">ADB-Sperre jetzt setzen</string>
+    <string name="schutz_stufe_waehlen">Stufe wählen</string>
+    <string name="schutz_alltag_text">Schützt gegen die häufigsten Angriffe und bleibt bequem.</string>
+    <string name="schutz_festung_text">Zusätzlich Eingabe-Freigabe, Zero-Trust für neue Apps, 2G aus, Updates im Fenster, Selbstschutz.</string>
+    <string name="schutz_aktuell">aktuell</string>
+    <string name="schutz_unterwegs">Zusatz Unterwegs</string>
+    <string name="schutz_unterwegs_text">Für Reisen und Grenzen: kurze Fristen, Biometrie und Kamera am Sperrbildschirm aus. Aus schaltet nur seine eigenen Richtlinien ab.</string>
+    <string name="schutz_adb_jetzt">ADB-Sperre jetzt</string>
+    <string name="schutz_adb_jetzt_text">Aus: USB-Debugging bleibt vorerst erlaubt, der Rest der Stufe gilt. Die Startseite zeigt dann „ADB-Sperre offen“.</string>
+    <string name="schutz_vorschau">Vorschau</string>
+    <string name="schutz_vorschau_zahlen">Richtlinien an: %1$d · aus: %2$d</string>
+    <string name="schutz_vorschau_leer">Keine Änderung gegenüber dem Soll.</string>
+    <string name="schutz_vorschau_an">Wird eingeschaltet</string>
+    <string name="schutz_vorschau_aus">Wird ausgeschaltet</string>
+    <string name="schutz_vorschau_relevant">Aussperr-relevant – die Prüfstelle fragt nach: %1$s</string>
+    <string name="schutz_vorschau_pin">Abschwächen braucht deine PIN.</string>
+    <string name="schutz_anwenden">Anwenden</string>
+    <string name="schutz_ergebnis">Ausgeführte Schritte: %1$d · nicht bestätigt: %2$d</string>
+    <string name="schutz_abgebrochen">Nichts geändert.</string>
+    <string name="schutz_einzelschalter">Einzelschalter</string>
+    <string name="schutz_alle_richtlinien">Alle Richtlinien</string>
+
+    <!-- Katalog -->
+    <string name="katalog_kern_alltag">Kern – Alltag (in beiden Stufen)</string>
+    <string name="katalog_kern_festung">Kern – Festung zusätzlich</string>
+    <string name="katalog_kern_einzeln">Kern – Einzelschalter</string>
+    <string name="katalog_zusatz">Zusatz Unterwegs</string>
+    <string name="katalog_experte">Experte (%1$d)</string>
+    <string name="katalog_experte_zeigen">Anzeigen</string>
+    <string name="katalog_experte_verbergen">Verbergen</string>
+    <string name="katalog_experte_band">Experte</string>
+    <string name="katalog_experte_text">Diese Richtlinien kosten Alltag oder können aussperren. Standard aus; jede läuft durch die Prüfstelle.</string>
+    <string name="katalog_soll_an">Soll an</string>
+    <string name="katalog_soll_aus">Soll aus</string>
+    <string name="katalog_ist_an">Gerät an</string>
+    <string name="katalog_ist_aus">Gerät aus</string>
+    <string name="katalog_ist_unlesbar">Gerät nicht lesbar</string>
+    <string name="katalog_ist_nicht_unterstuetzt">auf diesem Gerät nicht unterstützt</string>
+    <string name="katalog_weicht_ab">weicht ab</string>
+    <string name="katalog_offen">nicht bestätigt</string>
+
+    <!-- Richtlinien-Detail -->
+    <string name="rl_unbekannt">Unbekannte Richtlinie: %1$s</string>
+    <string name="rl_bereich">Bereich</string>
+    <string name="rl_umsetzung">Umsetzung</string>
+    <string name="rl_risiko">Risiko</string>
+    <string name="rl_pruefregeln">Prüfstelle vor dem Einschalten: %1$s</string>
+    <string name="rl_keine_pruefregel">Keine Prüfregel – Einschalten ist immer erlaubt.</string>
+    <string name="rl_stand">Stand</string>
+    <string name="rl_kennung">Kennung</string>
+    <string name="rl_einschalten">Einschalten</string>
+    <string name="rl_ausschalten">Ausschalten (mit PIN)</string>
+    <string name="rl_wert_hinweis">Der Wert dieser Richtlinie steht unter Einstellungen → Maßnahmenwerte; das Gerät wird gegen genau diesen Wert zurückgelesen.</string>
+    <string name="rl_wert_oeffnen">Maßnahmenwerte öffnen</string>
+    <string name="risiko_empfohlen">Empfohlen</string>
+    <string name="risiko_komfort">Komfortverlust</string>
+    <string name="risiko_aussperr">Aussperrgefahr</string>
+    <string name="wirkung_restriktion">Nutzerrestriktion</string>
+    <string name="wirkung_keyguard">Sperrbildschirm-Bit</string>
+    <string name="wirkung_dpm">Geräterichtlinie</string>
+    <string name="wirkung_app">App-Logik (Vigil selbst)</string>
+</resources>

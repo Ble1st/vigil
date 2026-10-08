@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -61,6 +62,7 @@ fun EinfuehrungSeite(vm: EinfuehrungViewModel, onFertig: () -> Unit) {
             codesNotiert = vm::codesNotiert,
             exportieren = { export.launch(dateiname) },
             waehlen = vm::waehlen,
+            adbSperre = vm::adbSperre,
             anwenden = vm::anwenden,
             biometrie = vm::biometrie,
             abschliessen = vm::abschliessen,
@@ -78,6 +80,7 @@ class Einfuehrungsaktionen(
     val codesNotiert: () -> Unit = {},
     val exportieren: () -> Unit = {},
     val waehlen: (Stufe) -> Unit = {},
+    val adbSperre: (Boolean) -> Unit = {},
     val anwenden: () -> Unit = {},
     val biometrie: (Boolean) -> Unit = {},
     val abschliessen: () -> Unit = {},
@@ -207,6 +210,13 @@ private fun StufenSchritt(z: EinfuehrungZustand, a: Einfuehrungsaktionen) {
             }
         }
     }
+    SchalterZeile(
+        titel = stringResource(R.string.schutz_adb_jetzt),
+        beschreibung = stringResource(R.string.schutz_adb_jetzt_text),
+        an = z.adbSperre,
+        onAenderung = a.adbSperre,
+        modifier = Modifier.testTag("adb_jetzt"),
+    )
     z.ergebnis?.let { e ->
         Text(
             stringResource(R.string.einf_stufe_ergebnis, e.schritte.size, e.abweichungen.size),

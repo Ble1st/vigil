@@ -2,6 +2,7 @@ package de.ble1st.vigil.ui
 
 import android.net.Uri
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
@@ -9,6 +10,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.plan.Planung
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.sicherheit.FrischePin
@@ -22,6 +24,8 @@ import de.ble1st.vigil.testing.FakePinAblage
 import de.ble1st.vigil.testing.FakeUhr
 import de.ble1st.vigil.testing.FakeZufall
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
+import de.ble1st.vigil.ui.schutz.Schutzlage
+import de.ble1st.vigil.ui.schutz.Stufenlogik
 import de.ble1st.vigil.ui.start.Einfuehrungslage
 import de.ble1st.vigil.ui.start.Lage
 import de.ble1st.vigil.ui.start.Stufenvorschau
@@ -78,7 +82,7 @@ class TestOberflaeche(
     override suspend fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe): Ergebnis {
         auftraege += auftrag to freigabe
         val e = antworten.removeFirstOrNull() ?: Ergebnis.Ausgefuehrt(emptyList(), true)
-        if (e is Ergebnis.Ausgefuehrt && auftrag is Auftrag.Wahl) stufe = auftrag.wahl.stufe
+        if (e is Ergebnis.Ausgefuehrt) wirken(auftrag)
         return e
     }
 
@@ -106,9 +110,41 @@ class TestOberflaeche(
 
     override suspend fun exportieren(ziel: Uri): Boolean = true.also { exportiert = true }
 
-    override suspend fun vorschau(stufe: Stufe): Stufenvorschau {
-        val wahl = Richtlinienwahl(stufe = stufe)
-        return Stufenvorschau(stufe, Profile.wirksam(wahl, 0), emptySet(), Auftrag.Wahl(wahl, Herkunft.OBERFLAECHE))
+    override suspend fun vorschau(stufe: Stufe, adbSperre: Boolean): Stufenvorschau {
+        val w = Stufenlogik.adb(Richtlinienwahl(stufe = stufe), adbSperre)
+        return Stufenvorschau(stufe, Profile.wirksam(w, 0), emptySet(), Auftrag.Wahl(w, Herkunft.OBERFLAECHE))
+    }
+
+    // --- Schutz: gespeicherte Wahl, Soll = wirksam, Ist = Soll (außer [istAbweichend]) ---
+
+    var wahl = Richtlinienwahl(stufe = null)
+    var schutzLesbar = true
+    val istAbweichend = mutableMapOf<KatalogId, Boolean?>()
+    val sollIds: Set<KatalogId> get() = Profile.wirksam(wahl, 0)
+
+    override suspend fun schutzlage(): Schutzlage? = if (!schutzLesbar) {
+        null
+    } else {
+        Schutzlage(
+            wahl = wahl,
+            soll = sollIds,
+            offen = emptySet(),
+            ist = Katalog.ids.associateWith { istAbweichend.getOrElse(it) { it in sollIds } },
+            unterstuetzt = Katalog.ids,
+            frpKonten = 0,
+        )
+    }
+
+    /** Wirkung eines ausgeführten Auftrags auf die gespeicherte Wahl (wie der Pfad, ohne Gerät). */
+    private fun wirken(a: Auftrag) {
+        when (a) {
+            is Auftrag.Wahl -> {
+                wahl = a.wahl
+                stufe = a.wahl.stufe
+            }
+            is Auftrag.Einzeln -> wahl = Planung.einzeln(wahl, a.id, a.an)
+            else -> Unit
+        }
     }
 
     override suspend fun biometrieSetzen(an: Boolean) = false

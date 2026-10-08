@@ -34,6 +34,7 @@ data class EinfuehrungZustand(
     val codes: List<String>? = null,
     val vorschau: Map<Stufe, Stufenvorschau> = emptyMap(),
     val gewaehlt: Stufe? = null,
+    val adbSperre: Boolean = true,
     val ergebnis: Ergebnis.Ausgefuehrt? = null,
     val laeuft: Boolean = false,
     val fertig: Boolean = false,
@@ -167,6 +168,18 @@ class EinfuehrungViewModel(private val abh: EinfuehrungAbhaengigkeiten) : ViewMo
 
     fun waehlen(s: Stufe) = zustand.update { it.copy(gewaehlt = s, ergebnis = null) }
 
+    /** E-48: „ADB-Sperre jetzt“ (Standard an); aus ⇒ `debugging` im Auftrag abgewählt, Vorschau neu. */
+    fun adbSperre(an: Boolean) {
+        zustand.update { it.copy(adbSperre = an, ergebnis = null) }
+        viewModelScope.launch {
+            val v = vorschauen(an)
+            zustand.update { it.copy(vorschau = v) }
+        }
+    }
+
+    private suspend fun vorschauen(adb: Boolean): Map<Stufe, Stufenvorschau> =
+        Stufe.entries.mapNotNull { s -> abh.vorschau(s, adb)?.let { s to it } }.toMap()
+
     fun anwenden() {
         val v = zustand.value.gewaehlt?.let { zustand.value.vorschau[it] } ?: return
         zustand.update { it.copy(laeuft = true, ergebnis = null) }
@@ -204,7 +217,7 @@ class EinfuehrungViewModel(private val abh: EinfuehrungAbhaengigkeiten) : ViewMo
         val l = abh.einfuehrungslage()
         val schritt = schritt(l)
         val vorschau = if (schritt == Schritt.STUFE && zustand.value.vorschau.isEmpty()) {
-            Stufe.entries.mapNotNull { s -> abh.vorschau(s)?.let { s to it } }.toMap()
+            vorschauen(zustand.value.adbSperre)
         } else {
             zustand.value.vorschau
         }

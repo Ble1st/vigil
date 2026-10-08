@@ -11,12 +11,19 @@ import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.nachweis.PinInhalt
 import de.ble1st.vigil.ui.nachweis.UrteilInhalt
+import de.ble1st.vigil.ui.schutz.KatalogInhalt
+import de.ble1st.vigil.ui.schutz.RichtlinieInhalt
+import de.ble1st.vigil.ui.schutz.SchutzInhalt
+import de.ble1st.vigil.ui.schutz.SchutzZustand
+import de.ble1st.vigil.ui.schutz.Schutzaktionen
+import de.ble1st.vigil.ui.schutz.Stufenlogik
 import de.ble1st.vigil.ui.start.EinfuehrungInhalt
 import de.ble1st.vigil.ui.start.EinfuehrungZustand
 import de.ble1st.vigil.ui.start.Einfuehrungsaktionen
@@ -83,7 +90,7 @@ class SeitenBilderTest {
 
     @Test fun einfuehrungStufe() {
         val ui = TestOberflaeche()
-        val v = Stufe.entries.associateWith { s -> runBlocking { ui.vorschau(s) } }
+        val v = Stufe.entries.associateWith { s -> runBlocking { ui.vorschau(s, true) } }
         bild("einfuehrung_stufe") { StufenInhalt(v) }
     }
 
@@ -104,6 +111,18 @@ class SeitenBilderTest {
         val fluss = Nachweisfluss(TestOberflaeche(), MainScope()) { _: Ergebnis? -> }
         bild("nachweis_pin") { PinInhalt(Dialogzustand.Pin(ziffern = 0, sperreRestS = 28, fehlversuche = 5), fluss) }
     }
+
+    private fun schutz(): SchutzZustand {
+        val ui = TestOberflaeche().apply { wahl = Richtlinienwahl(Stufe.FESTUNG) }
+        val l = checkNotNull(runBlocking { ui.schutzlage() })
+        return SchutzZustand(l, true, Stufenlogik.entwurf(l.wahl).copy(stufe = Stufe.ALLTAG, adbSperre = false))
+    }
+
+    @Test fun schutzStufe() = bild("schutz_stufe") { SchutzInhalt(schutz(), {}, Schutzaktionen()) }
+
+    @Test fun katalog() = bild("katalog") { KatalogInhalt(schutz(), {}) {} }
+
+    @Test fun richtlinie() = bild("richtlinie") { RichtlinieInhalt(schutz(), "debugging", {}, {}) { _, _ -> } }
 
     @Test fun urteil() = bild("urteil") {
         VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }

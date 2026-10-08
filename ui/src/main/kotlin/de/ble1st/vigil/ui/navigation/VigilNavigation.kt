@@ -27,8 +27,12 @@ import de.ble1st.vigil.ui.protokoll.Wochenbericht
 import de.ble1st.vigil.ui.schutz.Apps
 import de.ble1st.vigil.ui.schutz.Eingabe
 import de.ble1st.vigil.ui.schutz.Katalog
+import de.ble1st.vigil.ui.schutz.KatalogSeite
 import de.ble1st.vigil.ui.schutz.Richtlinie
+import de.ble1st.vigil.ui.schutz.RichtlinieSeite
 import de.ble1st.vigil.ui.schutz.Schutz
+import de.ble1st.vigil.ui.schutz.SchutzSeite
+import de.ble1st.vigil.ui.schutz.SchutzViewModel
 import de.ble1st.vigil.ui.schutz.Vorschau
 import de.ble1st.vigil.ui.start.Einfuehrung
 import de.ble1st.vigil.ui.start.EinfuehrungSeite
@@ -71,11 +75,14 @@ fun VigilNavigation(
             }
         }
         composable<NichtVerwaltet> { NichtVerwaltetSeite(zurueck = zurueck) }
-        composable<Schutz> { Platzhalter(Seite.SCHUTZ) }
-        composable<Vorschau> { Platzhalter(Seite.VORSCHAU) }
-        composable<Katalog> { Platzhalter(Seite.KATALOG) }
+        composable<Schutz> { SchutzSeite(viewModel { SchutzViewModel(abh) }, zurueck) { nav.navigate(Katalog) } }
+        // Die Vorschau (exakter Diff + Anwenden) steht auf der Stufen-Seite selbst; die Route führt dorthin.
+        composable<Vorschau> { SchutzSeite(viewModel { SchutzViewModel(abh) }, zurueck) { nav.navigate(Katalog) } }
+        composable<Katalog> {
+            KatalogSeite(viewModel { SchutzViewModel(abh) }, zurueck) { id -> nav.navigate(Richtlinie(id.wert)) }
+        }
         composable<Richtlinie> {
-            Platzhalter(Seite.RICHTLINIE, stringResource(R.string.detail_id, it.toRoute<Richtlinie>().id))
+            RichtlinieSeite(viewModel { SchutzViewModel(abh) }, it.toRoute<Richtlinie>().id, zurueck, onWerte = null)
         }
         composable<Apps> { Platzhalter(Seite.APPS) }
         composable<Eingabe> { Platzhalter(Seite.EINGABE) }

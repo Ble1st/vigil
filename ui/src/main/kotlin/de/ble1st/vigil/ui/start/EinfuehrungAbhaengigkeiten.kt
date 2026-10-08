@@ -43,7 +43,8 @@ interface EinfuehrungAbhaengigkeiten : NachweisAbhaengigkeiten {
     /** Einfacher SAF-Export (E-46) nach [ziel]; setzt bei Erfolg `letzterExportWandMs`. */
     suspend fun exportieren(ziel: Uri): Boolean
 
-    suspend fun vorschau(stufe: Stufe): Stufenvorschau?
+    /** Vorschau der Stufe; [adbSperre] `false` wählt `debugging` im Auftrag ab (E-48, „ADB-Sperre jetzt“ aus). */
+    suspend fun vorschau(stufe: Stufe, adbSperre: Boolean): Stufenvorschau?
 
     /** Biometrie als Nachweis zulassen (legt `vigil_biometrie` an) oder abschalten. */
     suspend fun biometrieSetzen(an: Boolean): Boolean

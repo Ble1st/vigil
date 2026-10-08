@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
@@ -17,6 +18,8 @@ import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
+import de.ble1st.vigil.ui.schutz.Schutzlage
+import de.ble1st.vigil.ui.schutz.Stufenlogik
 import de.ble1st.vigil.ui.start.Einfuehrungslage
 import de.ble1st.vigil.ui.start.Lage
 import de.ble1st.vigil.ui.start.Stufenvorschau
@@ -126,12 +129,28 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
     override suspend fun exportieren(ziel: Uri): Boolean =
         strang(false) { d.exportieren { app.contentResolver.openOutputStream(ziel) } }
 
-    override suspend fun vorschau(stufe: Stufe): Stufenvorschau? = strang(null) {
+    override suspend fun vorschau(stufe: Stufe, adbSperre: Boolean): Stufenvorschau? = strang(null) {
         val soll = d.daten.soll.lesen()
-        val frp = runCatching { d.fakten.fakten().frpKonten }.getOrNull()
-        val neu = Profile.stufenwechsel(soll.wahl, stufe)
+        val frp = runCatching { d.werte().frpKonten.size }.getOrNull()
+        val neu = Stufenlogik.adb(Profile.stufenwechsel(soll.wahl, stufe), adbSperre)
         val nachher = Profile.wirksam(neu, frp)
         Stufenvorschau(stufe, nachher - soll.ids, soll.ids - nachher, Auftrag.Wahl(neu, Herkunft.OBERFLAECHE))
+    }
+
+    // --- Schutz ---
+
+    /** Soll, Rücklesen aller Katalog-IDs (DHCP bis 2 s), unterstützte IDs; `null` = Soll nicht lesbar. */
+    override suspend fun schutzlage(): Schutzlage? = strang(null) {
+        val soll = d.daten.soll.lesen()
+        val ist = Katalog.ids.associateWith { id -> runCatching { d.geraet.ist(id) }.getOrNull() }
+        Schutzlage(
+            wahl = soll.wahl,
+            soll = soll.ids,
+            offen = soll.offen,
+            ist = ist,
+            unterstuetzt = runCatching { d.geraet.unterstuetzt() }.getOrDefault(emptySet()),
+            frpKonten = runCatching { d.werte().frpKonten.size }.getOrNull(),
+        )
     }
 
     /**
