@@ -536,6 +536,33 @@ class ArchitekturTest {
             .map { it.path },
     )
 
+    /** M6 Dl. 1: `startLockTask`/`stopLockTask` nur in der `KioskActivity` (Plan §3.3). */
+    @Test
+    fun `Lock Task anheften und loesen nur in der KioskActivity`() {
+        val treffer = produktion().filter { d -> LOCK_TASK_AUFRUF.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        val fremd = treffer.filterNot { it.endsWith(KIOSK_ACTIVITY) }
+        erwarteLeer("startLockTask/stopLockTask nur in $KIOSK_ACTIVITY", fremd)
+        assertTrue(treffer.any { it.endsWith(KIOSK_ACTIVITY) }) { "KioskActivity ruft startLockTask nicht (Leiche?)" }
+    }
+
+    /** M6 Dl. 1: Lock-Task-Freigabe, -Merkmale und Startbildschirm-Alias nur in `:geraet/LockTask`. */
+    @Test
+    fun `setLockTaskPackages und Startbildschirm-Alias nur in geraet-LockTask`() {
+        val treffer = produktion().filter { d -> LOCK_TASK_SETZER.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        val fremd = treffer.filterNot { it.endsWith(LOCK_TASK_DATEI) }
+        erwarteLeer("Lock-Task-Setzer/Alias nur in $LOCK_TASK_DATEI", fremd)
+        assertTrue(treffer.any { it.endsWith(LOCK_TASK_DATEI) }) { "LockTask ohne Setzer (Leiche?)" }
+    }
+
+    /** M6 Dl. 1: den Startbildschirm-Alias schaltet nur der Kiosk-Automat im Pfad (`Kioskpfad`). */
+    @Test
+    fun `Home-Alias nur ueber den Kiosk-Automaten geschaltet`() {
+        val treffer = produktion().filter { it.moduleName != "testing" }
+            .filter { d -> ALIAS_SCHALTEN.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        erwarteLeer("Kioskgeraet.startbildschirm( nur in $KIOSKPFAD", treffer.filterNot { it.endsWith(KIOSKPFAD) })
+        assertTrue(treffer.any { it.endsWith(KIOSKPFAD) }) { "Kioskpfad schaltet den Alias nicht (Leiche?)" }
+    }
+
     /**
      * M5 Dl. 1 (Plan §2.8, §6.4 Regel 5 verschärft): `AlarmManager` nur in `laufzeit/alarm` – genau fünf Alarme
      * (E-85) an einer Stelle (Warden hatte sieben Alarmketten verteilt).
@@ -774,7 +801,25 @@ class ArchitekturTest {
         val KACHEL_ERLAUBT = listOf(
             "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Kachelschalter.kt",
             "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Aenderungen.kt",
+            // M6: der Kiosk-Teil des Pfads (Kachel: nur einschalten ohne Rückfrage, beenden verweigert).
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Kioskpfad.kt",
         )
+
+        /** M6 Kiosk: `startLockTask`/`stopLockTask` nur in der `KioskActivity`. */
+        val LOCK_TASK_AUFRUF = Regex("""\b(startLockTask|stopLockTask)\b""")
+        const val KIOSK_ACTIVITY = "/app/src/main/java/de/ble1st/vigil/KioskActivity.kt"
+
+        /** `setLockTaskPackages`/`setLockTaskFeatures` und der Startbildschirm-Alias nur in `:geraet/LockTask`. */
+        val LOCK_TASK_SETZER =
+            Regex(
+                """\b(setLockTaskPackages|setLockTaskFeatures|setComponentEnabledSetting|""" +
+                    """addPersistentPreferredActivity|clearPackagePersistentPreferredActivities)\s*\(""",
+            )
+        const val LOCK_TASK_DATEI = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/LockTask.kt"
+
+        /** Den Alias schaltet nur der Kiosk-Teil des Pfads (`Kioskgeraet.startbildschirm(`). */
+        val ALIAS_SCHALTEN = Regex("""\.\s*startbildschirm\s*\(""")
+        const val KIOSKPFAD = "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Kioskpfad.kt"
 
         /** Text zwischen der Klammer bei [auf] und der passenden schließenden Klammer. */
         fun klammerInhalt(code: String, auf: Int): String {

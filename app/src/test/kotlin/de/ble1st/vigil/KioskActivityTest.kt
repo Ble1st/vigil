@@ -1,0 +1,135 @@
+package de.ble1st.vigil
+
+import android.Manifest
+import android.app.ActivityManager
+import android.app.admin.DevicePolicyManager
+import android.os.Looper
+import android.view.WindowManager
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ble1st.vigil.geraet.AndroidDpmZugriff
+import de.ble1st.vigil.kern.automatik.Kioskstand
+import de.ble1st.vigil.kern.modell.KioskStrenge
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * M6 Dl. 1: `KioskActivity` unter Robolectric – heftet nur bei aktivem Kiosk **und** erlaubtem Lock Task an; ohne
+ * aktiven Kiosk schließt sie sich; ein Austritt ohne Nachweis (`onLockTaskModeExiting` ⇒ `Kioskbetrieb.austritt`)
+ * startet sie sofort wieder, die dann neu anheftet. Der Notruf-Knopf ist sichtbar, das Fenster sicher.
+ */
+@RunWith(AndroidJUnit4::class)
+class KioskActivityTest {
+    @get:Rule
+    val regel = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<VigilApplication>()
+    private val am get() = app.getSystemService(ActivityManager::class.java)
+
+    @Before
+    fun vorbereiten() {
+        shadowOf(app).grantPermissions(Manifest.permission.HIDE_OVERLAY_WINDOWS)
+        strangLeer()
+    }
+
+    @After
+    fun aufraeumen() {
+        app.dienste.daten.kiosk.schreiben(Kioskstand())
+        shadowOf(am).setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE)
+    }
+
+    private fun strangLeer() {
+        val fertig = CountDownLatch(1)
+        app.dienste.strang.einreihen { fertig.countDown() }
+        assertTrue("Strang hängt", fertig.await(30, TimeUnit.SECONDS))
+    }
+
+    private fun lockTaskErlauben() {
+        val dpm = app.getSystemService(DevicePolicyManager::class.java)
+        val admin = AndroidDpmZugriff.admin(app)
+        shadowOf(dpm).setDeviceOwner(admin)
+        dpm.setLockTaskPackages(admin, arrayOf(app.packageName))
+    }
+
+    private fun aktiv() = app.dienste.daten.kiosk.schreiben(Kioskstand(aktiv = true, strenge = KioskStrenge.STRENG))
+
+    @Test
+    fun `aktiver Kiosk und Lock Task erlaubt - startLockTask, Notruf sichtbar, sicheres Fenster`() {
+        aktiv()
+        lockTaskErlauben()
+        ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
+            regel.waitForIdle()
+            assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
+            regel.onNodeWithTag("kf_notruf").assertExists()
+            regel.onNodeWithTag("kf_beenden").assertExists()
+            s.onActivity { a ->
+                assertTrue("FLAG_SECURE", a.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+        }
+    }
+
+    @Test
+    fun `Lock Task nicht erlaubt - kein Anheften (kein normales Bildschirm-Anheften)`() {
+        aktiv()
+        ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use {
+            regel.waitForIdle()
+            assertEquals(ActivityManager.LOCK_TASK_MODE_NONE, am.lockTaskModeState)
+        }
+    }
+
+    @Test
+    fun `Kiosk aus - die Activity schliesst sich ohne Anheften`() {
+        lockTaskErlauben()
+        ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
+            shadowOf(Looper.getMainLooper()).idle()
+            // Robolectric führt finish() aus onResume nicht bis DESTROYED – es reicht „schließt sich“.
+            if (s.state != Lifecycle.State.DESTROYED) s.onActivity { a -> assertTrue("finish()", a.isFinishing) }
+            assertEquals(ActivityManager.LOCK_TASK_MODE_NONE, am.lockTaskModeState)
+        }
+    }
+
+    @Test
+    fun `Austritt ohne Nachweis - Kiosk-Bildschirm sofort wieder, der neu anheftet`() {
+        aktiv()
+        lockTaskErlauben()
+        val ergebnis = app.dienste.kiosk.austritt()
+        assertEquals("wieder angeheftet", ergebnis)
+        val gestartet = shadowOf(app).nextStartedActivity
+        assertEquals(KioskActivity::class.java.name, gestartet.component?.className)
+        ActivityScenario.launch<KioskActivity>(gestartet).use {
+            regel.waitForIdle()
+            assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
+        }
+    }
+
+    @Test
+    fun `Austritt bei Kiosk aus - nichts`() {
+        assertEquals("Kiosk regulär beendet", app.dienste.kiosk.austritt())
+    }
+
+    @Test
+    fun `Kioskanheftung - nur aktiv und erlaubt`() {
+        var angeheftet = 0
+        fun a(aktiv: Boolean?, erlaubt: Boolean, imLock: Boolean) =
+            Kioskanheftung({ aktiv }, { erlaubt }, { imLock }) { angeheftet++ }.fortsetzen()
+        assertEquals(Anheftung.BEENDEN, a(false, true, false))
+        assertEquals(Anheftung.BEENDEN, a(null, true, false))
+        assertEquals(Anheftung.SCHON, a(true, true, true))
+        assertEquals(Anheftung.NICHT_ERLAUBT, a(true, false, false))
+        assertEquals(0, angeheftet)
+        assertEquals(Anheftung.ANGEHEFTET, a(true, true, false))
+        assertEquals(1, angeheftet)
+    }
+}

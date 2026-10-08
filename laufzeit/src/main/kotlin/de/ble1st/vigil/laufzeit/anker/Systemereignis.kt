@@ -51,6 +51,9 @@ enum class Signal {
     SPERRMODUS_AUS,
     ADMIN_AKTIV,
     UEBERTRAGUNG_FERTIG,
+
+    /** #47 Wachhund (M6): der Prozessanker wurde gebunden – jeder Prozessstart unter Device Owner. */
+    ANKER_GEBUNDEN,
 }
 
 /**

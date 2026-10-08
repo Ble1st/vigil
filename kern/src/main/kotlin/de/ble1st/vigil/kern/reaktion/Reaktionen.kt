@@ -7,18 +7,14 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
-import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Freigabe
-import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.Soll
-import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
-import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 
 /**
  * Port: Laufzeitwirkungen einer Reaktion (`:geraet`/`:laufzeit`, M4–M6). Ändert nie einen Soll. Wirft nicht;
@@ -33,7 +29,10 @@ interface Reaktionsgeraet {
 
     fun btAus(): Result<Unit>
 
-    /** Vigil-Kiosk streng starten (M6); die Prüfstelle (L2) hat vorher erlaubt. */
+    /**
+     * Den Kiosk-Bildschirm zeigen (M6): Der Änderungspfad hat den Kiosk schon eingeschaltet (L2, Freigabe,
+     * Restriktionen); anheften (`startLockTask`) kann nur die `KioskActivity`.
+     */
     fun kioskEin(): Result<Unit>
 }
 
@@ -144,7 +143,17 @@ class Reaktionen(
                 val r = aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, quellen.fakten)
                 val codes = (r as? Ergebnis.Verweigert)?.codes.orEmpty()
                 val text = r.javaClass.simpleName + if (codes.isEmpty()) "" else " $codes"
-                Reaktionsbericht(b, r is Ergebnis.Ausgefuehrt, text)
+                // M6: Kiosk eingeschaltet ⇒ den Kiosk-Bildschirm zeigen (er heftet an).
+                val gezeigt = if (b.aktion == Aktion.KIOSK_EIN && r is Ergebnis.Ausgefuehrt) {
+                    if (runCatching { ports.geraet.kioskEin() }.getOrElse { Result.failure(it) }.isSuccess) {
+                        ", Kiosk-Bildschirm gezeigt"
+                    } else {
+                        ", Kiosk-Bildschirm nicht startbar"
+                    }
+                } else {
+                    ""
+                }
+                Reaktionsbericht(b, r is Ergebnis.Ausgefuehrt, text + gezeigt)
             }
             is Befehl.Geraet -> geraet(e, b, lage, marke)
         }
@@ -154,14 +163,6 @@ class Reaktionen(
             Aktion.SPERREN -> bericht(b, ports.geraet.sperrenJetzt())
             Aktion.WLAN_AUS -> bericht(b, ports.geraet.wlanAus())
             Aktion.BT_AUS -> bericht(b, ports.geraet.btAus())
-            Aktion.KIOSK_EIN -> {
-                val urteil = pruefen(Anfrage.KioskScharf(KioskStrenge.STRENG, emptySet(), null, ueberKachel = false))
-                if (urteil is Urteil.Erlaubt) {
-                    bericht(b, ports.geraet.kioskEin())
-                } else {
-                    Reaktionsbericht(b, false, "Prüfstelle: ${urteilText(urteil)}")
-                }
-            }
             Aktion.NEUSTART_BFU -> neustart(e, b, lage, marke)
             else -> Reaktionsbericht(b, false, "kein Gerätebefehl")
         }
@@ -250,12 +251,6 @@ class Reaktionen(
         val zeile = "VON_HAND: NEUSTART_BFU – $text"
         buch.eintragen(Eintraege.text(Eintragstyp.REAKTION, uhr.wandMs(), uhr.laufMs(), zeile))
     }
-
-    private fun pruefen(a: Anfrage): Urteil? =
-        runCatching { Pruefstelle.bewerten(a, quellen.fakten.fakten()) }.getOrNull()
-
-    private fun urteilText(u: Urteil?): String = u?.codes?.joinToString().takeUnless { it.isNullOrEmpty() }
-        ?: if (u == null) "Fakten nicht lesbar" else "Rückfrage ohne Dialog"
 
     private fun bericht(b: Befehl, r: Result<Unit>): Reaktionsbericht =
         Reaktionsbericht(b, r.isSuccess, if (r.isSuccess) "ausgeführt" else "fehlgeschlagen")

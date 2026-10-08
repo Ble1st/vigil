@@ -119,4 +119,10 @@ enum class Waechter(val titel: String) {
 
     /** #41 Funk-Auto-Aus (Alarm `FUNK_AUS`). */
     FUNK_AUS("Funk-Auto-Aus"),
+
+    /**
+     * #46–#48 Vigil-Kiosk (M6, Warden `Guard.SENTINEL`): Austritt ohne Nachweis, #47 Wachhund (3 Prozessstarts in
+     * 60 s bei aktivem Kiosk), Fortsetzen nach dem Neustart.
+     */
+    KIOSK("Kiosk"),
 }

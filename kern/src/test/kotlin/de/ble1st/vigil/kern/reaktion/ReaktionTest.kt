@@ -25,6 +25,21 @@ import org.junit.jupiter.api.Test
 class ReaktionTest {
     private val lage = Reaktionslage(afu = true, anrufAktiv = false, boot = 3, laufMs = 20 * 60_000L, soll = forensik())
 
+    private fun mitIds(vararg id: String): Soll {
+        val wahl = Richtlinienwahl(stufe = null, ein = ids(*id))
+        return Soll(wahl, Profile.wirksam(wahl, 1))
+    }
+
+    @Test
+    fun `E-87 - ohne failed_attempts_guard wird die Schwelle gemeldet, aber nicht neu gestartet`() {
+        val w = ReaktionsWelt()
+        val berichte = w.reaktionen.reagieren(w.ereignis(Ereignisart.FEHLVERSUCHE_SCHWELLE), gefaltet = false)
+        assertEquals(listOf(Aktion.MELDEN, Aktion.NEUSTART_BFU), berichte.map { it.befehl.aktion })
+        assertTrue(w.laufzeit.aufrufe.isEmpty())
+        assertTrue(berichte.last().text.contains("failed_attempts_guard"))
+        assertEquals(1, w.melder.meldungen.size)
+    }
+
     private fun forensik(): Soll {
         val wahl = Richtlinienwahl(stufe = null, ein = ids("forensik_schutz"))
         return Soll(wahl, Profile.wirksam(wahl, 1))
@@ -88,7 +103,8 @@ class ReaktionTest {
 
     @Test
     fun `Fehlversuchs-Schwelle - melden und Neustart, Merker vor dem Neustart`() {
-        val w = ReaktionsWelt()
+        // E-87: der Neustart ab der Schwelle braucht failed_attempts_guard im Soll.
+        val w = ReaktionsWelt(soll = mitIds("failed_attempts_guard"))
         val berichte = w.reaktionen.reagieren(w.ereignis(Ereignisart.FEHLVERSUCHE_SCHWELLE), gefaltet = false)
         assertEquals(listOf(Aktion.MELDEN, Aktion.NEUSTART_BFU), berichte.map { it.befehl.aktion })
         assertTrue(berichte.all { it.ok })

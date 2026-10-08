@@ -67,6 +67,9 @@ object AutomatikIds {
     val TAEGLICH: KatalogId = KatalogId("daily_reboot")
     val FORENSIK: KatalogId = KatalogId("forensik_schutz")
 
+    /** E-87: bindet die Reaktion des Fehlversuchs-Schutzes (Neustart ab der Schwelle); gezählt wird immer. */
+    val FEHLVERSUCHSSCHUTZ: KatalogId = KatalogId("failed_attempts_guard")
+
     val USB_BESITZ: String = Besitzer.USB_AUTOSPERRE
     val DIEBSTAHL_BESITZ: String = Besitzer.DIEBSTAHL_SPERRE
 }

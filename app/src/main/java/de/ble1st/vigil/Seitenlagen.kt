@@ -57,6 +57,7 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
             if (INAKTIVITAET !in soll) add(Waechter.INAKTIVITAET)
             if (TAEGLICH !in soll) add(Waechter.TAEGLICHER_NEUSTART)
             if (WLAN_SCHALTER !in soll && DIEBSTAHL !in soll) add(Waechter.NETZWEG)
+            if (d.daten.kiosk.lesen().getOrNull()?.aktiv != true) add(Waechter.KIOSK)
             if (w != null) {
                 if (!w.simNotschalter) add(Waechter.SIM_NOTSCHALTER)
                 if (w.offlineSchwellen.isEmpty()) add(Waechter.OFFLINE)

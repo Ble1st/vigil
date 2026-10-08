@@ -25,6 +25,7 @@ import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.GesundheitSpeicher
 import de.ble1st.vigil.daten.speicher.GrundlinienSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
+import de.ble1st.vigil.daten.speicher.KioskSpeicher
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.NetzSpeicher
 import de.ble1st.vigil.daten.speicher.NotfallSpeicher
@@ -78,6 +79,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
     val termine: Terminspeicher = Terminspeicher(File(orte.zustand, "termine.json"))
     val zubehoer: Zubehoerliste = Zubehoerliste(File(orte.zustand, "zubehoer.json"))
+
+    /** #46–#48: Vigil-Kiosk (aktiv, Strenge, Notruf-Bestätigung L2C, Wachhund-Marken; M6). */
+    val kiosk: KioskSpeicher = KioskSpeicher(File(orte.zustand, "kiosk.json"))
 
     /** #38/#39/#41: SIM-Grundlinie und -Frist, Offline-Marke, Funk-Leerlauf (M5 Dl. 3). */
     val netz: NetzSpeicher = NetzSpeicher(File(orte.zustand, "netz.json"))

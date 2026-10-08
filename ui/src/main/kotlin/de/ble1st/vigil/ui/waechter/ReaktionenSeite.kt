@@ -191,7 +191,7 @@ private fun Aktionsschalter(a: Reaktionsauswahl, aktion: Aktion, b: Reaktionsbed
         titel = stringResource(Reaktionstexte.aktion(aktion)),
         an = r in a.gewaehlt,
         onAenderung = { b.umschalten(r) },
-        beschreibung = if (Reaktionenlogik.wirktAbM6(aktion)) stringResource(R.string.re_ab_m6) else null,
+        beschreibung = if (Reaktionenlogik.kioskHinweis(aktion)) stringResource(R.string.re_kiosk_hinweis) else null,
         modifier = Modifier.testTag("re_aktion_${aktion.name}"),
     )
 }

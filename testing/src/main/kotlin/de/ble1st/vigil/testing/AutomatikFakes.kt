@@ -84,3 +84,56 @@ class FakeZubehoerablage(val liste: MutableList<Zubehoer> = mutableListOf()) : Z
     override fun entfernen(schluessel: String): Result<Boolean> =
         Result.success(liste.removeAll { it.schluessel == schluessel })
 }
+
+/** M6: Kiosk-Zustand im Speicher; [lesenWirft]/[schreibenScheitert] für fail-closed-Fälle. */
+class FakeKioskablage(
+    var stand: de.ble1st.vigil.kern.automatik.Kioskstand = de.ble1st.vigil.kern.automatik.Kioskstand(),
+    var lesenWirft: Boolean = false,
+    var schreibenScheitert: Boolean = false,
+) : de.ble1st.vigil.kern.automatik.Kioskablage {
+    override fun lesen(): Result<de.ble1st.vigil.kern.automatik.Kioskstand> =
+        if (lesenWirft) Result.failure(IllegalStateException("unlesbar")) else Result.success(stand)
+
+    override fun schreiben(stand: de.ble1st.vigil.kern.automatik.Kioskstand): Result<Unit> {
+        if (schreibenScheitert) return Result.failure(IllegalStateException("nicht schreibbar"))
+        this.stand = stand
+        return Result.success(Unit)
+    }
+}
+
+/** M6: Lock Task im Speicher – Freigabe, Merkmale (Strenge), Startbildschirm-Alias; [aufrufe] in Reihenfolge. */
+class FakeKioskgeraet(
+    var deviceOwner: Boolean = true,
+    var vorbereitenScheitert: Boolean = false,
+) : de.ble1st.vigil.kern.automatik.Kioskgeraet {
+    var freigegeben: Boolean = false
+    var strenge: de.ble1st.vigil.kern.modell.KioskStrenge? = null
+    var startbildschirm: Boolean = false
+    val aufrufe: MutableList<String> = mutableListOf()
+
+    override fun deviceOwner(): Boolean = deviceOwner
+
+    override fun vorbereiten(strenge: de.ble1st.vigil.kern.modell.KioskStrenge): Result<Unit> {
+        aufrufe += "vorbereiten $strenge"
+        if (vorbereitenScheitert) return Result.failure(IllegalStateException("Lock Task nicht freigegeben"))
+        freigegeben = true
+        this.strenge = strenge
+        return Result.success(Unit)
+    }
+
+    override fun freigeben(): Result<Unit> {
+        aufrufe += "freigeben"
+        freigegeben = false
+        strenge = null
+        return Result.success(Unit)
+    }
+
+    override fun startbildschirm(an: Boolean): Result<Unit> {
+        aufrufe += "startbildschirm $an"
+        startbildschirm = an
+        return Result.success(Unit)
+    }
+
+    override fun lage(): de.ble1st.vigil.kern.automatik.Kiosklage =
+        de.ble1st.vigil.kern.automatik.Kiosklage(freigegeben, strenge?.ordinal, startbildschirm)
+}

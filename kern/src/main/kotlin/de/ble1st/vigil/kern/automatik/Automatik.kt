@@ -233,8 +233,14 @@ object Besitzer {
      */
     const val NETZWEG: String = "netzweg"
 
+    /**
+     * #46 Vigil-Kiosk (M6, Warden `SentinelRestrictionPlan`): die Restriktionen, die der Kiosk selbst gesetzt hat –
+     * nur sie nimmt das Beenden zurück; was vorher schon galt, gehört dem Nutzer.
+     */
+    const val KIOSK: String = "kiosk"
+
     /** Alle Besitzer (der Ausführer liest jede Liste in die Lage). */
-    val ALLE: List<String> = listOf(USB_AUTOSPERRE, DIEBSTAHL_SPERRE, NETZWEG)
+    val ALLE: List<String> = listOf(USB_AUTOSPERRE, DIEBSTAHL_SPERRE, NETZWEG, KIOSK)
 }
 
 /** Port: die Besitzlisten (`:daten/Besitzlisten`). Unlesbar ⇒ Fehler (dann wird nichts gelockert). */

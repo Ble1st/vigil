@@ -12,7 +12,7 @@
     <string name="re_eigen">eigene Wahl</string>
     <string name="re_auswahl_text">Wähle eine oder mehrere Reaktionen. Angeboten wird nur, was für dieses Ereignis erlaubt ist.</string>
     <string name="re_notfall_stumm">Notfall-PIN: Melden bleibt stumm (keine Benachrichtigung) – wer das Gerät hält, darf nichts sehen. Erlaubt sind nur Melden, Sperren und Neustart.</string>
-    <string name="re_ab_m6">wählbar, wirkt erst mit dem Kiosk (M6)</string>
+    <string name="re_kiosk_hinweis">Vigil-Kiosk „Streng“ – nur mit bestätigtem Notruf (Seite Kiosk), sonst verweigert</string>
     <string name="re_richtlinien_auf">Richtlinie zum Einschalten wählen</string>
     <string name="re_richtlinien_zu">Richtlinien-Liste schließen</string>
     <string name="re_speichern">Mit PIN speichern</string>

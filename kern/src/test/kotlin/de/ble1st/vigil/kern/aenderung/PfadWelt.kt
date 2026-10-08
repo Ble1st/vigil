@@ -12,6 +12,8 @@ import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.testing.FakeAppablage
 import de.ble1st.vigil.testing.FakeBesitzablage
+import de.ble1st.vigil.testing.FakeKioskablage
+import de.ble1st.vigil.testing.FakeKioskgeraet
 import de.ble1st.vigil.testing.FakeLaufzeitgeraet
 import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakePaketgeraet
@@ -49,6 +51,10 @@ class PfadWelt(
     /** Laufzeitwirkungen der Automaten (M5): Restriktionen ohne Katalog-ID und Besitzlisten. */
     val laufzeitgeraet = FakeLaufzeitgeraet()
     val besitz = FakeBesitzablage()
+
+    /** M6: Vigil-Kiosk (Zustand, Lock Task). */
+    val kioskablage = FakeKioskablage()
+    val kioskgeraet = FakeKioskgeraet()
     val pfad = Aenderungen(
         geraet,
         speicher,
@@ -58,6 +64,7 @@ class PfadWelt(
         Pfadumgebung(reaktionsSpeicher) { selbsttestBestanden },
         Paketumgebung(pakete, apps),
         Laufzeitumgebung(laufzeitgeraet, besitz),
+        Kioskumgebung(kioskablage, kioskgeraet, besitz) { ANDROID },
     )
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =
@@ -80,6 +87,9 @@ class PfadWelt(
     }
 
     companion object {
+        /** Android-Hauptversion der Testwelt (L2C gilt nur unter derselben). */
+        const val ANDROID: Int = 15
+
         /** Freigabe, die jede Rückfrage mit Wort bestätigt. */
         fun allesBestaetigt(n: PinNachweis?): Freigabe =
             Freigabe(nachweis = n, bestaetigt = Pruefcode.entries.toSet(), wort = BESTAETIGUNGSWORT)

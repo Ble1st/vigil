@@ -48,6 +48,27 @@ sealed interface Auftrag {
     }
 
     /**
+     * **Vigil-Kiosk** ein- oder ausschalten (M6, Inventur #46, Plan §2.6 `Kiosk(an)`): Lock Task nur für Vigil
+     * (E-12), Strenge-Profil [strenge], Kiosk-Restriktionen als Laufzeitwirkung mit Besitzer `kiosk` (Soll bleibt).
+     * Einschalten aus Oberfläche, Kachel (E-23: nur verschärfen) oder Reaktion (E-33: nur STRENG) – immer erst nach
+     * der Prüfstelle L2. **Ausschalten nur OBERFLAECHE mit frischem Nachweis** (PIN oder Wiederherstellungscode).
+     *
+     * @property fremdApp Paket einer fremden Kiosk-App – Vigil kennt nur den eigenen Kiosk (E-12): jede fremde App
+     *   verweigert die Prüfstelle mit `L2D_FREMD_APP`.
+     */
+    data class Kiosk(
+        val ein: Boolean,
+        val strenge: KioskStrenge,
+        override val herkunft: Herkunft,
+        val fremdApp: String? = null,
+    ) : Auftrag {
+        companion object {
+            /** Der einzige Auftrag zum Beenden: Oberfläche, Nachweis verlangt der Pfad (die Strenge zählt nicht). */
+            fun beenden(): Kiosk = Kiosk(ein = false, strenge = KioskStrenge.STRENG, herkunft = Herkunft.OBERFLAECHE)
+        }
+    }
+
+    /**
      * Reaktionstabelle einstellen (E-13): für [art] die Reaktionen [reaktionen] (⊆ erlaubte Menge, nicht leer).
      * Nur Herkunft OBERFLAECHE, immer mit frischem Nachweis (jede Änderung, auch eine Verschärfung).
      */

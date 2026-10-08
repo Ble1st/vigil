@@ -71,6 +71,7 @@
     <string name="w_b_offline">Meldet, wenn das Gerät die eingestellten Minuten ohne Netz ist (je Schwelle einmal).</string>
     <string name="w_b_netzweg">Hebt die Wirkung der WLAN-Schalter-Sperre auf, solange kein Mobilfunk-Datenweg besteht – die Einstellung selbst bleibt.</string>
     <string name="w_b_funk_aus">Schaltet WLAN bzw. Bluetooth ab, wenn sie die eingestellte Zeit an, aber unverbunden waren.</string>
+    <string name="w_b_kiosk">Vigil-Kiosk (Lock Task nur für Vigil): heftet nach einem Austritt ohne PIN sofort wieder an, setzt nach einem Neustart fort und meldet drei Prozessstarts binnen 60 s bei laufendem Kiosk (Wachhund). Einrichten auf der Seite Kiosk.</string>
 
     <!-- Meldungen -->
     <string name="m_anzahl">%1$d Meldungen, davon %2$d ungelesen</string>

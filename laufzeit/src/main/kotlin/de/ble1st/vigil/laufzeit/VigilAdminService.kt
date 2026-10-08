@@ -1,8 +1,10 @@
 package de.ble1st.vigil.laufzeit
 
 import android.app.admin.DeviceAdminService
+import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.laufzeit.anker.Anker
+import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
 
 /**
@@ -28,6 +30,8 @@ class VigilAdminService : DeviceAdminService() {
             { e -> l.strang.warten(HERUNTERFAHREN_MS) { l.verteiler.verteilen(e) } }
         }
         anker = Anker(ziel, dringend).also { it.anmelden(this) }
+        // #47 Wachhund: jede Bindung zählt (nur bei aktivem Kiosk mehr als eine Zahl, kern/automatik/Wachhund).
+        ziel(Systemereignis(Signal.ANKER_GEBUNDEN, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
         Log.i(TAG, "Prozessanker gebunden: Empfänger/Beobachter ${angemeldet.first}/${angemeldet.second}")
     }
 

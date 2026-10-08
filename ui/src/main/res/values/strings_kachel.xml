@@ -5,6 +5,9 @@
     <string name="kachel_usb_text">Das Lockern aus der Schnelleinstellung braucht deinen Nachweis: PIN, Wiederherstellungscode oder Fingerabdruck.</string>
     <string name="kachel_usb_erlaubt">USB-Dateiübertragung erlaubt.</string>
     <string name="kachel_neustart_titel">Gerät neu starten</string>
+    <string name="kachel_kiosk_titel">Kiosk beenden</string>
+    <string name="kachel_kiosk_text">Den Kiosk beenden geht nur mit deiner PIN oder einem Wiederherstellungscode (keine Biometrie).</string>
+    <string name="kachel_kiosk_beendet">Kiosk beendet.</string>
     <string name="kachel_neustart_text">Nach dem Neustart ist das Gerät im Zustand vor der ersten Entsperrung: Die Schlüssel sind aus dem Speicher, nur deine Displaysperre öffnet es wieder, ein Fingerabdruck reicht nicht. Der Neustart braucht deine Vigil-PIN.</string>
     <string name="kachel_neustart_knopf">Jetzt neu starten (mit PIN)</string>
     <string name="kachel_neustart_anruf">Während eines Anrufs startet Vigil nicht neu – der Notruf geht vor. Versuche es nach dem Gespräch noch einmal.</string>

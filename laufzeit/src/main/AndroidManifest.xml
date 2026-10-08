@@ -64,5 +64,20 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <!-- Kiosk (M6): Schalter; Einschalten ohne PIN (L2 ohne Rückfrage), Beenden nur über die Entschärfen-Activity
+             mit PIN oder Code (E-23). -->
+        <service
+            android:name=".kachel.KioskKachel"
+            android:exported="true"
+            android:icon="@drawable/vigil_kachel_kiosk"
+            android:label="@string/kachel_kiosk"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
     </application>
 </manifest>

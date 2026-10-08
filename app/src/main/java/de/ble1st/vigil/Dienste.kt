@@ -21,6 +21,7 @@ import de.ble1st.vigil.geraet.Eigenstand
 import de.ble1st.vigil.geraet.FaktenSammler
 import de.ble1st.vigil.geraet.Geraetemerker
 import de.ble1st.vigil.geraet.Laufzeitrestriktionen
+import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.geraet.Massnahmentabelle
 import de.ble1st.vigil.geraet.Massnahmenwerte
 import de.ble1st.vigil.geraet.Neustart
@@ -31,6 +32,7 @@ import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
+import de.ble1st.vigil.kern.aenderung.Kioskumgebung
 import de.ble1st.vigil.kern.aenderung.Laufzeitumgebung
 import de.ble1st.vigil.kern.aenderung.Paketumgebung
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
@@ -201,12 +203,25 @@ class Dienste(context: Context) {
     /** Apps am Gerät (Pausieren, Rechte; M4 Dl. 3) – nur über den Änderungspfad. */
     val pakete: Pakete = Pakete(zugriff)
 
+    /** M6: Lock Task und Startbildschirm-Alias des Vigil-Kiosks – nur über den Änderungspfad (`Kioskpfad`). */
+    val lockTask: LockTask = LockTask(app)
+
+    /** M6: Kiosk-Betrieb (#46–#48) – zeigen, fortsetzen, Austritt, Wachhund. */
+    val kiosk: Kioskbetrieb by lazy { Kioskbetrieb(this, app) }
+
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
         Paketumgebung(pakete, daten.apps),
         // M5: Laufzeitwirkungen der Automaten (Diebstahl-/USB-Sperre) mit Besitzlisten, Soll unverändert.
         Laufzeitumgebung(Laufzeitrestriktionen(zugriff, massnahmen), daten.besitz),
+        // M6: Vigil-Kiosk (#46–#48) – Zustand, Lock Task, Besitzliste `kiosk`, Android-Version (L2C).
+        Kioskumgebung(daten.kiosk, lockTask, daten.besitz, LockTask::androidVersion),
     )
+
+    /** M6: das Gerät der Reaktionen (Sperren, Neustart, Funk, Kiosk-Bildschirm zeigen). */
+    val reaktionsgeraet: DpmReaktionsgeraet = DpmReaktionsgeraet(
+        SperrenJetzt(zugriff), Neustart(zugriff, zustand), funk::aus,
+    ) { runCatching { kiosk.zeigen() } }
 
     /** Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“. */
     val melder: Melder = Melder(
@@ -220,7 +235,7 @@ class Dienste(context: Context) {
         aenderungen,
         Reaktionsquellen(daten.reaktionen, fakten, daten.soll),
         Reaktionsports(
-            DpmReaktionsgeraet(SperrenJetzt(zugriff), Neustart(zugriff, zustand), funk::aus),
+            reaktionsgeraet,
             zustand,
             daten.neustart,
             melder,
@@ -530,6 +545,7 @@ class Dienste(context: Context) {
         uhr = uhr,
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
         automatik = { automatik.boot() },
+        kiosk = { kiosk.fortsetzen("Neustart") },
         sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },
     )
 
@@ -552,6 +568,10 @@ class Dienste(context: Context) {
         verteiler.anmelden(waechter)
         // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
         verteiler.anmelden(automatik)
+        // M6 Kiosk: Austritt ohne Nachweis ⇒ wieder anheften (#46), Wachhund (#47); Dienststart setzt fort (#48).
+        verteiler.anmelden(kiosk.leser)
+        runCatching { Log.i(TAG, "Kiosk beim Start: ${kiosk.fortsetzen("Dienststart")}") }
+            .onFailure { Log.e(TAG, "Kiosk beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, "Automatik beim Start: ${automatik.boot()}") }
             .onFailure { Log.e(TAG, "Automatik beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, laufzeit.dienststart()) }
@@ -650,8 +670,11 @@ class Dienste(context: Context) {
             codesUebrig = if (pin.isSuccess) stand?.codes?.uebrig ?: 0 else null,
             letzterExportWandMs = daten.export.letzterExportWandMs(),
             uhrmarkeWandMs = daten.uhrmarke.lesen(),
-            kioskEigene = emptySet(),
-            notrufBestaetigt = false,
+            // M6: die Restriktionen, die der laufende Kiosk selbst hält (L1 rechnet sie mit), und L2C.
+            kioskEigene = daten.besitz.liste(Besitzer.KIOSK).getOrThrow().mapNotNullTo(sortedSetOf()) {
+                runCatching { KatalogId(it) }.getOrNull()
+            },
+            notrufBestaetigt = daten.kiosk.lesen().getOrNull()?.notrufBestaetigt(LockTask.androidVersion()) == true,
         )
     }
 

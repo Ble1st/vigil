@@ -48,6 +48,12 @@ import de.ble1st.vigil.ui.einstellungen.Eingabelage
 import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
 import de.ble1st.vigil.ui.schutz.Appslage
 import de.ble1st.vigil.ui.waechter.Waechterlage
+import de.ble1st.vigil.ui.waechter.Kioskbild
+import de.ble1st.vigil.geraet.LockTask
+import de.ble1st.vigil.kern.automatik.Kiosk
+import de.ble1st.vigil.kern.modell.Anfrage
+import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -428,6 +434,61 @@ class Bedienung(
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.mitPin(pin) { d.nachweis.notfallEntfernen() } }
 
     // --- M5 Dl. 4: Reaktionen ---
+
+    // --- M6 Dl. 1: Kiosk ---
+
+    override suspend fun kioskbild(): Kioskbild? = strang(null) {
+        val s = d.daten.kiosk.lesen().getOrThrow()
+        val f = runCatching { d.fakten.fakten() }.getOrNull()
+        Kioskbild(
+            deviceOwner = d.zustand.deviceOwner(),
+            aktiv = s.aktiv,
+            strenge = s.strenge,
+            anlass = s.anlass,
+            seitWandMs = s.seitWandMs,
+            vorgabe = s.vorgabe,
+            notrufBestaetigt = s.notrufBestaetigt(LockTask.androidVersion()),
+            // Nur Erklärung (L2 mit den Fakten von jetzt); entscheidend urteilt der Pfad beim Start.
+            vorschau = KioskStrenge.entries.associateWith { st ->
+                f?.let {
+                    val setzt = Kiosk.RESTRIKTIONEN - it.katalogAktiv
+                    Pruefstelle.bewerten(Anfrage.KioskScharf(st, setzt, fremdApp = null, ueberKachel = false), it)
+                }
+            },
+            lockTaskErlaubt = d.lockTask.lage().erlaubt,
+        )
+    }
+
+    override suspend fun kioskVorgabeMitPin(pin: CharArray, strenge: KioskStrenge): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                val s = d.daten.kiosk.lesen().getOrThrow()
+                if (d.daten.kiosk.schreiben(s.copy(vorgabe = strenge)).isSuccess) {
+                    d.nachweis.notieren("Kiosk: Strenge der Kachel ${s.vorgabe} → $strenge")
+                }
+            }
+        }
+
+    /** L2C: nur mit frischer PIN; gilt nur unter der jetzigen Android-Hauptversion (Warden `NotrufBestaetigung`). */
+    override suspend fun notrufMitPin(pin: CharArray, bestaetigt: Boolean): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                val s = d.daten.kiosk.lesen().getOrThrow()
+                val neu = if (bestaetigt) {
+                    s.copy(notrufSdk = LockTask.androidVersion(), notrufWandMs = d.uhr.wandMs())
+                } else {
+                    s.copy(notrufSdk = null, notrufWandMs = null)
+                }
+                if (d.daten.kiosk.schreiben(neu).isSuccess) {
+                    val text = if (bestaetigt) "Notruf im Kiosk geprüft (L2C)" else "Notruf-Bestätigung zurückgenommen"
+                    d.nachweis.notieren("Kiosk: $text")
+                }
+            }
+        }
+
+    override fun kioskZeigen() {
+        runCatching { d.kiosk.zeigen() }.onFailure { Log.e(TAG, "Kiosk-Bildschirm: ${it.javaClass.simpleName}") }
+    }
 
     override suspend fun reaktionsbelegung(): Belegung? = strang(null) { d.daten.reaktionen.lesen() }
 

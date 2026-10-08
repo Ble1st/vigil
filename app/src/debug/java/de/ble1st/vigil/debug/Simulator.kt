@@ -12,7 +12,17 @@ import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.Ereignisse
 import de.ble1st.vigil.kern.ereignis.Verarbeitung
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.reaktion.Aktion
+import de.ble1st.vigil.kern.reaktion.Belegung
+import de.ble1st.vigil.kern.reaktion.Reaktion
+import de.ble1st.vigil.kern.reaktion.Reaktionen
+import de.ble1st.vigil.kern.reaktion.ReaktionsSpeicher
+import de.ble1st.vigil.kern.reaktion.Reaktionsports
+import de.ble1st.vigil.kern.reaktion.Reaktionsquellen
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Geraet
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
@@ -54,6 +64,32 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
     /** Debug-Fakt „gesperrt“ für die K-C-Fälle (Schalter auf der Seite; der Emulator hat keinen Sperrbildschirm). */
     @Volatile
     var gesperrt: Boolean = true
+
+    /**
+     * **E-88** „Neustart unterdrücken“ (Standard **an**): dann läuft der Fall durch eine Kopie der Pipeline, deren
+     * Reaktionstabelle `NEUSTART_BFU` auslässt; stünde in der echten Tabelle ein Neustart, schreibt der Simulator nur
+     * die Protokollzeile „Neustart unterdrückt (Debug)“. Alles andere (Melden, Sperren, Kiosk, Protokoll) bleibt echt.
+     */
+    @Volatile
+    var neustartUnterdruecken: Boolean = true
+
+    /** Pipeline-Kopie für E-88 (eigene Entprellung/Flutschutz im Speicher; echte Pfade, Melder und Protokoll). */
+    private val ohneNeustart: Ereignisse by lazy {
+        val tabelle = object : ReaktionsSpeicher {
+            override fun lesen(): Belegung = ohneNeustart(d.daten.reaktionen.lesen())
+
+            override fun schreiben(belegung: Belegung): Result<Unit> =
+                Result.failure(UnsupportedOperationException("Simulator schreibt keine Reaktionstabelle"))
+        }
+        val reaktionen = Reaktionen(
+            d.aenderungen,
+            Reaktionsquellen(tabelle, d.fakten, d.daten.soll),
+            Reaktionsports(d.reaktionsgeraet, d.zustand, d.daten.neustart, d.melder),
+            d.daten.protokoll,
+            d.uhr,
+        )
+        Ereignisse(d.daten.protokoll, reaktionen, d.melder, d.strang, d.uhr)
+    }
 
     private val fremdhand = SimulatorFremdhand(d, { gesperrt }, ::umgebung, ::verarbeiten)
 
@@ -198,7 +234,15 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
 
     /** Ereignis sofort durch die Pipeline (wir sind schon auf dem Strang) und Ergebnis ins Log. */
     private fun verarbeiten(e: Ereignis) {
-        val v = d.ereignisse.verarbeiten(e)
+        val unterdrueckt = neustartUnterdruecken
+        val v = if (unterdrueckt) ohneNeustart.verarbeiten(e) else d.ereignisse.verarbeiten(e)
+        val neustart = runCatching { d.daten.reaktionen.lesen().fuer(e.art) }.getOrDefault(emptySet())
+            .any { it.aktion == Aktion.NEUSTART_BFU }
+        if (unterdrueckt && neustart && v is Verarbeitung.Weitergegeben) {
+            val text = "${e.art}: NEUSTART_BFU – Neustart unterdrückt (Debug)"
+            d.daten.protokoll.eintragen(Eintraege.text(Eintragstyp.REAKTION, d.uhr.wandMs(), d.uhr.laufMs(), text))
+            Log.i(TAG, "simulator $text")
+        }
         val wie = when (v) {
             is Verarbeitung.Entprellt -> "entprellt (60 s)"
             is Verarbeitung.Gezaehlt -> "nur gezählt"
@@ -208,6 +252,13 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         if (eingespeist == null || e.art != Ereignisart.SOLL_ABWEICHUNG) eingespeist = e.stufe
         Log.i(TAG, "simulator eingespeist ${e.art} stufe=${e.stufe} kanal=$kanal: $wie")
     }
+
+    /** E-88: jede Art ohne `NEUSTART_BFU` (bliebe nichts, dann Melden – erlaubt für jede Art). */
+    private fun ohneNeustart(b: Belegung): Belegung = Belegung(
+        Ereignisart.entries.associateWith { a ->
+            b.fuer(a).filterNot { it.aktion == Aktion.NEUSTART_BFU }.toSet().ifEmpty { setOf(Reaktion(Aktion.MELDEN)) }
+        },
+    )
 
     private class SpeicherGrundlinien(var g: Grundlinien) : Grundlinienablage {
         override fun lesen(): Grundlinien = g

@@ -82,7 +82,7 @@ object Waechterlogik {
     val AUTOMATEN: List<Waechter> = listOf(
         Waechter.USB_AUTOSPERRE, Waechter.USB_FORENSIK, Waechter.DIEBSTAHL_SPERRE, Waechter.INAKTIVITAET,
         Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE, Waechter.SIM_NOTSCHALTER, Waechter.OFFLINE, Waechter.NETZWEG,
-        Waechter.FUNK_AUS,
+        Waechter.FUNK_AUS, Waechter.KIOSK,
     )
     /** Automaten, die über Automatik-Einstellwerte (E-86) statt Katalog-IDs eingeschaltet werden. */
     val AUTOMATIK_EINSTELLUNG: Set<Waechter> = setOf(Waechter.SIM_NOTSCHALTER, Waechter.OFFLINE, Waechter.FUNK_AUS)

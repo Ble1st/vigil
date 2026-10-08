@@ -33,6 +33,8 @@ class DpmReaktionsgeraet(
     private val sperren: SperrenJetzt,
     private val neustartWeg: Neustart,
     private val funkAus: (Funk) -> Result<Unit> = { fehlt("${it.titel} aus", "der Verdrahtung") },
+    /** M6: den Kiosk-Bildschirm (`KioskActivity`) zeigen – nach dem Einschalten durch den Änderungspfad. */
+    private val kioskZeigen: () -> Result<Unit> = { fehlt("Kiosk-Bildschirm", "der Verdrahtung") },
 ) : Reaktionsgeraet {
     override fun sperrenJetzt(): Result<Unit> = sperren.ausloesen()
 
@@ -42,7 +44,7 @@ class DpmReaktionsgeraet(
 
     override fun btAus(): Result<Unit> = funkAus(Funk.BT)
 
-    override fun kioskEin(): Result<Unit> = fehlt("Kiosk", "M6")
+    override fun kioskEin(): Result<Unit> = kioskZeigen()
 
     private companion object {
         fun fehlt(was: String, ab: String): Result<Unit> =

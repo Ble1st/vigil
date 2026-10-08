@@ -82,6 +82,7 @@ object PfadArbs {
     }
 
     /** Derselbe Fall mit fester Herkunft (Abgleich-Aufträge werden zu Einzel-Aufträgen der Herkunft). */
+    @Suppress("CyclomaticComplexMethod") // ein Zweig je Auftragsart
     fun mitHerkunft(f: PfadFall, h: Herkunft): PfadFall = f.copy(
         auftrag = when (val a = f.auftrag) {
             is Auftrag.Einzeln -> a.copy(herkunft = h)
@@ -95,6 +96,7 @@ object PfadArbs {
             is Auftrag.Vertrauen -> a.copy(herkunft = h)
             // Laufzeitwirkungen haben immer Herkunft REAKTION; andere Herkünfte als Einzel-Auftrag.
             is Auftrag.Laufzeit -> if (h == Herkunft.REAKTION) a else Auftrag.Einzeln(ID_AUSWAHL[0], a.an, h)
+            is Auftrag.Kiosk -> a.copy(herkunft = h)
         },
     )
 }

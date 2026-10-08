@@ -71,10 +71,15 @@ class Aenderungen(
     private val umgebung: Pfadumgebung,
     pakete: Paketumgebung = Paketumgebung.KEINE,
     laufzeit: Laufzeitumgebung = Laufzeitumgebung.KEINE,
+    kiosk: Kioskumgebung = Kioskumgebung.KEINE,
 ) {
     private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
     private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete)
     private val laufzeitpfad = Laufzeitpfad(geraet, soll, protokoll, uhr, umgebung.selbsttest, laufzeit)
+
+    /** M6: der Vigil-Kiosk (#46–#48) – Restriktionen über den [laufzeitpfad] (Besitzer `kiosk`). */
+    val kiosk: Kioskpfad =
+        Kioskpfad(protokoll, uhr, frischePin, umgebung.selbsttest, kiosk) { a, f -> laufzeitpfad.ausfuehren(a, f) }
 
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
@@ -92,6 +97,8 @@ class Aenderungen(
         is Auftrag.Appauftrag -> apps(auftrag, freigabe, fakten)
         // M5: Laufzeitwirkung der Automaten – Soll bleibt, Lockern nur aus der eigenen Besitzliste.
         is Auftrag.Laufzeit -> laufzeitpfad.ausfuehren(auftrag, fakten)
+        // M6: Vigil-Kiosk – L2, Lock-Task-Freigabe, Restriktionen mit Besitzliste; Beenden nur mit Nachweis.
+        is Auftrag.Kiosk -> kiosk.ausfuehren(auftrag, freigabe, fakten)
         else -> richtlinien(auftrag, freigabe, fakten)
     }
 
@@ -176,7 +183,7 @@ class Aenderungen(
             is Auftrag.Einzeln -> setOf(auftrag.id) - Katalog.ids
             is Auftrag.Wahl -> auftrag.wahl.ein + auftrag.wahl.aus - Katalog.ids
             is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl, is Auftrag.Appauftrag,
-            is Auftrag.Laufzeit,
+            is Auftrag.Laufzeit, is Auftrag.Kiosk,
             -> emptySet()
         }
         return when {
@@ -447,6 +454,7 @@ class Aenderungen(
             is Auftrag.Reaktionswahl -> "Reaktion ${auftrag.art} → ${auftrag.reaktionen.map { it.toString() }.sorted()}"
             is Auftrag.Appauftrag -> Paketpfad.beschreibung(auftrag)
             is Auftrag.Laufzeit -> Laufzeitpfad.beschreibung(auftrag)
+            is Auftrag.Kiosk -> Kioskpfad.beschreibung(auftrag)
         }
     }
 }

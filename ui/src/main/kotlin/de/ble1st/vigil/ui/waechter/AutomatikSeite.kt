@@ -244,6 +244,15 @@ private fun NeustartAbschnitte(s: Automatikstand, aktiv: Boolean, b: Automatikbe
 private fun FehlversucheAbschnitt(s: Automatikstand, aktiv: Boolean, b: Automatikbedienung) {
     val w = s.werte ?: return
     ListenAbschnitt(titel = stringResource(R.string.au_fehlversuche)) {
+        // E-87: die Katalog-ID bindet die Reaktion; gezählt und protokolliert wird immer.
+        SchalterZeile(
+            titel = stringResource(R.string.au_fehlversuche_schalter),
+            beschreibung = stringResource(R.string.au_fehlversuche_schalter_text),
+            an = s.an(AutomatikIds.FEHLVERSUCHSSCHUTZ),
+            onAenderung = { b.richtlinie(AutomatikIds.FEHLVERSUCHSSCHUTZ, it) },
+            aktiv = aktiv,
+            modifier = Modifier.testTag("au_fehlversuchsschutz"),
+        )
         Text(stringResource(R.string.au_fehlversuche_text), style = MaterialTheme.typography.bodyMedium)
         Auswahl(
             titel = stringResource(R.string.au_schwelle),

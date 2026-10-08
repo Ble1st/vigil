@@ -340,4 +340,31 @@ class TestOberflaeche(
 
     override suspend fun notfallEntfernen(pin: CharArray): Pinantwort =
         nachweis.mitPin(pin) { nachweis.notfallEntfernen() }
+
+    // --- M6: Kiosk ---
+
+    var kiosk: de.ble1st.vigil.ui.waechter.Kioskbild? = de.ble1st.vigil.ui.waechter.Kioskbild(
+        deviceOwner = true,
+        aktiv = false,
+        strenge = de.ble1st.vigil.kern.modell.KioskStrenge.STANDARD,
+        anlass = null,
+        seitWandMs = null,
+        vorgabe = de.ble1st.vigil.kern.modell.KioskStrenge.STANDARD,
+        notrufBestaetigt = false,
+    )
+    var kioskGezeigt = 0
+
+    override suspend fun kioskbild(): de.ble1st.vigil.ui.waechter.Kioskbild? = kiosk
+
+    override suspend fun kioskVorgabeMitPin(
+        pin: CharArray,
+        strenge: de.ble1st.vigil.kern.modell.KioskStrenge,
+    ): Pinantwort = nachweis.mitPin(pin) { kiosk = kiosk?.copy(vorgabe = strenge) }
+
+    override suspend fun notrufMitPin(pin: CharArray, bestaetigt: Boolean): Pinantwort =
+        nachweis.mitPin(pin) { kiosk = kiosk?.copy(notrufBestaetigt = bestaetigt) }
+
+    override fun kioskZeigen() {
+        kioskGezeigt++
+    }
 }

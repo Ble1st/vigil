@@ -48,5 +48,6 @@ object Waechtertexte {
         Waechter.OFFLINE -> R.string.w_b_offline
         Waechter.NETZWEG -> R.string.w_b_netzweg
         Waechter.FUNK_AUS -> R.string.w_b_funk_aus
+        Waechter.KIOSK -> R.string.w_b_kiosk
     }
 }

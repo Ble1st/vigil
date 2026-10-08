@@ -45,8 +45,10 @@ fun SimulatorSeite(zurueck: () -> Unit) {
         Text(
             "Synthetische Fälle durch die echten Bewerter und Automaten (alle 30 Arten). Gleiche Art binnen 60 s ⇒ " +
                 "entprellt; höchstens 10 je Art und Stunde (Flutschutz). HINWEIS meldet nie (E-59). Die " +
-                "Reaktionstabelle ist echt: steht dort ein Neustart (USB bei Sperre mit Forensik-Schutz, " +
-                "Fehlversuch-Schwelle, Notfall-PIN), startet das Gerät neu.",
+                "Reaktionstabelle ist echt; einen Neustart (USB bei Sperre mit Forensik-Schutz, " +
+                "Fehlversuch-Schwelle, Notfall-PIN) unterdrückt der Schalter unten (E-88, Standard an) – " +
+                "dann steht nur die Zeile " +
+                "„Neustart unterdrückt (Debug)“ im Protokoll.",
             style = MaterialTheme.typography.bodyMedium,
         )
         var gesperrt by remember { mutableStateOf(sim.gesperrt) }
@@ -59,6 +61,18 @@ fun SimulatorSeite(zurueck: () -> Unit) {
                 sim.gesperrt = it
             },
             modifier = Modifier.testTag("sim_gesperrt"),
+        )
+        var unterdruecken by remember { mutableStateOf(sim.neustartUnterdruecken) }
+        SchalterZeile(
+            titel = "Neustart unterdrücken (E-88)",
+            beschreibung = "An: Reaktion NEUSTART_BFU schreibt nur „Neustart unterdrückt (Debug)“. " +
+                "Aus: echter Neustart.",
+            an = unterdruecken,
+            onAenderung = {
+                unterdruecken = it
+                sim.neustartUnterdruecken = it
+            },
+            modifier = Modifier.testTag("sim_neustart_unterdruecken"),
         )
         ListenAbschnitt(titel = "Ergebnisse") {
             if (zeilen.isEmpty()) Text("Noch nichts ausgelöst.", style = MaterialTheme.typography.bodyMedium)

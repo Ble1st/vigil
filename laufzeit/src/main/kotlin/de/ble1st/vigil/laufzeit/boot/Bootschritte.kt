@@ -44,6 +44,8 @@ class Bootumgebung(
     val automatik: (() -> String)? = null,
     /** M4-Gesamttest Befund 12: `security_logging` im Soll? (`null` = nicht lesbar) – „aus“ ≠ „leer“. */
     val sicherheitsprotokollAn: () -> Boolean? = { null },
+    /** #48 (M6): Kiosk laut Zustand aktiv ⇒ fortsetzen (Prüfstelle Kiosk-Boot) und den Kiosk-Bildschirm zeigen. */
+    val kiosk: (() -> String)? = null,
 )
 
 /**
@@ -52,7 +54,8 @@ class Bootumgebung(
  * (4) Soll-Abgleich, (5) Boot-Spur-Wächter #35–#37 (M5 Dl. 2), (6) Vor-Neustart-Sicherheitsprotokoll holen,
  * (7) Takte und – seit M5 –
  * Automaten-Termine neu planen (Alarme überleben keinen Neustart; gesperrt ⇒ Diebstahl-/USB-Sperre setzen),
- * (8) Kiosk fortsetzen (M6), (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
+ * (8) Kiosk fortsetzen (#48, M6: Prüfstelle Kiosk-Boot, Freigabe/Restriktionen nachziehen, Kiosk-Bildschirm),
+ * (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
  */
 object Bootschritte {
     val SELBSTSCHUTZ: KatalogId = KatalogId("self_protection")
@@ -70,7 +73,7 @@ object Bootschritte {
         Bootschritt("Takte planen") {
             listOfNotNull(Takte.planen(u.context), u.automatik?.invoke()).joinToString("; ")
         },
-        Bootschritt("Kiosk fortsetzen") { "ab M6" },
+        Bootschritt("Kiosk fortsetzen") { u.kiosk?.invoke() ?: "nicht verdrahtet" },
         Bootschritt("Gestartet") { anlass ->
             if (anlass != BootEmpfaenger.NEUSTART) {
                 "kein Neustart ($anlass)"

@@ -97,9 +97,16 @@ class Nachweisfluss(
     var zuletztBestanden: Boolean = false
         private set
 
-    /** Auftrag über den Pfad; Rückfragen erscheinen als [dialog]. */
-    fun ausfuehren(a: Auftrag) {
+    /** Biometrie für diesen Ablauf ausgeschlossen (M6 Kiosk-Ausstieg: nur PIN oder Wiederherstellungscode). */
+    private var ohneBiometrie = false
+
+    /**
+     * Auftrag über den Pfad; Rückfragen erscheinen als [dialog]. [ohneBiometrie]: der PIN-Dialog bietet keine
+     * Biometrie an (Kiosk-Ausstieg – ein Angreifer mit dem Gerät könnte einen Finger erzwingen).
+     */
+    fun ausfuehren(a: Auftrag, ohneBiometrie: Boolean = false) {
         auftrag = a
+        this.ohneBiometrie = ohneBiometrie
         pruefer = null
         biometrieAktion = null
         freigabe = Freigabe.KEINE
@@ -110,6 +117,7 @@ class Nachweisfluss(
     /** Nur die PIN prüfen (Route `Nachweis`): bestanden ⇒ `fertig(null)`, Token holt der Aufrufer selbst. */
     fun nurNachweis() {
         auftrag = null
+        ohneBiometrie = false
         pruefer = null
         biometrieAktion = null
         zuletztBestanden = false
@@ -225,6 +233,7 @@ class Nachweisfluss(
 
     /** Biometrie bestanden: der Mac aus dem `CryptoObject` muss rechnen. */
     fun biometrieErgebnis(probe: (() -> Unit)?) {
+        if (auftrag != null && ohneBiometrie) return
         scope.launch {
             val eigen = biometrieAktion
             val ok = probe != null && if (eigen != null) eigen(probe) else abh.biometrieBestanden(probe)
@@ -277,7 +286,8 @@ class Nachweisfluss(
 
     private suspend fun pinZeigen() {
         val lage = abh.nachweislage()
-        val bio = (pruefer == null || biometrieAktion != null) && abh.biometrieZugelassen()
+        val bio = !(auftrag != null && ohneBiometrie) && (pruefer == null || biometrieAktion != null) &&
+            abh.biometrieZugelassen()
         pinLeeren()
         zustand.value = Dialogzustand.Pin(
             biometrie = bio,

@@ -25,6 +25,7 @@ import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Kachelstand
+import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.reaktion.Handneustart
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
@@ -62,7 +63,12 @@ interface KachelAbhaengigkeiten : NachweisAbhaengigkeiten {
 }
 
 /** Was die Seite gerade zeigt. */
-enum class KachelPhase { LAEDT, GESPERRT, NICHT_VERFUEGBAR, USB, NEUSTART, ANRUF, NEUSTART_LAEUFT, NEUSTART_FEHLER }
+enum class KachelPhase {
+    LAEDT, GESPERRT, NICHT_VERFUEGBAR, USB, NEUSTART, ANRUF, NEUSTART_LAEUFT, NEUSTART_FEHLER,
+
+    /** M6: Kiosk beenden – nur PIN oder Code (keine Biometrie), Auftrag `Kiosk(aus)` als OBERFLAECHE. */
+    KIOSK,
+}
 
 /** Ende der Activity; [text] = kurze Rückmeldung (Toast), `null` = still schließen. */
 data class KachelEnde(@param:StringRes val text: Int?)
@@ -99,6 +105,8 @@ class KachelEntschaerfenViewModel(private val abh: KachelAbhaengigkeiten, val ar
             val id = art.id
             zustand.value = when {
                 l.stand == Kachelstand.NICHT_VERFUEGBAR -> KachelPhase.NICHT_VERFUEGBAR
+                art == Kachelart.KIOSK ->
+                    KachelPhase.KIOSK.also { fluss.ausfuehren(Auftrag.Kiosk.beenden(), ohneBiometrie = true) }
                 id != null -> KachelPhase.USB.also { fluss.ausfuehren(Kachelschalter.entschaerfen(id)) }
                 l.anrufAktiv != false -> KachelPhase.ANRUF
                 else -> KachelPhase.NEUSTART
@@ -125,6 +133,8 @@ class KachelEntschaerfenViewModel(private val abh: KachelAbhaengigkeiten, val ar
 
     private fun fertig(e: Ergebnis?) {
         when {
+            art == Kachelart.KIOSK ->
+                beenden.value = KachelEnde(R.string.kachel_kiosk_beendet.takeIf { e is Ergebnis.Ausgefuehrt })
             art.id != null ->
                 beenden.value = KachelEnde(R.string.kachel_usb_erlaubt.takeIf { e is Ergebnis.Ausgefuehrt })
             !fluss.zuletztBestanden -> Unit // PIN abgebrochen: die Rückfrage bleibt stehen
@@ -162,7 +172,11 @@ fun KachelEntschaerfenInhalt(
     neustarten: () -> Unit,
     schliessen: () -> Unit,
 ) {
-    val titel = if (art == Kachelart.NEUSTART) R.string.kachel_neustart_titel else R.string.kachel_usb_titel
+    val titel = when (art) {
+        Kachelart.NEUSTART -> R.string.kachel_neustart_titel
+        Kachelart.KIOSK -> R.string.kachel_kiosk_titel
+        Kachelart.USB_UEBERTRAGUNG -> R.string.kachel_usb_titel
+    }
     VigilSeite(titel = stringResource(titel), zurueck = schliessen) {
         SichererBereich(schutz)
         Text(stringResource(text(phase)), style = MaterialTheme.typography.bodyLarge)
@@ -176,7 +190,7 @@ fun KachelEntschaerfenInhalt(
                 ) { Text(stringResource(R.string.kachel_neustart_knopf)) }
                 TextButton(onClick = schliessen) { Text(stringResource(R.string.abbrechen)) }
             }
-            KachelPhase.LAEDT, KachelPhase.USB, KachelPhase.NEUSTART_LAEUFT -> Unit
+            KachelPhase.LAEDT, KachelPhase.USB, KachelPhase.KIOSK, KachelPhase.NEUSTART_LAEUFT -> Unit
             else -> Button(
                 onClick = schliessen,
                 modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
@@ -195,4 +209,5 @@ private fun text(p: KachelPhase): Int = when (p) {
     KachelPhase.ANRUF -> R.string.kachel_neustart_anruf
     KachelPhase.NEUSTART_LAEUFT -> R.string.kachel_neustart_laeuft
     KachelPhase.NEUSTART_FEHLER -> R.string.kachel_neustart_fehler
+    KachelPhase.KIOSK -> R.string.kachel_kiosk_text
 }

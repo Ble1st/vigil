@@ -41,6 +41,33 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Vigil" />
 
+        <!-- Kiosk-Bildschirm (M6, #46): Lock Task nur für Vigil; nicht exportiert, nicht in „Zuletzt verwendet“. Die
+             Activity heftet sich selbst an (startLockTask nur hier) und läuft über der Displaysperre nicht (der
+             Sperrbildschirm mit Notruf-Taste bleibt in jeder Strenge erhalten, LOCK_TASK_FEATURE_KEYGUARD). -->
+        <activity
+            android:name=".KioskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="false"
+            android:taskAffinity="de.ble1st.vigil.kiosk"
+            android:theme="@style/Theme.Vigil" />
+
+        <!-- Kiosk als Startbildschirm, nur solange der Kiosk läuft (:geraet/LockTask, Warden SentinelHomeAlias):
+             standardmäßig deaktiviert, damit Vigil sonst nie als Launcher auftaucht. exported wie jeder HOME-Eintrag;
+             von außen gestartet zeigt er nur den laufenden Kiosk (oder schließt sich), beenden nur mit PIN/Code. -->
+        <activity-alias
+            android:name=".KioskStartAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".KioskActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Device-Admin-Empfänger (Device Owner per adb: de.ble1st.vigil/.VigilDeviceAdminReceiver).
              BIND_DEVICE_ADMIN stellt sicher, dass nur das System ihn ansprechen kann. -->
         <receiver

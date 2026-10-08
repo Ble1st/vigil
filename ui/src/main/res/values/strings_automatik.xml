@@ -46,6 +46,8 @@
     <string name="au_uhrzeit">Uhrzeit</string>
 
     <string name="au_fehlversuche">Fehlversuche an der Displaysperre</string>
+    <string name="au_fehlversuche_schalter">Reagieren (Fehlversuchs-Schutz)</string>
+    <string name="au_fehlversuche_schalter_text">An: ab der Schwelle reagiert Vigil (Standard: Neustart). Aus: Fehlversuche werden weiter gezählt, protokolliert und gemeldet, aber kein Neustart. Ausschalten nur mit PIN.</string>
     <string name="au_fehlversuche_text">Ab dieser Zahl falscher Eingaben in Folge reagiert Vigil (Standard: Neustart). Vigil löscht nie.</string>
     <string name="au_schwelle">Schwelle</string>
     <string name="au_schwelle_wert">%1$d Fehlversuche</string>

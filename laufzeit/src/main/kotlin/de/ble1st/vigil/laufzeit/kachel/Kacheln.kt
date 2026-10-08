@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import de.ble1st.vigil.kern.aenderung.Kachelschritt
 import de.ble1st.vigil.kern.aenderung.Kachelstand
@@ -20,6 +21,9 @@ interface Kachelbedienung {
 
     /** Intent auf die `KachelEntschaerfenActivity` (in `:app`) für [art]. */
     fun entschaerfen(art: Kachelart): Intent
+
+    /** M6: nach erfolgreichem Verschärfen zu öffnen (Kiosk-Kachel ⇒ `KioskActivity`), sonst `null`. */
+    fun nachVerschaerfen(art: Kachelart): Intent? = null
 }
 
 /** Die Application stellt die [Kachelbedienung] bereit (Verdrahtung von Hand, Plan §2.2). */
@@ -56,12 +60,18 @@ abstract class VigilKachel(private val art: Kachelart) : TileService() {
     private fun tippen() {
         val b = bedienung ?: return
         b.antippen(art) { schritt ->
-            if (schritt == Kachelschritt.Entschaerfen) oeffnen(b) else auffrischen()
+            val danach = (schritt as? Kachelschritt.Verschaerft)?.takeIf { it.ergebnis is Ergebnis.Ausgefuehrt }
+                ?.let { b.nachVerschaerfen(art) }
+            when {
+                schritt == Kachelschritt.Entschaerfen -> oeffnen(b.entschaerfen(art))
+                danach != null -> oeffnen(danach)
+                else -> auffrischen()
+            }
         }
     }
 
-    private fun oeffnen(b: Kachelbedienung) {
-        val intent = b.entschaerfen(art).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun oeffnen(ziel: Intent) {
+        val intent = ziel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pending = PendingIntent.getActivity(
             this,
             art.ordinal,
@@ -90,6 +100,8 @@ abstract class VigilKachel(private val art: Kachelart) : TileService() {
     private fun untertitel(stand: Kachelstand): Int = when {
         stand == Kachelstand.NICHT_VERFUEGBAR -> R.string.kachel_nicht_verfuegbar
         art == Kachelart.NEUSTART -> R.string.kachel_neustart_untertitel
+        art == Kachelart.KIOSK && stand == Kachelstand.AKTIV -> R.string.kachel_kiosk_an
+        art == Kachelart.KIOSK -> R.string.kachel_kiosk_aus
         stand == Kachelstand.AKTIV -> R.string.kachel_usb_gesperrt
         else -> R.string.kachel_usb_erlaubt
     }
@@ -100,3 +112,10 @@ class UsbUebertragungKachel : VigilKachel(Kachelart.USB_UEBERTRAGUNG)
 
 /** Kachel „Neustart“: BFU-Neustart nach Rückfrage mit PIN; bei Anruf verweigert. */
 class NeustartKachel : VigilKachel(Kachelart.NEUSTART)
+
+/**
+ * Kachel „Kiosk“ (M6, Warden `SentinelTileService`): aus ⇒ Vigil-Kiosk sofort ein (Strenge aus der Einstellung, L2
+ * ohne Rückfrage; verweigert ⇒ Meldung mit Grund) und der Kiosk-Bildschirm öffnet; an ⇒ beenden nur in der
+ * Entschärfen-Activity mit PIN oder Code (E-23). Im laufenden Kiosk ist die Kachel meist nicht erreichbar.
+ */
+class KioskKachel : VigilKachel(Kachelart.KIOSK)

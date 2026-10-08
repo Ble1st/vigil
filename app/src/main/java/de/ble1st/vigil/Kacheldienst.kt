@@ -40,11 +40,19 @@ class Kacheldienst(private val d: Dienste, private val app: Context) : Kachelbed
      * (Kanal `warnungen`) und steht im Protokoll – als Ausfall-Befund über die Pipeline, keine Ereignisart.
      */
     private fun warnen(art: Kachelart, grund: String) {
-        val text = "Sperren über die Kachel gescheitert: $grund"
+        val text = if (art == Kachelart.KIOSK) {
+            "Kiosk über die Kachel verweigert: $grund"
+        } else {
+            "Sperren über die Kachel gescheitert: $grund"
+        }
         d.ereignisse.befund(Waechterbefund(quelle(art), Befundart.AUSFALL, text, d.uhr.wandMs(), d.uhr.laufMs()))
     }
 
     override fun entschaerfen(art: Kachelart): Intent = KachelEntschaerfenActivity.intent(app, art)
+
+    /** M6: Kiosk über die Kachel eingeschaltet ⇒ der Kiosk-Bildschirm öffnet (er heftet an). */
+    override fun nachVerschaerfen(art: Kachelart): Intent? =
+        if (art == Kachelart.KIOSK) KioskActivity.intent(app) else null
 
     private companion object {
         const val TAG = "Vigil"
@@ -52,6 +60,7 @@ class Kacheldienst(private val d: Dienste, private val app: Context) : Kachelbed
         fun quelle(art: Kachelart): String = when (art) {
             Kachelart.USB_UEBERTRAGUNG -> "Kachel USB-Übertragung"
             Kachelart.NEUSTART -> "Kachel Neustart"
+            Kachelart.KIOSK -> "Kachel Kiosk"
         }
 
         /** Grund, wenn die Verschärfung nicht bestätigt wirkt; `null` = gesetzt und rückgelesen. */

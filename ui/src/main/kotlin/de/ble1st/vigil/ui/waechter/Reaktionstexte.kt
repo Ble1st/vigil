@@ -51,8 +51,8 @@ object Reaktionenlogik {
         else -> auswahl + r
     }
 
-    /** `KIOSK_EIN` ist wählbar (SIM, Offline – E-12), wirkt aber erst mit M6. */
-    fun wirktAbM6(a: Aktion): Boolean = a == Aktion.KIOSK_EIN
+    /** `KIOSK_EIN` (SIM, Offline – E-12): Kiosk „Streng“, ohne bestätigten Notruf verweigert (E-33). */
+    fun kioskHinweis(a: Aktion): Boolean = a == Aktion.KIOSK_EIN
 
     /** E-81: Notfall-PIN meldet stumm (keine Benachrichtigung). */
     fun stumm(art: Ereignisart): Boolean = art in Meldekanal.STUMM

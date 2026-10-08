@@ -7,4 +7,7 @@
     <string name="kachel_neustart">Vigil-Neustart</string>
     <string name="kachel_neustart_untertitel">mit PIN</string>
     <string name="kachel_nicht_verfuegbar">nicht verfügbar</string>
+    <string name="kachel_kiosk">Vigil-Kiosk</string>
+    <string name="kachel_kiosk_an">aktiv</string>
+    <string name="kachel_kiosk_aus">aus</string>
 </resources>

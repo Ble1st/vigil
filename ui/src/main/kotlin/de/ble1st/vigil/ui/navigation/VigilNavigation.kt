@@ -68,6 +68,8 @@ import de.ble1st.vigil.ui.waechter.Automatik
 import de.ble1st.vigil.ui.waechter.AutomatikSeite
 import de.ble1st.vigil.ui.waechter.AutomatikViewModel
 import de.ble1st.vigil.ui.waechter.Kiosk
+import de.ble1st.vigil.ui.waechter.KioskSeite
+import de.ble1st.vigil.ui.waechter.KioskViewModel
 import de.ble1st.vigil.ui.waechter.Meldungen
 import de.ble1st.vigil.ui.waechter.MeldungenSeite
 import de.ble1st.vigil.ui.waechter.MeldungenViewModel
@@ -176,7 +178,7 @@ private fun Ziele(
         composable<Automatik> {
             AutomatikSeite(viewModel { AutomatikViewModel(abh) }, zurueck) { nav.navigate(Schutz) }
         }
-        composable<Kiosk> { Platzhalter(Seite.KIOSK) }
+        composable<Kiosk> { KioskSeite(viewModel { KioskViewModel(abh) }, zurueck) }
         composable<Protokoll> {
             ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) { nav.navigate(Sicherheitsprotokoll) }
         }

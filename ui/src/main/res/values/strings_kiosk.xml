@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seite „Kiosk“ und Kiosk-Fläche (M6 Dl. 1, #46–#48). -->
+<resources>
+    <string name="ki_laedt">Kiosk wird gelesen …</string>
+    <string name="ki_unlesbar">Der Kiosk-Zustand ist nicht lesbar. Vigil startet dann keinen Kiosk.</string>
+    <string name="ki_status">Status</string>
+    <string name="ki_aktiv">Kiosk aktiv – %1$s</string>
+    <string name="ki_aktiv_text">Nur Vigil ist bedienbar. Beenden geht nur auf dem Kiosk-Bildschirm mit PIN oder Wiederherstellungscode.</string>
+    <string name="ki_zeigen">Kiosk-Bildschirm zeigen</string>
+    <string name="ki_aus">Kiosk aus.</string>
+    <string name="ki_kein_do">Vigil ist nicht Device Owner – kein Kiosk möglich.</string>
+    <string name="ki_notruf">Notruf im Kiosk</string>
+    <string name="ki_notruf_text">Prüfe den Notruf-Weg selbst: Im Kiosk bleibt der Sperrbildschirm mit seiner Taste „Notruf“ erhalten, und der Kiosk-Bildschirm hat einen eigenen Notruf-Knopf. Starte dazu einmal einen Kiosk, sperre das Gerät und öffne am Sperrbildschirm die Notruf-Wahl (ohne zu wählen). Erst danach bestätigen. „Streng“ verlangt diese Bestätigung, ebenso der Kiosk als Reaktion. Sie gilt nur für diese Android-Version.</string>
+    <string name="ki_notruf_ja">Bestätigt: Notruf im Kiosk geprüft.</string>
+    <string name="ki_notruf_nein">Nicht bestätigt.</string>
+    <string name="ki_notruf_bestaetigen">Notruf im Kiosk geprüft (mit PIN)</string>
+    <string name="ki_notruf_zuruecknehmen">Bestätigung zurücknehmen (mit PIN)</string>
+    <string name="ki_strenge">Strenge</string>
+    <string name="ki_streng">Streng</string>
+    <string name="ki_standard">Standard</string>
+    <string name="ki_schnell">Schnell</string>
+    <string name="ki_streng_text">Nur der Kiosk-Bildschirm und der Sperrbildschirm (mit Notruf). Keine Benachrichtigungen, kein Ein/Aus-Menü, keine Home- oder Übersicht-Taste. Verlangt die Notruf-Bestätigung.</string>
+    <string name="ki_standard_text">Wie Streng, dazu Benachrichtigungen, Statusleiste, Ein/Aus-Menü und die Home-Taste (sie führt nur zum Kiosk). Kein Wechsel zu anderen Apps.</string>
+    <string name="ki_schnell_text">Wie Standard, dazu die Übersicht-Taste (zeigt nur Vigil). Für den schnellen Einsatz, auch über die Kachel.</string>
+    <string name="ki_urteil_erlaubt">Prüfstelle: erlaubt – %1$d prüfbare Ausstiege.</string>
+    <string name="ki_urteil_rueckfrage">Prüfstelle: Rückfrage beim Start –</string>
+    <string name="ki_urteil_verweigert">Prüfstelle: verweigert –</string>
+    <string name="ki_urteil_unlesbar">Prüfstelle: Fakten nicht lesbar – der Start wird verweigert.</string>
+    <string name="ki_starten">Kiosk starten (%1$s)</string>
+    <string name="ki_vorgabe">Die Kiosk-Kachel startet mit: %1$s</string>
+    <string name="ki_vorgabe_knopf">Auswahl für die Kachel übernehmen (mit PIN)</string>
+    <string name="ki_hinweise">Hinweise</string>
+    <string name="ki_ausstieg">Ausstieg nur mit PIN oder Wiederherstellungscode – nicht mit Biometrie. Nach einem Neustart läuft der Kiosk weiter.</string>
+    <string name="ki_reaktion">Als Reaktion (SIM entnommen, Gerät offline) startet Vigil den Kiosk nur „Streng“ und nur mit bestätigtem Notruf; sonst wird er verweigert.</string>
+    <string name="ki_gestartet">Kiosk gestartet.</string>
+    <string name="ki_gespeichert">Gespeichert.</string>
+    <string name="kf_titel">Vigil-Kiosk</string>
+    <string name="kf_aktiv">Kiosk aktiv – %1$s</string>
+    <string name="kf_aktiv_unbekannt">Kiosk aktiv</string>
+    <string name="kf_notruf">Notruf</string>
+    <string name="kf_notruf_text">Öffnet die Telefon-App mit 112. Notruf geht außerdem immer über den Sperrbildschirm (Taste „Notruf“).</string>
+    <string name="kf_zurueck">Zurück ist im Kiosk gesperrt. Beenden nur mit PIN oder Code.</string>
+    <string name="kf_fehler">Beenden nicht möglich (%1$s).</string>
+    <string name="kf_beenden_titel">Kiosk beenden</string>
+    <string name="kf_beenden_text">Nur mit deiner PIN oder einem Wiederherstellungscode.</string>
+    <string name="kf_beenden">Beenden …</string>
+</resources>

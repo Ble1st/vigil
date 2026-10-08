@@ -123,6 +123,7 @@ class AutomatikDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "besitzliste: $b")
             }
             "lage" -> Log.i(TAG, "lage: ${d.automatik.lage()}")
+            in KioskDebugBefehle.BEFEHLE -> KioskDebugBefehle(app, d).ausfuehren(befehl, i)
             in NetzDebugBefehle.BEFEHLE -> NetzDebugBefehle(d, ::ausfuehrer, ::melden).ausfuehren(befehl, i, gesperrt)
             else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – $BEFEHLE")
         }

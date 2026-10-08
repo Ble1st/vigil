@@ -4,6 +4,7 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.Geraet
 
@@ -17,6 +18,12 @@ enum class Kachelart(val id: KatalogId?) {
 
     /** Neustart in den BFU-Zustand – eine Aktion, nie „aktiv“; nur mit frischer PIN. */
     NEUSTART(null),
+
+    /**
+     * Vigil-Kiosk (M6, Warden `SentinelTileService`): aus ⇒ Kiosk sofort ein (Strenge aus der Einstellung, L2 ohne
+     * Rückfrage); an ⇒ beenden nur in der Entschärfen-Activity mit PIN oder Code (E-23). Keine Katalog-ID.
+     */
+    KIOSK(null),
 }
 
 /** Was die Kachel anzeigt. */
@@ -51,6 +58,11 @@ class Kachelschalter(
         val id = art.id
         return when {
             !verwaltet() -> Kachelstand.NICHT_VERFUEGBAR
+            art == Kachelart.KIOSK -> when (aenderungen.kiosk.stand().getOrNull()?.aktiv) {
+                true -> Kachelstand.AKTIV
+                false -> Kachelstand.INAKTIV
+                null -> Kachelstand.NICHT_VERFUEGBAR
+            }
             id == null -> Kachelstand.INAKTIV
             else -> when (ist(id)) {
                 true -> Kachelstand.AKTIV
@@ -65,15 +77,20 @@ class Kachelschalter(
         return when (stand(art)) {
             Kachelstand.NICHT_VERFUEGBAR -> Kachelschritt.NichtVerfuegbar
             Kachelstand.AKTIV -> Kachelschritt.Entschaerfen
-            Kachelstand.INAKTIV -> if (id == null) {
-                Kachelschritt.Entschaerfen
-            } else {
-                Kachelschritt.Verschaerft(aenderungen.ausfuehren(verschaerfen(id), Freigabe.KEINE, fakten))
+            Kachelstand.INAKTIV -> when {
+                art == Kachelart.KIOSK -> Kachelschritt.Verschaerft(
+                    aenderungen.ausfuehren(kioskEin(kioskVorgabe()), Freigabe.KEINE, fakten),
+                )
+                id == null -> Kachelschritt.Entschaerfen
+                else -> Kachelschritt.Verschaerft(aenderungen.ausfuehren(verschaerfen(id), Freigabe.KEINE, fakten))
             }
         }
     }
 
     private fun verwaltet(): Boolean = runCatching(deviceOwner).getOrDefault(false)
+
+    /** Strenge aus der Einstellung (Seite Kiosk); unlesbar ⇒ STANDARD (die Prüfstelle entscheidet ohnehin). */
+    private fun kioskVorgabe(): KioskStrenge = aenderungen.kiosk.stand().getOrNull()?.vorgabe ?: KioskStrenge.STANDARD
 
     /** Rücklesen nur für unterstützte IDs; nicht lesbar ⇒ `null`. */
     private fun ist(id: KatalogId): Boolean? = runCatching {
@@ -83,6 +100,9 @@ class Kachelschalter(
     companion object {
         /** Der einzige Auftrag, den eine Kachel selbst erteilt: einschalten, Herkunft KACHEL. */
         fun verschaerfen(id: KatalogId): Auftrag.Einzeln = Auftrag.Einzeln(id, true, Herkunft.KACHEL)
+
+        /** Kiosk über die Kachel: nur einschalten, Herkunft KACHEL (L2 ohne Rückfrage, E-23). */
+        fun kioskEin(strenge: KioskStrenge): Auftrag.Kiosk = Auftrag.Kiosk(true, strenge, Herkunft.KACHEL)
 
         /** Der Auftrag der Entschärfen-Activity nach frischem Nachweis: ausschalten, Herkunft OBERFLAECHE. */
         fun entschaerfen(id: KatalogId): Auftrag.Einzeln = Auftrag.Einzeln(id, false, Herkunft.OBERFLAECHE)

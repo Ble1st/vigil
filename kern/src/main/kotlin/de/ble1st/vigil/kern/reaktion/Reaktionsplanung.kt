@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.profil.Profile
@@ -33,8 +34,12 @@ data class Reaktionslage(
 ) {
     val forensikSchutz: Boolean get() = FORENSIK_SCHUTZ in soll.ids
 
+    /** E-87: `failed_attempts_guard` im Soll – sonst wird die Schwelle nur gezählt/protokolliert, kein Neustart. */
+    val fehlversuchsSchutz: Boolean get() = FEHLVERSUCHSSCHUTZ in soll.ids
+
     companion object {
         val FORENSIK_SCHUTZ: KatalogId = KatalogId("forensik_schutz")
+        val FEHLVERSUCHSSCHUTZ: KatalogId = KatalogId("failed_attempts_guard")
     }
 }
 
@@ -49,6 +54,9 @@ enum class Neustartentscheidung(val grund: String) {
     NEUSTART("Neustart in den BFU-Zustand"),
     SCHLEIFE("Art erlaubt keinen Neustart (Schleifengefahr)"),
     FORENSIK_AUS("USB bei Sperre ohne Einzelschalter forensik_schutz"),
+
+    /** E-87: die Katalog-ID `failed_attempts_guard` bindet die Reaktion des Fehlversuchs-Schutzes. */
+    FEHLVERSUCHSSCHUTZ_AUS("Fehlversuchs-Schutz (failed_attempts_guard) nicht im Soll – nur gezählt und protokolliert"),
     BEREITS_BFU("bereits im BFU-Zustand"),
     ANRUF("Anruf läuft oder nicht lesbar – Neustart übersprungen"),
     ZU_FRUEH("letzter Reaktionsneustart vor weniger als 10 min (Schleifenschutz)"),
@@ -63,6 +71,8 @@ object Neustartregel {
     fun entscheiden(art: Ereignisart, lage: Reaktionslage, marke: Neustartmarke?): Neustartentscheidung = when {
         Aktion.NEUSTART_BFU !in Reaktionstabelle.erlaubt(art) -> Neustartentscheidung.SCHLEIFE
         art == Ereignisart.USB_BEI_SPERRE && !lage.forensikSchutz -> Neustartentscheidung.FORENSIK_AUS
+        art == Ereignisart.FEHLVERSUCHE_SCHWELLE && !lage.fehlversuchsSchutz ->
+            Neustartentscheidung.FEHLVERSUCHSSCHUTZ_AUS
         !lage.afu -> Neustartentscheidung.BEREITS_BFU
         lage.anrufAktiv != false -> Neustartentscheidung.ANRUF
         zuFrueh(lage, marke) -> Neustartentscheidung.ZU_FRUEH
@@ -173,7 +183,10 @@ object Reaktionsplanung {
                 Neustartentscheidung.NEUSTART -> Befehl.Geraet(r.aktion)
                 else -> Befehl.Uebersprungen(r.aktion, n.grund)
             }
-            Aktion.SPERREN, Aktion.WLAN_AUS, Aktion.BT_AUS, Aktion.KIOSK_EIN -> Befehl.Geraet(r.aktion)
+            // M6 (E-12, E-33): Vigil-Kiosk STRENG über den einen Pfad – Prüfstelle L2 ohne Dialog (fail-closed).
+            Aktion.KIOSK_EIN ->
+                Befehl.Aenderung(r.aktion, Auftrag.Kiosk(ein = true, strenge = KioskStrenge.STRENG, Herkunft.REAKTION))
+            Aktion.SPERREN, Aktion.WLAN_AUS, Aktion.BT_AUS -> Befehl.Geraet(r.aktion)
         }
 
     private fun melden(e: Ereignis, gefaltet: Boolean): Befehl = when {

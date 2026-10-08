@@ -246,7 +246,9 @@ class Laufzeitpfad(
         val f = if (ids.isEmpty()) null else runCatching { fakten.fakten() }.getOrNull()
         val urteil = f?.let {
             val aenderung = Aenderung(it.katalogAktiv, it.katalogAktiv + ids)
-            val anfrage = if (besitzer == Besitzer.USB_AUTOSPERRE) {
+            // M6: die Kiosk-Restriktionen hat die Prüfstelle L2 (KioskScharf, inkl. L1-Trio) beim Einschalten schon
+            // beurteilt; zur Laufzeit wie der Abgleich nur fail-closed (unlesbar bzw. ohne Ausstieg ⇒ keine Wirkung).
+            val anfrage = if (besitzer == Besitzer.USB_AUTOSPERRE || besitzer == Besitzer.KIOSK) {
                 Anfrage.Abgleich(aenderung)
             } else {
                 Anfrage.Reaktion(aenderung)
