@@ -522,7 +522,11 @@ class Dienste(context: Context) {
     val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
         Ablaeufe(
             gesundheit,
-            Taktwaechter(abgleich, kette) { ereignisse.abschliessen() },
+            Taktwaechter(abgleich, kette) {
+                ereignisse.abschliessen()
+                // #55 (M6 Dl. 2): Export-Erinnerung im 6-h-Takt (einmal je Fälligkeit, Kanal `bericht`).
+                Log.i(TAG, export.erinnerungPruefen())
+            },
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
             waechter,
             automatik,
@@ -582,6 +586,8 @@ class Dienste(context: Context) {
         Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${selbst.benachrichtigungen()}")
         Log.i(TAG, "Bluetooth-Recht selbst gewährt (E-67): ${selbst.bluetooth()}")
         runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
+        runCatching { Log.i(TAG, export.erinnerungPruefen()) }
+            .onFailure { Log.e(TAG, "Export-Erinnerung: ${it.javaClass.simpleName}") }
     }
 
     /** Boot-Schritt 1: die Startroutine lief in diesem Prozess schon (sonst jetzt). */
@@ -649,16 +655,14 @@ class Dienste(context: Context) {
         return e
     }
 
+    /** M6 Dl. 2: signierter Export, Prüfung, Export-Erinnerung (#55/#65). */
+    val export: Exportdienst by lazy { Exportdienst(this) }
+
     /**
-     * Einfacher Export (E-46): Protokoll + Kopf als ZIP nach [oeffnen], danach `letzterExportWandMs` und eine Zeile
-     * SICHERHEIT. Auf dem Strang aufrufen. `false` = nichts gemerkt.
+     * Signierter Export (M6 Dl. 2; Einführung, Seite Export, Debug) nach [oeffnen], danach `letzterExportWandMs`,
+     * Zähler und eine Zeile SICHERHEIT. Auf dem Strang aufrufen. `false` = nichts gemerkt.
      */
-    fun exportieren(oeffnen: () -> OutputStream?): Boolean {
-        val bericht = oeffnen()?.use { daten.exporteur.schreiben(it) }?.getOrNull()
-        val gemerkt = bericht != null && daten.export.merken(uhr.wandMs()).isSuccess
-        if (bericht != null) nachweis.notieren("Export geschrieben (${bericht.zeilen} Zeilen, ${bericht.bytes} Byte)")
-        return gemerkt
-    }
+    fun exportieren(oeffnen: () -> OutputStream?): Boolean = export.exportieren(oeffnen)
 
     /** Eigener Stand aus `:daten` für den Faktensammler; Export seit M3 (E-46), Kiosk folgt in M6. */
     private fun eigenstand(): Eigenstand {

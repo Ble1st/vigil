@@ -18,6 +18,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenzeile
  * @property waechter aktueller Befund je Wächter (Ausfall, Zustand, in Ordnung).
  * @property kette Ergebnis der Kettenprüfung.
  * @property gezaehlt nur gezählte Zustandswechsel je Art (E-60/E-63, `Ereignisse.gezaehlt`).
+ * @property exportOffeneZeilen Zeilen seit dem letzten Export (#55, M6 Dl. 2); `null` = nicht lesbar.
+ * @property exportGrenze Kürzungsgrenze der Protokolldatei (Füllstand der Export-Erinnerung).
  */
 data class Berichtsfakten(
     val jetztWandMs: Long,
@@ -25,6 +27,8 @@ data class Berichtsfakten(
     val waechter: List<Waechterbefund>,
     val kette: Kettenbefund,
     val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
+    val exportOffeneZeilen: Long? = null,
+    val exportGrenze: Int = 0,
 )
 
 /** Eine Gruppe „Hinweise der Woche“ (Warden `HinweisGruppe`): gleiche Hinweise derselben Quelle zusammengefasst. */
@@ -39,6 +43,7 @@ data class Hinweisgruppe(val bereich: String, val text: String, val anzahl: Int)
  * @property zusammengefasst vom Flutschutz nur gezählte Ereignisse (aus den Zusammenfassungszeilen).
  * @property exportAlterTage ganze Tage seit dem letzten Export; `null` = nie exportiert.
  * @property gezaehlt Zählerstände der nur gezählten Zustandswechsel (E-63: Bildschirm aus, Entsperrt, Gestartet).
+ * @property exportZeile Zeile der Export-Erinnerung (#55, [Exporterinnerung]); `null` = kein Export fällig.
  */
 data class Wochenbericht(
     val vonWandMs: Long,
@@ -55,6 +60,7 @@ data class Wochenbericht(
     val zustaende: List<Waechterbefund>,
     val kette: Kettenbefund,
     val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
+    val exportZeile: String? = null,
 ) {
     /** Export älter als [Wochenberichte.EXPORT_ERINNERUNG_TAGE] oder nie: Erinnerung (Plan §5.4 #55). */
     val exportErinnerung: Boolean
@@ -143,6 +149,9 @@ object Wochenberichte {
             zustaende = f.waechter.filter { it.art == Befundart.ZUSTAND },
             kette = f.kette,
             gezaehlt = f.gezaehlt.filterValues { it > 0 }.toSortedMap(),
+            // #55 (M6 Dl. 2): dieselbe Erinnerung wie Startseite und Benachrichtigung – Hook für den Bericht (Dl. 3).
+            exportZeile = Exportlage(f.letzterExportWandMs, f.jetztWandMs, f.exportOffeneZeilen, f.exportGrenze)
+                .takeIf { Exporterinnerung.grund(it) != Exportgrund.KEINER }?.let(Exporterinnerung::text),
         )
     }
 

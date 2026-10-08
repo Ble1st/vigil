@@ -1,0 +1,193 @@
+package de.ble1st.vigil.kern.protokoll
+
+import de.ble1st.vigil.testing.Eigenschaft
+import de.ble1st.vigil.testing.FakeProtokollDatei
+import de.ble1st.vigil.testing.FakeProtokollSchluessel
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.int
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** M6 Dl. 2: signierter Export und Prüfung am selben Gerät (Plan §4.6, #65), Eigenschaften PX-1, PX-2. */
+class ExportpruefungTest {
+    private val schluessel = FakeProtokollSchluessel()
+
+    /** Eine Kette aus [anzahl] Zeilen über dem Dateivertrag (Schreiber wie die App). */
+    private class Welt(val schluessel: ProtokollSchluessel) {
+        val datei = FakeProtokollDatei()
+        val schreiber = Protokollschreiber(datei, schluessel)
+        private var i = 0
+
+        fun schreiben(anzahl: Int) = repeat(anzahl) {
+            i++
+            val e = Eintrag(Eintragstyp.REAKTION, 1_000L + i, 10L + i, "Zeile $i äöü \"x\"")
+            check(schreiber.eintragen(e).isSuccess)
+        }
+
+        fun rohzeilen(): ByteArray = datei.inhalt.joinToString("") { it + "\n" }.toByteArray(Charsets.UTF_8)
+
+        fun kopf(): ByteArray = datei.kopf()!!.let { k ->
+            Exportformat.json.encodeToString(Exportkopf.serializer(), Exportkopf(1, k.n, k.hash)).toByteArray()
+        }
+
+        fun export(mitSchluessel: ProtokollSchluessel = schluessel, extra: Map<String, ByteArray> = emptyMap()) =
+            Exportformat.zusammenstellen(
+                mapOf(Exportformat.PROTOKOLL to rohzeilen(), Exportformat.KOPF to kopf(), Exportformat.LAGE to LAGE) +
+                    extra,
+                WAND,
+                mitSchluessel,
+            )
+    }
+
+    private fun pruefen(export: Map<String, ByteArray>, w: Welt, s: ProtokollSchluessel? = schluessel) =
+        Exportpruefung.pruefen(export, s, w.datei.zeilen())
+
+    @Test
+    fun `frischer Export ist INTAKT, Signatur gueltig, Teil der heutigen Kette`() {
+        val w = Welt(schluessel)
+        w.schreiben(7)
+        val b = pruefen(w.export(), w)
+        assertEquals(Exporturteil.INTAKT, b.urteil)
+        assertEquals(Signaturbefund.GUELTIG, b.signatur)
+        assertEquals(Kettenbefund.Intakt(7), b.kette)
+        assertTrue(b.mitMac)
+        assertEquals(Praefixbefund.Teil(7), b.praefix)
+        assertTrue(b.lagebericht)
+        assertEquals(1L to 7L, b.ersteN to b.letzteN)
+    }
+
+    @Test
+    fun `fremder oder alter Schluessel - Signatur passt nicht, Kette nur verkettet geprueft`() {
+        val w = Welt(schluessel)
+        w.schreiben(4)
+        val fremd = FakeProtokollSchluessel(schluessel = ByteArray(32) { 9 })
+        val b = pruefen(w.export(), w, fremd)
+        assertEquals(Exporturteil.SIGNATUR_PASST_NICHT, b.urteil)
+        assertEquals(Kettenbefund.Intakt(4), b.kette)
+        assertFalse(b.mitMac)
+    }
+
+    @Test
+    fun `Schluessel fehlt oder Export ohne Signatur - UNPRUEFBAR, nie INTAKT`() {
+        val w = Welt(schluessel)
+        w.schreiben(3)
+        assertEquals(Exporturteil.UNPRUEFBAR, pruefen(w.export(), w, FakeProtokollSchluessel(fehlt = true)).urteil)
+        assertEquals(Exporturteil.UNPRUEFBAR, pruefen(w.export(), w, null).urteil)
+        val ohne = w.export(mitSchluessel = FakeProtokollSchluessel(fehlt = true))
+        val b = pruefen(ohne, w)
+        assertEquals(Signaturbefund.NICHT_PRUEFBAR, b.signatur)
+        assertEquals(Exporturteil.UNPRUEFBAR, b.urteil)
+    }
+
+    @Test
+    fun `kein Export, fremde Datei, fehlende Datei`() {
+        val w = Welt(schluessel)
+        w.schreiben(2)
+        assertEquals(Exporturteil.KEIN_EXPORT, pruefen(emptyMap(), w).urteil)
+        assertEquals(Exporturteil.KEIN_EXPORT, pruefen(mapOf("x" to byteArrayOf(1)), w).urteil)
+        val zusatz = w.export() + ("beilage.txt" to "hallo".toByteArray())
+        val b = pruefen(zusatz, w)
+        assertEquals(Exporturteil.BRUCH, b.urteil)
+        assertEquals(listOf(Dateifehler("beilage.txt", "nicht im Manifest")), b.dateifehler)
+        val ohneLage = w.export() - Exportformat.LAGE
+        assertEquals(Dateifehler(Exportformat.LAGE, "fehlt"), pruefen(ohneLage, w).dateifehler.single())
+    }
+
+    /**
+     * PX-1: Export → Prüfen am selben Gerät ⇒ INTAKT und Signatur gültig; **jede** Byte-Änderung in einer
+     * Protokollzeile ⇒ BRUCH (Manifest-Fehler und/oder Kettenbruch). Wer zusätzlich Manifest und Signatur neu
+     * schreibt (ohne den Schlüssel), kommt nie zu INTAKT.
+     */
+    @Test
+    fun `PX-1 Export intakt, jede Byte-Aenderung in einer Zeile BRUCH oder Manifest-Fehler`() = Eigenschaft.fuerAlle(
+        Arb.int(1, 25),
+        Arb.int(0, 10_000),
+        Arb.int(1, 255),
+        Arb.boolean(),
+        durchlaeufe = 1_000,
+    ) { anzahl, wo, delta, neuSigniert ->
+        val w = Welt(schluessel)
+        w.schreiben(anzahl)
+        val export = w.export()
+        assertEquals(Exporturteil.INTAKT, pruefen(export, w).urteil)
+        val roh = export.getValue(Exportformat.PROTOKOLL).copyOf()
+        // Nur Bytes innerhalb einer Zeile (nicht das Zeilenende selbst).
+        val stellen = roh.indices.filter { roh[it] != '\n'.code.toByte() }
+        val i = stellen[wo % stellen.size]
+        roh[i] = (roh[i] + delta).toByte()
+        val inhalt = export - Exportformat.MANIFEST - Exportformat.SIGNATUR + (Exportformat.PROTOKOLL to roh)
+        val manipuliert = if (neuSigniert) {
+            Exportformat.zusammenstellen(inhalt, WAND, FakeProtokollSchluessel(schluessel = ByteArray(32) { 3 }))
+        } else {
+            export + (Exportformat.PROTOKOLL to roh)
+        }
+        val b = pruefen(manipuliert, w)
+        assertNotEquals(Exporturteil.INTAKT, b.urteil) { "Stelle $i delta $delta neu=$neuSigniert" }
+        if (!neuSigniert) {
+            assertEquals(Exporturteil.BRUCH, b.urteil)
+            assertTrue(b.dateifehler.any { it.name == Exportformat.PROTOKOLL })
+            assertInstanceOf(Kettenbefund.Bruch::class.java, b.kette) { "Stelle $i: ${b.kette}" }
+        }
+    }
+
+    /**
+     * PX-2: Ein Export ist Präfix der Kette – auch nachdem weitere Zeilen geschrieben (und gekürzt) wurden; eine
+     * geänderte heutige Zeile im überlappenden Bereich zeigt „abweichend ab n“.
+     */
+    @Test
+    fun `PX-2 Export bleibt Praefix der weiter geschriebenen Kette`() = Eigenschaft.fuerAlle(
+        Arb.int(1, 30),
+        Arb.int(0, 40),
+        Arb.boolean(),
+        durchlaeufe = 500,
+    ) { vorher, nachher, kuerzen ->
+        val w = Welt(schluessel)
+        w.schreiben(vorher)
+        val export = w.export()
+        w.schreiben(nachher)
+        if (kuerzen) w.schreiber.kuerzen(maxOf(1, (vorher + nachher) / 2), 9L, 9L)
+        val b = pruefen(export, w)
+        assertEquals(Exporturteil.INTAKT, b.urteil)
+        val p = b.praefix
+        assertTrue(p == Praefixbefund.Teil(vorher.toLong()) || p == Praefixbefund.Vorher(vorher.toLong())) { "$p" }
+        if (!kuerzen) assertEquals(Praefixbefund.Teil(vorher.toLong()), p)
+        // Heutige Zeile 1 verändert (ohne Kürzung im Bereich): abweichend ab 1.
+        if (!kuerzen) {
+            val z = Kette.lesen(w.datei.inhalt[0])!!
+            w.datei.inhalt[0] = Kette.text(z.copy(inhalt = z.inhalt + "!"))
+            assertEquals(1L, (pruefen(export, w).praefix as Praefixbefund.Abweichend).abN)
+        }
+    }
+
+    @Test
+    fun `nach einem Schluesselwechsel beginnt die heutige Kette neu - Export weicht ab 1 ab, Archiv verkettet`() {
+        val alt = Welt(schluessel)
+        alt.schreiben(5)
+        val neu = Welt(FakeProtokollSchluessel(schluessel = ByteArray(32) { 5 }))
+        neu.schreiben(2)
+        val export = alt.export()
+        val b = Exportpruefung.pruefen(export, neu.schluessel, neu.datei.zeilen())
+        assertEquals(Exporturteil.SIGNATUR_PASST_NICHT, b.urteil)
+        assertEquals(1L, (b.praefix as Praefixbefund.Abweichend).abN)
+        // Das Archiv im neuen Export: nur Verkettung, intakt.
+        val mitArchiv = neu.export(
+            extra = mapOf(
+                Exportformat.archivname("kette-1.jsonl") to alt.rohzeilen(),
+                Exportformat.archivname("kette-1.kopf.json") to alt.kopf(),
+            ),
+        )
+        val a = Exportpruefung.pruefen(mitArchiv, neu.schluessel, neu.datei.zeilen())
+        assertEquals(Exporturteil.INTAKT, a.urteil)
+        assertEquals(listOf(Archivbefund("kette-1.jsonl", 5, Kettenbefund.Intakt(5))), a.archive)
+    }
+
+    private companion object {
+        const val WAND = 1_800_000_000_000L
+        val LAGE = """{"v":1}""".toByteArray()
+    }
+}

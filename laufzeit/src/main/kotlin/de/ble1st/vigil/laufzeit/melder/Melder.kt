@@ -65,6 +65,14 @@ class Melder(
         posten(kanal, nummer, m.titel, m.lang, m.ziel, m.text, m.aktion)
     }
 
+    /**
+     * Bericht im Kanal `bericht` (niedrige Wichtigkeit, M6: Export-Erinnerung #55, später Wochenbericht) – privat wie
+     * jede Meldung; Antippen öffnet [ziel]. Entprellt ist vorher (`Exporterinnerung`).
+     */
+    fun berichten(titel: String, text: String, ziel: String) {
+        posten(Meldekanal.BERICHT, ("bericht:" + titel).hashCode(), titel, text, ziel)
+    }
+
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 

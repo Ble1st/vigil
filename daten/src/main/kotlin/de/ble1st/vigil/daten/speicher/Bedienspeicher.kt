@@ -4,6 +4,7 @@ import de.ble1st.vigil.daten.datei.AtomareDatei
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
+import de.ble1st.vigil.kern.bericht.Erinnerungsstand
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -36,18 +37,47 @@ class EinfuehrungSpeicher(datei: File) {
 /**
  * `zustand/export.json`: Wanduhr des letzten erfolgreichen Exports (E-46; Fakt `letzterExportWandMs` für L1-Trio
  * und die Einführung, E-27). Fehlt die Datei = nie exportiert (`null`); unlesbar ⇒ ebenfalls `null` (der ältere,
- * strengere Wert – L1 verlangt dann einen neuen Export).
+ * strengere Wert – L1 verlangt dann einen neuen Export). **M6 Dl. 2:** dazu der Export-Zähler, die letzte
+ * exportierte Laufnummer (Füllstand der Erinnerung #55) und der Stand der Erinnerung (einmal je Fälligkeit).
  */
 class ExportSpeicher(datei: File) {
     private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
 
     fun letzterExportWandMs(): Long? = runCatching { speicher.lesen()?.letzterExportWandMs }.getOrNull()
 
-    fun merken(wandMs: Long): Result<Unit> = speicher.schreiben(Form(wandMs))
+    /** Ganzer Stand; unlesbar ⇒ `null`. */
+    fun stand(): Exportstand? = runCatching { speicher.lesen() ?: Form() }.getOrNull()?.let {
+        Exportstand(it.letzterExportWandMs, it.exporte, it.bisN, Erinnerungsstand(it.erinnertFuer, it.erinnertWandMs))
+    }
+
+    /** Erfolgreicher Export um [wandMs] bis Laufnummer [bisN]; zählt mit. */
+    fun merken(wandMs: Long, bisN: Long? = null): Result<Unit> = runCatching {
+        val alt = runCatching { speicher.lesen() }.getOrNull() ?: Form()
+        speicher.schreiben(alt.copy(letzterExportWandMs = wandMs, exporte = alt.exporte + 1, bisN = bisN)).getOrThrow()
+    }
+
+    fun erinnert(s: Erinnerungsstand): Result<Unit> = runCatching {
+        val alt = speicher.lesen() ?: Form()
+        speicher.schreiben(alt.copy(erinnertFuer = s.faelligkeit, erinnertWandMs = s.erinnertWandMs)).getOrThrow()
+    }
 
     @Serializable
-    internal data class Form(val letzterExportWandMs: Long? = null)
+    internal data class Form(
+        val letzterExportWandMs: Long? = null,
+        val exporte: Int = 0,
+        val bisN: Long? = null,
+        val erinnertFuer: String? = null,
+        val erinnertWandMs: Long? = null,
+    )
 }
+
+/** Stand der Exporte (M6 Dl. 2): letzter Export, Zähler, letzte exportierte Laufnummer, Erinnerung. */
+data class Exportstand(
+    val letzterExportWandMs: Long?,
+    val exporte: Int,
+    val bisN: Long?,
+    val erinnerung: Erinnerungsstand,
+)
 
 /**
  * `zustand/werte.json`: die Maßnahmenwerte (E-43, [Einstellwerte]). Fehlt die Datei, gelten die Vorgaben; eine

@@ -39,6 +39,11 @@ class AndroidSchluesselquelle(context: Context) : Schluesselquelle {
         throw ProviderException("Schlüssel ${vorgabe.alias} nicht erzeugbar", letzter)
     }
 
+    override fun loeschen(alias: String) {
+        val s = speicher()
+        if (s.containsAlias(alias)) s.deleteEntry(alias)
+    }
+
     /** Sicherheitsstufe des Schlüssels (`TEE`, `STRONGBOX`, `SOFTWARE`, …) oder `null` – nur zur Diagnose. */
     fun stufe(alias: String): String? = runCatching {
         val k = vorhanden(alias) ?: return@runCatching null

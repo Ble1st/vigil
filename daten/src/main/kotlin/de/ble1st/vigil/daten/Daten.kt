@@ -63,8 +63,10 @@ data class DatenOrte(val ce: File, val de: File) {
  */
 class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Long) {
     val protokollDatei: JsonlProtokollDatei = JsonlProtokollDatei(orte.protokoll)
-    val protokoll: DatenProtokoll =
-        DatenProtokoll(protokollDatei, KeystoreProtokollSchluessel(quelle) { protokollDatei.leer() }, uhr)
+
+    /** `vigil_protokoll_mac`: erzeugt nur bei leerer Protokolldatei (nach dem E-38-Ausweg ist sie leer). */
+    val protokollSchluessel: KeystoreProtokollSchluessel = KeystoreProtokollSchluessel(quelle) { protokollDatei.leer() }
+    val protokoll: DatenProtokoll = DatenProtokoll(protokollDatei, protokollSchluessel, uhr)
     val start: DatenStart = DatenStart(protokoll, uhr)
 
     val soll: DateiSollSpeicher = DateiSollSpeicher(File(orte.zustand, "soll.json"))
@@ -73,7 +75,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val geraetemerker: Merkerliste = Merkerliste(File(orte.zustand, "geraetemerker.json"))
     val einfuehrung: EinfuehrungSpeicher = EinfuehrungSpeicher(File(orte.zustand, "einfuehrung.json"))
     val export: ExportSpeicher = ExportSpeicher(File(orte.zustand, "export.json"))
-    val exporteur: Exporteur = Exporteur(protokollDatei)
+    val exporteur: Exporteur = Exporteur(protokollDatei, protokollSchluessel)
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))

@@ -105,6 +105,7 @@ fun VigilNavigation(
             id != null -> nav.navigate(WaechterDetail(id))
             z == Meldeziel.MELDUNGEN -> nav.navigate(Meldungen)
             z == Meldeziel.APPS -> nav.navigate(Apps)
+            z == Meldeziel.EXPORT -> nav.navigate(Export)
         }
     }
     CompositionLocalProvider(

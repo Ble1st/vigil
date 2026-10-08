@@ -41,6 +41,10 @@ class SchluesselTest {
             erzeugt += vorgabe
             return KeyGenerator.getInstance("HmacSHA256").generateKey().also { schluessel[vorgabe.alias] = it }
         }
+
+        override fun loeschen(alias: String) {
+            schluessel.remove(alias)
+        }
     }
 
     @Test

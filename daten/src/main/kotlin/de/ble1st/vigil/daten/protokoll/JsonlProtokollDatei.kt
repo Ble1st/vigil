@@ -56,6 +56,9 @@ class JsonlProtokollDatei internal constructor(
     constructor(verzeichnis: File, hoechstBytes: Long = HOECHST_BYTES) : this(verzeichnis, hoechstBytes, {})
 
     val datei: File = File(verzeichnis, DATEI)
+
+    /** E-38: archivierte (unprüfbare) Ketten. */
+    val archivVerzeichnis: File = File(verzeichnis, ARCHIV)
     private val ersatz = AtomareDatei(datei, vorUmbenennen)
     private val kopfDatei = AtomareDatei(File(verzeichnis, KOPF))
     @Volatile
@@ -177,12 +180,45 @@ class JsonlProtokollDatei internal constructor(
         }
     }
 
-    /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
     /** Rohbytes von Protokoll und Kopf (Kopf `null`, wenn keiner geschrieben ist) – für den Export (E-46). */
     @Synchronized
     fun rohdaten(): Pair<ByteArray, ByteArray?> =
         (if (datei.isFile) datei.readBytes() else ByteArray(0)) to kopfDatei.lesen()
 
+    /** Archivierte Ketten (E-38) unter `archiv/`: je Kette `kette-….jsonl` und `kette-….kopf.json`, nach Namen. */
+    @Synchronized
+    fun archive(): List<File> = archivVerzeichnis.listFiles()
+        ?.filter { it.isFile && (it.name.endsWith(".jsonl") || it.name.endsWith(KOPF_ENDUNG)) }
+        ?.sortedBy { it.name }.orEmpty()
+
+    /**
+     * **E-38:** Protokoll und Kopf unverändert nach `archiv/<name>.jsonl` bzw. `archiv/<name>.kopf.json` verschieben
+     * (Umbenennen im selben Dateisystem, dann `fsync` beider Verzeichnisse), schreibgeschützt. Danach ist die Datei
+     * leer – die nächste Zeile beginnt eine neue Kette. Nur der Schlüsselverlust-Ausweg ruft das auf.
+     */
+    @Synchronized
+    fun archivieren(name: String): Result<File> = runCatching {
+        require(NAME.matches(name)) { "ungültiger Archivname" }
+        Dauerhaft.anlegen(archivVerzeichnis)
+        val ziel = File(archivVerzeichnis, "$name.jsonl")
+        val kopfZiel = File(archivVerzeichnis, name + KOPF_ENDUNG)
+        require(!ziel.exists() && !kopfZiel.exists()) { "Archiv $name gibt es schon" }
+        if (datei.isFile) {
+            check(datei.renameTo(ziel)) { "Protokoll nicht archivierbar" }
+            ziel.setReadOnly()
+        }
+        val kopfAlt = File(verzeichnis, KOPF)
+        if (kopfAlt.isFile) {
+            check(kopfAlt.renameTo(kopfZiel)) { "Kopf nicht archivierbar" }
+            kopfZiel.setReadOnly()
+        }
+        Dauerhaft.verzeichnis(archivVerzeichnis)
+        Dauerhaft.verzeichnis(verzeichnis)
+        gezaehltBei = -1L
+        ziel
+    }
+
+    /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
     @Synchronized
     fun laenge(): Long = if (datei.isFile) datei.length() else 0L
 
@@ -216,6 +252,9 @@ class JsonlProtokollDatei internal constructor(
     companion object {
         const val DATEI: String = "protokoll.jsonl"
         const val KOPF: String = "kopf.json"
+        const val ARCHIV: String = "archiv"
+        const val KOPF_ENDUNG: String = ".kopf.json"
+        private val NAME = Regex("[A-Za-z0-9_-]{1,64}")
 
         /** Obergrenze 4 MiB (≈ 2000 Zeilen wie Warden `AuditLog.MAX_ENTRIES` mit viel Luft). */
         const val HOECHST_BYTES: Long = 4L * 1024 * 1024

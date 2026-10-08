@@ -47,6 +47,9 @@ object Meldeziel {
 
     /** Seite „Apps“ (pausierte neue Apps freigeben, entzogene Rechte; Seite in Dl. 4). */
     const val APPS: String = "Apps"
+
+    /** Seite „Export“ (Export-Erinnerung #55, M6 Dl. 2). */
+    const val EXPORT: String = "Export"
     private const val WAECHTER = "Waechter/"
 
     fun waechter(id: String): String = WAECHTER + id

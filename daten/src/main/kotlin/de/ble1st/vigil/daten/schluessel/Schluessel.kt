@@ -25,6 +25,12 @@ interface Schluesselquelle {
 
     /** Erzeugt den Schlüssel neu und prüft ihn mit einer Probe-Rechnung; wirft, wenn keiner nutzbar ist. */
     fun erzeugen(vorgabe: Schluesselvorgabe): SecretKey
+
+    /**
+     * Löscht den Schlüssel [alias] (fehlt er, geschieht nichts). In `src/main` nur der E-38-Ausweg
+     * (`Schluesselausweg`, nach PIN und Bestätigungswort); sonst nur der Debug-Build (Konsist).
+     */
+    fun loeschen(alias: String)
 }
 
 /**
