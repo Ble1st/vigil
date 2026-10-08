@@ -1,7 +1,9 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.8.0 (versionCode 8)** · Meilenstein **M7 Betriebsreife – Durchlauf 2 von 2
-umgesetzt**: Release-Skript `tools/release.sh` (v3 + Lineage, Fingerabdruck-Vergleich, apkanalyzer, SHA256SUMS,
+**Stand:** 08.10.2026 · Version **0.8.1 (versionCode 9; Update-Probe 0.8.1-probe, vc 10)** · **0.8.1:**
+M7-Gesamttest-Befunde 1–5 behoben (stehender Ausfall nach adb-Provisionierung: Ablösung durch den nächsten
+erfolgreichen Lauf, Betriebsstart erst mit Device Owner; 200 %, Update-Seite, Anleitung) – Nachtest Karte
+„Provisioning-Erststart“ (API 35/36) offen. Meilenstein **M7 Betriebsreife – Durchlauf 2 von 2 umgesetzt**: Release-Skript `tools/release.sh` (v3 + Lineage, Fingerabdruck-Vergleich, apkanalyzer, SHA256SUMS,
 Mapping, Tag), Build-Typ `r8test` + `pruefeR8test`, lokale Prüfung `tools/pruefen.sh` (E-104, kein CI),
 Barrierefreiheits-Abnahme, Android-16-Anzeige „Erweiterter Schutz“, Seite FRP-Konten (E-54), M7-D1-Befunde 1–5,
 E-100…E-104. Offen: **E-9** (Release-Schlüssel, Nutzer), **E-103** (Vorschlag: Rotation im Selbstupdate), Sonnet-Test
@@ -2008,6 +2010,33 @@ Abkürzungen `A`, `L`, `W`, `U`, `X`, `S` wie oben. Notruf nie antippen; kein `p
 | Barrierefreiheit – 200 % | `${S} settings put system font_scale 2.0`; Start, Wächter, Katalog, FRP-Konten, Info, Update, PIN-Dialog; danach `1.0` | nichts abgeschnitten, Knöpfe vollständig lesbar, Rückmeldung unten lesbar |
 | M7-D1-Befunde | Info → Commit; Prozessende-Mitteilung (Teil A) | Commit ohne `-dirty` (bei sauberem Bau); Datumsformat deutsch überall |
 
+### M7-Gesamttest-Befunde (Bericht `GERAETETEST-VIGIL-M7-2026-10-08.md`) – Stand (0.8.1)
+
+| Befund | Stand |
+|---|---|
+| 1 MITTEL stehender Ausfall „Achtung – Wächter ausgefallen.“ nach `dpm set-device-owner` | **behoben (0.8.1), am Emulator noch zu belegen (Karte unten).** Ursache: `dpm set-device-owner` aktiviert zuerst den Admin (Broadcast `DEVICE_ADMIN_ENABLED` startet den Prozess) und setzt erst danach den Device Owner; scheitert der Versuch (Skript „Versuch 1“), nimmt die Shell den Admin wieder weg. Der erste Prozess lief deshalb **ohne** Device Owner: `isBackupServiceEnabled` warf `SecurityException`, `Selbstgewaehrung` lieferte `false` (`isDeviceOwnerApp` = false), der sofort laufende 6-h-Worker las im Soll-Abgleich „Vigil ist nicht Device Owner“ ⇒ Ausfall „Gerät nicht lesbar“, die Ausfall-Meldung fand kein Benachrichtigungsrecht ⇒ Ausfall „Benachrichtigungen“. Abgelöst wurde nichts, weil Soll-Abgleich nur im 6-h-Takt/Boot und Benachrichtigungen nur beim nächsten erfolgreichen Posten liefen – „Jetzt prüfen“ und der Dienststart liefen nur die 20 Wächter K-B. **Fix a (Ablösung):** `Laufzeit.ausfaelleNachpruefen` (Dienststart, 6 h, „Jetzt prüfen“) läuft Soll-Abgleich und Kette bei offenem Ausfall sofort erneut und prüft für „Benachrichtigungen“, ob Vigil posten darf (`Melder.bereit`) – ein Erfolg beendet den Ausfall (Zeile „wieder in Ordnung“); „Jetzt prüfen“ führt den Soll-Abgleich immer aus. **Fix b (Reihenfolge):** `laufzeit/Einrichtung` – Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte und Export-Erinnerung laufen erst mit Device Owner **und** aktivem Admin, vorher „Einrichtung läuft“ (kein Ausfall) mit Nachfassen nach 3 s … 5 min, bei `onEnabled`, „Jetzt prüfen“ und 6 h; ein Schritt, der ohne Device Owner wirft, „wartet auf Geräteverwaltung“ und wird wiederholt; `Gesundheit` zählt ohne Device Owner keinen Ausfall (WARTET), mit Device Owner bleibt ein Fehler ein Ausfall. Tests `EinrichtungTest`, `AusfallAbloesungTest`, `EinrichtungsregelTest`, `WaechterGesundheitTest` (Eigenschaft „Zustand = letzter Lauf je Wächter“), `GesundheitSpeicherTest` |
+| 2 GERING 200 %: Chip „Schne/ll“, „Fingerabdr/uck“ | **behoben:** Kiosk-Strenge-Chips in einer `FlowRow` (umbrechen als Ganzes, Name einzeilig); `Wertzeile` mit Silbentrennung (`Hyphens.Auto`), ab 150 % Schrift Beschriftung über dem Wert. Referenzbilder (200 %) nicht neu aufgenommen |
+| 3a Klickbare Knoten tragen Text über ihre Kinder | **Anleitung angepasst:** Compose fasst die Beschriftung des Kinds am klickbaren Knoten zusammen; geprüft wird „klickbarer Knoten **oder sein Kind** hat `text`/`content-desc`“ |
+| 3b PIN-Taste heißt „Löschen“ | **Anleitung angepasst:** `content-desc="Löschen"` (im PIN-Dialog eindeutig) |
+| 3c Update-Seite zeigt altes Debug-Prüfergebnis | **behoben:** vor der ersten Auswahl auf der Seite kein Prüfergebnis (`UpdateViewModel`, Test `UpdateSeiteLeerTest`) |
+| 4 TalkBack ist keine Dritt-App | **Anleitung angepasst:** TalkBack (System-App) ⇒ **keine** WARNUNG des Bedienungshilfen-Wächters (gewollt); WARNUNG nur für Bedienungshilfen von Dritt-Apps |
+| 5a V-M7-06 ohne Einführung keine Navigation | **Anleitung angepasst:** für Info/Einstellungen ist die Einführung nötig |
+| 5b r8test über die Probe | **Anleitung angepasst:** nach V-M7-01 (Probe installiert) braucht r8test einmal `install -r -d` |
+| 5c/5d, 6 | Info; offen bleiben fremdes Zertifikat (Unit-Test), V-M7-04 (Freigabe), TalkBack-Gesten (Core-M6) |
+
+### Testkarte „Provisioning-Erststart“ (Befund 1, je auf API 35 **und** API 36)
+
+APKs ab 0.8.1 aus **einem** `tools/pruefen.sh`-Lauf: Debug 0.8.1 (vc 9), Probe 0.8.1-probe (vc 10), r8test 0.8.1 (vc 9).
+**Ohne** DO-Snapshot provisionieren (sonst ist der Erststart nicht belegt); nie zwei Vigil-Emulatoren gleichzeitig.
+
+| Schritt | Erwartung |
+|---|---|
+| Frischer Emulator ohne Device Owner (`tools/emulator.sh reset` ohne DO-Snapshot bzw. neue AVD; API 36: `VIGIL_AVD=vigil-api36 VIGIL_EMU_PORT=5558`), dann `tools/emulator.sh provisionieren <vc-9-Debug-APK>` | `Success: Device owner set …` (auch nach „Versuch 1“) |
+| `logcat -d -s Vigil:I \| grep -E "Einrichtung läuft\|Betriebsstart"` | ggf. „Einrichtung läuft (Dienststart): … – Betriebsstart wartet, kein Ausfall“, danach **„Betriebsstart (…): fertig; Benachrichtigungsrecht: selbst gewährt; …“** (Anlass „Admin aktiv“, „Nachfassen nach … s“ oder „Dienststart“) |
+| **direkt** danach App öffnen, Startseite | **kein** „Achtung – Wächter ausgefallen.“, keine Lage-Zeile „Ausfall: …“ (Einführung offen ist richtig) |
+| Wächter-Seite, „Jetzt prüfen“ | Log `Gesamtlauf (Jetzt prüfen): 20 Wächter, … 0 Ausfall; Soll-Abgleich in Ordnung` |
+| Gegenprobe Ablösung (optional, Debug): `${W} ausfall_test --es id SOLL_ABGLEICH` (bzw. `--es id MELDER`), dann „Jetzt prüfen“ bzw. Prozessneustart (`kill -9` + `am start`) | Ausfall erscheint, nach dem nächsten erfolgreichen Lauf Zeile „wieder in Ordnung“, Startseite ohne „Achtung“ |
+
 ### M7-D1-Befunde (Bericht `GERAETETEST-VIGIL-M7-D1-2026-10-08.md`) – Stand
 
 | Befund | Stand |
@@ -2060,7 +2089,9 @@ API-36-Emulator gestoppt. Bericht `docs/GERAETETEST-VIGIL-M7-2026-10-08.md`.
     belegen (E-45).
 17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
     und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
-18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ offen.
+18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ grün mit Befunden
+    (`GERAETETEST-VIGIL-M7-2026-10-08.md`), Befunde in 0.8.1 behoben; **Nachtest „Provisioning-Erststart“** (API 35 und
+    36) offen, danach am Core-M6 bei der adb-Provisionierung beobachten.
 19. **E-103 (Vorschlag, Entscheidung offen):** Das Selbstupdate akzeptiert eine v3-Schlüsselrotation, wenn der
     **installierte** Signer in der Lineage (`SigningInfo.signingCertificateHistory`) der neuen APK steht und der neue
     Signer dem (dann neuen) Release-Fingerabdruck entspricht; sonst bleibt „fremdes Zertifikat“. Umsetzung in M9
@@ -2071,7 +2102,8 @@ API-36-Emulator gestoppt. Bericht `docs/GERAETETEST-VIGIL-M7-2026-10-08.md`.
 
 ## Nächste Schritte
 
-- Supervisor: `tools/pruefen.sh` (sauberer Arbeitsbaum), dann Sonnet-Test **„Emulatortest M7 (Gesamt)“** mit `reset`.
+- Supervisor: `tools/pruefen.sh` (sauberer Arbeitsbaum), dann Sonnet-Nachtest **Karte „Provisioning-Erststart“**
+  (Abschnitt „M7-Gesamttest-Befunde“) auf API 35 und API 36, dazu 200 % Kiosk/Info und Seite Update.
 - Nutzer: **E-9** (Schlüssel, Fingerabdruck – Abschnitt „E-9: was der Nutzer vor M9 liefern muss“), **E-103**.
 - M9 vorbereiten: Emulator-Nachweis `transferOwnership` Warden → Vigil. Vorhanden: `<support-transfer-ownership/>`
   in `device_admin.xml`, `VigilAdminEmpfaenger.onTransferOwnershipComplete` reiht `Signal.UEBERTRAGUNG_FERTIG` ein,

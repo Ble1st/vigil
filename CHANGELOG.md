@@ -1,5 +1,22 @@
 # Änderungen
 
+## 0.8.1 – M7-Gesamttest-Befunde (versionCode 9) – 08.10.2026
+
+- **Kein stehender Ausfall mehr nach der Provisionierung per adb** (Befund 1): `dpm set-device-owner` aktiviert erst
+  den Admin und setzt danach den Device Owner – der erste Start lief ohne Device Owner und hinterließ „Achtung –
+  Wächter ausgefallen.“ (Soll-Abgleich, Benachrichtigungen). Jetzt startet Vigil Selbstgewährung, Wächter, Abgleich und
+  Takte erst, wenn es Device Owner mit aktivem Admin ist („Einrichtung läuft“, Wiederholung nach wenigen Sekunden, bei
+  der Admin-Aktivierung, auf „Jetzt prüfen“ und im 6-h-Takt); ohne Device Owner zählt kein Ausfall.
+- **Ein Ausfall endet mit dem nächsten erfolgreichen Lauf desselben Wächters:** Soll-Abgleich, Protokollkette und
+  Benachrichtigungen werden bei offenem Ausfall beim Prozessstart, im 6-h-Takt und auf „Jetzt prüfen“ sofort neu
+  geprüft (Protokollzeile „wieder in Ordnung“, Startseite ohne „Achtung“); „Jetzt prüfen“ führt den Soll-Abgleich
+  immer aus. Das Benachrichtigungsrecht wird beim Start vor den Wächtern selbst gewährt.
+- **200 % Schrift** (Befund 2): Kiosk-Strenge-Chips brechen nicht mehr mitten im Wort; Beschriftungen auf Info und
+  den Schutz-Seiten trennen mit Trennstrich und stehen ab 150 % Schrift über dem Wert.
+- **Seite Update** (Befund 3c) zeigt vor der ersten Auswahl kein früheres Prüfergebnis mehr.
+- Anleitung Emulatortest M7 (Befunde 3–5) angepasst; neue Testkarte „Provisioning-Erststart“ (API 35 und 36).
+- Update-Probe jetzt 0.8.1-probe (vc 10).
+
 ## 0.8.0 – M7 Betriebsreife (versionCode 8) – 08.10.2026
 
 ### Durchlauf 2 – 08.10.2026 (Release-Skript, r8test, Barrierefreiheit, Android 16, FRP-Konten, E-100…E-104)
