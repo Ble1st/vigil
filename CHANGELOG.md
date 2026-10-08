@@ -1,5 +1,35 @@
 # Änderungen
 
+## Unreleased – 0.8.0 – M7 Betriebsreife (versionCode bleibt 7 bis Durchlauf 2)
+
+### Durchlauf 1 – 08.10.2026 (Selbstupdate, Selbstprüfung, Prozessenden, Backup, Update/Info, E-96…E-99)
+
+- Plan: **E-96** Biometrie zählt für den Kiosk/L2 nur mit Vigils eigenem, gültigem Biometrie-Schlüssel; **E-97**
+  Wächter, Export, Meldungen und Protokoll lesen im Vordergrund nach jeder Änderung neu (wie die Startseite); **E-98**
+  erwarteter Release-Fingerabdruck aus `tools/release-fingerprint.txt`; **E-99** roter Ausweg-Zustand ⇒ Startseite
+  „Achtung – Auswege prüfen.“.
+- **Selbstupdate aus Datei** (Einstellungen → Update): APK wählen (microSD/Downloads), Vigil kopiert sie in den eigenen
+  Speicher und zeigt jede Regel im Klartext – Device Owner, keine Installationssperre, Größe ≤ 100 MiB, gültige APK,
+  gleicher Paketname, **identisches Signaturzertifikat**, keine Test-Version, **neuere Version** (kein Downgrade, nicht
+  gleich). „Installieren“ nur mit PIN; alle Regeln werden direkt davor erneut geprüft, der SHA-256 wird zweimal
+  verglichen (Kopie und die in die Installation geschriebenen Bytes) – erst dann installiert Android ohne Dialog.
+  Ergebnis als Protokollzeile, Mitteilung „Update installiert“ (Kanal `bericht`) bzw. Wächter „Selbstupdate“ rot.
+  Während einer laufenden Installation verweigert die Prüfstelle jede neue Installationssperre (L7).
+- **Signatur-Selbstprüfung** beim Start: Release debuggable ⇒ Gefahr, verbundener Debugger ⇒ Warnung, fremde Signatur
+  ⇒ Gefahr + Startseite „Fremde Signatur“; `assembleRelease` bricht ohne hinterlegten Fingerabdruck ab.
+- **Absturz-Erfassung**: frühere Prozessenden (Absturz, ANR, Speichermangel …) einmal je Ende ins Protokoll – ohne
+  Stacktrace; Absturz/ANR ⇒ höchstens eine Warnung je 24 h.
+- Seite **Info** vollständig: Version, Commit, Build, Signaturstatus und Fingerabdruck (gekürzt), Release-Fingerabdruck
+  hinterlegt ja/nein, Backup-Dienst („aus – gut“), Keystore-Stufe, Selbstschutz (Stopp erzwingen/Deinstallieren),
+  letzte Prozessenden. **Keine Platzhalter-Seite mehr.**
+- **M6-Gesamttest:** Wochenbericht und Ausweg-Lage erst nach der Einführung, kein doppelter Präfix in „Hinweise der
+  Woche“, eine Ausfall-Zählung im Bericht, Kiosk-Start meldet keine „Standard-App geändert“ mehr.
+- Debug: `update_pruefen`, `update_installieren`, `update_stand`, `integritaet_jetzt`, `exit_gruende`, `backup_status`,
+  `selbstschutz_stand`; Gradle `:app:assembleUpdateProbe` (Debug-APK mit versionCode + 1 für den Emulatortest).
+- Tests: PU-1, PU-2, PI-1, E-96-Eigenschaft, Prozessenden, Datei-Roundtrips (Update-Ablage, Marken, Betrieb),
+  Installierer und Ergebnis-Empfänger (Robolectric), Compose Update/Info, Konsist (PackageInstaller, commit nach Hash 2,
+  keine Platzhalter, RELEASE_FINGERPRINT nur aus der Datei) – 855 Tests grün.
+
 ## 0.7.0 – M6 Kiosk, Berichte, Export (versionCode 7) – 08.10.2026
 
 ### Durchlauf 3 – 08.10.2026 (Wochenbericht, Ausweg-Bewerter, Netzprotokoll, Auto-Revoke, Befunde, E-93…E-95)

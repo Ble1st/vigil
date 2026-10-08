@@ -1,11 +1,11 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.7.0 (versionCode 7)** · Meilenstein **M6 Kiosk, Berichte, Export – im Code
-abgeschlossen (Durchlauf 3 von 3)**: Wochenbericht (#54), Ausweg-Bewerter (#67), Netzprotokoll (#58, E-14),
-Auto-Revoke-Anzeige (#16), M5-Gesamttest-Befunde 1/2/5, M6-D1/D2-Befunde, E-93…E-95; Dl. 2: signierter Export,
-`ExportPruefen`, Erinnerung #55, E-38; Dl. 1: Vigil-Kiosk (#46–#48). Offen: Sonnet-Test **„Emulatortest M6 (Gesamt)“**
-(Anleitung unten), E-20, E-9 vor M7. M6 Dl. 1 und Dl. 2 am Emulator getestet (Befunde siehe unten), M5 abgeschlossen,
-M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.7.0 (versionCode 7)**, Unreleased 0.8.0 · Meilenstein **M7 Betriebsreife –
+Durchlauf 1 von 2**: Selbstupdate aus Datei (#63) mit Seite `Update`, Signatur-Selbstprüfung (#59, E-98), Absturz-
+Erfassung (#60), Backup-Status, Seite `Info` vollständig, Selbstschutz-Rücklesen (#62), E-96…E-99, M6-Gesamttest-
+Befunde; keine Platzhalter-Route mehr. Offen: **E-9** (Release-Schlüssel, Anleitung `docs/RELEASE-SCHLUESSEL.md`),
+Sonnet-Test **„Emulatortest M7 Dl. 1“** (Anleitung unten), M7 Dl. 2. M6 am Emulator grün (Bericht
+`GERAETETEST-VIGIL-M6-2026-10-08.md`), M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -1005,6 +1005,73 @@ M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
   2 391), `:laufzeit` 2 199 (2 128), `:geraet` 1 723 (1 682), `:waechter` 606, `:design` 1 176 (1 131).
 - **Platzhalter-Routen** jetzt 1: `Update` (M7).
 
+### M7 Durchlauf 1 (Selbstupdate #63, Selbstprüfung #59, Prozessenden #60, Backup, Info/Update, E-96…E-99) – 08.10.2026
+
+- **Entscheidungen E-96…E-98** im Plan (eigener Commit), **E-99** mit den M6-Gesamttest-Befunden.
+- **Selbstupdate #63:** Regeln **rein in `kern/update/Updateregeln`** (Device Owner, keine Installationssperre
+  `DISALLOW_INSTALL_APPS`, Datei ≤ 100 MiB, lesbare APK mit gültiger Signatur, **gleicher Paketname**, **identisches
+  Signaturzertifikat** – gleiche Signer-Menge aus `GET_SIGNING_CERTIFICATES`, eine v3-Rotation gilt als fremd –, keine
+  Test-Version (`testOnly`; `debuggable` nur, wenn die installierte App selbst debuggable ist), **versionCode strikt
+  größer**); jede Regel mit Klartext (ERFUELLT/VERLETZT/OFFEN). Ablauf `kern/update/Selbstupdate`: Datei per SAF →
+  **Kopie** in `noBackupFilesDir/selbstupdate` (`:daten/Updateablage`, Obergrenze schon beim Lesen, **Hash 1** beim
+  Kopieren) → Regeln auf der Kopie → „Installieren“ nur mit **frischer PIN** (`Nachweisstelle.mitPin`) → alle Regeln
+  **erneut** mit frischen Werten, Kopie muss gleichen Hash und gleiches Manifest haben → Session (`:geraet/Installierer`,
+  `MODE_FULL_INSTALL`, `setAppPackageName`, `INSTALL_REASON_POLICY`, `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`)
+  → Kopie schreiben, **Hash 2** der geschriebenen Bytes → `hashGleich(Hash 1, Hash 2)` → erst dann `commit` mit dem
+  Rücksender an `laufzeit/update/SelbstupdateEmpfaenger` (nicht exportiert, reiht nur ein; `PENDING_USER_ACTION` ⇒
+  Session verworfen, nie ein Dialog). Ergebnis (`:app/Updatedienst`, auch im neuen Prozess): Zeile SICHERHEIT einmal je
+  Session+Status (`zustand/update.json`), Erfolg ⇒ Wächter `SELBSTUPDATE` grün + Mitteilung „Update installiert:
+  Version … (vc n)“ Kanal `bericht` (Antippen ⇒ Seite Update), Fehlschlag ⇒ Ausfall `SELBSTUPDATE` (Mitteilung WARNUNG
+  über die Gesundheit, deutscher Grund aus `INSTALL_FAILED_…`). `MY_PACKAGE_REPLACED` ⇒ Boot-Abgleich (wie bisher).
+  **L7:** Fakt `selbstupdateOffen` (offene eigene Sessions) – eine neue Installationssperre wird bei offener Session
+  auch einzeln VERWEIGERT (`L7_INSTALL_SPERRE`), unlesbar ⇒ `FAKTEN_UNLESBAR`. Seite **Update** (Einstellungen →
+  Update): Version, „APK wählen“, Prüfergebnis je Regel, „Installieren (mit PIN)“, Ergebnis.
+- **Update-Probe:** Build-Typ `updateProbe` (= Debug, gleiche Debug-Signatur und Debug-Quellen, `versionCode` 8,
+  `versionName` `0.7.0-probe`); `./gradlew :app:assembleUpdateProbe` ⇒ **`app/build/outputs/update-probe/
+  app-updateProbe.apk`**.
+- **Signatur-Selbstprüfung #59 (E-98)** im Start-Ablauf auf dem Strang (`:app/Betriebsdienst`, Regeln
+  `kern/betrieb/Integritaet`): Release + `FLAG_DEBUGGABLE` ⇒ GEFAHR (PI-1), Debugger im Release ⇒ WARNUNG, eigener
+  Signatur-SHA-256 ≠ `BuildConfig.RELEASE_FINGERPRINT` ⇒ GEFAHR + Startseite „Fremde Signatur“ (keine Ereignisart);
+  Zeile ZUSTAND einmal je Ergebnis (`zustand/betrieb.json`). Debug: Status „kein Release-Fingerabdruck hinterlegt“.
+  `tools/release-fingerprint.txt` (Kommentar + leere Zeile) ⇒ `BuildConfig.RELEASE_FINGERPRINT`;
+  `assembleRelease` bricht leer ab (`pruefeReleaseFingerabdruck`, Zitat im Bericht). Kein Signing im Repo,
+  `keystore.properties` in `.gitignore`.
+- **Absturz-Erfassung #60:** `getHistoricalProcessExitReasons` beim Start, `setProcessStateSummary("vc=…")` trägt den
+  versionCode; je auffälligem Ende (Absturz, nativ, Signal, ANR, Startfehler, Speichermangel, Ressourcen) **eine** Zeile
+  ZUSTAND (Art, Zeit, versionCode, Beschreibung gekürzt, **kein Stacktrace**), Marke rückt erst danach vor, ≤ 10 je
+  Start; Absturz/ANR ⇒ Mitteilung WARNUNG höchstens einmal je 24 h (Ziel Info).
+- **Backup-Status:** `isBackupServiceEnabled` auf der Seite Info („aus – gut“ / „an – prüfen“).
+- **Selbstschutz #62:** Maßnahme und Boot-Schritt bestanden schon (setzt `setUserControlDisabledPackages([vigil])` und
+  `setUninstallBlocked`), der 6-h-Soll-Abgleich zieht jede Soll-ID nach. Neu: beide Teile einzeln zurückgelesen
+  (`DpmZugriff.selbstschutzTeile`, Seite Info, Debug `selbstschutz_stand`). Am Emulator nie setzen (Liste unten).
+- Seite **Info** vollständig (Version, versionCode, Commit, Build, Signaturstatus, Fingerabdruck gekürzt, Release-
+  Fingerabdruck hinterlegt ja/nein, Backup, Keystore-Stufe, Selbstschutz, letzte Prozessenden, Module, Lizenzen);
+  **Platzhalter entfernt** (`PlatzhalterSeite` ist jetzt die Testprobe `ui/src/test/…/SeitenProbe`), Konsist „keine
+  Platzhalter“.
+- **E-96:** `Fakten.biometrieAusstieg(System, Schlüssel)` – L2 zählt Biometrie nur mit Vigils gültigem Schlüssel
+  (`BiometrieSchluessel.gueltig()` über `Eigenstand`); Warden-Vektoren: Feld abgebildet als „Biometrie als Nachweis
+  eingerichtet“ (beide Seiten = Vektorwert), **kein** Ausschluss. **E-97:** `ui/gemeinsam/Lagebeobachtung`
+  (`NeuLesenImVordergrund`) auf Wächter, Wächter-Detail, Export, Meldungen, Protokoll.
+- Tests: gesamt **855** (vorher 819; +36): PU-1, PU-2, PI-1, E-96-Eigenschaft, L7-Session, Prozessenden, Sitzungs-
+  ergebnis, Datei-Roundtrips `Updateablage`/`Updatemarken`/`Betriebsspeicher`, `InstalliererTest` und
+  `SelbstupdateEmpfaengerTest` (Robolectric), `M7ComposeTest` (Update, Info), Konsist `M7RegelnTest` (PackageInstaller
+  nur Installierer, `commit(` nur nach Hash 2, keine Platzhalter, `RELEASE_FINGERPRINT` nur aus der Datei, kein
+  SHA-256-Literal), M6-Gesamttest-Befunde. Zeilen `main`: `:kern` 12 363 (vorher 11 661), `:ui` 9 828 (9 473),
+  `:daten` 2 738 (2 539), `:app` 2 762 (2 421; `src/debug` 2 583), `:laufzeit` 2 260 (2 199), `:geraet` 1 938 (1 723),
+  `:waechter` 629 (606), `:design` 1 176.
+
+### M6-Gesamttest-Befunde (Bericht `GERAETETEST-VIGIL-M6-2026-10-08.md`) – Stand
+
+| Befund | Stand |
+|---|---|
+| 1 Wochenlauf/Ausweg vor der Einführung | **erledigt**: Wochenlauf ⇒ „Einführung offen – kein Bericht, keine Meldung“ (Zähler laufen), Ausweg-Lage-Zeile und E-99-Kopf erst nach der Einführung; Robolectric-Test |
+| 2 Präfix doppelt in „Hinweise der Woche“ | **erledigt** (`Berichtsformen.hinweise`); Test |
+| 3 Startseite bei rotem Ausweg | **E-99**: Kopf „Achtung – Auswege prüfen.“ (Warnform); am Emulator wegen E-45 dauerhaft – **gewollt**; ViewModel-Test |
+| 4 Kurzzeile „Ausfälle 0“ vs. Abschnitt | **erledigt**: eine Quelle `Wochenbericht.ausfalltext` („Ausfälle in der Woche: n (offen: m)“); Test |
+| 5 Kiosk-Start ⇒ „Standard-App geändert“ | **erledigt**: Standard-Apps-Leser meldet bei Vigils Kiosk-Alias den eigentlichen Launcher weiter (kein Wechsel beim Start, keiner beim Beenden); Test |
+| 6 Anleitung | **erledigt**: Vermerke in „Emulatortest M7 Dl. 1“ (push nach `Download/` nur mit `usb_file_transfer` kurz aus; `click-tile` nach Beenden: `remove-tile` + `add-tile`; Notfall-PIN-Abschnitt liegt auf der Seite Automatik in der Mitte) |
+| 7 `netzprotokoll_stand` | **erledigt** (Debug): `ereignisse=` (Summe der Faltungen) neben `zeilen=`, ältester/neuester als Min/Max |
+
 ### M6-D1-Befunde (Bericht `GERAETETEST-VIGIL-M6-D1-2026-10-08.md`) – Stand
 
 | Befund | Stand |
@@ -1205,7 +1272,22 @@ BIOMETRIE ⇒ E-89 `VERWEIGERT grund=Nachweisquelle nicht zulässig …`, Kiosk 
 | `${X} ausweg_stand` | – | echter Lauf ohne Anpassung (stellt den echten Zustand wieder her), dazu die Auswegfakten ohne Prüfstellen-Fakten (`schluesselstufe=SOFTWARE` am Emulator erwartet, E-45) |
 | `${X} netzprotokoll_alt_einspeisen` | `--ei tage 8`, optional `--ei anzahl 3` | synthetische Einträge mit Zeitstempel vor n Tagen **direkt in die Datei** (am Bereinigen vorbei, nur Debug) |
 | `${X} netzprotokoll_bereinigen` | – | wie der Tageslauf: `Netzprotokoll bereinigt: n entfernt` |
-| `${X} netzprotokoll_stand` | – | `an=… eintraege=… zeilen=… bytes=… aeltester=<ms> neuester=<ms> jetzt=<ms> aufbewahrungTage=7` |
+| `${X} netzprotokoll_stand` | – | `an=… ereignisse=… zeilen=… bytes=… aeltester=<ms> neuester=<ms> jetzt=<ms> aufbewahrungTage=7` |
+
+**Seit M7 Dl. 1** – derselbe `X` (`ExportDebugReceiver`), Ausgabe `logcat -d -s VigilDebug:I Vigil:I VigilUpdate:I
+VigilBetrieb:I`. Dateien: absoluter Pfad oder relativ zu `files/` der App; eine APK aus `/data/local/tmp` legt man so
+ab (die App darf `/data/local/tmp` nicht lesen): `adb -s emulator-5556 shell "cat /data/local/tmp/probe.apk | run-as
+de.ble1st.vigil sh -c 'cat > files/probe.apk'"`.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `${X} update_pruefen` | `--es datei probe.apk` | wie „APK wählen“ ohne SAF: Kopie, Hash 1, Log `update_pruefen probe.apk: ERLAUBT\|VERWEIGERT groesse=… sha256=…` und je Regel `regel <REGEL> <ERFUELLT\|VERLETZT\|OFFEN>: <Klartext>`; Zeile SICHERHEIT „Selbstupdate geprüft …“ |
+| `${X} update_installieren` | `--es datei probe.apk --ez freigabe true` | prüfen und **ohne PIN** installieren (die Debug-Freigabe ersetzt den Nachweis; ohne `freigabe true` nur Prüfung). Log `update_installieren (Debug-Freigabe statt PIN): Gestartet(sessionId=…)`; danach startet Android Vigil neu |
+| `${X} update_stand` | – | `update_stand: <Name> (<vc>) do=… offen=… letztes=<Ergebnis> start=… pruefung=…` |
+| `${X} integritaet_jetzt` | – | `integritaet_jetzt: release=false debuggable=true debugger=false signer=1 erwartet=leer ⇒ KEIN_FINGERABDRUCK stufe=null eigener=… befunde=[]` (am Emulator erwartet) |
+| `${X} exit_gruende` | – | rohe Prozessenden `exit grund=… art=… status=… zeit=… vc=… beschreibung=…` und `exit_gruende Erfassung: Prozessenden: n neu, Mitteilung ja\|nein` |
+| `${X} backup_status` | – | `backup_status: isBackupServiceEnabled=false\|true\|null` |
+| `${X} selbstschutz_stand` | – | `selbstschutz_stand: stoppGesperrt=… deinstallierenGesperrt=… imSoll=…` |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -1736,6 +1818,36 @@ uhr_test`; `export_erinnerung --ez faellig true` setzt **nur die Meldung**, nich
 Am Ende: Kiosk beendet (PIN), Notruf-Bestätigung zurückgenommen, `network_logging` aus, Reaktionen Standard,
 Bildschirmschutz an, `font_scale 1.0`, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-GESAMT-2026-10-08.md`.
 
+## Emulatortest M7 Dl. 1 – Anleitung für Sonnet
+
+**Vorher (Supervisor, Opus-Lauf, nicht der Testagent):** `./gradlew assembleDebug :app:assembleUpdateProbe` – zwei
+APKs: `app/build/outputs/apk/debug/app-debug.apk` (**0.7.0, vc 7**) und `app/build/outputs/update-probe/
+app-updateProbe.apk` (**0.7.0-probe, vc 8**, gleiche Debug-Signatur). Der Testagent baut nichts. Grundlage:
+`tools/emulator.sh reset`, vc-7-APK installieren, App öffnen, Einführung (PIN, Codes als „Test-Code“, Export, **Stufe
+Alltag**). Abkürzungen `A`, `L`, `W`, `U`, `X`, `S` wie oben. **Festung ist am Emulator nicht anwendbar** (enthält IDs
+aus „Nie am Emulator setzen“) ⇒ Selbstupdate unter **Alltag + Einzel-IDs** (z. B. `camera_dpm`, `factory_reset`).
+Notruf nie antippen. Kein `pm uninstall`, kein `pm clear`.
+**Vermerke (M6-Gesamttest Befund 6):** `adb push` nach `/sdcard/Download` scheitert, solange `usb_file_transfer` im
+Soll steht ⇒ vorher `${A} setzen --es id usb_file_transfer --ez ziel false`, pushen, danach `ziel true`; ein zweites
+`cmd statusbar click-tile` nach dem Beenden braucht `remove-tile` + `add-tile`; der Abschnitt Notfall-PIN liegt auf der
+Seite Automatik in der Mitte, nicht am Ende.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Info-Seite | Einstellungen → Info | „Signatur-Selbstprüfung“: Badge „kein Release-Fingerabdruck hinterlegt“, eigener Fingerabdruck gekürzt (`XX:XX:XX:XX … XX:XX:XX:XX`), „Release-Fingerabdruck hinterlegt: nein – …“; Betrieb: Backup-Dienst (am Emulator meist „aus – gut“ oder „an – prüfen“, Wert mit `${X} backup_status` vergleichen), Keystore-Stufe `SOFTWARE`, Selbstschutz „Stopp erzwingen frei, Deinstallieren frei (nicht im Soll)“; „Letzte Prozessenden“; **keine** Platzhalter-Seite mehr (Einstellungen → Update ist eine echte Seite) |
+| Selbstprüfung | `${X} integritaet_jetzt` | `release=false debuggable=true … ⇒ KEIN_FINGERABDRUCK stufe=null …`; keine Mitteilung; Protokoll einmal Zeile „Selbstprüfung: kein Release-Fingerabdruck hinterlegt“ (Typ WAECHTER/ZUSTAND, nicht bei jedem Start erneut) |
+| Prozessenden | `${S} am force-stop de.ble1st.vigil` (harmlos), App öffnen; `${X} exit_gruende`; für einen echten ANR **nicht** sorgen | `exit grund=10 (USER_REQUESTED) art=null …` (harmlos, **keine** Zeile); vorhandene ANR/Abstürze früherer Tests erscheinen einmal als Zeile „Prozessende: …“ ohne Stacktrace und unter Info |
+| V-M7-01 Update gleiches Zertifikat (vc 7 → 8) | Probe nach `/data/local/tmp/probe.apk` pushen und per `run-as` nach `files/probe.apk` (siehe Debug-Abschnitt); `${X} update_pruefen --es datei probe.apk`; dann **über die Oberfläche**: Probe zusätzlich nach `/sdcard/Download/` (Vermerk `usb_file_transfer`), Einstellungen → Update → „APK wählen“ → Datei; Prüfergebnis ansehen; „Installieren (mit PIN)“ → PIN | Log: alle Regeln `ERFUELLT`, `ERLAUBT`; Seite: Badge „Alle Regeln erfüllt“, „✓ Neuere Version …: 0.7.0 (7) → 0.7.0-probe (8)“, „✓ Identisches Signaturzertifikat …“; nach PIN: „Installation gestartet (Session n) …“, Vigil startet neu; `${S} dumpsys package de.ble1st.vigil \| grep versionCode` ⇒ `versionCode=8`; Mitteilung Kanal `bericht` „Vigil-Update – Update installiert: Version 0.7.0-probe (vc 8)“; Protokoll SICHERHEIT „Selbstupdate geprüft: erlaubt …“, „Selbstupdate gestartet: Session n, … SHA-256 … (zweimal geprüft)“, „Selbstupdate installiert: jetzt Version 0.7.0-probe (8)“; Boot-Abgleich „App-Update“; Wächter „Selbstupdate“ grün; `${X} update_stand` ⇒ `letztes=Selbstupdate installiert …`. Alternativ ohne SAF: `${X} update_installieren --es datei probe.apk --ez freigabe true` |
+| V-M7-02 Downgrade verweigert | nach V-M7-01 (vc 8 installiert): vc-7-Debug-APK als `files/alt.apk` ablegen; `${X} update_pruefen --es datei alt.apk`; dieselbe Datei über die Seite | `VERWEIGERT`, `regel VERSION VERLETZT: Downgrade: Datei 0.7.0 (7) ist älter als 0.7.0-probe (8)`; Seite Badge „Verweigert“, **kein** „Installieren“-Knopf; Zeile SICHERHEIT „Selbstupdate geprüft: verweigert – Neuere Version …“. Gleiche Version: Probe noch einmal prüfen ⇒ `gleiche Version` |
+| V-M7-03 fremdes Paket / Zertifikat | `testapk/build/outputs/apk/debug/testapk-debug.apk` als `files/fremd.apk`; `${X} update_pruefen --es datei fremd.apk`; zusätzlich eine Textdatei (`echo x > …`) als `files/kein.apk` | `regel PAKET VERLETZT: Datei ist „de.ble1st.vigil.testapp“, nicht de.ble1st.vigil`; Textdatei ⇒ `regel APK VERLETZT: keine lesbare APK`. **Fremdes Zertifikat** ist am Emulator ohne zweiten Schlüssel nicht herstellbar – belegt nur per Unit-Test (PU-1, `SelbstupdateTest`) – im Bericht „gelb, per Unit-Test belegt“ |
+| L7 bei offener Session | (nur lesen) `${A} fakten` während keiner Installation | `zustand: … selbstupdateSessions=0`; `fakten: … selbstupdateOffen=false` |
+| V-M7-04 Stopp erzwingen/Deinstallieren gesperrt (**zerstörend, ankündigen, nur mit Debug-Freigabe des Supervisors**) | `${A} setzen --es id self_protection --ez ziel true` (PIN simuliert; Rückfrage L7 nur bei aktiver Installationssperre); `${X} selbstschutz_stand`; Einstellungen → Apps → Vigil ansehen (Knöpfe „Beenden erzwingen“/„Deinstallieren“); **danach `tools/emulator.sh reset`** (der Schutz bleibt sonst bestehen) | `selbstschutz_stand: stoppGesperrt=true deinstallierenGesperrt=true imSoll=true`; Info „Stopp erzwingen gesperrt, Deinstallieren gesperrt (im Soll)“; in den Einstellungen beide Knöpfe ausgegraut. Ohne Freigabe: Karte auslassen (`self_protection` steht in „Nie am Emulator setzen“) |
+| M6-Befunde | wie M6 Gesamt Teil C (Wochenbericht) und Kiosk Teil A, jeweils nur die Erwartung | vor der Einführung: Log `Wochenbericht: Einführung offen – kein Bericht, keine Meldung`, Startseite **ohne** „Ausweg: …“; danach Kopf **„Achtung – Auswege prüfen.“** (E-99, am Emulator wegen SOFTWARE-Keystore dauerhaft – gewollt); Wochenbericht „Wächter: Ausfälle in der Woche: n (offen: m)“ und Kurzzeile gleich; „Hinweise der Woche“ ohne doppelten Präfix; Kiosk-Start/-Ende **ohne** Meldung „Standard-App geändert“ |
+| E-97 | Seite Wächter offen lassen, `${W} uhr_test`; Seite Protokoll offen lassen, `${X} export_debug` | Wächter-/Protokoll-Seite zeigen die neue Zeile nach ~1 s **ohne** Zurück-Navigation |
+
+Am Ende: `usb_file_transfer` wieder an, Bildschirmschutz an, `tools/emulator.sh reset`. Bericht
+`docs/GERAETETEST-VIGIL-M7-D1-2026-10-08.md`.
+
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
@@ -1747,8 +1859,8 @@ Bildschirmschutz an, `font_scale 1.0`, `tools/emulator.sh reset`. Bericht `docs/
 5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
    Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
-7. FRP-Konten-Einstellung in M7 (E-54).
-8. 1 Platzhalter-Route (M7 `Update`).
+7. FRP-Konten-Einstellung in M7 Dl. 2 (E-54).
+8. ~~Platzhalter-Route `Update`~~ – erledigt (M7 Dl. 1, keine Platzhalter mehr).
 9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
 10. #16 Auto-Revoke für fremde Apps nicht lesbar (Android ohne öffentliche API) – Anzeige „nicht lesbar“ mit Erklärung seit M6 Dl. 3; am Core-M6 bestätigen; Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
 11. ~~`failed_attempts_guard` ohne Laufzeitwirkung~~ – **erledigt mit E-87** (M6 Dl. 1): die ID bindet den Neustart
@@ -1758,14 +1870,19 @@ Bildschirmschutz an, `font_scale 1.0`, `tools/emulator.sh reset`. Bericht `docs/
 14. ~~Laufzeitwirkungen ohne schreibbares Protokoll~~ – entschieden mit **E-94** (zweite Ausnahme zu E-29).
 15. Netzprotokoll am Emulator: Android liefert Stapel erst nach ~1200 Ereignissen bzw. periodisch – Abruf am Emulator
     evtl. nicht in Testzeit belegbar (Löschung > 7 Tage ist synthetisch belegt); am Core-M6 echt prüfen.
-16. L2 zählt Biometrie aus dem System-Fakt, der Ausweg-Bewerter nur mit Vigils Biometrie-Schlüssel (Entscheidungs-
-    vorschlag im Bericht M6 Dl. 3); Keystore-Stufe TEE am Core-M6 belegen (E-45).
+16. ~~L2 zählt Biometrie aus dem System-Fakt~~ – entschieden mit **E-96** (M7 Dl. 1); Keystore-Stufe TEE am Core-M6
+    belegen (E-45).
+17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
+    und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
+18. M7 Dl. 2: Release-Skript (v3-Lineage, Tag, SHA256SUMS, Mapping), `r8test`, `apkanalyzer`-Prüfung,
+    Barrierefreiheits-Abnahme, Roborazzi-Referenzen (Info/Update neu aufnehmen), Android-16-Weichen, FRP-Konten (E-54),
+    Version 0.8.0 (vc 8 – **Achtung:** die Update-Probe trägt dann vc 9), „Emulatortest M7 (Gesamt)“.
 
 ## Nächste Schritte
 
-- Sonnet-Test **„Emulatortest M6 (Gesamt)“** mit `reset` und Debug-APK 0.7.0 (7).
-- Vor M7: **E-9** – der Nutzer erzeugt den Vigil-Release-Schlüssel (offline gesichert; Fingerabdruck in
-  `tools/release-fingerprint.txt`), sonst kein Release-Skript und keine Signatur-Selbstprüfung.
-- M7: Selbstschutz, Selbstupdate, Signatur-Selbstprüfung, Absturz-Erfassung, Backup-Status, Info/`Update`-Seite,
-  Release-Skript, FRP-Konten-Einstellung (E-54), Android-16-Weichen, r8test/`apkanalyzer`, Barrierefreiheit.
+- Supervisor: Debug-APK und Update-Probe bauen lassen (Opus), dann Sonnet-Test **„Emulatortest M7 Dl. 1“** mit `reset`.
+- Nutzer: **E-9** – Schlüssel erzeugen, offline sichern, Fingerabdruck in `tools/release-fingerprint.txt`
+  (`docs/RELEASE-SCHLUESSEL.md`).
+- M7 Dl. 2: Release-Skript, `r8test`, `apkanalyzer`, Barrierefreiheit, Roborazzi, Android-16-Weichen, FRP-Konten (E-54),
+  0.8.0.
 - Rückfragen an den Nutzer nur für E-9 und E-20 (`locksettings`).
