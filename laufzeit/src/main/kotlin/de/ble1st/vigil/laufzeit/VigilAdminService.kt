@@ -19,10 +19,15 @@ class VigilAdminService : DeviceAdminService() {
 
     override fun onCreate() {
         super.onCreate()
-        val verteiler = (applicationContext as? LaufzeitWirt)?.laufzeit?.verteiler
+        val laufzeit = (applicationContext as? LaufzeitWirt)?.laufzeit
+        val verteiler = laufzeit?.verteiler
         val ziel: (Systemereignis) -> Unit = verteiler?.let { v -> v::einreihen }
             ?: { e -> Log.w(TAG, "ohne Laufzeit: ${e.signal}") }
-        anker = Anker(ziel).also { it.anmelden(this) }
+        // #37: Herunterfahren auf dem Strang abwarten (höchstens HERUNTERFAHREN_MS), sonst fehlt die Shutdown-Marke.
+        val dringend: ((Systemereignis) -> Unit)? = laufzeit?.let { l ->
+            { e -> l.strang.warten(HERUNTERFAHREN_MS) { l.verteiler.verteilen(e) } }
+        }
+        anker = Anker(ziel, dringend).also { it.anmelden(this) }
         Log.i(TAG, "Prozessanker gebunden: Empfänger/Beobachter ${angemeldet.first}/${angemeldet.second}")
     }
 
@@ -35,5 +40,6 @@ class VigilAdminService : DeviceAdminService() {
 
     private companion object {
         const val TAG = "VigilAnker"
+        const val HERUNTERFAHREN_MS = 3_000L
     }
 }

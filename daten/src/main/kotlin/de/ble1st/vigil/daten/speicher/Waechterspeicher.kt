@@ -1,6 +1,8 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.waechter.Bootspurablage
+import de.ble1st.vigil.kern.waechter.Bootspurstand
 import de.ble1st.vigil.kern.waechter.Fehlversuchsablage
 import de.ble1st.vigil.kern.waechter.Fehlversuchsstand
 import de.ble1st.vigil.kern.waechter.Gesundheitsablage
@@ -45,22 +47,32 @@ class GesundheitSpeicher(datei: File) : Gesundheitsablage {
 }
 
 /**
- * **Boot-Spur-Marke** (Plan §5.2 #35, Boot-Abgleich #49): der zuletzt gesehene Neustartzähler (`BOOT_COUNT`) mit
- * Wand- und Laufuhr und Anlass (Neustart/Update), in `waechter/bootspur.json`. Bewertet wird sie erst in M5
- * (Boot-Spur-Bewerter: abgesicherter Modus, unerwarteter Neustart); jetzt wird sie nur bei jedem Boot geschrieben.
+ * **Boot-Spur** (Plan §5.2 #35–#37, Port [Bootspurablage]) in `waechter/bootspur.json`: der zuletzt **bewertete**
+ * Neustartzähler (`BOOT_COUNT`, Feld `boot` wie bisher – die Marke aus M4 ist die Grundlinie), die Shutdown-Marke
+ * (`ACTION_SHUTDOWN`), der Boot mit gemeldetem abgesichertem Modus und die Zeiten der unerwarteten Neustarts (24 h).
+ * Fehlt die Datei ⇒ `null`; unlesbar ⇒ [lesen] wirft (Ausfall des Wächters).
  */
-class Bootspur(datei: File) {
+class Bootspur(datei: File) : Bootspurablage {
     private val speicher = JsonSpeicher(AtomareDatei(datei), Marke.serializer())
 
-    /** Die letzte Marke oder `null` (noch keine, oder unlesbar). */
-    fun lesen(): Marke? = runCatching { speicher.lesen() }.getOrNull()
+    override fun lesen(): Bootspurstand? = speicher.lesen()?.let {
+        Bootspurstand(it.boot, it.sauberBoot, it.sicherGemeldetBoot, it.unerwartet)
+    }
 
-    /** Neue Marke; die vorige bleibt als [Marke.vorherBoot] stehen (für den Übergang). */
     @Synchronized
-    fun merken(boot: Long, wandMs: Long, laufMs: Long, anlass: String): Result<Marke> = runCatching {
-        val neu = Marke(boot, wandMs, laufMs, anlass, vorherBoot = lesen()?.boot)
-        speicher.schreiben(neu).getOrThrow()
-        neu
+    override fun schreiben(s: Bootspurstand): Result<Unit> {
+        val alt = runCatching { speicher.lesen() }.getOrNull()
+        val neu = Marke(
+            boot = s.gesehen ?: -1L,
+            wandMs = System.currentTimeMillis(),
+            laufMs = android.os.SystemClock.elapsedRealtime(),
+            anlass = alt?.anlass ?: "Boot-Spur",
+            vorherBoot = if (alt != null && alt.boot != s.gesehen) alt.boot else alt?.vorherBoot,
+            sauberBoot = s.sauber,
+            sicherGemeldetBoot = s.sicherGemeldet,
+            unerwartet = s.unerwartet,
+        )
+        return speicher.schreiben(neu)
     }
 
     @Serializable
@@ -70,6 +82,9 @@ class Bootspur(datei: File) {
         val laufMs: Long,
         val anlass: String,
         val vorherBoot: Long? = null,
+        val sauberBoot: Long? = null,
+        val sicherGemeldetBoot: Long? = null,
+        val unerwartet: List<Long> = emptyList(),
     )
 }
 

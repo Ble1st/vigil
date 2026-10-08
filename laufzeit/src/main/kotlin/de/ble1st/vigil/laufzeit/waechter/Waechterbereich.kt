@@ -1,6 +1,7 @@
 package de.ble1st.vigil.laufzeit.waechter
 
 import android.util.Log
+import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Laufbericht
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -51,6 +52,11 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
         when (e.signal) {
             Signal.PASSWORT_FALSCH -> fehlversuche?.let { f -> protokollieren(runCatching { f.falsch() }) }
             Signal.PASSWORT_RICHTIG -> fehlversuche?.let { f -> protokollieren(runCatching { f.richtig() }) }
+            // #37: `ACTION_SHUTDOWN` ⇒ Shutdown-Marke (der Empfänger wartet darauf, bevor der Prozess endet).
+            Signal.HERUNTERFAHREN -> (je[Waechter.BOOT_SPUR] as? BootspurWaechter)?.let { b ->
+                val ok = runCatching { b.herunterfahren() }.getOrDefault(false)
+                Log.i(TAG, "BOOT_SPUR: Shutdown-Marke ${if (ok) "gesetzt" else "nicht schreibbar"}")
+            }
             else -> Unit
         }
         AUSLOESER[e.signal].orEmpty().forEach { laufen(it) }

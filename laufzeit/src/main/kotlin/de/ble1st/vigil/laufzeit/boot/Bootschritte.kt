@@ -1,7 +1,6 @@
 package de.ble1st.vigil.laufzeit.boot
 
 import android.content.Context
-import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
 import de.ble1st.vigil.geraet.alsKern
@@ -32,7 +31,8 @@ class Bootumgebung(
     val aenderungen: Aenderungen,
     val fakten: FaktenQuelle,
     val abgleich: Abgleichlauf,
-    val bootspur: Bootspur,
+    /** #35–#37: Boot-Spur-Wächter (bewertet den Übergang einmal je Boot; idempotent). */
+    val bootspur: () -> String,
     val boot: () -> Long,
     val sicherheitsprotokolle: Sicherheitsprotokolle,
     val vorNeustart: VorNeustartProtokoll,
@@ -49,7 +49,8 @@ class Bootumgebung(
 /**
  * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 9 – Lockdown/Zero-Trust/Kiosk
  * sind M5/M6-Hooks): (1) Daten und Migration, (2) Selbsttest, (3) Selbstschutz nachziehen (nur wenn im Soll),
- * (4) Soll-Abgleich, (5) Boot-Spur-Marke, (6) Vor-Neustart-Sicherheitsprotokoll holen, (7) Takte und – seit M5 –
+ * (4) Soll-Abgleich, (5) Boot-Spur-Wächter #35–#37 (M5 Dl. 2), (6) Vor-Neustart-Sicherheitsprotokoll holen,
+ * (7) Takte und – seit M5 –
  * Automaten-Termine neu planen (Alarme überleben keinen Neustart; gesperrt ⇒ Diebstahl-/USB-Sperre setzen),
  * (8) Kiosk fortsetzen (M6), (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
  */
@@ -64,10 +65,7 @@ object Bootschritte {
             val a = u.abgleich.laufen()
             a.ausfall?.let { "Ausfall: $it" } ?: "abweichend=${a.befund?.abweichend?.map { it.wert }.orEmpty()}"
         },
-        Bootschritt("Boot-Spur") { anlass ->
-            val m = u.bootspur.merken(u.boot(), u.uhr.wandMs(), u.uhr.laufMs(), anlass).getOrThrow()
-            "BOOT_COUNT ${m.boot} (vorher ${m.vorherBoot ?: "–"})"
-        },
+        Bootschritt("Boot-Spur") { u.bootspur() },
         Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) { anlass -> vorNeustart(u, anlass) },
         Bootschritt("Takte planen") {
             listOfNotNull(Takte.planen(u.context), u.automatik?.invoke()).joinToString("; ")

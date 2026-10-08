@@ -83,6 +83,9 @@ class Bedienung(
             protokoll = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
             adbSperreOffen = soll?.let { Stufenlogik.adbOffen(it.wahl, it.ids) } == true,
             codesUebrig = pin.getOrNull()?.let { it.codes?.uebrig ?: 0 },
+            keineDisplaysperre = runCatching {
+                d.daten.grundlinien.lesen().von(Waechter.DISPLAYSPERRE)?.bekannt?.contains(KEINE_SPERRE) == true
+            }.getOrDefault(false),
         )
     }
 
@@ -352,6 +355,9 @@ class Bedienung(
 
     private companion object {
         const val TAG = "Vigil"
+
+        /** Grundlinien-Schlüssel des Displaysperre-Wächters für „keine Sperre“ (`DisplaysperreBewerter`). */
+        const val KEINE_SPERRE = "sicher=false"
         val LAGE_UNLESBAR = Lage(
             deviceOwner = true,
             einfuehrungOffen = true,

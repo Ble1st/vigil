@@ -102,4 +102,7 @@ enum class Waechter(val titel: String) {
 
     /** #34 Biometrie-Kanarienvogel (`BIOMETRIE_NEU`). */
     BIOMETRIE("Biometrie"),
+
+    /** #35–#37 Boot-Spur: abgesicherter Start, unerwarteter Neustart (`ABGESICHERTER_START`, `UNERWARTETER_…`). */
+    BOOT_SPUR("Boot-Spur"),
 }

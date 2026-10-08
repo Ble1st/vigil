@@ -56,6 +56,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * **Alle übrigen**: Grundmenge + `SPERREN` + `NEUSTART_BFU`.
  * * `KIOSK_EIN` nur bei `SIM_ENTNOMMEN_GESPERRT` und `OFFLINE_SEIT` (E-12).
  * * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` nur bei Arten mit Paket in der Nutzlast.
+ * * `NOTFALL_PIN` (M5 Dl. 2, PN-1): Standard `MELDEN` (stumm, `Meldekanal.STUMM`) + `NEUSTART_BFU`; nie Löschen.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.

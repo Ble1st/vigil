@@ -41,7 +41,8 @@ class Melder(
     private val gepostet = ConcurrentHashMap<Meldekanal, AtomicInteger>()
 
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
-        val kanal = Meldekanal.fuer(stufe) ?: return
+        // #43: stumme Arten (Notfall-PIN) posten nie – auch wenn die Reaktionstabelle sie meldet.
+        val kanal = Meldekanal.fuerEreignis(ereignis.art, stufe) ?: return
         val t = Meldetexte.fuer(ereignis)
         // Nummer je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1).
         posten(kanal, (ereignis.schluessel + "|" + stufe).hashCode(), t.titel, t.lang, Meldeziel.MELDUNGEN, t.text)

@@ -99,6 +99,9 @@ private fun LageKarte(l: Lage) {
         )
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
+        if (l.keineDisplaysperre) {
+            Zeile(stringResource(R.string.lage_sperre), stringResource(R.string.lage_sperre_keine))
+        }
         Zeile(
             stringResource(R.string.lage_codes),
             when (val c = l.codesUebrig) {

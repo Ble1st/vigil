@@ -243,6 +243,7 @@ class EinfuehrungViewModel(private val abh: EinfuehrungAbhaengigkeiten) : ViewMo
             PinMangel.ALLE_GLEICH -> R.string.einf_pin_gleich
             PinMangel.FOLGE -> R.string.einf_pin_folge
             PinMangel.MUSTER -> R.string.einf_pin_muster
+            PinMangel.WIE_NOTFALL -> R.string.einf_pin_wie_notfall
         }
     }
 }

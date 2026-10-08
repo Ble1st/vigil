@@ -176,6 +176,12 @@ object Meldetexte {
                 "Gehäuft und nicht erklärbar: Gerät prüfen (Absturz, Akku oder erzwungener Neustart).",
                 null,
             )
+            Ereignisart.NOTFALL_PIN -> Meldetext(
+                "Notfall-PIN eingegeben",
+                "Die Notfall-PIN wurde eingegeben – Vigil hat neu gestartet (keine Benachrichtigung).",
+                "Nichts – das Gerät ist nach dem Neustart wieder im Zustand vor der ersten Entsperrung.",
+                null,
+            )
             else -> Meldetext(
                 "Vigil meldet: ${e.art.name.lowercase().replace('_', ' ')}",
                 e.quelle,

@@ -31,7 +31,14 @@ import android.provider.Settings
  * Datenträger (#19, `StorageVolumeCallback`).
  * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
  */
-class Anker(private val ziel: (Systemereignis) -> Unit) {
+class Anker(
+    private val ziel: (Systemereignis) -> Unit,
+    /**
+     * #37: `ACTION_SHUTDOWN` muss **vor** dem Prozessende verarbeitet sein (Shutdown-Marke). Der Empfänger hält den
+     * Broadcast mit `goAsync` offen und ruft dies auf einem eigenen Faden (wartet höchstens kurz auf den Strang).
+     */
+    private val dringend: ((Systemereignis) -> Unit)? = null,
+) {
     private val empfaenger = mutableListOf<BroadcastReceiver>()
     private val beobachter = mutableListOf<ContentObserver>()
     private var appOps: AppOpsManager.OnOpChangedListener? = null
@@ -101,7 +108,15 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
             override fun onReceive(context: Context, intent: Intent) {
                 // USB_STATE ist ein Sticky-Broadcast: der erste Wert bei der Registrierung ist nur Grundlinie (#27).
                 val anfang = if (isInitialStickyBroadcast) mapOf("anfang" to "true") else emptyMap()
-                signal(intent)?.let { (s, zusatz) -> ziel(Systemereignis(s, wand(), lauf(), zusatz + anfang)) }
+                val (s, zusatz) = signal(intent) ?: return
+                val e = Systemereignis(s, wand(), lauf(), zusatz + anfang)
+                val sofort = dringend
+                if (s == Signal.HERUNTERFAHREN && sofort != null) {
+                    val offen = goAsync()
+                    Thread({ runCatching { sofort(e) }.also { offen.finish() } }, "vigil-herunterfahren").start()
+                } else {
+                    ziel(e)
+                }
             }
         }
         context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)

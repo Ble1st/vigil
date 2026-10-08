@@ -43,5 +43,6 @@ object Waechtertexte {
         Waechter.FEHLVERSUCHE -> R.string.w_b_fehlversuche
         Waechter.DISPLAYSPERRE -> R.string.w_b_displaysperre
         Waechter.BIOMETRIE -> R.string.w_b_biometrie
+        Waechter.BOOT_SPUR -> R.string.w_b_boot_spur
     }
 }

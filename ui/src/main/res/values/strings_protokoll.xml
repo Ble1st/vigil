@@ -62,6 +62,8 @@
     <!-- Startseite: Lage-Zeilen -->
     <string name="lage_adb">ADB-Sperre</string>
     <string name="lage_adb_offen">offen (USB-Debugging erlaubt)</string>
+    <string name="lage_sperre">Displaysperre</string>
+    <string name="lage_sperre_keine">keine – Schutz bei Diebstahl wirkungslos</string>
     <string name="lage_codes">Wiederherstellungscodes</string>
     <string name="lage_codes_knapp">%1$d – neue erzeugen</string>
 </resources>

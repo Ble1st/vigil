@@ -269,7 +269,6 @@ fun zeit(wandMs: Long?): String = if (wandMs == null || wandMs <= 0L) {
 /** M5-Wächter (K-C), noch nicht gebaut – ausgegraut als „kommt“. */
 private val KOMMT: List<Int> = listOf(
     R.string.w_m5_usb,
-    R.string.w_m5_neustart,
     R.string.w_m5_sim,
     R.string.w_m5_offline,
 )

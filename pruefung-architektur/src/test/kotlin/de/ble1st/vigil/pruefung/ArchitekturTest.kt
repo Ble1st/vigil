@@ -351,6 +351,27 @@ class ArchitekturTest {
         assertFalse(PAKETWIRKUNG.containsMatchIn(nurCode("// geraet.pausieren(x)\noverride fun pausieren(a: Int)")))
     }
 
+    /**
+     * Auftrag M5 Dl. 2 (#43): **Melder stumm für `NOTFALL_PIN`** – der Melder wählt den Kanal je Ereignis über
+     * `Meldekanal.fuerEreignis` (stumme Arten ⇒ kein Kanal, kein Posting), `Meldekanal.STUMM` enthält `NOTFALL_PIN`,
+     * und die Reaktionsplanung überspringt `MELDEN` für stumme Arten.
+     */
+    @Test
+    fun `Melder stumm fuer NOTFALL_PIN`() {
+        val melder = produktion().single { it.path.endsWith("/laufzeit/melder/Melder.kt") }
+        val kanal = produktion().single { it.path.endsWith("/kern/ereignis/Meldekanal.kt") }
+        val planung = produktion().single { it.path.endsWith("/kern/reaktion/Reaktionsplanung.kt") }
+        val stumm = Regex("STUMM[^=]*=\\s*setOf\\([^)]*NOTFALL_PIN")
+        val fehler = listOfNotNull(
+            "Melder.kt ruft nicht Meldekanal.fuerEreignis(ereignis.art, …)"
+                .takeUnless { nurCode(melder.text).contains("Meldekanal.fuerEreignis(ereignis.art") },
+            "Meldekanal.STUMM ohne NOTFALL_PIN".takeUnless { stumm.containsMatchIn(nurCode(kanal.text)) },
+            "Reaktionsplanung überspringt MELDEN für STUMM nicht"
+                .takeUnless { nurCode(planung.text).contains("in Meldekanal.STUMM") },
+        )
+        erwarteLeer("Notfall-PIN darf nie eine Benachrichtigung erzeugen (#43)", fehler)
+    }
+
     /** Plan §6.4 Regel 3, E-59: `NotificationChannel(` nur in `laufzeit/melder/Kanaele.kt` (drei Kanäle, `:kern`). */
     @Test
     fun `NotificationChannel nur in Kanaele`() = erwarteLeer(
@@ -549,8 +570,9 @@ class ArchitekturTest {
             "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
             // M5 Dl. 1: USB-Wächter #27 (kern/automatik/UsbForensik)
             "USB_BEI_SPERRE",
-            // M5 Dl. 2: #32–#34 (kern/waechter/Fremdhand)
+            // M5 Dl. 2: #32–#34 (kern/waechter/Fremdhand), #35–#37 (kern/waechter/Bootspur), #43 (Nachweisstelle)
             "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
+            "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "NOTFALL_PIN",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -567,10 +589,8 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5 Dl. 2/3). */
-        val OFFEN = listOf(
-            "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
-        )
+        /** Noch ohne Erzeuger: nur noch SIM-Notschalter #38 und Offline #39 (M5 Dl. 3). */
+        val OFFEN = listOf("SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT")
 
         /** Sensorrechte (Plan §4.1): ein Device Owner darf sie nie erteilen (`SecurityException` ab targetSdk 35). */
         val SENSORRECHTE = listOf(

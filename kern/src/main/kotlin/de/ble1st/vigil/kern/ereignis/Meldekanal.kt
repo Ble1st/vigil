@@ -25,6 +25,15 @@ enum class Meldekanal(val id: String) {
 
         /** Ein Wächter-Ausfall ist eine Warnung (Plan §3.2: Ausfall in Warnfarbe). */
         val AUSFALL: Meldekanal = WARNUNGEN
+
+        /**
+         * **Stumme Arten** (#43): `NOTFALL_PIN` erzeugt **nie** eine Benachrichtigung – wer die Notfall-PIN erzwungen
+         * hat, darf nichts sehen. Protokollzeile ja (Pipeline), Meldung nein, auch nicht als GEFAHR.
+         */
+        val STUMM: Set<Ereignisart> = setOf(Ereignisart.NOTFALL_PIN)
+
+        /** Kanal eines Ereignisses: wie [fuer], aber [STUMM]e Arten nie (Melder, Konsist „Melder stumm“). */
+        fun fuerEreignis(art: Ereignisart, stufe: Meldestufe): Meldekanal? = if (art in STUMM) null else fuer(stufe)
     }
 }
 

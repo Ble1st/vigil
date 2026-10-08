@@ -61,6 +61,8 @@ import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.waechter.AdbWaechter
 import de.ble1st.vigil.kern.waechter.BiometrieWaechter
+import de.ble1st.vigil.kern.waechter.BootspurWaechter
+import de.ble1st.vigil.kern.waechter.Bootspurquellen
 import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
 import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Sperrstufe
@@ -125,6 +127,7 @@ import de.ble1st.vigil.waechter.AppOpsLeser
 import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
 import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
+import de.ble1st.vigil.waechter.BootLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
@@ -176,7 +179,10 @@ class Dienste(context: Context) {
 
     /** PIN, Codes, Biometrie: die eine Stelle, die eine bestandene Abfrage bestätigt (M3, `kern/sicherheit`). */
     val nachweis: Nachweisstelle = Nachweisstelle(
-        daten.pin, daten.bremse, daten.pfeffer, daten.zufall, uhr, zustand::boot, frischePin, daten.protokoll,
+        daten.pin, daten.bremse, daten.pfeffer, daten.zufall, uhr, zustand::boot, frischePin,
+        // #43: Notfall-PIN ⇒ Ereignis auf dem Strang (die Antwort „falsch“ geht zuerst an den Dialog).
+        notfall = { e -> strang.einreihen { verteiler.ereignis(e) } },
+        buch = daten.protokoll,
     )
 
     /** Die Oberfläche (`:ui`) über ihr Abhängigkeits-Interface; eine Instanz je Prozess. */
@@ -331,12 +337,24 @@ class Dienste(context: Context) {
     /**
      * Gerät in fremder Hand (M5 Dl. 2): #32 Fehlversuchs-Schutz (Schwelle aus den Automatik-Werten), #33 Displaysperre
      * (`required_password_complexity` im Soll ⇒ zusätzlich Soll-Abweichung), #34 Biometrie-Kanarienvogel
-     * (`vigil_kanarie`, getrennt vom Nachweis-Schlüssel).
+     * (`vigil_kanarie`, getrennt vom Nachweis-Schlüssel), #35–#37 Boot-Spur (Merker-Anlass, Shutdown-Marke,
+     * Vor-Neustart-Gegenprobe; `safe_boot` im Soll ⇒ belegter abgesicherter Start GEFAHR).
      */
     private fun fremdhandwaechter(): List<Waechterlauf> = listOf(
         FehlversuchsWaechter(daten.fehlversuche, { daten.werte.lesen().fehlversuchSchwelle }, waechterumgebung),
         DisplaysperreWaechter(SperrLeser(app), waechterumgebung, ::verlangteSperrstufe),
         BiometrieWaechter(daten.kanarie, { runCatching { system.biometrieKlasse3() }.getOrNull() }, waechterumgebung),
+        BootspurWaechter(
+            Bootspurquellen(
+                leser = BootLeser(app),
+                ablage = daten.bootspur,
+                vigilNeustart = { daten.neustart.lesen() },
+                vorNeustart = { sicherheitsprotokolle.vorNeustart()?.map { it.alsKern() } },
+                paket = app.packageName,
+                safeBootImSoll = { SAFE_BOOT_ID in daten.soll.lesen().ids },
+            ),
+            waechterumgebung,
+        ),
     )
 
     /** Verlangte DPM-Stufe, wenn `required_password_complexity` im Soll steht (#33), sonst `null`. */
@@ -470,7 +488,7 @@ class Dienste(context: Context) {
         aenderungen = aenderungen,
         fakten = fakten,
         abgleich = abgleich,
-        bootspur = daten.bootspur,
+        bootspur = ::bootspurImBoot,
         boot = zustand::boot,
         sicherheitsprotokolle = sicherheitsprotokolle,
         vorNeustart = daten.vorNeustart,
@@ -480,6 +498,13 @@ class Dienste(context: Context) {
         automatik = { automatik.boot() },
         sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },
     )
+
+    /** Boot-Schritt „Boot-Spur“ (#35–#37): der Wächter bewertet den Übergang; Ausfall ⇒ Schritt gescheitert. */
+    private fun bootspurImBoot(): String {
+        val b = waechter.laufen(Waechter.BOOT_SPUR) ?: return "nicht verdrahtet"
+        b.ausfall?.let { error(it) }
+        return b.text
+    }
 
     /** Ergebnis der Startroutine dieses Prozesses (`null` = noch nicht gelaufen). */
     @Volatile
@@ -629,5 +654,6 @@ class Dienste(context: Context) {
         val FRP_ID = KatalogId("frp_policy")
         val USB_OTG_ID = KatalogId("usb_otg")
         val DHCP_ID = KatalogId("dhcp_hostname")
+        val SAFE_BOOT_ID = KatalogId("safe_boot")
     }
 }

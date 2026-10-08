@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.reaktion
 
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -163,6 +164,8 @@ object Reaktionsplanung {
         }
 
     private fun melden(e: Ereignis, gefaltet: Boolean): Befehl = when {
+        // #43: Notfall-PIN – keine Benachrichtigung (Angreifer darf nichts sehen); die Zeile steht im Protokoll.
+        e.art in Meldekanal.STUMM -> Befehl.Uebersprungen(Aktion.MELDEN, "stumm (keine Benachrichtigung)")
         gefaltet -> Befehl.Uebersprungen(Aktion.MELDEN, "Flutschutz: zusammengefasst")
         else -> Befehl.Melden(e.stufe)
     }

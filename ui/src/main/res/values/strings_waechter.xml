@@ -26,6 +26,7 @@
     <string name="w_abschnitt_fremde_hand">Gerät in fremder Hand</string>
     <string name="w_b_fehlversuche">Zählt Fehlversuche an der Displaysperre (bleibt über einen Neustart erhalten). Ab der Schwelle (Standard 5) startet Vigil das Gerät neu – danach ist die volle Displaysperre nötig. Es wird nie etwas gelöscht. Eine erfolgreiche Entsperrung setzt den Zähler zurück.</string>
     <string name="w_b_displaysperre">Meldet, wenn die Displaysperre entfernt (Gefahr) oder geschwächt wird (Warnung). Der erste Lauf merkt sich den Ist-Stand, auch wenn es keine Sperre gibt – dann steht hier „keine Displaysperre“.</string>
+    <string name="w_b_boot_spur">Bewertet einmal je Gerätestart, wie der letzte Start endete: sauber heruntergefahren, von Vigil neu gestartet oder unerwartet (Absturz, Akku, erzwungener Neustart – Hinweis, mehr als 3 in 24 h Warnung). Ein Start ohne Vigil dazwischen deutet auf den abgesicherten Modus (Warnung). Nie ein Neustart als Reaktion.</string>
     <string name="w_b_biometrie">Ein eigener Kanarienschlüssel wird ungültig, sobald jemand einen Fingerabdruck oder ein Gesicht einrichtet oder entfernt. Ohne eingerichtete Biometrie ruht der Wächter.</string>
     <string name="w_ausfall">Ausfall: %1$s (seit %2$s)</string>
     <string name="w_nie_gelaufen">Prüfung: noch nie gelaufen</string>
@@ -40,7 +41,6 @@
     <string name="w_letzte">Letzte Ereignisse und Zustände</string>
     <string name="w_letzte_keine">Noch nichts im Protokoll.</string>
     <string name="w_m5_usb">USB bei gesperrtem Gerät</string>
-    <string name="w_m5_neustart">Unerwarteter Neustart, abgesicherter Start</string>
     <string name="w_m5_sim">SIM entnommen</string>
     <string name="w_m5_offline">Länger offline</string>
 

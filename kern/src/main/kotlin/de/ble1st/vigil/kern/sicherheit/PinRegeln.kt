@@ -19,6 +19,9 @@ enum class PinMangel {
 
     /** Kurzes Muster wiederholt (`121212`, `123123`). */
     MUSTER,
+
+    /** #43: gleich der Notfall-PIN (Haupt- und Notfall-PIN müssen verschieden sein). */
+    WIE_NOTFALL,
 }
 
 /**

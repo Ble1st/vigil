@@ -115,6 +115,7 @@
     <string name="einf_pin_gleich">Nur eine Ziffer wiederholt ist zu leicht zu erraten.</string>
     <string name="einf_pin_folge">Eine fortlaufende Folge ist zu leicht zu erraten.</string>
     <string name="einf_pin_muster">Ein wiederholtes Muster ist zu leicht zu erraten.</string>
+    <string name="einf_pin_wie_notfall">Diese PIN ist schon die Notfall-PIN – wähle eine andere.</string>
     <string name="einf_pin_fehler">Die PIN konnte nicht gespeichert werden (Schlüssel oder Speicher nicht verfügbar). Es wurde nichts gespeichert.</string>
     <string name="einf_codes_titel">Wiederherstellungscodes</string>
     <string name="einf_codes_text">Mit jedem dieser Codes kommst du einmal ohne PIN zurück. Schreibe alle fünf auf Papier und bewahre sie getrennt vom Gerät auf. Vigil zeigt sie nur jetzt – danach nie wieder.</string>

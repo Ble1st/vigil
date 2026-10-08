@@ -1,5 +1,7 @@
 package de.ble1st.vigil.kern.sicherheit
 
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ports.Pfeffer
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.ports.Zufall
@@ -12,10 +14,15 @@ import java.security.MessageDigest
  * PIN und Wiederherstellungscodes (Plan §2.7 „Sicherheit“, §4.5): nur Hashes ([PinHash]), je Code ein Platz, ein
  * verbrauchter Code ist `null`. [toString] verrät nichts.
  */
-class PinStand(val pin: PinHash?, val codes: Codesatz?) {
-    val leer: Boolean get() = pin == null && codes == null
+class PinStand(val pin: PinHash?, val codes: Codesatz?, val notfall: PinHash? = null) {
+    val leer: Boolean get() = pin == null && codes == null && notfall == null
 
-    override fun toString(): String = "PinStand(pin=${if (pin == null) "keine" else "gesetzt"}, codes=$codes)"
+    /** Kopie mit neuer PIN und/oder neuen Codes – die Notfall-PIN (#43) bleibt erhalten. */
+    fun mit(pin: PinHash? = this.pin, codes: Codesatz? = this.codes, notfall: PinHash? = this.notfall): PinStand =
+        PinStand(pin, codes, notfall)
+
+    override fun toString(): String = "PinStand(pin=${if (pin == null) "keine" else "gesetzt"}, codes=$codes, " +
+        "notfall=${if (notfall == null) "keine" else "gesetzt"})"
 
     companion object {
         val LEER: PinStand = PinStand(null, null)
@@ -104,7 +111,30 @@ sealed interface PinNeuMitCode {
 }
 
 /** Was die Oberfläche über den Nachweis wissen darf (keine Hashes). `null` = nicht lesbar. */
-data class Nachweislage(val pinGesetzt: Boolean?, val codesUebrig: Int?, val sperreRestMs: Long)
+data class Nachweislage(
+    val pinGesetzt: Boolean?,
+    val codesUebrig: Int?,
+    val sperreRestMs: Long,
+    val notfallGesetzt: Boolean? = null,
+)
+
+/** Ergebnis von [Nachweisstelle.notfallSetzen] (#43 Notfall-PIN). */
+sealed interface NotfallSetzung {
+    data object Gesetzt : NotfallSetzung
+
+    data object Ungleich : NotfallSetzung
+
+    data class Mangel(val mangel: PinMangel) : NotfallSetzung
+
+    /** Die Notfall-PIN darf **nie** gleich der Haupt-PIN sein (sonst löste jede richtige Eingabe den Notfall aus). */
+    data object GleichHauptPin : NotfallSetzung
+
+    /** Ohne Haupt-PIN gibt es keine Notfall-PIN. */
+    data object KeineHauptPin : NotfallSetzung
+
+    /** Pfeffer fehlt oder Speicher nicht schreibbar/lesbar – nichts gespeichert. */
+    data object NichtSpeicherbar : NotfallSetzung
+}
 
 /**
  * **Die eine Stelle, die eine bestandene PIN-Abfrage bestätigt** (Plan §4.5, Konsist „PIN-Bestätigung nur hier“):
@@ -126,17 +156,33 @@ class Nachweisstelle(
     private val uhr: Uhr,
     private val boot: () -> Long,
     private val frischePin: FrischePin,
+    /**
+     * #43: Senke für das Ereignis `NOTFALL_PIN` (reiht es auf dem Strang ein – die Antwort an den Dialog kommt
+     * zuerst, die Reaktion `NEUSTART_BFU` danach).
+     */
+    private val notfall: (Ereignis) -> Unit = {},
     private val buch: Protokollbuch,
 ) {
     /** Gemerkter Treffer der Code-Vorprüfung (E-56); nur im Speicher, nie gespeichert. */
     private var vorpruefung: Vorpruefung? = null
+
+    /**
+     * #43: Boot, in dem die Notfall-PIN eingegeben wurde – bis zum Neustart verhält sich jeder Nachweis (PIN, Code,
+     * Biometrie) wie „falsch“. Nur im Speicher (der Neustart folgt sofort; bleibt er aus, gilt es bis zum Prozessende).
+     */
+    private var notfallBoot: Long? = null
 
     private class Vorpruefung(val platz: Int, val summe: ByteArray, val hash: String?, val laufMs: Long, val boot: Long)
 
     @Synchronized
     fun lage(): Nachweislage {
         val stand = ablage.lesen().getOrNull()
-        return Nachweislage(stand?.let { it.pin != null }, stand?.let { it.codes?.uebrig ?: 0 }, sperre().restMs)
+        return Nachweislage(
+            stand?.let { it.pin != null },
+            stand?.let { it.codes?.uebrig ?: 0 },
+            sperre().restMs,
+            stand?.let { it.notfall != null },
+        )
     }
 
     /** Prüft die PIN (wird überschrieben); gesperrt ⇒ ohne Rechnen [Pinantwort.Gesperrt]. */
@@ -149,10 +195,83 @@ class Nachweisstelle(
             gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs)
             stand.isFailure -> Pinantwort.NichtPruefbar
             hash == null -> Pinantwort.KeinePin
-            else -> auswerten(PinVerfahren.pruefen(pin, hash, pfeffer), gesperrt.stand) { anheben(pin, hash) }
+            // #43: nach der Notfall-PIN ist bis zum Neustart jede Eingabe „falsch“ (zählt wie ein Fehlversuch).
+            notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}
+            else -> {
+                val p = PinVerfahren.pruefen(pin, hash, pfeffer)
+                if (p == Pinpruefung.PASST_NICHT && notfallPruefen(pin, stand.getOrThrow())) notfallAusloesen()
+                auswerten(if (notfallAktiv()) Pinpruefung.PASST_NICHT else p, gesperrt.stand) { anheben(pin, hash) }
+            }
         }
     } finally {
         pin.fill('\u0000')
+    }
+
+    /**
+     * **#43 Notfall-PIN erkennen** (Warden `PinManager.verifyDuressPin`, nur Erkennung – **kein Löschen**, E-8/E-22):
+     * `true`, wenn [pin] die gespeicherte Notfall-PIN ist. Läuft nur nach einer **falschen** Haupt-PIN, damit eine
+     * falsche Eingabe und die Notfall-PIN gleich lange rechnen (zwei Runden) und der Dialog nichts verrät. [pin]
+     * bleibt unverändert.
+     */
+    internal fun notfallPruefen(pin: CharArray, stand: PinStand): Boolean {
+        val h = stand.notfall ?: return false
+        return PinVerfahren.pruefen(pin, h, pfeffer) == Pinpruefung.PASST
+    }
+
+    private fun notfallAktiv(): Boolean = notfallBoot != null && notfallBoot == boot()
+
+    /** Ab jetzt „falsch“ bis zum Neustart; Ereignis `NOTFALL_PIN` (GEFAHR, stumm) an die Senke. */
+    private fun notfallAusloesen() {
+        notfallBoot = boot()
+        runCatching { notfall(Ereignis(Ereignisart.NOTFALL_PIN, uhr.wandMs(), uhr.laufMs(), NOTFALL_QUELLE)) }
+    }
+
+    /**
+     * **Notfall-PIN setzen** (#43; Oberfläche in M5 Dl. 4 hinter `mitPin` mit der Haupt-PIN): gleiche Regeln wie die
+     * Haupt-PIN ([PinRegeln]), zweimal gleich, **nie gleich der Haupt-PIN**. Eigener Hash (eigenes Salz, gleicher
+     * Pfeffer). Beide Eingaben werden überschrieben. Zeile SICHERHEIT ohne Geheimnis.
+     */
+    @Synchronized
+    fun notfallSetzen(neu: CharArray, wiederholung: CharArray): NotfallSetzung = try {
+        val stand = ablage.lesen().getOrNull()
+        val haupt = stand?.pin
+        val mangel = PinRegeln.mangel(neu)
+        when {
+            stand == null -> NotfallSetzung.NichtSpeicherbar
+            haupt == null -> NotfallSetzung.KeineHauptPin
+            !neu.contentEquals(wiederholung) -> NotfallSetzung.Ungleich
+            mangel != null -> NotfallSetzung.Mangel(mangel)
+            else -> when (PinVerfahren.pruefen(neu, haupt, pfeffer)) {
+                Pinpruefung.PASST -> NotfallSetzung.GleichHauptPin
+                Pinpruefung.NICHT_PRUEFBAR -> NotfallSetzung.NichtSpeicherbar
+                Pinpruefung.PASST_NICHT -> notfallSpeichern(stand, neu)
+            }
+        }
+    } finally {
+        neu.fill('\u0000')
+        wiederholung.fill('\u0000')
+    }
+
+    private fun notfallSpeichern(stand: PinStand, neu: CharArray): NotfallSetzung {
+        val h = PinVerfahren.erzeugen(neu, zufall, pfeffer)
+        val ok = h != null && ablage.schreiben(stand.mit(notfall = h)).isSuccess
+        if (ok) notieren("Notfall-PIN gesetzt")
+        return if (ok) NotfallSetzung.Gesetzt else NotfallSetzung.NichtSpeicherbar
+    }
+
+    /** Notfall-PIN entfernen (Oberfläche Dl. 4, hinter `mitPin`); `false` = nicht schreibbar. */
+    @Synchronized
+    fun notfallEntfernen(): Boolean {
+        val stand = ablage.lesen().getOrNull()
+        val ok = stand != null && (stand.notfall == null || ablage.schreiben(stand.mit(notfall = null)).isSuccess)
+        if (ok && stand?.notfall != null) notieren("Notfall-PIN entfernt")
+        return ok
+    }
+
+    /** Eine neue Haupt-PIN darf nicht die Notfall-PIN sein (sonst löste jede richtige Eingabe den Notfall aus). */
+    private fun wieNotfall(neu: CharArray): Boolean {
+        val h = ablage.lesen().getOrNull()?.notfall ?: return false
+        return PinVerfahren.pruefen(neu, h, pfeffer) == Pinpruefung.PASST
     }
 
     /** Prüft einen Wiederherstellungscode (wird überschrieben); ein Treffer wird **vor** der Freigabe verbraucht. */
@@ -165,10 +284,11 @@ class Nachweisstelle(
             gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs).also { code.fill('\u0000') }
             stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
+            notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 val verbraucht = p.ergebnis != Pinpruefung.PASST ||
-                    ablage.schreiben(PinStand(stand.pin, p.satz)).isSuccess
+                    ablage.schreiben(stand.mit(codes = p.satz)).isSuccess
                 if (verbraucht) {
                     auswerten(p.ergebnis, gesperrt.stand) { notieren("Code verbraucht, übrig ${p.satz.uebrig}") }
                 } else {
@@ -201,6 +321,7 @@ class Nachweisstelle(
         when {
             !neu.contentEquals(wiederholung) -> PinAenderung.Ungleich
             mangel != null -> PinAenderung.Mangel(mangel)
+            wieNotfall(neu) -> PinAenderung.Mangel(PinMangel.WIE_NOTFALL)
             else -> {
                 val a = pinPruefen(alt)
                 if (a != Pinantwort.Bestanden) PinAenderung.AltePin(a) else neueSpeichern(neu)
@@ -215,7 +336,7 @@ class Nachweisstelle(
     private fun neueSpeichern(neu: CharArray): PinAenderung {
         val stand = ablage.lesen().getOrNull()
         val hash = stand?.let { PinVerfahren.erzeugen(neu, zufall, pfeffer) }
-        return if (stand != null && hash != null && ablage.schreiben(PinStand(hash, stand.codes)).isSuccess) {
+        return if (stand != null && hash != null && ablage.schreiben(stand.mit(pin = hash)).isSuccess) {
             notieren("PIN geändert")
             PinAenderung.Geaendert
         } else {
@@ -275,6 +396,7 @@ class Nachweisstelle(
         when {
             !neu.contentEquals(wiederholung) -> PinNeuMitCode.Ungleich
             mangel != null -> PinNeuMitCode.Mangel(mangel)
+            wieNotfall(neu) -> PinNeuMitCode.Mangel(PinMangel.WIE_NOTFALL)
             else -> codeUndPin(code, neu)
         }
     } finally {
@@ -327,7 +449,7 @@ class Nachweisstelle(
             PinNeuMitCode.CodeAbgelehnt(Pinantwort.Falsch(PinBremse.pruefen(n, jetzt()).restMs, n.fehlversuche))
         }
         Pinpruefung.NICHT_PRUEFBAR -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
-        Pinpruefung.PASST -> if (ablage.schreiben(PinStand(hash, p.satz)).isSuccess) {
+        Pinpruefung.PASST -> if (schreibenMitNotfall(hash, p.satz)) {
             // E-56: Erfolg setzt die Bremse zurück (wie eine richtige PIN).
             bremse.schreiben(PinBremse.erfolg())
             notieren("PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig ${p.satz.uebrig}")
@@ -343,7 +465,7 @@ class Nachweisstelle(
      */
     @Synchronized
     fun biometrieBestanden(kryptoProbe: () -> Unit): Boolean {
-        if (runCatching(kryptoProbe).isFailure) return false
+        if (notfallAktiv() || runCatching(kryptoProbe).isFailure) return false
         bremse.schreiben(PinBremse.erfolg())
         frischePin.bestaetigt()
         return true
@@ -361,7 +483,7 @@ class Nachweisstelle(
             mangel != null -> PinSetzung.Mangel(mangel)
             else -> {
                 val hash = PinVerfahren.erzeugen(pin, zufall, pfeffer)
-                if (hash != null && ablage.schreiben(PinStand(hash, stand.getOrThrow().codes)).isSuccess) {
+                if (hash != null && ablage.schreiben(stand.getOrThrow().mit(pin = hash)).isSuccess) {
                     notieren("PIN gesetzt")
                     PinSetzung.Gesetzt
                 } else {
@@ -384,7 +506,7 @@ class Nachweisstelle(
         val stand = ablage.lesen().getOrNull()?.takeIf { it.pin != null && (it.codes == null || ersetzen) }
         val codes = stand?.let { Wiederherstellungscodes.erzeugen(zufall) }
         val satz = codes?.let { Wiederherstellungscodes.hashen(it, zufall, pfeffer) }
-        val gespeichert = stand != null && satz != null && ablage.schreiben(PinStand(stand.pin, satz)).isSuccess
+        val gespeichert = stand != null && satz != null && ablage.schreiben(stand.mit(codes = satz)).isSuccess
         if (gespeichert) notieren("Wiederherstellungscodes erzeugt (${Wiederherstellungscodes.ANZAHL})")
         return codes?.takeIf { gespeichert }
     }
@@ -428,14 +550,21 @@ class Nachweisstelle(
         }
     }
 
+    /** Neue PIN und Codes schreiben, die Notfall-PIN bleibt (PIN vergessen). */
+    private fun schreibenMitNotfall(hash: PinHash, satz: Codesatz): Boolean =
+        ablage.schreiben(PinStand(hash, satz, ablage.lesen().getOrNull()?.notfall)).isSuccess
+
     /** Ältere Iterationszahl nach richtiger Eingabe anheben (ohne Formatwechsel). */
     private fun anheben(pin: CharArray, hash: PinHash) {
         val neu = PinVerfahren.anheben(pin, hash, zufall, pfeffer) ?: return
-        ablage.lesen().getOrNull()?.let { ablage.schreiben(PinStand(neu, it.codes)) }
+        ablage.lesen().getOrNull()?.let { ablage.schreiben(it.mit(pin = neu)) }
     }
 
     companion object {
         /** Höchstalter einer Code-Vorprüfung (E-56): Zeit für zweimal die neue PIN. */
         const val VORPRUEFUNG_MS: Long = 5 * 60_000L
+
+        /** Quelle des Ereignisses `NOTFALL_PIN`. */
+        const val NOTFALL_QUELLE: String = "PIN-Dialog"
     }
 }

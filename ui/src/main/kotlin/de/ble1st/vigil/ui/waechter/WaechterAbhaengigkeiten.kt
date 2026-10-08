@@ -1,6 +1,7 @@
 package de.ble1st.vigil.ui.waechter
 
 import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Eintraege
@@ -53,7 +54,9 @@ data class Meldung(val n: Long, val wandMs: Long, val ereignis: Ereignis)
 object Waechterlogik {
     /** Ereignisse ab WARNUNG, neueste zuerst (Plan §3.4 `Meldungen`). */
     fun meldungen(zeilen: List<Kettenzeile>): List<Meldung> = zeilen.asReversed().mapNotNull { z ->
-        Eintraege.alsEreignis(z)?.takeIf { it.stufe != Meldestufe.HINWEIS }?.let { Meldung(z.n, z.wandMs, it) }
+        // #43: stumme Arten (Notfall-PIN) erscheinen nie als Meldung – nur im Protokoll.
+        Eintraege.alsEreignis(z)?.takeIf { it.stufe != Meldestufe.HINWEIS && it.art !in Meldekanal.STUMM }
+            ?.let { Meldung(z.n, z.wandMs, it) }
     }
 
     /** Die letzten [hoechstens] Zeilen (Ereignis oder Befund) eines Wächters, neueste zuerst. */
@@ -78,13 +81,17 @@ object Waechterlogik {
         Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE,
     )
     /** Gerät in fremder Hand (M5 Dl. 2, #32–#37): eigener Abschnitt der Wächter-Seite. */
-    val FREMDE_HAND: List<Waechter> = listOf(Waechter.FEHLVERSUCHE, Waechter.DISPLAYSPERRE, Waechter.BIOMETRIE)
+    val FREMDE_HAND: List<Waechter> =
+        listOf(Waechter.FEHLVERSUCHE, Waechter.DISPLAYSPERRE, Waechter.BIOMETRIE, Waechter.BOOT_SPUR)
 
     val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet() - FREMDE_HAND.toSet()
 
     /** Wächter ohne Mengen-Grundlinie: ohne Eintrag „läuft“ statt „noch keine Grundlinie“ (Befund 11). */
     val OHNE_GRUNDLINIE: Set<Waechter> =
-        setOf(Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE)
+        setOf(
+            Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE,
+            Waechter.BOOT_SPUR,
+        )
 
     const val LETZTE: Int = 10
 
