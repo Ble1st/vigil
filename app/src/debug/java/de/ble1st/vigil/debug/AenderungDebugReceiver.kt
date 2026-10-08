@@ -15,6 +15,7 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.ports.FaktenQuelle
@@ -131,14 +132,19 @@ class AenderungDebugReceiver : BroadcastReceiver() {
 
     /** Kachel wie die Schnelleinstellung bzw. Lockerung direkt mit Herkunft KACHEL (V-M3-05). */
     private fun kachel(app: Context, d: Dienste, b: Befehlsdaten) {
-        val art = if (b.id == "neustart") Kachelart.NEUSTART else Kachelart.entries.firstOrNull { it.id?.wert == b.id }
-        requireNotNull(art) { "--es id usb_file_transfer|neustart" }
+        val art = requireNotNull(kachelart(b.id)) { "--es id usb_file_transfer|neustart|kiosk" }
         val stand = d.kachelschalter.stand(art)
         val id = art.id
         when {
             b.oeffnen -> {
                 app.startActivity(KachelEntschaerfenActivity.intent(app, art).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 Log.i(TAG, "kachel ${b.id} stand=$stand: Entschärfen-Activity geöffnet")
+            }
+            // M6: Kiosk beenden mit Herkunft KACHEL ⇒ VERWEIGERT [KACHEL_NUR_IN_APP] (E-23).
+            !b.ziel && art == Kachelart.KIOSK -> {
+                val a = Auftrag.Kiosk(false, KioskStrenge.STANDARD, Herkunft.KACHEL)
+                val r = d.aenderungen.ausfuehren(a, Freigabe.KEINE, d.fakten)
+                Log.i(TAG, "kachel kiosk ziel=false herkunft=KACHEL stand=$stand: ${text(r)}")
             }
             !b.ziel && id != null -> {
                 val r = d.aenderungen.ausfuehren(Auftrag.Einzeln(id, false, Herkunft.KACHEL), Freigabe.KEINE, d.fakten)
@@ -150,8 +156,18 @@ class AenderungDebugReceiver : BroadcastReceiver() {
                 val t = if (s is Kachelschritt.Verschaerft) text(s.ergebnis) else s.javaClass.simpleName.uppercase()
                 Log.i(TAG, "kachel ${b.id} antippen stand=$stand: $t")
                 id?.let { ruecklesen(d, it) }
+                // M6: wie die Kachel – nach dem Einschalten öffnet der Kiosk-Bildschirm.
+                if (art == Kachelart.KIOSK && s is Kachelschritt.Verschaerft && s.ergebnis is Ergebnis.Ausgefuehrt) {
+                    d.kiosk.zeigen()
+                }
             }
         }
+    }
+
+    private fun kachelart(id: String?): Kachelart? = when (id) {
+        "neustart" -> Kachelart.NEUSTART
+        "kiosk" -> Kachelart.KIOSK
+        else -> Kachelart.entries.firstOrNull { it.id?.wert == id }
     }
 
     /** Stufe ohne die am Emulator verbotenen IDs (einzeln abgewählt) über den Pfad, mit Debug-Nachweis. */

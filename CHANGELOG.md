@@ -1,5 +1,37 @@
 # Änderungen
 
+## Unreleased (0.7.0) – M6 Kiosk, Berichte, Export (versionCode bleibt 6 bis Dl. 3)
+
+### Durchlauf 1 – 08.10.2026 (Vigil-Kiosk #46–#48, E-87/E-88)
+
+- Plan: **E-87** `failed_attempts_guard` bindet die Reaktion (Neustart ab der Schwelle; Zählen, Protokoll und
+  Meldung immer), **E-88** Simulator-Schalter „Neustart unterdrücken“ (nur Debug, Standard an).
+- **Vigil-Kiosk** (#46): `Auftrag.Kiosk(ein/aus, Strenge, Herkunft)` durch den einen Pfad (`kern/aenderung/Kioskpfad`):
+  Prüfstelle **L2** (L2A PIN/Speicher, L2B Ausstiege, L2C Notruf bei STRENG, L2D fremde App immer verweigert – E-12)
+  zum Ausführungszeitpunkt; ohne Dialog (Kachel, Reaktion) ist eine Rückfrage eine Verweigerung. Zustand „aktiv“ vor
+  jeder Wirkung (`zustand/kiosk.json`), Lock-Task-Freigabe **nur Vigil** mit Merkmalen je Strenge (rückgelesen),
+  Restriktionen `factory_reset`/`safe_boot` als Laufzeitwirkung mit Besitzer `kiosk` (nur Eigenes zurück, Soll
+  bleibt), Startbildschirm-Alias nur während des Kiosks. **Beenden nur mit PIN oder Wiederherstellungscode** (keine
+  Biometrie), Kachel/Reaktion beenden nie.
+- **Notruf nie blockiert:** jede Strenge behält den Sperrbildschirm (`LOCK_TASK_FEATURE_KEYGUARD`, dort die
+  Notruf-Taste – AOSP lässt den Notruf-Wähler im Lock Task zu); die Kiosk-Fläche hat einen Notruf-Knopf (Telefon-App
+  mit 112, ohne PIN). STRENG = nur `KEYGUARD`; STANDARD = + Ein/Aus-Menü, Statusleiste, Benachrichtigungen, Home;
+  SCHNELL = + Übersicht.
+- `KioskActivity` (dritte Activity): heftet nur bei aktivem Kiosk und `isLockTaskPermitted` an, Zurück verschluckt,
+  nicht in „Zuletzt verwendet“, sichere Fenster; Austritt ohne Nachweis (`onLockTaskModeExiting`) ⇒ sofort wieder
+  angeheftet + WARNUNG. **#47 Wachhund:** 3 Prozessanker-Bindungen in 60 s bei aktivem Kiosk ⇒ Ausfall-Meldung und
+  Reparatur, sonst Zustandszeile. **#48:** Boot-Schritt „Kiosk fortsetzen“ und Dienststart (Prüfstelle Kiosk-Boot;
+  ohne prüfbaren Ausstieg gelöst).
+- Reaktion `KIOSK_EIN` wirkt echt (nur SIM-Entnahme/Offline, nur STRENG, ohne bestätigten Notruf verweigert – E-33).
+- **Kiosk-Kachel** (aus ⇒ Kiosk mit der Strenge der Seite Kiosk; an ⇒ Entschärfen-Activity mit PIN/Code), **Seite
+  Kiosk** (Status, Strenge mit Erklärung und L2-Urteil, „Notruf im Kiosk geprüft“ mit PIN, Start, Kachel-Vorgabe mit
+  PIN), Wächter „Kiosk“ im Abschnitt Automaten; Seite Automatik mit Schalter „Reagieren (Fehlversuchs-Schutz)“ (E-87).
+- Debug: `kiosk_test`, `kiosk_notruf_bestaetigen`, `kiosk_austritt_simulieren`, `wachhund_test`, `kiosk_stand`;
+  Simulator-Schalter „Neustart unterdrücken“ (E-88).
+- Tests: Eigenschaften **PK-1…PK-4**, Kioskpfad/Wachhund/Austritt, Robolectric `KioskActivityTest`, Konsist +3
+  (`startLockTask`/`stopLockTask` nur `KioskActivity`, Lock-Task-Setzer/Alias nur `:geraet/LockTask`, Alias nur über
+  den Kiosk-Pfad) – 756 Tests grün.
+
 ## 0.6.0 – M5 Gerät in fremder Hand, Automatiken, Reaktionen (versionCode 6, 08.10.2026, Dl. 1–4)
 
 ### Durchlauf 4 – 08.10.2026 (Seiten Reaktionen und Automatik, Simulator K-C, E-85/E-86)

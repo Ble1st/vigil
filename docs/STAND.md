@@ -1,11 +1,11 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.6.0 (versionCode 6)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
-Reaktionen – Durchlauf 4 von 4 (Code abgeschlossen)**: Seiten Reaktionen und Automatik, Wächter-Seite mit allen
-Automaten, Simulator K-C (30/30), E-85 (fünfter Alarm `OFFLINE_PRUEFUNG`), E-86, M5-D1/D2/D3-Befunde. Offen:
-Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung unten) und E-20 (`locksettings`-Freigabe). M5 Dl. 3 getestet
-(`docs/GERAETETEST-VIGIL-M5-D3-2026-10-08.md`, Notfall-PIN grün), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1
-abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.6.0 (versionCode 6)**, Unreleased 0.7.0 · Meilenstein **M6 Kiosk, Berichte,
+Export – Durchlauf 1 von 3**: Vigil-Kiosk (#46–#48) mit L2 im Änderungspfad, `KioskActivity`, Startbildschirm-Alias,
+Kiosk-Kachel, Seite Kiosk, Wachhund, Fortsetzen nach Neustart; E-87 (`failed_attempts_guard` bindet die Reaktion),
+E-88 (Simulator „Neustart unterdrücken“). Offen: Sonnet-Test **„Emulatortest M6 Dl. 1“** (Anleitung unten), M5-Gesamttest
+(läuft parallel), E-20. M5 im Code abgeschlossen (0.6.0), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen,
+M0 grün.
 
 ## Erledigt
 
@@ -828,6 +828,68 @@ abgeschlossen, M0 grün.
   `:waechter` 606, `:design` 1 131 (1 127). **versionCode 6, versionName 0.6.0.**
 - **Platzhalter-Routen** jetzt 5: M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`.
 
+### M6 Durchlauf 1 (Vigil-Kiosk #46–#48, E-87/E-88) – 08.10.2026
+
+- **Entscheidungen E-87/E-88** im Plan (eigener Commit). **E-87:** `Neustartregel` überspringt `NEUSTART_BFU` auf
+  `FEHLVERSUCHE_SCHWELLE` ohne `failed_attempts_guard` im Soll („Fehlversuchs-Schutz (failed_attempts_guard) nicht im
+  Soll – nur gezählt und protokolliert“); Zähler, `FEHLVERSUCH`, `FEHLVERSUCHE_SCHWELLE` und Meldung laufen immer. Seite
+  Automatik: Schalter „Reagieren (Fehlversuchs-Schutz)“ (Katalog-Schalter, aus nur mit PIN). Offen 11 erledigt.
+  **E-88:** Simulator-Schalter „Neustart unterdrücken (E-88)“ (Standard an) – der Fall läuft durch eine
+  Pipeline-Kopie, deren Reaktionstabelle `NEUSTART_BFU` auslässt; steht in der echten Tabelle ein Neustart, schreibt
+  der Simulator nur die Zeile „‹ART›: NEUSTART_BFU – Neustart unterdrückt (Debug)“.
+- **Kiosk im einen Pfad** (`kern/aenderung/Kioskpfad`, Modell `Auftrag.Kiosk(ein, strenge, herkunft, fremdApp)`,
+  Regeln `kern/automatik/Kiosk`):
+
+  | Schritt | Einschalten | Beenden |
+  |---|---|---|
+  | Herkunft | OBERFLAECHE, KACHEL (ohne PIN, ohne Rückfrage, E-23), REAKTION nur STRENG (E-33); ABGLEICH/UEBERNAHME nie | nur OBERFLAECHE; KACHEL ⇒ `KACHEL_NUR_IN_APP`, andere ⇒ verweigert |
+  | Prüfung | Selbsttest, Device Owner, frische Fakten, **Prüfstelle L2** (`KioskScharf`: L2A PIN/Speicher, L2B Ausstiege, L2C Notruf bei STRENG, **L2D fremde App ⇒ immer VERWEIGERN**, L1 über `factory_reset`/`safe_boot`); ohne Dialog Rückfrage = Verweigerung | **frischer Nachweis** (PIN oder Code; die Oberfläche bietet keine Biometrie an) |
+  | Wirkung | Kopfzeile → Zustand „aktiv“ (`zustand/kiosk.json`) → Lock-Task-Freigabe nur Vigil + Merkmale (rückgelesen; scheitert das ⇒ alles zurück) → Restriktionen als `Auftrag.Laufzeit(kiosk, {factory_reset, safe_boot})` (nur was weder im Soll noch gesetzt ist; Prüfstelle zur Laufzeit wie der Abgleich) → Startbildschirm-Alias an | `beendetMitNachweis` → Kopfzeile → Zustand „aus“ → Alias aus → eigene Besitzliste zurück → Freigabeliste leer (beendet den Lock Task); **Ausnahme zu E-29:** auch ohne schreibbares Protokoll (Ausweg, sonst Aussperrung), Teilabbruch im Ergebnis |
+
+- **Lock-Task-Merkmale** (`:geraet/LockTask`, einzige Stelle für `setLockTaskPackages`/`setLockTaskFeatures`/Alias):
+  STRENG = `KEYGUARD`; STANDARD = `KEYGUARD`, `GLOBAL_ACTIONS`, `SYSTEM_INFO`, `NOTIFICATIONS`, `HOME` (Warden-Befund:
+  `NOTIFICATIONS` nur mit `HOME`); SCHNELL = STANDARD + `OVERVIEW`. **Notruf:** jede Strenge behält den
+  Sperrbildschirm (`KEYGUARD` – ohne ihn schaltet Lock Task die Displaysperre und deren Notruf-Taste ab); AOSP
+  `LockTaskController.isEmergencyCallTask` lässt Notruf-Wähler, `ACTION_CALL_EMERGENCY` und die System-Telefon-App im
+  Lock Task zu [Wissen]. Die Kiosk-Fläche hat einen Notruf-Knopf (`ACTION_DIAL tel:112` an die System-Telefon-App,
+  ohne PIN, nie gesperrt). Abweichung von Warden: Warden-STRICT = `NONE` (ohne Sperrbildschirm).
+- **`KioskActivity`** (`:app`, dritte Activity, nicht exportiert, `excludeFromRecents`, eigener Task): `startLockTask()`
+  nur bei aktivem Kiosk **und** `isLockTaskPermitted` (`Kioskanheftung`), `stopLockTask()` nur nach `Kiosk(aus)`;
+  Zurück verschluckt (Hinweis auf der Fläche); Fläche aus `:ui` (Uhr, Strenge, Notruf, „Beenden …“). Alias
+  `KioskStartAlias` (`CATEGORY_HOME`, standardmäßig deaktiviert) nur während des Kiosks.
+- **Austritt ohne Nachweis** (`onLockTaskModeExiting` ⇒ Signal `SPERRMODUS_AUS` ⇒ `Kioskbetrieb.austritt`): Zustand
+  aktiv und nicht über den Pfad beendet ⇒ Kiosk-Bildschirm sofort wieder (heftet in `onResume` an) + Ausfall-Befund
+  WARNUNG „Kiosk ohne Nachweis verlassen – sofort wieder angeheftet“ (Kanal `warnungen`); Zustand unlesbar ⇒ **nicht**
+  anheften (Aussperrgefahr), Ausfall.
+- **#47 Wachhund:** neues Signal `ANKER_GEBUNDEN` (Prozessanker `onCreate` = jeder Prozessstart unter Device Owner);
+  3 in 60 s im selben Boot ⇒ bei aktivem Kiosk Ausfall „Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk“ (WARNUNG)
+  und Reparatur (Fortsetzen), sonst Zustandszeile; danach neue Zählung. Keine neue Ereignisart.
+- **#48:** Boot-Schritt „Kiosk fortsetzen“ und Dienststart: Prüfstelle `KioskBoot` (kein Ausstieg bzw. Trio ohne
+  Codes ⇒ Kiosk **gelöst**, Ausfall-Meldung – Warden E-06), sonst Freigabe/Merkmale/Restriktionen/Alias nachziehen und
+  Kiosk-Bildschirm zeigen. Unlesbare Fakten lösen nicht.
+- **Reaktion `KIOSK_EIN`** über den Pfad (`Auftrag.Kiosk(ein, STRENG, REAKTION)`), danach Kiosk-Bildschirm; erlaubt
+  nur bei `SIM_ENTNOMMEN_GESPERRT`/`OFFLINE_SEIT` (E-12), ohne Notruf-Bestätigung ⇒ `VERWEIGERT [L2C_NOTRUF_UNBESTAETIGT]`.
+- **Kiosk-Kachel** (`KioskKachel`, `Kachelart.KIOSK`): aus ⇒ `Kiosk(ein, Vorgabe, KACHEL)`, Erfolg öffnet den
+  Kiosk-Bildschirm, Verweigerung ⇒ Ausfall-Meldung „Kiosk über die Kachel verweigert: …“ (E-57); an ⇒
+  Entschärfen-Activity (PIN/Code, keine Biometrie).
+- **Seite Kiosk** (Wächter → Kiosk): Status, Strenge (Erklärung je Profil + L2-Urteil mit den Fakten von jetzt),
+  „Notruf im Kiosk geprüft“ (PIN; gilt nur für dieselbe Android-Hauptversion, Text: der Nutzer prüft selbst am
+  Sperrbildschirm), „Kiosk starten“ (Nachweisfluss: Rückfragen L2B/L2C mit Wort, Verweigerung mit Grund),
+  Kachel-Vorgabe (PIN), Hinweise Ausstieg/Reaktion. Wächter-Seite: „Kiosk“ im Abschnitt Automaten. Fakten:
+  `kioskEigene` = Besitzliste `kiosk`, `notrufBestaetigt` aus `zustand/kiosk.json`.
+- **Konsist** +3: `startLockTask`/`stopLockTask` nur `KioskActivity`; Lock-Task-Setzer und Alias (`setComponentEnabled…`,
+  `…PersistentPreferredActivit…`) nur `:geraet/LockTask`; `Kioskgeraet.startbildschirm(` nur im `Kioskpfad`;
+  Herkunft-KACHEL-Positivliste um `Kioskpfad` erweitert.
+- Tests: gesamt **756** (708 Unit + 48 Konsist, vorher 733); neu **PK-1** (Kiosk-Ausstieg nie ohne Nachweis, alle
+  Herkünfte × Nachweisarten × Strengen), **PK-2** (`KIOSK_EIN` nur SIM/Offline, nur STRENG, ohne Notruf verweigert),
+  **PK-3** (nur Eigenes zurück, Soll bleibt), **PK-4** (Fremd-App immer verweigert), Kioskpfad (Ein/Aus, Rollback,
+  fail-closed, Fortsetzen/Lösen), Austritt-Regel, Wachhund, Notruf-Version, E-87; Robolectric `KioskActivityTest` 6
+  (heftet nur aktiv + erlaubt an, Notruf sichtbar, sicheres Fenster, Austritt ⇒ wieder angeheftet). Warden-Vektoren
+  unverändert grün. Zeilen `main`: `:kern` 10 624 (vorher 10 076), `:ui` 8 685 (8 172), `:laufzeit` 2 120 (2 091),
+  `:app` 1 931 (1 600; `src/debug` 2 269, vorher 2 083), `:daten` 2 178 (2 109), `:geraet` 1 682 (1 548), `:waechter`
+  606, `:design` 1 131. versionCode bleibt 6.
+- **Platzhalter-Routen** jetzt 4: M6 `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -957,6 +1019,22 @@ Mobilfunkweg (eigener Ausführer mit Debug-Fakten); Automaten, Pfad, Besitzliste
 | `${U} automatik_werte` | `--ez sim`, `--es schwellen`, `--ez wlan`, `--ez bt`, `--ei funk_minuten` | Automatik-Einstellungen **ohne PIN** (Debug), danach Termin-Selbstheilung |
 | `${U} reaktion_setzen` | `--es art <ART> --es aktionen "MELDEN,SPERREN"` [`--es id <katalogId>`] bzw. `--ez standard true` | E-13 über den echten Pfad (OBERFLAECHE, simulierte PIN: `versuch=1 BRAUCHT_FRISCHE_PIN`, `versuch=2 …`), danach `jetzt=… eigen=… erlaubt=…` |
 | `${W} ausfall_test` | `--es id <WAECHTER>` | E-84: Ausfall über die echte Gesundheit ⇒ Meldung `warnungen`, Deep-Link `Waechter/{id}` (einmal je Ausfall; `lauf --es id` meldet die Rückkehr) |
+
+**Seit M6 Dl. 1** – Kiosk über `U` (`AutomatikDebugReceiver`), Ausgabe `logcat -d -s VigilDebug:I Vigil:I
+VigilSignal:I`; jede Ausgabe endet mit `kiosk_stand: Kioskstand(aktiv=…, strenge=…) lage=Kiosklage(erlaubt=…,
+merkmale=…, startbildschirm=…) lockTaskModeState=0|1|2 besitz=[…] android=…` (0 = keiner, 1 = Kiosk/LOCKED).
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `${U} kiosk_test` | `--ez ein true --es strenge STRENG\|STANDARD\|SCHNELL`, optional `--es herkunft OBERFLAECHE\|KACHEL\|REAKTION`, `--ez bestaetigen true`, `--es simulation NUR_PIN\|KEINER`, `--es fremd <paket>` | `Auftrag.Kiosk(ein)` durch den **echten** Pfad (L2 mit echten Fakten; `simulation` nimmt Auswege nur weg): `kiosk_test ein … versuch=1: AUSGEFUEHRT\|BRAUCHT_BESTAETIGUNG codes=[…]\|VERWEIGERT grund=… codes=[…]`; `bestaetigen` bestätigt die Rückfrage (Wort automatisch); ausgeführt ⇒ Kiosk-Bildschirm. `--ez ein false` = `Kiosk(aus)` mit **simulierter PIN** (`versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT`) |
+| `${U} kiosk_notruf_bestaetigen` | optional `--ez zuruecknehmen true` | L2C „Notruf im Kiosk geprüft“ **ohne PIN** (nur Debug; `src/main`: Seite Kiosk mit PIN). Kein Notruf-Test! |
+| `${U} kiosk_austritt_simulieren` | – | derselbe Weg wie `onLockTaskModeExiting`: `kiosk_austritt_simulieren: wieder angeheftet` (bei aktivem Kiosk) bzw. `Kiosk regulär beendet` |
+| `${U} wachhund_test` | `--ei anzahl 3` | n Prozessanker-Bindungen jetzt: `wachhund_test 1: Wachhund: 1 Prozessstart(s) in 60 s` … `3: Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk – fortgesetzt (…)` bzw. `(Kiosk aus, nur Zustand)` |
+| `${U} kiosk_stand` | – | nur die Stand-Zeile |
+| `${A} kachel --es id kiosk` | `--ez ziel true` (Antippen) bzw. `--ez ziel false` (Beenden mit Herkunft KACHEL), `--ez oeffnen true` | wie die Kachel: aus ⇒ `AUSGEFUEHRT` + Kiosk-Bildschirm bzw. `VERWEIGERT codes=[…, KACHEL_NUR_IN_APP]`; an ⇒ `ENTSCHAERFEN`; `ziel false` ⇒ `VERWEIGERT codes=[KACHEL_NUR_IN_APP]` |
+
+Simulator (Einstellungen → „Simulator (Debug)“): Schalter **„Neustart unterdrücken (E-88)“** (Standard an) – kein
+`reaktion_setzen … MELDEN` mehr vor den Neustart-Fällen nötig.
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -1339,7 +1417,7 @@ Emulator setzen“ (auch nicht `usb_data_signaling` – die Hardware-Option nur 
 | D3-2 Reihenfolge | `${A} setzen --es id lockscreen_lockdown --ez ziel true`; `${U} offline_test --ei minuten 65`; dann (online) `${U} netzweg_test --ez mobilfunk true --ez gesperrt true`, `${U} signal --es art BILDSCHIRM_AUS --ez gesperrt true`; `${U} besitzliste` | Besitzliste `diebstahl_sperre` enthält **schon beim ersten** Bildschirm-aus `no_change_wifi_state`, `no_config_mobile_networks` |
 | D3-4 Protokoll-Klartexte | Seite Protokoll nach Notfall-PIN-/Fehlversuch-Karten | „Notfall-PIN eingegeben (Gefahr)“, „Fehlversuche an der Displaysperre (Warnung)“, „USB-Debugging eingeschaltet …“ – nie „Notfall pin“, „Fehlversuche schwelle“, „Adb an“ |
 | D2-6 Ziffernblock | `uiautomator dump` im PIN-Dialog einer App-Seite, auf der Kachel-Seite „Gerät neu starten“, in „PIN ändern“, im Einführungs-PIN-Schritt (nach `reset`) und in der Notfall-PIN-Eingabe | die Taste „1“ hat überall **dieselbe** y-Koordinate (±2 px), ebenso „Prüfen/Weiter“ |
-| Simulator 30/30 | Einstellungen → „Simulator (Debug)“; Schalter „Debug-Fakt gesperrt“ an; vorher `${U} reaktion_setzen` für `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` auf `MELDEN` (sonst **Neustart**); dann jeden Knopf (30) einmal, je Art ≥ 60 s Abstand nur bei Wiederholung | je Knopf Zeile `simulator <ART> (Stufe …, Kanal …): …`; K-C: USB „Ereignis USB_BEI_SPERRE/GEFAHR“ (Schalter aus ⇒ „kein Ereignis“), Fehlversuch HINWEIS ohne Meldung, Schwelle WARNUNG `warnungen`, Displaysperre/Biometrie GEFAHR `gefahr`, abgesicherter Start WARNUNG, unerwarteter Neustart HINWEIS ohne Meldung, SIM GEFAHR (Schalter aus ⇒ „bewusst nicht ausgelöst“), offline WARNUNG, **Notfall-PIN „Kanal keiner – stumm, keine Benachrichtigung erwartet“** (`dumpsys notification` ohne neue Vigil-Meldung), Zustandswechsel „nur gezählt“; echte Zähler unverändert (`${W} lauf --es id FEHLVERSUCHE` ⇒ 0) |
+| Simulator 30/30 | Einstellungen → „Simulator (Debug)“; Schalter „Debug-Fakt gesperrt“ an; vorher `${U} reaktion_setzen` für `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` auf `MELDEN` (sonst **Neustart**; *ab M6 Dl. 1 unnötig: Schalter „Neustart unterdrücken (E-88)“, Standard an*); dann jeden Knopf (30) einmal, je Art ≥ 60 s Abstand nur bei Wiederholung | je Knopf Zeile `simulator <ART> (Stufe …, Kanal …): …`; K-C: USB „Ereignis USB_BEI_SPERRE/GEFAHR“ (Schalter aus ⇒ „kein Ereignis“), Fehlversuch HINWEIS ohne Meldung, Schwelle WARNUNG `warnungen`, Displaysperre/Biometrie GEFAHR `gefahr`, abgesicherter Start WARNUNG, unerwarteter Neustart HINWEIS ohne Meldung, SIM GEFAHR (Schalter aus ⇒ „bewusst nicht ausgelöst“), offline WARNUNG, **Notfall-PIN „Kanal keiner – stumm, keine Benachrichtigung erwartet“** (`dumpsys notification` ohne neue Vigil-Meldung), Zustandswechsel „nur gezählt“; echte Zähler unverändert (`${W} lauf --es id FEHLVERSUCHE` ⇒ 0) |
 | Release ohne Simulator | (Opus belegt, siehe Dl. 4) | optional `apkanalyzer` wiederholen |
 
 Am Ende: Reaktionen auf Standard, Automatik-Werte zurück (Seite oder `${U} automatik_werte`), Notfall-PIN entfernt,
@@ -1365,6 +1443,38 @@ als **`vigil-do-gesperrt`** (`tools/emulator.sh` bzw. `adb emu avd snapshot save
 Entsperren per `input keyevent KEYCODE_WAKEUP` + `input text <Test-Sperr-PIN>` + `input keyevent 66`; Karten 01–09
 ohne `--ez gesperrt`. Am Ende `locksettings clear --old <Test-Sperr-PIN>` und `reset` auf `vigil-do-basis`.
 
+## Emulatortest M6 Dl. 1 – Anleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK (versionCode 6, Commit laut
+Info) installieren, App öffnen, Einführung abschließen (PIN, Codes als „Test-Code“ notieren, Export, Stufe Alltag).
+Abkürzungen `A`, `L`, `W`, `U`, `S=adb -s emulator-5556 shell` wie oben; Bedienung per `uiautomator dump` + `input
+tap` (Bildschirmschutz vorher aus, am Ende an). Lock-Task-Beleg: `${S} dumpsys activity activities | grep -i
+locktask` (`mLockTaskModeState=LOCKED` bzw. `NONE`) und `${S} dumpsys device_policy | grep -i -A3 "lock task"`.
+**Notruf:** den Knopf „Notruf“ **nie antippen**, keine Notruf-Wahl am Sperrbildschirm öffnen, keinen Dialer starten –
+nur prüfen, dass der Knopf sichtbar ist (Text „Notruf“ im Dump). Die Notruf-Bestätigung (L2C) setzt nur der Debug-Befehl
+`kiosk_notruf_bestaetigen` (synthetisch). **Hinweis:** Während eines Kiosks setzt Vigil `safe_boot` und `factory_reset`
+als Laufzeitwirkung (Warden-Muster) und nimmt sie beim Beenden zurück; hängt der Kiosk, `tools/emulator.sh reset`.
+**Neustart-Karten** (02) vorher ankündigen; danach `wait-for-device` + `sys.boot_completed=1`, ggf. `tools/emulator.sh
+start`.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M6-01 a Kiosk Start (Seite) | Start → Wächter → „Kiosk“; Strenge „Standard“; „Kiosk starten (Standard)“; Dump; `${U} kiosk_stand`; `dumpsys activity … locktask`; `${U} besitzliste` | Seite zeigt „Prüfstelle: erlaubt – n prüfbare Ausstiege“; nach dem Start Kiosk-Fläche „Vigil-Kiosk“ mit Uhrzeit, „Kiosk aktiv – Standard“, Knopf **„Notruf“ sichtbar** (nicht antippen), „Beenden …“; `kiosk_stand: … aktiv=true, strenge=STANDARD … erlaubt=true … startbildschirm=true lockTaskModeState=1`; `mLockTaskModeState=LOCKED`; Besitzliste `kiosk=[factory_reset, safe_boot]`; Protokoll Vorgang „Kiosk ein (STANDARD, Anlass Nutzer)“ |
+| V-M6-01 b Home/Zurück wirkungslos | im Kiosk `${S} input keyevent KEYCODE_HOME`, dann `${S} input keyevent KEYCODE_BACK`, Dump; `${S} dumpsys activity activities \| grep -i "mResumedActivity\|topResumed"` | Home: weiter die Kiosk-Fläche (Alias `KioskStartAlias` = Kiosk), kein Launcher; Zurück: Hinweis „Zurück ist im Kiosk gesperrt …“, Kiosk bleibt; `LOCKED` |
+| V-M6-01 c Ausstieg nur mit PIN/Code | „Beenden …“: PIN-Dialog **ohne** Biometrie-Knopf; erst „Abbrechen“ (Kiosk bleibt), dann falsche PIN (Kiosk bleibt), dann richtige PIN; danach `kiosk_stand`, `besitzliste`, `dumpsys … locktask`; Gegenprobe mit Wiederherstellungscode (neuer Start, „Mit Wiederherstellungscode“) | Abbruch/falsch ⇒ weiter `LOCKED`; richtige PIN ⇒ Toast „Kiosk beendet.“, `NONE`, `aktiv=false … startbildschirm=false`, Besitzliste ohne `kiosk`, `dumpsys device_policy` ohne Lock-Task-Paket; Protokoll „Kiosk aus“; Code ⇒ ebenso, ein Code weniger |
+| V-M6-01 d STRENG ohne/mit Notruf-Bestätigung | Seite Kiosk: „Streng“ wählen ⇒ Urteil „Rückfrage beim Start – Notruf …“; `${U} kiosk_test --ez ein true --es strenge STRENG --es herkunft KACHEL`; dann `${U} kiosk_notruf_bestaetigen`; Seite neu laden; „Kiosk starten (Streng)“; `kiosk_stand`; Home-Taste; Beenden mit PIN | Kachel-Weg: `VERWEIGERT … codes=[L2C_NOTRUF_UNBESTAETIGT, KACHEL_NUR_IN_APP]`; nach der Bestätigung „Bestätigt: Notruf im Kiosk geprüft.“, Start ohne Rückfrage, `merkmale=32` (nur `KEYGUARD`; STANDARD = 55, SCHNELL = 63), Home-Taste ohne Wirkung; Beenden wie c |
+| V-M6-02 Kiosk nach Neustart (**Neustart**) | Kiosk „Standard“ starten; `${S} svc power reboot`; nach dem Start ohne Antippen Dump, `kiosk_stand`, `logcat -d -s Vigil:I VigilTakt:I \| grep -i kiosk`, `${L} boot` (Boot-Schritte) | nach dem Start sofort die Kiosk-Fläche (Alias als Startbildschirm), `LOCKED`, `aktiv=true`; Log `Kiosk beim Start: fortgesetzt (STANDARD), Kiosk-Bildschirm gezeigt` bzw. Boot-Schritt `Kiosk fortsetzen: fortgesetzt (STANDARD)…`; danach Beenden mit PIN |
+| Kachel ein/aus | `${U} kiosk_notruf_bestaetigen --ez zuruecknehmen true`; `${A} kachel --es id kiosk --ez ziel true`; `kiosk_stand`; `${A} kachel --es id kiosk --ez ziel false`; `${A} kachel --es id kiosk --ez ziel true` (jetzt an) ; `${A} kachel --es id kiosk --ez oeffnen true` | 1: `antippen stand=INAKTIV: AUSGEFUEHRT` (Vorgabe Standard) + Kiosk-Fläche; 2: `VERWEIGERT codes=[KACHEL_NUR_IN_APP]`; 3: `ENTSCHAERFEN`; 4: Seite „Kiosk beenden“ mit PIN-Dialog (ohne Biometrie) ⇒ mit PIN beendet, Toast „Kiosk beendet.“ |
+| L2-Verweigerung ohne Codes (synthetisch) | `${U} kiosk_test --ez ein true --es strenge SCHNELL --es simulation NUR_PIN`; dann `--es herkunft KACHEL --es simulation NUR_PIN`; dann `--es simulation KEINER`; `--es fremd com.example.app` | 1: `BRAUCHT_BESTAETIGUNG codes=[L2B_ZU_WENIG_AUSSTIEGE]` (nur PIN ⇒ Rückfrage); 2: `VERWEIGERT … [L2B_ZU_WENIG_AUSSTIEGE, KACHEL_NUR_IN_APP]`; 3: `VERWEIGERT … [L2A_PIN_SPEICHER, …]`; 4: `VERWEIGERT … [L2D_FREMD_APP]`; jeweils `aktiv=false`, `NONE` |
+| Austritt ohne Nachweis | Kiosk starten (Standard); `${U} kiosk_austritt_simulieren`; dann **echt**: `${S} am task lock stop` (beendet den Lock Task am Kiosk vorbei, falls der Befehl auf API 35 existiert); `dumpsys … locktask`; `dumpsys notification --noredact \| grep -A6 de.ble1st.vigil` | Simulation: `wieder angeheftet`, Meldung Kanal `warnungen` „… Kiosk ohne Nachweis verlassen – sofort wieder angeheftet“, Protokoll Ausfall-Zeile; echt: Log `Signal SPERRMODUS_AUS`, `Kiosk-Austritt: wieder angeheftet`, binnen ~1 s wieder `LOCKED` (sonst Befund); am Ende Beenden mit PIN |
+| Wachhund (#47) | Kiosk aus: `${U} wachhund_test`; Kiosk an (Standard): `${U} wachhund_test`; Wächter-Seite „Kiosk“ | aus: dritter Aufruf `… (Kiosk aus, nur Zustand)`, Zustandszeile, keine Meldung; an: `… bei aktivem Kiosk – fortgesetzt (STANDARD)…`, Ausfall-Meldung `warnungen` „Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk“, Kiosk bleibt `LOCKED` |
+| `KIOSK_EIN` als Reaktion (Sim.) | `${U} reaktion_setzen --es art OFFLINE_SEIT --es aktionen "MELDEN,KIOSK_EIN"`; `${U} kiosk_notruf_bestaetigen --ez zuruecknehmen true`; `${U} offline_test --ei minuten 20 --es schwellen 15`; Protokoll; dann `${U} kiosk_notruf_bestaetigen`, > 60 s warten, `${U} offline_test --ei minuten 20 --es schwellen 15`; am Ende Beenden mit PIN, `reaktion_setzen --es art OFFLINE_SEIT --ez standard true`, Schwellen zurück | ohne Bestätigung: Reaktionszeile `OFFLINE_SEIT: KIOSK_EIN – Verweigert [L2C_NOTRUF_UNBESTAETIGT]`, kein Kiosk; mit: `KIOSK_EIN – Ausgefuehrt, Kiosk-Bildschirm gezeigt`, Kiosk **Streng** (`merkmale=32`), Anlass Reaktion |
+| E-87 Fehlversuchs-Schutz | Seite Automatik: Schalter „Reagieren (Fehlversuchs-Schutz)“ aus (PIN); `${W} fehlversuch --ei anzahl 5`; Protokoll; Schalter wieder an | ohne ID: `FEHLVERSUCHE_SCHWELLE` + Meldung `warnungen`, Reaktionszeile `NEUSTART_BFU – übersprungen: Fehlversuchs-Schutz (failed_attempts_guard) nicht im Soll …`, **kein** Neustart; am Ende `fehlversuch --ez richtig true` |
+| E-88 Simulator | Simulator-Seite: Schalter „Neustart unterdrücken (E-88)“ an (Standard); Knopf `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN`, `USB_BEI_SPERRE` (mit `forensik_schutz`) | kein Neustart; Protokoll je Fall „‹ART›: NEUSTART_BFU – Neustart unterdrückt (Debug)“, Melden wie bisher (Notfall-PIN stumm) |
+
+Am Ende: Kiosk beendet (PIN), Notruf-Bestätigung zurückgenommen, Reaktionen Standard, Bildschirmschutz an,
+`tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-D1-2026-10-08.md`.
+
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
@@ -1374,19 +1484,21 @@ ohne `--ez gesperrt`. Am Ende `locksettings clear --old <Test-Sperr-PIN>` und `r
 4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
    SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter.
 5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
-6. Kiosk-Fakten bis M6 leer; Reaktion `KIOSK_EIN` wählbar, wirkt mit M6; signierter Export + `ExportPruefen` in M6.
+6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
+   Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` in M6 Dl. 2.
 7. FRP-Konten-Einstellung in M7 (E-54).
-8. 5 Platzhalter-Routen (M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`).
+8. 4 Platzhalter-Routen (M6 `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`).
 9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
 10. #16 Auto-Revoke lesbar? (Core-M6); Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
-11. **`failed_attempts_guard`** (Katalog-ID, Alltag) hat **keine** Laufzeitwirkung: der Fehlversuchs-Schutz #32 läuft
-    immer (Wirkung über die Reaktionstabelle). Die Seite Automatik zeigt deshalb keinen Schalter dafür
-    (Entscheidungsvorschlag im Bericht).
+11. ~~`failed_attempts_guard` ohne Laufzeitwirkung~~ – **erledigt mit E-87** (M6 Dl. 1): die ID bindet den Neustart
+    ab der Schwelle, Schalter auf der Seite Automatik.
 12. Wochenbericht-Zähler der Laufzeitwirkungen (E-77) in M6.
 
 ## Nächste Schritte
 
 - Sonnet-Test „Emulatortest M5 (Gesamt)“ mit `reset` und Debug-APK 0.6.0 (6); danach M5 abgeschlossen.
-- M6: Kiosk (#46–#48, L2, `KIOSK_EIN` echt), Wochenbericht, signierter Export + `ExportPruefen`, Auto-Revoke-Zustand,
-  Netzprotokoll (E-14), Ausweg-Bewerter; Seiten `Kiosk`, `Wochenbericht`, `Export`.
+- Sonnet-Test „Emulatortest M6 Dl. 1“ (Kiosk) mit `reset` und Debug-APK.
+- M6 Dl. 2: signierter Export + `ExportPruefen` + Export-Erinnerung + E-38 (Schlüsselverlust-Ausweg), Seiten `Export`,
+  `ExportPruefen`. M6 Dl. 3: Wochenbericht, Ausweg-Bewerter #67, Netzprotokoll (E-14), Auto-Revoke-Zustand, Seite
+  `Wochenbericht`, Version 0.7.0.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).
