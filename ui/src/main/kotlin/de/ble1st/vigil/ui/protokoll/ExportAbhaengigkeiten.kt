@@ -1,0 +1,58 @@
+package de.ble1st.vigil.ui.protokoll
+
+import android.net.Uri
+import de.ble1st.vigil.kern.bericht.Exportgrund
+import de.ble1st.vigil.kern.protokoll.Exportbefund
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/** Eine archivierte Kette (E-38) auf der Seite Export. */
+data class Archivzeile(val name: String, val bytes: Long)
+
+/**
+ * Was die Seite „Export“ zeigt (M6 Dl. 2).
+ *
+ * @property offeneZeilen Zeilen seit dem letzten Export; [fuellstand] ihr Anteil an der Kürzungsgrenze in %.
+ * @property hinweis Klartext der Export-Erinnerung (#55).
+ * @property schluesselFehlt E-38-Lage: Protokollschlüssel rechnet nicht bei nicht leerem Protokoll.
+ * @property ausweg Ergebnis des letzten E-38-Auswegs in diesem Prozess (`null` = keiner).
+ */
+data class Exportbild(
+    val letzterExportWandMs: Long?,
+    val exporte: Int,
+    val offeneZeilen: Long?,
+    val fuellstand: Int?,
+    val grund: Exportgrund,
+    val hinweis: String,
+    val schluesselFehlt: Boolean,
+    val archive: List<Archivzeile>,
+    val kette: Kettenbefund?,
+    val ausweg: String? = null,
+)
+
+/**
+ * Was die Seiten „Export“ und „ExportPruefen“ (Plan §3.4, M6 Dl. 2) von außen brauchen; `:app` implementiert es.
+ * Die Prüfung **liest nur** (E-7: kein Import). Der E-38-Ausweg verlangt Bestätigungswort **und** frische PIN.
+ */
+interface ExportAbhaengigkeiten : NachweisAbhaengigkeiten {
+    suspend fun exportbild(): Exportbild?
+
+    /** Signierter Export nach [ziel] (SAF `CreateDocument`); setzt bei Erfolg `letzterExportWandMs`. */
+    suspend fun exportieren(ziel: Uri): Boolean
+
+    /** Exportdatei [quelle] (SAF `OpenDocument`) prüfen; `null` = nicht lesbar. Verändert nichts. */
+    suspend fun exportPruefen(quelle: Uri): Exportbefund?
+
+    /** E-38: neuer Protokollschlüssel, alte Kette archiviert – nur mit [wort] und frischer PIN im selben Vorgang. */
+    suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort
+}
+
+/** Dateiname des Exports: `vigil-export-JJJJMMTT-HHMM.zip` (Einführung und Seite Export). */
+object Exportname {
+    private val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+
+    fun jetzt(zeit: LocalDateTime = LocalDateTime.now()): String = "vigil-export-${FORMAT.format(zeit)}.zip"
+}

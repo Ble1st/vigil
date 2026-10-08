@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui
 import de.ble1st.vigil.ui.einstellungen.EingabeAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.EinstellungenAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.KachelAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.ExportAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollAbhaengigkeiten
 import de.ble1st.vigil.ui.schutz.AppsAbhaengigkeiten
@@ -31,4 +32,5 @@ interface Oberflaeche :
     EingabeAbhaengigkeiten,
     ReaktionenAbhaengigkeiten,
     AutomatikAbhaengigkeiten,
-    KioskAbhaengigkeiten
+    KioskAbhaengigkeiten,
+    ExportAbhaengigkeiten

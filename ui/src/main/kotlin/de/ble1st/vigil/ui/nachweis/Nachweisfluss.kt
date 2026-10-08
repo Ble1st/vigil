@@ -155,6 +155,7 @@ class Nachweisfluss(
      */
     fun mitWortUndPin(codes: List<Pruefcode>, pruefen: suspend (CharArray) -> Pinantwort) {
         auftrag = null
+        freigabe = Freigabe.KEINE
         pruefer = pruefen
         biometrieAktion = null
         zuletztBestanden = false
@@ -211,6 +212,9 @@ class Nachweisfluss(
             pinAntwort(a, code = true)
         }
     }
+
+    /** Das im Wort-Dialog bestätigte (kanonische) Wort dieses Vorgangs – E-38 reicht es an `:app` weiter. */
+    val bestaetigtesWort: String? get() = freigabe.wort
 
     fun hinweisSchliessen() {
         hinweis.value = null

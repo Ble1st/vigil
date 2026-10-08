@@ -69,6 +69,12 @@ fun StartInhalt(z: StartZustand, onOeffnen: (Seite) -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("start_ausfall"),
             ) { Text(stringResource(R.string.start_ausfall_weg)) }
         }
+        if (lage.schluesselFehlt) {
+            Button(
+                onClick = { onOeffnen(Seite.EXPORT) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("start_schluessel"),
+            ) { Text(stringResource(R.string.start_schluessel_weg)) }
+        }
         if (lage.einfuehrungOffen) {
             Button(
                 onClick = { onOeffnen(Seite.EINFUEHRUNG) },
@@ -100,10 +106,7 @@ private fun LageKarte(l: Lage) {
                 else -> l.offen.toString()
             },
         )
-        Zeile(
-            stringResource(R.string.lage_export),
-            l.letzterExportWandMs?.let(::datum) ?: stringResource(R.string.export_nie),
-        )
+        ExportZeilen(l)
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
         l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w) }
@@ -124,6 +127,22 @@ private fun LageKarte(l: Lage) {
                 else -> c.toString()
             },
         )
+    }
+}
+
+/** #55 Export-Erinnerung und E-38 Schlüssel fehlt (M6 Dl. 2). */
+@Composable
+private fun ExportZeilen(l: Lage) {
+    Zeile(
+        stringResource(R.string.lage_export),
+        (l.letzterExportWandMs?.let(::datum) ?: stringResource(R.string.export_nie)) +
+            if (l.exportFaellig) " – " + stringResource(R.string.lage_export_faellig) else "",
+    )
+    l.exportHinweis?.takeIf { l.exportFaellig }?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("lage_export_hinweis"))
+    }
+    if (l.schluesselFehlt) {
+        Zeile(stringResource(R.string.lage_schluessel), stringResource(R.string.lage_schluessel_fehlt))
     }
 }
 

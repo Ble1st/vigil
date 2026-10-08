@@ -17,6 +17,9 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
  * @property netzwegAusgesetzt #40: die WLAN-Sperre ist mangels Mobilfunk-Datenweg ausgesetzt (Soll bleibt).
  * @property offlineMinuten #39: das Gerät ist seit so vielen Minuten ohne Netz (`null` = online/unbekannt).
  * @property ausfaelle Namen der Wächter/Automaten mit **Ausfall** (#23) – färbt die Aussage (M5-D3-Befund 1).
+ * @property exportFaellig #55: Export älter als 30 Tage/nie oder Füllstand > 80 % ([exportHinweis] = Klartext).
+ * @property schluesselFehlt E-38: Protokollschlüssel fehlt bei nicht leerem Protokoll ⇒ „Achtung“, Weg zur Seite
+ *   Export.
  */
 data class Lage(
     val deviceOwner: Boolean,
@@ -31,6 +34,9 @@ data class Lage(
     val netzwegAusgesetzt: Boolean = false,
     val offlineMinuten: Long? = null,
     val ausfaelle: List<String> = emptyList(),
+    val exportFaellig: Boolean = false,
+    val exportHinweis: String? = null,
+    val schluesselFehlt: Boolean = false,
 )
 
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */

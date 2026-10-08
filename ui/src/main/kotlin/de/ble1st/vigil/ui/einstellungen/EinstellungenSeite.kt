@@ -6,8 +6,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.annotation.StringRes
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -51,9 +49,8 @@ fun EinstellungenSeite(vm: EinstellungenViewModel, zurueck: () -> Unit, wege: Ei
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { vm.exportieren(it) }
-    val dateiname = stringResource(R.string.einf_export_dateiname)
-    EinstellungenInhalt(z, zurueck, wege, vm::hinweise, vm::biometrie) { export.launch(dateiname) }
+    // M6 Dl. 2: „Export“ führt auf die Seite Export (signierter Export, Prüfung, Archive).
+    EinstellungenInhalt(z, zurueck, wege, vm::hinweise, vm::biometrie, wege.export)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
@@ -326,4 +323,3 @@ private const val CODE_MAX = 32
 internal fun datum(wandMs: Long): String =
     DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
 
-private const val ZIP = "application/zip"

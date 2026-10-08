@@ -126,7 +126,6 @@
     <string name="einf_export_text">Sichere das Protokoll einmal außerhalb von Vigil, zum Beispiel auf eine Speicherkarte. So bleibt ein Nachweis, auch wenn das Gerät verloren geht. Der signierte Export folgt später.</string>
     <string name="einf_export_knopf">Ziel wählen und exportieren</string>
     <string name="einf_export_fehler">Der Export ist gescheitert. Bitte ein anderes Ziel wählen.</string>
-    <string name="einf_export_dateiname">vigil-protokoll.zip</string>
     <string name="einf_stufe_titel">Stufe wählen</string>
     <string name="einf_stufe_text">Alltag schützt gegen die häufigsten Angriffe und bleibt bequem. Festung sperrt zusätzlich Bedienungshilfen, Updates und mehr. Du kannst später wechseln.</string>
     <string name="einf_stufe_vorschau">Richtlinien an: %1$d · aus: %2$d</string>

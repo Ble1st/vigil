@@ -1,11 +1,11 @@
 # Stand Vigil
 
 **Stand:** 08.10.2026 · Version **0.6.0 (versionCode 6)**, Unreleased 0.7.0 · Meilenstein **M6 Kiosk, Berichte,
-Export – Durchlauf 1 von 3**: Vigil-Kiosk (#46–#48) mit L2 im Änderungspfad, `KioskActivity`, Startbildschirm-Alias,
-Kiosk-Kachel, Seite Kiosk, Wachhund, Fortsetzen nach Neustart; E-87 (`failed_attempts_guard` bindet die Reaktion),
-E-88 (Simulator „Neustart unterdrücken“). Offen: Sonnet-Test **„Emulatortest M6 Dl. 1“** (Anleitung unten), M5-Gesamttest
-(läuft parallel), E-20. M5 im Code abgeschlossen (0.6.0), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen,
-M0 grün.
+Export – Durchlauf 2 von 3**: signierter Export (Manifest + HMAC), `ExportPruefen` am Gerät, Export-Erinnerung (#55),
+E-38-Ausweg bei verlorenem Protokollschlüssel, Seiten `Export`/`ExportPruefen`, E-89 (Kiosk-Ausstieg ohne Biometrie im
+Pfad), E-91 (einzige Ausnahme zu E-29), E-90/E-92; Durchlauf 1: Vigil-Kiosk (#46–#48). Offen: Sonnet-Tests
+**„Emulatortest M6 Dl. 1“** und **„Emulatortest M6 Dl. 2“** (Anleitungen unten), E-20. M5 abgeschlossen (Gesamttest grün,
+Befunde siehe unten), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -890,6 +890,81 @@ M0 grün.
   606, `:design` 1 131. versionCode bleibt 6.
 - **Platzhalter-Routen** jetzt 4: M6 `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`.
 
+### M6 Durchlauf 2 (signierter Export, ExportPruefen, Erinnerung #55, E-38, E-89…E-92) – 08.10.2026
+
+- **Entscheidungen E-89…E-92** im Plan (eigener Commit). **E-89:** `PinNachweis` trägt die `Nachweisquelle`
+  (PIN/CODE/BIOMETRIE, gesetzt von der `Nachweisstelle` über `FrischePin.bestaetigt(quelle)`); `Auftrag.Kiosk(aus)` mit
+  Biometrie-Nachweis ⇒ `VERWEIGERT` „Nachweisquelle nicht zulässig …“ (ohne Prüfcode, Nachweis nicht verbraucht); PK-1
+  um die Quelle erweitert. **E-90:** Test „jede Strenge enthält `KEYGUARD`“ (`:geraet/LockTaskTest`). **E-91:** der
+  Kiosk-Ausstieg wirkt ohne schreibbares Protokoll (Teilabbruch „Protokoll“, seit Dl. 1) – Test „einzige Ausnahme zu
+  E-29“ (Richtlinien-Aufträge und Kiosk-Start ohne Protokoll ohne Wirkung) + Konsist (Vermerk nur im `Kioskpfad`).
+  **E-92:** Vermerk in „Nie am Emulator setzen“.
+- **Signierter Export** (`kern/protokoll/Exportformat`, `:daten/export/Exporteur`; ersetzt den einfachen Export aus M3,
+  Einführung und Debug nutzen denselben Exporteur): ZIP `vigil-export-JJJJMMTT-HHMM.zip` mit
+
+  | Datei | Inhalt |
+  |---|---|
+  | `protokoll.jsonl`, `kopf.json` | Protokolldatei und Kettenkopf unverändert (unter der Sperre der Datei gelesen) |
+  | `lagebericht.json` | Zeit (Wand/Lauf), `BOOT_COUNT`, Version/versionCode/Commit, Android-Version, Device Owner, Stufe, Zusatz, Soll-IDs, offene IDs, je Wächter letzter Lauf/Erfolg/Ausfall, Kettenbefund, Zeilen, Kiosk aktiv, Exportzähler – **keine** Seriennummer, MAC, IMEI, Konten |
+  | `archiv/kette-….jsonl`, `….kopf.json` | archivierte Ketten nach E-38 |
+  | `manifest.json` | Format `vigil-export/1`, Zeit, je Datei Name, SHA-256, Größe |
+  | `signatur.json` | HMAC-SHA256 über `"vigil-export/1\nmanifest\n" + manifest.json` mit `vigil_protokoll_mac`, dazu `manifestSha256` (Prüfwert ohne Keystore – belegt nur heiles Manifest); ohne rechnenden Schlüssel `mac = null` + Grund |
+
+  **Beweiskraft:** die Signatur beweist die Unverändertheit **gegenüber diesem Gerät** (nur dessen Keystore-Schlüssel
+  rechnet sie nach); eine Prüfung auf anderem Gerät/PC ist kein Ziel (V1, E-7). Die eigene Format-Kennung verhindert
+  Verwechslung mit Zeilen-MACs. Nach dem Export: `letzterExportWandMs`, Zähler, letzte exportierte Laufnummer
+  (`zustand/export.json`, additiv), Zeile SICHERHEIT „Export geschrieben (signiert, n Zeilen bis Laufnummer …,
+  k Archive, Manifest …)“. **Abweichung Plan §2.7/§4.6:** dort stand ECDSA-Schlüssel `vigil_export_signatur` mit
+  Fingerabdruck; laut Auftrag HMAC mit dem Protokollschlüssel (Entscheidungsvorschlag im Bericht).
+- **ExportPruefen** (`kern/protokoll/Exportpruefung`, rein; `:daten/Exportleser` mit Grenzen 32 MiB/256 Dateien, keine
+  Ordner): liest nur (E-7). Manifest (fehlt/verändert/nicht im Manifest), Signatur (GUELTIG/PASST_NICHT/NICHT_PRUEFBAR/
+  FEHLT), Kette mit dem Kopf aus dem Export (mit MAC, wenn der Schlüssel passt; passt schon die MAC der ersten Zeile
+  nicht – fremdes Gerät/alter Schlüssel – nur Verkettung, Urteil nie „intakt“), Präfix gegen die heutige Kette („Teil der
+  heutigen Kette bis Laufnummer n“ / „abweichend ab n“ / „liegt vor der heutigen Kette (gekürzt)“), Archive nur
+  verkettet. Urteil: INTAKT, ABBRUCH, **BRUCH** (Datei verändert oder Kettenbruch – V-M6-05), SIGNATUR_PASST_NICHT,
+  UNPRUEFBAR, KEIN_EXPORT.
+- **Export-Erinnerung #55** (`kern/bericht/Exporterinnerung`): fällig bei „letzter Export > 30 Tage oder nie“ oder
+  **Füllstand** > 80 % der Kürzungsgrenze (2 100 Zeilen) **seit dem letzten Export** (Kopf-Laufnummer − letzte
+  exportierte Laufnummer; so mahnt ein eingeschwungenes Protokoll nicht nach jedem Export). Startseite: Zeile „Letzter
+  Export … – fällig“ + Klartext; Wochenbericht: `exportZeile` (Hook für Dl. 3); Benachrichtigung im Kanal **`bericht`**
+  (`Melder.berichten`, Antippen ⇒ Seite Export) **einmal je Fälligkeit** (Fälligkeit = Grund + letzter Export),
+  entprellt 7 Tage; geprüft im 6-h-Takt und beim Dienststart. L1-Export-Frische ≤ 7 Tage unverändert.
+- **E-38 Schlüsselverlust-Ausweg** (`:daten/protokoll/Schluesselausweg`, `kern/protokoll/Schluesselwechsel`): nur wenn
+  das Protokoll nicht leer ist **und** `vigil_protokoll_mac` nicht rechnet. Startseite „Achtung.“ + Knopf „Zur Seite
+  Export“; Seite Export „Neuen Schlüssel anlegen (Wort und PIN)“ ⇒ Bestätigungswort, dann frische PIN im selben Vorgang
+  (`Exportdienst.schluesselNeu` → `Nachweisstelle.mitPin`). Ablauf: Schlüssel-Eintrag löschen → `protokoll.jsonl` und
+  `kopf.json` nach `protokoll/archiv/kette-JJJJMMTT-HHMMSS.jsonl` / `.kopf.json` (schreibgeschützt, „unprüfbar
+  archiviert“, in jedem Export) → erste Zeile der neuen Kette (n = 1, neuer Schlüssel) = Zeile SICHERHEIT „Protokollschlüssel
+  neu angelegt (E-38, mit PIN und Bestätigungswort); vorige Kette unprüfbar archiviert als … (n Zeilen, letzte
+  Laufnummer …, letzter Hash …)“. Danach ist das Protokoll schreibbar, Änderungen wieder möglich (E-29); der Füllstand
+  zählt ab der neuen Kette.
+- **Seiten** `Export` (Stand: letzter Export, Zähler, Zeilen seit dem Export mit %, Hinweis; „Protokoll jetzt
+  exportieren“ per SAF `CreateDocument`; Erklärung der Signatur; Archiv-Liste; E-38-Abschnitt nur im Fehlerfall; Weg
+  zu `ExportPruefen`) und `ExportPruefen` (SAF `OpenDocument`, Ergebnis: Urteil, Signatur, Kette mit Position/Grund,
+  Präfix, Zeilen, Datei- und Archivbefunde, Hinweis zur Beweiskraft). Protokoll-Seite und Einstellungen („Export und
+  Prüfung …“) führen dorthin; der Einführungsschritt bleibt (signiert, neuer Dateiname). Platzhalter-Routen jetzt 2
+  (`Wochenbericht`, `Update`).
+- **Konsist** +3 (`ExportRegelnTest`): E-91-Vermerk nur im Kioskpfad, SAF-Dateiwahl nur `:ui`/`:app`, E-38 (`ausweg.ausfuehren(`
+  nur im `Exportdienst`, der Bestätigungswort und `mitPin` prüft; `archivieren(` nur im Ausweg; Protokollschlüssel
+  löschen in `src/main` nur in `Daten`); Regel „`bestaetigt()` nur Nachweisstelle“ kennt `bestaetigt(quelle)`.
+- **Tests:** PX-1 (Export → Prüfen INTAKT + Signatur gültig; jede Byte-Änderung in einer Protokollzeile ⇒ BRUCH mit
+  Manifest-Fehler und Kettenbruch; neu signiert ohne Schlüssel nie INTAKT), PX-2 (Präfix auch nach weiteren Zeilen und
+  Kürzung), PX-3 (E-38: neue Kette INTAKT auch nach Neustart, Vermerk verweist auf den letzten alten Hash, Archiv
+  byte-gleich und schreibgeschützt), PE-E1 (Erinnerung genau einmal je Fälligkeit), Fremdschlüssel/unsigniert/kein
+  Export, Datei-Roundtrips (Export-ZIP, Archiv, `ExportSpeicher` mit alter Datei), PK-1 mit Quelle, E-91, E-90.
+  Gesamt ****780** (729 Unit + 51 Konsist, vorher 756; +24)**. Zeilen `main`: `:kern` 11 206 (vorher 10 624), `:ui` 9 080 (8 685), `:daten` 2 412 (2 178), `:app` 2 125 (1 931; `src/debug` 2 391, vorher 2 269), `:laufzeit` 2 128 (2 120), `:geraet` 1 682, `:waechter` 606, `:design` 1 131. versionCode bleibt 6.
+
+### M5-Gesamttest-Befunde (Bericht `GERAETETEST-VIGIL-M5-2026-10-08.md`) – Stand
+
+| Befund | Stand |
+|---|---|
+| 1 Rückmeldungen am Seitenkopf bei gescrollter Seite unsichtbar | **offen** (Dl. 3: unten verankerte Rückmeldung in `VigilSeite` für alle Seiten mit Aufträgen) |
+| 2 ANR beim Prozessstart (`WorkManagerInitializer` auf dem Hauptfaden) | **offen** (Dl. 3: Default-Initializer per `tools:node="remove"` entfernen, `Configuration.Provider` lazy, Robolectric-Test „Receiver < 100 ms“) |
+| 3 Wort-Dialog zeigt internen Code | **erledigt**: Wort-Dialog nur Klartext (Titel + „was tun“), Code nur noch im Urteil-Dialog |
+| 4 „1 Tage“ | **erledigt**: `plurals au_tage` („1 Tag“, „3 Tage“) |
+| 5 Termin nach „Täglicher Neustart aus“ bis zur Selbstheilung geplant | **offen** – die Selbstheilung läuft schon nach jedem ausgeführten Einzel-Auftrag (`Gesamtlauf.nachAuftrag`), Ursache im Test noch nicht eingegrenzt (Dl. 3) |
+| 6 Anleitung | **erledigt** (unten bei den Anleitungen M5 vermerkt) |
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -1035,6 +1110,18 @@ merkmale=…, startbildschirm=…) lockTaskModeState=0|1|2 besitz=[…] android=
 
 Simulator (Einstellungen → „Simulator (Debug)“): Schalter **„Neustart unterdrücken (E-88)“** (Standard an) – kein
 `reaktion_setzen … MELDEN` mehr vor den Neustart-Fällen nötig.
+
+**Seit M6 Dl. 2** – `X=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.ExportDebugReceiver --es
+befehl` (Ausgabe `logcat -d -s VigilDebug:I Vigil:I`). Dateien liegen App-intern unter `files/` (`--es datei` = Name dort,
+Standard `vigil-export-debug.zip`); Gegenprobe per `run-as` geht im Debug-Build: `${S} run-as de.ble1st.vigil ls files`.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `${X} export_debug` | – | signierter Export ohne SAF nach `files/vigil-export-debug.zip`, setzt `letzterExportWandMs`, Zeile SICHERHEIT; Log `export_debug: ok=true … bericht=Exportbericht(zeilen=…, bisN=…, archive=…, signiert=true, …)` |
+| `${X} export_manipulieren` | `--es datei vigil-export-debug.zip` | Kopie `files/vigil-export-debug-manipuliert.zip`, **ein** Byte (Buchstabe) in der Mitte von `protokoll.jsonl` +1, Manifest/Signatur unverändert (V-M6-05) |
+| `${X} export_pruefen` | `--es datei <name>` | Prüfung wie die Seite (nur lesen): `urteil=INTAKT signatur=GUELTIG kette=Intakt(…) mitMac=true praefix=Teil(bisN=…) …` bzw. `urteil=BRUCH … dateifehler=[Dateifehler(name=protokoll.jsonl, …)]` |
+| `${X} schluessel_verlust_simulieren` | – | löscht `vigil_protokoll_mac` (**nur Debug**): `noetig=true kette=Unpruefbar(…)`; danach ist das Protokoll nicht schreibbar und Änderungen werden verweigert (E-29), bis zum E-38-Ausweg auf der Seite Export |
+| `${X} export_erinnerung` | `--ez faellig true` | synthetische Erinnerung über den echten Melder (Kanal `bericht`, Antippen ⇒ Seite Export); ohne Extra der echte Lauf `Export-Erinnerung: ALT gemeldet` bzw. `… keine neue Fälligkeit` |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -1376,6 +1463,12 @@ Am Ende: Funk-Auto-Aus aus, `svc wifi enable`, Reaktionen Standard, `tools/emula
 
 ## Emulatortest M5 (Gesamt) – Anleitung für Sonnet
 
+**Vermerk nach dem Gesamttest (Befund 6, 08.10.2026):** Die Diebstahl-Sperre setzt **mit** Mobilfunkweg 7 statt 5
+Restriktionen (zusätzlich Netz-Restriktionen); der E-85-Alarm steht im `dumpsys alarm` als
+`…alarm.OFFLINE_PRUEFUNG`, nicht als `4207`; V-M5-01 braucht vorher `${A} setzen --es id usb_file_transfer --ez ziel
+false`, weil Alltag `usb_file_transfer` setzt; E-85 „derselbe Termin“ ist nur mit echter Offline-Phase (`svc wifi
+disable; svc data disable`) prüfbar.
+
 Fasst M5 zusammen: die Karten aus „Emulatortest M5 Dl. 1/2/3“ (oben, **unverändert gültig**, dort die genauen
 Erwartungen) werden einmal komplett wiederholt, dazu die Karten von Dl. 4. Grundlage: `tools/emulator.sh reset`
 (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK **0.6.0 (6)** installieren, App einmal öffnen, Einführung
@@ -1477,6 +1570,28 @@ start`.
 Am Ende: Kiosk beendet (PIN), Notruf-Bestätigung zurückgenommen, Reaktionen Standard, Bildschirmschutz an,
 `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-D1-2026-10-08.md`.
 
+## Emulatortest M6 Dl. 2 – Anleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset`, **neu gebaute** Debug-APK installieren, Einführung abschließen (PIN, Codes,
+Export-Schritt **mit SAF** – Dateiname `vigil-export-JJJJMMTT-HHMM.zip`, Stufe Alltag). Abkürzungen `A`, `L`, `S`, `X` wie
+oben; Bildschirmschutz vorher aus, am Ende an. **Zerstörend (ankündigen):** E-38 löscht den Protokollschlüssel (nur
+Debug) und archiviert die Kette – danach immer `reset`. Kein Notruf, keine Gradle-Aufrufe.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M6-04 a Export + Prüfung (SAF) | Protokoll → „Export“; Stand ablesen; „Protokoll jetzt exportieren“ ⇒ SAF (Downloads), Dateiname prüfen; „Export prüfen“ ⇒ „Datei wählen“ ⇒ eben gespeicherte Datei | Stand „Exporte bisher“ +1, „Seit dem letzten Export 0 Zeilen“ (bzw. wenige); Ergebnis „Intakt – unverändert seit dem Export.“, Signatur „gültig“, Kette „intakt (n Zeilen)“, Heutiges Protokoll „Teil der heutigen Kette bis Laufnummer n“; Protokoll-Zeile SICHERHEIT „Export geschrieben (signiert, …)“ |
+| V-M6-04 b Export per Debug | `${X} export_debug`; `${X} export_pruefen` | `ok=true … signiert=true`; `urteil=INTAKT signatur=GUELTIG … mitMac=true praefix=Teil(…)` |
+| V-M6-04 c Präfix nach weiteren Zeilen | `${L} selbsttest` (oder Simulator-Fall) 3×; `${X} export_pruefen` | weiter `INTAKT`, `praefix=Teil(bisN=<alte letzte Laufnummer>)` |
+| V-M6-05 manipulierte Zeile | `${X} export_manipulieren`; `${X} export_pruefen --es datei vigil-export-debug-manipuliert.zip`; Datei per `${S} run-as de.ble1st.vigil cp files/vigil-export-debug-manipuliert.zip /sdcard/Download/` und auf der Seite „Export prüfen“ wählen | Log `urteil=BRUCH … kette=Bruch(position=…, grund=… MAC passt nicht \| unlesbare Zeile …)`, `dateifehler=[… protokoll.jsonl, verändert …]`; Seite „Bruch – die Datei wurde verändert.“ mit Position und Grund |
+| Lagebericht ohne Kennungen | `${S} run-as de.ble1st.vigil unzip -p files/vigil-export-debug.zip lagebericht.json` (falls `unzip` fehlt: Datei nach Download kopieren und `adb pull`, dann lokal `unzip -p`) | JSON mit `boot`, `version`, `stufe`, `sollIds`, `waechter`; **keine** Seriennummer/MAC/IMEI/Konten (grep `serial\|mac\|imei` nur in Feldnamen wie `…` – keine Werte) |
+| Erinnerung | `${X} export_erinnerung --ez faellig true`; `${S} dumpsys notification --noredact \| grep -A6 de.ble1st.vigil`; Benachrichtigung antippen; dann `${X} export_erinnerung` zweimal | Meldung Kanal `bericht` „Protokoll exportieren (Debug)“, Antippen öffnet Seite Export; echter Lauf direkt nach dem Export: `… KEINER – keine neue Fälligkeit` (zweimal gleich, keine zweite Meldung) |
+| Startseite | Start ansehen | Zeile „Letzter Export …“ ohne „– fällig“ (frisch exportiert) |
+| E-38 (**zerstörend**) | `${X} export_debug` (alte Kette sichern); `${X} schluessel_verlust_simulieren`; Startseite; `${A} setzen --es id camera_dpm --ez ziel true`; Seite Export ⇒ „Neuen Schlüssel anlegen (Wort und PIN)“: erst falsches Wort, dann richtiges Wort + falsche PIN, dann richtiges Wort + Test-PIN; danach Startseite, Protokoll-Seite, `${A} setzen --es id camera_dpm --ez ziel true` und `false`; `${X} export_debug`; `${X} export_pruefen`; `${X} export_pruefen --es datei <Kopie der alten Datei>` | nach dem Verlust: Startseite **„Achtung.“** + „Zur Seite Export“, Lage „Protokollschlüssel: fehlt …“; `setzen` ⇒ `ABGEBROCHEN … Protokoll nicht schreibbar` (E-29); falsches Wort ⇒ „falsch“, keine PIN-Abfrage; falsche PIN ⇒ Fehlversuch, nichts archiviert; richtig ⇒ Startseite ohne „Achtung“ (bzw. andere Aussage), Seite Export ohne E-38-Abschnitt, Archiv-Liste `kette-….jsonl` + `.kopf.json`; Protokoll Zeile **#1** SICHERHEIT „Protokollschlüssel neu angelegt (E-38 …); vorige Kette unprüfbar archiviert als kette-… (n Zeilen, letzte Laufnummer …, letzter Hash …)“; `setzen` wieder `AUSGEFUEHRT`; neuer Export `INTAKT`, `archive=[Archivbefund(name=kette-….jsonl, zeilen=n, verkettung=Intakt(n))]`; alter Export ⇒ `SIGNATUR_PASST_NICHT`, `praefix=Abweichend(abN=1, …)` |
+| E-89 Kiosk-Ausstieg | (nur Debug-Pfad, keine Biometrie am Emulator) Kiosk starten (Seite Kiosk, Standard), „Beenden …“ mit PIN | PIN-Dialog ohne Biometrie-Knopf wie Dl. 1; Biometrie-Verweigerung ist nur per Unit-Test (PK-1) belegt |
+| M5-Befunde 3/4 | Seite Automatik: Option „USB-Datenleitung kappen“ einschalten (Wort-Dialog), Abbrechen; Frist-Auswahl Inaktivität öffnen | Wort-Dialog ohne `L1_ADB_BESTAETIGEN`-Zeile; Fristen „1 Tag“, „3 Tage“ |
+
+Am Ende: Bildschirmschutz an, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-D2-2026-10-08.md`.
+
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
@@ -1487,20 +1602,21 @@ Am Ende: Kiosk beendet (PIN), Notruf-Bestätigung zurückgenommen, Reaktionen St
    SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter.
 5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
-   Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` in M6 Dl. 2.
+   Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
 7. FRP-Konten-Einstellung in M7 (E-54).
-8. 4 Platzhalter-Routen (M6 `Wochenbericht`, `Export`, `ExportPruefen`; M7 `Update`).
+8. 2 Platzhalter-Routen (M6 `Wochenbericht`; M7 `Update`).
 9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
 10. #16 Auto-Revoke lesbar? (Core-M6); Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
 11. ~~`failed_attempts_guard` ohne Laufzeitwirkung~~ – **erledigt mit E-87** (M6 Dl. 1): die ID bindet den Neustart
     ab der Schwelle, Schalter auf der Seite Automatik.
-12. Wochenbericht-Zähler der Laufzeitwirkungen (E-77) in M6.
+12. Wochenbericht-Zähler der Laufzeitwirkungen (E-77) in M6 Dl. 3.
+13. M5-Gesamttest-Befunde 1, 2, 5 (Rückmeldung unten verankert, WorkManager lazy, Termin bei „täglich aus“) – Dl. 3.
+14. Laufzeitwirkungen der Automaten (E-77) laufen auch bei nicht schreibbarem Protokoll (Erfolg schreibt keine Zeile) –
+    nicht von E-29/E-91 erfasst; Entscheidungsvorschlag im Bericht M6 Dl. 2.
 
 ## Nächste Schritte
 
-- Sonnet-Test „Emulatortest M5 (Gesamt)“ mit `reset` und Debug-APK 0.6.0 (6); danach M5 abgeschlossen.
-- Sonnet-Test „Emulatortest M6 Dl. 1“ (Kiosk) mit `reset` und Debug-APK.
-- M6 Dl. 2: signierter Export + `ExportPruefen` + Export-Erinnerung + E-38 (Schlüsselverlust-Ausweg), Seiten `Export`,
-  `ExportPruefen`. M6 Dl. 3: Wochenbericht, Ausweg-Bewerter #67, Netzprotokoll (E-14), Auto-Revoke-Zustand, Seite
-  `Wochenbericht`, Version 0.7.0.
+- Sonnet-Tests „Emulatortest M6 Dl. 1“ und „Emulatortest M6 Dl. 2“ mit `reset` und Debug-APK.
+- M6 Dl. 3: Wochenbericht #54 mit E-77-Zählern (Hook `Wochenbericht.exportZeile` vorhanden), Ausweg-Bewerter #67,
+  Netzprotokoll (E-14), Auto-Revoke-Zustand-Seite, Seite `Wochenbericht`, M5-Befunde 1/2/5, Version 0.7.0.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).

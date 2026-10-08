@@ -21,7 +21,7 @@
     <string name="einst_biometrie_text">Zulassen und abschalten nur mit deiner PIN. Nur starke Biometrie (Klasse 3).</string>
     <string name="einst_biometrie_fehlt">Keine starke Biometrie (Klasse 3) eingerichtet – Nachweis nur mit PIN oder Code.</string>
     <string name="einst_protokoll">Protokoll</string>
-    <string name="einst_export">Protokoll jetzt exportieren</string>
+    <string name="einst_export">Export und Prüfung …</string>
     <string name="einst_letzter_export">Letzter Export</string>
     <string name="einst_info">Info</string>
     <string name="einst_version">Version</string>

@@ -54,6 +54,11 @@ import de.ble1st.vigil.kern.automatik.Kiosk
 import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
+import de.ble1st.vigil.kern.bericht.Exporterinnerung
+import de.ble1st.vigil.kern.bericht.Exportgrund
+import de.ble1st.vigil.kern.protokoll.Exportbefund
+import de.ble1st.vigil.ui.protokoll.Archivzeile
+import de.ble1st.vigil.ui.protokoll.Exportbild
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -103,6 +108,9 @@ class Bedienung(
             ausfaelle = runCatching { d.gesundheit.stand() }.getOrNull()?.let { g ->
                 Waechter.entries.filter { g.von(it).faellt }.map { it.titel }
             }.orEmpty(),
+            exportFaellig = runCatching { d.export.faellig() != Exportgrund.KEINER }.getOrDefault(false),
+            exportHinweis = runCatching { Exporterinnerung.text(d.export.exportlage()) }.getOrNull(),
+            schluesselFehlt = runCatching { d.export.schluesselFehlt() }.getOrDefault(false),
         )
     }
 
@@ -491,6 +499,32 @@ class Bedienung(
     }
 
     override suspend fun reaktionsbelegung(): Belegung? = strang(null) { d.daten.reaktionen.lesen() }
+
+    // --- M6 Dl. 2: Export, ExportPruefen, E-38 ---
+
+    override suspend fun exportbild(): Exportbild? = strang(null) {
+        val s = d.daten.export.stand()
+        val l = d.export.exportlage()
+        Exportbild(
+            letzterExportWandMs = s?.letzterExportWandMs,
+            exporte = s?.exporte ?: 0,
+            offeneZeilen = l.offeneZeilen,
+            fuellstand = Exporterinnerung.fuellstand(l),
+            grund = Exporterinnerung.grund(l),
+            hinweis = Exporterinnerung.text(l),
+            schluesselFehlt = d.export.schluesselFehlt(),
+            archive = d.daten.protokollDatei.archive().map { Archivzeile(it.name, it.length()) },
+            kette = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
+            ausweg = d.export.letzterAusweg?.toString(),
+        )
+    }
+
+    /** Nur lesen (E-7): die Datei wird geprüft, nichts übernommen. */
+    override suspend fun exportPruefen(quelle: Uri): Exportbefund? =
+        strang(null) { d.export.pruefen { app.contentResolver.openInputStream(quelle) } }
+
+    override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.export.schluesselNeu(pin, wort) }
 
     private companion object {
         const val TAG = "Vigil"

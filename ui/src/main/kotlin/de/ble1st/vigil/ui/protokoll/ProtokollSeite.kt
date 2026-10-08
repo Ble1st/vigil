@@ -46,14 +46,19 @@ import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
 /** Protokoll-Seite mit ViewModel (liest beim Öffnen einmal). */
 @Composable
-fun ProtokollSeite(vm: ProtokollViewModel, zurueck: () -> Unit, sicherheitsprotokoll: (() -> Unit)? = null) {
+fun ProtokollSeite(
+    vm: ProtokollViewModel,
+    zurueck: () -> Unit,
+    export: (() -> Unit)? = null,
+    sicherheitsprotokoll: (() -> Unit)? = null,
+) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
     val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden)
-    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll)
+    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export)
 }
 
 /** Protokoll (Plan §3.4): Kettenstatus als Textstatus, Filter, Liste neueste zuerst, Detail-Dialog. */
@@ -63,11 +68,16 @@ fun ProtokollInhalt(
     zurueck: (() -> Unit)?,
     a: Protokollaktionen,
     sicherheitsprotokoll: (() -> Unit)? = null,
+    export: (() -> Unit)? = null,
 ) {
     VigilSeite(titel = stringResource(R.string.seite_protokoll), zurueck = zurueck) {
-        sicherheitsprotokoll?.let {
+        if (sicherheitsprotokoll != null || export != null) {
             ListenAbschnitt {
-                NavigationsZeile(titel = stringResource(R.string.seite_sicherheitsprotokoll), onClick = it)
+                sicherheitsprotokoll?.let {
+                    NavigationsZeile(titel = stringResource(R.string.seite_sicherheitsprotokoll), onClick = it)
+                }
+                // M6 Dl. 2: signierter Export und Prüfung (Seiten Export, ExportPruefen).
+                export?.let { NavigationsZeile(titel = stringResource(R.string.seite_export), onClick = it) }
             }
         }
         if (!z.gelesen) {

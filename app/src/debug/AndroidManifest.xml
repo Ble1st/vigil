@@ -40,5 +40,11 @@
             android:name=".debug.AutomatikDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Export (M6 Dl. 2): export_debug, export_manipulieren, export_pruefen, schluessel_verlust_simulieren,
+             export_erinnerung. Nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.ExportDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

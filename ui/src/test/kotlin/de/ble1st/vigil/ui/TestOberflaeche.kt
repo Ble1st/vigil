@@ -14,6 +14,7 @@ import de.ble1st.vigil.kern.reaktion.Handneustart
 import de.ble1st.vigil.kern.aenderung.Kachelstand
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import android.net.Uri
+import de.ble1st.vigil.ui.protokoll.Exportbild
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -366,5 +367,20 @@ class TestOberflaeche(
 
     override fun kioskZeigen() {
         kioskGezeigt++
+    }
+
+    // --- M6 Dl. 2: Export ---
+
+    var exportbildWert: Exportbild? = null
+    var pruefbefund: de.ble1st.vigil.kern.protokoll.Exportbefund? = null
+    var schluesselNeuWort: String? = null
+
+    override suspend fun exportbild(): Exportbild? = exportbildWert
+
+    override suspend fun exportPruefen(quelle: Uri): de.ble1st.vigil.kern.protokoll.Exportbefund? = pruefbefund
+
+    override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort {
+        schluesselNeuWort = wort
+        return nachweis.mitPin(pin) {}
     }
 }

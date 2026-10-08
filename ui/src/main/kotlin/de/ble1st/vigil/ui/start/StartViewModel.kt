@@ -46,6 +46,9 @@ class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
             // M5-D3-Befund 1: ein Ausfall (Wächter konnte nicht prüfen) färbt die Aussage – Form AUSFALL, nie Akzent.
             l.ausfaelle.isNotEmpty() ->
                 Aussage(R.string.start_aussage_ausfall, StatusStufe.AUSFALL, R.string.start_satz_ausfall)
+            // E-38: Schlüssel fehlt – Protokoll nicht prüfbar und nicht schreibbar (keine Änderungen, E-29).
+            l.schluesselFehlt ->
+                Aussage(R.string.start_aussage_achtung, StatusStufe.WARNUNG, R.string.start_satz_schluessel)
             l.einfuehrungOffen ->
                 Aussage(R.string.start_aussage_einfuehrung, StatusStufe.HINWEIS, R.string.start_satz_einfuehrung)
             l.offen == null || l.offen > 0 ->

@@ -2,6 +2,26 @@
 
 ## Unreleased (0.7.0) – M6 Kiosk, Berichte, Export (versionCode bleibt 6 bis Dl. 3)
 
+### Durchlauf 2 – 08.10.2026 (signierter Export, ExportPruefen, Erinnerung #55, E-38, E-89…E-92)
+
+- Plan: **E-89** Kiosk-Ausstieg ohne Biometrie im Pfad (Nachweisquelle im `PinNachweis`), **E-90** `KEYGUARD` in jeder
+  Kiosk-Strenge, **E-91** Kiosk-Ausstieg einzige Ausnahme zu E-29, **E-92** `safe_boot` als Kiosk-Laufzeitrestriktion am
+  Emulator zulässig.
+- **Signierter Export** (ersetzt den einfachen Export, auch in der Einführung): `vigil-export-JJJJMMTT-HHMM.zip` mit
+  Protokoll, Kopf, Lagebericht (ohne Gerätekennungen), archivierten Ketten, Manifest (SHA-256) und HMAC-Signatur mit dem
+  Protokollschlüssel – beweist die Unverändertheit gegenüber diesem Gerät.
+- **Export prüfen** am Gerät (nur lesen): Manifest, Signatur, Kette (Bruch mit Position und Grund), Vergleich mit dem
+  heutigen Protokoll („Teil der heutigen Kette bis Laufnummer n“ / „abweichend ab n“), Archive.
+- **Export-Erinnerung** (#55): Startseite, Wochenbericht-Zeile, Benachrichtigung im Kanal `bericht` einmal je Fälligkeit
+  (älter als 30 Tage/nie oder > 80 % bis zur Kürzung seit dem letzten Export), 7 Tage entprellt.
+- **E-38:** fehlt der Protokollschlüssel bei nicht leerem Protokoll, zeigt die Startseite „Achtung.“; die Seite Export
+  legt mit Bestätigungswort und PIN einen neuen Schlüssel an, archiviert die alte Kette unprüfbar und beginnt die neue mit
+  einem verketteten Vermerk.
+- Seiten **Export** und **Export prüfen**; Protokoll-Seite und Einstellungen führen dorthin.
+- M5-Gesamttest: Wort-Dialog ohne internen Code, „1 Tag“ statt „1 Tage“, Anleitungsvermerke.
+- Debug: `export_debug`, `export_manipulieren`, `export_pruefen`, `schluessel_verlust_simulieren`, `export_erinnerung`.
+- Tests: PX-1…PX-3, PE-E1, PK-1 mit Nachweisquelle, E-91, E-90, Datei-Roundtrips, Konsist +3 – 780 Tests grün.
+
 ### Durchlauf 1 – 08.10.2026 (Vigil-Kiosk #46–#48, E-87/E-88)
 
 - Plan: **E-87** `failed_attempts_guard` bindet die Reaktion (Neustart ab der Schwelle; Zählen, Protokoll und

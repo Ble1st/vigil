@@ -35,6 +35,7 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.protokoll.Exportname
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.PinFlaeche
 import de.ble1st.vigil.ui.nachweis.SichererBereich
@@ -50,7 +51,6 @@ fun EinfuehrungSeite(vm: EinfuehrungViewModel, onFertig: () -> Unit) {
     val z by vm.stand.collectAsStateWithLifecycle()
     LaunchedEffect(z.fertig) { if (z.fertig) onFertig() }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { vm.exportieren(it) }
-    val dateiname = stringResource(R.string.einf_export_dateiname)
     EinfuehrungInhalt(
         z = z,
         schutz = vm.bildschirmschutz,
@@ -60,7 +60,7 @@ fun EinfuehrungSeite(vm: EinfuehrungViewModel, onFertig: () -> Unit) {
             pinWeiter = vm::pinWeiter,
             codesErzeugen = vm::codesErzeugen,
             codesNotiert = vm::codesNotiert,
-            exportieren = { export.launch(dateiname) },
+            exportieren = { export.launch(Exportname.jetzt()) },
             waehlen = vm::waehlen,
             adbSperre = vm::adbSperre,
             anwenden = vm::anwenden,

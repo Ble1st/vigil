@@ -36,6 +36,9 @@ import de.ble1st.vigil.ui.nachweis.NachweisSeite
 import de.ble1st.vigil.ui.nachweis.NachweisViewModel
 import de.ble1st.vigil.ui.protokoll.Export
 import de.ble1st.vigil.ui.protokoll.ExportPruefen
+import de.ble1st.vigil.ui.protokoll.ExportPruefenSeite
+import de.ble1st.vigil.ui.protokoll.ExportSeite
+import de.ble1st.vigil.ui.protokoll.ExportViewModel
 import de.ble1st.vigil.ui.protokoll.Protokoll
 import de.ble1st.vigil.ui.protokoll.ProtokollSeite
 import de.ble1st.vigil.ui.protokoll.ProtokollViewModel
@@ -181,7 +184,9 @@ private fun Ziele(
         }
         composable<Kiosk> { KioskSeite(viewModel { KioskViewModel(abh) }, zurueck) }
         composable<Protokoll> {
-            ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) { nav.navigate(Sicherheitsprotokoll) }
+            ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck, { nav.navigate(Export) }) {
+                nav.navigate(Sicherheitsprotokoll)
+            }
         }
         composable<Sicherheitsprotokoll> {
             SicherheitsprotokollSeite(viewModel { SicherheitsprotokollViewModel(abh) }, zurueck) {
@@ -189,8 +194,10 @@ private fun Ziele(
             }
         }
         composable<Wochenbericht> { Platzhalter(Seite.WOCHENBERICHT) }
-        composable<Export> { Platzhalter(Seite.EXPORT) }
-        composable<ExportPruefen> { Platzhalter(Seite.EXPORT_PRUEFEN) }
+        composable<Export> {
+            ExportSeite(viewModel { ExportViewModel(abh) }, zurueck) { nav.navigate(ExportPruefen) }
+        }
+        composable<ExportPruefen> { ExportPruefenSeite(viewModel { ExportViewModel(abh) }, zurueck) }
         composable<Einstellungen> {
             val wege = Einstellungswege(
                 pinAendern = { nav.navigate(PinAendern) },
@@ -198,6 +205,7 @@ private fun Ziele(
                 werte = { nav.navigate(Massnahmenwerte) },
                 info = { nav.navigate(Info) },
                 pinPruefen = { nav.navigate(Nachweis) },
+                export = { nav.navigate(Export) },
                 zusatz = zusatz.mapIndexed { i, z -> z.titel to { nav.navigate(Zusatzseite.route(i)) } },
             )
             EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
