@@ -258,7 +258,8 @@ ersten Entsperren unlesbar. Geheimnisse liegen nur als gepfefferte Hashes vor. K
 [Wissen: als veraltet markiert]. **Keystore (TEE, kein StrongBox):** `vigil_protokoll_mac` (HMAC-SHA256),
 `vigil_pin_pfeffer` (HMAC), `vigil_biometrie_kanarie` (AES, Authentifizierung je Vorgang,
 `setInvalidatedByBiometricEnrollment(true)`, `sentinel/BiometricWatch.kt`), `vigil_biometrie_entsperren`
-(CryptoObject für Class 3), `vigil_export_signatur` (EC P-256, §4.6). Kein Backup (`allowBackup=false` steht schon).
+(CryptoObject für Class 3), ~~`vigil_export_signatur` (EC P-256, §4.6)~~ *(E-93: entfällt, der Export ist mit
+`vigil_protokoll_mac` signiert)*. Kein Backup (`allowBackup=false` steht schon).
 
 ### 2.8 Nebenläufigkeit und Lebenszyklus
 
@@ -519,7 +520,8 @@ Selbstschutz (`data/SelfProtection.kt`), Backup aus + Status anzeigen, sichere F
 (`src/debug`, Prüfung per `apkanalyzer`), Signatur-Selbstprüfung (`data/SelfIntegrity.kt`), Benachrichtigungsrecht
 selbst gewähren (`data/SelfGrant.kt`), alle Meldungen `VISIBILITY_PRIVATE` mit neutraler öffentlicher Fassung
 (`data/PrivateBenachrichtigung.kt`). **Ersatz für Kontroll-PC (V1):** Der Export (Protokoll + Lagebericht) trägt eine
-ECDSA-Signatur aus dem Keystore; Vigil zeigt den Fingerabdruck des öffentlichen Schlüssels; die Seite
+~~ECDSA-Signatur aus dem Keystore; Vigil zeigt den Fingerabdruck des öffentlichen Schlüssels~~ *(E-93: HMAC-SHA256 mit
+dem Protokollschlüssel über das Manifest, kein Fingerabdruck)*; die Seite
 `ExportPruefen` liest eine Exportdatei per SAF nur zum Prüfen (SHA-Kette, Signatur, Lücken) – kein Import, kein
 PC-Programm. Kopplung, Prüfcode und QR-Folge (`kontrolle/*`, `ui/kontrolle/QrFolgeSeite.kt`) entfallen.
 
@@ -958,8 +960,11 @@ Multimodul-Gerüst].
 | E-88 *(Supervisor, M6 Dl. 1)* | **Simulator „Neustart unterdrücken“** (nur `src/debug`): Schalter auf der Simulator-Seite, Standard **an**; dann schreibt eine Reaktion `NEUSTART_BFU` aus dem Simulator nur die Protokollzeile „Neustart unterdrückt (Debug)“ statt neu zu starten. Testanleitungen angepasst (Reaktionen vorher nicht mehr auf Melden stellen) | `app/src/debug` (Simulator), Anleitung Emulatortest |
 | E-89 *(Supervisor, M6 Dl. 2)* | **Kiosk-Ausstieg ohne Biometrie**, nur PIN oder Wiederherstellungscode – durchgesetzt **im Pfad**, nicht nur in der Oberfläche: `PinNachweis` trägt seine Quelle (`Nachweisquelle` PIN/CODE/BIOMETRIE, gesetzt von der `Nachweisstelle` über `FrischePin.bestaetigt(quelle)`); `Auftrag.Kiosk(aus)` mit einem Nachweis der Quelle BIOMETRIE ⇒ `VERWEIGERT` mit dem Grund „Nachweisquelle nicht zulässig“ (**kein** neuer Prüfcode – Grund ohne Code wie bei der REAKTION-Lockerung); der Nachweis wird dabei nicht verbraucht | `kern/aenderung/Kioskpfad`, `kern/sicherheit/FrischePin`, `kern/modell/PinNachweis`; Eigenschaft PK-1 um die Nachweisquelle erweitert |
 | E-90 *(Supervisor)* | **Sperrbildschirm im Kiosk:** `LOCK_TASK_FEATURE_KEYGUARD` bleibt in **jeder** Kiosk-Strenge gesetzt (Notruf-Invariante: ohne ihn schaltet Lock Task die Displaysperre samt Notruf-Taste ab) – bestätigt wie in M6 Dl. 1 umgesetzt | `:geraet/LockTask` (Merkmale je Strenge), Test „jede Strenge enthält KEYGUARD“ |
-| E-91 *(Supervisor)* | **Ausnahme zu E-29:** Der **Kiosk-Ausstieg** (`Auftrag.Kiosk(aus)` mit gültigem Nachweis) wirkt auch bei nicht schreibbarem Protokoll (Aussperrschutz); das Ergebnis meldet den Teilabbruch („Protokoll“). Es ist die **einzige** Ausnahme: jeder andere Auftrag bleibt bei nicht schreibbarem Protokoll ohne Wirkung | `kern/aenderung/Kioskpfad` (seit Dl. 1), Test und Konsist-Regel „einzige Ausnahme zu E-29“ |
+| E-91 *(Supervisor)* | **Ausnahme zu E-29:** Der **Kiosk-Ausstieg** (`Auftrag.Kiosk(aus)` mit gültigem Nachweis) wirkt auch bei nicht schreibbarem Protokoll (Aussperrschutz); das Ergebnis meldet den Teilabbruch („Protokoll“). Es ist die **einzige** Ausnahme: jeder andere Auftrag bleibt bei nicht schreibbarem Protokoll ohne Wirkung *(Änderung durch E-94: zweite Ausnahme Laufzeitwirkungen)* | `kern/aenderung/Kioskpfad` (seit Dl. 1), Test und Konsist-Regel „einzige Ausnahme zu E-29“ (ab E-94 „genau zwei“) |
 | E-92 *(Supervisor)* | **`safe_boot` als Kiosk-Laufzeitrestriktion am Emulator zulässig:** Sie gilt nur während des Kiosks (Besitzer `kiosk`) und wird beim Beenden zurückgenommen; hängt der Kiosk, ist der Rückfall `tools/emulator.sh reset`. Als **Soll-ID** bleibt `safe_boot` am Emulator verboten (E-53) | `docs/STAND.md` Liste „Nie am Emulator setzen“ mit Vermerk; keine Code-Änderung |
+| E-93 *(Supervisor, M6 Dl. 3)* | **Export-Signatur = HMAC-SHA256 mit dem Protokollschlüssel** `vigil_protokoll_mac` über `"vigil-export/1\nmanifest\n" + manifest.json` (so in M6 Dl. 2 umgesetzt). Der ECDSA-Schlüssel `vigil_export_signatur` und die Fingerabdruck-Anzeige **entfallen** (§2.7, §4.6 gestrichen); die Signatur beweist die Unverändertheit gegenüber **diesem** Gerät (V1, E-7) | §2.7, §4.6 (gestrichen/ersetzt); `kern/protokoll/Exportformat`, `:daten/export/Exporteur` (unverändert) |
+| E-94 *(Supervisor, M6 Dl. 3)* | **Zweite Ausnahme zu E-29:** Laufzeitwirkungen der Automaten (`Auftrag.Laufzeit`, Soll unverändert, nur die eigene Besitzliste) laufen **auch bei nicht schreibbarem Protokoll** – Verschärfen **und** Zurücknehmen –, weil sonst z. B. die WLAN-Konfiguration nach dem Entsperren gesperrt bliebe. Die Fehlerzeile wird versucht (scheitert still). Neben E-91 (Kiosk-Ausstieg) gibt es **genau zwei** Ausnahmen | `kern/aenderung/Laufzeitpfad`; Konsist „genau zwei Ausnahmen zu E-29“; Eigenschaft „Laufzeitwirkung bei Protokollfehler: Besitzliste konsistent, Soll unverändert“ |
+| E-95 *(Supervisor, M6 Dl. 3)* | **Füllstand der Export-Erinnerung** zählt **seit dem letzten Export** (Kopf-Laufnummer − letzte exportierte Laufnummer), so in M6 Dl. 2 umgesetzt – bestätigt | `kern/bericht/Exporterinnerung` (unverändert) |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
