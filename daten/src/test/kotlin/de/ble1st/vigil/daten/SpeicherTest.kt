@@ -145,18 +145,19 @@ class SpeicherTest {
     }
 
     @Test
-    fun `Flutschutz-Stand - Rundweg im selben Boot, anderer Boot beginnt leer (E-34)`() {
+    fun `Flutschutz-Stand - Rundweg im selben Boot, anderer Boot beginnt leer (E-34), Zaehler bleiben (E-60)`() {
         var boot = 5L
         val s = FlutschutzSpeicher(datei("ereignisstand.json")) { boot }
         assertNull(s.lesen())
         val stand = Ereignisstand(
             Entprellung.Stand(mapOf("ADB_AN" to 10L)),
             Flutschutz.Stand(mapOf(Ereignisart.FEHLVERSUCH to Flutschutz.Fenster(1, 10, 3, 4, 5, Meldestufe.WARNUNG))),
+            mapOf(Ereignisart.BILDSCHIRM_AUS to 7L),
         )
         s.schreiben(stand).getOrThrow()
         assertEquals(stand, s.lesen())
         boot = 6L
-        assertNull(s.lesen())
+        assertEquals(Ereignisstand(gezaehlt = mapOf(Ereignisart.BILDSCHIRM_AUS to 7L)), s.lesen())
         datei("ereignisstand.json").writeText("kaputt")
         assertNull(s.lesen())
     }

@@ -16,6 +16,9 @@ sealed interface Verarbeitung {
     /** Innerhalb des Entprellfensters schon einmal da: nichts geschrieben, keine Reaktion. */
     data class Entprellt(override val ereignis: Ereignis) : Verarbeitung
 
+    /** E-60: HINWEIS mit Reaktion nur `MELDEN` – nur gezählt (Ereignisstand → Wochenbericht), keine Zeile. */
+    data class Gezaehlt(override val ereignis: Ereignis, val anzahl: Long) : Verarbeitung
+
     /**
      * Weitergegeben an Protokoll und Reaktion.
      *
@@ -34,7 +37,8 @@ sealed interface Verarbeitung {
 }
 
 /**
- * Die Ereignis-Pipeline (Plan §2.5): **Entprellen → Flutschutz → Protokoll → Reaktionstabelle**. Erzeuger
+ * Die Ereignis-Pipeline (Plan §2.5): **Entprellen → (E-60: nur zählen) → Flutschutz → Protokoll →
+ * Reaktionstabelle**. Erzeuger
  * (Bewerter in `:kern`, Automaten) reichen Ereignisse über [einreihen] auf den einen [Strang]; dort läuft
  * [verarbeiten] seriell. Wächter-Gesundheit ist **kein** Ereignis: [befund] schreibt eine eigene Zeile und meldet
  * einen Ausfall, ohne Reaktion (Ausfall ≠ Zustand ≠ Ereignis).
@@ -55,6 +59,7 @@ class Ereignisse(
 ) {
     private var entprellung = Entprellung.Stand()
     private var flut = Flutschutz.Stand()
+    private var gezaehlt: Map<Ereignisart, Long> = emptyMap()
     private var geladen = speicher == null
 
     /** Gespeicherten Stand einmal übernehmen; ein Lesefehler lässt den leeren Stand stehen. */
@@ -64,11 +69,12 @@ class Ereignisse(
         runCatching { speicher?.lesen() }.getOrNull()?.let {
             entprellung = it.entprellung
             flut = it.flut
+            gezaehlt = it.gezaehlt
         }
     }
 
     private fun sichern() {
-        runCatching { speicher?.schreiben(Ereignisstand(entprellung, flut)) }
+        runCatching { speicher?.schreiben(Ereignisstand(entprellung, flut, gezaehlt)) }
     }
 
     /** Von Erzeugern aufzurufen (jeder Faden): reiht die Verarbeitung auf dem Strang ein. */
@@ -80,6 +86,20 @@ class Ereignisse(
         val ent = Entprellung.pruefen(entprellung, e)
         if (!ent.durch) return Verarbeitung.Entprellt(e)
         entprellung = ent.stand
+        return zaehlen(e) ?: weitergeben(e)
+    }
+
+    /** E-60: HINWEIS mit Reaktion nur `MELDEN` nur zählen; sonst `null` (weiter durch die Pipeline). */
+    private fun zaehlen(e: Ereignis): Verarbeitung.Gezaehlt? {
+        val aktionen = runCatching { reaktionen.belegung(e.art).map { it.aktion }.toSet() }.getOrDefault(emptySet())
+        if (!Zaehlregel.nurZaehlen(e.stufe, aktionen)) return null
+        val n = (gezaehlt[e.art] ?: 0L) + 1L
+        gezaehlt = gezaehlt + (e.art to n)
+        sichern()
+        return Verarbeitung.Gezaehlt(e, n)
+    }
+
+    private fun weitergeben(e: Ereignis): Verarbeitung.Weitergegeben {
         val f = Flutschutz.pruefen(flut, e)
         flut = f.stand
         val eintraege = f.zusammenfassungen.map { Eintraege.zusammenfassung(it, e.laufMs) } +
@@ -88,6 +108,21 @@ class Ereignisse(
         sichern()
         val berichte = reaktionen.reagieren(e, gefaltet = !f.einzeln)
         return Verarbeitung.Weitergegeben(e, eintraege, !f.einzeln, geschrieben.all { it }, berichte)
+    }
+
+    /** Nur gezählte Hinweise je Art (E-60) seit dem letzten [zaehlerLeeren] – für Wochenbericht und Debug. */
+    @Synchronized
+    fun gezaehlt(): Map<Ereignisart, Long> {
+        laden()
+        return gezaehlt
+    }
+
+    /** Nach dem Wochenbericht (M6): Zähler leeren. */
+    @Synchronized
+    fun zaehlerLeeren() {
+        laden()
+        gezaehlt = emptyMap()
+        sichern()
     }
 
     /** Wächter-Befund (Ausfall, Zustand, wieder in Ordnung): eigene Zeile; ein Ausfall wird gemeldet. */

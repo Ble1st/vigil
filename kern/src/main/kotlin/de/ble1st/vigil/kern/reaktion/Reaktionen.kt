@@ -3,6 +3,7 @@ package de.ble1st.vigil.kern.reaktion
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.Anfrage
@@ -119,6 +120,10 @@ class Reaktionen(
     private val buch: Protokollbuch,
     private val uhr: Uhr,
 ) {
+    /** Eingestellte Reaktionen für [art] (unlesbare Tabelle ⇒ Standardbelegung). */
+    fun belegung(art: Ereignisart): Set<Reaktion> =
+        runCatching { quellen.tabelle.lesen() }.getOrDefault(Belegung.STANDARD).fuer(art)
+
     fun reagieren(e: Ereignis, gefaltet: Boolean): List<Reaktionsbericht> {
         val belegung = runCatching { quellen.tabelle.lesen() }.getOrDefault(Belegung.STANDARD)
         val lage = Reaktionslage(

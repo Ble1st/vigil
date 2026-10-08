@@ -22,13 +22,18 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
 
     override fun lesen(): Ereignisstand? = runCatching {
         val f = speicher.lesen() ?: return@runCatching null
-        val jetzt = boot()
-        if (f.boot != jetzt) return@runCatching null
-        Ereignisstand(Entprellung.Stand(f.entprellung), Flutschutz.Stand(f.flut.alsFenster()))
+        val gezaehlt = f.gezaehlt.entries.mapNotNull { (art, n) ->
+            runCatching { Ereignisart.valueOf(art) to n }.getOrNull()
+        }.toMap()
+        // E-60: die Zähler gelten über einen Neustart hinweg, Entprellung und Flutschutz nicht.
+        if (f.boot != boot()) return@runCatching Ereignisstand(gezaehlt = gezaehlt)
+        Ereignisstand(Entprellung.Stand(f.entprellung), Flutschutz.Stand(f.flut.alsFenster()), gezaehlt)
     }.getOrNull()
 
     override fun schreiben(stand: Ereignisstand): Result<Unit> = runCatching {
-        speicher.schreiben(StandForm(boot(), stand.entprellung.zuletzt, stand.flut.je.alsForm())).getOrThrow()
+        val gezaehlt = stand.gezaehlt.entries.associate { (art, n) -> art.name to n }
+        speicher.schreiben(StandForm(boot(), stand.entprellung.zuletzt, stand.flut.je.alsForm(), gezaehlt))
+            .getOrThrow()
     }
 
     @Serializable
@@ -60,6 +65,7 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
         val boot: Long,
         val entprellung: Map<String, Long> = emptyMap(),
         val flut: Map<String, FensterForm> = emptyMap(),
+        val gezaehlt: Map<String, Long> = emptyMap(),
     )
 
     private fun Map<String, FensterForm>.alsFenster(): Map<Ereignisart, Flutschutz.Fenster> =

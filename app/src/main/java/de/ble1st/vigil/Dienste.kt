@@ -32,6 +32,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.reaktion.Reaktionen
 import de.ble1st.vigil.kern.reaktion.Reaktionsports
 import de.ble1st.vigil.kern.reaktion.Reaktionsquellen
@@ -41,6 +42,7 @@ import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
@@ -214,10 +216,21 @@ class Dienste(context: Context) {
         startbericht = bericht
         bericht?.let { b ->
             Log.i(TAG, "Protokoll beim Start: ${b.vorher} → ${b.nachher}")
-            b.ereignis?.let(ereignisse::verarbeiten)
+            b.ereignis?.takeIf { bruchErstmals(b.nachher) }?.let(ereignisse::verarbeiten)
             b.ausfall?.let(ereignisse::befund)
         }
         return bericht to selbsttestAusfuehren()
+    }
+
+    /**
+     * E-61: Der Prozessstart setzt dieselbe Bruch-Marke wie der 6-h-Lauf (`Kettenwaechter`) – `true`, wenn dieser
+     * Bruch noch nicht gemeldet ist (dann ist die Marke jetzt gesetzt). Eine unlesbare Marke meldet lieber doppelt.
+     */
+    private fun bruchErstmals(k: Kettenbefund): Boolean {
+        val gemeldet = runCatching { gesundheit.gemeldet(Waechter.PROTOKOLLKETTE) }.getOrNull()
+        if (!Kettenmerkmal.bruchMelden(k, gemeldet)) return false
+        runCatching { gesundheit.gemeldetSetzen(Waechter.PROTOKOLLKETTE, Kettenmerkmal.von(k)) }
+        return true
     }
 
     /** Selbsttest ausführen, Stand setzen, Ergebnis ins Protokoll (Eintragstyp SELBSTTEST). */
