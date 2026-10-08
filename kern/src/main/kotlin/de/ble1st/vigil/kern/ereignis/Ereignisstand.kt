@@ -15,14 +15,21 @@ data class Ereignisstand(
 )
 
 /**
- * **E-60 (Pipeline-Regel):** Ein Ereignis der Stufe HINWEIS, dessen eingestellte Reaktion nur `MELDEN` ist, wird
- * nur **gezählt** – keine Protokollzeile, keine Reaktionszeile (HINWEIS meldet ohnehin nie, E-59). Die Art bleibt
- * bestehen (Automaten in M5 brauchen sie); sobald der Nutzer ihr eine Reaktion gibt oder ein Bewerter sie höher
- * stuft, läuft sie wieder ganz durch die Pipeline.
+ * **E-60, eingeschränkt durch E-63 (Pipeline-Regel):** Nur die **Zustandswechsel** [ZUSTANDSWECHSEL]
+ * (`BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET` – Automatensignale, keine Befunde) werden bei Stufe HINWEIS und
+ * Reaktion nur `MELDEN` **gezählt** – keine Protokollzeile, keine Reaktionszeile. Alle Hinweise der **Wächter**
+ * (`ADB_AN` vor der Einführung, Sicherheitsprotokoll-Hinweise, `UHR_VERSTELLT`, `KENNUNG_GEAENDERT`,
+ * `DATENTRAEGER_*`, `FEHLVERSUCH`, `UNERWARTETER_NEUSTART`) laufen durch die Pipeline: Protokoll (Spuren!),
+ * Flutschutz, aber nie eine Benachrichtigung (HINWEIS postet nie, E-59). Gibt der Nutzer einem Zustandswechsel
+ * eine Reaktion oder stuft ein Bewerter ihn höher, läuft auch er ganz durch.
  */
 object Zaehlregel {
-    fun nurZaehlen(stufe: Meldestufe, aktionen: Set<Aktion>): Boolean =
-        stufe == Meldestufe.HINWEIS && aktionen == setOf(Aktion.MELDEN)
+    /** Die Automatensignale, die nur gezählt werden (E-63). */
+    val ZUSTANDSWECHSEL: Set<Ereignisart> =
+        setOf(Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT, Ereignisart.GESTARTET)
+
+    fun nurZaehlen(art: Ereignisart, stufe: Meldestufe, aktionen: Set<Aktion>): Boolean =
+        art in ZUSTANDSWECHSEL && stufe == Meldestufe.HINWEIS && aktionen == setOf(Aktion.MELDEN)
 }
 
 /**

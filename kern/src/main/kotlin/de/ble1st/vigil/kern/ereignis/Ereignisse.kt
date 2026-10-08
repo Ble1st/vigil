@@ -16,7 +16,7 @@ sealed interface Verarbeitung {
     /** Innerhalb des Entprellfensters schon einmal da: nichts geschrieben, keine Reaktion. */
     data class Entprellt(override val ereignis: Ereignis) : Verarbeitung
 
-    /** E-60: HINWEIS mit Reaktion nur `MELDEN` – nur gezählt (Ereignisstand → Wochenbericht), keine Zeile. */
+    /** E-60/E-63: Zustandswechsel (HINWEIS, nur `MELDEN`) – nur gezählt (Ereignisstand → Wochenbericht). */
     data class Gezaehlt(override val ereignis: Ereignis, val anzahl: Long) : Verarbeitung
 
     /**
@@ -89,10 +89,10 @@ class Ereignisse(
         return zaehlen(e) ?: weitergeben(e)
     }
 
-    /** E-60: HINWEIS mit Reaktion nur `MELDEN` nur zählen; sonst `null` (weiter durch die Pipeline). */
+    /** E-60/E-63: Zustandswechsel als HINWEIS mit Reaktion nur `MELDEN` nur zählen; sonst `null` (weiter). */
     private fun zaehlen(e: Ereignis): Verarbeitung.Gezaehlt? {
         val aktionen = runCatching { reaktionen.belegung(e.art).map { it.aktion }.toSet() }.getOrDefault(emptySet())
-        if (!Zaehlregel.nurZaehlen(e.stufe, aktionen)) return null
+        if (!Zaehlregel.nurZaehlen(e.art, e.stufe, aktionen)) return null
         val n = (gezaehlt[e.art] ?: 0L) + 1L
         gezaehlt = gezaehlt + (e.art to n)
         sichern()

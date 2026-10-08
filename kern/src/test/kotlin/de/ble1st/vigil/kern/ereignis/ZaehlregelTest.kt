@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** E-60 (Hinweise ohne Reaktion nur zählen) und E-61 (Kettenbruch genau einmal). */
+/** E-60/E-63 (Zustandswechsel ohne Reaktion nur zählen) und E-61 (Kettenbruch genau einmal). */
 class ZaehlregelTest {
     @Test
     fun `BILDSCHIRM_AUS wird gezaehlt, nicht protokolliert, keine Reaktionszeile`() {
@@ -46,8 +46,18 @@ class ZaehlregelTest {
         assertTrue(w.laufzeit.aufrufe.contains("bt_aus"))
     }
 
+    @Test
+    fun `E-63 Waechter-Hinweis wird protokolliert, aber nie gemeldet`() {
+        val w = ReaktionsWelt()
+        val v = w.ereignisse.verarbeiten(w.ereignis(Ereignisart.KENNUNG_GEAENDERT))
+        assertInstanceOf(Verarbeitung.Weitergegeben::class.java, v)
+        assertEquals(Eintragstyp.EREIGNIS, w.buch.eintraege.first().typ)
+        assertTrue(w.melder.meldungen.isEmpty())
+        assertTrue(w.ereignisse.gezaehlt().isEmpty())
+    }
+
     /**
-     * **PE-Z** (E-60): Für jede Art, jede Stufe und jede zulässige Belegung gilt: genau dann nur gezählt (keine
+     * **PE-Z** (E-60, E-63): Für jede Art, jede Stufe und jede zulässige Belegung gilt: genau dann nur gezählt (keine
      * Zeile, keine Meldung, keine Reaktion), wenn die Stufe HINWEIS und die Belegung nur `MELDEN` ist.
      */
     @Test
@@ -61,7 +71,8 @@ class ZaehlregelTest {
             w.pfad.reaktionsSpeicher.belegung = Belegung().mit(art, aktionen.mapTo(mutableSetOf()) { Reaktion(it) })
             val e = w.ereignis(art).copy(stufe = stufe)
             val v = w.ereignisse.verarbeiten(e)
-            val nurZaehlen = stufe == Meldestufe.HINWEIS && aktionen == setOf(Aktion.MELDEN)
+            val nurZaehlen = art in Zaehlregel.ZUSTANDSWECHSEL && stufe == Meldestufe.HINWEIS &&
+                aktionen == setOf(Aktion.MELDEN)
             assertEquals(nurZaehlen, v is Verarbeitung.Gezaehlt) { "$art $stufe $aktionen" }
             if (nurZaehlen) {
                 assertTrue(w.buch.eintraege.isEmpty())

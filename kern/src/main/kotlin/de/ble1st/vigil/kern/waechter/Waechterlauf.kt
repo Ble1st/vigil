@@ -107,8 +107,8 @@ data class Adbstand(val adb: Boolean, val entwickler: Boolean)
 
 /**
  * **ADB-Wächter #7** (Warden `AdbWatch`, Plan §5.1): zustandsbezogen statt mengenbezogen –
- * * USB-Debugging an ⇒ `ADB_AN`, **einmal je Phase**: vor abgeschlossener Einführung als HINWEIS (wird nach E-60 nur
- *   gezählt), danach als GEFAHR – auch wenn es schon vorher an war (die Einführung schließt „bewusst offen“ ab);
+ * * USB-Debugging an ⇒ `ADB_AN`, **einmal je Phase**: vor abgeschlossener Einführung als HINWEIS (E-63: protokolliert,
+ *   nie gemeldet), danach als GEFAHR – auch wenn es schon vorher an war (die Einführung schließt „bewusst offen“ ab);
  * * aus ⇒ Marke gelöscht (ein neues Einschalten meldet wieder), Zustandszeile;
  * * Entwickleroptionen an/aus ⇒ nur Zustandszeile;
  * * steht `debugging` im Soll, stößt jedes „an“ zusätzlich den Soll-Abgleich an ([abgleich], `SOLL_ABWEICHUNG`).

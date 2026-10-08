@@ -17,12 +17,14 @@ import de.ble1st.vigil.kern.protokoll.Kettenzeile
  * @property letzterExportWandMs letzter Export; `null` = nie.
  * @property waechter aktueller Befund je Wächter (Ausfall, Zustand, in Ordnung).
  * @property kette Ergebnis der Kettenprüfung.
+ * @property gezaehlt nur gezählte Zustandswechsel je Art (E-60/E-63, `Ereignisse.gezaehlt`).
  */
 data class Berichtsfakten(
     val jetztWandMs: Long,
     val letzterExportWandMs: Long?,
     val waechter: List<Waechterbefund>,
     val kette: Kettenbefund,
+    val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
 )
 
 /** Eine Gruppe „Hinweise der Woche“ (Warden `HinweisGruppe`): gleiche Hinweise derselben Quelle zusammengefasst. */
@@ -36,6 +38,7 @@ data class Hinweisgruppe(val bereich: String, val text: String, val anzahl: Int)
  * @property jeStufe dieselben Ereigniszeilen je Meldestufe.
  * @property zusammengefasst vom Flutschutz nur gezählte Ereignisse (aus den Zusammenfassungszeilen).
  * @property exportAlterTage ganze Tage seit dem letzten Export; `null` = nie exportiert.
+ * @property gezaehlt Zählerstände der nur gezählten Zustandswechsel (E-63: Bildschirm aus, Entsperrt, Gestartet).
  */
 data class Wochenbericht(
     val vonWandMs: Long,
@@ -51,6 +54,7 @@ data class Wochenbericht(
     val ausfaelle: List<Waechterbefund>,
     val zustaende: List<Waechterbefund>,
     val kette: Kettenbefund,
+    val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
 ) {
     /** Export älter als [Wochenberichte.EXPORT_ERINNERUNG_TAGE] oder nie: Erinnerung (Plan §5.4 #55). */
     val exportErinnerung: Boolean
@@ -73,7 +77,15 @@ data class Wochenbericht(
         get() = "7 Tage: Zeilen $zeilen · Ereignisse ${jeArt.values.sum()} (Gefahr $gefahren, " +
             "Warnung ${jeStufe[Meldestufe.WARNUNG] ?: 0}, Hinweis ${jeStufe[Meldestufe.HINWEIS] ?: 0}) · " +
             "zusammengefasst $zusammengefasst · Ausfälle ${ausfaelle.size} · Zustände ${zustaende.size} · " +
-            "Export ${exportAlterTage?.let { "vor $it Tagen" } ?: "nie"} · Kette ${kettentext(kette)}"
+            "Export ${exportAlterTage?.let { "vor $it Tagen" } ?: "nie"} · Kette ${kettentext(kette)}" +
+            zaehlertext()
+
+    /** E-63: „ · gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9“ (leer ohne Zähler). */
+    private fun zaehlertext(): String = if (gezaehlt.isEmpty()) {
+        ""
+    } else {
+        " · gezählt " + gezaehlt.entries.sortedBy { it.key }.joinToString { "${it.key.name} ${it.value}" }
+    }
 
     /** Abschnitt „Hinweise der Woche“ (leer = keine Zeile), höchstens [Wochenberichte.HINWEIS_ZEILEN] Gruppen. */
     val hinweisAbschnitt: String
@@ -130,6 +142,7 @@ object Wochenberichte {
             ausfaelle = f.waechter.filter { it.art == Befundart.AUSFALL },
             zustaende = f.waechter.filter { it.art == Befundart.ZUSTAND },
             kette = f.kette,
+            gezaehlt = f.gezaehlt.filterValues { it > 0 }.toSortedMap(),
         )
     }
 

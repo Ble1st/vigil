@@ -97,6 +97,16 @@ class WochenberichtTest {
     }
 
     @Test
+    fun `E-63 Wochenbericht nennt die Zaehlerstaende der Zustandswechsel`() {
+        val leer = emptyList<Kettenzeile>()
+        val f = fakten().copy(gezaehlt = mapOf(Ereignisart.ENTSPERRT to 9L, Ereignisart.BILDSCHIRM_AUS to 12L))
+        val b = Wochenberichte.erstellen(leer, f)
+        assertEquals(mapOf(Ereignisart.BILDSCHIRM_AUS to 12L, Ereignisart.ENTSPERRT to 9L), b.gezaehlt)
+        assertTrue(b.kurzzeile.endsWith(" · gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9")) { b.kurzzeile }
+        assertFalse(Wochenberichte.erstellen(leer, fakten()).kurzzeile.contains("gezählt"))
+    }
+
+    @Test
     fun `PE7 Wochenbericht-Zaehlungen summieren zur Zeilenzahl`() = fuerAlle(
         Arb.list(
             Arb.choice(
