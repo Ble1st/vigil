@@ -1040,6 +1040,8 @@ Simulator (Einstellungen → „Simulator (Debug)“): Schalter **„Neustart un
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
 `private_dns_enforced`, `location_enforce`, `required_password_complexity`.
 **Erlaubt seit E-53:** `factory_reset` (sperrt nur „Zurücksetzen“ in den Einstellungen; der Snapshot-`reset` bleibt).
+**Vermerk E-92:** `safe_boot` als **Kiosk-Laufzeitrestriktion** (Besitzer `kiosk`, nur während des Kiosks, beim Beenden
+zurückgenommen) ist am Emulator zulässig; hängt der Kiosk, `tools/emulator.sh reset`. Als Soll-ID bleibt `safe_boot` verboten.
 Ungefährlich: `usb_file_transfer`, `camera_dpm`, `keyguard_disable_secure_camera`, `nearby_streaming`,
 `bluetooth_sharing`, `content_suggestions`, `dhcp_hostname`, `forensik_schutz` (App-Logik), `factory_reset`.
 
