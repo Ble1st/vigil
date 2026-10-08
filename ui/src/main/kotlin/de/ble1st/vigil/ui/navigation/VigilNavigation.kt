@@ -18,6 +18,8 @@ import de.ble1st.vigil.ui.einstellungen.Einstellungen
 import de.ble1st.vigil.ui.einstellungen.EinstellungenSeite
 import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
+import de.ble1st.vigil.ui.einstellungen.FrpKonten
+import de.ble1st.vigil.ui.einstellungen.FrpKontenSeite
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.InfoSeite
 import de.ble1st.vigil.ui.einstellungen.InfoViewModel
@@ -212,6 +214,7 @@ private fun Ziele(
                 pinAendern = { nav.navigate(PinAendern) },
                 codes = { nav.navigate(Codes) },
                 werte = { nav.navigate(Massnahmenwerte) },
+                frpKonten = { nav.navigate(FrpKonten) },
                 info = { nav.navigate(Info) },
                 update = { nav.navigate(Update) },
                 pinPruefen = { nav.navigate(Nachweis) },
@@ -224,6 +227,7 @@ private fun Ziele(
         composable<PinAendern> { PinAendernSeite(viewModel { PinAendernViewModel(abh) }, zurueck) }
         composable<PinVergessen> { PinAendernSeite(viewModel { PinAendernViewModel(abh, mitCode = true) }, zurueck) }
         composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
+        composable<FrpKonten> { FrpKontenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Update> { UpdateSeite(viewModel { UpdateViewModel(abh) }, zurueck) }
         composable<Info> { InfoSeite(viewModel { InfoViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.einstellungen.Codes
 import de.ble1st.vigil.ui.einstellungen.Einstellungen
+import de.ble1st.vigil.ui.einstellungen.FrpKonten
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
@@ -74,6 +75,7 @@ enum class Seite(
     PIN_AENDERN(PinAendern, R.string.seite_pin_aendern, R.string.zweck_pin_aendern, 3),
     PIN_VERGESSEN(PinVergessen, R.string.seite_pin_vergessen, R.string.zweck_pin_vergessen, 3),
     WERTE(Massnahmenwerte, R.string.seite_werte, R.string.zweck_werte, 3),
+    FRP_KONTEN(FrpKonten, R.string.seite_frp_konten, R.string.zweck_frp_konten, 7),
     UPDATE(Update, R.string.seite_update, R.string.zweck_update, 7),
     INFO(Info, R.string.seite_info, R.string.zweck_info, 3),
     NACHWEIS(Nachweis, R.string.seite_nachweis, R.string.zweck_nachweis, 3),
@@ -86,10 +88,10 @@ enum class Seite(
             SCHUTZ -> listOf(VORSCHAU, KATALOG, APPS, EINGABE)
             VORSCHAU -> listOf(NACHWEIS)
             KATALOG -> listOf(RICHTLINIE)
-            RICHTLINIE, APPS, EINGABE, REAKTIONEN, AUTOMATIK, CODES, UPDATE, WERTE -> listOf(NACHWEIS)
+            RICHTLINIE, APPS, EINGABE, REAKTIONEN, AUTOMATIK, CODES, UPDATE, WERTE, FRP_KONTEN -> listOf(NACHWEIS)
             WAECHTER -> listOf(WAECHTER_DETAIL, MELDUNGEN, REAKTIONEN, AUTOMATIK, KIOSK)
             PROTOKOLL -> listOf(SICHERHEITSPROTOKOLL, WOCHENBERICHT, EXPORT, EXPORT_PRUEFEN)
-            EINSTELLUNGEN -> listOf(PIN_AENDERN, CODES, WERTE, UPDATE, INFO)
+            EINSTELLUNGEN -> listOf(PIN_AENDERN, CODES, WERTE, FRP_KONTEN, UPDATE, INFO)
             PIN_AENDERN, NACHWEIS -> listOf(PIN_VERGESSEN)
             else -> emptyList()
         }

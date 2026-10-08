@@ -125,6 +125,8 @@ class WerteSpeicher(datei: File) {
         val funkAusWlan: Boolean = false,
         val funkAusBt: Boolean = false,
         val funkAusMinuten: Int = Einstellwerte.FUNK_AUS_STANDARD,
+        /** E-54 (M7 Dl. 2); fehlt in älteren Dateien ⇒ leer. */
+        val frpKonten: List<String> = emptyList(),
     ) {
         fun wert(): Einstellwerte = Einstellwerte(
             starkeAuthStunden = starkeAuthStunden,
@@ -142,6 +144,7 @@ class WerteSpeicher(datei: File) {
             funkAusWlan = funkAusWlan,
             funkAusBt = funkAusBt,
             funkAusMinuten = funkAusMinuten,
+            frpKonten = frpKonten,
         ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
 
         companion object {
@@ -162,6 +165,7 @@ class WerteSpeicher(datei: File) {
                 w.funkAusWlan,
                 w.funkAusBt,
                 w.funkAusMinuten,
+                w.frpKonten,
             )
         }
     }

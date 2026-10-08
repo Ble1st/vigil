@@ -5,6 +5,8 @@ import android.util.Log
 import de.ble1st.vigil.daten.schluessel.AndroidSchluesselquelle
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.geraet.Betriebslage
+import de.ble1st.vigil.geraet.ErweiterterSchutzStand
+import de.ble1st.vigil.kern.betrieb.ErweiterterSchutz
 import de.ble1st.vigil.kern.betrieb.Integritaet
 import de.ble1st.vigil.kern.betrieb.Integritaetsergebnis
 import de.ble1st.vigil.kern.betrieb.Integritaetsfakten
@@ -33,13 +35,31 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
     var integritaet: Integritaetsergebnis? = null
         private set
 
-    /** Start-Ablauf: Zusammenfassung setzen, Selbstprüfung, Prozessenden, Backup-Status (Logzeilen). */
+    /**
+     * Erweiterter Schutz (Android 16, nur lesen): einmal gelesen beim Start, danach folgt der System-Callback (nur der
+     * Zustand im Speicher und eine Logzeile – keine Protokollzeile, keine neue Ereignisart).
+     */
+    @Volatile
+    private var schutz: ErweiterterSchutzStand? = null
+
+    /** Start-Ablauf: Zusammenfassung setzen, Selbstprüfung, Prozessenden, Backup-Status, Erweiterter Schutz. */
     fun beimStart(): List<String> = listOf(
         runCatching { "Prozess-Zusammenfassung: ${lage.zusammenfassungSetzen(BuildConfig.VERSION_CODE.toLong())}" },
         runCatching { integritaetPruefen().text },
         runCatching { prozessendenErfassen() },
         runCatching { "Backup-Dienst: ${backupText(d.zugriff.backupDienst())}" },
+        runCatching { "Erweiterter Schutz: ${erweiterterSchutz().text}" },
     ).map { r -> r.getOrElse { "Ausfall (${it.javaClass.simpleName})" } }
+
+    /** Aktueller Zustand des Erweiterten Schutzes; legt beim ersten Aufruf die Beobachtung an. */
+    fun erweiterterSchutz(): ErweiterterSchutz {
+        val s = schutz ?: synchronized(this) {
+            schutz ?: ErweiterterSchutzStand(d.zugriff.erweiterterSchutz) { alt, neu ->
+                Log.i(TAG, "Erweiterter Schutz: ${alt.text} → ${neu.text}")
+            }.also { schutz = it }
+        }
+        return s.aktuell
+    }
 
     /** #59: Selbstprüfung, Zeile ZUSTAND bei neuem Befund, GEFAHR/WARNUNG-Mitteilung einmal je Befund. */
     fun integritaetPruefen(): Integritaetsergebnis {
@@ -112,6 +132,7 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
             selbstschutz = runCatching { d.zugriff.selbstschutzTeile() }.getOrNull(),
             selbstschutzImSoll = runCatching { SELBSTSCHUTZ in d.daten.soll.lesen().ids }.getOrDefault(false),
             prozessenden = d.daten.betrieb.lesen().getOrNull()?.enden?.reversed().orEmpty(),
+            erweiterterSchutz = runCatching { erweiterterSchutz() }.getOrDefault(ErweiterterSchutz.UNLESBAR),
         )
     }
 

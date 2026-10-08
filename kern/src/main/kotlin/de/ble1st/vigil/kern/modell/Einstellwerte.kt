@@ -9,7 +9,7 @@ data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
 enum class Wertmangel {
     STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT, FEHLVERSUCHE, OFFLINE,
-    FUNK_AUS,
+    FUNK_AUS, FRP_KONTO,
 }
 
 /**
@@ -32,6 +32,8 @@ enum class Wertmangel {
  *   eine Schwelle, ohne Regel nichts ⇒ Standard leer = aus).
  * @property funkAusWlan / [funkAusBt] #41 Funk-Auto-Aus je Funk (E-18 Standard aus, E-26 Automatik-Einstellung).
  * @property funkAusMinuten #41 Frist „an, aber unverbunden“ (Warden `RADIO_OFF_DELAY` „15 Minuten (Standard)“).
+ * @property frpKonten E-54 (M7 Dl. 2): Google-**Konto-IDs** für `frp_policy` (`FactoryResetProtectionPolicy`,
+ *   numerisch – nicht die E-Mail [Wissen]); ohne Eintrag lässt die Stufe `frp_policy` aus. Höchstens [FRP_KONTEN_MAX].
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -49,14 +51,24 @@ data class Einstellwerte(
     val funkAusWlan: Boolean = false,
     val funkAusBt: Boolean = false,
     val funkAusMinuten: Int = FUNK_AUS_STANDARD,
+    val frpKonten: List<String> = emptyList(),
 ) {
     /** Erster Mangel oder `null` = gültig. */
-    fun mangel(): Wertmangel? = when {
+    fun mangel(): Wertmangel? = richtlinienMangel() ?: automatikMangel()
+
+    /** Werte der Richtlinien (E-43) und FRP-Konten (E-54). */
+    private fun richtlinienMangel(): Wertmangel? = when {
         starkeAuthStunden !in STARKE_AUTH_STUNDEN -> Wertmangel.STARKE_AUTH
         sperrzeitSekunden !in SPERRZEIT_SEKUNDEN -> Wertmangel.SPERRZEIT
         updatefenster !in UPDATEFENSTER -> Wertmangel.UPDATEFENSTER
         !hostGueltig(dnsHost) -> Wertmangel.DNS_HOST
         eingabeFreigabe.any { !paketGueltig(it) } -> Wertmangel.PAKET
+        !frpKontenGueltig(frpKonten) -> Wertmangel.FRP_KONTO
+        else -> null
+    }
+
+    /** Werte der Automatiken (M5). */
+    private fun automatikMangel(): Wertmangel? = when {
         inaktivitaetMinuten !in INAKTIVITAET_MINUTEN -> Wertmangel.INAKTIVITAET
         neustartMinute !in NEUSTART_MINUTEN -> Wertmangel.NEUSTARTZEIT
         fehlversuchSchwelle !in FEHLVERSUCHE -> Wertmangel.FEHLVERSUCHE
@@ -73,6 +85,7 @@ data class Einstellwerte(
         if (updatefenster != neu.updatefenster) add(UPDATES)
         if (dnsHost != neu.dnsHost) add(DNS)
         if (eingabeFreigabe != neu.eingabeFreigabe) add(EINGABE)
+        if (frpKonten != neu.frpKonten) add(FRP)
     }.toSortedSet()
 
     companion object {
@@ -82,6 +95,9 @@ data class Einstellwerte(
         val UPDATES: KatalogId = KatalogId("system_updates")
         val DNS: KatalogId = KatalogId("private_dns_enforced")
         val EINGABE: KatalogId = KatalogId("accessibility_ime_allowlist")
+
+        /** E-54: `frp_policy` – Wert sind die FRP-Konten (eigene Seite, nicht in [IDS]). */
+        val FRP: KatalogId = KatalogId("frp_policy")
 
         /** Alle IDs mit einstellbarem Wert. */
         val IDS: Set<KatalogId> = sortedSetOf(STARKE_AUTH, SPERRZEIT, KOMPLEXITAET, UPDATES, DNS, EINGABE)
@@ -119,6 +135,16 @@ data class Einstellwerte(
         const val FUNK_AUS_STANDARD: Int = 15
 
         fun hostGueltig(h: String): Boolean = HOST.matches(h)
+
+        /** Google-Konto-ID: nur Ziffern, 1…[FRP_ID_MAX] Stellen [Wissen: die Gaia-ID hat meist 21 Stellen]. */
+        fun frpKontoGueltig(id: String): Boolean = id.length in 1..FRP_ID_MAX && id.all { it in '0'..'9' }
+
+        /** Höchstens [FRP_KONTEN_MAX] gültige IDs, keine doppelt. */
+        fun frpKontenGueltig(ids: List<String>): Boolean =
+            ids.size <= FRP_KONTEN_MAX && ids.toSet().size == ids.size && ids.all(::frpKontoGueltig)
+
+        const val FRP_ID_MAX: Int = 30
+        const val FRP_KONTEN_MAX: Int = 5
 
         fun paketGueltig(p: String): Boolean = p.length <= PAKET_MAX && PAKET.matches(p)
 

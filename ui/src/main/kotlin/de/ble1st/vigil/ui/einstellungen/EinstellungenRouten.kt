@@ -23,6 +23,10 @@ data object PinAendern
 @Serializable
 data object PinVergessen
 
+/** FRP-Konten (E-54, M7 Dl. 2): Google-Konto-IDs für den Werksreset-Schutz. */
+@Serializable
+data object FrpKonten
+
 /** Maßnahmenwerte (E-43). */
 @Serializable
 data object Massnahmenwerte
@@ -33,6 +37,8 @@ class Einstellungswege(
     val codes: () -> Unit = {},
     val werte: () -> Unit = {},
     val info: () -> Unit = {},
+    /** M7 Dl. 2: FRP-Konten (E-54). */
+    val frpKonten: () -> Unit = {},
     /** M7: Selbstupdate aus Datei (#63). */
     val update: () -> Unit = {},
     /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */

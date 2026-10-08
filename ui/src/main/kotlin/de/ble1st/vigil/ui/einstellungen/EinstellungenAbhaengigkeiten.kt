@@ -30,6 +30,8 @@ data class Einstellungslage(
     val buildTyp: String = "",
     val versionName: String = "",
     val versionCode: Long = 0,
+    /** E-54: Namen (E-Mail) der Google-Konten des Geräts – nur zur Orientierung auf der Seite FRP-Konten. */
+    val googleKonten: List<String> = emptyList(),
 )
 
 /** Welcher Wert gerade bearbeitet wird. */

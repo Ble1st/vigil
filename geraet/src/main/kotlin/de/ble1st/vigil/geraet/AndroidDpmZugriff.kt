@@ -21,8 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * [DpmZugriff] gegen das echte System. Admin-Komponente ist `de.ble1st.vigil/.VigilDeviceAdminReceiver` (nach dem
  * Provisioning fest, nie umbenennen). Konstruktion ohne Binder-Aufruf; jeder Aufruf geht direkt ans System.
  *
- * **Die einzige SDK-Weiche von Vigil** (Plan §6.4 Regel 7, Konzept §5a): die automatische Zeit. Ab API 36 gibt es
- * `setAutoTimePolicy` (sperrt den Schalter, kennt „nicht gesteuert“), auf API 35 nur `setAutoTimeEnabled`.
+ * **Die einzige SDK-Weiche von Vigil** (Plan §6.4 Regel 7, Konzept §5a): Ab API 36 gibt es `setAutoTimePolicy` (sperrt
+ * den Schalter, kennt „nicht gesteuert“), auf API 35 nur `setAutoTimeEnabled`; dazu liest Vigil ab API 36 den
+ * Erweiterten Schutz (`AdvancedProtectionManager`, M7 Dl. 2) – beides wählt dieselbe Weiche ([plattform]).
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context) : DpmZugriff {
@@ -38,11 +39,16 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private val admin: ComponentName = admin(app)
     private val paket: String = app.packageName
 
-    private val zeit: Zeitweg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-        ZeitRichtlinie(dpmDienst, admin)
+    /** Die eine SDK-Weiche: alles, was es erst ab Android 16 gibt, entsteht nur hier. */
+    private val plattform: Plattformwege = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+        Plattformwege(ZeitRichtlinie(dpmDienst, admin), ErweiterterSchutzAb36(app))
     } else {
-        ZeitSchalter(dpmDienst, admin)
+        Plattformwege(ZeitSchalter(dpmDienst, admin), ErweiterterSchutzLeser.OHNE)
     }
+    private val zeit: Zeitweg get() = plattform.zeit
+
+    /** Android 16: Erweiterter Schutz (nur lesen + Callback); Android 15: [ErweiterterSchutzLeser.OHNE]. */
+    override val erweiterterSchutz: ErweiterterSchutzLeser get() = plattform.schutz
 
     override fun istDeviceOwner(): Boolean = dpm.isDeviceOwnerApp(paket)
 
@@ -248,7 +254,10 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private fun wlan(): WifiManager =
         app.getSystemService(WifiManager::class.java) ?: throw UnsupportedOperationException("kein WLAN-Dienst")
 
-    /** Automatische Zeit (L8): die eine SDK-Weiche. */
+    /** Was die SDK-Weiche wählt: Zeitweg (L8) und Erweiterter Schutz (Android 16, nur lesen). */
+    private class Plattformwege(val zeit: Zeitweg, val schutz: ErweiterterSchutzLeser)
+
+    /** Automatische Zeit (L8): Teil der einen SDK-Weiche. */
     private interface Zeitweg {
         fun durchgesetzt(): Boolean
 
@@ -257,7 +266,7 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     /**
      * API 36: echte Richtlinie, Aus = „nicht von der Richtlinie gesteuert“. Gebaut wird sie nur in der einen
-     * SDK-Weiche oben (`zeit`); deshalb NewApi hier unterdrückt (androidx.annotation ist keine Abhängigkeit).
+     * SDK-Weiche oben (`plattform`); deshalb NewApi hier unterdrückt (androidx.annotation ist keine Abhängigkeit).
      */
     @SuppressLint("NewApi")
     private class ZeitRichtlinie(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {

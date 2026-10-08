@@ -27,6 +27,7 @@
     <string name="info_release_keiner">nein – kein Release-Fingerabdruck hinterlegt</string>
     <string name="info_betrieb">Betrieb</string>
     <string name="info_backup">Backup-Dienst</string>
+    <string name="info_erweiterter_schutz">Erweiterter Schutz (Android 16)</string>
     <string name="info_backup_aus">aus – gut</string>
     <string name="info_backup_an">an – prüfen</string>
     <string name="info_keystore">Keystore-Stufe</string>

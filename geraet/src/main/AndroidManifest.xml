@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Fakt komplexitaetNeueSperre (DevicePolicyManager.getPasswordComplexity) -->
     <uses-permission android:name="android.permission.REQUEST_PASSWORD_COMPLEXITY" />
+    <!-- M7 Dl. 2 (Android 16): Erweiterter Schutz (AdvancedProtectionManager) nur LESEN + Callback, kein Setter -->
+    <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
 
     <!-- Paketsichtbarkeit ohne QUERY_ALL_PACKAGES: Notfall-/SOS-/Update-Pakete (L3/L11, Notfallpakete.LISTE),
          Play-Dienste (FRP), Startbildschirm und Paketinstaller (L3 kritische Pakete). -->

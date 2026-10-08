@@ -31,7 +31,7 @@ data class Massnahmenwerte(
 ) {
     companion object {
         /** Die Einstellungen (E-43, `:kern` [Einstellwerte]) als Werte der Maßnahmen-Tabelle. */
-        fun aus(w: Einstellwerte, frpKonten: List<String> = emptyList()): Massnahmenwerte = Massnahmenwerte(
+        fun aus(w: Einstellwerte, frpKonten: List<String> = w.frpKonten): Massnahmenwerte = Massnahmenwerte(
             eingabeFreigabe = w.eingabeFreigabe,
             frpKonten = frpKonten,
             starkeAuthMs = w.starkeAuthStunden * STUNDE_MS,

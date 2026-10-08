@@ -1,68 +1,69 @@
 package de.ble1st.vigil
 
-import de.ble1st.vigil.kern.update.Updatepruefung
-import de.ble1st.vigil.ui.einstellungen.Betriebsbild
-import de.ble1st.vigil.ui.einstellungen.Updatebild
-import de.ble1st.vigil.ui.nachweis.Neustartantwort
-import de.ble1st.vigil.ui.nachweis.Kachellage
-import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
-import de.ble1st.vigil.kern.reaktion.Handneustart
-import de.ble1st.vigil.kern.aenderung.Kachelstand
-import de.ble1st.vigil.kern.aenderung.Kachelart
 import android.app.KeyguardManager
 import android.content.Context
-import de.ble1st.vigil.kern.bericht.Berichtsform
 import android.net.Uri
 import android.util.Log
 import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
+import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.aenderung.Kachelart
+import de.ble1st.vigil.kern.aenderung.Kachelstand
+import de.ble1st.vigil.kern.automatik.Automatikwerte
+import de.ble1st.vigil.kern.automatik.Besitzer
+import de.ble1st.vigil.kern.automatik.Kiosk
+import de.ble1st.vigil.kern.bericht.Berichtsform
+import de.ble1st.vigil.kern.bericht.Exporterinnerung
+import de.ble1st.vigil.kern.bericht.Exportgrund
 import de.ble1st.vigil.kern.katalog.Katalog
+import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
-import de.ble1st.vigil.kern.automatik.Automatikwerte
-import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.profil.Profile
-import de.ble1st.vigil.kern.sicherheit.NotfallSetzung
-import de.ble1st.vigil.ui.waechter.Automatikstand
-import de.ble1st.vigil.ui.waechter.Notfallantwort
-import de.ble1st.vigil.kern.reaktion.Belegung
+import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
+import de.ble1st.vigil.kern.reaktion.Belegung
+import de.ble1st.vigil.kern.reaktion.Handneustart
 import de.ble1st.vigil.kern.sicherheit.Nachweislage
+import de.ble1st.vigil.kern.sicherheit.NotfallSetzung
 import de.ble1st.vigil.kern.sicherheit.PinAenderung
+import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.kern.update.Updatepruefung
+import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.Oberflaeche
+import de.ble1st.vigil.ui.einstellungen.Betriebsbild
 import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
+import de.ble1st.vigil.ui.einstellungen.Eingabelage
 import de.ble1st.vigil.ui.einstellungen.Einstellungslage
+import de.ble1st.vigil.ui.einstellungen.Updatebild
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
+import de.ble1st.vigil.ui.nachweis.Kachellage
+import de.ble1st.vigil.ui.nachweis.Neustartantwort
+import de.ble1st.vigil.ui.protokoll.Archivzeile
+import de.ble1st.vigil.ui.protokoll.Exportbild
+import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
+import de.ble1st.vigil.ui.schutz.Appslage
 import de.ble1st.vigil.ui.schutz.Schutzlage
 import de.ble1st.vigil.ui.schutz.Stufenlogik
 import de.ble1st.vigil.ui.start.Einfuehrungslage
 import de.ble1st.vigil.ui.start.Lage
 import de.ble1st.vigil.ui.start.Stufenvorschau
-import de.ble1st.vigil.kern.waechter.Waechter
-import de.ble1st.vigil.ui.einstellungen.Eingabelage
-import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
-import de.ble1st.vigil.ui.schutz.Appslage
-import de.ble1st.vigil.ui.waechter.Waechterlage
+import de.ble1st.vigil.ui.waechter.Automatikstand
 import de.ble1st.vigil.ui.waechter.Kioskbild
-import de.ble1st.vigil.geraet.LockTask
-import de.ble1st.vigil.kern.automatik.Kiosk
-import de.ble1st.vigil.kern.modell.Anfrage
-import de.ble1st.vigil.kern.modell.KioskStrenge
-import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
-import de.ble1st.vigil.kern.bericht.Exporterinnerung
-import de.ble1st.vigil.kern.bericht.Exportgrund
-import de.ble1st.vigil.kern.protokoll.Exportbefund
-import de.ble1st.vigil.ui.protokoll.Archivzeile
-import de.ble1st.vigil.ui.protokoll.Exportbild
+import de.ble1st.vigil.ui.waechter.Notfallantwort
+import de.ble1st.vigil.ui.waechter.Waechterlage
+import de.ble1st.vigil.waechter.KontenLeser
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -265,6 +266,10 @@ class Bedienung(
             buildTyp = if (BuildConfig.R8TEST) R8TEST_HINWEIS else BuildConfig.BUILD_TYPE,
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE.toLong(),
+            // E-54: Google-Konten des Geräts (als Device Owner sichtbar) nur als Orientierung für die Seite FRP-Konten.
+            googleKonten = runCatching {
+                KontenLeser(app).lesen().filter { it.typ == GOOGLE_KONTO }.map { it.name }.sorted()
+            }.getOrDefault(emptyList()),
         )
     }
 
@@ -574,6 +579,8 @@ class Bedienung(
         const val TAG = "Vigil"
         const val TAKT = "VigilTakt"
         const val MINUTE_MS = 60_000L
+
+        const val GOOGLE_KONTO = "com.google"
 
         /** Build-Typ r8test (M7 Dl. 2): nur Anzeige auf der Seite Info. */
         const val R8TEST_HINWEIS = "r8test (R8-Prüfbau, debug-signiert – nie verteilen)"

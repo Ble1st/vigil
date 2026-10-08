@@ -118,6 +118,12 @@ fun EinstellungenInhalt(
             }
             Trennlinie()
             NavigationsZeile(stringResource(R.string.seite_werte), onClick = wege.werte)
+            Trennlinie()
+            NavigationsZeile(
+                stringResource(R.string.seite_frp_konten),
+                onClick = wege.frpKonten,
+                untertitel = stringResource(R.string.frp_untertitel, l.werte?.frpKonten?.size ?: 0),
+            )
         }
         ListenAbschnitt(titel = stringResource(R.string.einst_protokoll)) {
             Wertzeile(

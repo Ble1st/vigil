@@ -16,6 +16,7 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.betrieb.ErweiterterSchutz
 import de.ble1st.vigil.kern.betrieb.Signaturstatus
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -25,7 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Betriebslage für die Seite `Info` (M7): Signatur-Selbstprüfung #59 (E-98), Backup-Dienst, Keystore-Stufe,
+ * Betriebslage für die Seite `Info` (M7): Signatur-Selbstprüfung #59 (E-98), Backup-Dienst, Erweiterter Schutz
+ * (Android 16, nur gelesen), Keystore-Stufe,
  * Selbstschutz #62 (beide Teile zurückgelesen), letzte auffällige Prozessenden #60. Ohne Geheimnis.
  *
  * @property fingerabdruckKurz eigener Signatur-SHA-256, gekürzt; [releaseKurz] der hinterlegte (E-98), `null` = keiner.
@@ -42,6 +44,8 @@ data class Betriebsbild(
     val selbstschutz: Pair<Boolean, Boolean>?,
     val selbstschutzImSoll: Boolean,
     val prozessenden: List<String>,
+    /** Android 16: Erweiterter Schutz (nur gelesen, M7 Dl. 2). */
+    val erweiterterSchutz: ErweiterterSchutz = ErweiterterSchutz.UNLESBAR,
 )
 
 /** Was die Seite `Info` braucht; `:app` implementiert es. */
@@ -143,6 +147,8 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
                 },
             ),
         )
+        Trennlinie()
+        Wertzeile(stringResource(R.string.info_erweiterter_schutz), b.erweiterterSchutz.text)
         Trennlinie()
         Wertzeile(stringResource(R.string.info_keystore), b.keystoreStufe ?: stringResource(R.string.nicht_lesbar))
         Trennlinie()

@@ -76,4 +76,21 @@
     <string name="komplexitaet_niedrig">niedrig</string>
     <string name="komplexitaet_mittel">mittel</string>
     <string name="komplexitaet_hoch">hoch</string>
+    <!-- E-54 (M7 Dl. 2): FRP-Konten -->
+    <string name="seite_frp_konten">FRP-Konten</string>
+    <string name="zweck_frp_konten">Google-Konto-IDs für den Werksreset-Schutz (frp_policy).</string>
+    <string name="frp_untertitel">%1$d eingetragen</string>
+    <string name="frp_text">Der Werksreset-Schutz (FRP) verlangt nach einem Zurücksetzen die Anmeldung mit einem der hier eingetragenen Google-Konten. Ohne Eintrag lässt Vigil die Richtlinie aus („nicht unterstützt“). Ändern geht nur mit PIN.</string>
+    <string name="frp_eingetragen">Eingetragene Konto-IDs</string>
+    <string name="frp_keine">Noch keine – der Werksreset-Schutz wirkt nicht.</string>
+    <string name="frp_entfernen">Konto-ID %1$s entfernen (mit PIN)</string>
+    <string name="frp_geraet">Google-Konten auf diesem Gerät</string>
+    <string name="frp_geraet_keine">Keine Google-Konten auf dem Gerät (am Emulator ohne Play-Dienste immer leer).</string>
+    <string name="frp_fuer_konto">Konto-ID für %1$s eingeben:</string>
+    <string name="frp_id_titel">Konto-ID hinzufügen</string>
+    <string name="frp_id_hinweis">FRP braucht die numerische Google-Konto-ID, nicht die E-Mail-Adresse. Ein Weg (am Computer): im „Google People API Explorer“ die Methode people.get mit resourceName „people/me“ und personFields „metadata“ ausführen – die Zahl unter metadata › sources › id ist die Konto-ID. Vigil kann sie als Geräteeigentümer nicht selbst auslesen.</string>
+    <string name="frp_id_feld">Google-Konto-ID (nur Ziffern)</string>
+    <string name="frp_speichern">Konto-ID speichern (mit PIN)</string>
+    <string name="frp_wirkt">frp_policy steht im Soll: Vigil setzt den Werksreset-Schutz mit den neuen Konten sofort neu.</string>
+    <string name="frp_wirkt_spaeter">frp_policy steht noch nicht im Soll: Sie wirkt, sobald du die Stufe erneut anwendest oder die Richtlinie unter Schutz › Katalog einschaltest.</string>
 </resources>
