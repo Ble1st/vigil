@@ -6,11 +6,17 @@ plugins {
     id("vigil.android.compose")
 }
 
-// Kurzer Commit-Stand für „Info“ in den Einstellungen (ohne Git: „unbekannt“).
-val commit: String = providers.exec {
+// Kurzer Commit-Stand für „Info“ in den Einstellungen (ohne Git: „unbekannt“); „-dirty“, wenn der Arbeitsbaum beim
+// Bau nicht sauber ist (M7-D1-Befund 1: so ist sichtbar, ob eine APK genau einem Commit entspricht).
+val commitKurz: String = providers.exec {
     commandLine("git", "rev-parse", "--short=10", "HEAD")
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.trim().ifEmpty { "unbekannt" } }.getOrElse("unbekannt")
+val arbeitsbaumSauber: Boolean = providers.exec {
+    commandLine("git", "status", "--porcelain", "--untracked-files=no")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.isBlank() }.getOrElse(true)
+val commit: String = if (commitKurz != "unbekannt" && !arbeitsbaumSauber) "$commitKurz-dirty" else commitKurz
 
 /** versionCode der App; die Update-Probe (M7) baut dieselbe App mit +1. */
 val vigilVersionCode: Int = 7

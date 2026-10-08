@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
@@ -72,6 +73,10 @@ object Waechterlogik {
             when {
                 e != null && e.quelle == w.titel -> z to e.art.name
                 b != null && b.quelle == w.titel -> z to b.text
+                // M7-D1-Befund 4: Klartextzeilen SICHERHEIT, die mit dem Wächternamen beginnen (z. B.
+                // „Selbstupdate geprüft: …“), gehören ebenfalls zu diesem Wächter.
+                e == null && b == null && z.typ == Eintragstyp.SICHERHEIT.name && z.inhalt.startsWith(w.titel) ->
+                    z to z.inhalt
                 else -> null
             }
         }.take(hoechstens).toList()

@@ -9,16 +9,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilTypo
@@ -31,11 +31,9 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import de.ble1st.vigil.ui.nachweis.CODES_KNAPP
 import de.ble1st.vigil.ui.navigation.Seite
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Startseite mit ViewModel (lädt die Lage bei jeder Rückkehr). */
 @Composable
@@ -77,6 +75,13 @@ fun StartInhalt(z: StartZustand, onOeffnen: (Seite) -> Unit) {
                 onClick = { onOeffnen(Seite.WAECHTER) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("start_ausfall"),
             ) { Text(stringResource(R.string.start_ausfall_weg)) }
+        }
+        // M7-D1-Befund 2: der E-99-Kopf „Achtung – Auswege prüfen.“ führt wie ein Ausfall zur Wächter-Seite.
+        if (z.aussage.text == R.string.start_aussage_auswege) {
+            Button(
+                onClick = { onOeffnen(Seite.WAECHTER) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("start_auswege"),
+            ) { Text(stringResource(R.string.start_auswege_weg)) }
         }
         if (lage.schluesselFehlt) {
             Button(
@@ -186,7 +191,7 @@ private fun protokollText(k: Kettenbefund?): String = when (k) {
 }
 
 private fun datum(wandMs: Long): String =
-    DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
+    Zeitformat.datumZeit(wandMs)
 
 /** Vigil ist nicht Device Owner (Plan §3.4 `NichtVerwaltet`): adb-Anleitung und Kontenhinweis, keine Schalter. */
 @Composable

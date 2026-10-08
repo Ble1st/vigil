@@ -18,10 +18,9 @@ import de.ble1st.vigil.kern.update.Updateumgebung
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.update.SelbstupdateEmpfaenger
 import de.ble1st.vigil.ui.einstellungen.Updatebild
+import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import java.io.File
 import java.io.InputStream
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * **Selbstupdate #63** in der Laufzeit (M7): verdrahtet `kern/update/Selbstupdate` (Regeln, Ablauf, zweimal Hash) mit
@@ -129,7 +128,7 @@ class Updatedienst(private val d: Dienste, private val app: Context, private val
     }
 
     private fun zeit(ms: Long): String =
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ms))
+        Zeitformat.datumZeit(ms)
 
     companion object {
         const val TITEL: String = "Vigil-Update"

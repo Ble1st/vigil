@@ -25,6 +25,7 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import kotlinx.coroutines.delay
@@ -33,8 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 /** Zustand der Kiosk-Fläche; [zurueck] = eben wurde Zurück verschluckt (Hinweis statt Snackbar). */
 data class KioskFlaechenZustand(
@@ -64,7 +63,7 @@ class KioskFlaechenModell(
     init {
         viewModelScope.launch {
             while (true) {
-                zustand.update { it.copy(uhrzeit = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(jetzt()))) }
+                zustand.update { it.copy(uhrzeit = Zeitformat.uhrzeit(jetzt())) }
                 delay(UHR_TAKT_MS)
             }
         }

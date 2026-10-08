@@ -2,7 +2,6 @@
 
 package de.ble1st.vigil.ui.protokoll
 
-import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +33,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Praefixbefund
 import de.ble1st.vigil.kern.protokoll.Signaturbefund
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -42,9 +43,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Zustand der Seiten Export und ExportPruefen. */
 data class ExportZustand(
@@ -310,7 +308,7 @@ private fun praefixText(p: Praefixbefund): String = when (p) {
 }
 
 private fun datum(wandMs: Long): String =
-    DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
+    Zeitformat.datumZeit(wandMs)
 
 private fun knopf(tag: String) = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag(tag)
 

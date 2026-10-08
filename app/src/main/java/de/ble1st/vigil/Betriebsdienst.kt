@@ -17,8 +17,7 @@ import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.ui.einstellungen.Betriebsbild
-import java.text.DateFormat
-import java.util.Date
+import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 
 /**
  * **Betriebsreife im Start-Ablauf** (M7): Signatur-Selbstprüfung #59 (E-98), Absturz-Erfassung #60 und Backup-Status;
@@ -124,7 +123,7 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
     }
 
     private fun zeit(ms: Long): String =
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ms))
+        Zeitformat.datumZeit(ms)
 
     companion object {
         const val TITEL_INTEGRITAET: String = "Vigil-Selbstprüfung"
