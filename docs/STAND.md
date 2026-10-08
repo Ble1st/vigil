@@ -1,9 +1,8 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version 0.3.0 (versionCode 3) · Meilenstein **M2 Daten und Gerät, Durchlauf 2 von 2**
-(`:geraet`: Maßnahmen-Tabelle 48/48, `DpmGeraet`, `FaktenSammler`; Verdrahtung `VigilApplication`/`Dienste`;
-Debug-Knopf Änderungspfad; E-36…E-39). Offen für M2: Sonnet-Emulatortest V-M2-01…03 (Befehle unten).
-M1 abgeschlossen (Rauchtest V-M1-01), M0 am Emulator grün (`docs/GERAETETEST-VIGIL-M0-2026-10-07.md`).
+**Stand:** 08.10.2026 · Version 0.3.0 (versionCode 3; Unreleased 0.4.0) · Meilenstein **M3 Bedienung Kern, Durchlauf 1
+von 3** (Start, Einführung, Nachweis, Sitzung; E-40…E-46). Offen für Dl. 1: Sonnet-Emulatortest (Anleitung unten).
+M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -116,6 +115,67 @@ M1 abgeschlossen (Rauchtest V-M1-01), M0 am Emulator grün (`docs/GERAETETEST-VI
   Robolectric-Hüllen), 1 in `:daten`, 1 Verdrahtungstest in `:app` (Robolectric: Start, Selbsttest, ohne Device
   Owner fail-closed); gesamt 404 Unit-Tests + 23 Konsist-Tests (1 abgeschaltet).
 
+### M3 Durchlauf 1 (Start, Einführung, Nachweis, Sitzung)
+
+- Entscheidungen E-40…E-46 im Plan (Supervisor): Gerätemerker als Ist (App-Logik, `auto_time`), `auto_time` aus
+  lässt die Zeit an, DHCP-Vertrag, genaue Werte ab M3, `QUERY_ALL_PACKAGES` in M4, Keystore `SOFTWARE` = WARNUNG
+  (M6), einfacher Export in M3 (E-46).
+- **UI-Architektur** (`:ui`): ein `ViewModel` je Seite (AndroidX Lifecycle), Zustand als `StateFlow`, Aufträge nur über
+  `Aenderungen.ausfuehren` (Interface `NachweisAbhaengigkeiten.ausfuehren`, implementiert in `:app/Bedienung` auf dem
+  Strang); `:ui` deklariert seine Abhängigkeits-Interfaces (`StartAbhaengigkeiten`, `EinfuehrungAbhaengigkeiten`,
+  `NachweisAbhaengigkeiten`, Summe `Oberflaeche`), `:app` implementiert sie (`Bedienung`). Navigation Compose mit
+  typisierten Routen, eine `MainActivity` (jetzt `FragmentActivity` für `BiometricPrompt`).
+- **Startseite** (`ui.start`): eine große `StatusAussage` („Geschützt – Festung.“/„Geschützt – Alltag.“, „Einführung
+  offen.“, „Achtung.“, „Gefahr.“ bei Kettenbruch), Lage-Karte (Stufe, offene Abweichungen, letzter Export,
+  Protokoll-Zustand), Bereiche; solange die Einführung offen ist nur „Einführung fortsetzen“. Ohne Device Owner
+  **„Nicht verwaltet.“** mit adb-Hinweis und Kontenhinweis, ohne Knopf. M0-Befund 2 erledigt.
+- **Einführung** (`ui.start`): PIN → Codes → Export → Stufe → Abschluss, nicht überspringbar, System-Zurück
+  verschluckt, „Schritt n von 5“. Der Schritt ergibt sich nur aus dem gespeicherten Stand (PIN-Speicher,
+  `zustand/einfuehrung.json` mit `codesNotiert`/`abgeschlossen`, `zustand/export.json`, Soll-Stufe). PIN zweimal,
+  Regeln in `kern/sicherheit/PinRegeln` (6–16 Ziffern, keine Wiederholung, keine Folge auf/ab auch über 9→0, kein
+  2er-/3er-Muster); 5 Codes einmal sichtbar, Pflicht-Bestätigung „notiert“ (bis dahin ersetzt die Einführung sie);
+  Export per SAF `ACTION_CREATE_DOCUMENT` (E-46: ZIP mit `protokoll.jsonl` + `kopf.json`, setzt
+  `letzterExportWandMs`, Zeile SICHERHEIT); Stufe Alltag/Festung mit Vorschau (Anzahl an/aus + IDs), Anwenden als
+  `Auftrag.Wahl` (OBERFLAECHE) durch den Pfad mit Wort- und PIN-Rückfrage; Abschluss mit „Zurück kommst du mit deiner
+  PIN oder einem deiner Wiederherstellungscodes (übrig: n)“ und optional „Fingerabdruck als Nachweis zulassen“ (nur mit Class 3).
+- **Nachweis** (`ui.nachweis`): `Nachweisfluss` (Auftrag → Pfad → Wort-/PIN-Dialog → gleicher Auftrag mit
+  `Freigabe`, höchstens 4 Läufe), PIN-Dialog mit `PinZiffernblock` (`:design`, keine Tastatur-App), Bremse „Noch n s
+  gesperrt“ (Countdown), Wort-Dialog (Groß/Klein egal, zeitkonstanter Vergleich `kern/sicherheit/Bestaetigungswort`,
+  danach das kanonische Wort an den Pfad), Urteil-Dialog mit Titel + „was tun“ je Code (19 Codes, `Urteiltexte`).
+  Token = `FrischePin.nachweis(umfang, auftrag)` (30 s, an den Auftrag gebunden; Einmal-Token bei fremder
+  Bedienungshilfe, E-31). Route `Nachweis` = Seite „Mit PIN bestätigen“ ohne Auftrag (bis Dl. 2 erreichbar über
+  Einstellungen → Wiederherstellungscodes → Nachweis).
+- **`kern/sicherheit/Nachweisstelle`**: die **einzige** Stelle in `src/main`, die `FrischePin.bestaetigt()` aufruft
+  (Konsist-Regel angepasst): PIN prüfen (Bremse vorher, gesperrt ⇒ kein Rechnen; unlesbar/kein Pfeffer ⇒ kein
+  Fehlversuch), Code prüfen (Treffer vor der Freigabe verbraucht), Biometrie (zählt nur, wenn die Krypto-Probe mit
+  dem `CryptoObject`-Mac rechnet), PIN setzen (nur ohne PIN), Codes erzeugen. `PinStand` von `:daten` nach `:kern`
+  verschoben; Ports `PinAblage`/`BremsAblage` (`PinSpeicher`/`BremseSpeicher`). Neuer **Eintragstyp `SICHERHEIT`**
+  (PIN gesetzt, Codes erzeugt/verbraucht, Biometrie-Schlüssel ungültig, Export, Einführung abgeschlossen – nie ein
+  Geheimnis; keine Ereignisart).
+- **Biometrie** (E-36): `:daten/schluessel/BiometrieSchluessel` `vigil_biometrie` (HMAC, `setUserAuthenticationRequired`,
+  je Vorgang nur `BIOMETRIC_STRONG`, `setInvalidatedByBiometricEnrollment`, StrongBox versucht/TEE), nur angelegt,
+  wenn der Nutzer sie zulässt und Class 3 eingerichtet ist; `BiometricPrompt` mit `CryptoObject(mac)`.
+  Invalidierung ⇒ Schlüssel gelöscht, Biometrie aus, Zeile SICHERHEIT (Kanarienvogel-Grundlage M5).
+- **Sitzungsende** (`:laufzeit/Sitzungsende`, angemeldet in `VigilApplication`): `FrischePin.verfallen()` bei
+  `SCREEN_OFF` und wenn keine Vigil-Activity mehr sichtbar ist (`ProcessLifecycleOwner` `ON_STOP`) – V-M3-06.
+- **Sichere Fenster** (`ui.nachweis.SichererBereich`): `FLAG_SECURE`, `setHideOverlayWindows(true)`
+  (`HIDE_OVERLAY_WINDOWS` im Manifest), `setAccessibilityDataSensitive(YES)` **nur** auf PIN-Schritt, Codes-Schritt,
+  Nachweis-Seite und in PIN-/Wort-Dialogen (eigenes Dialogfenster). Alle anderen Seiten bleiben in Dl. 1
+  fotografierbar. **Release:** FLAG_SECURE immer an (`app/src/release/Fensterregeln`). **Debug:** an, per
+  Debug-Schalter abschaltbar (`app/src/debug/Fensterregeln`, Marke `files/debug/bildschirmschutz_aus`, Befehl unten);
+  Overlay-Ausblenden und „Bedienungshilfen-sensibel“ bleiben auch dann an.
+- **M2-Befunde:** `ProtokollDebugReceiver` `anhaengen … --ez kopf_ueberspringen true` (letzte Zeile ohne Kopf ⇒
+  `Abbruch` reproduzierbar, nur `src/debug`); `schluessel` nennt `vigil_protokoll_mac`, `vigil_pin_pfeffer` und
+  `vigil_biometrie` (falls vorhanden); Gegenprobe der Restriktionen über `dumpsys device_policy | grep -A6 "Global
+  Policies"`; die Start-Logzeilen erscheinen 5–20 s nach dem Boot (der Prozess startet als Device Admin selbst –
+  kein `logcat -c` vor `am start`).
+- Tests: 31 neue – `:kern` 10 (`NachweisstelleTest`: PIN-Regeln, Setzen, Bremse, Codes, Biometrie-Probe, Wort),
+  `:ui` 20 (`NachweisflussTest` 4, `ViewModelTest` 4, `OberflaecheComposeTest` 3 auf Robolectric: Pflichtreihenfolge
+  ohne Zurück, falsche PIN ⇒ Bremse, richtige ⇒ Token für genau den Auftrag, „jeder der 19 Codes hat einen Text“;
+  `SeitenBilderTest` 9 mit Roborazzi-Referenzbildern hell/dunkel unter `ui/src/test/screenshots/`, nur `record`),
+  `:app` 1 (Export-Verdrahtung); gesamt **435 Unit-Tests** + 23 Konsist-Tests (1 abgeschaltet). Zeilen `main`:
+  `:ui` 1 843, `:kern` 4 452, `:daten` 1 286, `:app` 443, `:design` 1 108.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -132,11 +192,25 @@ Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug
 | `selbsttest` | – | Prüfstellen-Selbsttest erneut, Zeile `SELBSTTEST` ins Protokoll |
 | `abgleich` | – | Soll-Abgleich (Herkunft ABGLEICH, nur verschärfend) für alle Soll-IDs |
 
+**Seit M3 Dl. 1 zusätzlich:**
+
+| Empfänger / Befehl | Extras | Wirkung |
+|---|---|---|
+| `AenderungDebugReceiver` `stufe` | `--es stufe ALLTAG\|FESTUNG` | Stufenwahl über den Pfad wie der Einführungsschritt, die IDs „Nie am Emulator setzen“ einzeln abgewählt; Debug-Nachweis, Rückfragen bestätigt |
+| `OberflaecheDebugReceiver` `bildschirmschutz` | `--ez an false\|true` | FLAG_SECURE auf PIN-, Codes-, Nachweis-Seiten aus/an (Debug-Build; Release immer an); wirkt beim nächsten Öffnen der Seite |
+| `OberflaecheDebugReceiver` `export` | – | einfacher Export (E-46) ohne SAF-Dialog nach `/sdcard/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip`, setzt `letzterExportWandMs` |
+| `OberflaecheDebugReceiver` `stand` | – | `pinGesetzt codesUebrig codesNotiert export stufe sollIds offen einfuehrungOffenSoll abgeschlossen sperreRestMs biometrieSchluessel frisch` (ohne Geheimnisse) |
+| `ProtokollDebugReceiver` `anhaengen` | `--ez kopf_ueberspringen true` | letzte Zeile ohne Kettenkopf ⇒ `Abbruch`, beim nächsten Start bereinigt |
+| `ProtokollDebugReceiver` `schluessel` | – | Stufe von `vigil_protokoll_mac`, `vigil_pin_pfeffer` (+ `vigil_biometrie`, falls vorhanden) |
+
 **Nie am Emulator setzen** (sperren adb, Installation oder Netz aus): `debugging`, `usb_data_signaling`,
 `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`, `private_dns_enforced`,
 `location_enforce`, `required_password_complexity`, `factory_reset`/`safe_boot` (Trio).
 Ungefährlich: `usb_file_transfer`, `camera_dpm`, `keyguard_disable_secure_camera`, `nearby_streaming`,
 `bluetooth_sharing`, `content_suggestions`, `dhcp_hostname`, `forensik_schutz` (App-Logik).
+
+**Startzeilen:** Nach dem Boot startet der Prozess als Device Admin selbst; `Vigil: Protokoll beim Start: …` und
+`Prüfstellen-Selbsttest …` stehen dann 5–20 s nach „Boot fertig“ schon im Puffer – vor `am start` kein `logcat -c`.
 
 **V-M2-01 – Kette nach `emu kill` = Abbruch statt Bruch** (`ProtokollDebugReceiver`, wie Dl. 1): `--es befehl
 anhaengen --ei anzahl 2000 --ei pause_ms 5` an `de.ble1st.vigil/.debug.ProtokollDebugReceiver`, währenddessen
@@ -148,7 +222,9 @@ Zustandszeile „Schreiben unterbrochen“ steht im Protokoll. Erwartung nie `Br
 1. `--es befehl fakten` ⇒ `deviceOwner=true … selbsttest=true`.
 2. `--es befehl setzen --es id usb_file_transfer --ez ziel true` ⇒ `versuch=1: AUSGEFUEHRT sollBestaetigt=true
    schritte=[usb_file_transfer an GESETZT ist=true]`; `ruecklesen usb_file_transfer: ist=true … imSoll=true
-   offen=false`; Gegenprobe `adb shell dumpsys device_policy | grep no_usb_file_transfer`.
+   offen=false`; Gegenprobe `adb shell dumpsys device_policy | grep -A6 "Global Policies"` (API 35: die Restriktion
+   steht dort als `UserRestrictionPolicyKey userRestriction_no_usb_file_transfer` mit `mValue= true`; „user
+   restrictions“ liefert nichts, `grep no_usb_file_transfer` allein trifft auch den leeren „Local Policies“-Eintrag).
 3. `--es befehl setzen --es id usb_file_transfer --ez ziel false` ⇒ `versuch=1: BRAUCHT_FRISCHE_PIN
    ids=[usb_file_transfer]`, `versuch=2: AUSGEFUEHRT … usb_file_transfer aus GESETZT ist=false`; `ist=false
    imSoll=false`.
@@ -166,19 +242,48 @@ Zustandszeile „Schreiben unterbrochen“ steht im Protokoll. Erwartung nie `Br
 3. Gegenprobe ohne Prüfregel: `--es befehl setzen --es id usb_file_transfer --ez ziel true --es unlesbar alle` ⇒
    `AUSGEFUEHRT` (keine Regel braucht Fakten), danach `ziel false` zurück.
 
+## Emulatortest M3 Durchlauf 1 (Anleitung für Sonnet)
+
+Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), Debug-APK installieren, `am start -n
+de.ble1st.vigil/.MainActivity`. Abkürzungen: `B=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.`,
+Ausgabe `adb -s emulator-5556 logcat -d -s VigilDebug:I Vigil:I`. Bedienung per `uiautomator dump` + `input tap`.
+**Test-PIN:** eine feste, nicht triviale 6-stellige Ziffernfolge, die nur im Testlauf bekannt ist; in Berichten nur
+„Test-PIN“, nie die Ziffern, nie die Codes, nie das Bestätigungswort im Klartext („das Bestätigungswort“).
+
+**Vorsicht – Stufe anwenden:** Alltag und Festung enthalten `debugging` (und `factory_reset`); „Alltag anwenden“
+mit richtiger PIN schaltet am Emulator **adb ab**. Im Einführungsschritt Stufe daher Wort- und PIN-Dialog prüfen,
+die PIN-Abfrage dann **abbrechen** und die Stufe mit dem Debug-Befehl `stufe` setzen (gleicher Pfad, die am
+Emulator verbotenen IDs einzeln abgewählt). Das echte Anwenden ist eine zerstörende Karte (nur angekündigt, danach
+`reset`).
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Start (M0-Befund 2) | App öffnen | „Einführung offen.“ mit Satz, Knopf „Einführung fortsetzen“, Lage-Karte (Stufe keine, Export noch nie, Protokoll „intakt (Zeilen: n)“); Bildschirmfoto möglich |
+| V-M3-01 a PIN | „Einführung fortsetzen“; `input keyevent BACK` | „Schritt 1 von 5“ bleibt (Zurück verschluckt). `123456` + „Weiter“ ⇒ „Eine fortlaufende Folge …“; Test-PIN, „Weiter“, andere 6 Ziffern, „PIN speichern“ ⇒ „verschieden“; Test-PIN zweimal ⇒ „Schritt 2 von 5“; Protokoll: Zeile `SICHERHEIT` „PIN gesetzt“ |
+| V-M3-07 FLAG_SECURE | auf dem PIN- oder Codes-Schritt `adb exec-out screencap -p > s.png`; `dumpsys window windows \| grep -i -E "mCurrentFocus\|fl=.*SECURE"` | Bild schwarz/leer, Fenster mit `SECURE`; Startseite/Export-Schritt dagegen fotografierbar. Für Fotos: `${B}OberflaecheDebugReceiver --es befehl bildschirmschutz --ez an false`, Seite neu öffnen (Home + App) ⇒ Foto sichtbar; danach `--ez an true` |
+| V-M3-01 b Codes | „Codes erzeugen“ | 5 Codes `XXXX-XXXX`; „Weiter“ erst nach Schalter „notiert“; danach „Schritt 3 von 5“; `${B}OberflaecheDebugReceiver --es befehl stand` ⇒ `codesUebrig=5 codesNotiert=true` (Codes nie notieren/fotografieren) |
+| V-M3-01 c Export | **ohne SAF-Automatisierung:** `${B}OberflaecheDebugReceiver --es befehl export`; dann Home + App öffnen | Log `export: ok=true datei=/storage/emulated/0/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip bytes=… letzterExportWandMs=…`; `adb pull` der Datei, `unzip -l` ⇒ `protokoll.jsonl` + `kopf.json`; Seite „Schritt 4 von 5“. (Optional SAF: Knopf „Ziel wählen und exportieren“ ⇒ DocumentsUI „Speichern“) |
+| V-M3-04 L1-Wort | Stufe „Alltag“ wählen ⇒ Vorschau „Richtlinien an: n · aus: 0“ + IDs; „Alltag anwenden“ | Dialog „Bestätigen“ mit „USB-Debugging wird gesperrt“ + `L1_ADB_BESTAETIGEN`; falsches Wort ⇒ „Das Wort stimmt nicht.“; das Bestätigungswort **klein** geschrieben ⇒ PIN-Dialog |
+| Nachweis: Bremse | im PIN-Dialog 5× falsche PIN | 1.–4.: „Falsche PIN (Fehlversuche: n).“; 5.: „Noch 30 s gesperrt“ zählt herunter, Tasten aus; „Abbrechen“ ⇒ nichts angewendet (`stand` ⇒ `stufe=null`, `dumpsys device_policy` ohne neue Restriktion) |
+| Stufe (Debug) | `${B}AenderungDebugReceiver --es befehl stufe --es stufe ALLTAG`; Home + App | Log `stufe ALLTAG ohne [debugging, factory_reset] versuch=…: AUSGEFUEHRT …`; Seite „Schritt 5 von 5“ „Fertig“ mit „… (übrig: 5)“ |
+| V-M3-01 d Abschluss | „Einführung abschließen“ | Startseite „Geschützt – Alltag.“ (oder „Achtung.“, falls ein Rücklesen offen blieb, z. B. DHCP) mit Lage-Karte und Bereichen; Zeile SICHERHEIT „Einführung abgeschlossen“ |
+| V-M3-06 Sitzung ≠ Nachweis | Start → Einstellungen → Wiederherstellungscodes → Nachweis → „Mit PIN bestätigen“, Test-PIN | „Nachweis erbracht …“; `stand` ⇒ `frisch=true`; `input keyevent KEYCODE_POWER` ⇒ `stand` ⇒ `frisch=false`. Wieder wecken, Test-PIN ⇒ `frisch=true`; `input keyevent HOME`, 2 s ⇒ `frisch=false`; Test-PIN, 31 s warten ⇒ `frisch=false` |
+| M2-Befund 1 Abbruch | `${B}ProtokollDebugReceiver --es befehl anhaengen --ei anzahl 3 --ez kopf_ueberspringen true` | Log `anhaengen ohne Kopf: letzte Zeile ok=true … befund=Abbruch(…)`; Startseite (Home + App) zeigt Protokoll „Schreiben unterbrochen“; dann `am force-stop de.ble1st.vigil` + `am start …` ⇒ `Vigil: Protokoll beim Start: Abbruch(…) → Intakt(…)`; `pruefen` ⇒ `Intakt`; nie `Bruch` |
+| M2-Befund 2 Schlüssel | `${B}ProtokollDebugReceiver --es befehl schluessel` | `vigil_protokoll_mac stufe=… vigil_pin_pfeffer stufe=…` (am Emulator `SOFTWARE` erwartet, E-45); `vigil_biometrie` nur, wenn Biometrie zugelassen |
+
 ## Offen
 
-1. Sonnet-Emulatortest V-M2-01…03 (Befehle oben); Bericht `docs/GERAETETEST-VIGIL-M2-…`.
-2. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4); `PROTOKOLL_BRUCH` hat mit
-   `DatenStart` den ersten Erzeuger.
-3. PBKDF2-Iterationen am Core-M6 messen (M3).
-4. Einstellungen der Maßnahmen (`Massnahmenwerte`: Eingabe-Freigabe, FRP-Konten, Zeiten, DNS, Komplexität,
-   Update-Fenster) sind Vorgaben; Speicher und Seite in M3. Export-Alter (`letzterExportWandMs`) bleibt bis M6
-   `null` (nie exportiert), Kiosk-Fakten bis M6 leer.
-5. App-Logik-IDs wirken nur als Merker; Wächter/Automaten lesen ihn ab M4/M5. `LogMelder` wird in M4 durch die
-   drei Kanäle ersetzt.
+1. Sonnet-Emulatortest M3 Dl. 1 (Anleitung oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`.
+2. **M3 Dl. 2/3:** Schutz-Seiten (Stufen, Katalog, Vorschau außerhalb der Einführung, Richtlinie), Einstellungen
+   (Grund, PIN ändern, Codes neu, Biometrie zulassen mit PIN, Maßnahmenwerte + Rücklesen der genauen Werte, E-43),
+   Protokoll-Seite, Kacheln + `KachelEntschaerfenActivity`; Code-Eingabe im Nachweis-Dialog (Kern fertig:
+   `Nachweisstelle.codePruefen`); sichere Fenster auf alle Seiten ausweiten (Konsist-Regel 9); versionCode 4.
+3. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4).
+4. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
+5. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
+6. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4/M5. `LogMelder` bis M4.
 
 ## Nächste Schritte
 
-- Sonnet-Emulatortest V-M2-01…03 mit `reset`, danach M3 (Bedienung Kern).
+- Sonnet-Emulatortest M3 Dl. 1 mit `reset`, danach M3 Dl. 2.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

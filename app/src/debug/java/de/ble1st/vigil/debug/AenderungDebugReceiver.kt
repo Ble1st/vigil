@@ -13,7 +13,9 @@ import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.ports.FaktenQuelle
+import de.ble1st.vigil.kern.profil.Profile
 
 /**
  * **Nur Debug** (`app/src/debug`, Plan §6.4 Regel 8): der Debug-Knopf für den Änderungspfad (M2-DoD, Karten
@@ -29,6 +31,10 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
  * * `fakten` – alle Fakten der Prüfstelle und den Gerätezustand (optional `--es unlesbar …` zur Kontrolle).
  * * `selbsttest` – Prüfstellen-Selbsttest erneut ausführen.
  * * `abgleich` – Soll-Abgleich (Herkunft ABGLEICH, nur verschärfend) für alle Soll-IDs.
+ * * `stufe` – `--es stufe ALLTAG|FESTUNG` (M3 Dl. 1): Stufenwahl über den Änderungspfad wie der Einführungsschritt,
+ *   aber mit den am Emulator verbotenen IDs ([NIE_AM_EMULATOR]: adb, Installation, Netz, Werksreset, …) als einzeln
+ *   abgewählt – so lässt sich die Einführung am Emulator abschließen, ohne adb zu verlieren. Debug-Nachweis wie bei
+ *   `setzen`, Rückfragen werden bestätigt.
  *
  * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Gearbeitet wird auf dem einen Strang der
  * App (`Dienste.strang`), mit `goAsync`.
@@ -39,7 +45,7 @@ class AenderungDebugReceiver : BroadcastReceiver() {
         val d = (context.applicationContext as VigilApplication).dienste
         val befehl = intent.getStringExtra("befehl").orEmpty()
         val auftrag = Befehlsdaten(
-            id = intent.getStringExtra("id"),
+            id = intent.getStringExtra("id") ?: intent.getStringExtra("stufe"),
             ziel = intent.getBooleanExtra("ziel", true),
             herkunft = intent.getStringExtra("herkunft"),
             bestaetigen = intent.getBooleanExtra("bestaetigen", false),
@@ -80,7 +86,10 @@ class AenderungDebugReceiver : BroadcastReceiver() {
                 val r = d.aenderungen.ausfuehren(Auftrag.Abgleich(soll.ids), Freigabe.KEINE, d.fakten)
                 Log.i(TAG, "abgleich ${soll.ids.map { it.wert }}: ${text(r)}")
             }
-            else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – setzen | ruecklesen | fakten | selbsttest | abgleich")
+            "stufe" -> stufe(d, b)
+            else -> Log.i(
+                TAG,
+                "unbekannter Befehl „$befehl“ – setzen | ruecklesen | fakten | selbsttest | abgleich | stufe")
         }
     }
 
@@ -108,6 +117,30 @@ class AenderungDebugReceiver : BroadcastReceiver() {
             }
         }
         ruecklesen(d, id)
+    }
+
+    /** Stufe ohne die am Emulator verbotenen IDs (einzeln abgewählt) über den Pfad, mit Debug-Nachweis. */
+    private fun stufe(d: Dienste, b: Befehlsdaten) {
+        val stufe = Stufe.valueOf(requireNotNull(b.id) { "--es stufe fehlt" })
+        val soll = d.daten.soll.lesen()
+        val wahl = Profile.stufenwechsel(soll.wahl, stufe).let { w ->
+            w.copy(aus = (Profile.ids(stufe) intersect NIE_AM_EMULATOR).toSortedSet(), ein = w.ein - NIE_AM_EMULATOR)
+        }
+        val auftrag = Auftrag.Wahl(wahl, Herkunft.OBERFLAECHE)
+        var freigabe = Freigabe.KEINE
+        for (versuch in 1..VERSUCHE) {
+            val r = d.aenderungen.ausfuehren(auftrag, freigabe, d.fakten)
+            Log.i(TAG, "stufe $stufe ohne ${wahl.aus.map { it.wert }} versuch=$versuch: ${text(r)}")
+            freigabe = when (r) {
+                is Ergebnis.BrauchtFrischePin -> {
+                    d.frischePin.bestaetigt()
+                    freigabe.copy(nachweis = d.frischePin.nachweis(r.ids, auftrag))
+                }
+                is Ergebnis.BrauchtBestaetigung ->
+                    freigabe.copy(bestaetigt = r.urteil.codes.toSet(), wort = r.urteil.wort)
+                else -> break
+            }
+        }
     }
 
     private fun ruecklesen(d: Dienste, id: KatalogId) {
@@ -163,5 +196,13 @@ class AenderungDebugReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "VigilDebug"
         const val VERSUCHE = 3
+        const val BEFEHLE = "setzen | ruecklesen | fakten | selbsttest | abgleich | stufe"
+
+        /** Wie `docs/STAND.md` „Nie am Emulator setzen“: sperren adb, Installation, Netz oder den Werksreset. */
+        val NIE_AM_EMULATOR: Set<KatalogId> = listOf(
+            "debugging", "usb_data_signaling", "install_apps", "uninstall_apps", "apps_control", "self_protection",
+            "wifi_state", "private_dns_enforced", "location_enforce", "required_password_complexity", "factory_reset",
+            "safe_boot",
+        ).mapTo(sortedSetOf(), ::KatalogId)
     }
 }

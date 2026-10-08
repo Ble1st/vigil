@@ -17,5 +17,10 @@
             android:name=".debug.AenderungDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Oberfläche (M3): Bildschirmschutz für Fotos abschalten, Export ohne SAF-Dialog, Einführungsstand. -->
+        <receiver
+            android:name=".debug.OberflaecheDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

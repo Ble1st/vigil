@@ -1,5 +1,32 @@
 # Änderungen
 
+## Unreleased 0.4.0 – M3 Bedienung Kern (versionCode bleibt 3 bis Durchlauf 3)
+
+### Durchlauf 1 – 08.10.2026 (Start, Einführung, Nachweis, Sitzung)
+
+- Plan: Entscheidungen E-40…E-46 (Gerätemerker als Ist, `auto_time` aus lässt die Zeit an, DHCP-Vertrag, genaue
+  Werte ab M3, `QUERY_ALL_PACKAGES` in M4, Keystore `SOFTWARE` = WARNUNG in M6, einfacher Export in M3).
+- `:ui`: ViewModel je Seite, Zustand als `StateFlow`, Abhängigkeits-Interfaces je Paket (`Oberflaeche`); echte
+  Seiten **Start** (große Statusaussage, Lage-Karte, Bereiche, „Nicht verwaltet“ ohne Device Owner), **Einführung**
+  (PIN → Codes → Export → Stufe → Abschluss, nicht überspringbar, ohne Zurück) und **Nachweis** (PIN-Dialog mit
+  Ziffernblock und Bremse-Countdown, Biometrie Class 3 mit CryptoObject, Bestätigungswort, Urteil-Dialog mit Text
+  und „was tun“ für alle 19 Codes). Sichere Fenster nur auf PIN-, Codes- und Nachweis-Seiten.
+- `:design`: `PinZiffernblock`, `PinPunkte`.
+- `:kern/sicherheit`: `Nachweisstelle` (einzige Stelle mit `FrischePin.bestaetigt()`), `PinRegeln`,
+  `Bestaetigungswort` (zeitkonstant, Groß/Klein egal), Ports `PinAblage`/`BremsAblage`, `PinStand` aus `:daten`
+  hierher; Eintragstyp `SICHERHEIT`.
+- `:daten`: `BiometrieSchluessel` (`vigil_biometrie`), `Exporteur` (ZIP), `EinfuehrungSpeicher`, `ExportSpeicher`.
+- `:laufzeit`: `Sitzungsende` (Display aus, Hintergrund ⇒ `FrischePin.verfallen()`).
+- `:app`: `Bedienung` (Oberfläche über die Dienste, alles auf dem Strang), `Fensterregeln` (Release: FLAG_SECURE
+  immer; Debug: abschaltbar), `MainActivity` als `FragmentActivity`, `HIDE_OVERLAY_WINDOWS`; Fakt
+  `letzterExportWandMs` aus dem Exportstand.
+- `app/src/debug`: `OberflaecheDebugReceiver` (`bildschirmschutz`, `export` ohne SAF-Dialog, `stand`),
+  `AenderungDebugReceiver stufe` (Stufe ohne die am Emulator verbotenen IDs), `ProtokollDebugReceiver`
+  `kopf_ueberspringen` und `schluessel` mit allen Schlüsseln.
+- Version Catalog: `androidx.fragment` 1.9.1, `lifecycle-process`.
+- Tests: 31 neue (`:kern` 10, `:ui` 20 inkl. 3 Compose-Tests und 9 Roborazzi-Seiten hell/dunkel, `:app` 1);
+  gesamt 435 Unit-Tests + 23 Konsist-Tests (1 abgeschaltet).
+
 ## 0.3.0 (versionCode 3) – M2 Daten und Gerät – 08.10.2026
 
 ### Durchlauf 2 – 08.10.2026
