@@ -181,6 +181,10 @@ Schablonen, die jeder Wächter und jede Automatik benutzen muss (Architekturtest
    `BILDSCHIRM_AUS/AN`, `ENTSPERRT`, `USB(daten, zubehoer)`, `NETZ(…)`, `SIM(slots)`, `TAKT`, `BOOT`, `ANRUF`.
    Befehle (`Restriktion setzen/lösen`, `Neustart`, `Sperren`, `Funk aus`, `Termin planen`) führt nur
    `:laufzeit/AutomatikAusfuehrer` aus – die **einzige zweite Aufrufstelle** von `Geraet.setzen` (Konzept §4.4).
+   *Änderung 08.10.2026 (E-76):* Die Laufzeitwirkungen der Automaten laufen **nicht** über eine zweite
+   Aufrufstelle, sondern als `Auftrag.Laufzeit` durch den einen Änderungspfad (`kern/aenderung/Laufzeitpfad`): Soll
+   unverändert, Besitzliste vor der Wirkung, Lockern nur aus der eigenen Besitzliste. Der `AutomatikAusfuehrer`
+   übersetzt nur Befehle in Aufträge, Alarme und Neustarts; `Geraet.setzen` hat damit genau eine Aufrufstelle.
 3. **Eine Reaktionstabelle.** Jedes Ereignis läuft durch `Pipeline.behandeln(e)`: entprellen → Flutschutz →
    Protokollzeile → Tabelle (`EreignisArt → Aktion(en)`, nur aus der erlaubten Menge) → Melder → Aktion. Der freie
    Warden-Regel-Editor (24 Auslöser × 7 Aktionen, `sentinel/RuleEngine.kt:153`) wird zur einstellbaren Tabelle
@@ -225,8 +229,9 @@ einschalten). *Änderung 07.10.2026 (E-23):* `KACHEL` darf **nicht** abschwäche
 Soll und prüft wie `ABGLEICH`; bis zur abgeschlossenen Einführung keine Verschärfung über den Ist hinaus. Neue Auftragsarten neben Konzept §4.4: `Rechte(paket, entziehen)` (Berechtigungs-Wächter;
 Auto-Reset entfällt, E-17), `Kiosk(an)`, `Notschalter(art, an)` (Duress/SIM, E-8).
 **Ausnahmen, die keine sind:** Diebstahl-Sperre, USB-Auto-Sperre, Netzweg-Aussetzung und Kiosk-Restriktionen ändern den
-**Soll nie**; sie sind Laufzeitwirkung mit Besitzliste (Warden WD-04, `sentinel/LockscreenLockdownManager.kt`) über den
-`AutomatikAusfuehrer`. Der Soll-Abgleich kennt diese Besitzlisten und meldet sie nicht als Abweichung (Warden N-6).
+**Soll nie**; sie sind Laufzeitwirkung mit Besitzliste (Warden WD-04, `sentinel/LockscreenLockdownManager.kt`), seit
+E-76 als `Auftrag.Laufzeit` durch den einen Pfad (vom `AutomatikAusfuehrer` erteilt). Erfolgreiche Laufzeitwirkungen
+schreiben keine Protokollzeile, nur Ablehnungen und Fehler; sie werden gezählt (Wochenbericht, E-77). Der Soll-Abgleich kennt diese Besitzlisten und meldet sie nicht als Abweichung (Warden N-6).
 Der Netzweg-Wächter, der in Warden die WLAN-Schalter-Sperre *abschaltete*, setzt in Vigil nur deren Laufzeitwirkung aus
 (Soll bleibt, Protokollzeile, Wiederherstellung bei Netz) – damit bleibt Invariante 1 („keine Abschwächung ohne PIN“)
 für den Soll wörtlich wahr.
@@ -703,7 +708,8 @@ Bestätigungswörter in Berichten; Test-PIN nur als „Test-PIN“.
 ### 6.4 Architekturregeln (Konsist, ergänzt aus Konzept §5b)
 
 1. DPM-, UserManager-, WifiManager-**Setter** und `PackageInstaller.createSession` nur in `:geraet`.
-2. `Geraet.setzen(` nur in `kern/aenderung/Aenderungen.kt` und `laufzeit/AutomatikAusfuehrer.kt`;
+2. `Geraet.setzen(` nur in `kern/aenderung/Aenderungen.kt` (E-76: auch die Automaten gehen als `Auftrag.Laufzeit` durch
+   den Pfad; `Auftrag.Laufzeit(` nur aus `kern/automatik`);
    `neustart(`/`sperrenJetzt(` nur in `kern/reaktion`, `kern/aenderung`, `laufzeit/AutomatikAusfuehrer.kt`;
    `loeschen(` nur in `kern/reaktion/Loeschreaktion.kt` (nur nach E-8, sonst kein `wipe*` im Code).
 3. `NotificationChannel(` nur in `laufzeit/meldung/Kanaele.kt`; genau 3 Kanäle (Gefahr HIGH, Warnung DEFAULT,
@@ -926,6 +932,11 @@ Multimodul-Gerüst].
 | E-73 *(Supervisor)* | **„Rechte entziehen“ bei verdächtigen Apps** (M4-D3-Befund 1) nagelt auch **nie erteilte** gefährliche Rechte als DENIED (`POLICY_FIXED`) fest, damit die App sie nicht später beantragen kann; bei **vertrauten** Apps geschieht nichts | `:geraet/Pakete.rechte` (alle angeforderten gefährlichen, noch nicht verweigerten), Berechtigungs-Wächter #15 nach „noch nicht festgenagelt“, `kern/aenderung/Paketpfad` verweigert den Entzug an vertrauten Apps |
 | E-74 *(Supervisor)* | **Kennungen „nicht gesetzt“** (M4-D3-Befund 10): ein am Gerät nicht gesetzter Wert (`null` aus den Einstellungen bzw. vom Bluetooth-Adapter) zählt als Grundwert **„leer“**; „nicht lesbar“ nur bei Ausnahme oder fehlendem Recht | `:waechter/KennungenLeser` |
 | E-75 *(Supervisor)* | **DHCP-Nachlesen** (M4-D2-Befund 6): Boot-Frist **10 min** bestätigt; am Core-M6 zu prüfen | Vermerk für M9 (Gerätekarten); keine Code-Änderung |
+| E-76 *(Supervisor, M5 Dl. 2)* | **Laufzeitwirkungen der Automaten** (Diebstahl-/USB-Sperre, später Netzweg/Kiosk-Restriktionen) laufen als `Auftrag.Laufzeit` durch den **einen Änderungspfad**: Soll unverändert, Besitzliste vor der Wirkung, Lockern nur Eigenes | §2.4 Schablone 2 und §6.4 Regel 2 angepasst (keine zweite Aufrufstelle von `Geraet.setzen`); umgesetzt seit M5 Dl. 1 (`kern/aenderung/Laufzeitpfad`) |
+| E-77 *(Supervisor)* | **Erfolgreiche Laufzeitwirkungen** schreiben **keine** Protokollzeile (nur Ablehnungen und Fehler, Warden-Lehre: Display-aus/Entsperren verdrängten sonst das Protokoll); sie werden **gezählt** und im Wochenbericht genannt | `kern/aenderung/Laufzeitpfad` (Dl. 1), Zähler für den Wochenbericht (M6) |
+| E-78 *(Supervisor)* | **Hardware-USB-Sperre** (`usbHardware`, `usb_data_signaling` zur Laufzeit): Bestätigung mit **Wort + PIN beim Einschalten der Option** (Seite Automatik, M5 Dl. 4); zur Laufzeit prüft die Prüfstelle nur fail-closed (unlesbare Fakten ⇒ keine Wirkung) | Seite Automatik und `Laufzeitpfad` zusammen in M5 Dl. 4 (die Option hat bis dahin keinen Weg in `src/main`; bis dahin gilt die Rückfrage zur Laufzeit weiter als Verweigerung) |
+| E-79 *(Supervisor)* | **Täglicher Neustart:** steht ihm „nicht gesperrt“, ein Anruf oder BFU entgegen, wird er wie Warden um **15 min verschoben**, höchstens **8** Versuche, dann nächster Tag | `kern/automatik/TaeglicherNeustart` (M5 Dl. 2) |
+| E-80 *(Supervisor)* | M4-Gesamttest Befund 4: **„Vertrauen entziehen“ ist eine Verschärfung** und braucht keine PIN – Knopftext ohne „(mit PIN)“; „Vertrauen geben“ behält die PIN | `ui/schutz` App-Detail (M5 Dl. 2) |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
