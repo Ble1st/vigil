@@ -158,9 +158,14 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun dnsModus() = lies(dns)
 
+    var dnsAnbieter: String? = null
+
+    override fun dnsHost() = lies(dnsAnbieter)
+
     override fun dnsHostSetzen(host: String): Int {
         if (dnsCode == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) {
             dns = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+            dnsAnbieter = host
         }
         return dnsCode
     }

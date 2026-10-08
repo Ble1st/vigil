@@ -4,13 +4,24 @@ plugins {
     id("vigil.android.compose")
 }
 
+// Kurzer Commit-Stand für „Info“ in den Einstellungen (ohne Git: „unbekannt“).
+val commit: String = providers.exec {
+    commandLine("git", "rev-parse", "--short=10", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim().ifEmpty { "unbekannt" } }.getOrElse("unbekannt")
+
 android {
     namespace = "de.ble1st.vigil"
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "de.ble1st.vigil"
         versionCode = 3
         versionName = "0.3.0"
+        buildConfigField("String", "COMMIT", "\"$commit\"")
     }
 }
 

@@ -3,7 +3,10 @@ package de.ble1st.vigil.geraet
 import android.app.admin.DevicePolicyManager
 import android.os.UserManager
 import de.ble1st.vigil.kern.katalog.Katalog
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Komplexitaet
+import de.ble1st.vigil.kern.modell.Updatefenster
 import de.ble1st.vigil.kern.modell.Wirkungsart
 import de.ble1st.vigil.kern.ports.Massnahmenluecken
 import de.ble1st.vigil.kern.selbsttest.Selbsttest
@@ -138,6 +141,39 @@ class MassnahmenTest {
         assertEquals(werte.update, z.update)
         m("required_password_complexity").setzen(true)
         assertEquals(DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH, z.komplex)
+    }
+
+    @Test
+    fun `Ruecklesen vergleicht den genauen Wert - Zeit, Komplexitaet, Fenster, DNS, Eingabe (E-43)`() {
+        val ids = Einstellwerte.IDS.map { it.wert }
+        ids.forEach { assertTrue(it, m(it).setzen(true).isSuccess) }
+        ids.forEach { assertEquals("$it mit gleichem Wert", true, m(it).ist()) }
+
+        // Ein anderer eingestellter Wert: das Gerät hat noch den alten ⇒ „aus“ (Abweichung), nie „an“.
+        val e = Einstellwerte(
+            starkeAuthStunden = 8,
+            sperrzeitSekunden = 30,
+            komplexitaet = Komplexitaet.MITTEL,
+            updatefenster = Updatefenster(0, 120),
+            dnsHost = "dns.example.org",
+            eingabeFreigabe = setOf("org.example.tastatur"),
+        )
+        werte = Massnahmenwerte.aus(e)
+        ids.forEach { assertEquals("$it mit anderem Wert", false, m(it).ist()) }
+
+        // Neu setzen übernimmt genau den neuen Wert.
+        ids.forEach { assertTrue(it, m(it).setzen(true).isSuccess) }
+        ids.forEach { assertEquals("$it neu gesetzt", true, m(it).ist()) }
+        assertEquals(8 * 3_600_000L, z.starkeAuth)
+        assertEquals(30_000L, z.sperrzeit)
+        assertEquals(DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM, z.komplex)
+        assertEquals("dns.example.org", z.dnsAnbieter)
+
+        // Ein fremder Wert am Gerät (z. B. von Hand oder durch eine andere App) ist ebenfalls keine Bestätigung.
+        z.sperrzeit = 45_000L
+        z.komplex = DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH
+        assertEquals(false, m("max_time_to_lock").ist())
+        assertEquals(false, m("required_password_complexity").ist())
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.net.Uri
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
@@ -16,6 +17,7 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweislage
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
+import de.ble1st.vigil.kern.sicherheit.PinAenderung
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.testing.FakeBremsAblage
@@ -23,6 +25,8 @@ import de.ble1st.vigil.testing.FakePfeffer
 import de.ble1st.vigil.testing.FakePinAblage
 import de.ble1st.vigil.testing.FakeUhr
 import de.ble1st.vigil.testing.FakeZufall
+import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
+import de.ble1st.vigil.ui.einstellungen.Einstellungslage
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
 import de.ble1st.vigil.ui.schutz.Schutzlage
 import de.ble1st.vigil.ui.schutz.Stufenlogik
@@ -150,4 +154,47 @@ class TestOberflaeche(
     override suspend fun biometrieSetzen(an: Boolean) = false
 
     override suspend fun abschliessen(): Boolean = true.also { abgeschlossen = true }
+
+    // --- Einstellungen: echte Nachweisstelle, Werte im Speicher ---
+
+    var werte: Einstellwerte? = Einstellwerte()
+    var hinweise = true
+    private var vorherige: Einstellwerte? = null
+
+    override suspend fun einstellungslage() = Einstellungslage(
+        hinweise = hinweise,
+        biometrieMoeglich = false,
+        biometrieAn = false,
+        codesUebrig = ablage.stand.codes?.uebrig ?: 0,
+        werte = werte,
+        soll = sollIds,
+        letzterExportWandMs = if (exportiert) uhr.wand else null,
+        version = "0.3.0 (3)",
+        commit = "abcdef1234",
+    )
+
+    override suspend fun hinweiseSetzen(an: Boolean) = true.also { hinweise = an }
+
+    override suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung =
+        nachweis.pinAendern(alt, neu, wiederholung)
+
+    override suspend fun codesNeu(pin: CharArray): Codeserneuerung {
+        var codes: List<String>? = null
+        val a = nachweis.mitPin(pin) { codes = nachweis.codesErzeugen(ersetzen = true) }
+        return Codeserneuerung(a, codes)
+    }
+
+    override suspend fun biometrieMitPin(pin: CharArray, an: Boolean): Pinantwort = nachweis.mitPin(pin) {}
+
+    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort = nachweis.mitPin(pin) {
+        vorherige = werte
+        werte = neu
+    }
+
+    override suspend fun werteZuruecknehmen(): Boolean {
+        val v = vorherige ?: return false
+        werte = v
+        vorherige = null
+        return true
+    }
 }

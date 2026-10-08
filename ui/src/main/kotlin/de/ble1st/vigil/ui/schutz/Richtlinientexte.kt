@@ -1,8 +1,8 @@
 package de.ble1st.vigil.ui.schutz
 
 import androidx.annotation.StringRes
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
-import de.ble1st.vigil.kern.modell.ids
 import de.ble1st.vigil.ui.R
 
 /**
@@ -259,14 +259,7 @@ object Richtlinientexte {
     fun zu(id: KatalogId): Text? = tabelle[id.wert]
 
     /** IDs mit einstellbarem Wert (E-43, Einstellungen → Maßnahmenwerte); gegen genau diesen Wert rückgelesen. */
-    val MIT_WERT: Set<KatalogId> = ids(
-        "strong_auth_timeout",
-        "max_time_to_lock",
-        "required_password_complexity",
-        "system_updates",
-        "private_dns_enforced",
-        "accessibility_ime_allowlist",
-    )
+    val MIT_WERT: Set<KatalogId> = Einstellwerte.IDS
 
     /** Alle IDs mit Text (für den Vollständigkeitstest). */
     val ids: Set<String> get() = tabelle.keys

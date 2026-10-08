@@ -1,6 +1,9 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.modell.Einstellwerte
+import de.ble1st.vigil.kern.modell.Komplexitaet
+import de.ble1st.vigil.kern.modell.Updatefenster
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -44,4 +47,74 @@ class ExportSpeicher(datei: File) {
 
     @Serializable
     internal data class Form(val letzterExportWandMs: Long? = null)
+}
+
+/**
+ * `zustand/werte.json`: die Maßnahmenwerte (E-43, [Einstellwerte]). Fehlt die Datei, gelten die Vorgaben; eine
+ * **unlesbare** Datei wirft – die Maßnahmen lesen dann `null` (nicht lesbar), nie still die Vorgabe. Je Prozess
+ * eine Instanz; der letzte gelesene oder geschriebene Wert wird gehalten (die Tabelle liest je Rücklesen).
+ */
+class WerteSpeicher(datei: File) {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
+
+    @Volatile
+    private var zuletzt: Einstellwerte? = null
+
+    @Synchronized
+    fun lesen(): Einstellwerte = zuletzt ?: (speicher.lesen()?.wert() ?: Einstellwerte()).also { zuletzt = it }
+
+    /** Nur gültige Werte ([Einstellwerte.mangel] `null`); sonst Fehler, nichts gespeichert. */
+    @Synchronized
+    fun schreiben(w: Einstellwerte): Result<Unit> {
+        val mangel = w.mangel()
+        if (mangel != null) return Result.failure(IllegalArgumentException("Maßnahmenwert ungültig: $mangel"))
+        return speicher.schreiben(Form.von(w)).onSuccess { zuletzt = w }
+    }
+
+    @Serializable
+    internal data class Form(
+        val starkeAuthStunden: Int,
+        val sperrzeitSekunden: Int,
+        val komplexitaet: String,
+        val updateStartMinute: Int,
+        val updateEndeMinute: Int,
+        val dnsHost: String,
+        val eingabeFreigabe: List<String> = emptyList(),
+    ) {
+        fun wert(): Einstellwerte = Einstellwerte(
+            starkeAuthStunden = starkeAuthStunden,
+            sperrzeitSekunden = sperrzeitSekunden,
+            komplexitaet = Komplexitaet.valueOf(komplexitaet),
+            updatefenster = Updatefenster(updateStartMinute, updateEndeMinute),
+            dnsHost = dnsHost,
+            eingabeFreigabe = eingabeFreigabe.toSortedSet(),
+        ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
+
+        companion object {
+            fun von(w: Einstellwerte) = Form(
+                w.starkeAuthStunden,
+                w.sperrzeitSekunden,
+                w.komplexitaet.name,
+                w.updatefenster.startMinute,
+                w.updatefenster.endeMinute,
+                w.dnsHost,
+                w.eingabeFreigabe.sorted(),
+            )
+        }
+    }
+}
+
+/**
+ * `zustand/oberflaeche.json`: Grundeinstellungen der Oberfläche ohne Sicherheitswirkung (Hinweise an/aus).
+ * Fehlt oder unlesbar ⇒ Vorgabe (Hinweise an).
+ */
+class OberflaechenSpeicher(datei: File) {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
+
+    fun hinweise(): Boolean = runCatching { speicher.lesen()?.hinweise }.getOrNull() ?: true
+
+    fun hinweiseSetzen(an: Boolean): Result<Unit> = speicher.schreiben(Form(an))
+
+    @Serializable
+    internal data class Form(val hinweise: Boolean = true)
 }

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Einstellungen, PIN ändern, Codes, Maßnahmenwerte (Plan §3.4; M3 Dl. 2). -->
+<resources>
+    <string name="seite_pin_aendern">PIN ändern</string>
+    <string name="zweck_pin_aendern">Alte PIN, dann die neue zweimal.</string>
+    <string name="seite_werte">Maßnahmenwerte</string>
+    <string name="zweck_werte">Fristen, Komplexität, Update-Fenster, DNS-Anbieter und Eingabe-Freigabe.</string>
+
+    <string name="einst_grund">Grund</string>
+    <string name="einst_darstellung">Darstellung</string>
+    <string name="einst_darstellung_wert">folgt dem System (hell oder dunkel)</string>
+    <string name="einst_sprache">Sprache</string>
+    <string name="einst_sprache_wert">Deutsch</string>
+    <string name="einst_hinweise">Hinweise anzeigen</string>
+    <string name="einst_hinweise_text">Erklärtexte unter Schaltern und im Katalog.</string>
+    <string name="einst_sicherheit">Sicherheit</string>
+    <string name="einst_codes_uebrig">übrig: %1$d</string>
+    <string name="einst_biometrie">Fingerabdruck als Nachweis</string>
+    <string name="einst_biometrie_text">Zulassen und abschalten nur mit deiner PIN. Nur starke Biometrie (Klasse 3).</string>
+    <string name="einst_biometrie_fehlt">Keine starke Biometrie (Klasse 3) eingerichtet – Nachweis nur mit PIN oder Code.</string>
+    <string name="einst_protokoll">Protokoll</string>
+    <string name="einst_export">Protokoll jetzt exportieren</string>
+    <string name="einst_letzter_export">Letzter Export</string>
+    <string name="einst_info">Info</string>
+    <string name="einst_version">Version</string>
+    <string name="einst_commit">Stand (Commit)</string>
+    <string name="einst_lizenz">Lizenz</string>
+    <string name="einst_lizenz_text">Vigil ist ein privates Projekt ohne Weitergabe. Symbole im Stil Material Symbols (Apache-Lizenz 2.0).</string>
+    <string name="einst_laedt">Einstellungen werden gelesen.</string>
+    <string name="export_ok">Export geschrieben.</string>
+    <string name="export_fehler">Der Export ist gescheitert. Bitte ein anderes Ziel wählen.</string>
+
+    <!-- PIN ändern -->
+    <string name="pin_alt">Alte PIN eingeben</string>
+    <string name="pin_neu">Neue PIN eingeben</string>
+    <string name="pin_wdh">Neue PIN wiederholen</string>
+    <string name="pin_aendern_knopf">PIN ändern</string>
+    <string name="pin_geaendert">PIN geändert. Die Wiederherstellungscodes gelten weiter.</string>
+    <string name="pin_alt_falsch">Die alte PIN stimmt nicht (Fehlversuche: %1$d). Bitte neu beginnen.</string>
+    <string name="pin_alt_gesperrt">Zu viele Fehlversuche – noch %1$d s gesperrt.</string>
+
+    <!-- Codes -->
+    <string name="codes_text">Mit jedem Code kommst du einmal ohne PIN zurück. Neue Codes machen alle alten sofort ungültig und werden nur einmal angezeigt.</string>
+    <string name="codes_uebrig">Noch gültige Codes: %1$d</string>
+    <string name="codes_neu">Neue Codes erzeugen (mit PIN)</string>
+    <string name="codes_notiert">Ich habe alle fünf neuen Codes notiert</string>
+    <string name="codes_fertig_knopf">Fertig</string>
+    <string name="codes_fertig">Neue Codes gelten. Die alten sind ungültig.</string>
+    <string name="codes_fehler">Die Codes konnten nicht gespeichert werden. Die alten gelten weiter.</string>
+
+    <!-- Maßnahmenwerte -->
+    <string name="werte_text">Jeder Wert gilt, sobald die zugehörige Richtlinie an ist; Vigil liest genau diesen Wert vom Gerät zurück. Ändern braucht deine PIN; ist die Richtlinie an, setzt Vigil den neuen Wert sofort über den Änderungspfad.</string>
+    <string name="werte_nicht_lesbar">Die Maßnahmenwerte sind nicht lesbar. Vigil ändert nichts.</string>
+    <string name="werte_starke_auth">Frist für starke Entsperrung</string>
+    <string name="werte_sperrzeit">Höchste Zeit bis zur Sperre</string>
+    <string name="werte_komplexitaet">Mindest-Komplexität der Displaysperre</string>
+    <string name="werte_update">Update-Fenster</string>
+    <string name="werte_dns">Privates-DNS-Anbieter</string>
+    <string name="werte_eingabe">Eingabe-Freigabe (Dritt-Pakete)</string>
+    <string name="werte_eingabe_leer">nur System-Dienste</string>
+    <string name="werte_aktiv">Richtlinie an – Änderung wird sofort gesetzt</string>
+    <string name="werte_aendern">Ändern</string>
+    <string name="werte_uebernehmen">Übernehmen (mit PIN)</string>
+    <string name="werte_paket_feld">Paketname, z. B. org.beispiel.tastatur</string>
+    <string name="werte_paket_hinzu">Hinzufügen</string>
+    <string name="werte_paket_weg">Entfernen: %1$s</string>
+    <string name="werte_ungueltig">Dieser Wert ist nicht gültig.</string>
+    <string name="werte_gespeichert">Wert gespeichert.</string>
+    <string name="werte_zurueckgenommen">Nichts geändert – der alte Wert gilt weiter.</string>
+    <string name="werte_stunden">%1$d h</string>
+    <string name="werte_sekunden">%1$d s</string>
+    <string name="werte_minuten">%1$d min</string>
+    <string name="werte_fenster">%1$02d:%2$02d–%3$02d:%4$02d</string>
+    <string name="komplexitaet_niedrig">niedrig</string>
+    <string name="komplexitaet_mittel">mittel</string>
+    <string name="komplexitaet_hoch">hoch</string>
+</resources>

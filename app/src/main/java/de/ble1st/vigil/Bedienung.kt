@@ -7,6 +7,7 @@ import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
@@ -14,9 +15,12 @@ import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.kern.sicherheit.Nachweislage
+import de.ble1st.vigil.kern.sicherheit.PinAenderung
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.Oberflaeche
+import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
+import de.ble1st.vigil.ui.einstellungen.Einstellungslage
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
 import de.ble1st.vigil.ui.schutz.Schutzlage
 import de.ble1st.vigil.ui.schutz.Stufenlogik
@@ -150,8 +154,78 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             ist = ist,
             unterstuetzt = runCatching { d.geraet.unterstuetzt() }.getOrDefault(emptySet()),
             frpKonten = runCatching { d.werte().frpKonten.size }.getOrNull(),
+            hinweise = d.daten.oberflaeche.hinweise(),
         )
     }
+
+    // --- Einstellungen ---
+
+    /** Die zuletzt mit PIN ersetzten Werte – einmal zurücknehmbar, falls der Auftrag dazu nicht lief. */
+    @Volatile
+    private var vorherigeWerte: Einstellwerte? = null
+
+    override suspend fun einstellungslage(): Einstellungslage = strang(EINSTELLUNGEN_UNLESBAR) {
+        val pin = d.daten.pin.lesen()
+        Einstellungslage(
+            hinweise = d.daten.oberflaeche.hinweise(),
+            biometrieMoeglich = runCatching { d.system.biometrieKlasse3() }.getOrDefault(false),
+            biometrieAn = d.daten.biometrie.vorhanden(),
+            codesUebrig = pin.getOrNull()?.let { it.codes?.uebrig ?: 0 },
+            werte = runCatching { d.daten.werte.lesen() }.getOrNull(),
+            soll = runCatching { d.daten.soll.lesen().ids }.getOrDefault(emptySet()),
+            letzterExportWandMs = d.daten.export.letzterExportWandMs(),
+            version = version(),
+            commit = BuildConfig.COMMIT,
+        )
+    }
+
+    override suspend fun hinweiseSetzen(an: Boolean): Boolean =
+        strang(false) { d.daten.oberflaeche.hinweiseSetzen(an).isSuccess }
+
+    override suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung =
+        strang<PinAenderung>(PinAenderung.NichtSpeicherbar) { d.nachweis.pinAendern(alt, neu, wiederholung) }
+
+    override suspend fun codesNeu(pin: CharArray): Codeserneuerung = strang(CODES_UNPRUEFBAR) {
+        var codes: List<String>? = null
+        val a = d.nachweis.mitPin(pin) { codes = d.nachweis.codesErzeugen(ersetzen = true) }
+        Codeserneuerung(a, codes)
+    }
+
+    /** E-49: nur mit frischer PIN; Zulassen nur mit eingerichteter Class-3-Biometrie. */
+    override suspend fun biometrieMitPin(pin: CharArray, an: Boolean): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                val ok = when {
+                    !an -> true.also { d.daten.biometrie.loeschenStill() }
+                    d.system.biometrieKlasse3() -> d.daten.biometrie.erzeugen()
+                    else -> false
+                }
+                if (ok) d.nachweis.notieren("Biometrie als Nachweis ${if (an) "zugelassen" else "abgeschaltet"}")
+            }
+        }
+
+    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                val alt = d.daten.werte.lesen()
+                if (d.daten.werte.schreiben(neu).isSuccess) {
+                    vorherigeWerte = alt
+                    d.nachweis.notieren("Maßnahmenwerte geändert: ${alt.betroffen(neu).sorted()}")
+                }
+            }
+        }
+
+    override suspend fun werteZuruecknehmen(): Boolean = strang(false) {
+        val alt = vorherigeWerte ?: return@strang false
+        vorherigeWerte = null
+        val ok = d.daten.werte.schreiben(alt).isSuccess
+        if (ok) d.nachweis.notieren("Maßnahmenwerte zurückgenommen (Auftrag nicht ausgeführt)")
+        ok
+    }
+
+    private fun version(): String = runCatching {
+        app.packageManager.getPackageInfo(app.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
+    }.getOrDefault("?")
 
     /**
      * Biometrie als Nachweis zulassen (Schlüssel `vigil_biometrie` anlegen) – in Dl. 1 nur während der Einführung
@@ -188,6 +262,18 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             offen = null,
             letzterExportWandMs = null,
             protokoll = null,
+        )
+        val CODES_UNPRUEFBAR = Codeserneuerung(Pinantwort.NichtPruefbar, null)
+        val EINSTELLUNGEN_UNLESBAR = Einstellungslage(
+            hinweise = true,
+            biometrieMoeglich = false,
+            biometrieAn = false,
+            codesUebrig = null,
+            werte = null,
+            soll = emptySet(),
+            letzterExportWandMs = null,
+            version = "?",
+            commit = "?",
         )
         val LAGE_EINF_UNLESBAR = Einfuehrungslage(
             pinGesetzt = false,

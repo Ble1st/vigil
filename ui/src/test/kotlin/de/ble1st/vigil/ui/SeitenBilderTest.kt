@@ -14,6 +14,10 @@ import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.ui.einstellungen.EinstellungenInhalt
+import de.ble1st.vigil.ui.einstellungen.EinstellungenZustand
+import de.ble1st.vigil.ui.einstellungen.Einstellungswege
+import de.ble1st.vigil.ui.einstellungen.WerteInhalt
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.nachweis.PinInhalt
@@ -123,6 +127,17 @@ class SeitenBilderTest {
     @Test fun katalog() = bild("katalog") { KatalogInhalt(schutz(), {}) {} }
 
     @Test fun richtlinie() = bild("richtlinie") { RichtlinieInhalt(schutz(), "debugging", {}, {}) { _, _ -> } }
+
+    private fun einstellungen(): EinstellungenZustand {
+        val ui = TestOberflaeche().apply { wahl = Richtlinienwahl(Stufe.FESTUNG) }
+        return EinstellungenZustand(runBlocking { ui.einstellungslage() })
+    }
+
+    @Test fun einstellungenSeite() = bild("einstellungen") {
+        EinstellungenInhalt(einstellungen(), {}, Einstellungswege(), {}, {}) {}
+    }
+
+    @Test fun werteSeite() = bild("werte") { WerteInhalt(einstellungen(), {}) {} }
 
     @Test fun urteil() = bild("urteil") {
         VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }

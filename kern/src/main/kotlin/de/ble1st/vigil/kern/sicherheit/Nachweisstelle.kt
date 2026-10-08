@@ -71,6 +71,21 @@ sealed interface PinSetzung {
     data object NichtSpeicherbar : PinSetzung
 }
 
+/** Ergebnis von [Nachweisstelle.pinAendern]. */
+sealed interface PinAenderung {
+    data object Geaendert : PinAenderung
+
+    data object Ungleich : PinAenderung
+
+    data class Mangel(val mangel: PinMangel) : PinAenderung
+
+    /** Die alte PIN wurde nicht bestätigt (falsch, gesperrt, nicht prüfbar, keine PIN). */
+    data class AltePin(val antwort: Pinantwort) : PinAenderung
+
+    /** Pfeffer fehlt oder Speicher nicht schreibbar – die alte PIN gilt weiter (E-28). */
+    data object NichtSpeicherbar : PinAenderung
+}
+
 /** Was die Oberfläche über den Nachweis wissen darf (keine Hashes). `null` = nicht lesbar. */
 data class Nachweislage(val pinGesetzt: Boolean?, val codesUebrig: Int?, val sperreRestMs: Long)
 
@@ -137,6 +152,51 @@ class Nachweisstelle(
                     Pinantwort.NichtPruefbar
                 }
             }
+        }
+    }
+
+    /**
+     * **Frische PIN im selben Vorgang** (E-49, Einstellungen): prüft [pin] wie [pinPruefen] (Bremse, wird
+     * überschrieben) und führt [aktion] nur bei Erfolg aus – unter derselben Sperre, ohne 30-s-Fenster dazwischen.
+     * Für Codes neu, Biometrie zulassen/abschalten und Maßnahmenwerte; Biometrie selbst genügt hier nie.
+     */
+    @Synchronized
+    fun mitPin(pin: CharArray, aktion: () -> Unit): Pinantwort {
+        val a = pinPruefen(pin)
+        if (a == Pinantwort.Bestanden) aktion()
+        return a
+    }
+
+    /**
+     * PIN ändern (Einstellungen): neue PIN zweimal gleich und ohne [PinMangel] (vor der Prüfung der alten, damit
+     * ein Tippfehler keinen Fehlversuch kostet), dann die **alte** PIN mit Bremse, dann speichern; die Codes
+     * bleiben. Alle drei Eingaben werden überschrieben.
+     */
+    @Synchronized
+    fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung = try {
+        val mangel = PinRegeln.mangel(neu)
+        when {
+            !neu.contentEquals(wiederholung) -> PinAenderung.Ungleich
+            mangel != null -> PinAenderung.Mangel(mangel)
+            else -> {
+                val a = pinPruefen(alt)
+                if (a != Pinantwort.Bestanden) PinAenderung.AltePin(a) else neueSpeichern(neu)
+            }
+        }
+    } finally {
+        alt.fill('\u0000')
+        neu.fill('\u0000')
+        wiederholung.fill('\u0000')
+    }
+
+    private fun neueSpeichern(neu: CharArray): PinAenderung {
+        val stand = ablage.lesen().getOrNull()
+        val hash = stand?.let { PinVerfahren.erzeugen(neu, zufall, pfeffer) }
+        return if (stand != null && hash != null && ablage.schreiben(PinStand(hash, stand.codes)).isSuccess) {
+            notieren("PIN geändert")
+            PinAenderung.Geaendert
+        } else {
+            PinAenderung.NichtSpeicherbar
         }
     }
 

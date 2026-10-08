@@ -54,6 +54,7 @@ sealed interface Dialogzustand {
  * Läuft im `viewModelScope` des Aufrufers; [fertig] bekommt das letzte [Ergebnis] (`null` = abgebrochen oder,
  * bei [nurNachweis], bestanden ohne Auftrag).
  */
+@Suppress("TooManyFunctions") // je Bedienung des Dialogs (Ziffer, Wort, Code, Biometrie, Abbruch) eine Funktion
 class Nachweisfluss(
     private val abh: NachweisAbhaengigkeiten,
     private val scope: CoroutineScope,
@@ -67,6 +68,7 @@ class Nachweisfluss(
     private var benoetigt: Set<KatalogId> = emptySet()
     private var urteil: Urteil.Bestaetigung? = null
     private var laeufe = 0
+    private var pruefer: (suspend (CharArray) -> Pinantwort)? = null
     private var ticker: Job? = null
     private val pin = CharArray(PinVerfahren.PIN_LAENGE.last)
     private var laenge = 0
@@ -78,6 +80,7 @@ class Nachweisfluss(
     /** Auftrag über den Pfad; Rückfragen erscheinen als [dialog]. */
     fun ausfuehren(a: Auftrag) {
         auftrag = a
+        pruefer = null
         freigabe = Freigabe.KEINE
         laeufe = 0
         scope.launch { lauf() }
@@ -86,6 +89,20 @@ class Nachweisfluss(
     /** Nur die PIN prüfen (Route `Nachweis`): bestanden ⇒ `fertig(null)`, Token holt der Aufrufer selbst. */
     fun nurNachweis() {
         auftrag = null
+        pruefer = null
+        zuletztBestanden = false
+        benoetigt = emptySet()
+        scope.launch { pinZeigen() }
+    }
+
+    /**
+     * **Frische PIN im selben Vorgang** (E-49): PIN-Dialog ohne Biometrie; [pruefen] bekommt die Eingabe und
+     * führt die geschützte Aktion selbst aus (`Nachweisstelle.mitPin`). Bestanden ⇒ `fertig(null)` mit
+     * [zuletztBestanden] = `true`.
+     */
+    fun mitPin(pruefen: suspend (CharArray) -> Pinantwort) {
+        auftrag = null
+        pruefer = pruefen
         zuletztBestanden = false
         benoetigt = emptySet()
         scope.launch { pinZeigen() }
@@ -111,7 +128,8 @@ class Nachweisfluss(
         val eingabe = pin.copyOf(laenge)
         pinLeeren()
         zustand.value = p.copy(ziffern = 0, pruefend = true, meldung = null)
-        scope.launch { pinAntwort(abh.pinPruefen(eingabe)) }
+        val eigen = pruefer
+        scope.launch { pinAntwort(if (eigen != null) eigen(eingabe) else abh.pinPruefen(eingabe)) }
     }
 
     /** Das eingegebene Bestätigungswort (Groß/Klein egal, zeitkonstanter Vergleich in `:kern`). */
@@ -181,7 +199,7 @@ class Nachweisfluss(
 
     private suspend fun pinZeigen() {
         val lage = abh.nachweislage()
-        val bio = abh.biometrieZugelassen()
+        val bio = pruefer == null && abh.biometrieZugelassen()
         pinLeeren()
         zustand.value = Dialogzustand.Pin(biometrie = bio, sperreRestS = sekunden(lage.sperreRestMs))
         if (lage.sperreRestMs > 0) zaehlen()

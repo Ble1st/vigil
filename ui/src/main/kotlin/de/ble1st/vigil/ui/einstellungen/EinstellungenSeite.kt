@@ -1,0 +1,229 @@
+package de.ble1st.vigil.ui.einstellungen
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.vigil.design.VigilAbstand
+import de.ble1st.vigil.design.VigilTypo
+import de.ble1st.vigil.design.komponenten.ListenAbschnitt
+import de.ble1st.vigil.design.komponenten.NavigationsZeile
+import de.ble1st.vigil.design.komponenten.PinPunkte
+import de.ble1st.vigil.design.komponenten.PinZiffernblock
+import de.ble1st.vigil.design.komponenten.SchalterZeile
+import de.ble1st.vigil.design.komponenten.Trennlinie
+import de.ble1st.vigil.design.komponenten.VigilKarte
+import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.sicherheit.PinRegeln
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+import de.ble1st.vigil.ui.nachweis.SichererBereich
+import de.ble1st.vigil.ui.schutz.Wertzeile
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Einstellungen mit ViewModel. */
+@Composable
+fun EinstellungenSeite(vm: EinstellungenViewModel, zurueck: () -> Unit, wege: Einstellungswege) {
+    LifecycleResumeEffect(vm) {
+        vm.laden()
+        onPauseOrDispose { }
+    }
+    val z by vm.stand.collectAsStateWithLifecycle()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { vm.exportieren(it) }
+    val dateiname = stringResource(R.string.einf_export_dateiname)
+    EinstellungenInhalt(z, zurueck, wege, vm::hinweise, vm::biometrie) { export.launch(dateiname) }
+    NachweisDialoge(vm.fluss, vm.bildschirmschutz)
+}
+
+/**
+ * Einstellungen (Plan §3.4): Grund (Darstellung folgt dem System, Hinweise, Sprache), Sicherheit (PIN ändern,
+ * Codes, Biometrie mit PIN – E-49, Maßnahmenwerte), Protokoll (Export), Info (Version, Commit, Lizenz).
+ */
+@Composable
+@Suppress("LongParameterList") // Zustand + je Bedienung ein Rückruf (Vorschau und Tests ohne ViewModel)
+fun EinstellungenInhalt(
+    z: EinstellungenZustand,
+    zurueck: (() -> Unit)?,
+    wege: Einstellungswege,
+    hinweise: (Boolean) -> Unit,
+    biometrie: (Boolean) -> Unit,
+    exportieren: () -> Unit,
+) {
+    VigilSeite(titel = stringResource(R.string.seite_einstellungen), zurueck = zurueck) {
+        val l = z.lage
+        if (l == null) {
+            Text(stringResource(R.string.einst_laedt), style = MaterialTheme.typography.bodyLarge)
+            return@VigilSeite
+        }
+        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
+        ListenAbschnitt(titel = stringResource(R.string.einst_grund)) {
+            Wertzeile(stringResource(R.string.einst_darstellung), stringResource(R.string.einst_darstellung_wert))
+            Trennlinie()
+            SchalterZeile(
+                titel = stringResource(R.string.einst_hinweise),
+                beschreibung = stringResource(R.string.einst_hinweise_text),
+                an = l.hinweise,
+                onAenderung = hinweise,
+            )
+            Trennlinie()
+            Wertzeile(stringResource(R.string.einst_sprache), stringResource(R.string.einst_sprache_wert))
+        }
+        ListenAbschnitt(titel = stringResource(R.string.einst_sicherheit)) {
+            NavigationsZeile(stringResource(R.string.seite_pin_aendern), onClick = wege.pinAendern)
+            Trennlinie()
+            NavigationsZeile(
+                stringResource(R.string.seite_codes),
+                onClick = wege.codes,
+                untertitel = l.codesUebrig?.let { stringResource(R.string.einst_codes_uebrig, it) }
+                    ?: stringResource(R.string.nicht_lesbar),
+            )
+            Trennlinie()
+            if (l.biometrieMoeglich || l.biometrieAn) {
+                SchalterZeile(
+                    titel = stringResource(R.string.einst_biometrie),
+                    beschreibung = stringResource(R.string.einst_biometrie_text),
+                    an = l.biometrieAn,
+                    aktiv = !z.laeuft,
+                    onAenderung = biometrie,
+                    modifier = Modifier.testTag("biometrie"),
+                )
+            } else {
+                Text(stringResource(R.string.einst_biometrie_fehlt), style = MaterialTheme.typography.bodyMedium)
+            }
+            Trennlinie()
+            NavigationsZeile(stringResource(R.string.seite_werte), onClick = wege.werte)
+        }
+        ListenAbschnitt(titel = stringResource(R.string.einst_protokoll)) {
+            Wertzeile(
+                stringResource(R.string.einst_letzter_export),
+                l.letzterExportWandMs?.let(::datum) ?: stringResource(R.string.export_nie),
+            )
+            OutlinedButton(
+                onClick = exportieren,
+                enabled = !z.laeuft,
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
+            ) { Text(stringResource(R.string.einst_export)) }
+        }
+        ListenAbschnitt(titel = stringResource(R.string.einst_info)) {
+            Wertzeile(stringResource(R.string.einst_version), l.version)
+            Wertzeile(stringResource(R.string.einst_commit), l.commit, code = true)
+            Wertzeile(stringResource(R.string.einst_lizenz), stringResource(R.string.einst_lizenz_text))
+        }
+    }
+}
+
+/** Wiederherstellungscodes (Plan §3.4 `Codes`): neue Codes mit frischer PIN, Anzeige einmal, sicheres Fenster. */
+@Composable
+fun CodesSeite(vm: EinstellungenViewModel, zurueck: () -> Unit) {
+    LifecycleResumeEffect(vm) {
+        vm.laden()
+        onPauseOrDispose { }
+    }
+    val z by vm.stand.collectAsStateWithLifecycle()
+    CodesInhalt(z, vm.bildschirmschutz, zurueck, vm::codesNeu, vm::codesNotiert)
+    NachweisDialoge(vm.fluss, vm.bildschirmschutz)
+}
+
+@Composable
+fun CodesInhalt(
+    z: EinstellungenZustand,
+    schutz: Boolean,
+    zurueck: (() -> Unit)?,
+    codesNeu: () -> Unit,
+    codesNotiert: () -> Unit,
+) {
+    VigilSeite(titel = stringResource(R.string.seite_codes), zurueck = zurueck) {
+        SichererBereich(schutz)
+        Text(stringResource(R.string.codes_text), style = MaterialTheme.typography.bodyLarge)
+        z.lage?.codesUebrig?.let {
+            Text(stringResource(R.string.codes_uebrig, it), style = MaterialTheme.typography.titleMedium)
+        }
+        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
+        val codes = z.codes
+        if (codes == null) {
+            Button(
+                onClick = codesNeu,
+                enabled = !z.laeuft,
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("codes_neu"),
+            ) { Text(stringResource(R.string.codes_neu)) }
+            return@VigilSeite
+        }
+        VigilKarte { codes.forEach { Text(it, style = VigilTypo.zahl) } }
+        var notiert by remember(codes) { mutableStateOf(false) }
+        SchalterZeile(titel = stringResource(R.string.codes_notiert), an = notiert, onAenderung = { notiert = it })
+        Button(
+            onClick = codesNotiert,
+            enabled = notiert,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
+        ) { Text(stringResource(R.string.codes_fertig_knopf)) }
+    }
+}
+
+/** PIN ändern mit ViewModel; sicheres Fenster (PIN-Eingabe). */
+@Composable
+fun PinAendernSeite(vm: PinAendernViewModel, zurueck: () -> Unit) {
+    val z by vm.stand.collectAsStateWithLifecycle()
+    PinAendernInhalt(z, vm.bildschirmschutz, zurueck, vm::ziffer, vm::loeschen, vm::weiter)
+}
+
+@Composable
+@Suppress("LongParameterList") // Zustand + Ziffernblock-Rückrufe (Vorschau ohne ViewModel)
+fun PinAendernInhalt(
+    z: PinAendernZustand,
+    schutz: Boolean,
+    zurueck: (() -> Unit)?,
+    ziffer: (Char) -> Unit,
+    loeschen: () -> Unit,
+    weiter: () -> Unit,
+) {
+    VigilSeite(titel = stringResource(R.string.seite_pin_aendern), zurueck = zurueck) {
+        SichererBereich(schutz)
+        z.meldung?.let { m ->
+            val farbe = if (z.fertig) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+            Text(stringResource(m, z.meldungZahl), style = MaterialTheme.typography.bodyLarge, color = farbe)
+        }
+        if (z.fertig) return@VigilSeite
+        Text(
+            stringResource(
+                when (z.phase) {
+                    PinPhase.ALT -> R.string.pin_alt
+                    PinPhase.NEU -> R.string.pin_neu
+                    PinPhase.WIEDERHOLUNG -> R.string.pin_wdh
+                },
+            ),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        PinPunkte(z.ziffern)
+        PinZiffernblock(
+            onZiffer = ziffer,
+            onLoeschen = loeschen,
+            onBestaetigen = weiter,
+            bestaetigen = stringResource(
+                if (z.phase == PinPhase.WIEDERHOLUNG) R.string.pin_aendern_knopf else R.string.weiter,
+            ),
+            aktiv = !z.laeuft,
+            bestaetigenAktiv = z.ziffern >= PinRegeln.MINDESTLAENGE,
+        )
+    }
+}
+
+internal fun datum(wandMs: Long): String =
+    DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
+
+private const val ZIP = "application/zip"

@@ -101,6 +101,9 @@ interface DpmZugriff {
 
     fun dnsModus(): Int
 
+    /** `getGlobalPrivateDnsHost` – der gesetzte Anbieter (`null` = keiner). */
+    fun dnsHost(): String?
+
     /** `setGlobalPrivateDnsModeSpecifiedHost` (`@WorkerThread`, Verbindungstest); Rückgabecode der API. */
     fun dnsHostSetzen(host: String): Int
 

@@ -5,13 +5,15 @@ import android.app.admin.SystemUpdatePolicy
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.UserManager
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Wirkungsart
 import de.ble1st.vigil.kern.ports.Massnahme
 import de.ble1st.vigil.kern.ports.Massnahmen
 
 /**
- * Einstellbare Werte der Maßnahmen (Nutzereinstellungen ab M3; bis dahin die Vorgaben = Warden-Standard,
+ * Einstellbare Werte der Maßnahmen (Nutzereinstellungen ab M3 Dl. 2 über [aus]; Vorgaben = Warden-Standard,
  * `data/WardenSettings.kt`). Kommt über eine Funktion herein, damit `:geraet` `:daten` nicht kennt (Plan §2.1).
  *
  * @property eingabeFreigabe Dritt-Pakete, die trotz `accessibility_ime_allowlist` Tastatur/Bedienungshilfe sein
@@ -26,13 +28,36 @@ data class Massnahmenwerte(
     val dnsHost: String = "dns.quad9.net",
     val komplexitaet: Int = DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH,
     val update: Updatevorgabe = Updatevorgabe(SystemUpdatePolicy.TYPE_INSTALL_WINDOWED, FENSTER_START, FENSTER_ENDE),
-)
+) {
+    companion object {
+        /** Die Einstellungen (E-43, `:kern` [Einstellwerte]) als Werte der Maßnahmen-Tabelle. */
+        fun aus(w: Einstellwerte, frpKonten: List<String> = emptyList()): Massnahmenwerte = Massnahmenwerte(
+            eingabeFreigabe = w.eingabeFreigabe,
+            frpKonten = frpKonten,
+            starkeAuthMs = w.starkeAuthStunden * STUNDE_MS,
+            sperrzeitMs = w.sperrzeitSekunden * SEKUNDE_MS,
+            dnsHost = w.dnsHost,
+            komplexitaet = when (w.komplexitaet) {
+                Komplexitaet.NIEDRIG -> DevicePolicyManager.PASSWORD_COMPLEXITY_LOW
+                Komplexitaet.MITTEL -> DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM
+                Komplexitaet.HOCH -> DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH
+            },
+            update = Updatevorgabe(
+                SystemUpdatePolicy.TYPE_INSTALL_WINDOWED,
+                w.updatefenster.startMinute,
+                w.updatefenster.endeMinute,
+            ),
+        )
+    }
+}
 
 /** Vorgaben wie Warden (`WardenSettings`): starke Authentifizierung 4 h, Sperre nach 60 s, Updates 02:00–04:00. */
 private const val STARKE_AUTH_MS: Long = 4 * 3_600_000L
 private const val SPERRZEIT_MS: Long = 60_000L
 private const val FENSTER_START: Int = 120
 private const val FENSTER_ENDE: Int = 240
+private const val STUNDE_MS: Long = 3_600_000L
+private const val SEKUNDE_MS: Long = 1_000L
 
 /**
  * Port: kleine Merkliste von `:geraet` (`:daten/Merkerliste`, verdrahtet in `:app`): Katalog-IDs, deren „an“ es
@@ -58,6 +83,11 @@ interface Geraetemassnahme : Massnahme {
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
  * `null` = nicht lesbar (wirft nie). Nicht unterstützte IDs ([Geraetemassnahme.unterstuetzt]) setzt der Pfad nicht.
+ *
+ * **Genaue Werte (E-43, ab M3 Dl. 2):** `strong_auth_timeout`, `max_time_to_lock`, `required_password_complexity`,
+ * `system_updates`, `private_dns_enforced` und `accessibility_ime_allowlist` gelten nur als „an“, wenn das Gerät
+ * **genau** den eingestellten Wert ([Massnahmenwerte]) zurückliefert; ein anderer Wert ist „aus“ (Abweichung, der
+ * Soll-Abgleich setzt ihn neu).
  *
  * **Rücklesen asynchron (`dhcp_hostname`, API 35):** Android liefert den Wert nur über einen Rückruf
  * (`querySendDhcpHostnameRestriction`). Vertrag in Vigil: **Rücklesen nach dem Rückruf, höchstens
@@ -110,17 +140,21 @@ class Massnahmentabelle(
         ),
         dpm(
             "strong_auth_timeout",
-            { z.starkeAuthMs() > 0L },
+            { z.starkeAuthMs() == werte().starkeAuthMs },
             { an -> z.starkeAuthMsSetzen(if (an) werte().starkeAuthMs else 0L) },
         ),
         dpm("camera_dpm", z::kameraAus, z::kameraAusSetzen),
-        dpm("max_time_to_lock", { z.sperrzeitMs() > 0L }, { z.sperrzeitMsSetzen(if (it) werte().sperrzeitMs else 0L) }),
+        dpm(
+            "max_time_to_lock",
+            { z.sperrzeitMs() == werte().sperrzeitMs },
+            { an -> z.sperrzeitMsSetzen(if (an) werte().sperrzeitMs else 0L) },
+        ),
         dpm("usb_data_signaling", { !z.usbDatenAn() }, { an -> usbSetzen(an) }, unterstuetzt = z::usbAbschaltbar),
-        dpm("private_dns_enforced", { z.dnsModus() == DNS_HOST }, { an -> dnsSetzen(an) }),
+        dpm("private_dns_enforced", { z.dnsModus() == DNS_HOST && z.dnsHost() == werte().dnsHost }, ::dnsSetzen),
         dpm("location_enforce", { standortIst() }, { an -> standortSetzen(an) }),
         dpm(
             "required_password_complexity",
-            { z.komplexitaet() != KEINE_KOMPLEXITAET },
+            { z.komplexitaet() == werte().komplexitaet },
             { an -> z.komplexitaetSetzen(if (an) werte().komplexitaet else KEINE_KOMPLEXITAET) },
         ),
         dpm("auto_time", { AUTO_TIME in merker.lesen() && z.autoZeitDurchgesetzt() }, { an -> autoZeitSetzen(an) }),
@@ -150,7 +184,12 @@ class Massnahmentabelle(
 
     private fun dhcpIst(): Boolean? = z.dhcpLesen(DHCP_WARTEN_MS)?.let { (it and DHCP_BEIDE) == DHCP_BEIDE }
 
-    private fun eingabeIst(): Boolean = z.eingabelisten().let { it.bedienungshilfen != null && it.tastaturen != null }
+    /** Genau die Freigabe aus den Werten (E-43): beide Listen gesetzt und gleich der eingestellten Menge. */
+    private fun eingabeIst(): Boolean {
+        val l = z.eingabelisten()
+        val soll = werte().eingabeFreigabe
+        return l.bedienungshilfen?.toSet() == soll && l.tastaturen?.toSet() == soll
+    }
 
     /** Beide Listen oder keine: Lehnt Android eine ab, wird zurückgenommen (halb gesetzt = „aktiv“ ohne Wirkung). */
     private fun eingabeSetzen(an: Boolean) {
@@ -164,7 +203,8 @@ class Massnahmentabelle(
         }
     }
 
-    private fun updateIst(): Boolean = z.updatevorgabe()?.typ in UPDATE_GESETZT
+    /** Genau die eingestellte Vorgabe (Typ und Fenster, E-43). */
+    private fun updateIst(): Boolean = z.updatevorgabe() == werte().update
 
     private fun usbSetzen(an: Boolean) {
         if (an && !z.usbAbschaltbar()) throw UnsupportedOperationException("USB-Datenleitung nicht abschaltbar")
@@ -274,8 +314,6 @@ class Massnahmentabelle(
         )
 
         private const val AUTO_TIME = "auto_time"
-        private val UPDATE_GESETZT =
-            setOf(SystemUpdatePolicy.TYPE_INSTALL_AUTOMATIC, SystemUpdatePolicy.TYPE_INSTALL_WINDOWED)
         private const val DNS_HOST = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
         private const val PERSONAL = DevicePolicyManager.WIFI_SECURITY_PERSONAL
         private const val AUTO_DENY = DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY

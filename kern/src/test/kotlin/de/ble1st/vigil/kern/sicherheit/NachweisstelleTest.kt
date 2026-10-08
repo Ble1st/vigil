@@ -150,4 +150,33 @@ class NachweisstelleTest {
         ).forEach { (pin, m) -> assertEquals(m, PinRegeln.mangel(pin.toCharArray()), pin) }
         listOf("482915", "135790", "112233", "2580369").forEach { assertNull(PinRegeln.mangel(it.toCharArray()), it) }
     }
+
+    @Test
+    fun `mitPin - Aktion nur bei bestandener PIN, Bremse zaehlt, Eingabe ueberschrieben (E-49)`() {
+        pinSetzen()
+        var laeufe = 0
+        val falsch = c("999999")
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.mitPin(falsch) { laeufe++ })
+        assertEquals(0, laeufe)
+        assertTrue(falsch.all { it == '\u0000' })
+        assertEquals(Pinantwort.Bestanden, stelle.mitPin(c("482915")) { laeufe++ })
+        assertEquals(1, laeufe)
+    }
+
+    @Test
+    fun `PIN aendern - Regeln vor alter PIN, alte PIN mit Bremse, Codes bleiben, Zeile SICHERHEIT`() {
+        pinSetzen()
+        assertNotNull(stelle.codesErzeugen(ersetzen = false))
+        val codes = ablage.stand.codes
+        assertEquals(PinAenderung.Ungleich, stelle.pinAendern(c("482915"), c("739164"), c("739165")))
+        assertEquals(PinAenderung.Mangel(PinMangel.FOLGE), stelle.pinAendern(c("482915"), c("123456"), c("123456")))
+        assertEquals(0, bremse.stand.fehlversuche)
+        val falsch = stelle.pinAendern(c("000000"), c("739164"), c("739164"))
+        assertInstanceOf(Pinantwort.Falsch::class.java, (falsch as PinAenderung.AltePin).antwort)
+        assertEquals(PinAenderung.Geaendert, stelle.pinAendern(c("482915"), c("739164"), c("739164")))
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("739164")))
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.pinPruefen(c("482915")))
+        assertTrue(ablage.stand.codes === codes)
+        assertTrue(zeilen.any { it.typ == Eintragstyp.SICHERHEIT && it.inhalt == "PIN geändert" })
+    }
 }

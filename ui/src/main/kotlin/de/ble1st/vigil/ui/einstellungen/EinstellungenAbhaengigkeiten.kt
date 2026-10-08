@@ -1,0 +1,72 @@
+package de.ble1st.vigil.ui.einstellungen
+
+import android.net.Uri
+import androidx.annotation.StringRes
+import de.ble1st.vigil.kern.modell.Einstellwerte
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.sicherheit.PinAenderung
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
+
+/**
+ * Stand für die Einstellungen (Plan §3.4 `Einstellungen`, `Codes`). `null` = nicht lesbar.
+ *
+ * @property werte Maßnahmenwerte (E-43); `null` = Datei unlesbar (dann nichts änderbar).
+ * @property soll wirksame Soll-Menge – eine Wertänderung bei aktiver ID läuft als Auftrag über den Pfad.
+ */
+data class Einstellungslage(
+    val hinweise: Boolean,
+    val biometrieMoeglich: Boolean,
+    val biometrieAn: Boolean,
+    val codesUebrig: Int?,
+    val werte: Einstellwerte?,
+    val soll: Set<KatalogId>,
+    val letzterExportWandMs: Long?,
+    val version: String,
+    val commit: String,
+)
+
+/** Welcher Wert gerade bearbeitet wird. */
+enum class Wertart(val id: KatalogId, @param:StringRes val titel: Int) {
+    STARKE_AUTH(Einstellwerte.STARKE_AUTH, R.string.werte_starke_auth),
+    SPERRZEIT(Einstellwerte.SPERRZEIT, R.string.werte_sperrzeit),
+    KOMPLEXITAET(Einstellwerte.KOMPLEXITAET, R.string.werte_komplexitaet),
+    UPDATE(Einstellwerte.UPDATES, R.string.werte_update),
+    DNS(Einstellwerte.DNS, R.string.werte_dns),
+    EINGABE(Einstellwerte.EINGABE, R.string.werte_eingabe),
+}
+
+/** Neue Codes mit frischer PIN: [codes] nur bei bestandener PIN und gespeicherten Codes (Klartext nur jetzt). */
+class Codeserneuerung(val antwort: Pinantwort, val codes: List<String>?) {
+    override fun toString(): String = "Codeserneuerung($antwort, codes=${codes?.size})"
+}
+
+/**
+ * Was `ui.einstellungen` von außen braucht; `:app` implementiert es (Plan §2.2). Alles mit Sicherheitswirkung
+ * verlangt die **frische PIN im selben Vorgang** (E-49, `Nachweisstelle.mitPin`) – nie Biometrie, nie ein offenes
+ * 30-s-Fenster. Eingaben (`CharArray`) werden in der Implementierung überschrieben.
+ */
+interface EinstellungenAbhaengigkeiten : NachweisAbhaengigkeiten {
+    suspend fun einstellungslage(): Einstellungslage
+
+    /** Hinweise (Erklärtexte) an/aus – ohne Sicherheitswirkung, ohne PIN. */
+    suspend fun hinweiseSetzen(an: Boolean): Boolean
+
+    suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung
+
+    /** Fünf neue Codes, alte sofort ungültig; Zeile SICHERHEIT. */
+    suspend fun codesNeu(pin: CharArray): Codeserneuerung
+
+    /** E-49: Biometrie zulassen (Schlüssel anlegen, nur Class 3) oder abschalten. */
+    suspend fun biometrieMitPin(pin: CharArray, an: Boolean): Pinantwort
+
+    /** Maßnahmenwerte speichern (nur gültige); merkt die alten für [werteZuruecknehmen]. */
+    suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort
+
+    /** Nimmt die **zuletzt** mit PIN gespeicherten Werte einmal zurück (der Auftrag dazu wurde nicht ausgeführt). */
+    suspend fun werteZuruecknehmen(): Boolean
+
+    /** Einfacher SAF-Export (E-46). */
+    suspend fun exportieren(ziel: Uri): Boolean
+}

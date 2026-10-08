@@ -11,8 +11,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.einstellungen.Codes
+import de.ble1st.vigil.ui.einstellungen.CodesSeite
 import de.ble1st.vigil.ui.einstellungen.Einstellungen
+import de.ble1st.vigil.ui.einstellungen.EinstellungenSeite
+import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
+import de.ble1st.vigil.ui.einstellungen.Einstellungswege
 import de.ble1st.vigil.ui.einstellungen.Info
+import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
+import de.ble1st.vigil.ui.einstellungen.PinAendern
+import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
+import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
+import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
@@ -82,7 +91,8 @@ fun VigilNavigation(
             KatalogSeite(viewModel { SchutzViewModel(abh) }, zurueck) { id -> nav.navigate(Richtlinie(id.wert)) }
         }
         composable<Richtlinie> {
-            RichtlinieSeite(viewModel { SchutzViewModel(abh) }, it.toRoute<Richtlinie>().id, zurueck, onWerte = null)
+            val id = it.toRoute<Richtlinie>().id
+            RichtlinieSeite(viewModel { SchutzViewModel(abh) }, id, zurueck) { nav.navigate(Massnahmenwerte) }
         }
         composable<Apps> { Platzhalter(Seite.APPS) }
         composable<Eingabe> { Platzhalter(Seite.EINGABE) }
@@ -99,8 +109,17 @@ fun VigilNavigation(
         composable<Wochenbericht> { Platzhalter(Seite.WOCHENBERICHT) }
         composable<Export> { Platzhalter(Seite.EXPORT) }
         composable<ExportPruefen> { Platzhalter(Seite.EXPORT_PRUEFEN) }
-        composable<Einstellungen> { Platzhalter(Seite.EINSTELLUNGEN) }
-        composable<Codes> { Platzhalter(Seite.CODES) }
+        composable<Einstellungen> {
+            val wege = Einstellungswege(
+                pinAendern = { nav.navigate(PinAendern) },
+                codes = { nav.navigate(Codes) },
+                werte = { nav.navigate(Massnahmenwerte) },
+            )
+            EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
+        }
+        composable<Codes> { CodesSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
+        composable<PinAendern> { PinAendernSeite(viewModel { PinAendernViewModel(abh) }, zurueck) }
+        composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Update> { Platzhalter(Seite.UPDATE) }
         composable<Info> { Platzhalter(Seite.INFO) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }

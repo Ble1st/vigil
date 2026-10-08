@@ -20,7 +20,9 @@ import de.ble1st.vigil.daten.speicher.ExportSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
+import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
+import de.ble1st.vigil.daten.speicher.WerteSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import java.io.File
 
@@ -59,6 +61,8 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val einfuehrung: EinfuehrungSpeicher = EinfuehrungSpeicher(File(orte.zustand, "einfuehrung.json"))
     val export: ExportSpeicher = ExportSpeicher(File(orte.zustand, "export.json"))
     val exporteur: Exporteur = Exporteur(protokollDatei)
+    val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
+    val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
 
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }

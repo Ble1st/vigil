@@ -1,0 +1,138 @@
+package de.ble1st.vigil.ui.einstellungen
+
+import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.Nachweisfluss
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Zustand der Einstellungsseiten (Einstellungen, Codes, Maßnahmenwerte).
+ *
+ * @property codes neue Codes – nur bis „notiert“ (Klartext genau einmal).
+ * @property ergebnis letzter Auftrag einer Wertänderung (Rücklesen).
+ */
+data class EinstellungenZustand(
+    val lage: Einstellungslage? = null,
+    @param:StringRes val meldung: Int? = null,
+    val codes: List<String>? = null,
+    val ergebnis: Ergebnis.Ausgefuehrt? = null,
+    val laeuft: Boolean = false,
+)
+
+/**
+ * Einstellungen (Plan §3.4): Grund (Hinweise), Biometrie (E-49), Codes neu, Maßnahmenwerte (E-43), Export, Info.
+ * Geschützte Änderungen gehen über [Nachweisfluss.mitPin] (frische PIN im selben Vorgang). Eine **Wertänderung bei
+ * aktiver ID** läuft danach als `Auftrag.Einzeln(id, an)` (OBERFLAECHE) über den einen Änderungspfad: das Gerät
+ * bekommt den neuen Wert und wird gegen genau ihn zurückgelesen. Lehnt der Pfad ab oder bricht der Nutzer ab, nimmt
+ * die Seite den gespeicherten Wert zurück (Soll und Gerät bleiben beim alten Wert).
+ */
+class EinstellungenViewModel(private val abh: EinstellungenAbhaengigkeiten) : ViewModel() {
+    private val zustand = MutableStateFlow(EinstellungenZustand())
+    val stand: StateFlow<EinstellungenZustand> = zustand.asStateFlow()
+
+    private enum class Phase { BIOMETRIE, CODES, WERT, WERT_AUFTRAG }
+
+    private var phase: Phase? = null
+    private var wertId: KatalogId? = null
+
+    val fluss = Nachweisfluss(abh, viewModelScope) { e -> fertig(e) }
+    val bildschirmschutz: Boolean get() = abh.bildschirmschutz
+
+    fun laden() {
+        viewModelScope.launch { neuLesen() }
+    }
+
+    fun hinweise(an: Boolean) {
+        viewModelScope.launch {
+            abh.hinweiseSetzen(an)
+            neuLesen()
+        }
+    }
+
+    /** E-49: nur mit frischer PIN, nie mit Biometrie selbst. */
+    fun biometrie(an: Boolean) = geschuetzt(Phase.BIOMETRIE) { pin -> abh.biometrieMitPin(pin, an) }
+
+    /** Neue Codes (alte ungültig); Anzeige einmal bis „notiert“. */
+    fun codesNeu() = geschuetzt(Phase.CODES) { pin ->
+        val r = abh.codesNeu(pin)
+        zustand.update { it.copy(codes = r.codes) }
+        r.antwort
+    }
+
+    fun codesNotiert() = zustand.update { it.copy(codes = null, meldung = R.string.codes_fertig) }
+
+    /** Einen Maßnahmenwert ändern: frische PIN, speichern, bei aktiver ID Auftrag über den Pfad. */
+    fun wert(neu: Einstellwerte) {
+        val l = zustand.value.lage
+        val alt = l?.werte
+        when {
+            l == null || alt == null || neu == alt -> Unit
+            neu.mangel() != null -> zustand.update { it.copy(meldung = R.string.werte_ungueltig) }
+            else -> {
+                wertId = alt.betroffen(neu).firstOrNull { it in l.soll }
+                geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu) }
+            }
+        }
+    }
+
+    fun exportieren(ziel: Uri?) {
+        if (ziel == null) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        viewModelScope.launch {
+            val ok = abh.exportieren(ziel)
+            zustand.update { it.copy(laeuft = false, meldung = if (ok) R.string.export_ok else R.string.export_fehler) }
+            neuLesen()
+        }
+    }
+
+    private fun geschuetzt(p: Phase, pruefen: suspend (CharArray) -> Pinantwort) {
+        if (zustand.value.laeuft) return
+        phase = p
+        zustand.update { it.copy(laeuft = true, meldung = null, ergebnis = null) }
+        fluss.mitPin(pruefen)
+    }
+
+    private fun fertig(e: Ergebnis?) {
+        val p = phase
+        val bestanden = fluss.zuletztBestanden
+        val id = wertId
+        if (p == Phase.WERT && bestanden && id != null) {
+            phase = Phase.WERT_AUFTRAG
+            fluss.ausfuehren(Auftrag.Einzeln(id, true, Herkunft.OBERFLAECHE))
+            return
+        }
+        phase = null
+        wertId = null
+        viewModelScope.launch {
+            val meldung = when {
+                p == Phase.WERT_AUFTRAG && e == null -> {
+                    abh.werteZuruecknehmen()
+                    R.string.werte_zurueckgenommen
+                }
+                p == Phase.WERT_AUFTRAG || p == Phase.WERT && bestanden -> R.string.werte_gespeichert
+                p == Phase.CODES && bestanden && zustand.value.codes == null -> R.string.codes_fehler
+                else -> zustand.value.meldung
+            }
+            zustand.update { it.copy(laeuft = false, meldung = meldung, ergebnis = e as? Ergebnis.Ausgefuehrt) }
+            neuLesen()
+        }
+    }
+
+    private suspend fun neuLesen() {
+        val l = abh.einstellungslage()
+        zustand.update { it.copy(lage = l) }
+    }
+}

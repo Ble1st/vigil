@@ -164,6 +164,8 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun dnsModus(): Int = dpm.getGlobalPrivateDnsMode(admin)
 
+    override fun dnsHost(): String? = dpm.getGlobalPrivateDnsHost(admin)
+
     override fun dnsHostSetzen(host: String): Int = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)
 
     override fun dnsOpportunistisch(): Int = dpm.setGlobalPrivateDnsModeOpportunistic(admin)

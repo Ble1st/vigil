@@ -14,3 +14,18 @@ data object Update
 
 @Serializable
 data object Info
+
+/** PIN ändern (alte PIN, neue zweimal). */
+@Serializable
+data object PinAendern
+
+/** Maßnahmenwerte (E-43). */
+@Serializable
+data object Massnahmenwerte
+
+/** Wege aus den Einstellungen zu den Unterseiten. */
+class Einstellungswege(
+    val pinAendern: () -> Unit = {},
+    val codes: () -> Unit = {},
+    val werte: () -> Unit = {},
+)

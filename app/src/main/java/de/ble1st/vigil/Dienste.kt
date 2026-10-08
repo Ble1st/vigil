@@ -60,8 +60,11 @@ class Dienste(context: Context) {
     val zustand: AndroidGeraetezustand = AndroidGeraetezustand(app, zugriff)
     val daten: Daten = Daten(DatenOrte.aus(app), AndroidSchluesselquelle(app), uhr, zustand::boot)
 
-    /** Maßnahmenwerte: bis zur Einstellungsseite (M3) die Vorgaben. */
-    val werte: () -> Massnahmenwerte = { Massnahmenwerte() }
+    /**
+     * Maßnahmenwerte aus den Einstellungen (E-43, `zustand/werte.json`); unlesbar ⇒ wirft (die Maßnahme liest dann
+     * `null`, nie still die Vorgabe).
+     */
+    val werte: () -> Massnahmenwerte = { Massnahmenwerte.aus(daten.werte.lesen()) }
     val massnahmen: Massnahmentabelle = Massnahmentabelle(zugriff, werte, DateiMerker(daten.geraetemerker))
     val geraet: DpmGeraet = DpmGeraet(zugriff, massnahmen)
     val system: AndroidSystemlage = AndroidSystemlage(app)
