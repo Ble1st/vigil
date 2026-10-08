@@ -5,6 +5,7 @@ import de.ble1st.vigil.daten.export.Exporteur
 import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
+import de.ble1st.vigil.daten.protokoll.Schluesselausweg
 import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
 import de.ble1st.vigil.daten.schluessel.KanarienSchluessel
 import de.ble1st.vigil.daten.schluessel.KeystorePfeffer
@@ -68,6 +69,10 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val protokollSchluessel: KeystoreProtokollSchluessel = KeystoreProtokollSchluessel(quelle) { protokollDatei.leer() }
     val protokoll: DatenProtokoll = DatenProtokoll(protokollDatei, protokollSchluessel, uhr)
     val start: DatenStart = DatenStart(protokoll, uhr)
+
+    /** E-38: Ausweg bei verlorenem Protokollschlüssel (nur nach PIN und Bestätigungswort, `:app/Exportdienst`). */
+    val ausweg: Schluesselausweg =
+        Schluesselausweg(protokoll, { quelle.loeschen(KeystoreProtokollSchluessel.ALIAS) }, uhr)
 
     val soll: DateiSollSpeicher = DateiSollSpeicher(File(orte.zustand, "soll.json"))
     val reaktionen: DateiReaktionsSpeicher = DateiReaktionsSpeicher(File(orte.zustand, "reaktionen.json"))

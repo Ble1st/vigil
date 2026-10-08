@@ -56,6 +56,12 @@ class ExportSpeicher(datei: File) {
         speicher.schreiben(alt.copy(letzterExportWandMs = wandMs, exporte = alt.exporte + 1, bisN = bisN)).getOrThrow()
     }
 
+    /** E-38: die neue Kette beginnt bei Laufnummer 1 – „offene Zeilen“ zählen ab dort. */
+    fun kettenNeuanfang(): Result<Unit> = runCatching {
+        val alt = speicher.lesen() ?: Form()
+        speicher.schreiben(alt.copy(bisN = 0L)).getOrThrow()
+    }
+
     fun erinnert(s: Erinnerungsstand): Result<Unit> = runCatching {
         val alt = speicher.lesen() ?: Form()
         speicher.schreiben(alt.copy(erinnertFuer = s.faelligkeit, erinnertWandMs = s.erinnertWandMs)).getOrThrow()

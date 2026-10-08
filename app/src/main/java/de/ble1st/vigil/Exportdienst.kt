@@ -3,6 +3,7 @@ package de.ble1st.vigil
 import android.util.Log
 import de.ble1st.vigil.daten.export.Exportbericht
 import de.ble1st.vigil.daten.export.Exportleser
+import de.ble1st.vigil.daten.protokoll.Auswegergebnis
 import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.kern.bericht.Exporterinnerung
@@ -13,6 +14,8 @@ import de.ble1st.vigil.kern.bericht.Lagewaechter
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Exportpruefung
+import de.ble1st.vigil.kern.sicherheit.Bestaetigungswort
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.Waechter
 import java.io.InputStream
 import java.io.OutputStream
@@ -80,6 +83,34 @@ class Exportdienst(private val d: Dienste) {
         if (d.daten.export.erinnert(Exporterinnerung.gemeldet(l)).isFailure) return "Export-Erinnerung: nicht merkbar"
         d.melder.berichten(TITEL, Exporterinnerung.text(l), Meldeziel.EXPORT)
         return "Export-Erinnerung: ${Exporterinnerung.grund(l)} gemeldet"
+    }
+
+    /** Ergebnis des letzten E-38-Auswegs in diesem Prozess (Seite Export, Debug). */
+    @Volatile
+    var letzterAusweg: Auswegergebnis? = null
+        private set
+
+    /** E-38-Lage: Protokollschlüssel rechnet nicht bei nicht leerem Protokoll (Startseite „Achtung“, Seite Export). */
+    fun schluesselFehlt(): Boolean = d.daten.ausweg.noetig()
+
+    /**
+     * **E-38:** neuer Protokollschlüssel – nur mit dem **Bestätigungswort** und **frischer PIN im selben Vorgang**
+     * (`Nachweisstelle.mitPin`): alte Kette unprüfbar archiviert, die neue beginnt mit dem verketteten Vermerk
+     * (Zeile SICHERHEIT). Danach ist das Protokoll wieder schreibbar (E-29). Falsches Wort ⇒ keine PIN-Prüfung.
+     */
+    fun schluesselNeu(pin: CharArray, wort: String): Pinantwort {
+        if (!Bestaetigungswort.passt(wort)) {
+            pin.fill('\u0000')
+            return Pinantwort.NichtPruefbar
+        }
+        var ergebnis: Auswegergebnis? = null
+        val a = d.nachweis.mitPin(pin) { ergebnis = d.daten.ausweg.ausfuehren() }
+        ergebnis?.let { e ->
+            letzterAusweg = e
+            if (e is Auswegergebnis.Neu) d.daten.export.kettenNeuanfang()
+            Log.i(TAG, "E-38 Schlüsselausweg: $e")
+        }
+        return a
     }
 
     /** Wird ein Export gerade empfohlen (Startseite)? */
