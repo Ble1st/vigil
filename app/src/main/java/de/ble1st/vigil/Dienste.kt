@@ -19,6 +19,7 @@ import de.ble1st.vigil.geraet.DpmReaktionsgeraet
 import de.ble1st.vigil.geraet.Eigenquelle
 import de.ble1st.vigil.geraet.Eigenstand
 import de.ble1st.vigil.geraet.FaktenSammler
+import de.ble1st.vigil.geraet.Installierer
 import de.ble1st.vigil.geraet.Geraetemerker
 import de.ble1st.vigil.geraet.Laufzeitrestriktionen
 import de.ble1st.vigil.geraet.LockTask
@@ -170,6 +171,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val geraet: DpmGeraet = DpmGeraet(zugriff, massnahmen)
     val system: AndroidSystemlage = AndroidSystemlage(app)
     val fakten: FaktenSammler = FaktenSammler(system, massnahmen, Eigenquelle(::eigenstand), werte, app.packageName)
+
+    /** #63 (M7): die einzige `PackageInstaller`-Stelle; Ergebnis an den nicht exportierten Empfänger in `:laufzeit`. */
+    val installierer: Installierer = Installierer(app, Updatedienst.ruecksender(app))
 
     /** #38–#41 (M5 Dl. 3): SIM, Netz, Mobilfunkweg, WLAN/Bluetooth – und das einzige Abschalten von WLAN/BT. */
     val funk: AndroidFunk = AndroidFunk(app, system)
@@ -539,6 +543,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             automatik,
             wochenbericht = { bericht.wochenlauf() },
             taeglich = { netz.bereinigen() },
+            // #63 (M7): Ergebnis einer Selbstupdate-Session (Empfänger, auch im neuen Prozess).
+            selbstupdate = { e -> update.ergebnis(e) },
         )
     }
 
@@ -583,6 +589,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     fun startenAufStrang() {
         startroutine()
+        // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status – im Start-Ablauf auf dem Strang.
+        runCatching { betrieb.beimStart().forEach { Log.i(TAG, it) } }
+            .onFailure { Log.e(TAG, "Betrieb beim Start: ${it.javaClass.simpleName}") }
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)
         // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
@@ -683,6 +692,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /** M6 Dl. 3: Wochenbericht (#54). */
     val bericht: Berichtdienst by lazy { Berichtdienst(this) }
 
+    /** M7: Selbstupdate aus Datei (#63) – Prüfung, Installation, Ergebnis. */
+    val update: Updatedienst by lazy { Updatedienst(this, app, BuildConfig.VERSION_CODE.toLong()) }
+
+    /** M7: Selbstprüfung (#59), Prozessenden (#60), Backup-Status, Seite Info. */
+    val betrieb: Betriebsdienst by lazy { Betriebsdienst(this, app) }
+
     /** M6 Dl. 2: signierter Export, Prüfung, Export-Erinnerung (#55/#65). */
     val export: Exportdienst by lazy { Exportdienst(this) }
 
@@ -707,6 +722,10 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 runCatching { KatalogId(it) }.getOrNull()
             },
             notrufBestaetigt = daten.kiosk.lesen().getOrNull()?.notrufBestaetigt(LockTask.androidVersion()) == true,
+            // E-96: Biometrie zählt für L2 nur mit Vigils gültigem Biometrie-Schlüssel.
+            biometrieSchluessel = runCatching { daten.biometrie.gueltig() }.getOrNull(),
+            // M7 (L7): offene Selbstupdate-Session ⇒ keine neue Installationssperre.
+            selbstupdateOffen = installierer.offeneSitzungen()?.let { it > 0 },
         )
     }
 

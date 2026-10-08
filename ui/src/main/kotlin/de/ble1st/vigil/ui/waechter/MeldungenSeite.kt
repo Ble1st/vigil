@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.waechter
 
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,9 @@ data class MeldungenZustand(
 
 /** Meldungen (Plan §3.4): Ereignisse ab WARNUNG aus dem Protokoll, neueste zuerst; „gelesen“ nur lokal. */
 class MeldungenViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() {
+    /** E-97: Änderungszähler der Lage (Protokollzeilen). */
+    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
+
     private val zustand = MutableStateFlow(MeldungenZustand())
     val stand: StateFlow<MeldungenZustand> = zustand.asStateFlow()
 
@@ -109,6 +113,8 @@ fun MeldungenSeite(vm: MeldungenViewModel, zurueck: () -> Unit) {
         vm.laden()
         onPauseOrDispose { }
     }
+    // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
+    NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     MeldungenInhalt(z, zurueck, Meldungsaktionen(vm::filter, vm::detail, vm::alleGelesen))
 }

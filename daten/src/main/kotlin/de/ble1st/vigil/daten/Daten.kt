@@ -39,6 +39,8 @@ import de.ble1st.vigil.daten.speicher.Terminspeicher
 import de.ble1st.vigil.daten.speicher.Zubehoerliste
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.daten.speicher.WerteSpeicher
+import de.ble1st.vigil.daten.speicher.Betriebsspeicher
+import de.ble1st.vigil.daten.update.Updatemarken
 import de.ble1st.vigil.kern.ports.Uhr
 import java.io.File
 
@@ -94,6 +96,10 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
 
     /** #54: die letzten 8 Wochenberichte (M6 Dl. 3). */
     val berichte: BerichtSpeicher = BerichtSpeicher(File(orte.zustand, "berichte.json"))
+
+    /** M7: Selbstupdate-Marken (#63) und Betriebsmarken (Prozessenden #60, Selbstprüfung #59). */
+    val updatemarken: Updatemarken = Updatemarken(File(orte.zustand, "update.json"))
+    val betrieb: Betriebsspeicher = Betriebsspeicher(File(orte.zustand, "betrieb.json"))
 
     /** #38/#39/#41: SIM-Grundlinie und -Frist, Offline-Marke, Funk-Leerlauf (M5 Dl. 3). */
     val netz: NetzSpeicher = NetzSpeicher(File(orte.zustand, "netz.json"))

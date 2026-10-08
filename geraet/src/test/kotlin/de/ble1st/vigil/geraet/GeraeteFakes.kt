@@ -273,7 +273,9 @@ class FakeSystemlage : Systemlage {
 
     override fun displaysperre() = w("displaysperre", true)
 
-    override fun biometrieKlasse3() = w("biometrieKlasse3", false)
+    var biometrie = false
+
+    override fun biometrieKlasse3() = w("biometrieKlasse3", biometrie)
 
     override fun aktiveIme() = w("aktiveIme", GBOARD)
 

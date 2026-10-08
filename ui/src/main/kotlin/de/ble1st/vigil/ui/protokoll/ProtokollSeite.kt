@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.protokoll
 
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,8 @@ fun ProtokollSeite(
         vm.laden()
         onPauseOrDispose { }
     }
+    // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
+    NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden)
     ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht)

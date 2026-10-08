@@ -12,7 +12,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import de.ble1st.vigil.design.VigilTheme
-import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
 import de.ble1st.vigil.ui.navigation.Seite
 import de.ble1st.vigil.ui.navigation.VigilNavigation
 import org.junit.Assert.assertTrue
@@ -23,7 +22,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Alle Platzhalterseiten (Plan §3.4) hell und dunkel bei 200 % Schrift: Titel sichtbar, kein Text
+ * Titel aller Seiten der Tabelle (Plan §3.4, über die [SeitenProbe]) hell und dunkel bei 200 % Schrift: Titel
+ * sichtbar, kein Text
  * abgeschnitten. Und: jede Route ist im NavHost registriert.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -41,7 +41,7 @@ class SeitenTest {
         regel.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
-                VigilTheme(dunkel = dunkel) { PlatzhalterSeite(seite = aktuell, onOeffnen = {}, zurueck = {}) }
+                VigilTheme(dunkel = dunkel) { SeitenProbe(seite = aktuell, onOeffnen = {}, zurueck = {}) }
             }
         }
         Seite.entries.filter { it != Seite.NACHWEIS }.forEach { s ->

@@ -36,7 +36,7 @@
     <string name="info_version_code">Versionsnummer (versionCode)</string>
     <string name="info_build">Build-Typ</string>
     <string name="info_module">Module</string>
-    <string name="info_module_text">:app, :kern, :geraet, :daten, :waechter, :laufzeit, :design, :ui, :testing, :pruefung-architektur</string>
+    <string name="info_module_text">:app, :kern, :geraet, :daten, :waechter, :laufzeit, :design, :ui; nur zum Testen: :testing, :testapk, :pruefung-architektur</string>
     <string name="info_lizenzen">Lizenzen</string>
     <string name="info_lizenzen_text">Vigil ist ein privates Projekt ohne Weitergabe. Verwendete Bibliotheken unter der Apache-Lizenz 2.0: AndroidX (Core, Activity, Fragment, Lifecycle, Navigation, Biometric, Compose mit Material 3), Kotlin-Standardbibliothek, kotlinx.coroutines, kotlinx.serialization. Symbole im Stil Material Symbols (Apache-Lizenz 2.0). Nur zum Testen (nicht in der App): JUnit, Robolectric, Roborazzi, kotest, Konsist.</string>
 </resources>

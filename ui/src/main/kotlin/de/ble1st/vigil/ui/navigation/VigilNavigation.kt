@@ -20,6 +20,9 @@ import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.InfoSeite
+import de.ble1st.vigil.ui.einstellungen.InfoViewModel
+import de.ble1st.vigil.ui.einstellungen.UpdateSeite
+import de.ble1st.vigil.ui.einstellungen.UpdateViewModel
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
 import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
@@ -27,7 +30,6 @@ import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
 import de.ble1st.vigil.ui.einstellungen.PinVergessen
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.einstellungen.WerteSeite
-import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
 import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
 import de.ble1st.vigil.ui.nachweis.LocalPinVergessenOeffnen
@@ -89,8 +91,8 @@ import de.ble1st.vigil.ui.waechter.WaechterViewModel
 
 /**
  * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]; je Seite ein
- * ViewModel, Zustand als `StateFlow`. Seit M3 Dl. 3 haben alle M3-Routen eine Seite (dazu Info und PIN vergessen);
- * die Routen späterer Meilensteine zeigen den Platzhalter. Stellt den Bildschirmschutz für Dialoge bereit (E-50).
+ * ViewModel, Zustand als `StateFlow`. Seit M7 Dl. 1 hat **jede** Route eine echte Seite (keine Platzhalter mehr,
+ * Konsist). Stellt den Bildschirmschutz für Dialoge bereit (E-50).
  */
 @Composable
 fun VigilNavigation(
@@ -112,6 +114,8 @@ fun VigilNavigation(
             z == Meldeziel.APPS -> nav.navigate(Apps)
             z == Meldeziel.EXPORT -> nav.navigate(Export)
             z == Meldeziel.WOCHENBERICHT -> nav.navigate(Wochenbericht)
+            z == Meldeziel.UPDATE -> nav.navigate(Update)
+            z == Meldeziel.INFO -> nav.navigate(Info)
         }
     }
     CompositionLocalProvider(
@@ -134,9 +138,6 @@ private fun Ziele(
     zurueck: () -> Unit,
     zusatz: List<Zusatzseite>,
 ) {
-    @Composable
-    fun Platzhalter(seite: Seite) = PlatzhalterSeite(seite = seite, onOeffnen = oeffnen, zurueck = zurueck)
-
     NavHost(navController = nav, startDestination = Start, modifier = modifier) {
         composable<Start> { StartSeite(viewModel { StartViewModel(abh) }, onOeffnen = oeffnen) }
         composable<Einfuehrung> {
@@ -212,6 +213,7 @@ private fun Ziele(
                 codes = { nav.navigate(Codes) },
                 werte = { nav.navigate(Massnahmenwerte) },
                 info = { nav.navigate(Info) },
+                update = { nav.navigate(Update) },
                 pinPruefen = { nav.navigate(Nachweis) },
                 export = { nav.navigate(Export) },
                 zusatz = zusatz.mapIndexed { i, z -> z.titel to { nav.navigate(Zusatzseite.route(i)) } },
@@ -222,8 +224,8 @@ private fun Ziele(
         composable<PinAendern> { PinAendernSeite(viewModel { PinAendernViewModel(abh) }, zurueck) }
         composable<PinVergessen> { PinAendernSeite(viewModel { PinAendernViewModel(abh, mitCode = true) }, zurueck) }
         composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
-        composable<Update> { Platzhalter(Seite.UPDATE) }
-        composable<Info> { InfoSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
+        composable<Update> { UpdateSeite(viewModel { UpdateViewModel(abh) }, zurueck) }
+        composable<Info> { InfoSeite(viewModel { InfoViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }
         zusatz.forEachIndexed { i, z -> composable(Zusatzseite.route(i)) { z.inhalt(zurueck) } }
     }

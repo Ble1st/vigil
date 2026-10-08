@@ -1,0 +1,5 @@
+# E-98: SHA-256 des Vigil-Release-Signaturzertifikats – eine Zeile, 64 Hex-Zeichen (Doppelpunkte erlaubt).
+# Wird NUR vom Nutzer eingetragen (E-9, Anleitung docs/RELEASE-SCHLUESSEL.md). Agenten lesen und erzeugen keinen
+# Schlüssel und tragen hier nie etwas ein. Leer ⇒ ./gradlew assembleRelease bricht ab; der Debug-Build zeigt auf der
+# Seite Info „kein Release-Fingerabdruck hinterlegt“. Der Wert ist öffentlich (kein Geheimnis).
+

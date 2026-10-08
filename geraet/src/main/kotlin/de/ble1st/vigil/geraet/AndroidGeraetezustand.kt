@@ -45,9 +45,6 @@ class AndroidGeraetezustand(context: Context, private val z: DpmZugriff) : Gerae
     /** USB-Datenleitung abschaltbar (`usb_data_signaling` wirksam); `null` = nicht lesbar. */
     fun usbAbschaltbar(): Boolean? = runCatching { z.usbAbschaltbar() }.getOrNull()
 
-    /** Offene eigene Installations-Sessions (Selbstupdate, M7); `null` = nicht lesbar. */
-    fun selbstupdateSessions(): Int? = runCatching { app.packageManager.packageInstaller.mySessions.size }.getOrNull()
-
     /** Device Owner? */
     fun deviceOwner(): Boolean = runCatching { z.istDeviceOwner() }.getOrDefault(false)
 

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Seitentitel und Zweck laut Bildschirmliste (Plan §3.4). M0: nur Platzhalter. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="platzhalter">Platzhalter. Diese Seite entsteht in Meilenstein M%1$d.</string>
     <string name="abschnitt_seiten">Weiter zu</string>
 
     <string name="seite_start">Vigil</string>

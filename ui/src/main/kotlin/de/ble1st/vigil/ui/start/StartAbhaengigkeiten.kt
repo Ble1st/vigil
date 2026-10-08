@@ -1,5 +1,7 @@
 package de.ble1st.vigil.ui.start
 
+import de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung
+
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 
@@ -39,17 +41,11 @@ data class Lage(
     val schluesselFehlt: Boolean = false,
     /** #67: „Ausweg: nur n prüfbar“ (Ausweg-Bewerter), sonst `null`. */
     val auswegZeile: String? = null,
+    /** E-98 (#59): eigene Signatur weicht vom hinterlegten Release-Fingerabdruck ab (nur Release). */
+    val fremdeSignatur: Boolean = false,
 )
 
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */
-interface StartAbhaengigkeiten {
+interface StartAbhaengigkeiten : Lagebeobachtung {
     suspend fun lage(): Lage
-
-    /**
-     * M6-D2 Befund 2: zählt jede Änderung der Lage (jede Protokollzeile); die Startseite liest neu, solange sie im
-     * Vordergrund ist. Standard: nie.
-     */
-    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = KEIN_STAND
 }
-
-private val KEIN_STAND = kotlinx.coroutines.flow.MutableStateFlow(0L)

@@ -1,4 +1,4 @@
-package de.ble1st.vigil.ui.gemeinsam
+package de.ble1st.vigil.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,15 +12,14 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.NavigationsZeile
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
-import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.navigation.Seite
 
 /**
- * Platzhalter einer Seite (M0): Titel, Zweck, Hinweis auf den Meilenstein, Verweise auf Folgeseiten.
- * Keine Fachlogik, keine Statusaussage (es gibt noch keinen Zustand, Plan §3.1 „wahrhaftig“).
+ * **Testprobe** (seit M7 Dl. 1, vorher der Platzhalter aus M0 in `src/main`): Titel, Zweck, Meilenstein und Verweise
+ * jeder Seite der Tabelle – für den 200-%-Schrift-Test aller Titel. In `src/main` gibt es keine Platzhalter mehr.
  */
 @Composable
-fun PlatzhalterSeite(
+fun SeitenProbe(
     seite: Seite,
     onOeffnen: (Seite) -> Unit,
     zurueck: (() -> Unit)?,
@@ -35,7 +34,7 @@ fun PlatzhalterSeite(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(R.string.platzhalter, seite.meilenstein),
+                text = "Seite aus Meilenstein M${seite.meilenstein}.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

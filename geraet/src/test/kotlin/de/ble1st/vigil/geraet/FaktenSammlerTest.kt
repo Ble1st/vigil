@@ -22,6 +22,21 @@ class FaktenSammlerTest {
     private val sammler = FaktenSammler(system, tabelle, { eigen }, { werte }, "de.ble1st.vigil")
 
     @Test
+    fun `E-96 Biometrie zaehlt nur mit Vigils gueltigem Schluessel, offene Session als L7-Fakt`() {
+        system.biometrie = true
+        assertEquals(null, sammler.fakten().biometrieKlasse3) // Schlüssel unbekannt (Standard null)
+        eigen = eigen.copy(biometrieSchluessel = false)
+        assertEquals(false, sammler.fakten().biometrieKlasse3)
+        eigen = eigen.copy(biometrieSchluessel = true)
+        assertEquals(true, sammler.fakten().biometrieKlasse3)
+        system.biometrie = false
+        assertEquals(false, sammler.fakten().biometrieKlasse3)
+        assertEquals(false, sammler.fakten().selbstupdateOffen)
+        eigen = eigen.copy(selbstupdateOffen = true)
+        assertEquals(true, sammler.fakten().selbstupdateOffen)
+    }
+
+    @Test
     fun `alle Felder gelesen`() {
         z.restriktionen += UserManager.DISALLOW_DEBUGGING_FEATURES
         system.fehlendeRechte = mapOf("com.android.emergency" to setOf("android.permission.SEND_SMS"))

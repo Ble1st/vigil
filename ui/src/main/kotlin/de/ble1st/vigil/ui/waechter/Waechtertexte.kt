@@ -50,5 +50,6 @@ object Waechtertexte {
         Waechter.FUNK_AUS -> R.string.w_b_funk_aus
         Waechter.KIOSK -> R.string.w_b_kiosk
         Waechter.AUSWEGE -> R.string.w_b_auswege
+        Waechter.SELBSTUPDATE -> R.string.w_b_selbstupdate
     }
 }

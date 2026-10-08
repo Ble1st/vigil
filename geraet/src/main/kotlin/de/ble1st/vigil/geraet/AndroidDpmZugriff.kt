@@ -166,6 +166,11 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     override fun selbstschutz(): Boolean =
         paket in dpm.getUserControlDisabledPackages(admin) && dpm.isUninstallBlocked(admin, paket)
 
+    override fun selbstschutzTeile(): Pair<Boolean, Boolean> =
+        (paket in dpm.getUserControlDisabledPackages(admin)) to dpm.isUninstallBlocked(admin, paket)
+
+    override fun backupDienst(): Boolean = dpm.isBackupServiceEnabled(admin)
+
     override fun selbstschutzSetzen(an: Boolean) {
         dpm.setUserControlDisabledPackages(admin, if (an) listOf(paket) else emptyList())
         dpm.setUninstallBlocked(admin, paket, an)

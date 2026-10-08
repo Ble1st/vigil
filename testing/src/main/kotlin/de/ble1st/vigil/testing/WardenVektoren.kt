@@ -161,7 +161,11 @@ object WardenVektoren {
         jetztWandMs = o.getValue("jetztWandMs").jsonPrimitive.long,
         pinGesetzt = o.getValue("pinGesetzt").jsonPrimitive.boolean,
         pinSpeicherLesbar = o.oder("pinSpeicherLesbar") { it.jsonPrimitive.boolean },
-        biometrieKlasse3 = o.oder("biometrieKlasse3") { it.jsonPrimitive.boolean },
+        // E-96: Ein Warden-Vektor mit Biometrie meint „als Nachweis eingerichtet“ – in Vigil heißt das:
+        // System-Biometrie Class 3 **und** Vigils gültiger Biometrie-Schlüssel. Beide tragen den Vektorwert;
+        // kein Ausschluss nötig.
+        biometrieKlasse3 = o.oder("biometrieKlasse3") { it.jsonPrimitive.boolean }
+            .let { Fakten.biometrieAusstieg(it, it) },
         displaysperre = o.oder("displaysperre") { it.jsonPrimitive.boolean },
         aktiveIme = o.oder("aktiveIme") { paket(it.jsonPrimitive.content) },
         imeAllowlist = o.paketeOder("imeAllowlist"),

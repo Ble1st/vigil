@@ -72,6 +72,7 @@
     <string name="w_b_netzweg">Hebt die Wirkung der WLAN-Schalter-Sperre auf, solange kein Mobilfunk-Datenweg besteht – die Einstellung selbst bleibt.</string>
     <string name="w_b_funk_aus">Schaltet WLAN bzw. Bluetooth ab, wenn sie die eingestellte Zeit an, aber unverbunden waren.</string>
     <string name="w_b_auswege">Prüft alle 6 Stunden, ob du dich jederzeit wieder hineinkommst: Vigil-PIN, Wiederherstellungscodes, Biometrie, Displaysperre-Notweg – gezählt wie beim Kiosk (mindestens zwei) –, dazu der Export der letzten 7 Tage, ob das Protokoll schreibbar ist und wo der Protokollschlüssel liegt. Rot ist ein Zustand, kein Ausfall.</string>
+    <string name="w_b_selbstupdate">Ergebnis des letzten Selbstupdates aus einer APK-Datei (Einstellungen → Update): grün nach einer erfolgreichen Installation, Ausfall, wenn Android die Installation abgelehnt hat. Geprüft werden vorher Paketname, identisches Signaturzertifikat, neuere Version und der SHA-256 der Datei (zweimal).</string>
     <string name="w_zustand_auswege_ok">%1$d Auswege prüfbar</string>
     <string name="w_zustand_auswege_rot">Achtung – %1$d Auswege prüfbar, Mängel siehe Detail</string>
     <string name="w_zustand_ar_aktiv">Systemfunktion aktiv</string>

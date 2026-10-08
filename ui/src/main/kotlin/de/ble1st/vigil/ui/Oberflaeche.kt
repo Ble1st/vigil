@@ -2,6 +2,8 @@ package de.ble1st.vigil.ui
 
 import de.ble1st.vigil.ui.einstellungen.EingabeAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.EinstellungenAbhaengigkeiten
+import de.ble1st.vigil.ui.einstellungen.InfoAbhaengigkeiten
+import de.ble1st.vigil.ui.einstellungen.UpdateAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.KachelAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ExportAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.WochenberichtAbhaengigkeiten
@@ -35,4 +37,6 @@ interface Oberflaeche :
     AutomatikAbhaengigkeiten,
     KioskAbhaengigkeiten,
     ExportAbhaengigkeiten,
-    WochenberichtAbhaengigkeiten
+    WochenberichtAbhaengigkeiten,
+    UpdateAbhaengigkeiten,
+    InfoAbhaengigkeiten

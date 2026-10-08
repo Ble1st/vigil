@@ -100,6 +100,9 @@ data class WaechterZustand(
  * „Grundlinie übernehmen“ nur mit **frischer PIN im selben Vorgang** ([Nachweisfluss.mitPin], E-49).
  */
 class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() {
+    /** E-97: Änderungszähler der Lage (Protokollzeilen). */
+    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
+
     private val zustand = MutableStateFlow(WaechterZustand())
     val stand: StateFlow<WaechterZustand> = zustand.asStateFlow()
 

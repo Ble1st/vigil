@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.waechter
 
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.AuswegBewerter
 import de.ble1st.vigil.kern.waechter.Auswegbefund
@@ -52,6 +53,8 @@ fun WaechterSeite(
         vm.laden()
         onPauseOrDispose { }
     }
+    // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
+    NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     WaechterInhalt(z, zurueck, oeffnen, meldungen, vm::jetztPruefen, reaktionen, automatik, kiosk)
 }
@@ -229,6 +232,8 @@ fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit) 
         vm.laden()
         onPauseOrDispose { }
     }
+    // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
+    NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)

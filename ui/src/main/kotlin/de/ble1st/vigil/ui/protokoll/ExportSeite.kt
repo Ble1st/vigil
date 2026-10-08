@@ -2,6 +2,7 @@
 
 package de.ble1st.vigil.ui.protokoll
 
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,6 +61,9 @@ data class ExportZustand(
  * E-38-Ausweg mit Bestätigungswort und frischer PIN (Nachweisfluss `mitWortUndPin`).
  */
 class ExportViewModel(private val abh: ExportAbhaengigkeiten) : ViewModel() {
+    /** E-97: Änderungszähler der Lage (Protokollzeilen). */
+    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
+
     private val zustand = MutableStateFlow(ExportZustand())
     val stand: StateFlow<ExportZustand> = zustand.asStateFlow()
     val bildschirmschutz: Boolean get() = abh.bildschirmschutz
@@ -115,6 +119,8 @@ fun ExportSeite(vm: ExportViewModel, zurueck: () -> Unit, pruefenOeffnen: () -> 
         vm.laden()
         onPauseOrDispose { }
     }
+    // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
+    NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { vm.exportieren(it) }
     ExportInhalt(z, zurueck, { export.launch(Exportname.jetzt()) }, pruefenOeffnen, vm::schluesselNeu)

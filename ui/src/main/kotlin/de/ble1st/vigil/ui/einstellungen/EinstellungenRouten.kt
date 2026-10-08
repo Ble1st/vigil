@@ -33,6 +33,8 @@ class Einstellungswege(
     val codes: () -> Unit = {},
     val werte: () -> Unit = {},
     val info: () -> Unit = {},
+    /** M7: Selbstupdate aus Datei (#63). */
+    val update: () -> Unit = {},
     /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */
     val pinPruefen: () -> Unit = {},
     /** M6 Dl. 2: Seite Export (signierter Export, Prüfung, E-38). */

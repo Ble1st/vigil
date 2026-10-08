@@ -40,6 +40,30 @@ sealed interface Biometriebereitschaft {
 class BiometrieSchluessel {
     fun vorhanden(): Boolean = runCatching { speicher().containsAlias(ALIAS) }.getOrDefault(false)
 
+    /**
+     * **E-96:** existiert der Schlüssel **und** ist er gültig (nicht durch eine Biometrie-Änderung entwertet)? Prüft
+     * per `Mac.init` ohne Nutzerfreigabe und ohne etwas zu löschen (das tut erst [vorbereiten]). `false` = fehlt oder
+     * entwertet, `null` = Keystore-Störung (nicht lesbar).
+     */
+    fun gueltig(): Boolean? {
+        val gelesen = runCatching { speicher().getKey(ALIAS, null) as? SecretKey }
+        val schluessel = gelesen.getOrNull()
+        return when {
+            gelesen.isFailure -> null
+            schluessel == null -> false
+            else -> try {
+                Mac.getInstance(HmacSchluessel.HMAC).init(schluessel)
+                true
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                false
+            } catch (_: java.security.GeneralSecurityException) {
+                null
+            } catch (_: ProviderException) {
+                null
+            }
+        }
+    }
+
     /** Neu anlegen (vorhandenen ersetzen). Wirft nie; `false` = nicht anlegbar. */
     fun erzeugen(): Boolean {
         for (strongBox in listOf(true, false)) {

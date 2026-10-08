@@ -80,6 +80,7 @@ object Waechterlogik {
     val ABLAEUFE: List<Waechter> =
         listOf(
             Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER, Waechter.AUSWEGE,
+            Waechter.SELBSTUPDATE,
         )
 
     /** Automaten (M5 Dl. 1–3): eigener Abschnitt der Wächter-Seite (Dl. 4), eingestellt auf der Seite `Automatik`. */

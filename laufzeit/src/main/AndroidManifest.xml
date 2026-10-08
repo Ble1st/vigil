@@ -27,6 +27,12 @@
             android:name=".alarm.AlarmEmpfaenger"
             android:exported="false" />
 
+        <!-- Selbstupdate (M7, #63): Ergebnis der eigenen Installations-Session. Nicht exportiert – nur der explizite,
+             eigene PendingIntent des Commits erreicht ihn. -->
+        <receiver
+            android:name=".update.SelbstupdateEmpfaenger"
+            android:exported="false" />
+
         <!-- Prozessanker des Device Owners (Plan §2.8, E-4: kein Vordergrunddienst). Das System bindet ihn,
              solange Vigil Device Owner ist; nur das System darf binden (BIND_DEVICE_ADMIN). -->
         <service

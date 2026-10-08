@@ -131,4 +131,10 @@ enum class Waechter(val titel: String) {
      * Protokollschlüssel (E-38), Keystore-Stufe (E-45) – ein **Zustand** („rot“), nie ein Ausfall.
      */
     AUSWEGE("Auswege und Schlüssel"),
+
+    /**
+     * #63 Selbstupdate (M7, Warden `Guard.SELF_UPDATE`): Ergebnis der letzten Installations-Session – Erfolg ⇒ grün,
+     * Fehlschlag ⇒ Ausfall (Mitteilung WARNUNG über die Gesundheit).
+     */
+    SELBSTUPDATE("Selbstupdate"),
 }

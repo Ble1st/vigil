@@ -28,6 +28,12 @@ package de.ble1st.vigil.kern.modell
  * @property flugmodusAn Flugmodus an (L5).
  * @property simBereit SIM bereit (L5).
  * @property notfallRechteFehlen Notfall-Apps, denen ein benötigtes Recht fehlt (L11); leer = alle versorgt.
+ * @property biometrieKlasse3 **E-96:** Biometrie zählt als Ausstieg (L2) nur, wenn Class-3-Biometrie eingerichtet ist
+ *   **und** Vigils eigener Biometrie-Nachweis-Schlüssel existiert und gültig ist ([biometrieAusstieg]); die
+ *   System-Biometrie allein genügt nicht. In den Warden-Vektoren steht derselbe Feldname für „Biometrie als Nachweis
+ *   zugelassen“ (Abbildung unverändert, siehe `testing/WardenVektoren`).
+ * @property selbstupdateOffen eine eigene Installations-Session (Selbstupdate, M7) ist offen; L7 verweigert dann jede
+ *   neue Installationssperre (sie bräche das laufende Update ab). `null` = nicht lesbar.
  * @property frpKonten eingetragene FRP-Konten (Profile: `frp_policy` nur mit Konto). Nicht Teil der
  *   Warden-Prüfstelle; `null` = nicht lesbar ⇒ `frp_policy` bleibt aus.
  */
@@ -57,9 +63,23 @@ data class Fakten(
     val simBereit: Boolean?,
     val notfallRechteFehlen: Set<String>?,
     val frpKonten: Int?,
+    val selbstupdateOffen: Boolean? = false,
 ) {
     init {
         require(codesUebrig == null || codesUebrig >= 0) { "codesUebrig negativ" }
         require(frpKonten == null || frpKonten >= 0) { "frpKonten negativ" }
+    }
+
+    companion object {
+        /**
+         * **E-96:** Biometrie-Fakt für die Prüfstelle aus System-Biometrie ([system], Class 3 eingerichtet) und Vigils
+         * Schlüssel ([schluessel], vorhanden und gültig): `false`, sobald eines fehlt; `null`, wenn eines unlesbar ist
+         * und keines fehlt; sonst `true`.
+         */
+        fun biometrieAusstieg(system: Boolean?, schluessel: Boolean?): Boolean? = when {
+            system == false || schluessel == false -> false
+            system == null || schluessel == null -> null
+            else -> true
+        }
     }
 }

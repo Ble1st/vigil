@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Was `ui.protokoll` von außen braucht; `:app` implementiert es (Plan §2.2). */
-interface ProtokollAbhaengigkeiten {
+interface ProtokollAbhaengigkeiten : de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung {
     /** Alle Zeilen der Kette in Schreibreihenfolge, **einmal je Ansicht** gelesen; `null` = nicht lesbar. */
     suspend fun protokollZeilen(): List<Kettenzeile>?
 
@@ -164,6 +164,9 @@ data class ProtokollZustand(
  * Filter und weitere Seiten arbeiten auf dem Cache, nie je Zeile auf der Datei.
  */
 class ProtokollViewModel(private val abh: ProtokollAbhaengigkeiten) : ViewModel() {
+    /** E-97: Änderungszähler der Lage (Protokollzeilen). */
+    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
+
     private val zustand = MutableStateFlow(ProtokollZustand())
     val stand: StateFlow<ProtokollZustand> = zustand.asStateFlow()
 

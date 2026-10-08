@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M7 Betriebsreife: Seiten Update (#63) und Info (#59, #60, Backup, #62). -->
+<resources>
+    <!-- Update -->
+    <string name="up_unlesbar">Update-Stand nicht lesbar.</string>
+    <string name="up_installiert">Installiert</string>
+    <string name="up_kein_do">Vigil ist nicht Device Owner – ein Selbstupdate ohne Dialog ist nicht möglich.</string>
+    <string name="up_sitzung_offen">Eine Installation läuft gerade (Session offen).</string>
+    <string name="up_datei">APK-Datei</string>
+    <string name="up_datei_text">Wähle eine Vigil-APK (z. B. von der microSD-Karte). Vigil kopiert sie in den eigenen Speicher und prüft: gleicher Paketname, identisches Signaturzertifikat, neuere Version, SHA-256 – vor dem Installieren noch einmal.</string>
+    <string name="up_waehlen">APK wählen</string>
+    <string name="up_pruefung">Prüfergebnis</string>
+    <string name="up_erlaubt">Alle Regeln erfüllt</string>
+    <string name="up_verweigert">Verweigert</string>
+    <string name="up_ok">✓</string>
+    <string name="up_nein">✗</string>
+    <string name="up_offen">–</string>
+    <string name="up_pin_hinweis">Installieren braucht deine PIN. Android startet Vigil danach neu; das Ergebnis erscheint als Mitteilung und hier.</string>
+    <string name="up_installieren">Installieren (mit PIN)</string>
+    <string name="up_verwerfen">Andere Datei wählen</string>
+    <string name="up_ergebnis">Ergebnis</string>
+
+    <!-- Info -->
+    <string name="info_signatur">Signatur-Selbstprüfung</string>
+    <string name="info_fingerabdruck">Eigener Fingerabdruck (SHA-256)</string>
+    <string name="info_release_fingerabdruck">Release-Fingerabdruck hinterlegt</string>
+    <string name="info_release_keiner">nein – kein Release-Fingerabdruck hinterlegt</string>
+    <string name="info_betrieb">Betrieb</string>
+    <string name="info_backup">Backup-Dienst</string>
+    <string name="info_backup_aus">aus – gut</string>
+    <string name="info_backup_an">an – prüfen</string>
+    <string name="info_keystore">Keystore-Stufe</string>
+    <string name="info_selbstschutz">Selbstschutz</string>
+    <string name="info_selbstschutz_wert">Stopp erzwingen %1$s, Deinstallieren %2$s (%3$s)</string>
+    <string name="info_gesperrt">gesperrt</string>
+    <string name="info_frei">frei</string>
+    <string name="info_im_soll">im Soll</string>
+    <string name="info_nicht_im_soll">nicht im Soll</string>
+    <string name="info_enden">Letzte Prozessenden</string>
+    <string name="info_enden_keine">Keine auffälligen Prozessenden (Absturz, ANR, Speichermangel) erfasst.</string>
+
+    <!-- Startseite (E-98) -->
+    <string name="lage_signatur">Signatur</string>
+    <string name="lage_signatur_fremd">Fremde Signatur</string>
+    <string name="start_satz_signatur">Vigil trägt eine fremde Signatur – die App wurde vermutlich umgepackt. Details unter Einstellungen → Info.</string>
+</resources>

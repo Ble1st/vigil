@@ -11,6 +11,8 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
  *
  * @property letzterExportWandMs Wanduhr des letzten Exports; `null` = nie exportiert (Export kommt in M6).
  * @property uhrmarkeWandMs Uhr-Hochwassermarke (`sentinel/ClockWatch.kt`); `null` = keine.
+ * @property biometrieSchluessel **E-96:** Vigils Biometrie-Nachweis-Schlüssel vorhanden und gültig; `null` = unlesbar.
+ * @property selbstupdateOffen offene eigene Installations-Sessions > 0 (L7, M7); `null` = nicht lesbar.
  */
 data class Eigenstand(
     val pinGesetzt: Boolean,
@@ -20,6 +22,8 @@ data class Eigenstand(
     val uhrmarkeWandMs: Long?,
     val kioskEigene: Set<KatalogId>,
     val notrufBestaetigt: Boolean,
+    val biometrieSchluessel: Boolean? = null,
+    val selbstupdateOffen: Boolean? = false,
 ) {
     companion object {
         /** Gar nichts lesbar: keine PIN, Speicher und Codes unlesbar ⇒ L1 fail-closed. */
@@ -65,7 +69,8 @@ class FaktenSammler(
             jetztWandMs = maxOf(wand, e.uhrmarkeWandMs ?: Long.MIN_VALUE),
             pinGesetzt = e.pinGesetzt,
             pinSpeicherLesbar = e.pinSpeicherLesbar,
-            biometrieKlasse3 = versuche { system.biometrieKlasse3() },
+            // E-96: System-Biometrie allein zählt nicht – nur mit Vigils gültigem Biometrie-Schlüssel.
+            biometrieKlasse3 = Fakten.biometrieAusstieg(versuche { system.biometrieKlasse3() }, e.biometrieSchluessel),
             displaysperre = versuche { system.displaysperre() },
             aktiveIme = versuche { system.aktiveIme() },
             imeAllowlist = systemImes?.let { w.eingabeFreigabe + it },
@@ -85,6 +90,7 @@ class FaktenSammler(
                 versuche { n.filterTo(sortedSetOf()) { system.fehlendeNotfallRechte(it).isNotEmpty() } }
             },
             frpKonten = w.frpKonten.size,
+            selbstupdateOffen = e.selbstupdateOffen,
         )
     }
 

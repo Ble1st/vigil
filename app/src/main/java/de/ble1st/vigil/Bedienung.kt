@@ -1,5 +1,8 @@
 package de.ble1st.vigil
 
+import de.ble1st.vigil.kern.update.Updatepruefung
+import de.ble1st.vigil.ui.einstellungen.Betriebsbild
+import de.ble1st.vigil.ui.einstellungen.Updatebild
 import de.ble1st.vigil.ui.nachweis.Neustartantwort
 import de.ble1st.vigil.ui.nachweis.Kachellage
 import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
@@ -122,6 +125,7 @@ class Bedienung(
             exportHinweis = runCatching { Exporterinnerung.text(d.export.exportlage()) }.getOrNull(),
             schluesselFehlt = runCatching { d.export.schluesselFehlt() }.getOrDefault(false),
             auswegZeile = runCatching { d.auswege.ansehen().lagezeile }.getOrNull(),
+            fremdeSignatur = runCatching { d.betrieb.fremdeSignatur() }.getOrDefault(false),
         )
     }
 
@@ -542,6 +546,21 @@ class Bedienung(
 
     override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.export.schluesselNeu(pin, wort) }
+
+    // --- Update (M7, #63) ---
+
+    override suspend fun updatebild(): Updatebild? = strang(null) { d.update.bild() }
+
+    override suspend fun updatePruefen(quelle: Uri): Updatepruefung? = strang(null) { d.update.pruefenUri(quelle) }
+
+    override suspend fun updateInstallierenMitPin(pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.update.installierenMitPin(pin) }
+
+    override suspend fun updateVerwerfen() = strang(Unit) { d.update.verwerfen() }
+
+    // --- Info (M7, #59/#60, Backup, #62) ---
+
+    override suspend fun betriebsbild(): Betriebsbild? = strang(null) { d.betrieb.bild() }
 
     private companion object {
         const val TAG = "Vigil"

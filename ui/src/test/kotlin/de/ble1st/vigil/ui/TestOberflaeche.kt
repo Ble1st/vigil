@@ -396,4 +396,28 @@ class TestOberflaeche(
         schluesselNeuWort = wort
         return nachweis.mitPin(pin) {}
     }
+
+    // --- M7: Update und Info ---
+
+    var updatebild: de.ble1st.vigil.ui.einstellungen.Updatebild? = de.ble1st.vigil.ui.einstellungen.Updatebild(
+        versionName = "0.7.0", versionCode = 7, deviceOwner = true, pruefung = null, letztes = null, start = null,
+        sitzungOffen = false,
+    )
+    var updatepruefung: de.ble1st.vigil.kern.update.Updatepruefung? = null
+    var installiert = 0
+
+    override suspend fun updatebild(): de.ble1st.vigil.ui.einstellungen.Updatebild? =
+        updatebild?.copy(pruefung = updatepruefung)
+
+    override suspend fun updatePruefen(quelle: Uri): de.ble1st.vigil.kern.update.Updatepruefung? = updatepruefung
+
+    override suspend fun updateInstallierenMitPin(pin: CharArray): Pinantwort = nachweis.mitPin(pin) { installiert++ }
+
+    override suspend fun updateVerwerfen() {
+        updatepruefung = null
+    }
+
+    var betriebsbild: de.ble1st.vigil.ui.einstellungen.Betriebsbild? = null
+
+    override suspend fun betriebsbild(): de.ble1st.vigil.ui.einstellungen.Betriebsbild? = betriebsbild
 }

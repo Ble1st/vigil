@@ -37,7 +37,7 @@ data class Exportbild(
  * Was die Seiten „Export“ und „ExportPruefen“ (Plan §3.4, M6 Dl. 2) von außen brauchen; `:app` implementiert es.
  * Die Prüfung **liest nur** (E-7: kein Import). Der E-38-Ausweg verlangt Bestätigungswort **und** frische PIN.
  */
-interface ExportAbhaengigkeiten : NachweisAbhaengigkeiten {
+interface ExportAbhaengigkeiten : NachweisAbhaengigkeiten, de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung {
     suspend fun exportbild(): Exportbild?
 
     /** Signierter Export nach [ziel] (SAF `CreateDocument`); setzt bei Erfolg `letzterExportWandMs`. */

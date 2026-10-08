@@ -90,7 +90,8 @@ class AenderungDebugReceiver : BroadcastReceiver() {
                     TAG,
                     "zustand: deviceOwner=${z.deviceOwner()} afu=${z.afu()} anrufAktiv=${z.anrufAktiv()} " +
                         "boot=${z.boot()} konten=${z.konten()} usbAbschaltbar=${z.usbAbschaltbar()} " +
-                        "selbstupdateSessions=${z.selbstupdateSessions()} selbsttest=${d.selbsttest.bestanden()}",
+                        "selbstupdateSessions=${d.installierer.offeneSitzungen()} " +
+                        "selbsttest=${d.selbsttest.bestanden()}",
                 )
             }
             "selbsttest" -> Log.i(TAG, "selbsttest: ${d.selbsttestAusfuehren()}")

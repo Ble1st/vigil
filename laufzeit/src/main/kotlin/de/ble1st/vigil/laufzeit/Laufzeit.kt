@@ -3,6 +3,7 @@ package de.ble1st.vigil.laufzeit
 import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
+import de.ble1st.vigil.kern.update.Sitzungsergebnis
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
@@ -26,6 +27,8 @@ class Ablaeufe(
     val wochenbericht: (() -> String)? = null,
     /** 24-h-Lauf, zusätzlich (#58: Netzprotokoll-Aufbewahrung ≤ 7 Tage); liefert die Logzeile. */
     val taeglich: (() -> String)? = null,
+    /** #63 (M7): Ergebnis einer Selbstupdate-Session (Empfänger) – Protokoll, Mitteilung, Wächter; Logzeile. */
+    val selbstupdate: ((Sitzungsergebnis) -> String)? = null,
 )
 
 /**

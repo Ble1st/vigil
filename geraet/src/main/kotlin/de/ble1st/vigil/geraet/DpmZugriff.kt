@@ -99,6 +99,15 @@ interface DpmZugriff {
 
     fun selbstschutzSetzen(an: Boolean)
 
+    /**
+     * #62 (M7): beide Teile des Selbstschutzes einzeln zurückgelesen – (eigenes Paket in
+     * `getUserControlDisabledPackages`, `isUninstallBlocked`). Standard: aus dem Gesamtwert abgeleitet.
+     */
+    fun selbstschutzTeile(): Pair<Boolean, Boolean> = selbstschutz().let { it to it }
+
+    /** Backup-Status (M7): `isBackupServiceEnabled`; `null` = nicht lesbar (Standard der Fakes). */
+    fun backupDienst(): Boolean? = null
+
     fun dnsModus(): Int
 
     /** `getGlobalPrivateDnsHost` – der gesetzte Anbieter (`null` = keiner). */

@@ -65,7 +65,7 @@ object Pruefstelle {
         L04Eingabe.pruefen(s, neu, f)
         L05Netzweg.pruefen(s, neu, nachher, f, zielmenge)
         L06Komplexitaet.pruefen(s, neu, f)
-        L07Update.pruefen(s, neu, vorher, nachher, einzeln)
+        L07Update.pruefen(s, neu, vorher, nachher, f, einzeln)
         L08Uhr.pruefen(s, neu, nachher)
         L11Freigaben.pruefen(s, neu, f)
     }

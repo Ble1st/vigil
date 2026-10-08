@@ -53,6 +53,12 @@ object Meldeziel {
 
     /** Seite „Wochenbericht“ (#54, M6 Dl. 3). */
     const val WOCHENBERICHT: String = "Wochenbericht"
+
+    /** Seite „Update“ (Selbstupdate-Ergebnis #63, M7). */
+    const val UPDATE: String = "Update"
+
+    /** Seite „Info“ (Selbstprüfung #59, Prozessenden #60, M7). */
+    const val INFO: String = "Info"
     private const val WAECHTER = "Waechter/"
 
     fun waechter(id: String): String = WAECHTER + id

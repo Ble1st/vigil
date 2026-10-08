@@ -120,6 +120,9 @@ private fun LageKarte(l: Lage) {
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
         l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w) }
         l.auswegZeile?.let { Zeile(stringResource(R.string.lage_ausweg), it) }
+        if (l.fremdeSignatur) {
+            Zeile(stringResource(R.string.lage_signatur), stringResource(R.string.lage_signatur_fremd))
+        }
         if (l.netzwegAusgesetzt) {
             Zeile(stringResource(R.string.lage_netzweg), stringResource(R.string.lage_netzweg_ausgesetzt))
         }
