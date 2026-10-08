@@ -1,10 +1,10 @@
 package de.ble1st.vigil
 
-import android.app.admin.DeviceAdminReceiver
+import de.ble1st.vigil.laufzeit.anker.VigilAdminEmpfaenger
 
 /**
  * Device-Admin-Empfänger von Vigil. Der Komponentenname `de.ble1st.vigil/.VigilDeviceAdminReceiver` ist
  * nach dem Provisioning fest (`dpm set-device-owner`) und darf nie umbenannt oder verschoben werden.
- * M0: ohne eigene Logik; ab M4 reiht er DAR-Callbacks nur ein (Plan §5.4 #53).
+ * Seit M4 reiht er die DAR-Rückrufe nur ein (Plan §5.4 #53) – die Rückrufe stehen in `:laufzeit/VigilAdminEmpfaenger`.
  */
-class VigilDeviceAdminReceiver : DeviceAdminReceiver()
+class VigilDeviceAdminReceiver : VigilAdminEmpfaenger()

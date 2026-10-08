@@ -37,8 +37,10 @@ import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
-import de.ble1st.vigil.laufzeit.EinStrang
+import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.LogMelder
+import de.ble1st.vigil.laufzeit.VigilStrang
+import de.ble1st.vigil.laufzeit.anker.Verteiler
 import java.io.OutputStream
 
 /**
@@ -55,7 +57,7 @@ class Dienste(context: Context) {
     private val app: Context = context.applicationContext
 
     val uhr: Uhr = SystemUhr
-    val strang: EinStrang = EinStrang()
+    val strang: VigilStrang = VigilStrang()
 
     val zugriff: AndroidDpmZugriff = AndroidDpmZugriff(app)
     val zustand: AndroidGeraetezustand = AndroidGeraetezustand(app, zugriff)
@@ -108,6 +110,9 @@ class Dienste(context: Context) {
     val kachelschalter: Kachelschalter = Kachelschalter(aenderungen, geraet, fakten, zustand::deviceOwner)
 
     val ereignisse: Ereignisse = Ereignisse(daten.protokoll, reaktionen, melder, strang, uhr, daten.ereignisstand)
+
+    /** Laufzeit (M4): Strang und Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe, Boot). */
+    val laufzeit: Laufzeit = Laufzeit(strang, Verteiler(strang) { e -> ereignisse.verarbeiten(e) })
 
     /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]). */
     fun starten() = strang.einreihen { startroutine() }

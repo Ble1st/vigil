@@ -1,0 +1,56 @@
+package de.ble1st.vigil.laufzeit.anker
+
+/**
+ * Was ein Empfänger, Beobachter oder DAR-Rückruf gesehen hat (Plan §2.5 „System-Signal“). **Keine** der 30
+ * Ereignisarten: ein [Systemereignis] ist nur der Anlass, den der [Verteiler] auf dem Strang an die Leser (Dl. 2/3)
+ * und Automaten (M5) weiterreicht. Drei Signale sind selbst schon Ereignisarten-Auslöser (`BILDSCHIRM_AUS`,
+ * `ENTSPERRT`, beim Boot `GESTARTET`).
+ */
+enum class Signal {
+    // dynamische Empfänger (VigilAdminService)
+    BILDSCHIRM_AN,
+    BILDSCHIRM_AUS,
+    ENTSPERRT,
+    USB_ZUSTAND,
+    USB_GERAET,
+    USB_ZUBEHOER,
+    PAKET_NEU,
+    PAKET_ERSETZT,
+    PAKET_ENTFERNT,
+    ZEIT_GEAENDERT,
+    ZEITZONE_GEAENDERT,
+    HERUNTERFAHREN,
+    SIM_ZUSTAND,
+    DATENTRAEGER_EIN,
+    DATENTRAEGER_AUS,
+
+    // Beobachter (ContentObserver)
+    BEDIENUNGSHILFEN,
+    BENACHRICHTIGUNGSZUGRIFF,
+    ADB,
+    ENTWICKLEROPTIONEN,
+
+    // Device-Admin-Rückrufe (VigilAdminEmpfaenger)
+    PASSWORT_FALSCH,
+    PASSWORT_RICHTIG,
+    PASSWORT_GEAENDERT,
+    SICHERHEITSPROTOKOLL,
+    NETZPROTOKOLL,
+    SPERRMODUS_EIN,
+    SPERRMODUS_AUS,
+    ADMIN_AKTIV,
+    UEBERTRAGUNG_FERTIG,
+}
+
+/**
+ * Ein eingereihtes System-Signal.
+ *
+ * @property zusatz wenige, unkritische Angaben (Paketname, USB-Zustand, SIM-Zustand, Zahl der Netzprotokolle) – nie
+ *   Geheimnisse; nur zur Weitergabe an die Leser.
+ */
+data class Systemereignis(
+    val signal: Signal,
+    val wandMs: Long,
+    val laufMs: Long,
+    val zusatz: Map<String, String> = emptyMap(),
+)

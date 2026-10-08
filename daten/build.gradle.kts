@@ -7,6 +7,10 @@ plugins {
 
 android {
     namespace = "de.ble1st.vigil.daten"
+    // BuildConfig.DEBUG: Keystore-Hauptfaden-Prüfung nur im Debug-Build (Plan §2.8).
+    buildFeatures {
+        buildConfig = true
+    }
 }
 
 dependencies {

@@ -14,4 +14,7 @@ dependencies {
     implementation(project(":waechter"))
     // Sitzungsende bei Hintergrund (ProcessLifecycleOwner, Plan §4.5).
     implementation(libs.androidx.lifecycle.process)
+    // Der eine Strang (Plan §2.8): limitedParallelism(1) + SupervisorJob.
+    implementation(libs.kotlinx.coroutines.core)
+    testImplementation(project(":testing"))
 }

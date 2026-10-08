@@ -225,22 +225,50 @@ class ArchitekturTest {
         )
     }
 
-    /**
-     * Plan §6.4 Regel 4, Teil „Produktionserzeuger“: Jede Ereignisart wird außerhalb von `kern/ereignis` und
-     * `kern/reaktion` von Produktionscode erzeugt (Bewerter, Automaten, Wächter). Die Erzeuger entstehen ab M4
-     * (Wächter K-B) und M5 (Automaten); bis dahin ist die Regel vorbereitet, aber abgeschaltet – nicht weggelassen.
-     */
-    @Disabled("ab M4: Erzeuger der Ereignisarten (Bewerter, Automaten) entstehen in M4/M5 (Plan §8)")
-    @Test
-    fun `jede Ereignisart hat einen Produktionserzeuger`() {
+    /** Ereignisarten ohne Erzeuger in `src/main` (außerhalb von `kern/ereignis` und `kern/reaktion`). */
+    private fun ohneErzeuger(arten: Collection<String>): List<String> {
         val erzeuger = produktion().filter { it.moduleName != "testing" }
             .filterNot { d -> listOf("/kern/ereignis/", "/kern/reaktion/").any { d.path.contains(it) } }
             .map { nurCode(it.text) }
-        erwarteLeer(
-            "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
-            ereignisarten().filter { a -> erzeuger.none { Regex("\\bEreignisart\\.$a\\b").containsMatchIn(it) } },
-        )
+        return arten.filter { a -> erzeuger.none { Regex("\\bEreignisart\\.$a\\b").containsMatchIn(it) } }
     }
+
+    /**
+     * Plan §6.4 Regel 4, Teil „Produktionserzeuger“ – **eingeschaltet für die Arten mit Erzeuger seit M4 Dl. 1**
+     * ([ERZEUGT]): Jede wird außerhalb von `kern/ereignis` und `kern/reaktion` von Produktionscode erzeugt.
+     */
+    @Test
+    fun `Ereignisarten mit Erzeuger seit M4 haben einen Produktionserzeuger`() = erwarteLeer(
+        "Ereignisart ohne Produktionserzeuger (Plan §6.4 Regel 4, M4 Dl. 1)",
+        ohneErzeuger(ERZEUGT),
+    )
+
+    /** Die beiden Listen decken genau die 30 Arten ab – keine Art fällt durch. */
+    @Test
+    fun `Erzeugerlisten decken alle Ereignisarten ab`() {
+        val arten = ereignisarten().toSet()
+        assertTrue((ERZEUGT + OFFEN).toSet() == arten && (ERZEUGT intersect OFFEN.toSet()).isEmpty()) {
+            "ERZEUGT + OFFEN ≠ Ereignisarten: fehlt ${arten - ERZEUGT.toSet() - OFFEN.toSet()}"
+        }
+    }
+
+    /**
+     * Rest von Regel 4 „Produktionserzeuger“: die Arten in [OFFEN] bekommen ihren Erzeuger mit den Wächtern
+     * (M4 Dl. 2/3) und Automaten (M5); bis dahin vorbereitet, aber abgeschaltet – nicht weggelassen.
+     */
+    @Disabled("Rest ab M4 Dl. 2/3 und M5: Erzeuger der Arten in OFFEN (Wächter, Automaten) folgen (Plan §8)")
+    @Test
+    fun `jede Ereignisart hat einen Produktionserzeuger`() = erwarteLeer(
+        "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
+        ohneErzeuger(ereignisarten()),
+    )
+
+    /** E-4: kein Vordergrunddienst in `src/main` (nur `DeviceAdminService` als Prozessanker). */
+    @Test
+    fun `kein Vordergrunddienst in main`() = erwarteLeer(
+        "startForegroundService/startForeground/foregroundServiceType in src/main (E-4: nur DeviceAdminService)",
+        produktion().filter { d -> VORDERGRUND.containsMatchIn(nurCode(d.text)) }.map { it.path },
+    )
 
     @Test
     fun `keine Simulatoren in main`() = erwarteLeer(
@@ -350,6 +378,22 @@ class ArchitekturTest {
         val LOESCHNAMEN = listOf("loesch", "wipe")
         const val MIN_BEGRUENDUNG = 20
         const val ANZAHL_EREIGNISARTEN = 30
+
+        /** Ereignisarten mit echtem Erzeuger seit M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung). */
+        val ERZEUGT = listOf("BILDSCHIRM_AUS", "ENTSPERRT", "PROTOKOLL_BRUCH")
+
+        /** Noch ohne Erzeuger: Wächter K-B (M4 Dl. 2/3) und K-C/Automaten (M5). */
+        val OFFEN = listOf(
+            "BEDIENUNGSHILFE_NEU", "ZUGRIFF_NEU", "GERAETEADMIN_NEU", "AUTOFILL_NEU", "OVERLAY_NEU", "APP_AUFFAELLIG",
+            "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT", "KENNUNG_GEAENDERT",
+            "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT", "USB_BEI_SPERRE", "FEHLVERSUCH",
+            "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU", "ABGESICHERTER_START",
+            "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN", "GESTARTET",
+            "SOLL_ABWEICHUNG",
+        )
+
+        /** Vordergrunddienst (E-4): Start- und Typ-Aufrufe, Manifest-Attribut im Code. */
+        val VORDERGRUND = Regex("""\b(startForegroundService|startForeground)\s*\(|foregroundServiceType""")
 
         /** Aufruf `x.neustart(` oder `x.sperrenJetzt(` (Deklarationen ohne Punkt zählen nicht). */
         val NEUSTART_SPERREN = Regex("""\.\s*(neustart|sperrenJetzt)\s*\(""")

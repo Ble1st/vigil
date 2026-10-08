@@ -25,14 +25,21 @@ import java.util.concurrent.atomic.AtomicInteger
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private val app: Context = context.applicationContext
-    private val dpm: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
+    private val dpmDienst: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
+
+    /** Jeder DPM-Aufruf geht hier durch: im Debug-Build nie auf dem Hauptfaden (Plan §2.8). */
+    private val dpm: DevicePolicyManager
+        get() {
+            Hauptfadenpruefung.pruefen("DPM")
+            return dpmDienst
+        }
     private val admin: ComponentName = admin(app)
     private val paket: String = app.packageName
 
     private val zeit: Zeitweg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-        ZeitRichtlinie(dpm, admin)
+        ZeitRichtlinie(dpmDienst, admin)
     } else {
-        ZeitSchalter(dpm, admin)
+        ZeitSchalter(dpmDienst, admin)
     }
 
     override fun istDeviceOwner(): Boolean = dpm.isDeviceOwnerApp(paket)

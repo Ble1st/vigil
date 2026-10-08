@@ -1,0 +1,147 @@
+package de.ble1st.vigil.laufzeit.anker
+
+import android.content.BroadcastReceiver
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+
+/**
+ * **Anmeldung aller dynamischen Empfänger und Beobachter** (Plan §2.8, Inventur #51/#52) – gehalten vom Prozessanker
+ * `VigilAdminService` (`onCreate` → [anmelden], `onDestroy` → [abmelden]). Jeder Empfang wird nur als
+ * [Systemereignis] an [ziel] gegeben (der [Verteiler] reiht ihn auf dem Strang ein); hier steht keine Logik.
+ *
+ * Empfänger: Bildschirm an/aus, Entsperren, USB-Zustand, USB-Gerät/-Zubehör angesteckt, Zeit und Zeitzone,
+ * Herunterfahren, SIM-Zustand (ein Filter); Paket neu/ersetzt/entfernt (Schema `package`); Datenträger ein/aus
+ * (Schema `file`). Beobachter: Bedienungshilfen, Benachrichtigungszugriff, ADB, Entwickleroptionen.
+ * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
+ */
+class Anker(private val ziel: (Systemereignis) -> Unit) {
+    private val empfaenger = mutableListOf<BroadcastReceiver>()
+    private val beobachter = mutableListOf<ContentObserver>()
+
+    val empfaengerZahl: Int get() = empfaenger.size
+    val beobachterZahl: Int get() = beobachter.size
+
+    fun anmelden(context: Context) {
+        if (empfaenger.isNotEmpty() || beobachter.isNotEmpty()) return
+        registrieren(context, systemFilter())
+        registrieren(context, paketFilter())
+        registrieren(context, datentraegerFilter())
+        BEOBACHTET.forEach { (uri, signal) -> beobachten(context.contentResolver, uri, signal) }
+    }
+
+    fun abmelden(context: Context) {
+        empfaenger.forEach { runCatching { context.unregisterReceiver(it) } }
+        empfaenger.clear()
+        beobachter.forEach { runCatching { context.contentResolver.unregisterContentObserver(it) } }
+        beobachter.clear()
+    }
+
+    private fun registrieren(context: Context, filter: IntentFilter) {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                signal(intent)?.let { (s, zusatz) -> ziel(Systemereignis(s, wand(), lauf(), zusatz)) }
+            }
+        }
+        context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+        empfaenger += r
+    }
+
+    private fun beobachten(resolver: ContentResolver, uri: Uri, signal: Signal) {
+        val o = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) = ziel(Systemereignis(signal, wand(), lauf()))
+        }
+        resolver.registerContentObserver(uri, false, o)
+        beobachter += o
+    }
+
+    companion object {
+        /** SIM-Zustand (`TelephonyIntents.ACTION_SIM_STATE_CHANGED`, nicht öffentlich als Konstante). */
+        const val SIM_ZUSTAND: String = "android.intent.action.SIM_STATE_CHANGED"
+
+        /** Benachrichtigungszugriff (`Settings.Secure.ENABLED_NOTIFICATION_LISTENERS`, nicht öffentlich). */
+        const val BENACHRICHTIGUNGSZUGRIFF: String = "enabled_notification_listeners"
+
+        private val SYSTEM = mapOf(
+            Intent.ACTION_SCREEN_ON to Signal.BILDSCHIRM_AN,
+            Intent.ACTION_SCREEN_OFF to Signal.BILDSCHIRM_AUS,
+            Intent.ACTION_USER_PRESENT to Signal.ENTSPERRT,
+            USB_STATE to Signal.USB_ZUSTAND,
+            UsbManager.ACTION_USB_DEVICE_ATTACHED to Signal.USB_GERAET,
+            UsbManager.ACTION_USB_ACCESSORY_ATTACHED to Signal.USB_ZUBEHOER,
+            Intent.ACTION_TIME_CHANGED to Signal.ZEIT_GEAENDERT,
+            Intent.ACTION_TIMEZONE_CHANGED to Signal.ZEITZONE_GEAENDERT,
+            Intent.ACTION_SHUTDOWN to Signal.HERUNTERFAHREN,
+            SIM_ZUSTAND to Signal.SIM_ZUSTAND,
+        )
+
+        /** Alle Aktionen, die der Anker anmeldet (Tests, Debug). */
+        val AKTIONEN: Set<String> = SYSTEM.keys + setOf(
+            Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REPLACED, Intent.ACTION_PACKAGE_REMOVED,
+            Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_EJECT,
+        )
+
+        /** `UsbManager.ACTION_USB_STATE` ist versteckt; der Text ist seit API 12 fest. */
+        private const val USB_STATE = "android.hardware.usb.action.USB_STATE"
+
+        private val BEOBACHTET: List<Pair<Uri, Signal>> = listOf(
+            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) to Signal.BEDIENUNGSHILFEN,
+            Settings.Secure.getUriFor(BENACHRICHTIGUNGSZUGRIFF) to Signal.BENACHRICHTIGUNGSZUGRIFF,
+            Settings.Global.getUriFor(Settings.Global.ADB_ENABLED) to Signal.ADB,
+            Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) to Signal.ENTWICKLEROPTIONEN,
+        )
+
+        private fun systemFilter() = IntentFilter().apply { SYSTEM.keys.forEach(::addAction) }
+
+        private fun paketFilter() = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+
+        private fun datentraegerFilter() = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addAction(Intent.ACTION_MEDIA_EJECT)
+            addDataScheme("file")
+        }
+
+        /** Intent → Signal mit wenigen Zusatzangaben (nie Geheimnisse); `null` = nicht unseres. */
+        fun signal(intent: Intent): Pair<Signal, Map<String, String>>? {
+            val paket = intent.data?.schemeSpecificPart
+            return when (val a = intent.action) {
+                Intent.ACTION_PACKAGE_ADDED -> {
+                    // Beim Update kommt REMOVED+ADDED mit EXTRA_REPLACING, danach REPLACED: nur REPLACED zählt.
+                    if (ersetzt(intent)) null else Signal.PAKET_NEU to paket(paket)
+                }
+                Intent.ACTION_PACKAGE_REPLACED -> Signal.PAKET_ERSETZT to paket(paket)
+                Intent.ACTION_PACKAGE_REMOVED -> if (ersetzt(intent)) null else Signal.PAKET_ENTFERNT to paket(paket)
+                Intent.ACTION_MEDIA_MOUNTED -> Signal.DATENTRAEGER_EIN to emptyMap()
+                Intent.ACTION_MEDIA_EJECT -> Signal.DATENTRAEGER_AUS to emptyMap()
+                USB_STATE -> Signal.USB_ZUSTAND to usb(intent)
+                SIM_ZUSTAND -> Signal.SIM_ZUSTAND to mapOf("zustand" to (intent.getStringExtra("ss") ?: "?"))
+                else -> SYSTEM[a]?.let { it to emptyMap() }
+            }
+        }
+
+        private fun ersetzt(intent: Intent): Boolean = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+
+        /** USB-Zustand: verbunden, Datenfunktion (MTP/PTP) an – Grundlage der USB-Wächter in M5. */
+        private fun usb(intent: Intent): Map<String, String> = mapOf(
+            "verbunden" to intent.getBooleanExtra("connected", false).toString(),
+            "daten" to (intent.getBooleanExtra("mtp", false) || intent.getBooleanExtra("ptp", false)).toString(),
+        )
+
+        private fun paket(name: String?): Map<String, String> = name?.let { mapOf("paket" to it) } ?: emptyMap()
+
+        private fun wand(): Long = System.currentTimeMillis()
+
+        private fun lauf(): Long = SystemClock.elapsedRealtime()
+    }
+}

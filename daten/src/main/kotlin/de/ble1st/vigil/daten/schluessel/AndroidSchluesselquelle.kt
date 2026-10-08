@@ -66,7 +66,10 @@ class AndroidSchluesselquelle(context: Context) : Schluesselquelle {
         return k
     }
 
-    private fun speicher(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    private fun speicher(): KeyStore {
+        Fadenpruefung.pruefen("Keystore")
+        return KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    }
 
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"

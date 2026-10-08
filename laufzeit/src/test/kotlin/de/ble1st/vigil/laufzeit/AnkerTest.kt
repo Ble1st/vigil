@@ -1,0 +1,109 @@
+package de.ble1st.vigil.laufzeit
+
+import android.app.Application
+import android.content.Intent
+import android.os.Looper
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.laufzeit.anker.Anker
+import de.ble1st.vigil.laufzeit.anker.Signal
+import de.ble1st.vigil.laufzeit.anker.Verteiler
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Application mit Laufzeit für den Prozessanker; der Strang führt sofort aus (Test). */
+class TestWirt : Application(), LaufzeitWirt {
+    val ereignisse: MutableList<Ereignis> = mutableListOf()
+    override val laufzeit: Laufzeit by lazy {
+        val strang = VigilStrang()
+        Laufzeit(strang, Verteiler({ it() }) { e -> ereignisse += e })
+    }
+}
+
+/**
+ * Prozessanker (Plan §2.8, Inventur #51/#52): `onCreate` meldet alle dynamischen Empfänger und Beobachter an,
+ * `onDestroy` wieder ab; SCREEN_OFF/USER_PRESENT werden als Systemereignis verteilt und erzeugen ihre Ereignisart.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(application = TestWirt::class)
+class AnkerTest {
+    private val app = ApplicationProvider.getApplicationContext<TestWirt>()
+
+    private fun unsereAktionen(): List<String> = shadowOf(app).registeredReceivers
+        .flatMap { w -> w.intentFilter.actionsIterator().asSequence().toList() }
+        .filter { it in Anker.AKTIONEN }
+
+    @Test
+    fun `onCreate meldet alle Empfaenger und Beobachter an, onDestroy meldet ab`() {
+        val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
+        val dienst = ctl.get()
+        assertEquals("3 Empfänger, 4 Beobachter", 3 to 4, dienst.angemeldet)
+        assertEquals(Anker.AKTIONEN, unsereAktionen().toSet())
+        val resolver = shadowOf(dienst.contentResolver)
+        val adb = Settings.Global.getUriFor(Settings.Global.ADB_ENABLED)
+        val bedienung = Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        assertEquals(1, resolver.getContentObservers(adb).size)
+        assertEquals(1, resolver.getContentObservers(bedienung).size)
+
+        ctl.destroy()
+        assertEquals(0 to 0, dienst.angemeldet)
+        assertTrue("abgemeldet", unsereAktionen().isEmpty())
+        assertEquals(0, resolver.getContentObservers(adb).size)
+        assertEquals(0, resolver.getContentObservers(bedienung).size)
+    }
+
+    @Test
+    fun `Bildschirm aus und Entsperren werden verteilt und erzeugen ihre Ereignisart, andere nur gezaehlt`() {
+        val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        app.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        shadowOf(Looper.getMainLooper()).idle()
+        val v = app.laufzeit.verteiler
+        assertEquals(1L, v.signalzaehler()[Signal.BILDSCHIRM_AUS])
+        assertEquals(1L, v.signalzaehler()[Signal.ENTSPERRT])
+        assertEquals(1L, v.signalzaehler()[Signal.ZEITZONE_GEAENDERT])
+        assertEquals(listOf(Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT), app.ereignisse.map { it.art })
+        assertEquals(1L, v.ereigniszaehler()[Ereignisart.ENTSPERRT])
+        ctl.destroy()
+    }
+
+    @Test
+    fun `Paket-Update zaehlt nur als ersetzt, nicht als entfernt und neu`() {
+        fun paket(aktion: String, ersetzt: Boolean) = Intent(aktion, android.net.Uri.parse("package:de.beispiel"))
+            .putExtra(Intent.EXTRA_REPLACING, ersetzt)
+        assertEquals(null, Anker.signal(paket(Intent.ACTION_PACKAGE_REMOVED, true)))
+        assertEquals(null, Anker.signal(paket(Intent.ACTION_PACKAGE_ADDED, true)))
+        assertEquals(Signal.PAKET_ERSETZT, Anker.signal(paket(Intent.ACTION_PACKAGE_REPLACED, true))?.first)
+        val neu = Anker.signal(paket(Intent.ACTION_PACKAGE_ADDED, false))
+        assertEquals(Signal.PAKET_NEU to mapOf("paket" to "de.beispiel"), neu)
+    }
+
+    @Test
+    fun `Strang arbeitet seriell in Einreihungsreihenfolge und ueberlebt eine Ausnahme`() {
+        val strang = VigilStrang()
+        val folge = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        val fertig = CountDownLatch(1)
+        repeat(200) { i ->
+            strang.einreihen {
+                if (i == 50) error("absichtlich")
+                folge += i
+            }
+        }
+        strang.einreihen { fertig.countDown() }
+        assertTrue(fertig.await(10, TimeUnit.SECONDS))
+        assertEquals((0 until 200).filter { it != 50 }, folge.toList())
+        assertEquals(42, strang.warten(5_000) { 42 })
+        assertTrue("nie der Hauptfaden", strang.warten(5_000) { Looper.myLooper() != Looper.getMainLooper() } == true)
+    }
+}
