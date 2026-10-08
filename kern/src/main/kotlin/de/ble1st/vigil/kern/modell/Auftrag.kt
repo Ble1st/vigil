@@ -44,6 +44,57 @@ sealed interface Auftrag {
      */
     data class Reaktionswahl(val art: Ereignisart, val reaktionen: Set<Reaktion>, override val herkunft: Herkunft) :
         Auftrag
+
+    /**
+     * Aufträge an **Apps** statt an Katalog-IDs (M4 Dl. 3: Zero-Trust #12, Berechtigungs-Wächter #15, vertraute
+     * Apps #14). Sie ändern keinen Soll; der Pfad prüft Herkunft, Prüfstelle (L3 bei jeder Verschärfung) und den
+     * frischen Nachweis (bei jeder Lockerung) genauso und schreibt Kopf- und Schrittzeilen (`aenderung/Paketpfad`).
+     */
+    sealed interface Appauftrag : Auftrag {
+        /** Die betroffenen Pakete. */
+        val pakete: Set<String>
+
+        /** Lockerung (Freigeben, Rechte zurückgeben, Vertrauen): nur Oberfläche mit frischem Nachweis. */
+        val lockert: Boolean
+    }
+
+    /**
+     * Pakete **pausieren** (`setPackagesSuspended`, Zero-Trust, Reaktion `PAKETE_PAUSIEREN`) oder **freigeben**
+     * (nur Oberfläche mit frischem Nachweis; danach in der Freigabeliste, der Nachhol-Abgleich pausiert sie nicht
+     * wieder).
+     */
+    data class Pakete(override val pakete: Set<String>, val pausieren: Boolean, override val herkunft: Herkunft) :
+        Appauftrag {
+        override val lockert: Boolean get() = !pausieren
+    }
+
+    /**
+     * Gefährliche Laufzeitrechte eines Pakets **entziehen** (`PERMISSION_GRANT_STATE_DENIED`, Berechtigungs-Wächter,
+     * Reaktion `RECHTE_ENTZIEHEN`) oder dem Nutzer **zurückgeben** (`DEFAULT`, nur Oberfläche mit frischem Nachweis).
+     * **Erteilt wird nie** – es gibt kein Modell dafür (Sensorrechte schon gar nicht, `SecurityException` ab
+     * targetSdk 35, Plan §4.1).
+     *
+     * @property rechte die Rechte; `null` = alle gewährten gefährlichen (entziehen) bzw. alle von Vigil verweigerten
+     *   (zurückgeben).
+     */
+    data class Rechte(
+        val paket: String,
+        val rechte: Set<String>?,
+        val entziehen: Boolean,
+        override val herkunft: Herkunft,
+    ) : Appauftrag {
+        override val pakete: Set<String> get() = setOf(paket)
+        override val lockert: Boolean get() = !entziehen
+    }
+
+    /**
+     * Eine App als **vertraut** markieren (App-Prüfung und Berechtigungs-Wächter lassen sie in Ruhe, Warden
+     * `TrustedApps`) – Lockerung, nur mit frischem Nachweis – oder das Vertrauen entziehen.
+     */
+    data class Vertrauen(val paket: String, val vertraut: Boolean, override val herkunft: Herkunft) : Appauftrag {
+        override val pakete: Set<String> get() = setOf(paket)
+        override val lockert: Boolean get() = vertraut
+    }
 }
 
 /**

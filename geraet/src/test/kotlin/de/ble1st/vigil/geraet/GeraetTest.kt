@@ -85,7 +85,7 @@ class GeraetTest {
     @Test
     fun `Neustart nur ohne Anruf, Reaktionen ohne Bau melden ehrlich Fehler`() {
         val zustand = FakeGeraetezustand(anruf = null)
-        val r = DpmReaktionsgeraet(SperrenJetzt(z), Neustart(z, zustand), Pakete(z))
+        val r = DpmReaktionsgeraet(SperrenJetzt(z), Neustart(z, zustand))
         assertTrue(r.neustart().isFailure)
         zustand.anruf = true
         assertTrue(r.neustart().isFailure)
@@ -96,9 +96,24 @@ class GeraetTest {
         assertEquals(1, z.gesperrt)
         assertTrue(r.wlanAus().isFailure)
         assertTrue(r.kioskEin().isFailure)
-        assertTrue(r.paketPausieren("org.example.spiel").isSuccess)
+    }
+
+    @Test
+    fun `Pakete pausieren und Rechte - DENIED oder DEFAULT, Sensorrechte nie erteilt`() {
+        val p = Pakete(z)
+        assertEquals(emptySet<String>(), p.pausieren(setOf("org.example.spiel"), true).getOrThrow())
         z.nichtPausierbar += "com.android.dialer"
-        assertTrue(r.paketPausieren("com.android.dialer").isFailure)
-        assertEquals(true, Pakete(z).pausiert("org.example.spiel"))
+        assertEquals(setOf("com.android.dialer"), p.pausieren(setOf("com.android.dialer"), true).getOrThrow())
+        assertEquals(true, p.pausiert("org.example.spiel"))
+        val kamera = "android.permission.CAMERA"
+        val mikro = "android.permission.RECORD_AUDIO"
+        z.rechte["org.example.spiel"] = mutableMapOf(kamera to true, mikro to false)
+        assertEquals(setOf(kamera), p.rechte("org.example.spiel", null, entziehen = true).getOrThrow())
+        assertEquals(setOf(kamera), p.rechte("org.example.spiel", null, entziehen = false).getOrThrow())
+        assertEquals(listOf(true, false), z.rechtAufrufe.map { it.third })
+        // jedes Sensorrecht: entziehen ja, ein Weg zu GRANTED existiert nicht (DpmZugriff.rechtSetzen kennt ihn nicht)
+        z.rechte["org.x"] = Pakete.SENSORRECHTE.associateWith { true }.toMutableMap()
+        assertEquals(Pakete.SENSORRECHTE, p.rechte("org.x", null, entziehen = true).getOrThrow())
+        assertTrue(z.rechte.getValue("org.x").values.none { it })
     }
 }

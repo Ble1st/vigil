@@ -2,6 +2,7 @@ package de.ble1st.vigil.daten
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
 import de.ble1st.vigil.daten.datei.Dauerhaft
+import de.ble1st.vigil.daten.speicher.AppSpeicher
 import de.ble1st.vigil.daten.speicher.Besitzlisten
 import de.ble1st.vigil.daten.speicher.BremseSpeicher
 import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
@@ -27,6 +28,7 @@ import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Neustartmarke
 import de.ble1st.vigil.kern.reaktion.Reaktion
 import de.ble1st.vigil.kern.sicherheit.Bremsstand
+import de.ble1st.vigil.kern.ports.Appstand
 import de.ble1st.vigil.kern.sicherheit.Codesatz
 import de.ble1st.vigil.kern.sicherheit.PinBremse
 import de.ble1st.vigil.kern.sicherheit.PinVerfahren
@@ -206,5 +208,22 @@ class SpeicherTest {
         assertEquals(setOf("auto_time", "forensik_schutz"), Merkerliste(f).lesen())
         f.writeText("{kaputt")
         assertThrows(Exception::class.java) { Merkerliste(f).lesen() }
+    }
+
+    @Test
+    fun `App-Listen - fehlt ergibt leer, Rundweg, unlesbar wirft`() {
+        val f = datei("apps.json")
+        val a = AppSpeicher(f)
+        assertEquals(Appstand(), a.lesen())
+        val stand = Appstand(
+            freigegeben = setOf("org.b", "org.a"),
+            vertraut = setOf("org.v"),
+            pausiert = setOf("org.p"),
+            entzogen = mapOf("org.s" to setOf("android.permission.CAMERA")),
+        )
+        a.schreiben(stand).getOrThrow()
+        assertEquals(stand, AppSpeicher(f).lesen())
+        f.writeText("{kaputt")
+        assertThrows(Exception::class.java) { AppSpeicher(f).lesen() }
     }
 }

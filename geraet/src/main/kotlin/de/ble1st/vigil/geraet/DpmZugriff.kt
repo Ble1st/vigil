@@ -135,6 +135,20 @@ interface DpmZugriff {
 
     fun pausiert(paket: String): Boolean
 
+    /**
+     * Angeforderte **gefährliche** Laufzeitrechte von [paket] (`PackageManager`, Schutzstufe `dangerous`) → gewährt?
+     */
+    fun gefaehrlicheRechte(paket: String): Map<String, Boolean>
+
+    /** `getPermissionGrantState == PERMISSION_GRANT_STATE_DENIED` (von der Verwaltung verweigert). */
+    fun rechtVerweigert(paket: String, recht: String): Boolean
+
+    /**
+     * `setPermissionGrantState` mit **DENIED** ([verweigern]) oder **DEFAULT** (dem Nutzer zurückgeben) – es gibt
+     * bewusst keinen Weg zu `GRANTED` (Plan §4.1: Sensorrechte nie erteilen). `false` = Android lehnt ab.
+     */
+    fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean
+
     /** `lockNow()`. */
     fun sperren()
 

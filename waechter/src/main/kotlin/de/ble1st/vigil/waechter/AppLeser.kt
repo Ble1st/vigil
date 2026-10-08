@@ -1,0 +1,99 @@
+package de.ble1st.vigil.waechter
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
+import de.ble1st.vigil.kern.waechter.App
+import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.kern.waechter.WaechterLeser
+
+/**
+ * **Alle installierten Apps** für Zero-Trust #12, App-Prüfung #13/#14 und Berechtigungs-Wächter #15 (Warden
+ * `AppScanner.scanInstalledApps`) – nur lesend: Manifest-Merkmale (Dienste mit `BIND_ACCESSIBILITY_SERVICE`,
+ * Empfänger mit `BIND_DEVICE_ADMIN`, angeforderte Sonderrechte), gefährliche Rechte (angefordert/gewährt), Startsymbol
+ * und Installationsquelle (`getInstallSourceInfo`: Installer, ab API 33 `packageSource`, ab API 34 Update-Eigentümer;
+ * minSdk 35 ⇒ ohne Weiche). `QUERY_ALL_PACKAGES` (E-44) macht jedes Paket sichtbar; eingefrorene zählen mit
+ * (`MATCH_UNINSTALLED_PACKAGES`, eine pausierte App ist nicht weg).
+ */
+class AppLeser(context: Context) : WaechterLeser<List<App>> {
+    private val app: Context = context.applicationContext
+
+    override fun lesen(): List<App> {
+        val pm = app.packageManager
+        val gefaehrlich = mutableMapOf<String, Boolean>()
+        val mitStart = pm.queryIntentActivities(STARTER, PackageManager.ResolveInfoFlags.of(0L))
+            .mapTo(HashSet()) { it.activityInfo.packageName }
+        return pm.getInstalledPackages(FLAGS).mapNotNull { p ->
+            val info = p.applicationInfo ?: return@mapNotNull null
+            val angefordert = p.requestedPermissions.orEmpty()
+            val gefaehrlicheIdx = angefordert.indices.filter { i ->
+                gefaehrlich.getOrPut(angefordert[i]) { gefaehrlich(pm, angefordert[i]) }
+            }
+            val gewaehrt = gefaehrlicheIdx.filter { i -> gewaehrt(p, i) }.mapTo(sortedSetOf()) { angefordert[it] }
+            val (installer, quelle) = quelle(pm, p.packageName)
+            App(
+                paket = p.packageName,
+                name = runCatching { info.loadLabel(pm).toString() }.getOrDefault(p.packageName),
+                system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+                installer = installer,
+                quelle = quelle,
+                startsymbol = p.packageName in mitStart,
+                bedienungshilfe = p.services.orEmpty().any { it.permission == BEDIENUNGSHILFE },
+                overlay = Manifest.permission.SYSTEM_ALERT_WINDOW in angefordert,
+                admin = p.receivers.orEmpty().any { it.permission == Manifest.permission.BIND_DEVICE_ADMIN },
+                installieren = Manifest.permission.REQUEST_INSTALL_PACKAGES in angefordert,
+                angefordert = gefaehrlicheIdx.mapTo(sortedSetOf()) { angefordert[it] },
+                gewaehrt = gewaehrt,
+            )
+        }
+    }
+
+    @Suppress("DEPRECATION") // protectionLevel: getProtection() liefert dasselbe, PROTECTION_MASK_BASE ist knapper
+    private fun gefaehrlich(pm: PackageManager, recht: String): Boolean = runCatching {
+        pm.getPermissionInfo(recht, 0).protectionLevel and PermissionInfo.PROTECTION_MASK_BASE ==
+            PermissionInfo.PROTECTION_DANGEROUS
+    }.getOrDefault(false)
+
+    private fun gewaehrt(p: PackageInfo, i: Int): Boolean =
+        (p.requestedPermissionsFlags?.getOrNull(i) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+
+    /** Installer (bzw. Update-Eigentümer) und [Appquelle] (Warden `isSideloadInstaller`); unlesbar ⇒ Sideload. */
+    private fun quelle(pm: PackageManager, paket: String): Pair<String?, Appquelle> = runCatching {
+        val s = pm.getInstallSourceInfo(paket)
+        val installer = s.installingPackageName ?: s.updateOwnerPackageName
+        val datei = s.packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
+            s.packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
+        installer to when {
+            datei || installer.isNullOrBlank() || installer in VON_HAND -> Appquelle.SIDELOAD
+            installer in STORES -> Appquelle.STORE
+            else -> Appquelle.ANDERE
+        }
+    }.getOrDefault(null to Appquelle.SIDELOAD)
+
+    companion object {
+        private val FLAGS = PackageManager.PackageInfoFlags.of(
+            (
+                PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or
+                    PackageManager.MATCH_UNINSTALLED_PACKAGES
+                ).toLong(),
+        )
+        private val STARTER = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        private const val BEDIENUNGSHILFE = Manifest.permission.BIND_ACCESSIBILITY_SERVICE
+
+        /** Installer für „APK von Hand“: System-Paketinstaller und adb (Warden `MANUAL_INSTALLERS`). */
+        val VON_HAND: Set<String> =
+            setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.android.shell")
+
+        /** Bekannte App-Stores (Warden `TRUSTED_STORES`). */
+        val STORES: Set<String> = setOf(
+            "com.android.vending", "org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify",
+            "com.machiav3lli.fdroid", "com.aurora.store", "dev.imranr.obtainium", "com.sec.android.app.samsungapps",
+            "com.huawei.appmarket", "com.amazon.venezia", "app.accrescent.client",
+        )
+    }
+}

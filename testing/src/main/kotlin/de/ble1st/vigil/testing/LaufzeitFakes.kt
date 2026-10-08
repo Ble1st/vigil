@@ -2,7 +2,11 @@ package de.ble1st.vigil.testing
 
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.ports.Appablage
+import de.ble1st.vigil.kern.ports.Appstand
+import de.ble1st.vigil.kern.ports.Paketgeraet
 import de.ble1st.vigil.kern.ports.Strang
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
@@ -48,10 +52,6 @@ class FakeReaktionsgeraet(var anruf: Boolean = false) : Reaktionsgeraet {
     override fun btAus(): Result<Unit> = merken("bt_aus")
 
     override fun kioskEin(): Result<Unit> = merken("kiosk")
-
-    override fun paketPausieren(paket: String): Result<Unit> = merken("pausieren:$paket")
-
-    override fun rechteEntziehen(paket: String): Result<Unit> = merken("rechte:$paket")
 }
 
 /** Gerätezustand mit festen Werten. */
@@ -78,6 +78,7 @@ class FakeNeustartMerker(var marke: Neustartmarke? = null, var schreibenScheiter
 class FakeMelder : Meldungsport {
     val meldungen: MutableList<Pair<Ereignis, Meldestufe>> = mutableListOf()
     val ausfaelle: MutableList<Waechterbefund> = mutableListOf()
+    val mitteilungen: MutableList<Mitteilung> = mutableListOf()
 
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
         meldungen += ereignis to stufe
@@ -85,6 +86,10 @@ class FakeMelder : Meldungsport {
 
     override fun ausfall(befund: Waechterbefund) {
         ausfaelle += befund
+    }
+
+    override fun mitteilen(m: Mitteilung) {
+        mitteilungen += m
     }
 }
 
@@ -180,5 +185,71 @@ class FakeProtokollDatei : ProtokollDatei {
 
     private companion object {
         const val NULLEN = 40
+    }
+}
+
+/**
+ * Apps am Gerät im Speicher (Port `Paketgeraet`): merkt jeden Aufruf. [nichtPausierbar] lehnt Android ab,
+ * [gewaehrt] sind die gewährten gefährlichen Rechte je Paket; [wirft] simuliert einen Port, der bei jedem Aufruf
+ * scheitert. Ein Entzug setzt die Rechte auf „verweigert“, ein Zurückgeben gibt sie dem Nutzer zurück (nie erteilt).
+ */
+class FakePaketgeraet(
+    val pausiert: MutableSet<String> = mutableSetOf(),
+    val gewaehrt: MutableMap<String, Set<String>> = mutableMapOf(),
+    var nichtPausierbar: Set<String> = emptySet(),
+    var wirft: Boolean = false,
+) : Paketgeraet {
+    val aufrufe: MutableList<String> = mutableListOf()
+    val verweigert: MutableMap<String, Set<String>> = mutableMapOf()
+
+    /** Jeder Rechte-Aufruf als (Paket, entziehen). */
+    val rechteAufrufe: MutableList<Pair<String, Boolean>> = mutableListOf()
+
+    override fun pausieren(pakete: Set<String>, an: Boolean): Result<Set<String>> {
+        if (wirft) return Result.failure(IllegalStateException("Gerät nicht erreichbar"))
+        val nicht = pakete.filterTo(sortedSetOf()) { it in nichtPausierbar }
+        (pakete - nicht).forEach { p ->
+            aufrufe += "${if (an) "pausieren" else "freigeben"}:$p"
+            if (an) pausiert += p else pausiert -= p
+        }
+        return Result.success(nicht)
+    }
+
+    override fun pausiert(paket: String): Boolean? = if (wirft) null else paket in pausiert
+
+    override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean): Result<Set<String>> {
+        if (wirft) return Result.failure(IllegalStateException("Gerät nicht erreichbar"))
+        rechteAufrufe += paket to entziehen
+        aufrufe += "${if (entziehen) "entziehen" else "zurueckgeben"}:$paket"
+        return Result.success(
+            if (entziehen) {
+                val weg = rechte ?: gewaehrt[paket].orEmpty()
+                gewaehrt[paket] = gewaehrt[paket].orEmpty() - weg
+                verweigert[paket] = verweigert[paket].orEmpty() + weg
+                weg
+            } else {
+                val zurueck = rechte?.intersect(verweigert[paket].orEmpty()) ?: verweigert[paket].orEmpty()
+                verweigert[paket] = verweigert[paket].orEmpty() - zurueck
+                zurueck
+            },
+        )
+    }
+}
+
+/** App-Listen im Speicher; [kaputt] = Datei unlesbar, [schreibenScheitert] = nicht schreibbar. */
+class FakeAppablage(
+    var stand: Appstand = Appstand(),
+    var kaputt: Boolean = false,
+    var schreibenScheitert: Boolean = false,
+) : Appablage {
+    override fun lesen(): Appstand {
+        check(!kaputt) { "App-Listen unlesbar" }
+        return stand
+    }
+
+    override fun schreiben(stand: Appstand): Result<Unit> {
+        if (schreibenScheitert) return Result.failure(IllegalStateException("nicht schreibbar"))
+        this.stand = stand
+        return Result.success(Unit)
     }
 }

@@ -10,7 +10,9 @@ import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.sicherheit.FrischePin
+import de.ble1st.vigil.testing.FakeAppablage
 import de.ble1st.vigil.testing.FakeGeraet
+import de.ble1st.vigil.testing.FakePaketgeraet
 import de.ble1st.vigil.testing.FakeProtokoll
 import de.ble1st.vigil.testing.FakeReaktionsSpeicher
 import de.ble1st.vigil.testing.FakeSollSpeicher
@@ -37,6 +39,10 @@ class PfadWelt(
 
     /** Stand des Prüfstellen-Selbsttests (Standard: bestanden). */
     var selbsttestBestanden: Boolean = true
+
+    /** Apps am Gerät und App-Listen (M4 Dl. 3). */
+    val pakete = FakePaketgeraet()
+    val apps = FakeAppablage()
     val pfad = Aenderungen(
         geraet,
         speicher,
@@ -44,6 +50,7 @@ class PfadWelt(
         uhr,
         pin,
         Pfadumgebung(reaktionsSpeicher) { selbsttestBestanden },
+        Paketumgebung(pakete, apps),
     )
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =

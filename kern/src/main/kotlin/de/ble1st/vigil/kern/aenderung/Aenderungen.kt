@@ -69,8 +69,10 @@ class Aenderungen(
     private val uhr: Uhr,
     private val frischePin: FrischePin,
     private val umgebung: Pfadumgebung,
+    pakete: Paketumgebung = Paketumgebung.KEINE,
 ) {
     private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
+    private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete)
 
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
@@ -83,12 +85,28 @@ class Aenderungen(
     /** Ablehnung vor jeder Wirkung, mit der Entscheidung für die Kopfzeile. */
     private class Ablehnung(val ergebnis: Ergebnis, val entscheidung: Vorgangsentscheidung, val codes: List<Pruefcode>)
 
-    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis =
-        if (auftrag is Auftrag.Reaktionswahl) {
-            reaktionWaehlen(uhr.laufMs(), auftrag, freigabe)
-        } else {
-            richtlinien(auftrag, freigabe, fakten)
+    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis = when (auftrag) {
+        is Auftrag.Reaktionswahl -> reaktionWaehlen(uhr.laufMs(), auftrag, freigabe)
+        is Auftrag.Appauftrag -> apps(auftrag, freigabe, fakten)
+        else -> richtlinien(auftrag, freigabe, fakten)
+    }
+
+    /**
+     * Aufträge an Apps (M4 Dl. 3, [Paketpfad]): Herkunft hier – nur OBERFLAECHE lockert, KACHEL nie
+     * (`KACHEL_NUR_IN_APP`), ABGLEICH/UEBERNAHME gar nicht; REAKTION nur verschärfend.
+     */
+    private fun apps(a: Auftrag.Appauftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
+        val ablehnung = when {
+            a.herkunft == Herkunft.KACHEL ->
+                verweigert("Apps nur in der App", listOf(Pruefcode.KACHEL_NUR_IN_APP))
+            a.herkunft !in Paketpfad.HERKUENFTE -> verweigert("${a.herkunft} ändert keine Apps")
+            a.lockert && a.herkunft != Herkunft.OBERFLAECHE ->
+                verweigert("${a.herkunft} schwächt nie ab: ${Paketpfad.beschreibung(a)}")
+            else -> null
         }
+        if (ablehnung != null) return ablehnen(uhr.laufMs(), a, ablehnung)
+        return paketpfad.ausfuehren(a, freigabe, fakten)
+    }
 
     private fun richtlinien(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
         val vorgang = uhr.laufMs()
@@ -153,7 +171,7 @@ class Aenderungen(
         val unbekannt = when (auftrag) {
             is Auftrag.Einzeln -> setOf(auftrag.id) - Katalog.ids
             is Auftrag.Wahl -> auftrag.wahl.ein + auftrag.wahl.aus - Katalog.ids
-            is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl -> emptySet()
+            is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl, is Auftrag.Appauftrag -> emptySet()
         }
         return when {
             (h == Herkunft.ABGLEICH) != (auftrag is Auftrag.Abgleich) ->
@@ -416,6 +434,7 @@ class Aenderungen(
             is Auftrag.Abgleich -> "Abgleich ${auftrag.ids.sorted()}"
             Auftrag.Uebernahme -> "Übernahme des Ist als Soll"
             is Auftrag.Reaktionswahl -> "Reaktion ${auftrag.art} → ${auftrag.reaktionen.map { it.toString() }.sorted()}"
+            is Auftrag.Appauftrag -> Paketpfad.beschreibung(auftrag)
         }
     }
 }

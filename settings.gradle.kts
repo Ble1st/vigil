@@ -24,7 +24,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Vigil"
 
-// 10 Module (Plan §2.1, Entscheidung E-15 vom 07.10.2026). Erlaubte Richtungen prüft ./gradlew pruefeModulgraph.
+// 10 Module (Plan §2.1, Entscheidung E-15 vom 07.10.2026) + :testapk (Installations-Probe für den Emulatortest,
+// M4 Dl. 3, hängt von nichts ab). Erlaubte Richtungen prüft ./gradlew pruefeModulgraph.
 include(
     ":app",
     ":kern",
@@ -36,4 +37,5 @@ include(
     ":ui",
     ":testing",
     ":pruefung-architektur",
+    ":testapk",
 )

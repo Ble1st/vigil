@@ -24,27 +24,13 @@ class SperrenJetzt(private val z: DpmZugriff) {
 }
 
 /**
- * Pakete pausieren (`setPackagesSuspended`) – Grundlage für Zero-Trust und die Reaktion `PAKETE_PAUSIEREN`
- * (Nutzung ab M4). Die Prüfstelle (L3: kritische und Notfall-Pakete) hat **vorher** erlaubt; Android lehnt
- * zusätzlich eigene Schutzpakete ab (Admin, Launcher, Installer, Standard-Dialer …).
- */
-class Pakete(private val z: DpmZugriff) {
-    /** Ergebnis: Pakete, die Android nicht umgestellt hat (leer = alle). */
-    fun pausieren(pakete: Set<String>, an: Boolean): Result<Set<String>> =
-        runCatching { z.pausieren(pakete.sorted(), an).toSortedSet() }
-
-    /** `null` = nicht lesbar. */
-    fun pausiert(paket: String): Boolean? = runCatching { z.pausiert(paket) }.getOrNull()
-}
-
-/**
- * Laufzeitwirkungen einer Reaktion (Port `Reaktionsgeraet`). In M2 wirken Sperren, Neustart und Pausieren; WLAN/BT
- * aus (M5), Kiosk (M6) und Rechte entziehen (M4) melden ehrlich „noch nicht gebaut“ statt still Erfolg.
+ * Laufzeitwirkungen einer Reaktion (Port `Reaktionsgeraet`): Sperren und Neustart wirken; WLAN/BT aus (M5) und Kiosk
+ * (M6) melden ehrlich „noch nicht gebaut“ statt still Erfolg. Pausieren und Rechte laufen seit M4 Dl. 3 über den
+ * Änderungspfad ([Pakete] als Port `Paketgeraet`).
  */
 class DpmReaktionsgeraet(
     private val sperren: SperrenJetzt,
     private val neustartWeg: Neustart,
-    private val pakete: Pakete,
 ) : Reaktionsgeraet {
     override fun sperrenJetzt(): Result<Unit> = sperren.ausloesen()
 
@@ -55,12 +41,6 @@ class DpmReaktionsgeraet(
     override fun btAus(): Result<Unit> = fehlt("Bluetooth aus", "M5")
 
     override fun kioskEin(): Result<Unit> = fehlt("Kiosk", "M6")
-
-    override fun paketPausieren(paket: String): Result<Unit> = pakete.pausieren(setOf(paket), true).mapCatching {
-        check(it.isEmpty()) { "Android hat $paket nicht pausiert" }
-    }
-
-    override fun rechteEntziehen(paket: String): Result<Unit> = fehlt("Rechte entziehen", "M4")
 
     private fun fehlt(was: String, ab: String): Result<Unit> =
         Result.failure(UnsupportedOperationException("$was kommt in $ab"))

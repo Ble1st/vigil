@@ -88,7 +88,7 @@ object Planung {
                 sollNeu.ids.filter { ist(it) != true }
             is Auftrag.Abgleich -> auftrag.ids.filter { it in soll.ids && ist(it) != true }.toSet()
             Auftrag.Uebernahme -> soll.ids + sollNeu.ids
-            is Auftrag.Reaktionswahl -> emptySet()
+            is Auftrag.Reaktionswahl, is Auftrag.Appauftrag -> emptySet()
         }
         val schritte = bereich.mapNotNull { id ->
             val an = id in sollNeu.ids
@@ -114,7 +114,7 @@ object Planung {
             soll.copy(wahl = wahl, ids = ids.toSortedSet())
         }
         is Auftrag.Wahl -> soll.copy(wahl = auftrag.wahl, ids = Profile.wirksam(auftrag.wahl, frp))
-        is Auftrag.Abgleich, is Auftrag.Reaktionswahl -> soll
+        is Auftrag.Abgleich, is Auftrag.Reaktionswahl, is Auftrag.Appauftrag -> soll
         Auftrag.Uebernahme -> uebernahme(ist, unterstuetzt, frp)
     }
 

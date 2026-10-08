@@ -42,6 +42,8 @@ data class Grundlinien(val je: Map<String, Grundlinie> = emptyMap()) {
     fun von(w: Waechter): Grundlinie? = je[w.name]
 
     fun mit(w: Waechter, g: Grundlinie): Grundlinien = Grundlinien(je + (w.name to g))
+
+    fun ohne(w: Waechter): Grundlinien = Grundlinien(je - w.name)
 }
 
 /** Port: gespeicherte Grundlinien (`:daten`). [lesen] wirft bei unlesbarer Datei (⇒ Ausfall, nie still leer). */

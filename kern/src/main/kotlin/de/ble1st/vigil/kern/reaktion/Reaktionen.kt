@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Freigabe
@@ -34,12 +35,6 @@ interface Reaktionsgeraet {
 
     /** Vigil-Kiosk streng starten (M6); die Prüfstelle (L2) hat vorher erlaubt. */
     fun kioskEin(): Result<Unit>
-
-    /** Paket pausieren (M4); die Prüfstelle (L3) hat vorher erlaubt. */
-    fun paketPausieren(paket: String): Result<Unit>
-
-    /** Gefährliche Rechte entziehen (M4); die Prüfstelle (L3) hat vorher erlaubt. */
-    fun rechteEntziehen(paket: String): Result<Unit>
 }
 
 /** Port: Gerätezustand für die Lage (AFU, Anruf, Neustartzähler; `:geraet`, M4/M5). */
@@ -68,6 +63,9 @@ interface Meldungsport {
 
     /** Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. */
     fun ausfall(befund: Waechterbefund)
+
+    /** Mitteilung über eine Wächter-Reaktion ohne eigene Ereignisart („Neue App pausiert“, M4 Dl. 3). */
+    fun mitteilen(m: Mitteilung)
 }
 
 /** Port: die eingestellte Reaktionstabelle (Zustand, `:daten`, M2). Schreiben nur aus dem Änderungspfad (E-13). */
@@ -144,22 +142,12 @@ class Reaktionen(
             is Befehl.Melden -> bericht(b, runCatching { ports.melder.melden(e, b.stufe) })
             is Befehl.Aenderung -> {
                 val r = aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, quellen.fakten)
-                Reaktionsbericht(b, r is Ergebnis.Ausgefuehrt, r.javaClass.simpleName)
+                val codes = (r as? Ergebnis.Verweigert)?.codes.orEmpty()
+                val text = r.javaClass.simpleName + if (codes.isEmpty()) "" else " $codes"
+                Reaktionsbericht(b, r is Ergebnis.Ausgefuehrt, text)
             }
-            is Befehl.Paket -> paket(b)
             is Befehl.Geraet -> geraet(e, b, lage, marke)
         }
-
-    private fun paket(b: Befehl.Paket): Reaktionsbericht {
-        val urteil = pruefen(Anfrage.PaketeSperren(setOf(b.paket)))
-        if (urteil !is Urteil.Erlaubt) return Reaktionsbericht(b, false, "Prüfstelle: ${urteilText(urteil)}")
-        val r = if (b.aktion == Aktion.PAKETE_PAUSIEREN) {
-            ports.geraet.paketPausieren(b.paket)
-        } else {
-            ports.geraet.rechteEntziehen(b.paket)
-        }
-        return bericht(b, r)
-    }
 
     private fun geraet(e: Ereignis, b: Befehl.Geraet, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
         when (b.aktion) {

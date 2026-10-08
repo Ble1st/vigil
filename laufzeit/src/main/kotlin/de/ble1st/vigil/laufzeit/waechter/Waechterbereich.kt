@@ -9,7 +9,7 @@ import de.ble1st.vigil.laufzeit.anker.Signalleser
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
 
 /**
- * **Die Wächter K-B auf dem Strang** (Plan §2.5, §5.1 #1–#11): hält je [Waechter] seinen [Waechterlauf] (Leser aus
+ * **Die Wächter K-B auf dem Strang** (Plan §2.5, §5.1 #1–#20): hält je [Waechter] seinen [Waechterlauf] (Leser aus
  * `:waechter`, Bewerter aus `:kern`, verdrahtet in `:app/Dienste`) und löst ihn aus –
  * * als [Signalleser] am `Verteiler` (Beobachter, Bildschirm an, Pakete, AppOps, Sicherheitsprotokoll; [AUSLOESER]),
  * * beim Dienststart und im 6-h-Grundlinienlauf ([alle]).
@@ -31,8 +31,11 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             .also { Log.i(TAG, "${w.name}: ${it.text}") }
     }
 
-    /** Alle Wächter (Dienststart, 6-h-Lauf). */
-    fun alle(): List<Laufbericht> = je.keys.mapNotNull { laufen(it) }
+    /** Alle Wächter außer den täglichen (Dienststart, 6-h-Lauf), in Reihenfolge der Inventur. */
+    fun alle(): List<Laufbericht> = je.keys.filter { it !in TAEGLICH }.sortedBy { it.ordinal }.mapNotNull { laufen(it) }
+
+    /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16. */
+    fun taeglich(): List<Laufbericht> = TAEGLICH.filter { it in je }.mapNotNull { laufen(it) }
 
     /** Grundlinie = Ist (nur nach geprüfter PIN aufrufen, `:app/Dienste.grundlinieUebernehmen`). */
     fun uebernehmen(w: Waechter): Boolean = runCatching { je[w]?.uebernehmen() == true }.getOrDefault(false)
@@ -48,6 +51,15 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
          * Signal → Wächter (Warden: Observer, `SCREEN_ON`, Dienststart; Plan §5.1 Spalte „Auslöser“). Install-Erlaubnis
          * und Nutzer-CA laufen zusätzlich im 6-h-Lauf, Nutzer-CA außerdem nach `TAG_CERT_AUTHORITY_INSTALLED`.
          */
+        /** Nur im 24-h-Lauf (und nach Paket-Signalen): Berechtigungs-Wächter #15, Auto-Revoke #16. */
+        val TAEGLICH: List<Waechter> = listOf(Waechter.BERECHTIGUNGEN, Waechter.AUTO_REVOKE)
+
+        /** Paket-Signale: Zero-Trust **zuerst** (sofort pausieren), dann App-Prüfung und die übrigen. */
+        private val PAKET_NEU = listOf(
+            Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.BERECHTIGUNGEN, Waechter.OVERLAY,
+            Waechter.INSTALL_ERLAUBNIS,
+        )
+
         val AUSLOESER: Map<Signal, List<Waechter>> = mapOf(
             Signal.BEDIENUNGSHILFEN to listOf(Waechter.BEDIENUNGSHILFEN),
             Signal.BENACHRICHTIGUNGSZUGRIFF to listOf(Waechter.BENACHRICHTIGUNGSZUGRIFF),
@@ -56,9 +68,12 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Signal.ENTWICKLEROPTIONEN to listOf(Waechter.ADB),
             Signal.OVERLAY_RECHT to listOf(Waechter.OVERLAY),
             Signal.BILDSCHIRM_AN to listOf(Waechter.GERAETEADMINS, Waechter.AUTOFILL, Waechter.STANDARD_APPS),
-            Signal.PAKET_NEU to listOf(Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS),
-            Signal.PAKET_ERSETZT to listOf(Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS),
-            Signal.PAKET_ENTFERNT to listOf(Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS, Waechter.STANDARD_APPS),
+            Signal.PAKET_NEU to PAKET_NEU,
+            Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
+            Signal.PAKET_ENTFERNT to listOf(
+                Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS,
+                Waechter.STANDARD_APPS,
+            ),
             Signal.SICHERHEITSPROTOKOLL to listOf(Waechter.SICHERHEITSPROTOKOLL),
         )
     }

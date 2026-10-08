@@ -27,6 +27,7 @@ import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
+import de.ble1st.vigil.kern.aenderung.Paketumgebung
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.DETAIL
@@ -35,6 +36,9 @@ import de.ble1st.vigil.kern.ereignis.Ereignisse
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
@@ -50,6 +54,9 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
+import de.ble1st.vigil.kern.waechter.Appquellen
+import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
 import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
@@ -68,6 +75,7 @@ import de.ble1st.vigil.kern.waechter.Waechter.OVERLAY
 import de.ble1st.vigil.kern.waechter.Waechter.STANDARD_APPS
 import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
+import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.Taktwaechter
@@ -83,6 +91,7 @@ import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.waechter.AdbLeser
+import de.ble1st.vigil.waechter.AppLeser
 import de.ble1st.vigil.waechter.AppOpsLeser
 import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
@@ -143,8 +152,12 @@ class Dienste(context: Context) {
     /** Die Oberfläche (`:ui`) über ihr Abhängigkeits-Interface; eine Instanz je Prozess. */
     val bedienung: Bedienung by lazy { Bedienung(this, app) }
 
+    /** Apps am Gerät (Pausieren, Rechte; M4 Dl. 3) – nur über den Änderungspfad. */
+    private val pakete: Pakete = Pakete(zugriff)
+
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
+        Paketumgebung(pakete, daten.apps),
     )
 
     /** Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“. */
@@ -159,7 +172,7 @@ class Dienste(context: Context) {
         aenderungen,
         Reaktionsquellen(daten.reaktionen, fakten, daten.soll),
         Reaktionsports(
-            DpmReaktionsgeraet(SperrenJetzt(zugriff), Neustart(zugriff, zustand), Pakete(zugriff)),
+            DpmReaktionsgeraet(SperrenJetzt(zugriff), Neustart(zugriff, zustand)),
             zustand,
             daten.neustart,
             melder,
@@ -198,10 +211,10 @@ class Dienste(context: Context) {
     private val waechterumgebung: Waechterumgebung =
         Waechterumgebung(daten.grundlinien, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
 
-    /** Die Wächter K-B (#1–#11): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
+    /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
 
-    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + listOf(
+    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + appwaechter() + listOf(
         AdbWaechter(
             AdbLeser(app),
             waechterumgebung,
@@ -235,6 +248,34 @@ class Dienste(context: Context) {
             },
         )
     }
+
+    /** Leser und Listen der App-Wächter #12–#15 (ein Leser für alle drei). */
+    private val appquellen: Appquellen by lazy {
+        Appquellen(AppLeser(app), { daten.apps.lesen() }, app.packageName, melder::mitteilen)
+    }
+
+    /**
+     * #12 Zero-Trust, #13/#14 App-Prüfung, #15 Berechtigungs-Wächter. Pausieren und Rechte entziehen nur über den
+     * Änderungspfad (Herkunft REAKTION, Prüfstelle L3); geschützt sind zusätzlich die Inhaber von SMS, Telefon und
+     * Startbildschirm.
+     */
+    private fun appwaechter(): List<Waechterlauf> = listOf(
+        ZeroTrustWaechter(
+            appquellen,
+            waechterumgebung,
+            aktiv = { ZERO_TRUST_ID in daten.soll.lesen().ids },
+            geschuetzt = ::rolleninhaber,
+        ) { p -> aenderungen.ausfuehren(Auftrag.Pakete(setOf(p), true, Herkunft.REAKTION), Freigabe.KEINE, fakten) },
+        AppPruefungWaechter(appquellen, waechterumgebung),
+        BerechtigungsWaechter(appquellen, waechterumgebung, { BERECHTIGUNGS_ID in daten.soll.lesen().ids }) { p, r ->
+            aenderungen.ausfuehren(Auftrag.Rechte(p, r, true, Herkunft.REAKTION), Freigabe.KEINE, fakten)
+        },
+    )
+
+    /** SMS-, Telefon- und Startbildschirm-App: Zero-Trust pausiert sie nie (zusätzlich zu L3). */
+    private fun rolleninhaber(): Set<String> = StandardAppsLeser(app, paketlage).lesen()
+        .filter { it.schluessel.substringBefore('=') in GESCHUETZTE_ROLLEN }
+        .mapNotNullTo(sortedSetOf()) { it.paket }
 
     /** #9/#10: Sicherheitsprotokoll; ein CA-Tag stößt den Nutzer-CA-Wächter #8 an. */
     private fun sicherheitswaechter(): Sicherheitslogwaechter = Sicherheitslogwaechter(
@@ -419,5 +460,8 @@ class Dienste(context: Context) {
         val DEBUGGING = KatalogId("debugging")
         val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"
+        val ZERO_TRUST_ID = KatalogId("app_allowlist_suspension")
+        val BERECHTIGUNGS_ID = KatalogId("permission_guard")
+        val GESCHUETZTE_ROLLEN = setOf("SMS", "Telefon", "Startbildschirm")
     }
 }

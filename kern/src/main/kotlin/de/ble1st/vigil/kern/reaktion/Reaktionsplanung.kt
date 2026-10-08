@@ -80,10 +80,11 @@ sealed interface Befehl {
         override val aktion: Aktion get() = Aktion.MELDEN
     }
 
-    /** Über den Änderungspfad (Herkunft REAKTION) – `RICHTLINIE_EIN`, `STUFE_ANHEBEN`. */
+    /**
+     * Über den Änderungspfad (Herkunft REAKTION) – `RICHTLINIE_EIN`, `STUFE_ANHEBEN`, seit M4 Dl. 3 auch
+     * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` (Prüfstelle L3 im Pfad).
+     */
     data class Aenderung(override val aktion: Aktion, val auftrag: Auftrag) : Befehl
-
-    data class Paket(override val aktion: Aktion, val paket: String) : Befehl
 
     data class Geraet(override val aktion: Aktion) : Befehl
 
@@ -134,7 +135,8 @@ object Reaktionsplanung {
                 Befehl.Aenderung(r.aktion, Auftrag.Einzeln(checkNotNull(r.id), true, Herkunft.REAKTION))
             Aktion.STUFE_ANHEBEN -> anheben(lage)
             Aktion.PAKETE_PAUSIEREN, Aktion.RECHTE_ENTZIEHEN ->
-                e.nutzlast[PAKET]?.let { Befehl.Paket(r.aktion, it) } ?: Befehl.Uebersprungen(r.aktion, "kein Paket")
+                e.nutzlast[PAKET]?.let { Befehl.Aenderung(r.aktion, appauftrag(r.aktion, it)) }
+                    ?: Befehl.Uebersprungen(r.aktion, "kein Paket")
             Aktion.NEUSTART_BFU -> when (val n = Neustartregel.entscheiden(e.art, lage, marke)) {
                 Neustartentscheidung.NEUSTART -> Befehl.Geraet(r.aktion)
                 else -> Befehl.Uebersprungen(r.aktion, n.grund)
@@ -146,6 +148,13 @@ object Reaktionsplanung {
         gefaltet -> Befehl.Uebersprungen(Aktion.MELDEN, "Flutschutz: zusammengefasst")
         e.stufe == Meldestufe.HINWEIS -> Befehl.Uebersprungen(Aktion.MELDEN, "Hinweis: nur Wochenbericht")
         else -> Befehl.Melden(e.stufe)
+    }
+
+    /** Paket pausieren bzw. alle gewährten gefährlichen Rechte entziehen – nur verschärfend (Herkunft REAKTION). */
+    private fun appauftrag(aktion: Aktion, paket: String): Auftrag = if (aktion == Aktion.PAKETE_PAUSIEREN) {
+        Auftrag.Pakete(setOf(paket), pausieren = true, herkunft = Herkunft.REAKTION)
+    } else {
+        Auftrag.Rechte(paket, rechte = null, entziehen = true, herkunft = Herkunft.REAKTION)
     }
 
     /** Alltag (oder keine Stufe) → Festung, nur additiv (`Profile.stufenwechsel`). */

@@ -1,0 +1,368 @@
+package de.ble1st.vigil.kern.waechter
+
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Mitteilung
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.PAKET
+import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.ports.Appstand
+
+/** Woher eine App kam (Warden `AppScanner.isSideloadInstaller`, `TRUSTED_STORES`). */
+enum class Appquelle {
+    /** Ein bekannter App-Store (Play, F-Droid, …). */
+    STORE,
+
+    /** Von Hand: kein Installer, Paketinstaller/adb, oder Android meldet „lokale/heruntergeladene Datei“. */
+    SIDELOAD,
+
+    /** Ein anderer, unbekannter Installer (z. B. Umzugs-App) – bewusst **kein** Sideload (Warden). */
+    ANDERE,
+}
+
+/**
+ * Eine installierte App, wie der App-Leser (`:waechter/AppLeser`) sie sieht – nur lesend erhoben.
+ *
+ * @property installer Installer-Paket bzw. Update-Eigentümer (Anzeige); `null` = keiner.
+ * @property startsymbol hat eine Activity mit `CATEGORY_LAUNCHER`.
+ * @property bedienungshilfe deklariert einen Dienst mit `BIND_ACCESSIBILITY_SERVICE`.
+ * @property overlay fordert `SYSTEM_ALERT_WINDOW` an.
+ * @property admin deklariert einen Empfänger mit `BIND_DEVICE_ADMIN`.
+ * @property installieren fordert `REQUEST_INSTALL_PACKAGES` an (#6 meldet die **erteilte** Erlaubnis).
+ * @property angefordert angeforderte gefährliche Rechte (Grundlage „neue Rechte bei Update“, #13).
+ * @property gewaehrt davon gewährte (Berechtigungs-Wächter #15).
+ */
+data class App(
+    val paket: String,
+    val name: String,
+    val system: Boolean,
+    val installer: String? = null,
+    val quelle: Appquelle = Appquelle.STORE,
+    val startsymbol: Boolean = true,
+    val bedienungshilfe: Boolean = false,
+    val overlay: Boolean = false,
+    val admin: Boolean = false,
+    val installieren: Boolean = false,
+    val angefordert: Set<String> = emptySet(),
+    val gewaehrt: Set<String> = emptySet(),
+)
+
+/** Befunde der App-Prüfung #13/#14 (Warden `ScannedApp.suspicionFlags`, `checkRequestedPermissions`). */
+enum class Appbefund(val text: String) {
+    SIDELOAD("wurde ohne App-Store installiert"),
+    KEIN_STARTSYMBOL("hat kein Startsymbol"),
+    BEDIENUNGSHILFE("bringt eine Bedienungshilfe mit"),
+    OVERLAY("fordert „Über anderen Apps einblenden“ an"),
+    ADMIN("bringt einen Geräteadministrator mit"),
+    INSTALLIEREN("fordert „Unbekannte Apps installieren“ an"),
+    NEUE_RECHTE("fordert nach einem Update neue gefährliche Rechte an"),
+}
+
+/** Der Bewerter der App-Prüfung (rein). System-Apps haben nie Befunde (Warden: ~300 Fehlalarme ohne diese Regel). */
+object AppBewerter {
+    /** Befunde von [a]; [vorher] = beim letzten Lauf angeforderte gefährliche Rechte (`null` = unbekannt). */
+    fun befunde(a: App, vorher: Set<String>?): Set<Appbefund> {
+        if (a.system) return emptySet()
+        return buildSet {
+            if (a.quelle == Appquelle.SIDELOAD) add(Appbefund.SIDELOAD)
+            if (!a.startsymbol) add(Appbefund.KEIN_STARTSYMBOL)
+            if (a.bedienungshilfe) add(Appbefund.BEDIENUNGSHILFE)
+            if (a.overlay) add(Appbefund.OVERLAY)
+            if (a.admin) add(Appbefund.ADMIN)
+            if (a.installieren) add(Appbefund.INSTALLIEREN)
+            if (vorher != null && neueRechte(a, vorher).isNotEmpty()) add(Appbefund.NEUE_RECHTE)
+        }
+    }
+
+    fun neueRechte(a: App, vorher: Set<String>): Set<String> = (a.angefordert - vorher).toSortedSet()
+
+    /** Verdächtig im Sinn des Berechtigungs-Wächters: mindestens ein bleibender Befund (ohne „neue Rechte“). */
+    fun verdaechtig(a: App): Boolean = (befunde(a, null) - Appbefund.NEUE_RECHTE).isNotEmpty()
+
+    /** Kurzname eines Rechts für Texte: `android.permission.CAMERA` → `CAMERA`. */
+    fun kurz(recht: String): String = recht.substringAfterLast('.')
+}
+
+/** Was die App-Wächter außer Leser und Umgebung brauchen (verdrahtet in `:app/Dienste`). */
+class Appquellen(
+    val leser: WaechterLeser<List<App>>,
+    val stand: () -> Appstand,
+    val eigenesPaket: String,
+    val mitteilen: (Mitteilung) -> Unit,
+)
+
+/**
+ * **Zero-Trust #12** (`app_allowlist_suspension`, nur wenn im Soll – Festung; Warden `AppAllowlistGuardManager`):
+ * jede **neu** installierte Dritt-App wird sofort pausiert – über den **Änderungspfad** ([pausieren] erteilt
+ * `Auftrag.Pakete(pausieren, REAKTION)`; L3 schützt Notfall-, Telefon-, Startbildschirm-, Tastatur-, Installer-Pakete
+ * und Vigil). Grundlinie = Pakete beim Einschalten (nie rückwirkend, Warden); der **Nachhol-Abgleich** (Dienststart,
+ * 6 h, jedes Paket-Signal) prüft jede unbekannte Nicht-System-App so, als wäre sie gerade installiert. Ausgenommen:
+ * System-Apps, Vigil, freigegebene und vertraute Apps, [geschuetzt] (SMS-Rolle). Pausiert ⇒ Mitteilung WARNUNG
+ * „Neue App pausiert“ mit „Freigeben“ (Seite Apps; Freigabe nur mit frischer PIN, `Auftrag.Pakete(freigeben)`).
+ * Das **Ereignis** zur App liefert die App-Prüfung (#13/#14), nicht dieser Wächter.
+ */
+class ZeroTrustWaechter(
+    private val q: Appquellen,
+    private val u: Waechterumgebung,
+    private val aktiv: () -> Boolean,
+    private val geschuetzt: () -> Set<String>,
+    private val pausieren: (String) -> Ergebnis,
+) : Waechterlauf {
+    override val waechter: Waechter = Waechter.ZERO_TRUST
+
+    override fun laufen(): Laufbericht {
+        val alle = runCatching { u.ablage.lesen() }.getOrNull()
+        val an = runCatching(aktiv).getOrDefault(false)
+        val apps = if (an) runCatching { q.leser.lesen() }.getOrNull() else null
+        val stand = if (an) runCatching(q.stand).getOrNull() else null
+        return when {
+            alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            !an -> aus(alle)
+            apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
+            stand == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
+            else -> abgleichen(alle, apps, stand)
+        }
+    }
+
+    private fun abgleichen(alle: Grundlinien, apps: List<App>, stand: Appstand): Laufbericht {
+        val installiert = apps.mapTo(sortedSetOf()) { it.paket }
+        val alt = alle.von(waechter)
+        if (alt == null) {
+            val ok = u.ablage.schreiben(alle.mit(waechter, Grundlinie(installiert, gesetztWandMs = u.uhr.wandMs())))
+            u.zustand(waechter, "Zero-Trust an: ${installiert.size} Pakete als Grundlinie (nie rückwirkend)")
+            return abschluss(ok.isSuccess, "Grundlinie gesetzt (${installiert.size} Pakete)")
+        }
+        val ausgenommen = stand.freigegeben + stand.vertraut + runCatching(geschuetzt).getOrDefault(emptySet())
+        val neu = ZeroTrust.kandidaten(apps, alt.bekannt, ausgenommen, q.eigenesPaket)
+        val gescheitert = neu.filterNot { behandeln(it) }.mapTo(sortedSetOf()) { it.paket }
+        val bekannt = installiert - gescheitert
+        val ok = u.ablage.schreiben(alle.mit(waechter, alt.copy(bekannt = bekannt))).isSuccess
+        return if (gescheitert.isNotEmpty()) {
+            u.ausfall(waechter, "Pausieren gescheitert: ${gescheitert.joinToString()}")
+        } else {
+            abschluss(ok, "${apps.size} Apps, neu ${neu.size}, bekannt ${bekannt.size}")
+        }
+    }
+
+    /**
+     * Eine neue App pausieren; `false` = nicht beurteilbar (Fakten, Protokoll, Ausnahme) – sie bleibt unbekannt, der
+     * nächste Lauf versucht es erneut. Lehnt Android selbst ab, gilt sie als behandelt (Warden: einmal vermerkt).
+     */
+    private fun behandeln(a: App): Boolean = when (val e = runCatching { pausieren(a.paket) }.getOrNull()) {
+        is Ergebnis.Ausgefuehrt -> {
+            if (e.abbruch == null) {
+                u.zustand(waechter, "neue App pausiert: ${a.name} (${a.paket})")
+                q.mitteilen(ZeroTrust.mitteilung(a))
+            } else {
+                u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – Android lehnt ab")
+            }
+            true
+        }
+        is Ergebnis.Verweigert -> {
+            val kritisch = Pruefcode.L3_KRITISCHES_PAKET in e.codes
+            val grund = if (kritisch) "geschützt (L3)" else e.grund
+            u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – $grund")
+            kritisch
+        }
+        else -> {
+            u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – ${e?.javaClass?.simpleName}")
+            false
+        }
+    }
+
+    /** Nicht im Soll: Grundlinie verwerfen (ein neues Einschalten beginnt mit dem dann installierten Stand). */
+    private fun aus(alle: Grundlinien): Laufbericht {
+        if (alle.von(waechter) != null) {
+            u.ablage.schreiben(alle.ohne(waechter))
+            u.zustand(waechter, "Zero-Trust aus – Grundlinie verworfen")
+        }
+        u.gesundheit.erfolg(waechter)
+        return Laufbericht(waechter, "aus (nicht im Soll)")
+    }
+
+    private fun abschluss(gespeichert: Boolean, text: String): Laufbericht {
+        if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
+        u.gesundheit.erfolg(waechter)
+        return Laufbericht(waechter, text)
+    }
+}
+
+/** Reine Regeln von Zero-Trust (Eigenschaft PZ1 in `AppWaechterTest`). */
+object ZeroTrust {
+    /** Neue Dritt-Apps außerhalb der Grundlinie, die nicht ausgenommen sind. */
+    fun kandidaten(apps: List<App>, bekannt: Set<String>, ausgenommen: Set<String>, eigen: String): List<App> =
+        apps.filter { !it.system && it.paket != eigen && it.paket !in bekannt && it.paket !in ausgenommen }
+            .sortedBy { it.paket }
+
+    fun mitteilung(a: App): Mitteilung = Mitteilung(
+        stufe = Meldestufe.WARNUNG,
+        schluessel = "zero-trust:${a.paket}",
+        titel = "Neue App pausiert: ${a.name}",
+        text = "„${a.name}“ wurde neu installiert und startet erst nach deiner Freigabe (mit PIN).",
+        detail = "Paket ${a.paket}",
+        ziel = Meldeziel.APPS,
+        aktion = "Freigeben",
+    )
+}
+
+/**
+ * **App-Prüfung #13/#14** (`APP_AUFFAELLIG`, WARNUNG; Warden `AppScanner`, `checkRequestedPermissions`): je Dritt-App
+ * die [Appbefund]e – Quelle (Sideload), kein Startsymbol, Bedienungshilfe, Overlay, Admin, Install-Erlaubnis
+ * angefordert, **neue gefährliche Rechte nach einem Update** (Vergleich mit den beim letzten Lauf angeforderten).
+ * Ein Ereignis je App und **neuer** Befund-Menge (danach still, bis ein Befund dazukommt); vertraute Apps, System
+ * und Vigil nie. Erster Lauf = Grundlinie ohne Ereignis. Gespeichert je Paket: gemeldete Befunde und angeforderte
+ * Rechte ([Appmerkmal]).
+ */
+class AppPruefungWaechter(private val q: Appquellen, private val u: Waechterumgebung) : Waechterlauf {
+    override val waechter: Waechter = Waechter.APP_PRUEFUNG
+
+    override fun laufen(): Laufbericht {
+        val apps = runCatching { q.leser.lesen() }.getOrNull()
+        val alle = runCatching { u.ablage.lesen() }.getOrNull()
+        val vertraut = runCatching { q.stand().vertraut }.getOrNull()
+        return when {
+            apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
+            alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            vertraut == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
+            else -> pruefen(apps, alle, vertraut)
+        }
+    }
+
+    private fun pruefen(apps: List<App>, alle: Grundlinien, vertraut: Set<String>): Laufbericht {
+        val alt = alle.von(waechter)
+        val dritt = apps.filter { !it.system && it.paket != q.eigenesPaket }.sortedBy { it.paket }
+        val zuMelden = mutableListOf<Pair<App, Set<Appbefund>>>()
+        val merkmale = dritt.associate { a ->
+            val m = alt?.namen?.get(a.paket)?.let(Appmerkmal::lesen)
+            val befunde = AppBewerter.befunde(a, m?.rechte)
+            val melden = alt != null && a.paket !in vertraut && befunde.isNotEmpty() &&
+                !(m?.gemeldet.orEmpty()).containsAll(befunde)
+            if (melden) zuMelden += a to befunde
+            a.paket to Appmerkmal(befunde - Appbefund.NEUE_RECHTE, a.angefordert).text
+        }
+        val neu = Grundlinie(merkmale.keys, namen = merkmale, gesetztWandMs = alt?.gesetztWandMs ?: u.uhr.wandMs())
+        val gespeichert = u.ablage.schreiben(alle.mit(waechter, neu)).isSuccess
+        if (alt == null) {
+            val auffaellig = dritt.count { AppBewerter.verdaechtig(it) }
+            u.zustand(waechter, "Grundlinie gesetzt: ${dritt.size} Dritt-Apps, davon $auffaellig auffällig")
+        }
+        zuMelden.forEach { (a, b) -> u.ereignis(ereignis(a, b, alt?.namen?.get(a.paket))) }
+        if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
+        u.gesundheit.erfolg(waechter)
+        return Laufbericht(waechter, "${dritt.size} Dritt-Apps, neu gemeldet ${zuMelden.size}", zuMelden.size)
+    }
+
+    private fun ereignis(a: App, befunde: Set<Appbefund>, alt: String?): Ereignis {
+        val neueRechte = alt?.let(Appmerkmal::lesen)?.let { AppBewerter.neueRechte(a, it.rechte) }.orEmpty()
+        val detail = listOfNotNull(
+            "Paket ${a.paket}",
+            "Quelle ${a.installer ?: "keine"} (${a.quelle.name.lowercase()})",
+            "Befunde ${befunde.sorted().joinToString { it.name }}",
+            neueRechte.takeIf { it.isNotEmpty() }
+                ?.let { r -> "neu angefordert ${r.joinToString { AppBewerter.kurz(it) }}" },
+        ).joinToString(" · ")
+        val nutzlast = mapOf(
+            PAKET to a.paket,
+            NAME to a.name,
+            BEFUND to befunde.sorted().joinToString("; ") { it.text },
+            DETAIL to detail,
+        )
+        return Ereignis(Ereignisart.APP_AUFFAELLIG, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast)
+    }
+}
+
+/** Gespeichertes Merkmal einer App: gemeldete Befunde und angeforderte gefährliche Rechte (`g=…|r=…`). */
+data class Appmerkmal(val gemeldet: Set<Appbefund>, val rechte: Set<String>) {
+    val text: String
+        get() = "g=" + gemeldet.sorted().joinToString(",") { it.name } + "|r=" + rechte.sorted().joinToString(",")
+
+    companion object {
+        fun lesen(text: String): Appmerkmal? = runCatching {
+            val teile = text.split('|').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            Appmerkmal(
+                teile["g"].orEmpty().split(',').filter { it.isNotEmpty() }
+                    .mapTo(sortedSetOf()) { Appbefund.valueOf(it) },
+                teile["r"].orEmpty().split(',').filterTo(sortedSetOf()) { it.isNotEmpty() },
+            )
+        }.getOrNull()
+    }
+}
+
+/**
+ * **Berechtigungs-Wächter #15** (`permission_guard`, optional, Standard aus; Warden `PermissionGuardManager`): im
+ * 24-h-Lauf und nach Paket-Signalen werden **verdächtigen** Dritt-Apps (bleibender Befund der App-Prüfung, nicht
+ * vertraut) die **gewährten gefährlichen Rechte entzogen** – über den Änderungspfad ([entziehen] erteilt
+ * `Auftrag.Rechte(entziehen, REAKTION)`, L3 schützt Notfall-Apps). **Nie erteilen** (Sensorrechte schon gar nicht);
+ * kein Einfrieren (E-25). Entzogen ⇒ Zustandszeile und Mitteilung WARNUNG „Rechte entzogen“.
+ */
+class BerechtigungsWaechter(
+    private val q: Appquellen,
+    private val u: Waechterumgebung,
+    private val aktiv: () -> Boolean,
+    private val entziehen: (String, Set<String>) -> Ergebnis,
+) : Waechterlauf {
+    override val waechter: Waechter = Waechter.BERECHTIGUNGEN
+
+    override fun laufen(): Laufbericht {
+        val an = runCatching(aktiv).getOrDefault(false)
+        val apps = if (an) runCatching { q.leser.lesen() }.getOrNull() else null
+        val vertraut = if (an) runCatching { q.stand().vertraut }.getOrNull() else null
+        return when {
+            !an -> {
+                u.gesundheit.erfolg(waechter)
+                Laufbericht(waechter, "aus (permission_guard nicht im Soll)")
+            }
+            apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
+            vertraut == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
+            else -> durchgehen(apps, vertraut)
+        }
+    }
+
+    private fun durchgehen(apps: List<App>, vertraut: Set<String>): Laufbericht {
+        val ziele = Berechtigungen.ziele(apps, vertraut, q.eigenesPaket)
+        val gescheitert = ziele.filterNot { behandeln(it) }.map { it.name }
+        if (gescheitert.isNotEmpty()) return u.ausfall(waechter, "Entzug gescheitert: ${gescheitert.joinToString()}")
+        u.gesundheit.erfolg(waechter)
+        return Laufbericht(waechter, "${apps.size} Apps, ${ziele.size} verdächtig mit gewährten Rechten")
+    }
+
+    private fun behandeln(a: App): Boolean {
+        val rechte = a.gewaehrt.joinToString { AppBewerter.kurz(it) }
+        return when (val e = runCatching { entziehen(a.paket, a.gewaehrt) }.getOrNull()) {
+            is Ergebnis.Ausgefuehrt -> {
+                u.zustand(waechter, "Rechte entzogen: ${a.name} ($rechte)")
+                q.mitteilen(Berechtigungen.mitteilung(a, rechte))
+                e.abbruch == null
+            }
+            is Ergebnis.Verweigert -> {
+                u.zustand(waechter, "Rechte nicht entzogen: ${a.name} – ${e.codes.ifEmpty { listOf(e.grund) }}")
+                Pruefcode.L3_KRITISCHES_PAKET in e.codes
+            }
+            else -> false
+        }
+    }
+}
+
+/** Reine Regeln des Berechtigungs-Wächters (Eigenschaft PP1). */
+object Berechtigungen {
+    /** Verdächtige, nicht vertraute Dritt-Apps mit mindestens einem gewährten gefährlichen Recht. */
+    fun ziele(apps: List<App>, vertraut: Set<String>, eigen: String): List<App> = apps.filter {
+        !it.system && it.paket != eigen && it.paket !in vertraut && it.gewaehrt.isNotEmpty() &&
+            AppBewerter.verdaechtig(it)
+    }.sortedBy { it.paket }
+
+    fun mitteilung(a: App, rechte: String): Mitteilung = Mitteilung(
+        stufe = Meldestufe.WARNUNG,
+        schluessel = "rechte:${a.paket}",
+        titel = "Rechte entzogen: ${a.name}",
+        text = "Vigil hat der auffälligen App „${a.name}“ gefährliche Rechte entzogen ($rechte).",
+        detail = "Paket ${a.paket}",
+        ziel = Meldeziel.APPS,
+        aktion = "Ansehen",
+    )
+}

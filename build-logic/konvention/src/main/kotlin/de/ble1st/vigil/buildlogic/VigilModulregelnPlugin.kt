@@ -88,7 +88,7 @@ abstract class PruefeModulgraph : DefaultTask() {
 internal object Modulregeln {
     private val ALLE = setOf(
         ":app", ":kern", ":geraet", ":daten", ":waechter", ":laufzeit", ":design", ":ui", ":testing",
-        ":pruefung-architektur",
+        ":pruefung-architektur", ":testapk",
     )
 
     /** Erlaubte Modulabhängigkeiten im Produktionscode. */
@@ -101,8 +101,10 @@ internal object Modulregeln {
         ":waechter" to setOf(":kern", ":daten"),
         ":laufzeit" to setOf(":kern", ":daten", ":geraet", ":waechter"),
         ":ui" to setOf(":kern", ":design"),
-        ":app" to ALLE - ":app" - ":testing" - ":pruefung-architektur",
+        ":app" to ALLE - ":app" - ":testing" - ":pruefung-architektur" - ":testapk",
         ":pruefung-architektur" to emptySet(),
+        // Installations-Probe für den Emulatortest (M4 Dl. 3): hängt von nichts ab, niemand hängt von ihr ab.
+        ":testapk" to emptySet(),
     )
 
     /** Ausdrückliche Verbote mit Begründung (für eine klare Meldung). */

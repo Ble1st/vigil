@@ -35,6 +35,9 @@ enum class Meldekanal(val id: String) {
 object Meldeziel {
     const val EXTRA: String = "de.ble1st.vigil.extra.ZIEL"
     const val MELDUNGEN: String = "Meldungen"
+
+    /** Seite „Apps“ (pausierte neue Apps freigeben, entzogene Rechte; Seite in Dl. 4). */
+    const val APPS: String = "Apps"
     private const val WAECHTER = "Waechter/"
 
     fun waechter(id: String): String = WAECHTER + id
@@ -42,4 +45,26 @@ object Meldeziel {
     /** `Waechter/{id}` → id, sonst `null`. */
     fun waechterId(ziel: String): String? =
         ziel.removePrefix(WAECHTER).takeIf { ziel.startsWith(WAECHTER) && it.isNotEmpty() }
+}
+
+/**
+ * Eine **Mitteilung ohne Ereignisart** (M4 Dl. 3): was eine Reaktion eines Wächters bewirkt hat – „Neue App
+ * pausiert“ (Zero-Trust #12), „Rechte entzogen“ (#15). Das Ereignis dazu ist die App-Prüfung; die Mitteilung sagt
+ * nur, was Vigil getan hat, und bietet einen Weg zurück an ([aktion] öffnet [ziel]). Kanal nach [stufe], HINWEIS
+ * postet nie (E-59).
+ *
+ * @property schluessel Sache der Mitteilung (gleiche Sache ersetzt die alte Benachrichtigung).
+ * @property text Klartext mit App-Namen, ohne Paketnamen; [detail] mit Rohkennungen.
+ */
+data class Mitteilung(
+    val stufe: Meldestufe,
+    val schluessel: String,
+    val titel: String,
+    val text: String,
+    val detail: String? = null,
+    val ziel: String = Meldeziel.MELDUNGEN,
+    val aktion: String? = null,
+) {
+    /** Langtext der Benachrichtigung. */
+    val lang: String get() = listOfNotNull(text, detail?.let { "Detail: $it" }).joinToString("\n")
 }

@@ -207,6 +207,30 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun pausiert(paket: String) = lies(paket in pausiert)
 
+    /** Gefährliche Rechte je Paket → gewährt; [verweigertRechte] = von der Verwaltung verweigert. */
+    val rechte = mutableMapOf<String, MutableMap<String, Boolean>>()
+    val verweigertRechte = mutableMapOf<String, MutableSet<String>>()
+
+    /** Jeder `setPermissionGrantState` als (Paket, Recht, verweigern). */
+    val rechtAufrufe = mutableListOf<Triple<String, String, Boolean>>()
+
+    override fun gefaehrlicheRechte(paket: String): Map<String, Boolean> = lies(rechte[paket].orEmpty().toMap())
+
+    override fun rechtVerweigert(paket: String, recht: String): Boolean =
+        lies(recht in verweigertRechte[paket].orEmpty())
+
+    override fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean {
+        rechtAufrufe += Triple(paket, recht, verweigern)
+        val v = verweigertRechte.getOrPut(paket) { mutableSetOf() }
+        if (verweigern) {
+            v += recht
+            rechte[paket]?.set(recht, false)
+        } else {
+            v -= recht
+        }
+        return true
+    }
+
     override fun sperren() {
         gesperrt++
     }

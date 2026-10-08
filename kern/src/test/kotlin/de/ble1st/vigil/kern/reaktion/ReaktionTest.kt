@@ -142,12 +142,17 @@ class ReaktionTest {
         )
         val fremd = w.reaktionen.reagieren(w.ereignis(Ereignisart.BEDIENUNGSHILFE_NEU), false)
         assertTrue(fremd.all { it.ok }) { "$fremd" }
-        assertEquals(listOf("pausieren:${ReaktionsWelt.APP}", "rechte:${ReaktionsWelt.APP}"), w.laufzeit.aufrufe)
+        assertEquals(
+            listOf("pausieren:${ReaktionsWelt.APP}", "entziehen:${ReaktionsWelt.APP}"),
+            w.pfad.pakete.aufrufe,
+        )
+        // seit M4 Dl. 3 über den Änderungspfad: Kopfzeilen mit Herkunft REAKTION
+        assertTrue(w.pfad.protokoll.zeilen.all { it.herkunft == Herkunft.REAKTION })
         val notfall = w.ereignis(Ereignisart.BEDIENUNGSHILFE_NEU, mapOf(PAKET to Beispiele.NOTFALL))
         val r = w.reaktionen.reagieren(notfall, false)
         assertTrue(r.none { it.ok }) { "$r" }
         assertTrue(r.first().text.contains(Pruefcode.L3_KRITISCHES_PAKET.name))
-        assertEquals(2, w.laufzeit.aufrufe.size)
+        assertEquals(2, w.pfad.pakete.aufrufe.size)
     }
 
     @Test

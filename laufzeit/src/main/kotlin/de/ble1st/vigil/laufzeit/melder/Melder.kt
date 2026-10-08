@@ -14,6 +14,7 @@ import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -53,11 +54,29 @@ class Melder(
         posten(Meldekanal.AUSFALL, ("ausfall:" + befund.quelle).hashCode(), titel, befund.text, ziel)
     }
 
+    /**
+     * Mitteilung über eine Wächter-Reaktion („Neue App pausiert“): Kanal nach Stufe (HINWEIS nie), privat wie jede
+     * Meldung, mit Knopf [Mitteilung.aktion], der wie das Antippen das Ziel öffnet (Seite Apps, Freigabe mit PIN).
+     */
+    override fun mitteilen(m: Mitteilung) {
+        val kanal = Meldekanal.fuer(m.stufe) ?: return
+        val nummer = ("mitteilung:" + m.schluessel).hashCode()
+        posten(kanal, nummer, m.titel, m.lang, m.ziel, m.text, m.aktion)
+    }
+
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 
-    @Suppress("LongParameterList") // Kurztext getrennt vom Langtext (BigText)
-    private fun posten(kanal: Meldekanal, nummer: Int, titel: String, text: String, ziel: String, kurz: String = text) {
+    @Suppress("LongParameterList") // Kurztext getrennt vom Langtext (BigText), optionaler Knopf
+    private fun posten(
+        kanal: Meldekanal,
+        nummer: Int,
+        titel: String,
+        text: String,
+        ziel: String,
+        kurz: String = text,
+        aktion: String? = null,
+    ) {
         val nm = NotificationManagerCompat.from(app)
         val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
         if (recht != PackageManager.PERMISSION_GRANTED || !nm.areNotificationsEnabled()) {
@@ -82,6 +101,7 @@ class Melder(
             .setPriority(prioritaet(kanal))
             .setContentIntent(oeffnen(ziel, nummer))
             .setAutoCancel(true)
+            .apply { aktion?.let { addAction(0, it, oeffnen(ziel, nummer)) } }
             .build()
         runCatching { nm.notify(nummer, n) }
             .onSuccess {

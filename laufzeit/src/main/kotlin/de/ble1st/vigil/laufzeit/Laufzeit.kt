@@ -57,8 +57,13 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         return "Dienststart: ${w.size} Wächter, ${w.sumOf { it.ereignisse }} Ereignisse"
     }
 
-    /** 24-h-Lauf: Hook Berechtigungs-Wächter (M4 Dl. 3), Auto-Revoke-Zustand (M6, E-17). */
-    fun tagesLauf(): String = hook(TAGESLAUF)
+    /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16 (E-17). */
+    fun tagesLauf(): String {
+        val w = ablaeufe.waechter.taeglich()
+        if (w.isEmpty()) return hook("Tageslauf: keine Wächter")
+        val text = w.joinToString { b -> "${b.waechter.name} ${b.ausfall?.let { "Ausfall ($it)" } ?: b.text}" }
+        return hook("Tageslauf: $text")
+    }
 
     /** 7-d-Lauf: Hook Wochenbericht und Export-Erinnerung (M6). */
     fun wochenLauf(): String = hook(WOCHENLAUF)
@@ -77,7 +82,6 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     private companion object {
         const val TAG = "VigilTakt"
-        const val TAGESLAUF = "Berechtigungs-Wächter: ab Dl. 3; Auto-Revoke: ab M6"
         const val WOCHENLAUF = "Wochenbericht und Export-Erinnerung: ab M6"
     }
 }

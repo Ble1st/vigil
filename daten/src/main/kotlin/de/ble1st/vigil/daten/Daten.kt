@@ -10,6 +10,7 @@ import de.ble1st.vigil.daten.schluessel.KeystorePfeffer
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.daten.schluessel.Schluesselquelle
 import de.ble1st.vigil.daten.schluessel.SicherZufall
+import de.ble1st.vigil.daten.speicher.AppSpeicher
 import de.ble1st.vigil.daten.speicher.Besitzlisten
 import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.BremseSpeicher
@@ -68,6 +69,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val exporteur: Exporteur = Exporteur(protokollDatei)
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
+    val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
 
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }

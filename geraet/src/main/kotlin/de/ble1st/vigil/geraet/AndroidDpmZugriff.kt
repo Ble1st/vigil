@@ -6,7 +6,9 @@ import android.app.admin.FactoryResetProtectionPolicy
 import android.app.admin.SystemUpdatePolicy
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -207,6 +209,32 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
         dpm.setPackagesSuspended(admin, pakete.toTypedArray(), an).toList()
 
     override fun pausiert(paket: String): Boolean = dpm.isPackageSuspended(admin, paket)
+
+    @Suppress("DEPRECATION") // protectionLevel: getProtection() liefert dasselbe, PROTECTION_MASK_BASE ist knapper
+    override fun gefaehrlicheRechte(paket: String): Map<String, Boolean> {
+        val pm = app.packageManager
+        val info = pm.getPackageInfo(paket, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+        val rechte = info.requestedPermissions.orEmpty()
+        val flags = info.requestedPermissionsFlags ?: IntArray(rechte.size)
+        return rechte.indices.filter { i ->
+            runCatching {
+                val schutz = pm.getPermissionInfo(rechte[i], 0).protectionLevel
+                schutz and PermissionInfo.PROTECTION_MASK_BASE == PermissionInfo.PROTECTION_DANGEROUS
+            }.getOrDefault(false)
+        }.associate { i -> rechte[i] to (flags.getOrElse(i) { 0 } and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0) }
+    }
+
+    override fun rechtVerweigert(paket: String, recht: String): Boolean =
+        dpm.getPermissionGrantState(admin, paket, recht) == DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+
+    override fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean {
+        val zustand = if (verweigern) {
+            DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+        } else {
+            DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+        }
+        return dpm.setPermissionGrantState(admin, paket, recht, zustand)
+    }
 
     override fun sperren() = dpm.lockNow()
 

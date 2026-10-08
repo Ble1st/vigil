@@ -2,8 +2,8 @@ package de.ble1st.vigil.kern.waechter
 
 /**
  * Die Wächter und Abläufe, deren Gesundheit Vigil führt (Plan §5.1 #23, Warden `data/GuardHealth.kt` `enum Guard`).
- * Gespeichert wird der Name: nie umbenennen, nur anhängen. Die Wächter K-B #1–#11 seit M4 Dl. 2, #12–#20 folgen
- * in Dl. 3, die Automaten in M5. [titel] ist der Anzeigename (Quelle in Protokoll und Meldung).
+ * Gespeichert wird der Name: nie umbenennen, nur anhängen. Die Wächter K-B #1–#11 seit M4 Dl. 2, #12–#20 seit
+ * Dl. 3, die Automaten in M5. [titel] ist der Anzeigename (Quelle in Protokoll und Meldung).
  */
 enum class Waechter(val titel: String) {
     /** Soll-Abgleich (#21) im 6-h-Takt und beim Boot. */
@@ -47,4 +47,28 @@ enum class Waechter(val titel: String) {
 
     /** #11 Standard-Apps SMS/Telefon/Browser/Assistent/Startbildschirm (`STANDARD_APP_GEAENDERT`). */
     STANDARD_APPS("Standard-Apps"),
+
+    /** #12 Zero-Trust: neue Apps pausieren (`app_allowlist_suspension`, Reaktion über den Änderungspfad). */
+    ZERO_TRUST("Zero-Trust"),
+
+    /** #13/#14 App-Prüfung: Quelle, Startsymbol, Sonderrechte, neue Rechte nach Update (`APP_AUFFAELLIG`). */
+    APP_PRUEFUNG("App-Prüfung"),
+
+    /** #15 Berechtigungs-Wächter: verdächtigen Apps gefährliche Rechte entziehen (`permission_guard`). */
+    BERECHTIGUNGEN("Berechtigungs-Wächter"),
+
+    /** #16 Auto-Revoke der Systemfunktion – nur Zustand (E-17). */
+    AUTO_REVOKE("Rechte ungenutzter Apps"),
+
+    /** #17 Kennungen: Gerätename, Bluetooth, Privates DNS, Captive Portal (`KENNUNG_GEAENDERT`). */
+    KENNUNGEN("Kennungen"),
+
+    /** #18 Konten (`KONTO_GEAENDERT`). */
+    KONTEN("Konten"),
+
+    /** #19 Wechseldatenträger (`DATENTRAEGER_EIN`/`DATENTRAEGER_AUS`). */
+    DATENTRAEGER("Datenträger"),
+
+    /** #20 Uhr und Hochwassermarke (`UHR_VERSTELLT`). */
+    UHR("Uhr"),
 }
