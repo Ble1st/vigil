@@ -11,7 +11,7 @@ import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Geraetezustand
-import de.ble1st.vigil.kern.reaktion.Melder
+import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.reaktion.NeustartMerker
 import de.ble1st.vigil.kern.reaktion.Neustartmarke
 import de.ble1st.vigil.kern.reaktion.ReaktionsSpeicher
@@ -74,8 +74,8 @@ class FakeNeustartMerker(var marke: Neustartmarke? = null, var schreibenScheiter
     }
 }
 
-/** Melder, der Meldungen und Ausfälle sammelt. */
-class FakeMelder : Melder {
+/** Melder-Fälschung (Port Meldungsport), die Meldungen und Ausfälle sammelt. */
+class FakeMelder : Meldungsport {
     val meldungen: MutableList<Pair<Ereignis, Meldestufe>> = mutableListOf()
     val ausfaelle: MutableList<Waechterbefund> = mutableListOf()
 

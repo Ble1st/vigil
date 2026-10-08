@@ -16,6 +16,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     // Der eine Strang (Plan §2.8): limitedParallelism(1) + SupervisorJob.
     implementation(libs.kotlinx.coroutines.core)
+    // Melder (NotificationCompat, ContextCompat).
+    implementation(libs.androidx.core.ktx)
     // Takte 6 h / 24 h / 7 d und Boot-Arbeit (Plan §2.8).
     implementation(libs.androidx.work.runtime)
     testImplementation(project(":testing"))

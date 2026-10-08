@@ -18,7 +18,7 @@ import de.ble1st.vigil.kern.protokoll.Kettenpruefung
  * @property nachher Befund nach Bereinigung des Endes und Nachziehen des Kopfes (bei `Abbruch`), sonst [vorher].
  * @property ende was am Dateiende bereinigt wurde (`null` = nichts angefasst).
  * @property ereignis `PROTOKOLL_BRUCH` bei einem Bruch – der Aufrufer reiht es in die Pipeline ein.
- * @property ausfall Ausfall-Meldung (WARNUNG), wenn die Kette nicht prüfbar ist (E-35) – an den Melder.
+ * @property ausfall Ausfall-Meldung (WARNUNG), wenn die Kette nicht prüfbar ist (E-35) – an den Meldungsport.
  * @property vermerk Zustandszeile zum Abbruch, die schon ins Protokoll geschrieben wurde (oder `null`).
  */
 data class Startbericht(

@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- E-44 (M4): App-Prüfung und Zero-Trust müssen als Device Owner jedes Paket sehen; Vigil wird nicht über Play
+         verteilt (Selbstupdate aus Datei). Die <queries> in :geraet bleiben zusätzlich (dokumentieren die Pakete,
+         die Prüfstelle und Faktensammler unbedingt brauchen). -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- Kein Backup: allowBackup aus, zusätzlich schließen beide Regeldateien alle Domänen aus. -->
     <application

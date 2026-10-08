@@ -58,8 +58,11 @@ interface NeustartMerker {
     fun schreiben(marke: Neustartmarke?): Result<Unit>
 }
 
-/** Port: Benachrichtigungen (`:laufzeit/meldung`, 3 Kanäle, M4). Hinweise erreichen ihn nie. */
-interface Melder {
+/**
+ * Port: Benachrichtigungen (`:laufzeit/melder/Melder`, 3 Kanäle, E-59). Die Stufe wählt den Kanal
+ * ([de.ble1st.vigil.kern.ereignis.Meldekanal.fuer]); **HINWEIS erzeugt nie eine Benachrichtigung**.
+ */
+interface Meldungsport {
     fun melden(ereignis: Ereignis, stufe: Meldestufe)
 
     /** Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. */
@@ -81,7 +84,7 @@ data class Reaktionsports(
     val geraet: Reaktionsgeraet,
     val zustand: Geraetezustand,
     val merker: NeustartMerker,
-    val melder: Melder,
+    val melder: Meldungsport,
 )
 
 /** Ergebnis von [Reaktionen.neustartVonHand]. */

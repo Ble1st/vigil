@@ -263,6 +263,15 @@ class ArchitekturTest {
         ohneErzeuger(ereignisarten()),
     )
 
+    /** Plan §6.4 Regel 3, E-59: `NotificationChannel(` nur in `laufzeit/melder/Kanaele.kt` (drei Kanäle, `:kern`). */
+    @Test
+    fun `NotificationChannel nur in Kanaele`() = erwarteLeer(
+        "NotificationChannel( außerhalb von laufzeit/melder/Kanaele.kt (E-59)",
+        produktion().filter { d -> Regex("""\bNotificationChannel\s*\(""").containsMatchIn(nurCode(d.text)) }
+            .filterNot { it.path.endsWith("/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/melder/Kanaele.kt") }
+            .map { it.path },
+    )
+
     /** E-4: kein Vordergrunddienst in `src/main` (nur `DeviceAdminService` als Prozessanker). */
     @Test
     fun `kein Vordergrunddienst in main`() = erwarteLeer(

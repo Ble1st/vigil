@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Boot-Abgleich nach Neustart (Plan §5.4 #49). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Melder (E-59): Vigil gewährt sich das Recht als Device Owner selbst (Inventur #61), kein Dialog. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
         <!-- Boot-Abgleich (M4): reiht nur die beschleunigte Boot-Arbeit ein. Nicht exportiert: BOOT_COMPLETED und

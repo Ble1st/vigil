@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Benachrichtigungen (E-59): drei Kanäle, private Inhalte, öffentliche Fassung ohne Details. -->
+<resources>
+    <string name="kanal_gefahr">Gefahr</string>
+    <string name="kanal_gefahr_text">Akute Gefahr für das Gerät – mit Ton. Auf dem Sperrbildschirm nur der Titel.</string>
+    <string name="kanal_warnungen">Warnungen</string>
+    <string name="kanal_warnungen_text">Abweichungen und Ausfälle von Wächtern.</string>
+    <string name="kanal_bericht">Bericht</string>
+    <string name="kanal_bericht_text">Wochenbericht und Erinnerung an den Export.</string>
+
+    <!-- Öffentliche Fassung (Sperrbildschirm): ohne Paketnamen, ohne Details. -->
+    <string name="melder_oeffentlich_gefahr">Vigil: Gefahr erkannt</string>
+    <string name="melder_oeffentlich_warnung">Vigil: Warnung</string>
+    <string name="melder_oeffentlich_text">Entsperren, um Details zu sehen.</string>
+
+    <string name="melder_ausfall">Ausfall: %1$s</string>
+    <string name="melder_soll_abweichung">Schutz weicht vom Soll ab</string>
+    <string name="melder_protokoll_bruch">Protokollkette gebrochen</string>
+    <string name="melder_allgemein">Vigil meldet: %1$s</string>
+</resources>

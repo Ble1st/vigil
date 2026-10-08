@@ -5,9 +5,12 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import de.ble1st.vigil.kern.aenderung.Kachelschritt
 import de.ble1st.vigil.kern.aenderung.Kachelstand
+import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
 
 /**
@@ -25,13 +28,40 @@ class Kacheldienst(private val d: Dienste, private val app: Context) : Kachelbed
 
     override fun antippen(art: Kachelart, fertig: (Kachelschritt) -> Unit) = d.strang.einreihen {
         val s = runCatching { d.kachelschalter.antippen(art) }.getOrDefault(Kachelschritt.NichtVerfuegbar)
-        if (s is Kachelschritt.Verschaerft) Log.i(TAG, "Kachel $art verschärft: ${s.ergebnis.javaClass.simpleName}")
+        if (s is Kachelschritt.Verschaerft) {
+            Log.i(TAG, "Kachel $art verschärft: ${s.ergebnis.javaClass.simpleName}")
+            gescheitert(s.ergebnis)?.let { grund -> warnen(art, grund) }
+        }
         haupt.post { fertig(s) }
+    }
+
+    /**
+     * E-57: Eine gescheiterte Kachel-Verschärfung (Selbsttest, Prüfstelle, Rücklesen …) wird als WARNUNG gemeldet
+     * (Kanal `warnungen`) und steht im Protokoll – als Ausfall-Befund über die Pipeline, keine Ereignisart.
+     */
+    private fun warnen(art: Kachelart, grund: String) {
+        val text = "Sperren über die Kachel gescheitert: $grund"
+        d.ereignisse.befund(Waechterbefund(quelle(art), Befundart.AUSFALL, text, d.uhr.wandMs(), d.uhr.laufMs()))
     }
 
     override fun entschaerfen(art: Kachelart): Intent = KachelEntschaerfenActivity.intent(app, art)
 
     private companion object {
         const val TAG = "Vigil"
+
+        fun quelle(art: Kachelart): String = when (art) {
+            Kachelart.USB_UEBERTRAGUNG -> "Kachel USB-Übertragung"
+            Kachelart.NEUSTART -> "Kachel Neustart"
+        }
+
+        /** Grund, wenn die Verschärfung nicht bestätigt wirkt; `null` = gesetzt und rückgelesen. */
+        fun gescheitert(e: Ergebnis): String? = when (e) {
+            is Ergebnis.Ausgefuehrt -> if (e.sollBestaetigt) null else "Rücklesen bestätigt die Sperre nicht"
+            is Ergebnis.Verweigert ->
+                listOf(e.grund, e.codes.joinToString()).filter { it.isNotEmpty() }.joinToString(" – ")
+            is Ergebnis.Abgebrochen -> e.grund
+            is Ergebnis.BrauchtBestaetigung -> "Rückfrage der Prüfstelle (nur in der App möglich)"
+            is Ergebnis.BrauchtFrischePin -> "PIN nötig (nur in der App möglich)"
+        }
     }
 }

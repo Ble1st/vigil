@@ -21,6 +21,7 @@ import de.ble1st.vigil.geraet.Massnahmentabelle
 import de.ble1st.vigil.geraet.Massnahmenwerte
 import de.ble1st.vigil.geraet.Neustart
 import de.ble1st.vigil.geraet.Pakete
+import de.ble1st.vigil.geraet.Selbstgewaehrung
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
@@ -40,15 +41,17 @@ import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
-import de.ble1st.vigil.laufzeit.LogMelder
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Bootschritte
 import de.ble1st.vigil.laufzeit.boot.Bootumgebung
+import de.ble1st.vigil.laufzeit.melder.Kanaele
+import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Takte
@@ -102,7 +105,12 @@ class Dienste(context: Context) {
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
     )
 
-    private val melder = LogMelder()
+    /** Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“. */
+    val melder: Melder = Melder(
+        app,
+        fehler = { grund -> gesundheit.ausfall(Waechter.MELDER, grund) },
+        erfolg = { gesundheit.erfolg(Waechter.MELDER) },
+    )
 
     /** Reaktionen (Pipeline) und der Neustart von Hand (Neustart-Kachel, mit PIN). */
     val reaktionen: Reaktionen = Reaktionen(
@@ -171,6 +179,9 @@ class Dienste(context: Context) {
     /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]); Takte planen (KEEP). */
     fun starten() = strang.einreihen {
         startroutine()
+        // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.
+        runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
+        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${Selbstgewaehrung(app).benachrichtigungen()}")
         runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
     }
 

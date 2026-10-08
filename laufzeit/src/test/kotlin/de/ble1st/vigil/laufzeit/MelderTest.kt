@@ -1,0 +1,91 @@
+package de.ble1st.vigil.laufzeit
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.IDS
+import de.ble1st.vigil.kern.ereignis.Meldekanal
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.melder.Kanaele
+import de.ble1st.vigil.laufzeit.melder.Melder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+
+/** Melder (E-59): drei Kanäle, privat mit öffentlicher Fassung ohne Details, HINWEIS postet nichts. */
+@RunWith(AndroidJUnit4::class)
+class MelderTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val nm = app.getSystemService(NotificationManager::class.java)
+    private val fehler = mutableListOf<String>()
+    private val melder = Melder(app, fehler = { fehler += it })
+
+    @Before
+    fun recht() = shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun ereignis(art: Ereignisart, stufe: Meldestufe = art.stufe) =
+        Ereignis(art, 1L, 2L, "Soll-Abgleich", mapOf(IDS to "usb_file_transfer", BEFUND to "Zeile 2"), stufe)
+
+    @Test
+    fun `drei Kanaele mit fester Wichtigkeit, privat auf dem Sperrbildschirm`() {
+        Kanaele.anlegen(app)
+        val kanaele = nm.notificationChannels.associateBy { it.id }
+        assertEquals(setOf("gefahr", "warnungen", "bericht"), kanaele.keys)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, kanaele.getValue("gefahr").importance)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, kanaele.getValue("warnungen").importance)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, kanaele.getValue("bericht").importance)
+        assertTrue(kanaele.values.all { it.lockscreenVisibility == Notification.VISIBILITY_PRIVATE })
+    }
+
+    @Test
+    fun `Stufe waehlt den Kanal, Inhalt privat, oeffentliche Fassung ohne Details, HINWEIS postet nichts`() {
+        Kanaele.anlegen(app)
+        melder.melden(ereignis(Ereignisart.BILDSCHIRM_AUS), Meldestufe.HINWEIS)
+        assertTrue(shadowOf(nm).allNotifications.isEmpty())
+
+        melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
+        melder.melden(ereignis(Ereignisart.SOLL_ABWEICHUNG), Meldestufe.WARNUNG)
+        val alle = shadowOf(nm).allNotifications
+        assertEquals(listOf("gefahr", "warnungen"), alle.map { it.channelId })
+        alle.forEach { n ->
+            assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+            val oeffentlich = requireNotNull(n.publicVersion) { "öffentliche Fassung fehlt" }
+            val text = oeffentlich.extras.getCharSequence(Notification.EXTRA_TEXT).toString() +
+                oeffentlich.extras.getCharSequence(Notification.EXTRA_TITLE)
+            assertTrue("öffentlich ohne Details: $text", !text.contains("usb_file_transfer"))
+            assertEquals("vigil_" + n.channelId, n.group)
+        }
+        assertEquals(mapOf(Meldekanal.GEFAHR to 1, Meldekanal.WARNUNGEN to 1), melder.zaehler())
+    }
+
+    @Test
+    fun `Ausfall postet im Kanal Warnungen und oeffnet die Waechter-Seite`() {
+        Kanaele.anlegen(app)
+        melder.ausfall(Waechterbefund(Waechter.SOLL_ABGLEICH.titel, Befundart.AUSFALL, "Gerät nicht lesbar", 1L, 2L))
+        val n = shadowOf(nm).allNotifications.single()
+        assertEquals("warnungen", n.channelId)
+        val ziel = shadowOf(n.contentIntent).savedIntent.getStringExtra(Meldeziel.EXTRA)
+        assertEquals("Waechter/SOLL_ABGLEICH", ziel)
+    }
+
+    @Test
+    fun `ohne Benachrichtigungsrecht kein Posten, sondern Ausfall-Grund`() {
+        shadowOf(nm).setNotificationsEnabled(false)
+        melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
+        assertTrue(shadowOf(nm).allNotifications.isEmpty())
+        assertEquals(listOf("Benachrichtigungen nicht erlaubt"), fehler)
+    }
+}

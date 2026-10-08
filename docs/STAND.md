@@ -1,9 +1,10 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)** · Meilenstein **M3 Bedienung Kern abgeschlossen (Durchlauf 3
-von 3:** Kacheln, Entschärfen-Activity, sichere Fenster überall, PIN vergessen, Info; E-51…E-54). Offen:
-Sonnet-Emulatortest **M3 gesamt** (Anleitung „Emulatortest M3 (Gesamt)“ unten), danach M4.
-M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)**, Unreleased 0.5.0 · Meilenstein **M4 Wächter K-B +
+Infrastruktur, Durchlauf 1 von 4 fertig** (Laufzeit-Infrastruktur und M3-Befunde; E-55…E-59). Offen: Sonnet-Kurztest
+„Emulatortest M4 Dl. 1“ (Anleitung unten), danach M4 Dl. 2 (Wächter K-B Teil 1).
+M3 am Emulator im Kern grün (`docs/GERAETETEST-VIGIL-M3-2026-10-08.md`, Befunde 1–14 in M4 Dl. 1 bearbeitet),
+M2 grün (V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -286,6 +287,72 @@ M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hin
   M7 `Update`. (`Vorschau` führt auf die Stufen-Seite; `Info` hat seit Dl. 3 eine Grundfassung, Integrität/DO-Status/
   Absturzgründe kommen in M7.)
 
+### M4 Durchlauf 1 (Laufzeit-Infrastruktur, M3-Befunde) – 08.10.2026
+
+- **Entscheidungen E-55…E-59** im Plan: Neustart-Kachel PIN **oder** Biometrie (E-55, Umsetzung Dl. 4), PIN vergessen:
+  Code zuerst, Erfolg setzt die Bremse zurück (E-56), gescheiterte Kachel-Verschärfung ⇒ WARNUNG (E-57), M3-Befunde
+  10/12 kein Mangel (E-58), genau drei Kanäle, HINWEIS nie als Benachrichtigung (E-59).
+- **Strang** (`:laufzeit/VigilStrang`): `CoroutineScope` mit `Dispatchers.Default.limitedParallelism(1)` +
+  `SupervisorJob`, FIFO, ersetzt `EinStrang`; `warten(frist)` für Worker. Debug-Build: DPM (`:geraet/
+  Hauptfadenpruefung`, jeder DPM-Zugriff in `AndroidDpmZugriff`) und Keystore (`:daten/Fadenpruefung`) **nie auf dem
+  Hauptfaden** – Verstoß = harter Abbruch mit Ort (Logtag `VigilFaden`); Release prüft nicht, Robolectric nie.
+- **Prozessanker** `VigilAdminService` (E-4, kein Vordergrunddienst): `Anker` meldet in `onCreate` **3 Empfänger**
+  (System: `SCREEN_ON/OFF`, `USER_PRESENT`, `USB_STATE`, `USB_DEVICE/ACCESSORY_ATTACHED`, `TIME_CHANGED`,
+  `TIMEZONE_CHANGED`, `ACTION_SHUTDOWN`, `SIM_STATE_CHANGED`; Pakete `PACKAGE_ADDED/REPLACED/REMOVED` mit Schema
+  `package`; Datenträger `MEDIA_MOUNTED/EJECT` mit Schema `file`) und **4 Beobachter** (`ENABLED_ACCESSIBILITY_SERVICES`,
+  `enabled_notification_listeners`, `ADB_ENABLED`, `DEVELOPMENT_SETTINGS_ENABLED`) an, `onDestroy` meldet ab. Jeder
+  Empfang wird als `Systemereignis` (eigene Klasse, **keine** Ereignisart) über den `Verteiler` auf den Strang gereicht
+  (Zähler, Logtag `VigilSignal`, Leser-Schnittstelle `Signalleser` für Dl. 2/3). **`BILDSCHIRM_AUS` und `ENTSPERRT`
+  erzeugen jetzt ihre Ereignisart.**
+- **Device-Admin-Rückrufe** (`VigilAdminEmpfaenger`, `VigilDeviceAdminReceiver` erbt, Name unverändert):
+  `onPasswordFailed/Succeeded/Changed`, `onSecurityLogsAvailable`, `onNetworkLogsAvailable`,
+  `onLockTaskModeEntering/Exiting`, `onEnabled`, `onTransferOwnershipComplete` → nur einreihen.
+- **Boot-Abgleich #49** (`BootEmpfaenger` für `BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` → beschleunigte `BootArbeit`):
+  9 einzeln abgesicherte Schritte – Daten/Migration, Selbsttest, Selbstschutz (nur wenn `self_protection` im Soll),
+  Soll-Abgleich, Boot-Spur-Marke (`waechter/bootspur.json`, Bewertung M5), Vor-Neustart-Sicherheitsprotokoll
+  (`retrievePreRebootSecurityLogs` → `waechter/sicherheit_vor_neustart.json`, Auswertung Dl. 2), Takte planen, Kiosk
+  (M6), `GESTARTET` (nur nach Neustart). Fehler ⇒ Zustandszeile mit Schritt + Ausfall „Boot-Abgleich“, nächster
+  Schritt läuft weiter; am Ende eine Zusammenfassung.
+- **Worker-Takte** (`Takte`, `KEEP`, keine Bedingungen): `vigil_6h` (`SechsStundenLauf`: Soll-Abgleich, Kettenprüfung,
+  Flutschutz abschließen; Hooks Wächter-Grundlinien Dl. 2/3, Termin-Selbstheilung M5), `vigil_24h` (`TagesLauf`: Hook
+  Berechtigungs-Wächter Dl. 3), `vigil_7d` (`WochenLauf`: Hook Wochenbericht M6); geplant beim Prozessstart und im
+  Boot-Abgleich.
+- **Soll-Abgleich #21** (`:kern/waechter/SollAbgleich` rein + `:laufzeit/takt/Abgleichlauf`): Rücklesen über die
+  Maßnahmen, abweichende Soll-IDs (auch fremder Wert, E-52) **nur einschalten** über `Auftrag.Abgleich` (Herkunft
+  ABGLEICH), dann `SOLL_ABWEICHUNG` (WARNUNG) mit `ids` und `reparatur`; Rücklesen nicht möglich bzw. „am Gerät an,
+  nicht im Soll“ ⇒ **kein Ereignis**, eine Zustandszeile je Änderung; Soll/Gerät nicht lesbar ⇒ Ausfall.
+  Eigenschaft **PA1** „Abgleich erzeugt nie Lockerung“ (500 Fälle, mit echtem Pfad).
+- **Kettenalarm #22** (`Kettenwaechter`): Bruch ⇒ `PROTOKOLL_BRUCH` (GEFAHR, derselbe Bruch nur einmal), Abbruch ⇒
+  Zustandszeile (E-37), nicht prüfbar ⇒ Ausfall WARNUNG (E-35).
+- **Wächter-Gesundheit #23** (`:kern/waechter/Gesundheit`, Ablage `waechter/gesundheit.json`): je Wächter letzter
+  Lauf, letzter Erfolg, Ausfall-Grund/seit; Ausfall-Meldung (WARNUNG) **einmal je Ausfall**, Rückkehr nur als
+  Protokollzeile „wieder in Ordnung“. Wächter bisher: `SOLL_ABGLEICH`, `PROTOKOLLKETTE`, `BOOT_ABGLEICH`, `MELDER`.
+- **Melder** (`:laufzeit/melder`, Port `Meldungsport` – vorher `Melder` – in `:kern`): Kanäle `gefahr` (HIGH, Ton),
+  `warnungen` (DEFAULT), `bericht` (LOW), alle `VISIBILITY_PRIVATE`; Stufe → Kanal (`Meldekanal.fuer`), **HINWEIS
+  postet nie**; öffentliche Fassung nur „Vigil: Gefahr erkannt“/„Vigil: Warnung“; Gruppe je Kanal; Antippen öffnet
+  `Meldungen` bzw. bei Ausfall `Waechter/{id}` (Platzhalter-Seiten). Ohne Recht ⇒ Ausfall „Benachrichtigungen“.
+  **SelfGrant #61** (`:geraet/Selbstgewaehrung`): `POST_NOTIFICATIONS` als Device Owner selbst gewährt beim Start.
+  `LogMelder` entfernt.
+- **E-57:** scheitert eine Kachel-Verschärfung, schreibt `Kacheldienst` einen Ausfall-Befund (Protokoll + WARNUNG).
+- **Manifest:** `QUERY_ALL_PACKAGES` (E-44, `:app`, `<queries>` in `:geraet` bleibt), `POST_NOTIFICATIONS`,
+  `RECEIVE_BOOT_COMPLETED`, `BootEmpfaenger`; **kein** Vordergrunddienst.
+- **M3-Befunde:** 1 Bildschirmschutz wird bei jedem Fortsetzen neu gelesen (`BildschirmschutzBereitstellen`), Dialoge
+  und Geheimnis-Bereiche folgen ihm; 2 **Route `Nachweis` über Einstellungen → „PIN prüfen“** erreichbar (Begründung:
+  echter Nutzen „weiß ich meine PIN noch?“ ohne Änderung, und V-M3-06 bleibt mit Originalweg prüfbar – Entfernen
+  hätte den Testweg auf den Forensik-Dialog verbogen); 6 Ziffernblock-Bestätigung einzeilig mit `autoSize`; 7 = E-56
+  (Code zuerst, `Nachweisstelle.codeVorpruefen`, Treffer ohne zweite PBKDF2-Runde eingelöst); 8 Klartextnamen statt
+  Katalog-IDs (Vorschau, Protokoll), Herkunft/Ergebnis/Typ als Wort, „Schutzänderung“ statt „Änderungspfad“,
+  Kachel-Untertitel „erlaubt“; 9/5/11 unten in der Anleitung; 10/12 kein Mangel (E-58); 3/4/13/14 Hinweise ohne Code.
+- **Befund 9 (Commit im Build):** `BuildConfig.COMMIT` ist der HEAD **beim Bauen**. Ablauf je Versions-Commit:
+  Version setzen → `assembleDebug` → committen. Die APK trägt dann den **Vorgänger**-Hash des Versions-Commits –
+  so gewollt; für einen Bericht zählt der Hash in „Info“ zusammen mit versionCode. (Eine saubere Lösung folgt mit dem
+  Release-Skript in M7.)
+- Konsist +4: Erzeuger-Regel für `GESTARTET`, `BILDSCHIRM_AUS`, `ENTSPERRT`, `SOLL_ABWEICHUNG`, `PROTOKOLL_BRUCH`
+  eingeschaltet (Rest `@Disabled` mit Liste `OFFEN`, Listen decken genau 30 Arten), kein Vordergrunddienst (E-4),
+  `NotificationChannel(` nur in `laufzeit/melder/Kanaele.kt`.
+- Tests: +27 (gesamt **518 Unit-Tests + 31 Konsist-Tests**, 1 abgeschaltet). Zeilen `main`: `:laufzeit` 1 247 (vorher
+  200), `:kern` 5 131, `:daten` 1 556, `:geraet` 1 246, `:app` 891, `:ui` 4 980, `:design` 1 127.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -314,6 +381,19 @@ Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug
 | `OberflaecheDebugReceiver` `werte` *(Dl. 2)* | – | gespeicherte Maßnahmenwerte und Gerätewerte `starkeAuthMs sperrzeitMs komplexitaet update` |
 | `ProtokollDebugReceiver` `anhaengen` | `--ez kopf_ueberspringen true` | letzte Zeile ohne Kettenkopf ⇒ `Abbruch`, beim nächsten Start bereinigt |
 | `ProtokollDebugReceiver` `schluessel` | – | Stufe von `vigil_protokoll_mac`, `vigil_pin_pfeffer` (+ `vigil_biometrie`, falls vorhanden) |
+
+**Seit M4 Dl. 1** – `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.LaufzeitDebugReceiver --es
+befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilSignal:I VigilMelder:I VigilAnker:I VigilTakt:I Vigil:I`):
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `sechs_stunden` | – | 6-h-Lauf jetzt: `sechs_stunden: Soll-Abgleich abweichend=… unlesbar=…; Kette Intakt; …` |
+| `boot` | `--es anlass Neustart\|App-Update` | Boot-Abgleich jetzt; Zeile `boot: nach …: 9 Schritte, n gescheitert` und je Schritt `boot schritt <Name>: <Ergebnis>` |
+| `kette_pruefen` | – | nur Kettenprüfung (#22): `kette_pruefen: Intakt(zeilen=…)` |
+| `melder_test` | `--es stufe GEFAHR\|WARNUNG\|HINWEIS` | Testmeldung direkt an den Melder: `melder_test stufe=… kanal=gefahr\|warnungen\|keiner gepostet=true\|false` (HINWEIS ⇒ `kanal=keiner gepostet=false`) |
+| `gesundheit` | – | je Wächter eine Zeile `gesundheit <WAECHTER> letzterLauf=… letzterErfolg=… ausfall=… seit=… gemeldet=…` |
+| `signale` | – | Zähler des Verteilers: `signale: {BILDSCHIRM_AUS=…, ENTSPERRT=…} ereignisse={…}` |
+| `abweichung_simulieren` | `--es id <katalogId>` | setzt die Maßnahme **am Kern vorbei** aus (Restriktion bzw. Gerätemerker; nur Debug) und startet den 6-h-Lauf: `… am Kern vorbei aus ok ist=false`, `sechs_stunden: …`, `… danach ist=true` (V-M4-09) |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -404,7 +484,7 @@ exportiert).
 | Kachel bei gesperrtem Gerät | `input keyevent KEYCODE_POWER`, wecken (Sperrbildschirm), `click-tile` | System verlangt erst das Entsperren (`unlockAndRun`); die Entschärfen-Seite erscheint nie über der Sperre (`showWhenLocked=false`); nach dem Entsperren PIN-Dialog bzw. „Erst Gerät entsperren“, solange gesperrt |
 | Neustart-Kachel: Rückfrage und PIN | `add-tile …NeustartKachel`, `click-tile` (oder `kachel --es id neustart --ez oeffnen true`) | Seite „Gerät neu starten“ mit BFU-Erklärung, Umriss-Knopf „Jetzt neu starten (mit PIN)“; PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; falsche PIN ⇒ „Falsche PIN …“, kein Neustart; „Abbrechen“ ⇒ Rückfrage bleibt, „Abbrechen“ ⇒ Seite zu. **Mit ‹PIN› nur als angekündigte Karte** (Emulator startet neu, s. oben): Protokoll nach dem Boot `REAKTION … VON_HAND: NEUSTART_BFU – Kachel, mit PIN: Neustart wird ausgelöst` |
 | Kachel ohne Device Owner | nur falls ein Emulator ohne DO bereitsteht (sonst auslassen) | beide Kacheln „nicht verfügbar“ |
-| V-M3-06 Sitzung ≠ Nachweis | Start → Einstellungen → Wiederherstellungscodes → Nachweis → „Mit PIN bestätigen“, Test-PIN | „Nachweis erbracht …“; `stand` ⇒ `frisch=true`; `input keyevent KEYCODE_POWER` ⇒ `stand` ⇒ `frisch=false`. Wieder wecken, Test-PIN ⇒ `frisch=true`; `input keyevent HOME`, 2 s ⇒ `frisch=false`; Test-PIN, 31 s warten ⇒ `frisch=false` |
+| V-M3-06 Sitzung ≠ Nachweis | Start → Einstellungen → **„PIN prüfen“** (seit M4 Dl. 1) → „Mit PIN bestätigen“, Test-PIN | „Nachweis erbracht …“; `stand` ⇒ `frisch=true`; `input keyevent KEYCODE_POWER` ⇒ `stand` ⇒ `frisch=false`. Wieder wecken, Test-PIN ⇒ `frisch=true`; `input keyevent HOME`, 2 s ⇒ `frisch=false`; Test-PIN, 31 s warten ⇒ `frisch=false` |
 | Katalog | Schutz → „Alle Richtlinien“ | drei Kern-Gruppen (16/8/2 Zeilen), „Zusatz Unterwegs“ (7), Kopf „Experte (15)“ eingeklappt; „Anzeigen“ ⇒ Warnband „Experte“ + 15 Zeilen; je Zeile „Soll … · Gerät …“ |
 | Richtlinie | Katalog → „USB-Dateiübertragung sperren“ | Detail mit Kennung `usb_file_transfer`, „Nutzerrestriktion“, `UserManager.DISALLOW_USB_FILE_TRANSFER`, „Empfohlen“, „Keine Prüfregel …“; „Einschalten“ ⇒ Stand „Soll an · Gerät an“; „Ausschalten (mit PIN)“ ⇒ PIN-Dialog, ‹PIN› ⇒ „Soll aus · Gerät aus“. Gegenprobe `dumpsys device_policy` wie V-M2-02 |
 | ADB-Sperre jetzt setzen | nur als **angekündigte zerstörende Karte** | Wort-Dialog (L1_ADB_BESTAETIGEN) + PIN ⇒ adb getrennt; danach `reset` |
@@ -412,7 +492,7 @@ exportiert).
 | Info | Einstellungen → Info | Version „0.4.0“, versionCode „4“, Commit (10 Zeichen), Build-Typ „debug“, Modulliste (10), Lizenzen-Text |
 | PIN ändern | Einstellungen → PIN ändern: falsche alte PIN, neue zweimal | „Die alte PIN stimmt nicht (Fehlversuche: n)“; dann ‹PIN› + neue ‹PIN2› zweimal ⇒ „PIN geändert …“; Protokoll SICHERHEIT „PIN geändert“; danach gilt nur ‹PIN2› (in Berichten nur „neue Test-PIN“) |
 | PIN ändern: Countdown | in „PIN ändern“ fünfmal falsche alte PIN (je neue ‹PIN2› zweimal) | ab dem 5. Fehlversuch „Zu viele Fehlversuche – noch n s gesperrt.“, die Sekunden zählen sichtbar herunter, Ziffernblock aus; bei 0 wieder bedienbar |
-| PIN vergessen (E-51) | „PIN ändern“ → „PIN vergessen? Mit Wiederherstellungscode“; einen notierten Code (Groß/Klein egal), dann neue ‹PIN3› zweimal | „Neue PIN gesetzt. Der Code ist verbraucht – noch gültige Codes: n.“; `stand` ⇒ `codesUebrig` um 1 kleiner; Protokoll SICHERHEIT „PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig n“; danach gilt nur ‹PIN3›; derselbe Code erneut ⇒ „Der Code passt nicht (Fehlversuche: 1)“. Weg auch über Start → Einstellungen → Wiederherstellungscodes → Nachweis („PIN vergessen? …“) und im PIN-Dialog jeder App-Seite |
+| PIN vergessen (E-51) | „PIN ändern“ → „PIN vergessen? Mit Wiederherstellungscode“; einen notierten Code (Groß/Klein egal), dann neue ‹PIN3› zweimal | „Neue PIN gesetzt. Der Code ist verbraucht – noch gültige Codes: n.“; `stand` ⇒ `codesUebrig` um 1 kleiner; Protokoll SICHERHEIT „PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig n“; danach gilt nur ‹PIN3›; derselbe Code erneut ⇒ „Der Code passt nicht (Fehlversuche: 1)“. Weg auch über Start → Einstellungen → „PIN prüfen“ („PIN vergessen? …“) und im PIN-Dialog jeder App-Seite |
 | Codes neu | Einstellungen → Wiederherstellungscodes → „Neue Codes erzeugen (mit PIN)“ | PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; 5 neue Codes (nie notieren/fotografieren; Seite ist FLAG_SECURE), „notiert“ + „Fertig“; `stand` ⇒ `codesUebrig=5`; ein alter Code passt nicht mehr |
 | Maßnahmenwerte (E-43) | Einstellungen → Maßnahmenwerte → „Höchste Zeit bis zur Sperre“ → 30 s → „Übernehmen (mit PIN)“ | `werte` ⇒ `sperrzeitSekunden=30`; ist `max_time_to_lock` an (Unterwegs an), folgt ein Auftrag: `werte` ⇒ `sperrzeitMs=30000`, `ruecklesen max_time_to_lock` ⇒ `ist=true`; bei Unterwegs aus nur gespeichert (`sperrzeitMs=0`). Abbruch im PIN-Dialog ⇒ alter Wert |
 | Protokoll | Start → Protokoll | „Kette intakt.“ mit Zeilenzahl; Liste neueste zuerst (`#n · Datum · TYP`); Filter „Sicherheit“ ⇒ nur SICHERHEIT; Zeile antippen ⇒ Dialog „Zeile n“ mit Inhalt, Vorgänger, Signatur; nach `ProtokollDebugReceiver anhaengen … kopf_ueberspringen true` + „Neu lesen und prüfen“ ⇒ „Schreiben unterbrochen.“ |
@@ -425,18 +505,51 @@ Hinweise zu den übernommenen Karten: Die Stufen-Karte „Stufe (Debug)“ wähl
 „Nie am Emulator setzen“ ab (`factory_reset` bleibt drin, E-53). „Alltag anwenden“ über die Oberfläche (V-M3-02 a) ist
 mit Schalter „ADB-Sperre jetzt“ **aus** ungefährlich.
 
+## Emulatortest M4 Dl. 1 – Kurzanleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
+öffnen. Abkürzungen: `L=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.LaufzeitDebugReceiver --es
+befehl`, `A=… .debug.AenderungDebugReceiver --es befehl`. Nur in der Vigil-App testen (nie Dialer/Notruf).
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Anker gebunden (#51/#52) | nach dem Start `logcat -d -s VigilAnker:I` | `Prozessanker gebunden: Empfänger/Beobachter 3/4`; `dumpsys activity services de.ble1st.vigil` zeigt `VigilAdminService` |
+| Signale → Ereignisse | `input keyevent KEYCODE_SLEEP`, dann `KEYCODE_WAKEUP` + wischen (Emulator ohne Keyguard: `USER_PRESENT` kommt evtl. nicht, Befund M3-4); `${L} signale` | `BILDSCHIRM_AUS≥1` (und `ENTSPERRT`, falls `USER_PRESENT` kam); Protokoll-Seite: Ereignis „Bildschirm aus (Hinweis)“; **keine** Benachrichtigung (HINWEIS, E-59) |
+| Kanäle + SelfGrant (#61) | `dumpsys notification \| grep -A3 "de.ble1st.vigil"` bzw. `cmd notification list_channels de.ble1st.vigil 0`; `dumpsys package de.ble1st.vigil \| grep POST_NOTIFICATIONS` | genau drei Kanäle `gefahr` (Wichtigkeit 4), `warnungen` (3), `bericht` (2); `POST_NOTIFICATIONS: granted=true` (ohne Dialog) |
+| Melder | `${L} melder_test --es stufe GEFAHR`, `… WARNUNG`, `… HINWEIS` | GEFAHR ⇒ `kanal=gefahr gepostet=true`, Meldung „Vigil meldet: soll abweichung“ mit Ton; WARNUNG ⇒ `kanal=warnungen`; HINWEIS ⇒ `kanal=keiner gepostet=false`, keine neue Meldung. `dumpsys notification --noredact \| grep -E "vis=PRIVATE\|publicVersion"`; Antippen der Meldung öffnet die App auf „Meldungen“ (Platzhalter) |
+| V-M4-09 Soll-Abweichung repariert | Einführung abschließen oder `${A} stufe --es stufe ALLTAG`; `${A} ruecklesen --es id usb_file_transfer` ⇒ `ist=true`; dann `${L} abweichung_simulieren --es id usb_file_transfer` | Log: `am Kern vorbei aus ok ist=false`, `sechs_stunden: Soll-Abgleich abweichend=1 …`, `danach ist=true`; Protokoll: Vorgang **Abgleich · ausgeführt · USB-Dateiübertragung sperren an** und Ereignis „Soll abweichung (Warnung)“ mit `ids: usb_file_transfer`, `reparatur: repariert`; Benachrichtigung im Kanal `warnungen` („Schutz weicht vom Soll ab“) |
+| Abgleich ohne Abweichung | sofort noch einmal `${L} sechs_stunden` | `abweichend=0`; keine neue Meldung |
+| Kettenalarm | `${L} kette_pruefen` | `Intakt(…)`; `${L} gesundheit` ⇒ `PROTOKOLLKETTE … ausfall=-` |
+| Boot-Abgleich | `${L} boot`; danach angekündigter echter Neustart: `adb -s emulator-5556 reboot`, warten auf `sys.boot_completed=1`, nach 30–60 s `logcat -d -s VigilTakt:I` | `boot: nach Neustart: 9 Schritte, 0 gescheitert` (am Emulator „Vor-Neustart-Sicherheitsprotokoll: keine …“ erwartet); nach dem echten Neustart `Boot-Abgleich: nach Neustart: 9 Schritte, …`; Protokoll: Ereignis „Gestartet (Hinweis)“ und Zeile „Boot-Abgleich: nach Neustart …“ |
+| Takte geplant | `adb shell dumpsys jobscheduler \| grep -i de.ble1st.vigil` | drei periodische Jobs (WorkManager `SystemJobService`), Intervalle 6 h, 24 h, 7 d |
+| Gesundheit | `${L} gesundheit` | vier Zeilen (`SOLL_ABGLEICH`, `PROTOKOLLKETTE`, `BOOT_ABGLEICH`, `MELDER`), nach den Karten ohne Ausfall |
+| M3-Befund 1 | `OberflaecheDebugReceiver bildschirmschutz --ez an false`, Home + App, Protokollzeile antippen; `dumpsys window windows \| grep -E "SECURE"` | Dialogfenster **ohne** SECURE, Foto sichtbar; nach dem Schließen bleibt die Seite fotografierbar |
+| M3-Befund 2 / V-M3-06 | Einstellungen → **„PIN prüfen“** → „Mit PIN bestätigen“, ‹PIN› | Nachweis-Seite; `stand` ⇒ `frisch=true`; `KEYCODE_POWER` ⇒ `frisch=false` (Ablauf wie V-M3-06) |
+| M3-Befund 7 (E-56) | Einstellungen → PIN ändern → „PIN vergessen? …“: falscher Code | „Der Code passt nicht (Fehlversuche: 1) …“ **sofort**, noch vor der neuen PIN; mit gültigem Code ⇒ neue PIN zweimal ⇒ „Neue PIN gesetzt …“; `stand` ⇒ `sperreRestMs=0` (Bremse zurückgesetzt) |
+| M3-Befund 6 | `settings put system font_scale 2.0`, PIN-Ziffernblock | Taste „Weiter“/„PIN speichern“ einzeilig (Schrift kleiner), kein „Weite / r“; danach `font_scale 1.0` |
+| M3-Befund 8 | Stufen-Seite Festung (nicht anwenden), Protokoll-Seite | „Vigil fragt vor diesen Sperren nach …“ mit Klartextnamen; Protokollzeilen „App · ausgeführt · USB-Dateiübertragung sperren an“, Kopf „Änderung“ statt „VORGANG“ |
+
+**Kachel-Testweg (M3-Befunde 5 und 11):** `cmd statusbar click-tile` wirkt nur bei **aufgeklappter** Schnellleiste –
+immer erst `adb shell cmd statusbar expand-settings`, dann `click-tile`. **V-M3-05 Reihenfolge:** zuerst
+`usb_file_transfer` in der App ausschalten (Richtlinie → „Ausschalten (mit PIN)“), erst dann `kachel … --ez ziel true`
+(sonst `stand=AKTIV: ENTSCHAERFEN`, weil Alltag die Sperre schon setzt). **APK-Stand (Befund 9):** nach einem
+Versions-Commit die APK neu bauen; „Info“ zeigt dann den Vorgänger-Hash des Versions-Commits.
+
 ## Offen
 
-1. Sonnet-Emulatortest **M3 gesamt** (Anleitung oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`. Kachel-Testweg
-   (`cmd statusbar click-tile`) am Emulator erst noch zu belegen.
-2. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4).
+1. Sonnet-Kurztest **M4 Dl. 1** (Anleitung oben).
+2. Konsist-Regel 4 „Produktionserzeuger“: 25 Arten offen (Liste `OFFEN` im Architekturtest; K-B in Dl. 2/3, K-C M5).
 3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-5. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4/M5. `LogMelder` bis M4.
+5. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4 Dl. 2/M5.
+8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Vor-Neustart-Sicherheitsprotokoll wird gesichert,
+   ausgewertet ab Dl. 2. Boot-Spur-Marke wird geschrieben, bewertet ab M5.
 6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus.
 7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7.
 
 ## Nächste Schritte
 
-- Sonnet-Emulatortest M3 gesamt mit `reset`, danach M4 (Wächter K-B, App-Prüfung, Soll-Abgleich-Takt mit E-52).
+- Sonnet-Kurztest M4 Dl. 1 mit `reset`, danach M4 Dl. 2 (Wächter K-B: Leser + Bewerter für #1–#11, Signalleser am
+  Verteiler, Sicherheitsprotokoll-Bewerter), Dl. 3 (#12–#20, #24, Zero-Trust, App-Prüfung, Berechtigungs-Wächter),
+  Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulatoren, E-55, Version 0.5.0).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

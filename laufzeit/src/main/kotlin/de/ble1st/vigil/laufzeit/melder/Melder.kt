@@ -1,0 +1,124 @@
+package de.ble1st.vigil.laufzeit.melder
+
+import android.Manifest
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldekanal
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.reaktion.Meldungsport
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.R
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * **Der Melder** (Plan §2.5, §4.6; E-59; Warden `data/PrivateBenachrichtigung.kt`): Port [Meldungsport] aus `:kern`.
+ * Die Stufe wählt den Kanal ([Meldekanal.fuer]); **HINWEIS postet nie**. Jede Meldung ist `VISIBILITY_PRIVATE` mit
+ * einer öffentlichen Fassung ohne Paketnamen und Details; gruppiert je Kanal; Antippen öffnet `Meldungen` bzw. bei
+ * einem Ausfall `Waechter/{id}` ([Meldeziel]). Entprellt ist vorher (Pipeline, Wächter-Gesundheit).
+ *
+ * @param fehler meldet ein gescheitertes Posten (keine Berechtigung, Kanal aus) an die Wächter-Gesundheit;
+ *   [erfolg] hebt einen solchen Ausfall wieder auf.
+ */
+class Melder(
+    context: Context,
+    private val fehler: (String) -> Unit = {},
+    private val erfolg: () -> Unit = {},
+) : Meldungsport {
+    private val app: Context = context.applicationContext
+    private val gepostet = ConcurrentHashMap<Meldekanal, AtomicInteger>()
+
+    override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
+        val kanal = Meldekanal.fuer(stufe) ?: return
+        posten(kanal, ereignis.schluessel.hashCode(), titel(ereignis), text(ereignis), Meldeziel.MELDUNGEN)
+    }
+
+    override fun ausfall(befund: Waechterbefund) {
+        val ziel = Waechter.entries.firstOrNull { it.titel == befund.quelle }?.let { Meldeziel.waechter(it.name) }
+            ?: Meldeziel.MELDUNGEN
+        val titel = app.getString(R.string.melder_ausfall, befund.quelle)
+        posten(Meldekanal.AUSFALL, ("ausfall:" + befund.quelle).hashCode(), titel, befund.text, ziel)
+    }
+
+    /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
+    fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
+
+    private fun posten(kanal: Meldekanal, nummer: Int, titel: String, text: String, ziel: String) {
+        val nm = NotificationManagerCompat.from(app)
+        val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
+        if (recht != PackageManager.PERMISSION_GRANTED || !nm.areNotificationsEnabled()) {
+            Log.w(TAG, "Benachrichtigungen nicht erlaubt – $kanal nicht gepostet")
+            fehler("Benachrichtigungen nicht erlaubt")
+            return
+        }
+        val oeffentlich = NotificationCompat.Builder(app, kanal.id)
+            .setSmallIcon(R.drawable.vigil_meldung)
+            .setContentTitle(app.getString(oeffentlichTitel(kanal)))
+            .setContentText(app.getString(R.string.melder_oeffentlich_text))
+            .build()
+        val n = NotificationCompat.Builder(app, kanal.id)
+            .setSmallIcon(R.drawable.vigil_meldung)
+            .setContentTitle(titel)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(oeffentlich)
+            .setGroup(GRUPPE + kanal.id)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(prioritaet(kanal))
+            .setContentIntent(oeffnen(ziel, nummer))
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(nummer, n) }
+            .onSuccess {
+                gepostet.getOrPut(kanal) { AtomicInteger() }.incrementAndGet()
+                erfolg()
+            }
+            .onFailure {
+                Log.w(TAG, "Posten gescheitert: ${it.javaClass.simpleName}")
+                fehler("Posten gescheitert: ${it.javaClass.simpleName}")
+            }
+    }
+
+    /** Startet die App (Haupt-Activity) mit dem Ziel als Extra. */
+    private fun oeffnen(ziel: String, nummer: Int): PendingIntent {
+        val intent = app.packageManager.getLaunchIntentForPackage(app.packageName)
+            ?: Intent(Intent.ACTION_MAIN).setPackage(app.packageName)
+        intent.putExtra(Meldeziel.EXTRA, ziel).addFlags(OEFFNEN)
+        return PendingIntent.getActivity(app, nummer, intent, PENDING)
+    }
+
+    private fun titel(e: Ereignis): String = when (e.art) {
+        Ereignisart.SOLL_ABWEICHUNG -> app.getString(R.string.melder_soll_abweichung)
+        Ereignisart.PROTOKOLL_BRUCH -> app.getString(R.string.melder_protokoll_bruch)
+        else -> app.getString(R.string.melder_allgemein, e.art.name.lowercase().replace('_', ' '))
+    }
+
+    /** Privater Text: Quelle und Nutzlast (Katalog-IDs, Paket, Befund – nie Geheimnisse). */
+    private fun text(e: Ereignis): String =
+        (listOf(e.quelle) + e.nutzlast.entries.sortedBy { it.key }.map { "${it.key}: ${it.value}" }).joinToString(" · ")
+
+    private fun prioritaet(k: Meldekanal): Int =
+        if (k == Meldekanal.GEFAHR) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+
+    private fun oeffentlichTitel(k: Meldekanal): Int =
+        if (k == Meldekanal.GEFAHR) R.string.melder_oeffentlich_gefahr else R.string.melder_oeffentlich_warnung
+
+    private companion object {
+        const val TAG = "VigilMelder"
+        const val GRUPPE = "vigil_"
+        const val OEFFNEN =
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        const val PENDING = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    }
+}

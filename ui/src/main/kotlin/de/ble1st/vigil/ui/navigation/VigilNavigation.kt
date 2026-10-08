@@ -2,6 +2,7 @@ package de.ble1st.vigil.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -10,6 +11,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.einstellungen.Codes
 import de.ble1st.vigil.ui.einstellungen.CodesSeite
@@ -24,9 +27,8 @@ import de.ble1st.vigil.ui.einstellungen.PinAendern
 import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
 import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
 import de.ble1st.vigil.ui.einstellungen.PinVergessen
-import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.einstellungen.Update
-import de.ble1st.vigil.ui.Oberflaeche
+import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
 import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
@@ -76,9 +78,19 @@ fun VigilNavigation(
     abh: Oberflaeche,
     modifier: Modifier = Modifier,
     nav: NavHostController = rememberNavController(),
+    ziel: Meldungsziel? = null,
 ) {
     val oeffnen: (Seite) -> Unit = { nav.navigate(it.route) }
     val zurueck: () -> Unit = { nav.popBackStack() }
+    // Antippen einer Benachrichtigung (E-59): `Meldungen` oder `Waechter/{id}`, je Antippen einmal.
+    LaunchedEffect(ziel) {
+        val z = ziel?.ziel ?: return@LaunchedEffect
+        val id = Meldeziel.waechterId(z)
+        when {
+            id != null -> nav.navigate(WaechterDetail(id))
+            z == Meldeziel.MELDUNGEN -> nav.navigate(Meldungen)
+        }
+    }
     CompositionLocalProvider(
         LocalCodesOeffnen provides { nav.navigate(Codes) },
         LocalPinVergessenOeffnen provides { nav.navigate(PinVergessen) },
@@ -154,3 +166,9 @@ private fun Ziele(
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }
     }
 }
+
+/**
+ * Ziel aus einer Benachrichtigung ([Meldeziel]); [nummer] unterscheidet zwei Antipp-Vorgänge mit gleichem Ziel,
+ * damit jedes Antippen genau einmal navigiert.
+ */
+data class Meldungsziel(val ziel: String, val nummer: Long)

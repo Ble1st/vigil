@@ -5,7 +5,7 @@ import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
-import de.ble1st.vigil.kern.reaktion.Melder
+import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.reaktion.Reaktionen
 import de.ble1st.vigil.kern.reaktion.Reaktionsbericht
 
@@ -48,7 +48,7 @@ sealed interface Verarbeitung {
 class Ereignisse(
     private val buch: Protokollbuch,
     private val reaktionen: Reaktionen,
-    private val melder: Melder,
+    private val melder: Meldungsport,
     private val strang: Strang,
     private val uhr: Uhr,
     private val speicher: Ereignisstandspeicher? = null,

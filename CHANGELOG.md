@@ -1,5 +1,40 @@
 # Änderungen
 
+## Unreleased – 0.5.0 – M4 Wächter K-B + Infrastruktur
+
+versionCode bleibt 4 bis Durchlauf 4 (Version 0.5.0).
+
+### Durchlauf 1 – 08.10.2026 (Laufzeit-Infrastruktur, M3-Befunde)
+
+- Plan: Entscheidungen E-55 (Neustart-Kachel PIN oder Biometrie), E-56 (PIN vergessen: Code zuerst, Erfolg setzt die
+  Bremse zurück), E-57 (gescheiterte Kachel-Verschärfung ⇒ WARNUNG), E-58 (M3-Befunde 10/12 kein Mangel), E-59 (genau
+  drei Kanäle, HINWEIS nie als Benachrichtigung, private Inhalte).
+- `:laufzeit`: `VigilStrang` (`limitedParallelism(1)` + `SupervisorJob`, FIFO) statt `EinStrang`; Prozessanker
+  `VigilAdminService` mit `Anker` (3 Empfänger, 4 Beobachter, An-/Abmelden), `Verteiler` (Systemereignis → Strang,
+  `BILDSCHIRM_AUS`/`ENTSPERRT` als Ereignisse), `VigilAdminEmpfaenger` (DAR-Rückrufe nur einreihen); Boot-Abgleich
+  (`BootEmpfaenger` → beschleunigte `BootArbeit`, 9 einzeln abgesicherte Schritte, `GESTARTET`); Worker-Takte 6 h /
+  24 h / 7 d (`KEEP`); `Abgleichlauf` (Soll-Abgleich #21, Reparatur nur einschalten, `SOLL_ABWEICHUNG`);
+  `Kettenwaechter` (#22: Bruch ⇒ `PROTOKOLL_BRUCH`, Abbruch Zustand, nicht prüfbar Ausfall); `melder/Kanaele` (gefahr,
+  warnungen, bericht) und `melder/Melder` (privat, öffentliche Fassung ohne Details, Gruppe je Kanal, Antippen öffnet
+  Meldungen bzw. Wächter-Seite). `LogMelder` entfernt.
+- `:kern`: `waechter/` (Waechter, Wächter-Gesundheit mit entprellter Ausfall-Meldung und Rückkehr-Zeile,
+  `SollAbgleich`-Bewerter), `ereignis/Meldekanal` + `Meldeziel`, Port `Melder` → `Meldungsport`,
+  `Nachweisstelle.codeVorpruefen` (E-56).
+- `:daten`: `GesundheitSpeicher`, `Bootspur`, `VorNeustartProtokoll`; Debug-Prüfung „Keystore nie auf dem Hauptfaden“.
+- `:geraet`: `Sicherheitsprotokolle.vorNeustart`, `Selbstgewaehrung` (POST_NOTIFICATIONS selbst gewähren, #61),
+  `Hauptfadenpruefung` (DPM, nur Debug).
+- `:app`: Verdrahtung Laufzeit/Melder/Gesundheit, `VigilDeviceAdminReceiver` erbt `VigilAdminEmpfaenger`,
+  `Kacheldienst` meldet gescheiterte Verschärfung (E-57), `MainActivity` öffnet das Ziel einer Benachrichtigung;
+  Manifest `QUERY_ALL_PACKAGES` (E-44), `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`; Debug `LaufzeitDebugReceiver`
+  (`sechs_stunden`, `boot`, `kette_pruefen`, `melder_test`, `gesundheit`, `signale`, `abweichung_simulieren`).
+- M3-Befunde: 1 (Bildschirmschutz-Schalter auch für Dialoge, neu gelesen bei jedem Fortsetzen), 2 (Einstellungen →
+  „PIN prüfen“ öffnet die Nachweis-Seite), 6 (Ziffernblock-Taste einzeilig mit autoSize), 7 (E-56), 8 (Klartexte
+  statt Rohkennungen in Vorschau und Protokoll, „Schutzänderung“, kurzer Kachel-Untertitel), 5/9/11 (Anleitung).
+- Konsist +4: Erzeuger für `GESTARTET`, `BILDSCHIRM_AUS`, `ENTSPERRT`, `SOLL_ABWEICHUNG`, `PROTOKOLL_BRUCH`
+  (Rest abgeschaltet mit Liste), kein Vordergrunddienst, `NotificationChannel(` nur in `Kanaele.kt`.
+- Tests: +27 (gesamt 518 Unit-Tests + 31 Konsist-Tests, 1 abgeschaltet), u. a. Eigenschaft PA1 „Abgleich erzeugt nie
+  Lockerung“, Robolectric Anker an/ab, Melder/Kanäle, Boot-Abgleich trotz gescheitertem Schritt.
+
 ## 0.4.0 (versionCode 4) – M3 Bedienung Kern – 08.10.2026
 
 **Zusammengefasst (Dl. 1–3):** Vigil ist jetzt bedienbar. Start mit Lage und „Nicht verwaltet“, Pflicht-Einführung

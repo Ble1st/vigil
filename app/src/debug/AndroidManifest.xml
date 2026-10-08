@@ -22,5 +22,11 @@
             android:name=".debug.OberflaecheDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Laufzeit (M4 Dl. 1): 6-h-Lauf, Boot-Abgleich, Kettenprüfung, Melder-Test, Gesundheit, Signale,
+             Soll-Abweichung simulieren (V-M4-09). Nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.LaufzeitDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>
