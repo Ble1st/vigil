@@ -1,27 +1,16 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.sicherheit.BremsAblage
 import de.ble1st.vigil.kern.sicherheit.Bremsstand
 import de.ble1st.vigil.kern.sicherheit.Codesatz
+import de.ble1st.vigil.kern.sicherheit.PinAblage
 import de.ble1st.vigil.kern.sicherheit.PinBremse
 import de.ble1st.vigil.kern.sicherheit.PinHash
+import de.ble1st.vigil.kern.sicherheit.PinStand
 import de.ble1st.vigil.kern.sicherheit.Zeitpunkt
 import kotlinx.serialization.Serializable
 import java.io.File
-
-/**
- * PIN und Wiederherstellungscodes (Plan §2.7 „Sicherheit“, §4.5): nur Hashes im Format `v1|…` ([PinHash]),
- * je Code ein Platz, ein verbrauchter Code ist `null`. [toString] verrät nichts.
- */
-class PinStand(val pin: PinHash?, val codes: Codesatz?) {
-    val leer: Boolean get() = pin == null && codes == null
-
-    override fun toString(): String = "PinStand(pin=${if (pin == null) "keine" else "gesetzt"}, codes=$codes)"
-
-    companion object {
-        val LEER: PinStand = PinStand(null, null)
-    }
-}
 
 /**
  * `sicherheit/pin.json`. **„Keine PIN“ und „unlesbar“ sind verschieden:** [lesen] liefert bei fehlender Datei
@@ -29,10 +18,10 @@ class PinStand(val pin: PinHash?, val codes: Codesatz?) {
  * eine zerstörte Datei als „noch keine PIN“ gelten und das Setzen einer neuen PIN ohne die alte erlauben.
  * Der Verbrauch eines Codes ist ein [schreiben] des neuen [Codesatz] (erst speichern, dann freigeben).
  */
-class PinSpeicher(datei: File) {
+class PinSpeicher(datei: File) : PinAblage {
     private val speicher = JsonSpeicher(AtomareDatei(datei), PinForm.serializer())
 
-    fun lesen(): Result<PinStand> = runCatching {
+    override fun lesen(): Result<PinStand> = runCatching {
         val f = speicher.lesen() ?: return@runCatching PinStand.LEER
         val pin = f.pin?.let { checkNotNull(PinHash.lesen(it)) { "PIN-Hash beschädigt" } }
         val codes = f.codes?.let { plaetze ->
@@ -41,7 +30,7 @@ class PinSpeicher(datei: File) {
         PinStand(pin, codes)
     }
 
-    fun schreiben(stand: PinStand): Result<Unit> =
+    override fun schreiben(stand: PinStand): Result<Unit> =
         speicher.schreiben(PinForm(stand.pin?.kodieren(), stand.codes?.plaetze?.map { it?.kodieren() }))
 
     /**
@@ -59,13 +48,13 @@ class PinSpeicher(datei: File) {
  * Fehlt die Datei, gibt es keine Fehlversuche. Ist sie **unlesbar**, gilt fail-closed eine volle, gedeckelte
  * Sperre ab jetzt ([PinBremse.HOECHSTE_SPERRE_MS], nie länger – keine Aussperrung).
  */
-class BremseSpeicher(datei: File) {
+class BremseSpeicher(datei: File) : BremsAblage {
     private val speicher = JsonSpeicher(AtomareDatei(datei), BremseForm.serializer())
 
-    fun lesen(jetzt: Zeitpunkt): Bremsstand = runCatching { speicher.lesen()?.alsStand() ?: Bremsstand() }
+    override fun lesen(jetzt: Zeitpunkt): Bremsstand = runCatching { speicher.lesen()?.alsStand() ?: Bremsstand() }
         .getOrElse { voll(jetzt) }
 
-    fun schreiben(stand: Bremsstand): Result<Unit> = speicher.schreiben(BremseForm.aus(stand))
+    override fun schreiben(stand: Bremsstand): Result<Unit> = speicher.schreiben(BremseForm.aus(stand))
 
     @Serializable
     internal data class BremseForm(

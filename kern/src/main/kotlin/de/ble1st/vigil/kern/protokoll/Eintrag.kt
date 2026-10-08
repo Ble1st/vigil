@@ -38,6 +38,12 @@ enum class Eintragstyp {
 
     /** Ergebnis des Prüfstellen-Selbsttests. */
     SELBSTTEST,
+
+    /**
+     * Nachweis und Rückweg ohne Geheimnis (M3): PIN gesetzt, Codes erzeugt oder verbraucht, Biometrie-Schlüssel
+     * ungültig, Export geschrieben. Keine Ereignisart (keine Meldung, keine Reaktion).
+     */
+    SICHERHEIT,
 }
 
 /** Ein Protokolleintrag vor der Verkettung (Laufnummer, Vorgänger-Hash und MAC ergänzt [Kette]). */

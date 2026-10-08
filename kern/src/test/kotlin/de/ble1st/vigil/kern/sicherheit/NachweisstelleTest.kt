@@ -1,0 +1,153 @@
+package de.ble1st.vigil.kern.sicherheit
+
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.protokoll.Eintrag
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.testing.FakeBremsAblage
+import de.ble1st.vigil.testing.FakePfeffer
+import de.ble1st.vigil.testing.FakePinAblage
+import de.ble1st.vigil.testing.FakeUhr
+import de.ble1st.vigil.testing.FakeZufall
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class NachweisstelleTest {
+    private val uhr = FakeUhr()
+    private val ablage = FakePinAblage()
+    private val bremse = FakeBremsAblage()
+    private val pfeffer = FakePfeffer()
+    private val frisch = FrischePin(uhr)
+    private val zeilen = mutableListOf<Eintrag>()
+    private val stelle = Nachweisstelle(ablage, bremse, pfeffer, FakeZufall(), uhr, { 1L }, frisch) {
+        zeilen += it
+        Result.success(Unit)
+    }
+
+    private fun c(s: String) = s.toCharArray()
+    private val auftrag = Auftrag.Einzeln(KatalogId("usb_file_transfer"), false, Herkunft.OBERFLAECHE)
+    private val umfang = setOf(KatalogId("usb_file_transfer"))
+
+    private fun pinSetzen(pin: String = "482915") =
+        assertEquals(PinSetzung.Gesetzt, stelle.pinSetzen(c(pin), c(pin)))
+
+    @Test
+    fun `PIN setzen - zweimal gleich, Regeln aus kern, Zeile SICHERHEIT ohne Geheimnis`() {
+        assertEquals(PinSetzung.Ungleich, stelle.pinSetzen(c("482915"), c("482916")))
+        assertEquals(PinSetzung.Mangel(PinMangel.FOLGE), stelle.pinSetzen(c("123456"), c("123456")))
+        assertEquals(PinSetzung.Mangel(PinMangel.LAENGE), stelle.pinSetzen(c("48291"), c("48291")))
+        pinSetzen()
+        assertEquals(PinSetzung.SchonGesetzt, stelle.pinSetzen(c("592816"), c("592816")))
+        assertEquals(listOf(Eintragstyp.SICHERHEIT), zeilen.map { it.typ })
+        assertFalse(zeilen.single().inhalt.contains("482915"))
+    }
+
+    @Test
+    fun `ohne Pfeffer wird keine PIN gespeichert (E-28)`() {
+        pfeffer.fehlt = true
+        assertEquals(PinSetzung.NichtSpeicherbar, stelle.pinSetzen(c("482915"), c("482915")))
+        assertNull(ablage.stand.pin)
+    }
+
+    @Test
+    fun `Geheimnisse werden ueberschrieben`() {
+        val a = c("482915")
+        val b = c("482915")
+        stelle.pinSetzen(a, b)
+        assertTrue(a.all { it == '\u0000' } && b.all { it == '\u0000' })
+        val p = c("482915")
+        stelle.pinPruefen(p)
+        assertTrue(p.all { it == '\u0000' })
+    }
+
+    @Test
+    fun `richtige PIN bestaetigt FrischePin, erst dann gibt es ein Token`() {
+        pinSetzen()
+        assertNull(frisch.nachweis(umfang, auftrag))
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("482915")))
+        val n = requireNotNull(frisch.nachweis(umfang, auftrag))
+        assertTrue(frisch.einloesen(n, umfang, auftrag))
+    }
+
+    @Test
+    fun `falsche PIN zaehlt, ab dem fuenften Fehlversuch Sperre, gesperrt wird nicht gerechnet`() {
+        pinSetzen()
+        repeat(PinBremse.FREI) { i ->
+            val a = stelle.pinPruefen(c("000001"))
+            assertEquals(Pinantwort.Falsch(0, i + 1), a)
+        }
+        val f = stelle.pinPruefen(c("000001"))
+        assertEquals(Pinantwort.Falsch(PinBremse.ERSTE_SPERRE_MS, PinBremse.FREI + 1), f)
+        // Auch die richtige PIN wird während der Sperre nicht geprüft.
+        assertInstanceOf(Pinantwort.Gesperrt::class.java, stelle.pinPruefen(c("482915")))
+        assertFalse(frisch.nochFrisch())
+        uhr.weiter(PinBremse.ERSTE_SPERRE_MS)
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("482915")))
+        assertEquals(0, bremse.stand.fehlversuche)
+        assertEquals(0L, stelle.lage().sperreRestMs)
+    }
+
+    @Test
+    fun `unlesbarer Speicher ist kein Fehlversuch, keine PIN ist KeinePin`() {
+        assertEquals(Pinantwort.KeinePin, stelle.pinPruefen(c("482915")))
+        pinSetzen()
+        ablage.kaputt = true
+        assertEquals(Pinantwort.NichtPruefbar, stelle.pinPruefen(c("482915")))
+        assertEquals(0, bremse.stand.fehlversuche)
+        assertEquals(Nachweislage(null, null, 0), stelle.lage())
+    }
+
+    @Test
+    fun `Codes - nur mit PIN, einmal sichtbar, ersetzen nur ausdruecklich, Treffer wird verbraucht`() {
+        assertNull(stelle.codesErzeugen(ersetzen = false))
+        pinSetzen()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        assertEquals(Wiederherstellungscodes.ANZAHL, codes.size)
+        assertNull(stelle.codesErzeugen(ersetzen = false))
+        assertEquals(5, stelle.lage().codesUebrig)
+        assertEquals(Pinantwort.Bestanden, stelle.codePruefen(codes[2].lowercase().toCharArray()))
+        assertEquals(4, stelle.lage().codesUebrig)
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.codePruefen(codes[2].toCharArray()))
+        assertTrue(frisch.nochFrisch())
+        assertNotNull(stelle.codesErzeugen(ersetzen = true))
+        assertEquals(5, stelle.lage().codesUebrig)
+    }
+
+    @Test
+    fun `Biometrie zaehlt nur, wenn die Krypto-Probe rechnet`() {
+        assertFalse(stelle.biometrieBestanden { error("Mac nicht freigegeben") })
+        assertFalse(frisch.nochFrisch())
+        assertTrue(stelle.biometrieBestanden { })
+        assertTrue(frisch.nochFrisch())
+    }
+
+    @Test
+    fun `Bestaetigungswort - Gross und Klein egal, Rand egal, sonst exakt`() {
+        assertTrue(Bestaetigungswort.passt("aussperren"))
+        assertTrue(Bestaetigungswort.passt("  AusSperren "))
+        assertFalse(Bestaetigungswort.passt("aussperre"))
+        assertFalse(Bestaetigungswort.passt(""))
+    }
+
+    @Test
+    fun `PIN-Regeln - triviale Folgen und Muster`() {
+        mapOf(
+            "111111" to PinMangel.ALLE_GLEICH,
+            "123456" to PinMangel.FOLGE,
+            "987654" to PinMangel.FOLGE,
+            "890123" to PinMangel.FOLGE,
+            "121212" to PinMangel.MUSTER,
+            "123123" to PinMangel.MUSTER,
+            "12345" to PinMangel.LAENGE,
+            "12345678901234567" to PinMangel.LAENGE,
+            "48a915" to PinMangel.NICHT_NUR_ZIFFERN,
+        ).forEach { (pin, m) -> assertEquals(m, PinRegeln.mangel(pin.toCharArray()), pin) }
+        listOf("482915", "135790", "112233", "2580369").forEach { assertNull(PinRegeln.mangel(it.toCharArray()), it) }
+    }
+}

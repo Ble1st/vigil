@@ -1,0 +1,229 @@
+package de.ble1st.vigil.kern.sicherheit
+
+import de.ble1st.vigil.kern.ports.Pfeffer
+import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.ports.Zufall
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Protokollbuch
+
+/**
+ * PIN und Wiederherstellungscodes (Plan §2.7 „Sicherheit“, §4.5): nur Hashes ([PinHash]), je Code ein Platz, ein
+ * verbrauchter Code ist `null`. [toString] verrät nichts.
+ */
+class PinStand(val pin: PinHash?, val codes: Codesatz?) {
+    val leer: Boolean get() = pin == null && codes == null
+
+    override fun toString(): String = "PinStand(pin=${if (pin == null) "keine" else "gesetzt"}, codes=$codes)"
+
+    companion object {
+        val LEER: PinStand = PinStand(null, null)
+    }
+}
+
+/**
+ * Port: gespeicherte PIN- und Code-Hashes (`:daten/PinSpeicher`). „Keine PIN“ ([PinStand.LEER]) und „unlesbar“
+ * (Fehler) sind verschieden.
+ */
+interface PinAblage {
+    fun lesen(): Result<PinStand>
+
+    fun schreiben(stand: PinStand): Result<Unit>
+}
+
+/** Port: Stand der [PinBremse] (`:daten/BremseSpeicher`; unlesbar ⇒ volle gedeckelte Sperre). */
+interface BremsAblage {
+    fun lesen(jetzt: Zeitpunkt): Bremsstand
+
+    fun schreiben(stand: Bremsstand): Result<Unit>
+}
+
+/** Antwort auf eine PIN- oder Code-Eingabe. */
+sealed interface Pinantwort {
+    /** Richtig: Bremse zurückgesetzt, [FrischePin] bestätigt. */
+    data object Bestanden : Pinantwort
+
+    /** Falsch; [restMs] > 0 = ab jetzt gesperrt. */
+    data class Falsch(val restMs: Long, val fehlversuche: Int) : Pinantwort
+
+    /** Gesperrt – die Eingabe wurde gar nicht geprüft. */
+    data class Gesperrt(val restMs: Long) : Pinantwort
+
+    /** Pfeffer fehlt oder Speicher unlesbar (kein Fehlversuch, E-28). */
+    data object NichtPruefbar : Pinantwort
+
+    /** Es gibt keine PIN bzw. keinen Code. */
+    data object KeinePin : Pinantwort
+}
+
+/** Ergebnis von [Nachweisstelle.pinSetzen]. */
+sealed interface PinSetzung {
+    data object Gesetzt : PinSetzung
+
+    data object Ungleich : PinSetzung
+
+    data class Mangel(val mangel: PinMangel) : PinSetzung
+
+    /** Es gibt schon eine PIN (Ändern nur mit Nachweis, Einstellungen M3 Dl. 2). */
+    data object SchonGesetzt : PinSetzung
+
+    /** Pfeffer fehlt oder Speicher nicht schreibbar – nichts gespeichert (E-28). */
+    data object NichtSpeicherbar : PinSetzung
+}
+
+/** Was die Oberfläche über den Nachweis wissen darf (keine Hashes). `null` = nicht lesbar. */
+data class Nachweislage(val pinGesetzt: Boolean?, val codesUebrig: Int?, val sperreRestMs: Long)
+
+/**
+ * **Die eine Stelle, die eine bestandene PIN-Abfrage bestätigt** (Plan §4.5, Konsist „PIN-Bestätigung nur hier“):
+ * prüft PIN, Wiederherstellungscode oder Class-3-Biometrie gegen die [PinBremse] und ruft erst danach
+ * [FrischePin.bestaetigt] auf. Die Oberfläche (`ui/nachweis`) erreicht sie über ihr Abhängigkeits-Interface und
+ * holt anschließend mit [FrischePin.nachweis] das Token für genau ihren Auftrag (30 s bzw. Einmal-Token, E-31).
+ *
+ * Außerdem: neue PIN setzen und Wiederherstellungscodes erzeugen (Einführung). Geheimnisse kommen als `CharArray`
+ * und werden hier überschrieben. Jede sicherheitsrelevante Änderung schreibt eine Zeile [Eintragstyp.SICHERHEIT]
+ * (ohne Geheimnis). Rein: Speicher, Schlüssel, Uhren und Neustartzähler sind Ports; Aufruf nur auf dem Strang.
+ */
+@Suppress("LongParameterList") // acht Ports, von Hand verdrahtet (Dienste); ein Sammelobjekt verschleierte sie nur
+class Nachweisstelle(
+    private val ablage: PinAblage,
+    private val bremse: BremsAblage,
+    private val pfeffer: Pfeffer,
+    private val zufall: Zufall,
+    private val uhr: Uhr,
+    private val boot: () -> Long,
+    private val frischePin: FrischePin,
+    private val buch: Protokollbuch,
+) {
+    @Synchronized
+    fun lage(): Nachweislage {
+        val stand = ablage.lesen().getOrNull()
+        return Nachweislage(stand?.let { it.pin != null }, stand?.let { it.codes?.uebrig ?: 0 }, sperre().restMs)
+    }
+
+    /** Prüft die PIN (wird überschrieben); gesperrt ⇒ ohne Rechnen [Pinantwort.Gesperrt]. */
+    @Synchronized
+    fun pinPruefen(pin: CharArray): Pinantwort = try {
+        val gesperrt = sperre()
+        val stand = ablage.lesen()
+        val hash = stand.getOrNull()?.pin
+        when {
+            gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs)
+            stand.isFailure -> Pinantwort.NichtPruefbar
+            hash == null -> Pinantwort.KeinePin
+            else -> auswerten(PinVerfahren.pruefen(pin, hash, pfeffer), gesperrt.stand) { anheben(pin, hash) }
+        }
+    } finally {
+        pin.fill('\u0000')
+    }
+
+    /** Prüft einen Wiederherstellungscode (wird überschrieben); ein Treffer wird **vor** der Freigabe verbraucht. */
+    @Synchronized
+    fun codePruefen(code: CharArray): Pinantwort {
+        val gesperrt = sperre()
+        val stand = ablage.lesen().getOrNull()
+        val satz = stand?.codes
+        return when {
+            gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs).also { code.fill('\u0000') }
+            stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
+            satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
+            else -> {
+                val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
+                val verbraucht = p.ergebnis != Pinpruefung.PASST ||
+                    ablage.schreiben(PinStand(stand.pin, p.satz)).isSuccess
+                if (verbraucht) {
+                    auswerten(p.ergebnis, gesperrt.stand) { notieren("Code verbraucht, übrig ${p.satz.uebrig}") }
+                } else {
+                    Pinantwort.NichtPruefbar
+                }
+            }
+        }
+    }
+
+    /**
+     * Class-3-Biometrie bestanden (Plan §4.5, E-36): [kryptoProbe] rechnet mit dem biometrie-gebundenen
+     * Keystore-Schlüssel aus dem `CryptoObject` – nur wenn sie ohne Ausnahme durchläuft, gilt der Nachweis.
+     */
+    @Synchronized
+    fun biometrieBestanden(kryptoProbe: () -> Unit): Boolean {
+        if (runCatching(kryptoProbe).isFailure) return false
+        bremse.schreiben(PinBremse.erfolg())
+        frischePin.bestaetigt()
+        return true
+    }
+
+    /** Neue PIN (Einführung): nur ohne bestehende PIN, zweimal gleich, ohne [PinMangel]. Beide werden überschrieben. */
+    @Synchronized
+    fun pinSetzen(pin: CharArray, wiederholung: CharArray): PinSetzung = try {
+        val stand = ablage.lesen()
+        val mangel = PinRegeln.mangel(pin)
+        when {
+            stand.isFailure -> PinSetzung.NichtSpeicherbar
+            stand.getOrThrow().pin != null -> PinSetzung.SchonGesetzt
+            !pin.contentEquals(wiederholung) -> PinSetzung.Ungleich
+            mangel != null -> PinSetzung.Mangel(mangel)
+            else -> {
+                val hash = PinVerfahren.erzeugen(pin, zufall, pfeffer)
+                if (hash != null && ablage.schreiben(PinStand(hash, stand.getOrThrow().codes)).isSuccess) {
+                    notieren("PIN gesetzt")
+                    PinSetzung.Gesetzt
+                } else {
+                    PinSetzung.NichtSpeicherbar
+                }
+            }
+        }
+    } finally {
+        pin.fill('\u0000')
+        wiederholung.fill('\u0000')
+    }
+
+    /**
+     * Fünf neue Wiederherstellungscodes (Einführung): nur mit gesetzter PIN und nur, wenn noch keine Codes
+     * gespeichert sind oder [ersetzen] (die Einführung ersetzt Codes, deren Anzeige nicht bestätigt wurde). Die
+     * Klartexte gibt es genau hier und nur einmal; `null` = nichts gespeichert.
+     */
+    @Synchronized
+    fun codesErzeugen(ersetzen: Boolean): List<String>? {
+        val stand = ablage.lesen().getOrNull()?.takeIf { it.pin != null && (it.codes == null || ersetzen) }
+        val codes = stand?.let { Wiederherstellungscodes.erzeugen(zufall) }
+        val satz = codes?.let { Wiederherstellungscodes.hashen(it, zufall, pfeffer) }
+        val gespeichert = stand != null && satz != null && ablage.schreiben(PinStand(stand.pin, satz)).isSuccess
+        if (gespeichert) notieren("Wiederherstellungscodes erzeugt (${Wiederherstellungscodes.ANZAHL})")
+        return codes?.takeIf { gespeichert }
+    }
+
+    /** Zeile [Eintragstyp.SICHERHEIT] ohne Geheimnis (z. B. „Biometrie-Schlüssel ungültig“). */
+    fun notieren(text: String): Result<Unit> =
+        buch.eintragen(Eintraege.text(Eintragstyp.SICHERHEIT, uhr.wandMs(), uhr.laufMs(), text))
+
+    private fun jetzt() = Zeitpunkt(uhr.wandMs(), uhr.laufMs(), boot())
+
+    /** Bremse prüfen; ein nach einem Neustart erneuerter Stand wird gespeichert. */
+    private fun sperre(): Bremsauskunft {
+        val alt = bremse.lesen(jetzt())
+        val a = PinBremse.pruefen(alt, jetzt())
+        if (a.stand != alt) bremse.schreiben(a.stand)
+        return a
+    }
+
+    private fun auswerten(p: Pinpruefung, stand: Bremsstand, beiErfolg: () -> Unit): Pinantwort = when (p) {
+        Pinpruefung.PASST -> {
+            bremse.schreiben(PinBremse.erfolg())
+            beiErfolg()
+            frischePin.bestaetigt()
+            Pinantwort.Bestanden
+        }
+        Pinpruefung.PASST_NICHT -> {
+            val neu = PinBremse.fehlversuch(stand, jetzt())
+            bremse.schreiben(neu)
+            Pinantwort.Falsch(PinBremse.pruefen(neu, jetzt()).restMs, neu.fehlversuche)
+        }
+        Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
+    }
+
+    /** Ältere Iterationszahl nach richtiger Eingabe anheben (ohne Formatwechsel). */
+    private fun anheben(pin: CharArray, hash: PinHash) {
+        val neu = PinVerfahren.anheben(pin, hash, zufall, pfeffer) ?: return
+        ablage.lesen().getOrNull()?.let { ablage.schreiben(PinStand(neu, it.codes)) }
+    }
+}

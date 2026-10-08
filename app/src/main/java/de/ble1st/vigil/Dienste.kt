@@ -35,8 +35,10 @@ import de.ble1st.vigil.kern.selbsttest.Selbsttest
 import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
+import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.laufzeit.EinStrang
 import de.ble1st.vigil.laufzeit.LogMelder
+import java.io.OutputStream
 
 /**
  * **Verdrahtung von Hand** (Plan §2.2: `VigilApp` als Kompositionswurzel, kein DI-Framework). Ein schlanker
@@ -70,6 +72,11 @@ class Dienste(context: Context) {
 
     /** Fremde Bedienungshilfe ⇒ Einmal-Token (E-31); nicht lesbar zählt als aktiv. */
     val frischePin: FrischePin = FrischePin(uhr) { runCatching { system.fremdeBedienungshilfe() }.getOrDefault(true) }
+
+    /** PIN, Codes, Biometrie: die eine Stelle, die eine bestandene Abfrage bestätigt (M3, `kern/sicherheit`). */
+    val nachweis: Nachweisstelle = Nachweisstelle(
+        daten.pin, daten.bremse, daten.pfeffer, daten.zufall, uhr, zustand::boot, frischePin, daten.protokoll,
+    )
 
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
@@ -124,7 +131,18 @@ class Dienste(context: Context) {
         return e
     }
 
-    /** Eigener Stand aus `:daten` für den Faktensammler; Export und Kiosk folgen in M6. */
+    /**
+     * Einfacher Export (E-46): Protokoll + Kopf als ZIP nach [oeffnen], danach `letzterExportWandMs` und eine Zeile
+     * SICHERHEIT. Auf dem Strang aufrufen. `false` = nichts gemerkt.
+     */
+    fun exportieren(oeffnen: () -> OutputStream?): Boolean {
+        val bericht = oeffnen()?.use { daten.exporteur.schreiben(it) }?.getOrNull()
+        val gemerkt = bericht != null && daten.export.merken(uhr.wandMs()).isSuccess
+        if (bericht != null) nachweis.notieren("Export geschrieben (${bericht.zeilen} Zeilen, ${bericht.bytes} Byte)")
+        return gemerkt
+    }
+
+    /** Eigener Stand aus `:daten` für den Faktensammler; Export seit M3 (E-46), Kiosk folgt in M6. */
     private fun eigenstand(): Eigenstand {
         val pin = daten.pin.lesen()
         val stand = pin.getOrNull()
@@ -132,7 +150,7 @@ class Dienste(context: Context) {
             pinGesetzt = stand?.pin != null,
             pinSpeicherLesbar = pin.isSuccess,
             codesUebrig = if (pin.isSuccess) stand?.codes?.uebrig ?: 0 else null,
-            letzterExportWandMs = null,
+            letzterExportWandMs = daten.export.letzterExportWandMs(),
             uhrmarkeWandMs = daten.uhrmarke.lesen(),
             kioskEigene = emptySet(),
             notrufBestaetigt = false,

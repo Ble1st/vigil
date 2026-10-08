@@ -15,6 +15,12 @@ import de.ble1st.vigil.kern.ports.Protokoll
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.ports.Zufall
+import de.ble1st.vigil.kern.sicherheit.BremsAblage
+import de.ble1st.vigil.kern.sicherheit.Bremsstand
+import de.ble1st.vigil.kern.sicherheit.PinAblage
+import de.ble1st.vigil.kern.sicherheit.PinStand
+import de.ble1st.vigil.kern.sicherheit.Zeitpunkt
+import java.io.IOException
 
 /** Fakten-Port mit festen Werten; `wirft` simuliert einen Sammler, der gar nichts lesen kann. */
 class FakeFaktenQuelle(var fakten: Fakten = Beispiele.fakten(), var wirft: Boolean = false) : FaktenQuelle {
@@ -157,4 +163,31 @@ class FakeZufall(startwert: Long = 7L) : Zufall {
     private val r = java.util.Random(startwert)
 
     override fun bytes(anzahl: Int): ByteArray = ByteArray(anzahl).also { r.nextBytes(it) }
+}
+
+/** PIN-/Code-Ablage im Speicher; [kaputt] = Datei unlesbar, [schreibenScheitert] = nicht schreibbar. */
+class FakePinAblage(
+    var stand: PinStand = PinStand.LEER,
+    var kaputt: Boolean = false,
+    var schreibenScheitert: Boolean = false,
+) : PinAblage {
+    override fun lesen(): Result<PinStand> =
+        if (kaputt) Result.failure(IllegalStateException("PIN-Datei beschädigt")) else Result.success(stand)
+
+    override fun schreiben(stand: PinStand): Result<Unit> {
+        if (schreibenScheitert) return Result.failure(IOException("nicht schreibbar"))
+        this.stand = stand
+        return Result.success(Unit)
+    }
+}
+
+/** Bremsstand im Speicher. */
+class FakeBremsAblage(var stand: Bremsstand = Bremsstand()) :
+    BremsAblage {
+    override fun lesen(jetzt: Zeitpunkt) = stand
+
+    override fun schreiben(stand: Bremsstand): Result<Unit> {
+        this.stand = stand
+        return Result.success(Unit)
+    }
 }

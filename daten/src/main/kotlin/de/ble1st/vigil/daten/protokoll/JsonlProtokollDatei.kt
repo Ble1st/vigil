@@ -47,6 +47,7 @@ sealed interface Endebefund {
  * @param hoechstBytes eigene Obergrenze der Datei; darüber verweigert [anhaengen] mit [ProtokollVoll], außer
  *   während [kuerzungsreserve] (dann bis [RESERVE_BYTES] darüber, damit der Kürzungsvermerk Platz hat).
  */
+@Suppress("TooManyFunctions") // Port ProtokollDatei + Startbereinigung + Export-Rohdaten, alle unter einer Sperre
 class JsonlProtokollDatei internal constructor(
     val verzeichnis: File,
     val hoechstBytes: Long,
@@ -119,6 +120,11 @@ class JsonlProtokollDatei internal constructor(
     }
 
     /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
+    /** Rohbytes von Protokoll und Kopf (Kopf `null`, wenn keiner geschrieben ist) – für den Export (E-46). */
+    @Synchronized
+    fun rohdaten(): Pair<ByteArray, ByteArray?> =
+        (if (datei.isFile) datei.readBytes() else ByteArray(0)) to kopfDatei.lesen()
+
     @Synchronized
     fun laenge(): Long = if (datei.isFile) datei.length() else 0L
 

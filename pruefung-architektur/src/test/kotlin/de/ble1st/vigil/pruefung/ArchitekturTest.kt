@@ -163,16 +163,21 @@ class ArchitekturTest {
     }
 
     /**
-     * Debug-Nachweis (M2 Dl. 2): `FrischePin.bestaetigt()` – „die PIN-Abfrage wurde gerade bestanden“ – ruft in
-     * `src/main` niemand auf; nur der Debug-Knopf (`app/src/debug`) simuliert damit die PIN-Eingabe. Ab M3 kommt
-     * die PIN-Abfrage (`ui/nachweis`) als einzige erlaubte Stelle hinzu.
+     * `FrischePin.bestaetigt()` – „die PIN-Abfrage wurde gerade bestanden“ – ruft in `src/main` genau **eine** Stelle
+     * auf: `kern/sicherheit/Nachweisstelle.kt` (M3), und zwar erst nach geprüfter PIN, geprüftem Code oder
+     * gerechneter Biometrie-Krypto. `ui/nachweis` erreicht sie über sein Abhängigkeits-Interface (die Oberfläche
+     * kennt weder PIN-Speicher noch Pfeffer). Sonst nur der Debug-Knopf (`app/src/debug`).
      */
     @Test
-    fun `PIN-Bestaetigung nur in src-debug, nie in main`() = erwarteLeer(
-        "FrischePin.bestaetigt() nicht in src/main (Debug-Nachweis-Token nur im Debug-Build)",
-        produktion().filter { it.moduleName != "testing" }.filter { d -> BESTAETIGT.containsMatchIn(nurCode(d.text)) }
-            .map { it.path },
-    )
+    fun `PIN-Bestaetigung nur in der Nachweisstelle und in src-debug`() {
+        val treffer = produktion().filter { it.moduleName != "testing" }
+            .filter { d -> BESTAETIGT.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        erwarteLeer(
+            "FrischePin.bestaetigt() in src/main nur in $NACHWEISSTELLE",
+            treffer.filterNot { it.endsWith(NACHWEISSTELLE) },
+        )
+        assertTrue(treffer.any { it.endsWith(NACHWEISSTELLE) }) { "Nachweisstelle ruft bestaetigt() nicht (Leiche?)" }
+    }
 
     @Test
     fun `kein Modell kennt Loeschen`() = erwarteLeer(
@@ -313,6 +318,8 @@ class ArchitekturTest {
             "android.app.admin.DevicePolicyManager", "android.os.UserManager", "android.net.wifi.WifiManager",
         )
         val SYSTEMSETTER = Regex("""\.\s*(set[A-Z]\w*|add[A-Z]\w*|clear[A-Z]\w*|lockNow|reboot)\s*\(""")
+
+        const val NACHWEISSTELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/sicherheit/Nachweisstelle.kt"
 
         /** Aufruf `x.bestaetigt()` (die Eigenschaft `freigabe.bestaetigt` ohne Klammern zählt nicht). */
         val BESTAETIGT = Regex("""\.\s*bestaetigt\s*\(\s*\)""")

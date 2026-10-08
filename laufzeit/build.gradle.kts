@@ -12,4 +12,6 @@ dependencies {
     implementation(project(":daten"))
     implementation(project(":geraet"))
     implementation(project(":waechter"))
+    // Sitzungsende bei Hintergrund (ProcessLifecycleOwner, Plan §4.5).
+    implementation(libs.androidx.lifecycle.process)
 }

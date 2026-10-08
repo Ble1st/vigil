@@ -11,7 +11,7 @@ import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.PinSpeicher
-import de.ble1st.vigil.daten.speicher.PinStand
+import de.ble1st.vigil.kern.sicherheit.PinStand
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisstand
 import de.ble1st.vigil.kern.ereignis.Entprellung

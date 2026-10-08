@@ -1,9 +1,11 @@
 package de.ble1st.vigil.daten
 
 import android.content.Context
+import de.ble1st.vigil.daten.export.Exporteur
 import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
+import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
 import de.ble1st.vigil.daten.schluessel.KeystorePfeffer
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.daten.schluessel.Schluesselquelle
@@ -13,6 +15,8 @@ import de.ble1st.vigil.daten.speicher.BremseSpeicher
 import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
 import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
 import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
+import de.ble1st.vigil.daten.speicher.EinfuehrungSpeicher
+import de.ble1st.vigil.daten.speicher.ExportSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
@@ -52,11 +56,15 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val reaktionen: DateiReaktionsSpeicher = DateiReaktionsSpeicher(File(orte.zustand, "reaktionen.json"))
     val besitz: Besitzlisten = Besitzlisten(File(orte.zustand, "besitz.json"))
     val geraetemerker: Merkerliste = Merkerliste(File(orte.zustand, "geraetemerker.json"))
+    val einfuehrung: EinfuehrungSpeicher = EinfuehrungSpeicher(File(orte.zustand, "einfuehrung.json"))
+    val export: ExportSpeicher = ExportSpeicher(File(orte.zustand, "export.json"))
+    val exporteur: Exporteur = Exporteur(protokollDatei)
 
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }
     val bremse: BremseSpeicher = BremseSpeicher(File(orte.sicherheit, "bremse.json"))
     val zufall: SicherZufall = SicherZufall()
+    val biometrie: BiometrieSchluessel = BiometrieSchluessel()
 
     val ereignisstand: FlutschutzSpeicher = FlutschutzSpeicher(File(orte.waechter, "ereignisstand.json"), boot)
     val uhrmarke: Hochwassermarke = Hochwassermarke(File(orte.waechter, "uhr.json"))

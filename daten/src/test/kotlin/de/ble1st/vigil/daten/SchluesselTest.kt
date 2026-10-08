@@ -6,7 +6,7 @@ import de.ble1st.vigil.daten.schluessel.Schluesselquelle
 import de.ble1st.vigil.daten.schluessel.Schluesselvorgabe
 import de.ble1st.vigil.daten.schluessel.SicherZufall
 import de.ble1st.vigil.daten.speicher.PinSpeicher
-import de.ble1st.vigil.daten.speicher.PinStand
+import de.ble1st.vigil.kern.sicherheit.PinStand
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.sicherheit.PinVerfahren
 import de.ble1st.vigil.kern.sicherheit.Pinpruefung
