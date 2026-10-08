@@ -87,6 +87,7 @@ fun VigilNavigation(
     modifier: Modifier = Modifier,
     nav: NavHostController = rememberNavController(),
     ziel: Meldungsziel? = null,
+    zusatz: List<Zusatzseite> = emptyList(),
 ) {
     val oeffnen: (Seite) -> Unit = { nav.navigate(it.route) }
     val zurueck: () -> Unit = { nav.popBackStack() }
@@ -105,7 +106,7 @@ fun VigilNavigation(
         LocalPinVergessenOeffnen provides { nav.navigate(PinVergessen) },
     ) {
         BildschirmschutzBereitstellen({ abh.bildschirmschutz }) {
-            Ziele(abh, nav, modifier, oeffnen, zurueck)
+            Ziele(abh, nav, modifier, oeffnen, zurueck, zusatz)
         }
     }
 }
@@ -118,6 +119,7 @@ private fun Ziele(
     modifier: Modifier,
     oeffnen: (Seite) -> Unit,
     zurueck: () -> Unit,
+    zusatz: List<Zusatzseite>,
 ) {
     @Composable
     fun Platzhalter(seite: Seite) = PlatzhalterSeite(seite = seite, onOeffnen = oeffnen, zurueck = zurueck)
@@ -185,6 +187,7 @@ private fun Ziele(
                 werte = { nav.navigate(Massnahmenwerte) },
                 info = { nav.navigate(Info) },
                 pinPruefen = { nav.navigate(Nachweis) },
+                zusatz = zusatz.mapIndexed { i, z -> z.titel to { nav.navigate(Zusatzseite.route(i)) } },
             )
             EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
         }
@@ -195,6 +198,7 @@ private fun Ziele(
         composable<Update> { Platzhalter(Seite.UPDATE) }
         composable<Info> { InfoSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }
+        zusatz.forEachIndexed { i, z -> composable(Zusatzseite.route(i)) { z.inhalt(zurueck) } }
     }
 }
 

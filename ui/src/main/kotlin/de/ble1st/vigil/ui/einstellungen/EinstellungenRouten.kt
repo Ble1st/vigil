@@ -35,4 +35,6 @@ class Einstellungswege(
     val info: () -> Unit = {},
     /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */
     val pinPruefen: () -> Unit = {},
+    /** Zusatzseiten des Debug-Builds (Titel → öffnen); im Release leer. */
+    val zusatz: List<Pair<String, () -> Unit>> = emptyList(),
 )

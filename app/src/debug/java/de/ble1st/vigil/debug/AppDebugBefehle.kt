@@ -77,19 +77,21 @@ internal class AppDebugBefehle(private val context: Context, private val d: Dien
     }
 
     /** `uhr_test --el sprung_ms <ms>`: synthetischer Sprung durch den Uhr-Bewerter (Uhr und Marke bleiben). */
-    fun uhrTest(sprungMs: Long) {
+    fun uhrTest(sprungMs: Long): String {
         lauf(Waechter.UHR)
         val stand = d.daten.uhrmarke.stand()
         val jetzt = UhrLeser(context).lesen()
         val probe = jetzt.copy(wandMs = jetzt.wandMs + sprungMs)
         val b = UhrBewerter.bewerten(stand, probe)
-        Log.i(TAG, "uhr_test sprung_ms=$sprungMs: stufe=${b.stufe} sprung=${b.sprungMs} text=${b.text}")
+        val zeile = "uhr_test sprung_ms=$sprungMs: stufe=${b.stufe} sprung=${b.sprungMs} text=${b.text}"
+        Log.i(TAG, zeile)
         UhrWaechter.ereignis(b, probe)?.let(::einspeisen)
+        return zeile
     }
 
     /** `datentraeger_test --ez ein true|false`: synthetische Karte „Vigil-Test-Karte“ ein- bzw. ausgehängt. */
-    fun datentraegerTest(ein: Boolean) {
-        val alt = grundlinie(Waechter.DATENTRAEGER) ?: return
+    fun datentraegerTest(ein: Boolean): String {
+        val alt = grundlinie(Waechter.DATENTRAEGER) ?: return KEINE_GRUNDLINIE
         val lage = DatentraegerLeser(context).lesen()
         val test = Datentraeger(TEST_ID, "Vigil-Test-Karte")
         val (linie, ist) = if (ein) {
@@ -100,13 +102,15 @@ internal class AppDebugBefehle(private val context: Context, private val d: Dien
         val otg = KatalogId(DatentraegerWaechter.USB_OTG) in d.daten.soll.lesen().ids
         val e = DatentraegerWaechter.ereignisse(linie, ist, otg, d.uhr.wandMs(), d.uhr.laufMs())
         val arten = e.map { "${it.art}/${it.stufe}" }
-        Log.i(TAG, "datentraeger_test ein=$ein gesperrt=${lage.gesperrt} otg=$otg: $arten")
+        val zeile = "datentraeger_test ein=$ein gesperrt=${lage.gesperrt} otg=$otg: $arten"
+        Log.i(TAG, zeile)
         e.forEach(::einspeisen)
+        return zeile
     }
 
     /** `konto_test [--ez weg true]`: synthetisches Google-Konto hinzu bzw. weg durch den Konten-Bewerter. */
-    fun kontoTest(weg: Boolean) {
-        val alt = grundlinie(Waechter.KONTEN) ?: return
+    fun kontoTest(weg: Boolean): String {
+        val alt = grundlinie(Waechter.KONTEN) ?: return KEINE_GRUNDLINIE
         val test = Konto(Konten.GOOGLE, "vigil.test@gmail.com")
         val ist = KontenLeser(context).lesen()
         val schluessel = Konten.schluessel(test)
@@ -119,8 +123,10 @@ internal class AppDebugBefehle(private val context: Context, private val d: Dien
         }
         val frp = KatalogId("frp_policy") in d.daten.soll.lesen().ids
         val e = KontenWaechter.ereignisse(b, frp, d.uhr.wandMs(), d.uhr.laufMs())
-        Log.i(TAG, "konto_test weg=$weg frp=$frp: hinzu=${b.hinzu} weg=${b.weg} ${e.map { "${it.art}/${it.stufe}" }}")
+        val zeile = "konto_test weg=$weg frp=$frp: hinzu=${b.hinzu} weg=${b.weg} ${e.map { "${it.art}/${it.stufe}" }}"
+        Log.i(TAG, zeile)
         e.forEach(::einspeisen)
+        return zeile
     }
 
     private fun grundlinie(w: Waechter): Grundlinie? {
@@ -152,5 +158,6 @@ internal class AppDebugBefehle(private val context: Context, private val d: Dien
     private companion object {
         const val TAG = "VigilDebug"
         const val TEST_ID = "VIGIL-TEST"
+        const val KEINE_GRUNDLINIE = "keine Grundlinie – erst den Wächter laufen lassen"
     }
 }

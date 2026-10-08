@@ -137,6 +137,10 @@ fun EinstellungenInhalt(
             Wertzeile(stringResource(R.string.einst_commit), l.commit, code = true)
             Trennlinie()
             NavigationsZeile(stringResource(R.string.seite_info), onClick = wege.info)
+            wege.zusatz.forEach { (titel, oeffnen) ->
+                Trennlinie()
+                NavigationsZeile(titel, onClick = oeffnen)
+            }
         }
     }
 }

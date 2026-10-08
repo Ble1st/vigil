@@ -375,6 +375,37 @@ class ArchitekturTest {
         }.map { it.path },
     )
 
+    /**
+     * M4 Dl. 4: der Wächter-Simulator lebt **nur** in `src/debug` – kein `src/main`- und kein `src/release`-Code nennt
+     * ihn (auch nicht als Referenz); `src/main` kennt nur die neutrale Zusatzseiten-Liste (`Debugseiten`).
+     */
+    @Test
+    fun `Simulator nur im Debug-Build`() {
+        val nennen = projekt.files.filter { d -> SIMULATOR.containsMatchIn(nurCode(d.text)) }
+        assertTrue(nennen.any { it.path.contains("/app/src/debug/") }) { "Simulator in src/debug nicht gefunden" }
+        erwarteLeer(
+            "Simulator-Referenz außerhalb von app/src/debug",
+            nennen.map { it.path }.filterNot { it.contains("/app/src/debug/") || it.contains("/src/test/") },
+        )
+    }
+
+    /**
+     * Erzeuger-Regel K-B vollständig (M4-DoD): jede der 20 K-B-Arten hat einen Produktionserzeuger ([ERZEUGT]), keine
+     * steht mehr in [OFFEN], und der Debug-Simulator deckt jede K-B-Art außer den nur gezählten Zustandswechseln ab.
+     */
+    @Test
+    fun `Erzeuger-Regel K-B vollstaendig und Simulator deckt K-B ab`() {
+        assertTrue(ERZEUGT.containsAll(KB) && KB.none { it in OFFEN }) { "K-B ohne Erzeuger: ${KB - ERZEUGT.toSet()}" }
+        erwarteLeer("K-B ohne Erzeuger in src/main", ohneErzeuger(KB))
+        val sim = projekt.files.filter { it.path.endsWith("/app/src/debug/java/de/ble1st/vigil/debug/Simulator.kt") }
+        assertTrue(sim.size == 1) { "Simulator.kt nicht gefunden" }
+        val text = nurCode(sim.single().text)
+        erwarteLeer(
+            "K-B-Art ohne Simulator-Fall",
+            (KB - ZUSTANDSWECHSEL.toSet()).filterNot { Regex("Ereignisart\\.$it\\b").containsMatchIn(text) },
+        )
+    }
+
     @Test
     fun `hoechstens drei Activities und nur in app`() {
         val activities = produktion().flatMap { d ->
@@ -493,6 +524,20 @@ class ArchitekturTest {
             "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT",
             "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
         )
+
+        /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
+        val KB = listOf(
+            "BEDIENUNGSHILFE_NEU", "ZUGRIFF_NEU", "GERAETEADMIN_NEU", "AUTOFILL_NEU", "OVERLAY_NEU", "APP_AUFFAELLIG",
+            "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT", "KENNUNG_GEAENDERT",
+            "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT", "SOLL_ABWEICHUNG",
+            "PROTOKOLL_BRUCH", "BILDSCHIRM_AUS", "ENTSPERRT", "GESTARTET",
+        )
+
+        /** Nur gezählte Zustandswechsel (E-63) – echt auslösbar, kein Simulator-Fall nötig. */
+        val ZUSTANDSWECHSEL = listOf("BILDSCHIRM_AUS", "ENTSPERRT", "GESTARTET")
+
+        /** Bezeichner des Debug-Simulators (Klasse, Seite). */
+        val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
         /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5). */
         val OFFEN = listOf(

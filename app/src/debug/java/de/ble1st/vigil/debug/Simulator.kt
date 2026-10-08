@@ -1,0 +1,233 @@
+package de.ble1st.vigil.debug
+
+import android.content.Context
+import android.util.Log
+import de.ble1st.vigil.Dienste
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldekanal
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.ROLLE
+import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.Verarbeitung
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.ports.Geraet
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.Adbstand
+import de.ble1st.vigil.kern.waechter.Element
+import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.Gesundheitsablage
+import de.ble1st.vigil.kern.waechter.Gesundheitsstand
+import de.ble1st.vigil.kern.waechter.Grundlinie
+import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.Grundlinienablage
+import de.ble1st.vigil.kern.waechter.Kennung
+import de.ble1st.vigil.kern.waechter.KennungenWaechter
+import de.ble1st.vigil.kern.waechter.Mengenwaechter
+import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
+import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
+import de.ble1st.vigil.kern.waechter.Sicherheitstag
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Waechterumgebung
+import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
+import de.ble1st.vigil.waechter.KennungenLeser
+
+/**
+ * **Nur Debug-Build – Wächter-Simulator** (Plan §3.4 Zeile `Debug`, M4-DoD „jede K-B-Ereignisart am Emulator einmal
+ * ausgelöst, richtiger Kanal“): je K-B-Ereignisart ein synthetischer Fall **durch die echten Bewerter** (Mengen-,
+ * ADB-, Kennungen-, Konten-, Datenträger-, Uhr-, Sicherheitsprotokoll-Bewerter, Soll-Abgleich, Kettenwächter) und
+ * die echte Pipeline (Entprellung 60 s, Flutschutz, Protokoll, Reaktion, Melder). Die **echten Grundlinien und die
+ * Gesundheit bleiben unberührt**: die Mengen-, ADB- und Kennungen-Wächter laufen gegen eine Kopie im Speicher, der
+ * Kettenwächter mit eigener Gesundheit. Ausnahmen wie bei den Debug-Befehlen: der Sicherheitsprotokoll-Fall sichert
+ * seinen Eintrag (Herkunft „Simulator“), der Soll-Abgleich repariert eine **nur gelesen** fehlende Soll-ID über den
+ * echten Pfad (das Gerät hat sie ohnehin). Auf dem Strang aufrufen.
+ */
+internal class Simulator(private val context: Context, private val d: Dienste) {
+    /** Die simulierbaren Arten (K-B ohne die nur gezählten Zustandswechsel, E-63). */
+    val arten: List<Ereignisart> = ARTEN
+
+    /** Einen Fall auslösen; Ergebnis als eine Zeile (auch im Logcat, Tag `VigilDebug`). */
+    fun ausloesen(art: Ereignisart): String {
+        val text = runCatching { fall(art) }.getOrElse { "Fehler ${it.javaClass.simpleName}: ${it.message}" }
+        val kanal = Meldekanal.fuer(art.stufe)?.id ?: "keiner"
+        val zeile = "simulator ${art.name} (Standard ${art.stufe}, Kanal $kanal): $text"
+        Log.i(TAG, zeile)
+        return zeile
+    }
+
+    @Suppress("CyclomaticComplexMethod") // ein Zweig je Ereignisart
+    private fun fall(art: Ereignisart): String = when (art) {
+        Ereignisart.BEDIENUNGSHILFE_NEU -> menge(Waechter.BEDIENUNGSHILFEN, art, nutzlast = ::mitDetail)
+        Ereignisart.ZUGRIFF_NEU -> menge(Waechter.BENACHRICHTIGUNGSZUGRIFF, art)
+        Ereignisart.GERAETEADMIN_NEU -> menge(Waechter.GERAETEADMINS, art, nutzlast = ::mitDetail)
+        Ereignisart.AUTOFILL_NEU -> menge(Waechter.AUTOFILL, art)
+        Ereignisart.OVERLAY_NEU -> menge(Waechter.OVERLAY, art)
+        Ereignisart.APP_AUFFAELLIG -> menge(Waechter.INSTALL_ERLAUBNIS, art) { e ->
+            standard(e) + (BEFUND to "darf unbekannte Apps installieren")
+        }
+        Ereignisart.NUTZER_CA_NEU ->
+            menge(Waechter.NUTZER_CA, art, CA) { e -> mapOf(SHA256 to e.schluessel, NAME to e.name) }
+        Ereignisart.STANDARD_APP_GEAENDERT -> menge(Waechter.STANDARD_APPS, art, BROWSER) { e ->
+            standard(e) + (ROLLE to e.schluessel.substringBefore('='))
+        }
+        Ereignisart.ADB_AN -> adb()
+        Ereignisart.SICHERHEITSPROTOKOLL -> sicherheitsprotokoll()
+        Ereignisart.KENNUNG_GEAENDERT -> kennung()
+        Ereignisart.KONTO_GEAENDERT -> mitGrundlinie(Waechter.KONTEN) { AppDebugBefehle(context, d).kontoTest(false) }
+        Ereignisart.DATENTRAEGER_EIN ->
+            mitGrundlinie(Waechter.DATENTRAEGER) { AppDebugBefehle(context, d).datentraegerTest(true) }
+        Ereignisart.DATENTRAEGER_AUS ->
+            mitGrundlinie(Waechter.DATENTRAEGER) { AppDebugBefehle(context, d).datentraegerTest(false) }
+        Ereignisart.UHR_VERSTELLT -> AppDebugBefehle(context, d).uhrTest(UHR_ZURUECK_MS)
+        Ereignisart.SOLL_ABWEICHUNG -> sollAbweichung()
+        Ereignisart.PROTOKOLL_BRUCH -> kettenbruch()
+        else -> "nicht simulierbar (K-C ab M5 bzw. nur gezählter Zustandswechsel)"
+    }
+
+    /**
+     * Mengen-Wächter (#1–#6, #8, #11): der echte [Mengenwaechter] gegen eine **Kopie** der Grundlinie, Ist = die
+     * bekannten Elemente + ein synthetisches fremdes Element ⇒ genau ein Ereignis der festen Art.
+     */
+    private fun menge(
+        w: Waechter,
+        art: Ereignisart,
+        element: Element = DIENST,
+        nutzlast: (Element) -> Map<String, String> = ::standard,
+    ): String {
+        val basis = runCatching { d.daten.grundlinien.lesen().von(w) }.getOrNull() ?: Grundlinie(emptySet())
+        val ist = basis.bekannt.map { Element(it, basis.namen[it] ?: it, fremd = false) } + element
+        val u = umgebung(Grundlinien().mit(w, basis.copy(gemeldet = basis.gemeldet - element.schluessel)))
+        val b = Mengenwaechter(w, art, { ist }, u, nutzlast).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /** #7: der echte [AdbWaechter] mit „USB-Debugging an“ gegen eine leere Grundlinie (Phase laut Einführung). */
+    private fun adb(): String {
+        val u = umgebung(Grundlinien())
+        val einfuehrung = { d.daten.einfuehrung.lesen().abgeschlossen }
+        val b = AdbWaechter({ Adbstand(adb = true, entwickler = true) }, u, einfuehrung, { false }, {}).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse} (vor der Einführung HINWEIS, danach GEFAHR)"
+    }
+
+    /** #9: ein synthetischer `LOGGING_STOPPED` durch die Tag → Stufe-Tabelle (GEFAHR). */
+    private fun sicherheitsprotokoll(): String {
+        val w = d.waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter
+            ?: return "Sicherheitsprotokoll-Wächter nicht verdrahtet"
+        val tag = Sicherheitstag.LOGGING_STOPPED.nummer
+        val e = Sicherheitslogeintrag(-1, tag, d.uhr.wandMs() * NS_JE_MS, emptyList())
+        val b = w.auswerten(listOf(e), HERKUNFT)
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /** #17: der echte [KennungenWaechter] mit Gerätename „Vigil-Simulator“ gegen eine Kopie der Grundlinie. */
+    private fun kennung(): String = mitGrundlinie(Waechter.KENNUNGEN) {
+        val basis = d.daten.grundlinien.lesen().von(Waechter.KENNUNGEN) ?: Grundlinie(emptySet())
+        val ist = KennungenLeser(context).lesen() + (Kennung.GERAETENAME to "Vigil-Simulator")
+        val b = KennungenWaechter({ ist }, umgebung(Grundlinien().mit(Waechter.KENNUNGEN, basis))).laufen()
+        "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /**
+     * #21: der echte [Abgleichlauf] mit einem Gerät, das **eine** Soll-ID beim Lesen als „aus“ meldet (sonst echt);
+     * die Reparatur läuft über den echten Pfad und das echte Gerät (die ID ist dort ohnehin an).
+     */
+    private fun sollAbweichung(): String {
+        val soll = d.daten.soll.lesen().ids
+        val ziel = (listOf(USB) + soll.sortedBy { it.wert }).firstOrNull { it in soll && d.geraet.ist(it) == true }
+            ?: return "keine gesetzte Soll-ID – erst Einführung/Stufe anwenden"
+        val leser = object : Geraet {
+            override fun unterstuetzt(): Set<KatalogId> = d.geraet.unterstuetzt()
+
+            override fun ist(id: KatalogId): Boolean? = if (id == ziel) false else d.geraet.ist(id)
+
+            override fun setzen(id: KatalogId, an: Boolean): Result<Unit> = d.geraet.setzen(id, an)
+        }
+        val lauf = Abgleichlauf(
+            d.daten.soll, leser, d.aenderungen, d.fakten, { emptySet() }, d.gesundheit, d.verteiler::ereignis,
+            { b -> d.ereignisse.befund(b) }, d.uhr,
+        )
+        val b = lauf.laufen()
+        return "ID ${ziel.wert} als „aus“ gelesen: abweichend=${b.befund?.abweichend?.map { it.wert }} " +
+            "reparatur=${b.reparatur?.javaClass?.simpleName} ausfall=${b.ausfall ?: "-"}"
+    }
+
+    /** #22: der echte [Kettenwaechter] mit einem synthetischen Bruch (eigene Gesundheit, die echte Kette bleibt). */
+    private fun kettenbruch(): String {
+        val k = Kettenwaechter(
+            { Kettenbefund.Bruch(0, "Simulator") },
+            Gesundheit(SpeicherGesundheit(), d.uhr) {},
+            d.verteiler::ereignis,
+            { b -> d.ereignisse.befund(b) },
+            d.uhr,
+        )
+        return "Befund ${k.laufen()}"
+    }
+
+    /** Ohne echte Grundlinie den Wächter einmal echt laufen lassen (setzt sie, ohne Ereignis), dann den Fall. */
+    private fun mitGrundlinie(w: Waechter, fall: () -> String): String {
+        if (runCatching { d.daten.grundlinien.lesen().von(w) }.getOrNull() == null) d.waechter.laufen(w)
+        return fall()
+    }
+
+    /** Umgebung mit Grundlinien-Kopie und eigener Gesundheit, aber echter Pipeline (Strang des Aufrufers). */
+    private fun umgebung(start: Grundlinien): Waechterumgebung = Waechterumgebung(
+        SpeicherGrundlinien(start),
+        Gesundheit(SpeicherGesundheit(), d.uhr) {},
+        { e: Ereignis -> verarbeiten(e) },
+        { b -> d.ereignisse.befund(b) },
+        d.uhr,
+    )
+
+    /** Ereignis sofort durch die Pipeline (wir sind schon auf dem Strang) und Ergebnis ins Log. */
+    private fun verarbeiten(e: Ereignis) {
+        val v = d.ereignisse.verarbeiten(e)
+        val wie = when (v) {
+            is Verarbeitung.Entprellt -> "entprellt (60 s)"
+            is Verarbeitung.Gezaehlt -> "nur gezählt"
+            is Verarbeitung.Weitergegeben -> if (v.gefaltet) "Flutschutz: zusammengefasst" else "protokolliert"
+        }
+        val kanal = Meldekanal.fuer(e.stufe)?.id ?: "keiner"
+        Log.i(TAG, "simulator eingespeist ${e.art} stufe=${e.stufe} kanal=$kanal: $wie")
+    }
+
+    private class SpeicherGrundlinien(var g: Grundlinien) : Grundlinienablage {
+        override fun lesen(): Grundlinien = g
+
+        override fun schreiben(g: Grundlinien): Result<Unit> = Result.success(Unit).also { this.g = g }
+    }
+
+    private class SpeicherGesundheit(var s: Gesundheitsstand = Gesundheitsstand()) : Gesundheitsablage {
+        override fun lesen(): Gesundheitsstand = s
+
+        override fun schreiben(stand: Gesundheitsstand): Result<Unit> = Result.success(Unit).also { s = stand }
+    }
+
+    private companion object {
+        const val TAG = "VigilDebug"
+        const val HERKUNFT = "Simulator"
+        const val NS_JE_MS = 1_000_000L
+        const val UHR_ZURUECK_MS = -7_200_000L
+        val USB = KatalogId("usb_file_transfer")
+        const val SIM_PAKET = "de.ble1st.vigil.simulator"
+        val DIENST = Element("$SIM_PAKET/.SimDienst", "Vigil-Simulator", SIM_PAKET, fremd = true)
+        val CA = Element("5157".repeat(16), "CN=Vigil Simulator-CA", null, fremd = true)
+        val BROWSER = Element("Browser=$SIM_PAKET", "Vigil-Simulator", SIM_PAKET, fremd = true)
+
+        fun standard(e: Element): Map<String, String> = Mengenwaechter.standardNutzlast(e)
+
+        fun mitDetail(e: Element): Map<String, String> = standard(e) + (DETAIL to e.schluessel)
+
+        val ARTEN: List<Ereignisart> = listOf(
+            Ereignisart.BEDIENUNGSHILFE_NEU, Ereignisart.ZUGRIFF_NEU, Ereignisart.GERAETEADMIN_NEU,
+            Ereignisart.AUTOFILL_NEU, Ereignisart.OVERLAY_NEU, Ereignisart.APP_AUFFAELLIG, Ereignisart.ADB_AN,
+            Ereignisart.NUTZER_CA_NEU, Ereignisart.SICHERHEITSPROTOKOLL, Ereignisart.STANDARD_APP_GEAENDERT,
+            Ereignisart.KENNUNG_GEAENDERT, Ereignisart.KONTO_GEAENDERT, Ereignisart.DATENTRAEGER_EIN,
+            Ereignisart.DATENTRAEGER_AUS, Ereignisart.UHR_VERSTELLT, Ereignisart.SOLL_ABWEICHUNG,
+            Ereignisart.PROTOKOLL_BRUCH,
+        )
+    }
+}

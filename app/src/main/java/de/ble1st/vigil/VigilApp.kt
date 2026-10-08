@@ -13,6 +13,7 @@ import de.ble1st.vigil.ui.navigation.VigilNavigation
 @Composable
 fun VigilApp(bedienung: Oberflaeche, ziel: Meldungsziel? = null) {
     VigilTheme {
-        VigilNavigation(bedienung, ziel = ziel)
+        // Zusatzseiten nur im Debug-Build (`src/debug/Debugseiten`); der Release liefert eine leere Liste.
+        VigilNavigation(bedienung, ziel = ziel, zusatz = Debugseiten.liste())
     }
 }
