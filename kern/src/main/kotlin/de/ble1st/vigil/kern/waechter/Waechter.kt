@@ -125,4 +125,10 @@ enum class Waechter(val titel: String) {
      * 60 s bei aktivem Kiosk), Fortsetzen nach dem Neustart.
      */
     KIOSK("Kiosk"),
+
+    /**
+     * #67 Ausweg-Bewerter (M6 Dl. 3, Warden `Guard.EXIT_HEALTH`): prüfbare Auswege wie L2, Protokoll schreibbar (E-29),
+     * Protokollschlüssel (E-38), Keystore-Stufe (E-45) – ein **Zustand** („rot“), nie ein Ausfall.
+     */
+    AUSWEGE("Auswege und Schlüssel"),
 }

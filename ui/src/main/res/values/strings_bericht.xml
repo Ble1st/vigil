@@ -12,4 +12,10 @@
     <string name="wb_von_hand">Von Hand erstellt (ohne Benachrichtigung).</string>
     <string name="wb_verlauf">Frühere Berichte</string>
     <string name="wb_verlauf_zeile">%1$s: %2$s</string>
+    <!-- Netzprotokoll (#58, E-14, Experte) auf der Seite Sicherheitsprotokoll -->
+    <string name="np_titel">Netzprotokoll (Experte)</string>
+    <string name="np_an">Netzprotokoll ist an (Richtlinie „network_logging“).</string>
+    <string name="np_aus">Netzprotokoll ist aus (Standard). Einschalten nur unter Schutz → Katalog (Experte).</string>
+    <string name="np_zahl">%1$d Ereignisse in %2$d Zeilen (%3$d KiB)</string>
+    <string name="np_aufbewahrung">Nur Metadaten (App, Name bzw. Adresse und Port, Zeit), keine Inhalte. Einträge älter als %1$d Tage löscht Vigil automatisch – bei jedem Abruf und einmal täglich.</string>
 </resources>

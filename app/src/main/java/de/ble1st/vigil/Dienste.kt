@@ -465,6 +465,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     /** Gesamtlauf jetzt (auf dem Strang aufrufen): Berichte aller Wächter außer den täglichen. */
     fun gesamtlauf(anlass: String): List<Laufbericht> = waechter.alle().also { b ->
+        runCatching { Log.i(TAG, "Auswege ($anlass): ${auswege.pruefen().text}") }
         Log.i(TAG, "Gesamtlauf ($anlass): ${b.size} Wächter, ${b.sumOf { it.ereignisse }} Ereignisse, " +
             "${b.count { it.ausfall != null }} Ausfall")
     }
@@ -530,11 +531,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 ereignisse.abschliessen()
                 // #55 (M6 Dl. 2): Export-Erinnerung im 6-h-Takt (einmal je Fälligkeit, Kanal `bericht`).
                 Log.i(TAG, export.erinnerungPruefen())
+                // #67 (M6 Dl. 3): Ausweg-Bewerter im 6-h-Takt; #58: Netzprotokoll-Aufbewahrung ≤ 7 Tage.
+                Log.i(TAG, "Auswege: ${auswege.pruefen().text}")
             },
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
             waechter,
             automatik,
             wochenbericht = { bericht.wochenlauf() },
+            taeglich = { netz.bereinigen() },
         )
     }
 
@@ -585,12 +589,16 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(automatik)
         // M6 Kiosk: Austritt ohne Nachweis ⇒ wieder anheften (#46), Wachhund (#47); Dienststart setzt fort (#48).
         verteiler.anmelden(kiosk.leser)
+        // #58: onNetworkLogsAvailable ⇒ Stapel abholen (nur Metadaten, ≤ 7 Tage).
+        verteiler.anmelden(netz.leser)
         runCatching { Log.i(TAG, "Kiosk beim Start: ${kiosk.fortsetzen("Dienststart")}") }
             .onFailure { Log.e(TAG, "Kiosk beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, "Automatik beim Start: ${automatik.boot()}") }
             .onFailure { Log.e(TAG, "Automatik beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, laufzeit.dienststart()) }
             .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
+        runCatching { Log.i(TAG, "Auswege beim Start: ${auswege.pruefen().text}") }
+            .onFailure { Log.e(TAG, "Auswege beim Start: ${it.javaClass.simpleName}") }
         // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
         val selbst = Selbstgewaehrung(app)
@@ -665,6 +673,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         Log.i(TAG, "$text (Protokoll ${if (geschrieben.isSuccess) "geschrieben" else "nicht schreibbar"})")
         return e
     }
+
+    /** M6 Dl. 3: Ausweg-Bewerter (#67) – Zustand, nie Ausfall. */
+    val auswege: Auswegdienst by lazy { Auswegdienst(this, app) }
+
+    /** M6 Dl. 3: Netzprotokoll (#58, E-14) – Abruf, Ablage ≤ 7 Tage, Anzeige. */
+    val netz: Netzdienst by lazy { Netzdienst(this, app) }
 
     /** M6 Dl. 3: Wochenbericht (#54). */
     val bericht: Berichtdienst by lazy { Berichtdienst(this) }

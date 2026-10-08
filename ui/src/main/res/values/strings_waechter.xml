@@ -71,6 +71,20 @@
     <string name="w_b_offline">Meldet, wenn das Gerät die eingestellten Minuten ohne Netz ist (je Schwelle einmal).</string>
     <string name="w_b_netzweg">Hebt die Wirkung der WLAN-Schalter-Sperre auf, solange kein Mobilfunk-Datenweg besteht – die Einstellung selbst bleibt.</string>
     <string name="w_b_funk_aus">Schaltet WLAN bzw. Bluetooth ab, wenn sie die eingestellte Zeit an, aber unverbunden waren.</string>
+    <string name="w_b_auswege">Prüft alle 6 Stunden, ob du dich jederzeit wieder hineinkommst: Vigil-PIN, Wiederherstellungscodes, Biometrie, Displaysperre-Notweg – gezählt wie beim Kiosk (mindestens zwei) –, dazu der Export der letzten 7 Tage, ob das Protokoll schreibbar ist und wo der Protokollschlüssel liegt. Rot ist ein Zustand, kein Ausfall.</string>
+    <string name="w_zustand_auswege_ok">%1$d Auswege prüfbar</string>
+    <string name="w_zustand_auswege_rot">Achtung – %1$d Auswege prüfbar, Mängel siehe Detail</string>
+    <string name="w_zustand_ar_aktiv">Systemfunktion aktiv</string>
+    <string name="w_zustand_ar_aus">Systemfunktion aus</string>
+    <string name="w_zustand_ar_unlesbar">nicht lesbar</string>
+    <string name="w_auswege_titel">Auswege</string>
+    <string name="w_auswege_maengel">Mängel</string>
+    <string name="w_ausweg_ok">vorhanden</string>
+    <string name="w_ausweg_fehlt">fehlt</string>
+    <string name="w_ausweg_unlesbar">nicht lesbar</string>
+    <string name="w_ausweg_gezaehlt">Gezählt wie beim Kiosk (L2): %1$d prüfbar, mindestens %2$d nötig.</string>
+    <string name="w_ar_titel">Zustand</string>
+    <string name="w_ar_erklaerung">Android nimmt Apps, die du lange nicht benutzt hast, ihre Rechte selbst wieder weg (seit Android 11). Ob das für eine App gilt, steht unter Einstellungen → Apps → ‹App› → „App-Aktivität bei Nichtnutzung pausieren“. Für fremde Apps gibt Android den Schalter nicht heraus – dann steht hier „nicht lesbar“. Vigil prüft nur und ändert nichts (E-17); daraus entsteht nie eine Meldung.</string>
     <string name="w_b_kiosk">Vigil-Kiosk (Lock Task nur für Vigil): heftet nach einem Austritt ohne PIN sofort wieder an, setzt nach einem Neustart fort und meldet drei Prozessstarts binnen 60 s bei laufendem Kiosk (Wachhund). Einrichten auf der Seite Kiosk.</string>
 
     <!-- Meldungen -->

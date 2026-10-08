@@ -45,6 +45,7 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
             uebernehmbar = Waechter.entries.filterTo(mutableSetOf()) { d.waechter.uebernehmbar(it) },
             aus = aus,
             netzwegAusgesetzt = d.daten.besitz.lesen().getOrNull()?.get(Besitzer.NETZWEG)?.isNotEmpty() == true,
+            auswege = runCatching { d.auswege.ansehen() }.getOrNull(),
         )
     }
 
@@ -120,7 +121,8 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
             val stufe = runCatching { SicherheitslogBewerter.einordnen(e, app.packageName)?.stufe }.getOrNull()
             Sicherheitszeile(e, stufe, (e.zeitNs to e.tag) in vor)
         }
-        return Sicherheitsprotokolllage(SICHERHEITSPROTOKOLL in d.daten.soll.lesen().ids, zeilen)
+        val netz = runCatching { d.netz.lage() }.getOrNull()
+        return Sicherheitsprotokolllage(SICHERHEITSPROTOKOLL in d.daten.soll.lesen().ids, zeilen, netz)
     }
 
     private fun system(info: ApplicationInfo): Boolean =

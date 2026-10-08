@@ -110,6 +110,7 @@ private fun LageKarte(l: Lage) {
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
         l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w) }
+        l.auswegZeile?.let { Zeile(stringResource(R.string.lage_ausweg), it) }
         if (l.netzwegAusgesetzt) {
             Zeile(stringResource(R.string.lage_netzweg), stringResource(R.string.lage_netzweg_ausgesetzt))
         }

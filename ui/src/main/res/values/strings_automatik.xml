@@ -98,6 +98,7 @@
     <string name="start_satz_ausfall">Mindestens ein Wächter konnte nicht prüfen. Was er sieht, ist gerade unbekannt.</string>
     <string name="start_ausfall_weg">Zu den Wächtern</string>
     <string name="lage_ausfall">Ausfall</string>
+    <string name="lage_ausweg">Ausweg</string>
 
     <!-- Startseite: Lage-Zeilen der Netz-Automaten (#39/#40) -->
     <string name="lage_netzweg">Netzweg</string>

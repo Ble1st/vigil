@@ -113,6 +113,7 @@ class Bedienung(
             exportFaellig = runCatching { d.export.faellig() != Exportgrund.KEINER }.getOrDefault(false),
             exportHinweis = runCatching { Exporterinnerung.text(d.export.exportlage()) }.getOrNull(),
             schluesselFehlt = runCatching { d.export.schluesselFehlt() }.getOrDefault(false),
+            auswegZeile = runCatching { d.auswege.ansehen().lagezeile }.getOrNull(),
         )
     }
 

@@ -65,7 +65,7 @@ class Berichtdienst(private val d: Dienste) {
         return Wochenberichte.erstellen(zeilen, f)
     }
 
-    /** Offene Ausfälle aus der Wächter-Gesundheit als Befunde. */
+    /** Offene Ausfälle aus der Wächter-Gesundheit und der Ausweg-Zustand (#67) als Befunde. */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
         val jetzt = d.uhr.wandMs()
@@ -73,7 +73,7 @@ class Berichtdienst(private val d: Dienste) {
             val e = g.von(w)
             e.ausfall?.let { Waechterbefund(w.titel, Befundart.AUSFALL, it, e.ausfallSeitWandMs ?: jetzt, 0) }
         }
-        return ausfaelle
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt))
     }
 
     companion object {

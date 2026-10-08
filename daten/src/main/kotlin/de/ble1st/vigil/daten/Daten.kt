@@ -30,6 +30,7 @@ import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.KioskSpeicher
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.NetzSpeicher
+import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
 import de.ble1st.vigil.daten.speicher.NotfallSpeicher
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
@@ -118,6 +119,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val grundlinien: GrundlinienSpeicher = GrundlinienSpeicher(File(orte.waechter, "grundlinien.json"))
     val sicherheitsprotokoll: SicherheitsprotokollSpeicher =
         SicherheitsprotokollSpeicher(File(orte.waechter, "sicherheitsprotokoll.json"))
+
+    /** #58 Netzprotokoll (E-14, Experte): Metadaten ≤ 7 Tage, keine Nutzdaten. */
+    val netzprotokoll: NetzprotokollSpeicher = NetzprotokollSpeicher(File(orte.waechter, "netzprotokoll.jsonl"))
 
     val neustart: DateiNeustartMerker = DateiNeustartMerker(File(orte.de, "neustart.json"))
 }

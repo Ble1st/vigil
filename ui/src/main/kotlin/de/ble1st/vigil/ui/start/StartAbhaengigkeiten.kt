@@ -37,6 +37,8 @@ data class Lage(
     val exportFaellig: Boolean = false,
     val exportHinweis: String? = null,
     val schluesselFehlt: Boolean = false,
+    /** #67: „Ausweg: nur n prüfbar“ (Ausweg-Bewerter), sonst `null`. */
+    val auswegZeile: String? = null,
 )
 
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */

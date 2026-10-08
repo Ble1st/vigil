@@ -53,7 +53,24 @@ import java.time.format.DateTimeFormatter
 data class Sicherheitszeile(val eintrag: Sicherheitslogeintrag, val stufe: Meldestufe?, val vorNeustart: Boolean)
 
 /** Lage der Seite; [imSoll] = `security_logging` im Soll (sonst Zustand „aus (nicht im Soll)“). */
-data class Sicherheitsprotokolllage(val imSoll: Boolean, val zeilen: List<Sicherheitszeile>)
+data class Sicherheitsprotokolllage(
+    val imSoll: Boolean,
+    val zeilen: List<Sicherheitszeile>,
+    val netz: Netzlage? = null,
+)
+
+/**
+ * Netzprotokoll (#58, E-14, Experte): [an] laut Gerät (`null` = unlesbar), Einträge (gefaltet: [zeilen] Zeilen mit
+ * zusammen [eintraege] Ereignissen), Dateigröße, die letzten Einträge (neueste zuerst), Aufbewahrung in Tagen.
+ */
+data class Netzlage(
+    val an: Boolean?,
+    val eintraege: Int,
+    val zeilen: Int,
+    val bytes: Long,
+    val letzte: List<de.ble1st.vigil.kern.protokoll.Netzeintrag>,
+    val aufbewahrungTage: Int,
+)
 
 /** Was die Seite „Sicherheitsprotokoll“ braucht; `:app` implementiert es (`SicherheitsprotokollSpeicher`). */
 interface SicherheitsprotokollAbhaengigkeiten {
@@ -153,10 +170,46 @@ fun SicherheitsprotokollInhalt(
                     ) { Text(stringResource(R.string.sp_zur_richtlinie)) }
                 }
                 Liste(z, filter, mehr)
+                lage.netz?.let { Netzabschnitt(it) }
             }
         }
     }
 }
+
+/** „Netzprotokoll (Experte)“: Zähler, letzte Einträge, Aufbewahrungshinweis – nur Anzeige, kein Auswerter. */
+@Composable
+private fun Netzabschnitt(n: Netzlage) {
+    ListenAbschnitt(titel = stringResource(R.string.np_titel), modifier = Modifier.testTag("netzprotokoll")) {
+        val an = when (n.an) {
+            true -> R.string.np_an
+            false -> R.string.np_aus
+            null -> R.string.nicht_lesbar
+        }
+        Text(stringResource(an), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(R.string.np_zahl, n.eintraege, n.zeilen, n.bytes / KIB),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            stringResource(R.string.np_aufbewahrung, n.aufbewahrungTage),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("np_aufbewahrung"),
+        )
+        n.letzte.forEach { e ->
+            val ziel = e.ziel + (e.port?.let { ":$it" } ?: "")
+            val mal = if (e.anzahl > 1) " (${e.anzahl}×)" else ""
+            Text(
+                "${zeitMs(e.t)} · ${e.art} · ${e.paket ?: "?"} → $ziel$mal",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+private const val KIB = 1024L
+
+private fun zeitMs(ms: Long): String = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
+    .format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()))
 
 @Composable
 private fun Liste(z: SicherheitsprotokollZustand, filter: (Sicherheitsfilter) -> Unit, mehr: () -> Unit) {

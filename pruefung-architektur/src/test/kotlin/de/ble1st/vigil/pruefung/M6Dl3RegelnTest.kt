@@ -68,6 +68,29 @@ class M6Dl3RegelnTest {
         erwarteLeer("Routen ohne navigate(...) bzw. Seite-Aufruf", unerreichbar.sorted())
     }
 
+    /** #58 (E-14): `retrieveNetworkLogs` nur in `:geraet` (`Netzprotokolle`). */
+    @Test
+    fun `retrieveNetworkLogs nur in geraet`() {
+        val treffer = produktion().filter { "retrieveNetworkLogs" in nurCode(it.text) }
+        val fremd = treffer.filterNot { it.moduleName == "geraet" }.map { it.path }
+        erwarteLeer("retrieveNetworkLogs außerhalb von :geraet", fremd)
+        assertTrue(treffer.isNotEmpty()) { "Netzprotokoll-Abruf fehlt" }
+    }
+
+    /** E-14: Aufbewahrung des Netzprotokolls als Konstante ≤ 7 Tage; die Ablage nutzt die Bereinigung. */
+    @Test
+    fun `Netzprotokoll-Aufbewahrung hoechstens 7 Tage als Konstante`() {
+        val kern = produktion().single { it.path.endsWith(NETZPROTOKOLL) }.text
+        val tage = AUFBEWAHRUNG.find(kern)?.groupValues?.get(1)?.toInt()
+        assertTrue(tage != null && tage <= 7) { "AUFBEWAHRUNG_TAGE = $tage" }
+        val speicher = produktion().single { it.path.endsWith(NETZ_SPEICHER) }.text
+        assertTrue("Netzprotokoll.bereinigen(" in speicher) { "Ablage ohne Bereinigung" }
+    }
+
+    private fun nurCode(text: String): String = text
+        .replace(Regex("/\\*[\\s\\S]*?\\*/"), " ")
+        .replace(Regex("//[^\\n]*"), " ")
+
     private fun projektwurzel(): java.io.File = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
         .first { java.io.File(it, "settings.gradle.kts").exists() }
 }
@@ -80,6 +103,9 @@ private const val LAUFZEIT_KT = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufz
 private const val NAVIGATION = "/ui/navigation/VigilNavigation.kt"
 private const val SEITE = "/ui/navigation/Seite.kt"
 private const val START = "Start"
+private const val NETZPROTOKOLL = "/kern/src/main/kotlin/de/ble1st/vigil/kern/protokoll/Netzprotokoll.kt"
+private const val NETZ_SPEICHER = "/daten/src/main/kotlin/de/ble1st/vigil/daten/speicher/NetzprotokollSpeicher.kt"
+private val AUFBEWAHRUNG = Regex("""const val AUFBEWAHRUNG_TAGE: Int = (\d+)""")
 
 /**
  * Bewusst ohne eigenen Einstieg (je begründet): `Vorschau` ist ein Alias der Stufen-Seite (die Vorschau steht dort

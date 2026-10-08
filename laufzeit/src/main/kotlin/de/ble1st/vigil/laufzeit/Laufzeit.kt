@@ -24,6 +24,8 @@ class Ablaeufe(
     val automatik: AutomatikAusfuehrer? = null,
     /** 7-d-Lauf (#54, M6 Dl. 3): Wochenbericht erstellen und melden; liefert die Logzeile. */
     val wochenbericht: (() -> String)? = null,
+    /** 24-h-Lauf, zusätzlich (#58: Netzprotokoll-Aufbewahrung ≤ 7 Tage); liefert die Logzeile. */
+    val taeglich: (() -> String)? = null,
 )
 
 /**
@@ -67,6 +69,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16 (E-17). */
     fun tagesLauf(): String {
+        ablaeufe.taeglich?.let { t -> hook(runCatching(t).getOrElse { e -> "Tageslauf: ${e.javaClass.simpleName}" }) }
         val w = ablaeufe.waechter.taeglich()
         if (w.isEmpty()) return hook("Tageslauf: keine Wächter")
         val text = w.joinToString { b -> "${b.waechter.name} ${b.ausfall?.let { "Ausfall ($it)" } ?: b.text}" }

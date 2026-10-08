@@ -1,5 +1,9 @@
 package de.ble1st.vigil.ui.waechter
 
+import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.AuswegBewerter
+import de.ble1st.vigil.kern.waechter.Auswegbefund
+import de.ble1st.vigil.kern.waechter.Auswegzustand
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -128,6 +132,41 @@ fun WaechterInhalt(
     }
 }
 
+/** #67: Zustand je Ausweg, Zählung wie L2 und die Mängel (M6 Dl. 3). */
+@Composable
+private fun AuswegDetail(b: Auswegbefund?) {
+    if (b == null) return
+    ListenAbschnitt(titel = stringResource(R.string.w_auswege_titel), modifier = Modifier.testTag("auswege")) {
+        Ausweg.entries.forEach { a ->
+            val wort = when (b.je[a]) {
+                Auswegzustand.OK -> R.string.w_ausweg_ok
+                Auswegzustand.FEHLT -> R.string.w_ausweg_fehlt
+                else -> R.string.w_ausweg_unlesbar
+            }
+            Text("${a.titel}: ${stringResource(wort)}", style = MaterialTheme.typography.bodyLarge)
+        }
+        Text(
+            stringResource(R.string.w_ausweg_gezaehlt, b.pruefbar, AuswegBewerter.MINDESTENS),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    if (b.maengel.isNotEmpty()) {
+        val tag = Modifier.testTag("ausweg_maengel")
+        ListenAbschnitt(titel = stringResource(R.string.w_auswege_maengel), modifier = tag) {
+            b.maengel.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        }
+    }
+}
+
+/** #16 (E-17): Zustand der Systemfunktion mit Erklärung und Einstellungen-Pfad; nie eine Meldung. */
+@Composable
+private fun AutoRevokeDetail(text: String?) {
+    ListenAbschnitt(titel = stringResource(R.string.w_ar_titel), modifier = Modifier.testTag("auto_revoke")) {
+        Text(text ?: stringResource(R.string.w_zustand_ar_unlesbar), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.w_ar_erklaerung), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /** Eine Zeile: Name, Zustand (Badge mit Wort) und darunter die Prüfung bzw. der Ausfall (eigenes Badge). */
 @Composable
 private fun Waechterzeile(z: WaechterZustand, w: Waechter, onClick: () -> Unit) {
@@ -230,6 +269,8 @@ fun WaechterDetailInhalt(
             enabled = !z.laeuft,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
+        if (w == Waechter.AUSWEGE) AuswegDetail(z.lage?.auswege)
+        if (w == Waechter.AUTO_REVOKE) AutoRevokeDetail(z.ausfall(w).gemeldet)
         Grundlinie(z, w)
         if (z.lage?.uebernehmbar?.contains(w) == true) {
             OutlinedButton(

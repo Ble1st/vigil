@@ -31,6 +31,8 @@ data class Waechterlage(
     val uebernehmbar: Set<Waechter>,
     val aus: Set<Waechter> = emptySet(),
     val netzwegAusgesetzt: Boolean = false,
+    /** #67 Ausweg-Bewerter (M6 Dl. 3): Zustand je Ausweg; `null` = nicht gelesen. */
+    val auswege: de.ble1st.vigil.kern.waechter.Auswegbefund? = null,
 )
 
 /** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */
@@ -76,7 +78,9 @@ object Waechterlogik {
 
     /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot). */
     val ABLAEUFE: List<Waechter> =
-        listOf(Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER)
+        listOf(
+            Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER, Waechter.AUSWEGE,
+        )
 
     /** Automaten (M5 Dl. 1–3): eigener Abschnitt der Wächter-Seite (Dl. 4), eingestellt auf der Seite `Automatik`. */
     val AUTOMATEN: List<Waechter> = listOf(
