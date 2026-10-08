@@ -93,6 +93,22 @@ class M7RegelnTest {
         assertTrue(datei.size <= 1 && datei.all { HEX64.matches(it.replace(":", "")) }) { "Datei: $datei" }
     }
 
+    /**
+     * M7 Dl. 2: Build-Typ `r8test` = `initWith(release)`, debug-signiert, nicht debuggable, ohne Paket-Suffix, Quellen
+     * aus `src/release` (nie `src/debug`), und `pruefeR8test` (apkanalyzer) existiert.
+     */
+    @Test
+    fun `r8test ohne Debug-Quellen`() {
+        val gradle = File(projektwurzel(), "app/build.gradle.kts").readText()
+        val block = gradle.substringAfter("create(\"r8test\")").substringBefore("\n        }")
+        assertTrue("initWith(getByName(\"release\"))" in block) { "r8test nicht initWith(release): $block" }
+        assertTrue("isDebuggable = false" in block && "signingConfigs.getByName(\"debug\")" in block) { block }
+        assertTrue("applicationIdSuffix" !in block) { "r8test mit Paket-Suffix" }
+        val quellen = gradle.substringAfter("sourceSets.getByName(\"r8test\")").substringBefore("}")
+        assertTrue("src/release" in quellen && "src/debug" !in quellen) { "r8test-Quellen: $quellen" }
+        assertTrue("tasks.register(\"pruefeR8test\")" in gradle && "tools/apk-pruefen.sh" in gradle)
+    }
+
     private fun nurCode(text: String): String = text
         .replace(Regex("/\\*[\\s\\S]*?\\*/"), " ")
         .replace(Regex("//[^\\n]*"), " ")

@@ -1,5 +1,5 @@
-# CI für Vigil (Plan §6.4): derselbe Pflicht-Build wie lokal, ohne Signieren, ohne Release-Build,
-# ohne Secrets. JDK 25 (Temurin) wie lokal.
+# CI für Vigil (Plan §6.4): derselbe Pflicht-Build wie lokal plus r8test (debug-signiert) – ohne Signieren mit
+# dem Release-Schlüssel, ohne Release-Build, ohne Secrets (Release nur lokal: tools/release.sh). JDK 25 (Temurin).
 name: CI
 
 on:
@@ -31,6 +31,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Pflicht-Build
         run: ./gradlew --no-daemon pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug
+      # M7 Dl. 2: R8-Prüfbau (debug-signiert, kein Release-Schlüssel) + apkanalyzer „keine Debug-/Simulator-Klassen“.
+      - name: r8test bauen und prüfen
+        run: ./gradlew --no-daemon :app:assembleR8test :app:pruefeR8test
       - name: Berichte sichern
         if: always()
         uses: actions/upload-artifact@v7

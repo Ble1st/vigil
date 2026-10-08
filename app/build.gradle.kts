@@ -77,12 +77,25 @@ android {
         versionName = vigilVersionName
         buildConfigField("String", "COMMIT", "\"$commit\"")
         buildConfigField("String", "RELEASE_FINGERPRINT", "\"$releaseFingerabdruck\"")
+        // Nur Anzeige (Seite Info): true allein im Build-Typ r8test.
+        buildConfigField("boolean", "R8TEST", "false")
     }
 
     buildTypes {
         getByName("release") {
             // Ohne Datei bleibt die APK unsigniert – pruefeReleaseSignatur bricht den Build dann ohnehin ab.
             signingConfig = if (signaturDurchSkript) null else signingConfigs.findByName("release")
+        }
+        // M7 Dl. 2 (Plan §7/§8 M7): R8-Prüfbau für Agententests ohne Release-Schlüssel – wie release (R8, Shrink,
+        // nicht debuggable, gleiches Paket ohne Suffix), aber debug-signiert, damit er per `adb install -r` über die
+        // Debug-App passt (DO bleibt). Quellen aus src/main + src/release, **nie** src/debug (keine Simulatoren,
+        // keine Debug-Empfänger; `pruefeR8test` belegt das mit apkanalyzer). NIE verteilen.
+        create("r8test") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            buildConfigField("boolean", "R8TEST", "true")
         }
         // M7: Update-Probe für die Emulator-Karten V-M7-01/02 – dieselbe Debug-App (Debug-Signatur, Debug-Quellen),
         // nur mit versionCode + 1. Bau: `./gradlew :app:assembleUpdateProbe` ⇒ app/build/outputs/update-probe/.
@@ -93,6 +106,10 @@ android {
         }
     }
 
+    sourceSets.getByName("r8test") {
+        java.srcDir("src/release/java")
+        kotlin.srcDir("src/release/java")
+    }
     sourceSets.getByName("updateProbe") {
         java.srcDir("src/debug/java")
         kotlin.srcDir("src/debug/java")
@@ -150,6 +167,36 @@ val pruefeReleaseSignatur = tasks.register("pruefeReleaseSignatur") {
     }
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(pruefeReleaseSignatur) }
+
+// M7 Dl. 2: r8test-APK mit apkanalyzer prüfen (tools/apk-pruefen.sh, dieselbe Prüfung wie tools/release.sh):
+// debuggable=false, keine Vigil-Klasse aus einem Paket „debug“, kein Simulator – im Dex, im Manifest und laut R8-Mapping.
+val pruefeR8test = tasks.register("pruefeR8test") {
+    group = "verification"
+    description = "Prüft die r8test-APK mit apkanalyzer: nicht debuggable, keine Debug-/Simulator-Klassen."
+    val apk = layout.buildDirectory.file("outputs/apk/r8test/app-r8test.apk")
+    val mapping = layout.buildDirectory.file("outputs/mapping/r8test/mapping.txt")
+    val skript = rootProject.layout.projectDirectory.file("tools/apk-pruefen.sh")
+    val sdk = androidComponents.sdkComponents.sdkDirectory
+    dependsOn("assembleR8test")
+    inputs.file(apk)
+    inputs.file(mapping)
+    inputs.file(skript)
+    doLast {
+        val prozess = ProcessBuilder(
+            "bash",
+            skript.asFile.absolutePath,
+            apk.get().asFile.absolutePath,
+            mapping.get().asFile.absolutePath,
+        ).redirectErrorStream(true)
+        prozess.environment()["APKANALYZER"] = sdk.get().file("cmdline-tools/latest/bin/apkanalyzer").asFile.absolutePath
+        prozess.environment()["JAVA_HOME"] = System.getProperty("java.home")
+        val p = prozess.start()
+        val ausgabe = p.inputStream.bufferedReader().readText().trim()
+        val code = p.waitFor()
+        logger.lifecycle(ausgabe)
+        if (code != 0) throw GradleException("pruefeR8test: apk-pruefen meldet Exit $code – r8test enthält Debug-Anteile")
+    }
+}
 
 // Update-Probe nach app/build/outputs/update-probe/ kopieren (Pfad für die Testanleitung).
 val updateProbeKopieren = tasks.register<Copy>("updateProbeKopieren") {
