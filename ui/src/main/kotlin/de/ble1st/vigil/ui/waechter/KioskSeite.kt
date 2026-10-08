@@ -4,7 +4,7 @@ package de.ble1st.vigil.ui.waechter
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -211,12 +211,14 @@ private fun StartAbschnitt(
     alsVorgabe: () -> Unit,
 ) {
     ListenAbschnitt(titel = stringResource(R.string.ki_strenge)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+        // M7-Gesamttest Befund 2: bei 200 % brach „Schnell“ mitten im Wort – die Chips umbrechen als Ganzes in die
+        // nächste Zeile, der Name selbst nie.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
             KioskStrenge.entries.forEach { s ->
                 FilterChip(
                     selected = z.strenge == s,
                     onClick = { waehlen(s) },
-                    label = { Text(strengeName(s)) },
+                    label = { Text(strengeName(s), maxLines = 1, softWrap = false) },
                     modifier = Modifier.testTag("ki_strenge_${s.name}"),
                 )
             }

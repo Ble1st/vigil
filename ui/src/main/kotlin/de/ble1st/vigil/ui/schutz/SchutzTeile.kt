@@ -15,7 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilTypo
@@ -98,13 +101,20 @@ fun IstPunkt(s: Standzeile, modifier: Modifier = Modifier) {
 /** Zeile „Titel – Wert“ in Karten. */
 @Composable
 fun Wertzeile(titel: String, wert: String, code: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
-        Text(titel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(WERT_GEWICHT_TITEL))
-        Text(
-            wert,
-            style = if (code) VigilTypo.code else MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(WERT_GEWICHT_WERT),
-        )
+    // M7-Gesamttest Befund 2: Silbentrennung mit Trennstrich statt Umbruch mitten im Wort („Fingerabdr/uck“); bei
+    // großer Schrift (ab 150 %) steht die Beschriftung über dem Wert – die schmale Spalte entfällt.
+    val titelStil = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+    val wertStil = if (code) VigilTypo.code else MaterialTheme.typography.bodyLarge
+    if (LocalDensity.current.fontScale >= GROSSE_SCHRIFT) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs)) {
+            Text(titel, style = titelStil)
+            Text(wert, style = wertStil)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
+            Text(titel, style = titelStil, modifier = Modifier.weight(WERT_GEWICHT_TITEL))
+            Text(wert, style = wertStil, modifier = Modifier.weight(WERT_GEWICHT_WERT))
+        }
     }
 }
 
@@ -130,4 +140,7 @@ fun IdListe(titel: String, ids: Set<KatalogId>) {
 private val PUNKT = 14.dp
 private const val STRICH_TEIL = 7f
 private const val WERT_GEWICHT_TITEL = 1f
+
+/** Ab dieser Schriftgröße (System „Schriftgröße“) stehen Beschriftung und Wert untereinander. */
+private const val GROSSE_SCHRIFT = 1.5f
 private const val WERT_GEWICHT_WERT = 1.4f

@@ -602,7 +602,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status.
             Startschritt("Betrieb") { betrieb.beimStart().joinToString(" | ") },
             // M6 Kiosk: Dienststart setzt fort (#48).
-            Startschritt("Kiosk") { kiosk.fortsetzen("Dienststart").toString() },
+            Startschritt("Kiosk") { kiosk.fortsetzen("Dienststart") },
             // Automaten (M5): Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
             Startschritt("Automatik") { automatik.boot() },
             // Wächter K-B einmal gegen die Grundlinien, offene Ausfälle der Abläufe nachprüfen.

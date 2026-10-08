@@ -88,12 +88,19 @@ class UpdateViewModel(private val abh: UpdateAbhaengigkeiten) : ViewModel() {
 
     val fluss = Nachweisfluss(abh, viewModelScope) { _ -> fertig() }
 
+    /**
+     * M7-Gesamttest Befund 3c: Hat der Nutzer auf **dieser** Seite eine Datei gewählt? Vorher zeigt die Seite kein
+     * Prüfergebnis – auch nicht das einer früheren (etwa per Debug geprüften) Datei.
+     */
+    private var gewaehlt = false
+
     fun laden() {
         viewModelScope.launch { neuLesen() }
     }
 
     fun pruefen(quelle: Uri?) {
         if (quelle == null || zustand.value.laeuft) return
+        gewaehlt = true
         zustand.update { it.copy(laeuft = true) }
         viewModelScope.launch {
             abh.updatePruefen(quelle)
@@ -108,6 +115,7 @@ class UpdateViewModel(private val abh: UpdateAbhaengigkeiten) : ViewModel() {
     }
 
     fun verwerfen() {
+        gewaehlt = false
         viewModelScope.launch {
             abh.updateVerwerfen()
             neuLesen()
@@ -119,7 +127,7 @@ class UpdateViewModel(private val abh: UpdateAbhaengigkeiten) : ViewModel() {
     }
 
     private suspend fun neuLesen() {
-        val b = abh.updatebild()
+        val b = abh.updatebild()?.let { if (gewaehlt) it else it.copy(pruefung = null) }
         zustand.update { it.copy(bild = b, gelesen = true, laeuft = false) }
     }
 }
