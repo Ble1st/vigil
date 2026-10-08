@@ -52,6 +52,12 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun istDeviceOwner(): Boolean = dpm.isDeviceOwnerApp(paket)
 
+    /**
+     * Ist Vigils Admin-Empfänger aktiv (`isAdminActive`)? Mit [istDeviceOwner] die Lage „Geräteverwaltung bereit“ des
+     * Betriebsstarts (M7-Gesamttest Befund 1: `dpm set-device-owner` aktiviert erst den Admin, dann den Device Owner).
+     */
+    fun adminAktiv(): Boolean = dpm.isAdminActive(admin)
+
     override fun hauptfaden(): Boolean = Looper.myLooper() == Looper.getMainLooper()
 
     override fun hatFunktion(funktion: String): Boolean = app.packageManager.hasSystemFeature(funktion)

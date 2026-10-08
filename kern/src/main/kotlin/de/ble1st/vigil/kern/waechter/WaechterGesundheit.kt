@@ -43,6 +43,13 @@ enum class Gesundheitsfolge {
 
     /** Erfolg nach einem Ausfall: nur Protokollzeile („wieder in Ordnung“), keine Benachrichtigung. */
     RUECKKEHR,
+
+    /**
+     * M7-Gesamttest Befund 1: Ausfall, solange Vigil noch **nicht Device Owner** ist (erster Start direkt nach
+     * `dpm set-device-owner`) – kein Ausfall, nichts gespeichert, nichts gemeldet; Zustand „wartet auf
+     * Geräteverwaltung“, der Lauf wird beim nächsten Signal wiederholt (`laufzeit/Einrichtung`).
+     */
+    WARTET,
 }
 
 /**
@@ -82,12 +89,22 @@ interface Gesundheitsablage {
  * Führt die Gesundheit (auf dem Strang): speichert jeden Lauf und gibt Ausfall bzw. Rückkehr als [Waechterbefund] an
  * [befund] (`Ereignisse.befund`: Protokollzeile, ein Ausfall zusätzlich an den Melder – WARNUNG, Kanal Warnungen).
  * Eine unlesbare Ablage zählt als leer (ein Ausfall wird dann eher doppelt als gar nicht gemeldet).
+ *
+ * **Ablösung:** Ein Ausfall endet mit dem nächsten erfolgreichen Lauf desselben Wächters ([erfolg] ⇒ RUECKKEHR,
+ * Zeile „wieder in Ordnung“); der Zustand ist immer das Ergebnis des letzten Laufs je Wächter.
+ *
+ * @param verwaltet M7-Gesamttest Befund 1: ist Vigil Device Owner? `false` ⇒ ein Ausfall zählt nicht
+ *   ([Gesundheitsfolge.WARTET]); nicht lesbar zählt als verwaltet (ein echter Fehler bleibt ein Ausfall).
  */
 class Gesundheit(
     private val ablage: Gesundheitsablage,
     private val uhr: Uhr,
+    private val verwaltet: () -> Boolean = { true },
     private val befund: (Waechterbefund) -> Unit,
 ) {
+    /** Wächter, deren Ausfall seit dem Prozessstart nur „wartet auf Geräteverwaltung“ war (Debug, Log). */
+    private val wartend = mutableMapOf<String, String>()
+
     @Synchronized
     fun stand(): Gesundheitsstand = runCatching { ablage.lesen() }.getOrDefault(Gesundheitsstand())
 
@@ -95,7 +112,17 @@ class Gesundheit(
     fun erfolg(w: Waechter): Gesundheitsfolge = lauf(w, Laufergebnis.Erfolg)
 
     @Synchronized
-    fun ausfall(w: Waechter, grund: String): Gesundheitsfolge = lauf(w, Laufergebnis.Ausfall(grund))
+    fun ausfall(w: Waechter, grund: String): Gesundheitsfolge {
+        if (!runCatching(verwaltet).getOrDefault(true)) {
+            wartend[w.name] = grund
+            return Gesundheitsfolge.WARTET
+        }
+        return lauf(w, Laufergebnis.Ausfall(grund))
+    }
+
+    /** Ausfälle, die nur auf die Geräteverwaltung warteten (Name → Grund); ein Erfolg nimmt den Wächter heraus. */
+    @Synchronized
+    fun wartend(): Map<String, String> = wartend.toSortedMap()
 
     /** Merkmal des zuletzt gemeldeten Befunds von [w] (Kettenbruch: nicht in jedem Takt neu melden). */
     @Synchronized
@@ -108,12 +135,13 @@ class Gesundheit(
     }
 
     private fun lauf(w: Waechter, e: Laufergebnis): Gesundheitsfolge {
+        if (e == Laufergebnis.Erfolg) wartend.remove(w.name)
         val (neu, folge) = WaechterGesundheit.lauf(stand(), w, e, uhr.wandMs())
         ablage.schreiben(neu)
         when (folge) {
             Gesundheitsfolge.AUSFALL_MELDEN -> befund(zeile(w, Befundart.AUSFALL, (e as Laufergebnis.Ausfall).grund))
             Gesundheitsfolge.RUECKKEHR -> befund(zeile(w, Befundart.IN_ORDNUNG, "wieder in Ordnung"))
-            Gesundheitsfolge.KEINE -> Unit
+            Gesundheitsfolge.KEINE, Gesundheitsfolge.WARTET -> Unit
         }
         return folge
     }

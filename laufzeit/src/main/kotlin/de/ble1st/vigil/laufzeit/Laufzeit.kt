@@ -33,6 +33,8 @@ class Ablaeufe(
     val selbstupdate: ((Sitzungsergebnis) -> String)? = null,
     /** M7-Gesamttest Befund 1: Probe „darf Vigil posten?“ (`Melder.bereit`) für die Ausfall-Nachprüfung. */
     val melderBereit: (() -> Boolean)? = null,
+    /** M7-Gesamttest Befund 1: Betriebsstart erst mit Geräteverwaltung; der 6-h-Lauf stößt ihn mit an. */
+    val einrichtung: Einrichtung? = null,
 )
 
 /** Ergebnis eines [Laufzeit.gesamtlauf]: Wächter K-B, Zeilen der Abläufe, Zahl der Ausfälle der Abläufe. */
@@ -61,6 +63,10 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
      * Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
      */
     fun sechsStunden(): String {
+        ablaeufe.einrichtung?.let { e ->
+            hook(e.versuchen("6-h-Lauf"))
+            if (!e.bereit()) return "6-h-Lauf: Einrichtung läuft – übersprungen (kein Ausfall)"
+        }
         val t = ablaeufe.takt
         val a = t.abgleich.laufen()
         val k = t.kette.laufen()

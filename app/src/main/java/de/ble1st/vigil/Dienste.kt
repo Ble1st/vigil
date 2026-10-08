@@ -87,6 +87,7 @@ import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
+import de.ble1st.vigil.kern.waechter.Verwaltung
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
@@ -103,7 +104,9 @@ import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
 import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
+import de.ble1st.vigil.laufzeit.Einrichtung
 import de.ble1st.vigil.laufzeit.Gesamtlaufbericht
+import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
@@ -232,8 +235,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     ) { runCatching { kiosk.zeigen() } }
 
     /**
-     * Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“; der Ausfall
-     * endet, sobald Vigil wieder posten darf (`Melder.bereit`, Ausfall-Nachprüfung, M7-Gesamttest Befund 1).
+     * Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“ – solange Vigil
+     * noch nicht Device Owner ist, nur „wartet auf Geräteverwaltung“ (`Gesundheit`, M7-Gesamttest Befund 1).
      */
     val melder: Melder = Melder(
         app,
@@ -260,11 +263,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val ereignisse: Ereignisse = Ereignisse(daten.protokoll, reaktionen, melder, strang, uhr, daten.ereignisstand)
 
     /**
-     * Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile; ein Ausfall endet mit
-     * dem nächsten erfolgreichen Lauf desselben Wächters (M7-Gesamttest Befund 1).
+     * Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile. M7-Gesamttest
+     * Befund 1: ohne Device Owner (Erststart nach `dpm set-device-owner`) zählt ein Ausfall nicht (WARTET).
      */
     val gesundheit: Gesundheit =
-        Gesundheit(daten.gesundheit, uhr) { b -> ereignisse.befund(b) }
+        Gesundheit(daten.gesundheit, uhr, verwaltet = zugriff::istDeviceOwner) { b -> ereignisse.befund(b) }
 
     /** Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang. */
     /**
@@ -475,10 +478,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     fun gesamtlaufEinreihen(anlass: String) = strang.einreihen { gesamtlauf(anlass) }
 
     /**
-     * Gesamtlauf jetzt (auf dem Strang aufrufen; M7-Gesamttest Befund 1): Soll-Abgleich, Nachprüfung offener Ausfälle
-     * (Kette, Benachrichtigungen) und alle Wächter außer den täglichen ([Laufzeit.gesamtlauf]).
+     * Gesamtlauf jetzt (auf dem Strang aufrufen; M7-Gesamttest Befund 1): zuerst der Betriebsstart, falls er noch auf
+     * die Geräteverwaltung wartet ([einrichtung]), dann Soll-Abgleich, Nachprüfung offener Ausfälle (Kette,
+     * Benachrichtigungen) und alle Wächter außer den täglichen ([Laufzeit.gesamtlauf]).
      */
     fun gesamtlauf(anlass: String): Gesamtlaufbericht {
+        Log.i(TAG, einrichtung.versuchen(anlass))
         val g = laufzeit.gesamtlauf()
         val b = g.waechter
         runCatching { Log.i(TAG, "Auswege ($anlass): ${auswege.pruefen().text}") }
@@ -560,6 +565,51 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             selbstupdate = { e -> update.ergebnis(e) },
             // M7-Gesamttest Befund 1: Ausfall „Benachrichtigungen“ endet, sobald Vigil wieder posten darf.
             melderBereit = melder::bereit,
+            einrichtung = einrichtung,
+        )
+    }
+
+    /**
+     * **Betriebsstart erst mit Geräteverwaltung** (M7-Gesamttest Befund 1, `laufzeit/Einrichtung`): Selbstgewährung,
+     * Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte und Export-Erinnerung laufen erst, wenn Vigil Device Owner
+     * mit aktivem Admin ist – vorher „Einrichtung läuft“ (kein Ausfall), Wiederholung bei `onEnabled`, auf „Jetzt
+     * prüfen“, im 6-h-Lauf und nach den Nachfass-Fristen. Die Selbstgewährung steht **vorn**, damit ein Ausfall der
+     * folgenden Schritte schon gemeldet werden kann.
+     */
+    val einrichtung: Einrichtung by lazy {
+        Einrichtung(
+            verwaltung = { Verwaltung(zugriff.istDeviceOwner(), zugriff.adminAktiv()) },
+            gesundheit = gesundheit,
+            schritte = betriebsstart(),
+            nachfassen = { ms, a -> Handler(Looper.getMainLooper()).postDelayed({ strang.einreihen(a) }, ms) },
+            log = { Log.i(TAG, it) },
+        )
+    }
+
+    /** Die Schritte des Betriebsstarts in ihrer Reihenfolge (jeder einzeln bewertet, [Einrichtung]). */
+    private fun betriebsstart(): List<Startschritt> {
+        val selbst = Selbstgewaehrung(app)
+        return listOf(
+            // E-59, Inventur #61: das Benachrichtigungsrecht als Device Owner selbst gewähren – vor allem anderen.
+            Startschritt("Benachrichtigungsrecht", Waechter.MELDER) {
+                check(selbst.benachrichtigungen()) { "nicht selbst gewährt" }
+                "selbst gewährt"
+            },
+            Startschritt("Bluetooth-Recht (E-67)") {
+                check(selbst.bluetooth()) { "nicht selbst gewährt" }
+                "selbst gewährt"
+            },
+            // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status.
+            Startschritt("Betrieb") { betrieb.beimStart().joinToString(" | ") },
+            // M6 Kiosk: Dienststart setzt fort (#48).
+            Startschritt("Kiosk") { kiosk.fortsetzen("Dienststart").toString() },
+            // Automaten (M5): Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
+            Startschritt("Automatik") { automatik.boot() },
+            // Wächter K-B einmal gegen die Grundlinien, offene Ausfälle der Abläufe nachprüfen.
+            Startschritt("Wächter") { laufzeit.dienststart() },
+            Startschritt("Auswege") { auswege.pruefen().text },
+            Startschritt("Takte") { Takte.planen(app) },
+            Startschritt("Export-Erinnerung") { export.erinnerungPruefen() },
         )
     }
 
@@ -604,15 +654,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     fun startenAufStrang() {
         startroutine()
-        // E-59, Inventur #61: Kanäle anlegen, Benachrichtigungsrecht als Device Owner selbst gewähren – vor allem
-        // anderen, damit ein Ausfall der folgenden Schritte schon gemeldet werden kann (M7-Gesamttest Befund 1).
-        runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
-        val selbst = Selbstgewaehrung(app)
-        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${selbst.benachrichtigungen()}")
-        Log.i(TAG, "Bluetooth-Recht selbst gewährt (E-67): ${selbst.bluetooth()}")
-        // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status – im Start-Ablauf auf dem Strang.
-        runCatching { betrieb.beimStart().forEach { Log.i(TAG, it) } }
-            .onFailure { Log.e(TAG, "Betrieb beim Start: ${it.javaClass.simpleName}") }
+        // M7-Gesamttest Befund 1: `onEnabled` (ADMIN_AKTIV) stößt den Betriebsstart an.
+        verteiler.anmelden(einrichtung)
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)
         // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
@@ -621,18 +664,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(kiosk.leser)
         // #58: onNetworkLogsAvailable ⇒ Stapel abholen (nur Metadaten, ≤ 7 Tage).
         verteiler.anmelden(netz.leser)
-        runCatching { Log.i(TAG, "Kiosk beim Start: ${kiosk.fortsetzen("Dienststart")}") }
-            .onFailure { Log.e(TAG, "Kiosk beim Start: ${it.javaClass.simpleName}") }
-        runCatching { Log.i(TAG, "Automatik beim Start: ${automatik.boot()}") }
-            .onFailure { Log.e(TAG, "Automatik beim Start: ${it.javaClass.simpleName}") }
-        // Wächter K-B einmal gegen die Grundlinien; offene Ausfälle der Abläufe nachprüfen (M7-Gesamttest Befund 1).
-        runCatching { Log.i(TAG, laufzeit.dienststart()) }
-            .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
-        runCatching { Log.i(TAG, "Auswege beim Start: ${auswege.pruefen().text}") }
-            .onFailure { Log.e(TAG, "Auswege beim Start: ${it.javaClass.simpleName}") }
-        runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
-        runCatching { Log.i(TAG, export.erinnerungPruefen()) }
-            .onFailure { Log.e(TAG, "Export-Erinnerung: ${it.javaClass.simpleName}") }
+        // E-59: Kanäle anlegen (ohne Device Owner möglich).
+        runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
+        // Betriebsstart (Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte, Export-Erinnerung) erst
+        // mit Geräteverwaltung – sonst „Einrichtung läuft“ und Nachfassen (M7-Gesamttest Befund 1).
+        runCatching { einrichtung.versuchen("Dienststart") }
+            .onFailure { Log.e(TAG, "Betriebsstart: ${it.javaClass.simpleName}") }
     }
 
     /** Boot-Schritt 1: die Startroutine lief in diesem Prozess schon (sonst jetzt). */

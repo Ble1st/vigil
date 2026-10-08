@@ -88,6 +88,27 @@ class WaechterGesundheitTest {
     }
 
     @Test
+    fun `M7 Befund 1 - ohne Device Owner zaehlt ein Ausfall nicht, mit Device Owner bleibt er ein Ausfall`() {
+        var deviceOwner = false
+        val mitDo = Gesundheit(ablage, uhr, verwaltet = { deviceOwner }) { befunde += it }
+        assertEquals(Gesundheitsfolge.WARTET, mitDo.ausfall(Waechter.SOLL_ABGLEICH, "Gerät nicht lesbar"))
+        assertEquals(Gesundheitsfolge.WARTET, mitDo.ausfall(Waechter.MELDER, "Benachrichtigungen nicht erlaubt"))
+        assertFalse(ablage.stand.von(Waechter.SOLL_ABGLEICH).faellt)
+        assertTrue(befunde.isEmpty(), "nichts gemeldet, nichts protokolliert")
+        assertEquals(setOf("SOLL_ABGLEICH", "MELDER"), mitDo.wartend().keys)
+        mitDo.erfolg(Waechter.SOLL_ABGLEICH)
+        assertEquals(setOf("MELDER"), mitDo.wartend().keys)
+        // (iv) Echter Fehler mit Device Owner bleibt ein Ausfall.
+        deviceOwner = true
+        assertEquals(Gesundheitsfolge.AUSFALL_MELDEN, mitDo.ausfall(Waechter.SOLL_ABGLEICH, "Gerät nicht lesbar"))
+        assertTrue(ablage.stand.von(Waechter.SOLL_ABGLEICH).faellt)
+        assertEquals(Befundart.AUSFALL, befunde.single().art)
+        // Nicht lesbare Verwaltung zählt als verwaltet (ein Ausfall eher doppelt als gar nicht).
+        val unlesbar = Gesundheit(ablage, uhr, verwaltet = { error("Binder") }) { befunde += it }
+        assertEquals(Gesundheitsfolge.AUSFALL_MELDEN, unlesbar.ausfall(Waechter.KONTEN, "Konten nicht lesbar"))
+    }
+
+    @Test
     fun `Eigenschaft - Zustand ist das Ergebnis des letzten Laufs je Waechter, Meldung nur bei Wechsel`() {
         val laeufe = Arb.list(Arb.pair(Arb.enum<Waechter>(), Arb.boolean()), 0..40)
         Eigenschaft.fuerAlle(laeufe, durchlaeufe = 500) { folge ->
