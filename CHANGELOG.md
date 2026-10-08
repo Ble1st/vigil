@@ -1,6 +1,36 @@
 # Änderungen
 
-## Unreleased (0.7.0) – M6 Kiosk, Berichte, Export (versionCode bleibt 6 bis Dl. 3)
+## 0.7.0 – M6 Kiosk, Berichte, Export (versionCode 7) – 08.10.2026
+
+### Durchlauf 3 – 08.10.2026 (Wochenbericht, Ausweg-Bewerter, Netzprotokoll, Auto-Revoke, Befunde, E-93…E-95)
+
+- Plan: **E-93** Export-Signatur HMAC mit dem Protokollschlüssel (ECDSA-Schlüssel und Fingerabdruck gestrichen),
+  **E-94** Laufzeitwirkungen der Automaten wirken auch ohne schreibbares Protokoll (zweite Ausnahme zu E-29 neben dem
+  Kiosk-Ausstieg), **E-95** Füllstand der Export-Erinnerung seit dem letzten Export bestätigt.
+- **Wochenbericht** (#54): einmal je Woche eine Benachrichtigung im Kanal `bericht` (Antippen öffnet die Seite), die
+  letzten 8 Berichte gespeichert. Inhalt: Ereignisse je Art und Stufe, **Hinweise der Woche** (die einzige Stelle für
+  alles ohne Benachrichtigung), nur Gezähltes (Bildschirm aus/Entsperrt/Gestartet, entprellte Ereignisse,
+  Laufzeitwirkungen der Automaten), Wächter-Ausfälle und -Zustände, Kette, Export, Stufe, Änderungen,
+  Sicherheitszeilen, Kiosk-Nutzung. Seite **Wochenbericht** (aktueller Bericht + Verlauf, „Jetzt erstellen“ ohne PIN).
+- **Ausweg-Bewerter** (#67): prüft alle 6 h, beim Start und auf „Jetzt prüfen“, ob PIN, Codes, Biometrie und
+  Displaysperre-Notweg als Ausweg taugen (gezählt wie beim Kiosk), dazu Export, Protokoll schreibbar, Protokollschlüssel
+  und Keystore-Stufe; zu wenig Auswege oder ein Mangel ⇒ Wächter „Auswege und Schlüssel“ rot (Zustand, kein Ausfall),
+  einmal je Verschlechterung eine Warnung, Startseite „Ausweg: nur n prüfbar“.
+- **Netzprotokoll** (Experte `network_logging`, Standard aus): holt die Stapel nach `onNetworkLogsAvailable` ab, nur
+  Metadaten (App, Name bzw. Adresse und Port, Zeit), keine Inhalte; Einträge älter als **7 Tage** werden bei jedem Abruf
+  und täglich gelöscht. Anzeige auf der Seite Sicherheitsprotokoll.
+- **Auto-Revoke:** Wächter zeigt „aktiv“, „aus“ oder „nicht lesbar“ mit Erklärung und Einstellungen-Pfad.
+- **M5-Gesamttest:** Rückmeldungen unten verankert (auch bei gescrollter Seite sichtbar); kein ANR mehr beim
+  Prozessstart (Dienste entstehen auf dem Strang, WorkManager ohne Default-Initializer, Empfänger reihen nur ein);
+  „Täglich neu starten“ aus sagt den Termin sofort ab.
+- **Emulatortest M6 Dl. 1/2:** Seite Kiosk erreichbar (Wächter-Seite), Wachhund zählt nur echte Prozessstarts,
+  „Wird geprüft …“ neutral, Export-Prüfung bei verändertem Inhalt ohne beruhigende Sätze, Startseite aktualisiert sich
+  im Vordergrund, Export-Erinnerung erst nach der Einführung.
+- Debug: `wochenbericht_jetzt`, `ausweg_test`, `ausweg_stand`, `netzprotokoll_alt_einspeisen`,
+  `netzprotokoll_bereinigen`, `netzprotokoll_stand`; `kiosk_test --ez ein false --es simulation BIOMETRIE`.
+- Tests: PB-W1, PA-W1, PN-L1, E-94-Eigenschaft, Datei-Roundtrips (Berichte, Netzprotokoll), Compose/Roborazzi für
+  Wochenbericht, Export und ExportPruefen, Robolectric „Start/Empfänger < 100 ms“, Konsist +5 – 819 Tests grün.
+
 
 ### Durchlauf 2 – 08.10.2026 (signierter Export, ExportPruefen, Erinnerung #55, E-38, E-89…E-92)
 

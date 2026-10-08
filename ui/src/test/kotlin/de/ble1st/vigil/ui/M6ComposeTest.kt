@@ -101,6 +101,64 @@ class M6ComposeTest {
         regel.onNodeWithTag("zu_kiosk").performScrollTo().performClick()
         assertEquals(1, kiosk)
     }
+
+    /** #67: Detail „Auswege und Schlüssel“ zeigt den Zustand je Ausweg und die Mängel (Zustand, kein Ausfall). */
+    @Test
+    fun `Auswege-Detail zeigt Zustand je Ausweg und Maengel`() {
+        val befund = de.ble1st.vigil.kern.waechter.AuswegBewerter.bewerten(
+            de.ble1st.vigil.kern.waechter.Auswegfakten(
+                de.ble1st.vigil.testing.Beispiele.fakten().copy(codesUebrig = 0),
+                null,
+                true,
+                true,
+                de.ble1st.vigil.kern.waechter.Schluesselstufe.SOFTWARE,
+            ),
+        )
+        val z = WaechterZustand(M4Beispiele.waechter.copy(auswege = befund), gelesen = true)
+        inhalt { de.ble1st.vigil.ui.waechter.WaechterDetailInhalt(z, "AUSWEGE", {}, {}, {}) }
+        regel.onNodeWithTag("auswege").assertExists()
+        regel.onNodeWithText("Wiederherstellungscodes: fehlt").assertExists()
+        regel.onNodeWithTag("ausweg_maengel").assertExists()
+        regel.onNodeWithText("E-45", substring = true).assertExists()
+        regel.onNodeWithText("Achtung – 1 Auswege prüfbar", substring = true).assertExists()
+    }
+
+    /** #16 (E-17): Auto-Revoke-Detail mit Erklärtext und Einstellungen-Pfad. */
+    @Test
+    fun `Auto-Revoke-Detail erklaert die Systemfunktion`() {
+        inhalt {
+            de.ble1st.vigil.ui.waechter.WaechterDetailInhalt(
+                WaechterZustand(M4Beispiele.waechter, gelesen = true), "AUTO_REVOKE", {}, {}, {},
+            )
+        }
+        regel.onNodeWithTag("auto_revoke").assertExists()
+        regel.onNodeWithText("App-Aktivität bei Nichtnutzung pausieren", substring = true).assertExists()
+    }
+
+    /** #58 (E-14): Abschnitt „Netzprotokoll (Experte)“ mit Zähler und Aufbewahrungshinweis. */
+    @Test
+    fun `Netzprotokoll-Abschnitt auf der Seite Sicherheitsprotokoll`() {
+        val netz = de.ble1st.vigil.ui.protokoll.Netzlage(
+            an = true,
+            eintraege = 5,
+            zeilen = 2,
+            bytes = 2048,
+            letzte = listOf(
+                de.ble1st.vigil.kern.protokoll.Netzeintrag(
+                    1_760_000_000_000L, "com.app", "dns", "beispiel.de", anzahl = 4,
+                ),
+            ),
+            aufbewahrungTage = 7,
+        )
+        val z = de.ble1st.vigil.ui.protokoll.SicherheitsprotokollZustand(
+            M4Beispiele.sicherheit.copy(netz = netz),
+            gelesen = true,
+        )
+        inhalt { de.ble1st.vigil.ui.protokoll.SicherheitsprotokollInhalt(z, {}, {}, {}, {}) }
+        regel.onNodeWithTag("netzprotokoll").performScrollTo().assertExists()
+        regel.onNodeWithTag("np_aufbewahrung").assertTextContains("älter als 7 Tage", substring = true)
+        regel.onNodeWithText("beispiel.de (4×)", substring = true).assertExists()
+    }
 }
 
 /** Beispieldaten der M6-Seiten (Compose- und Bildtests). */

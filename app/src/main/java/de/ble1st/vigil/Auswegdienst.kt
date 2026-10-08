@@ -46,12 +46,14 @@ class Auswegdienst(private val d: Dienste, app: Context) {
         letzter = b
         val w = Waechter.AUSWEGE
         val gemeldet = runCatching { d.gesundheit.gemeldet(w) }.getOrNull()
-        if (AuswegBewerter.melden(b, gemeldet)) {
+        // Vor dem Abschluss der Einführung (noch keine PIN, keine Codes) keine Meldung – wie die Erinnerung (D2-3).
+        val eingefuehrt = runCatching { d.daten.einfuehrung.lesen().abgeschlossen }.getOrDefault(false)
+        if (eingefuehrt && AuswegBewerter.melden(b, gemeldet)) {
             d.melder.mitteilen(
                 Mitteilung(Meldestufe.WARNUNG, "auswege", TITEL, b.text, ziel = Meldeziel.waechter(w.name)),
             )
         }
-        if (gemeldet.orEmpty() != b.merkmal) {
+        if (eingefuehrt && gemeldet.orEmpty() != b.merkmal) {
             runCatching { d.gesundheit.gemeldetSetzen(w, b.merkmal.ifEmpty { null }) }
             val jetzt = d.uhr.wandMs()
             d.ereignisse.befund(Waechterbefund(w.titel, Befundart.ZUSTAND, b.text, jetzt, d.uhr.laufMs()))

@@ -1,11 +1,11 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.6.0 (versionCode 6)**, Unreleased 0.7.0 · Meilenstein **M6 Kiosk, Berichte,
-Export – Durchlauf 2 von 3**: signierter Export (Manifest + HMAC), `ExportPruefen` am Gerät, Export-Erinnerung (#55),
-E-38-Ausweg bei verlorenem Protokollschlüssel, Seiten `Export`/`ExportPruefen`, E-89 (Kiosk-Ausstieg ohne Biometrie im
-Pfad), E-91 (einzige Ausnahme zu E-29), E-90/E-92; Durchlauf 1: Vigil-Kiosk (#46–#48). Offen: Sonnet-Tests
-**„Emulatortest M6 Dl. 1“** und **„Emulatortest M6 Dl. 2“** (Anleitungen unten), E-20. M5 abgeschlossen (Gesamttest grün,
-Befunde siehe unten), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+**Stand:** 08.10.2026 · Version **0.7.0 (versionCode 7)** · Meilenstein **M6 Kiosk, Berichte, Export – im Code
+abgeschlossen (Durchlauf 3 von 3)**: Wochenbericht (#54), Ausweg-Bewerter (#67), Netzprotokoll (#58, E-14),
+Auto-Revoke-Anzeige (#16), M5-Gesamttest-Befunde 1/2/5, M6-D1/D2-Befunde, E-93…E-95; Dl. 2: signierter Export,
+`ExportPruefen`, Erinnerung #55, E-38; Dl. 1: Vigil-Kiosk (#46–#48). Offen: Sonnet-Test **„Emulatortest M6 (Gesamt)“**
+(Anleitung unten), E-20, E-9 vor M7. M6 Dl. 1 und Dl. 2 am Emulator getestet (Befunde siehe unten), M5 abgeschlossen,
+M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -954,15 +954,86 @@ Befunde siehe unten), M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlo
   Export, Datei-Roundtrips (Export-ZIP, Archiv, `ExportSpeicher` mit alter Datei), PK-1 mit Quelle, E-91, E-90.
   Gesamt ****780** (729 Unit + 51 Konsist, vorher 756; +24)**. Zeilen `main`: `:kern` 11 206 (vorher 10 624), `:ui` 9 080 (8 685), `:daten` 2 412 (2 178), `:app` 2 125 (1 931; `src/debug` 2 391, vorher 2 269), `:laufzeit` 2 128 (2 120), `:geraet` 1 682, `:waechter` 606, `:design` 1 131. versionCode bleibt 6.
 
+### M6 Durchlauf 3 (Wochenbericht #54, Ausweg-Bewerter #67, Netzprotokoll #58, Auto-Revoke #16, Befunde, E-93…E-95) – Version 0.7.0 – 08.10.2026
+
+- **Entscheidungen E-93…E-95** im Plan (eigener Commit): E-93 Export-Signatur HMAC (ECDSA/Fingerabdruck in §2.7/§4.6
+  gestrichen), **E-94** Laufzeitwirkungen der Automaten als **zweite** Ausnahme zu E-29 (Vermerk im `Laufzeitpfad`,
+  Konsist „genau zwei Ausnahmen“: E-91 nur `Kioskpfad`, E-94 nur `Laufzeitpfad`, „Ausnahme zu E-29“ nur dort;
+  Eigenschaft „Laufzeitwirkung bei Protokollfehler: Besitzliste konsistent, Soll unverändert“), E-95 bestätigt.
+  Offen 14 erledigt.
+- **Wochenbericht #54** (`kern/bericht/Wochenbericht` + `Berichtsform`, `:daten/BerichtSpeicher` `zustand/berichte.json`,
+  `:app/Berichtdienst`): Zeitraum 7 Tage; Zählung je Typ, Art (Melder-Titel) und Stufe; **Hinweise der Woche** =
+  protokollierte HINWEIS-Ereignisse + Wächter-Zustände (einzige Sammelstelle, nie eine Benachrichtigung); „Nur gezählt“
+  = Zustandswechsel (E-60/E-63), **entprellte Ereignisse** (neu im Ereignisstand) und **Laufzeitwirkungen (E-77**, neu:
+  `Laufzeitumgebung.gezaehlt` je „‹Besitzer› setzen|zurücknehmen“); Wächter (offene Ausfälle, Ausfall-Zeilen der Woche,
+  roter Ausweg-Zustand); Kette, Export (`exportZeile`), Stufe, Änderungen (Vorgangszeilen), SICHERHEIT-Zeilen,
+  Kiosk-Nutzung (ausgeführte „Kiosk ein“/„Kiosk aus“). **WochenLauf** (7 d): Bericht ablegen (letzte 8), Zeile `BERICHT`,
+  **eine** Benachrichtigung im Kanal `bericht` (`Meldeziel.WOCHENBERICHT`, Antippen ⇒ Seite), Zähler leeren. Seite
+  **Wochenbericht** (aktueller Bericht vollständig, Verlauf als Kopfzeilen; „Jetzt erstellen“ ohne PIN, ohne Meldung,
+  Zähler bleiben) statt Platzhalter, Weg über die Seite Protokoll.
+- **Ausweg-Bewerter #67** (`kern/waechter/AuswegBewerter`, rein; `:app/Auswegdienst`): Zustand je Ausweg (PIN, Codes,
+  Biometrie Klasse 3, Displaysperre-Notweg – gezählt **wie L2** über `Pruefstelle.ausstiege`; Export ≤ 7 Tage nur
+  angezeigt). Vigils Biometrie-Schlüssel ist ein Fakt (`vorhanden() == false` ⇒ Biometrie zählt nicht – dieselbe
+  Zählung mit angepasstem Fakt, PA-W1). Befund **WARNUNG** bei < 2 prüfbaren Auswegen, Protokoll nicht schreibbar (E-29),
+  Protokollschlüssel fehlt (E-38), Keystore-Stufe SOFTWARE (E-45). Neuer Wächter-Eintrag `AUSWEGE` („Auswege und
+  Schlüssel“, Abschnitt Abläufe) – **Zustand** (rot), nie Ausfall; Zustandszeile bei jeder Änderung, Mitteilung WARNUNG
+  (`warnungen`, Antippen ⇒ Wächter-Detail) **einmal je Verschlechterung** (Merkmal in der Gesundheit); Lage-Zeile der
+  Startseite „Ausweg: nur n prüfbar“. Lauf im 6-h-Takt, beim Dienststart und auf „Jetzt prüfen“; vor dem Abschluss der
+  Einführung weder Mitteilung noch Zustandszeile (wie D2-3). Keine neue Ereignisart.
+- **Netzprotokoll #58 (E-14):** Katalog-ID `network_logging` (Experte, Standard aus) und Maßnahme
+  `setNetworkLoggingEnabled` **waren vorhanden**. `onNetworkLogsAvailable` reiht `NETZPROTOKOLL` mit Batch-Token ein;
+  `:app/Netzdienst` holt auf dem Strang über `:geraet/Netzprotokolle` (einzige `retrieveNetworkLogs`-Stelle) DNS- und
+  Connect-Metadaten **ohne Nutzdaten** (DNS: Name + Zahl der Antworten, keine Adressen; Connect: Adresse, Port),
+  gefaltet je 10 min; `:daten/NetzprotokollSpeicher` (`waechter/netzprotokoll.jsonl`, atomar neu geschrieben) löscht
+  **alles älter als 7 Tage** bei jedem Abruf und im Tageslauf, Obergrenze 5 000 Einträge/2 MiB
+  (`kern/protokoll/Netzprotokoll`, Konstante `AUFBEWAHRUNG_TAGE = 7`, Konsist). Abschnitt **„Netzprotokoll (Experte)“**
+  auf der Seite Sicherheitsprotokoll (an/aus, Zähler, KiB, letzte 20 Einträge, Aufbewahrungshinweis). Kein Auswerter.
+- **Auto-Revoke #16:** Wächter-Seite „Systemfunktion aktiv/aus/nicht lesbar“ (aus dem Zustandstext), Detail mit
+  Erklärtext und Einstellungen-Pfad („App-Aktivität bei Nichtnutzung pausieren“); weiter kein Ereignis.
+- **M5-Gesamttest-Befunde 1/2/5** und **M6-D1/D2-Befunde** – Tabellen unten.
+- Tests: gesamt **819** (763 Unit + 56 Konsist, vorher 780; +39): PB-W1 (PE7 erweitert: Zähler summieren genau),
+  Wochenbericht Kiosk/Stufe/Änderungen, PA-W1, Bewerter-Regeln (Codes 0, E-29/E-38/E-45, einmal je Verschlechterung),
+  PN-L1, Netzprotokoll falten/7 Tage, E-94-Eigenschaft, E-77-Zählung, Befund 5, Datei-Roundtrips `BerichtSpeicher` und
+  `NetzprotokollSpeicher`, `M6ComposeTest` (Export, ExportPruefen intakt/Bruch, Wochenbericht, Kiosk-Weg, Auswege,
+  Auto-Revoke, Netzprotokoll), Roborazzi `wochenbericht`, `export`, `export_pruefen` hell/dunkel (neu aufgenommen; dabei
+  `waechter`, `einstellungen`, `einfuehrung_abschluss` wegen verankerter Rückmeldung/Kiosk-Knopf neu), Robolectric
+  `StartOhneHauptfadenTest` (Dienste nicht auf dem Hauptfaden, `onCreate` < 100 ms, Empfänger < 100 ms, Manifest),
+  `EmpfaengerOhneHauptfadenTest` (Empfänger < 100 ms, Laufzeit auf dem Strang, `WorkManager.isInitialized() == false`,
+  Wachhund-Neubindung), `ViewModelTest` (Startseite beobachtet), Konsist +5 (E-29 genau zwei, WorkManager-Initializer
+  entfernt, jede Route erreichbar, `retrieveNetworkLogs` nur `:geraet`, Aufbewahrung ≤ 7). Zeilen `main`: `:kern`
+  11 661 (vorher 11 206), `:ui` 9 473 (9 080), `:daten` 2 539 (2 412), `:app` 2 421 (2 125; `src/debug` 2 490, vorher
+  2 391), `:laufzeit` 2 199 (2 128), `:geraet` 1 723 (1 682), `:waechter` 606, `:design` 1 176 (1 131).
+- **Platzhalter-Routen** jetzt 1: `Update` (M7).
+
+### M6-D1-Befunde (Bericht `GERAETETEST-VIGIL-M6-D1-2026-10-08.md`) – Stand
+
+| Befund | Stand |
+|---|---|
+| 1 HOCH Seite Kiosk nicht erreichbar | **erledigt**: Knopf „Kiosk“ auf der Wächter-Seite (`zu_kiosk`); Konsist „jede registrierte Route erreichbar“ (`navigate(X…)` oder `Seite.ENUM`-Aufruf; ausgenommen Start, Platzhalter und begründet `Vorschau`/`NichtVerwaltet`). Eine Startseiten-Lage-Zeile bei aktivem Kiosk ist nicht gebaut (die Kiosk-Fläche liegt dann ohnehin vorn) |
+| 2 Wachhund zählt Neubindungen | **erledigt**: `Prozessmarke.ersteBindung()` (statische Marke je Prozess) – nur die erste Anker-Bindung eines Prozesses sendet `ANKER_GEBUNDEN`; Test „Neubindung ohne Prozessneustart zählt nicht“. `wachhund_test` (Debug) zählt weiter direkt |
+| 3 ANR in `Daten.<init>` aus `onCreate` | **erledigt** (mit M5-Befund 2): `onCreate` verdrahtet nur; Dienste/Daten/Keystore entstehen als erste Aufgabe auf dem Strang (`startenAufStrang`), `SecureRandom` lazy (Daten.kt:101 war `SicherZufall()`); Robolectric: `onCreate` < 100 ms, Bau nicht auf dem Hauptfaden (Bau-Faden statt Datei-Zähler – Abweichung) |
+| 4 „Wird geprüft …“ rot | **erledigt**: neutrale Farbe (`onSurfaceVariant`) in PIN-Fläche und Code-Eingabe |
+| 5 Anleitung | **erledigt**: Vermerke in „Emulatortest M6 (Gesamt)“ |
+
+### M6-D2-Befunde (Bericht `GERAETETEST-VIGIL-M6-D2-2026-10-08.md`) – Stand
+
+| Befund | Stand |
+|---|---|
+| 1 ExportPruefen bei BRUCH irreführend | **erledigt**: bei BRUCH/SIGNATUR_PASST_NICHT/UNPRUEFBAR/KEIN_EXPORT Präfix „nicht verlässlich – die Datei ist verändert oder nicht prüfbar“, Signatur „ok, Inhalt trotzdem verändert (die Signatur deckt nur das Manifest)“; Compose-Test |
+| 2 Startseite zeigt alte Werte | **erledigt** für die Startseite: `DatenProtokoll.beobachten` zählt je geschriebener Zeile, `StartViewModel.beobachten` liest im Vordergrund entprellt (500 ms) neu. Andere Lage-Seiten lesen weiter beim Fortsetzen (Vorschlag: gleiches Muster in M7 für Wächter/Export) |
+| 3 Erinnerung vor der Einführung | **erledigt**: `erinnerungPruefen` schweigt bis zum Abschluss der Einführung (Robolectric-Test) |
+| 4 Debug E-89 / Erinnerung | **erledigt**: `kiosk_test --ez ein false --es simulation BIOMETRIE` ⇒ `VERWEIGERT … Nachweisquelle nicht zulässig`; `export_erinnerung --ez faellig true` setzt bewusst **nur** die Meldung (Anleitung) |
+| 5 `${L} selbsttest` gibt es nicht | **erledigt**: Anleitung nutzt `${W} uhr_test` |
+
 ### M5-Gesamttest-Befunde (Bericht `GERAETETEST-VIGIL-M5-2026-10-08.md`) – Stand
 
 | Befund | Stand |
 |---|---|
-| 1 Rückmeldungen am Seitenkopf bei gescrollter Seite unsichtbar | **offen** (Dl. 3: unten verankerte Rückmeldung in `VigilSeite` für alle Seiten mit Aufträgen) |
-| 2 ANR beim Prozessstart (`WorkManagerInitializer` auf dem Hauptfaden) | **offen** (Dl. 3: Default-Initializer per `tools:node="remove"` entfernen, `Configuration.Provider` lazy, Robolectric-Test „Receiver < 100 ms“) |
+| 1 Rückmeldungen am Seitenkopf bei gescrollter Seite unsichtbar | **erledigt** (M6 Dl. 3): `VigilSeite(rueckmeldung = …)` unten verankert (Snackbar-Farben, Live-Region) auf Reaktionen, Automatik, Wächter, Wächter-Detail, Einstellungen, Codes, Werte, Export, Kiosk, Wochenbericht |
+| 2 ANR beim Prozessstart (`WorkManagerInitializer` auf dem Hauptfaden) | **erledigt** (M6 Dl. 3): `InitializationProvider` behält nur ProcessLifecycle, `WorkManagerInitializer` per `tools:node="remove"`; `LaufzeitAnwendung : Configuration.Provider` (WorkManager startet beim ersten `getInstance` auf dem Strang); Device-Admin-Empfänger, Prozessanker, Alarm- und Boot-Empfänger greifen erst **auf dem Strang** auf die Laufzeit zu; Nachweis: `StartOhneHauptfadenTest`, `EmpfaengerOhneHauptfadenTest` (< 100 ms, `WorkManager.isInitialized() == false` nach dem Empfänger-Aufruf), Konsist |
 | 3 Wort-Dialog zeigt internen Code | **erledigt**: Wort-Dialog nur Klartext (Titel + „was tun“), Code nur noch im Urteil-Dialog |
 | 4 „1 Tage“ | **erledigt**: `plurals au_tage` („1 Tag“, „3 Tage“) |
-| 5 Termin nach „Täglicher Neustart aus“ bis zur Selbstheilung geplant | **offen** – die Selbstheilung läuft schon nach jedem ausgeführten Einzel-Auftrag (`Gesamtlauf.nachAuftrag`), Ursache im Test noch nicht eingegrenzt (Dl. 3) |
+| 5 Termin nach „Täglicher Neustart aus“ bis zur Selbstheilung geplant | **erledigt** (M6 Dl. 3): Ursache – die Heilung hing nur an Aufträgen der **Oberfläche** (`Bedienung` → `Gesamtlauf.nachAuftrag`); der Test schaltete per Debug-`setzen` (eigener Weg). Jetzt heilt der **Pfad selbst** nach jedem ausgeführten Richtlinien-Auftrag jeder Herkunft (`Aenderungen(nachRichtlinie)` ⇒ `automatik.selbstheilung()` eingereiht); Test `M6Dl3PfadTest` |
 | 6 Anleitung | **erledigt** (unten bei den Anleitungen M5 vermerkt) |
 
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
@@ -1122,6 +1193,19 @@ Standard `vigil-export-debug.zip`); Gegenprobe per `run-as` geht im Debug-Build:
 | `${X} export_pruefen` | `--es datei <name>` | Prüfung wie die Seite (nur lesen): `urteil=INTAKT signatur=GUELTIG kette=Intakt(…) mitMac=true praefix=Teil(bisN=…) …` bzw. `urteil=BRUCH … dateifehler=[Dateifehler(name=protokoll.jsonl, …)]` |
 | `${X} schluessel_verlust_simulieren` | – | löscht `vigil_protokoll_mac` (**nur Debug**): `noetig=true kette=Unpruefbar(…)`; danach ist das Protokoll nicht schreibbar und Änderungen werden verweigert (E-29), bis zum E-38-Ausweg auf der Seite Export |
 | `${X} export_erinnerung` | `--ez faellig true` | synthetische Erinnerung über den echten Melder (Kanal `bericht`, Antippen ⇒ Seite Export); ohne Extra der echte Lauf `Export-Erinnerung: ALT gemeldet` bzw. `… keine neue Fälligkeit` |
+
+**Seit M6 Dl. 3** – derselbe `X` (`ExportDebugReceiver`), Ausgabe `logcat -d -s VigilDebug:I Vigil:I VigilTakt:I`;
+außerdem `${U} kiosk_test --ez ein false --es simulation PIN|CODE|BIOMETRIE` (Beenden mit simuliertem Nachweis der Quelle;
+BIOMETRIE ⇒ E-89 `VERWEIGERT grund=Nachweisquelle nicht zulässig …`, Kiosk bleibt).
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `${X} wochenbericht_jetzt` | optional `--ez melden true` | Bericht jetzt wie „Jetzt erstellen“ (abgelegt, Zeile `BERICHT`, keine Meldung, Zähler bleiben); `melden true` = wie der Wochenlauf (Meldung Kanal `bericht`, Zähler geleert). Log `wochenbericht_jetzt …: <Kopfzeile> \| <Kurzzeile>` und je Abschnitt `wochenbericht <Titel>: …` |
+| `${X} ausweg_test` | `--ei codes 0`, optional `--ez software true` | **echter** Bewerter-Lauf mit synthetisch angepassten Fakten (nur wegnehmen): `ausweg_test codes=0 …: 1 Auswege prüfbar – nur 1 von mindestens 2 … je={PIN=OK, CODES=FEHLT, …} lage=Ausweg: nur 1 prüfbar`; Zustandszeile, Mitteilung WARNUNG „Auswege prüfen“ (einmal je Verschlechterung); Startseite/Wächter-Seite zeigen den Befund bis zum nächsten echten Lauf |
+| `${X} ausweg_stand` | – | echter Lauf ohne Anpassung (stellt den echten Zustand wieder her), dazu die Auswegfakten ohne Prüfstellen-Fakten (`schluesselstufe=SOFTWARE` am Emulator erwartet, E-45) |
+| `${X} netzprotokoll_alt_einspeisen` | `--ei tage 8`, optional `--ei anzahl 3` | synthetische Einträge mit Zeitstempel vor n Tagen **direkt in die Datei** (am Bereinigen vorbei, nur Debug) |
+| `${X} netzprotokoll_bereinigen` | – | wie der Tageslauf: `Netzprotokoll bereinigt: n entfernt` |
+| `${X} netzprotokoll_stand` | – | `an=… eintraege=… zeilen=… bytes=… aeltester=<ms> neuester=<ms> jetzt=<ms> aufbewahrungTage=7` |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -1581,7 +1665,7 @@ Debug) und archiviert die Kette – danach immer `reset`. Kein Notruf, keine Gra
 |---|---|---|
 | V-M6-04 a Export + Prüfung (SAF) | Protokoll → „Export“; Stand ablesen; „Protokoll jetzt exportieren“ ⇒ SAF (Downloads), Dateiname prüfen; „Export prüfen“ ⇒ „Datei wählen“ ⇒ eben gespeicherte Datei | Stand „Exporte bisher“ +1, „Seit dem letzten Export 0 Zeilen“ (bzw. wenige); Ergebnis „Intakt – unverändert seit dem Export.“, Signatur „gültig“, Kette „intakt (n Zeilen)“, Heutiges Protokoll „Teil der heutigen Kette bis Laufnummer n“; Protokoll-Zeile SICHERHEIT „Export geschrieben (signiert, …)“ |
 | V-M6-04 b Export per Debug | `${X} export_debug`; `${X} export_pruefen` | `ok=true … signiert=true`; `urteil=INTAKT signatur=GUELTIG … mitMac=true praefix=Teil(…)` |
-| V-M6-04 c Präfix nach weiteren Zeilen | `${L} selbsttest` (oder Simulator-Fall) 3×; `${X} export_pruefen` | weiter `INTAKT`, `praefix=Teil(bisN=<alte letzte Laufnummer>)` |
+| V-M6-04 c Präfix nach weiteren Zeilen | `${W} uhr_test` (je eine Zeile „Uhr verstellt“; `${L} selbsttest` gibt es nicht – D2-5) 3×; `${X} export_pruefen` | weiter `INTAKT`, `praefix=Teil(bisN=<alte letzte Laufnummer>)` |
 | V-M6-05 manipulierte Zeile | `${X} export_manipulieren`; `${X} export_pruefen --es datei vigil-export-debug-manipuliert.zip`; Datei per `${S} run-as de.ble1st.vigil cp files/vigil-export-debug-manipuliert.zip /sdcard/Download/` und auf der Seite „Export prüfen“ wählen | Log `urteil=BRUCH … kette=Bruch(position=…, grund=… MAC passt nicht \| unlesbare Zeile …)`, `dateifehler=[… protokoll.jsonl, verändert …]`; Seite „Bruch – die Datei wurde verändert.“ mit Position und Grund |
 | Lagebericht ohne Kennungen | `${S} run-as de.ble1st.vigil unzip -p files/vigil-export-debug.zip lagebericht.json` (falls `unzip` fehlt: Datei nach Download kopieren und `adb pull`, dann lokal `unzip -p`) | JSON mit `boot`, `version`, `stufe`, `sollIds`, `waechter`; **keine** Seriennummer/MAC/IMEI/Konten (grep `serial\|mac\|imei` nur in Feldnamen wie `…` – keine Werte) |
 | Erinnerung | `${X} export_erinnerung --ez faellig true`; `${S} dumpsys notification --noredact \| grep -A6 de.ble1st.vigil`; Benachrichtigung antippen; dann `${X} export_erinnerung` zweimal | Meldung Kanal `bericht` „Protokoll exportieren (Debug)“, Antippen öffnet Seite Export; echter Lauf direkt nach dem Export: `… KEINER – keine neue Fälligkeit` (zweimal gleich, keine zweite Meldung) |
@@ -1591,6 +1675,66 @@ Debug) und archiviert die Kette – danach immer `reset`. Kein Notruf, keine Gra
 | M5-Befunde 3/4 | Seite Automatik: Option „USB-Datenleitung kappen“ einschalten (Wort-Dialog), Abbrechen; Frist-Auswahl Inaktivität öffnen | Wort-Dialog ohne `L1_ADB_BESTAETIGEN`-Zeile; Fristen „1 Tag“, „3 Tage“ |
 
 Am Ende: Bildschirmschutz an, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-D2-2026-10-08.md`.
+
+## Emulatortest M6 (Gesamt) – Anleitung für Sonnet
+
+Fasst M6 zusammen: die Karten aus „Emulatortest M6 Dl. 1“ und „Dl. 2“ (oben, **gültig mit den Vermerken unten**) werden
+einmal komplett wiederholt, dazu die Karten von Dl. 3. Grundlage: `tools/emulator.sh reset` (Snapshot
+`vigil-do-basis`), **neu gebaute** Debug-APK **0.7.0 (7)** installieren, App öffnen, Einführung abschließen (PIN, Codes
+als „Test-Code“ notieren, Export mit SAF, Stufe Alltag). Abkürzungen `A`, `L`, `W`, `U`, `X`, `S=adb -s emulator-5556
+shell` wie oben; Bedienung per `uiautomator dump` + `input tap` (Bildschirmschutz vorher aus, am Ende an). **Notruf:**
+Knopf „Notruf“ nie antippen, keinen Dialer starten (nur Sichtbarkeit prüfen). **Neustart-Karten** (V-M6-02) vorher
+ankündigen. **Zerstörend (ankündigen):** E-38 (Teil B) löscht den Protokollschlüssel – danach `reset` und Grundlage neu.
+Keine Uhrverstellung, nichts aus „Nie am Emulator setzen“ (Ausnahme E-92: `safe_boot` nur als Kiosk-Laufzeitwirkung),
+kein `locksettings` ohne E-20-Freigabe (Abschnitt „E-20“ oben, unverändert).
+
+**Vermerke aus den Tests Dl. 1/Dl. 2 (D1-5, D2-4/5):** Die Besitzliste im Kiosk ist nur `[safe_boot]`, wenn
+`factory_reset` schon im Alltag-Soll steht (Erwartung „`kiosk=[safe_boot]` oder `[factory_reset, safe_boot]`“); Home ist
+in STRENG nicht gesperrt, führt aber über den Alias in die Kiosk-Fläche (Erwartung „bleibt im Kiosk“); `am task lock
+stop` ist am Emulator wirkungslos – Austritt ohne Nachweis nur mit `kiosk_austritt_simulieren` belegbar; nach einem
+Neustart steht `LOCKED` erst nach der Logzeile „Kiosk-Bildschirm: ANGEHEFTET“ (bis ~30 s unter Last); `cmd statusbar
+click-tile` braucht vorher `cmd statusbar add-tile de.ble1st.vigil/…KioskKachel`; Zeilen für V-M6-04 c mit `${W}
+uhr_test`; `export_erinnerung --ez faellig true` setzt **nur die Meldung**, nicht die Lage-Zeile der Startseite.
+
+### Teil A – Kiosk (V-M6-01/02 und die Dl.-1-Karten)
+
+| Karte | Wo | Erwartung (Kurzform) |
+|---|---|---|
+| D1-1 Seite Kiosk erreichbar | Start → Wächter → Knopf **„Kiosk“** | Seite Kiosk öffnet sich (Status, Strenge, „Kiosk starten …“); `uiautomator dump` enthält „Kiosk starten“ |
+| V-M6-01 a–d | Dl. 1 – **jetzt über die Seite Kiosk** statt `kiosk_test` | wie Dl. 1 (mit Vermerken); Seite zeigt „Prüfstelle: erlaubt – n prüfbare Ausstiege“, bei „Streng“ ohne Bestätigung „Rückfrage beim Start – Notruf …“, nach `kiosk_notruf_bestaetigen` „Bestätigt: Notruf im Kiosk geprüft.“ |
+| V-M6-02 Kiosk nach Neustart (**Neustart**) | Dl. 1 | wie dort; zusätzlich `dumpsys dropbox --print data_app_anr` ohne neuen Vigil-ANR (D1-3) |
+| D1-2 Wachhund | Kiosk an (Standard), Kiosk beenden, wieder starten; `${U} kiosk_stand` | `wachhundBoot` bleibt beim Kiosk-Start/-Ende gleich (keine Zählung bei Neubindung ohne Prozessneustart); `${U} wachhund_test` wie Dl. 1 |
+| D1-4 „Wird geprüft …“ | PIN-Dialog (z. B. Kiosk beenden), PIN eingeben und Screenshot während der Prüfung | Statustext in neutraler Farbe (nicht rot) – Screenshot, gelb, wenn zu kurz sichtbar |
+| E-89 am Emulator | Kiosk (Standard) starten; `${U} kiosk_test --ez ein false --es simulation BIOMETRIE`; dann `--es simulation PIN` | 1: `versuch=2 (Nachweis BIOMETRIE simuliert): VERWEIGERT grund=Nachweisquelle nicht zulässig …`, `aktiv=true`, `LOCKED`; 2: `AUSGEFUEHRT`, `NONE` |
+| Übrige Dl.-1-Karten | Dl. 1 | Kachel ein/aus, L2-Verweigerung, Austritt (simuliert), `KIOSK_EIN` als Reaktion, E-87, E-88 – wie dort |
+
+### Teil B – Export (V-M6-04/05, E-38, Erinnerung)
+
+| Karte | Wo | Erwartung |
+|---|---|---|
+| V-M6-04 a–c, V-M6-05, Lagebericht | Dl. 2 (Vermerk `uhr_test`) | wie dort; **D2-1:** bei der manipulierten Datei zeigt die Seite „Bruch – …“, **„Signatur: Signatur ok, Inhalt trotzdem verändert (die Signatur deckt nur das Manifest)“** und **„Heutiges Protokoll: nicht verlässlich – …“** (kein „Teil der heutigen Kette“) |
+| D2-3 Erinnerung erst nach der Einführung | vor dem Abschluss der Einführung (`reset`, App öffnen, Einführung nicht abschließen): `${X} export_erinnerung`; `dumpsys notification --noredact \| grep -A6 de.ble1st.vigil` | `export_erinnerung: Export-Erinnerung: Einführung offen – keine Meldung`, keine Meldung „Protokoll exportieren“; nach dem Abschluss wie Dl. 2 |
+| D2-2 Startseite aktualisiert sich | Startseite offen lassen; `${X} export_debug`; nach ~1 s `uiautomator dump` | Zeile „Letzter Export …“ zeigt die neue Uhrzeit **ohne** Zurück-Navigation |
+| Erinnerung, Startseite | Dl. 2 | wie dort (Vermerk: `faellig true` nur Meldung) |
+| E-38 (**zerstörend**) | Dl. 2, zuletzt in Teil B | wie dort; zusätzlich vor dem Ausweg Wächter → „Auswege und Schlüssel“: Zustand „Achtung – …“, Mangel „Protokollschlüssel fehlt (E-38 …)“ und „Protokoll nicht schreibbar (E-29 …)“; danach `reset` und Grundlage neu |
+
+### Teil C – Dl. 3: Wochenbericht, Ausweg-Bewerter, Netzprotokoll, Auto-Revoke, M5-Befunde
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M6-03 a Wochenbericht jetzt (Seite) | Bildschirm 3× aus/an (`${S} input keyevent KEYCODE_SLEEP` / `KEYCODE_WAKEUP`), `${W} uhr_test` 2×; Protokoll → „Wochenbericht“ → „Jetzt erstellen“ | Rückmeldung „Bericht erstellt.“ unten; Bericht „TT.MM.JJJJ bis TT.MM.JJJJ“, Badge, „Von Hand erstellt (ohne Benachrichtigung)“; Abschnitte Ereignisse der Woche, **Hinweise der Woche** (enthält „Uhr verstellt“ als Hinweis, **keine** Warnung/Gefahr-Art, **kein** „Bildschirm aus“), Nur gezählt („Bildschirm aus: n“, „Entsperrt: n“, ggf. „Laufzeitwirkung …“), Wächter, Protokoll/Export/Änderungen („Stufe: ALLTAG“), Kiosk („Kiosk gestartet: n · beendet: m“ aus Teil A); keine neue Benachrichtigung |
+| V-M6-03 b Wochenlauf mit Meldung (Sim.) | `${X} wochenbericht_jetzt --ez melden true`; `${S} dumpsys notification --noredact \| grep -B2 -A8 de.ble1st.vigil`; Meldung antippen; `${X} wochenbericht_jetzt` | Log `wochenbericht_jetzt melden=true: …`; **eine** Meldung Kanal `bericht` Titel „Wochenbericht“; Antippen öffnet die Seite Wochenbericht; zweiter Aufruf: „Nur gezählt: Nichts gezählt.“ (Zähler geleert) und Verlauf mit 2 Einträgen; Protokoll-Zeile Typ BERICHT |
+| Ausweg-Bewerter synthetisch | Wächter → „Jetzt prüfen“; Wächter-Detail „Auswege und Schlüssel“; `${X} ausweg_test --ei codes 0`; Startseite; Benachrichtigungen; `${X} ausweg_test --ei codes 0` erneut; `${X} ausweg_stand` | Am Emulator schon echt **rot**: Mangel „Schlüssel nur in Software, kein TEE (E-45)“ (Zustand sichtbar, Prüfzeile **ohne** Ausfall-Badge); Detail: „Vigil-PIN: vorhanden“, „Wiederherstellungscodes: vorhanden“, „Biometrie (Klasse 3): fehlt“, „Gezählt wie beim Kiosk (L2): 2 prüfbar, mindestens 2 nötig.“; nach `codes 0`: Log `1 Auswege prüfbar – nur 1 von mindestens 2 …`, Startseite Zeile **„Ausweg: nur 1 prüfbar“**, **eine** Meldung Kanal `warnungen` „Auswege prüfen“; zweiter Aufruf: keine zweite Meldung; `ausweg_stand` ⇒ wieder 2 prüfbar, Lage-Zeile weg |
+| Netzprotokoll (Experte) | Schutz → Katalog → „network_logging“ einschalten (Experte; ggf. Rückfrage bestätigen); im Emulator Netzverkehr erzeugen (`${S} ping -c 3 example.com`, Browser-Seite laden); warten bis `logcat -s VigilAdmin:I Vigil:I \| grep -i netzprotokoll` eine Zeile zeigt (Android liefert Stapel erst nach ~1200 Ereignissen bzw. 1,5 h – sonst gelb „kein Stapel“); `${X} netzprotokoll_stand`; Seite Sicherheitsprotokoll | Log `Netzprotokoll: n Ereignisse aus Stapel … übernommen`; Abschnitt „Netzprotokoll (Experte)“: „Netzprotokoll ist an …“, Zähler, letzte Einträge `dns · <app> → <name>` ohne Inhalte, Hinweis „älter als 7 Tage löscht Vigil automatisch“; danach Richtlinie wieder **aus** |
+| Netzprotokoll Löschung > 7 Tage (Sim.) | `${X} netzprotokoll_alt_einspeisen --ei tage 8`; `${X} netzprotokoll_stand`; `${X} netzprotokoll_bereinigen`; `${X} netzprotokoll_stand`; `${L} boot` nicht nötig | vorher `eintraege` +3, `aeltester` ≈ jetzt − 8 Tage; `Netzprotokoll bereinigt: 3 entfernt`; danach kein Eintrag älter als 7 Tage |
+| Auto-Revoke (#16, V-M6-06) | Wächter → „Rechte ungenutzter Apps“ | Zustand „nicht lesbar“ (am Emulator erwartet) bzw. „Systemfunktion aktiv“; Detail mit Erklärung und Pfad „App-Aktivität bei Nichtnutzung pausieren“; keine Meldung |
+| M5-Befund 1 Rückmeldung unten | Seite Automatik: ganz nach unten scrollen, Notfall-PIN „Einrichten“ mit der Haupt-PIN als Notfall-PIN | Text „Die Notfall-PIN darf nicht gleich deiner PIN sein.“ **unten verankert** sichtbar (ohne Hochscrollen) |
+| M5-Befund 2 kein Start-ANR | `${S} am force-stop de.ble1st.vigil`; `${S} am broadcast -a android.app.action.SECURITY_LOGS_AVAILABLE -n de.ble1st.vigil/.VigilDeviceAdminReceiver` (falls verweigert: Neustart aus V-M6-02 nutzen); `dumpsys dropbox --print data_app_anr \| grep -c de.ble1st.vigil` | kein neuer Vigil-ANR; Log `VigilStrang`/`Vigil: Protokoll beim Start` erscheint; `WorkManagerInitializer` nicht im Hauptfaden |
+| M5-Befund 5 Termin sofort weg | Seite Automatik: „Täglich neu starten“ an (Experte; ggf. über `${A} setzen --es id daily_reboot --ez ziel true`), `${U} alarme`; dann **aus** über `${A} setzen --es id daily_reboot --ez ziel false` (PIN simuliert); sofort `${U} alarme` | nach „aus“ sofort `alarm TAEGLICHER_NEUSTART … geplant=false` (ohne `${U} selbstheilung`) |
+| 200 % Schrift | `${S} settings put system font_scale 2.0`; Seiten Wochenbericht, Wächter-Detail „Auswege und Schlüssel“, Sicherheitsprotokoll (Netzprotokoll-Abschnitt), Export prüfen; danach `1.0` | Text bricht um, nichts abgeschnitten, Rückmeldung unten lesbar |
+
+Am Ende: Kiosk beendet (PIN), Notruf-Bestätigung zurückgenommen, `network_logging` aus, Reaktionen Standard,
+Bildschirmschutz an, `font_scale 1.0`, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M6-GESAMT-2026-10-08.md`.
 
 ## Offen
 
@@ -1604,19 +1748,24 @@ Am Ende: Bildschirmschutz an, `tools/emulator.sh reset`. Bericht `docs/GERAETETE
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
    Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
 7. FRP-Konten-Einstellung in M7 (E-54).
-8. 2 Platzhalter-Routen (M6 `Wochenbericht`; M7 `Update`).
+8. 1 Platzhalter-Route (M7 `Update`).
 9. Boot-Spur am Core-M6 (Vor-Neustart-Sicherheitsprotokoll, `ACTION_SHUTDOWN` bei `adb reboot`, Lücke).
-10. #16 Auto-Revoke lesbar? (Core-M6); Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
+10. #16 Auto-Revoke für fremde Apps nicht lesbar (Android ohne öffentliche API) – Anzeige „nicht lesbar“ mit Erklärung seit M6 Dl. 3; am Core-M6 bestätigen; Zero-Trust-Freigabeliste überlebt Deinstallation; D2-6/E-75 `dhcp_hostname`.
 11. ~~`failed_attempts_guard` ohne Laufzeitwirkung~~ – **erledigt mit E-87** (M6 Dl. 1): die ID bindet den Neustart
     ab der Schwelle, Schalter auf der Seite Automatik.
-12. Wochenbericht-Zähler der Laufzeitwirkungen (E-77) in M6 Dl. 3.
-13. M5-Gesamttest-Befunde 1, 2, 5 (Rückmeldung unten verankert, WorkManager lazy, Termin bei „täglich aus“) – Dl. 3.
-14. Laufzeitwirkungen der Automaten (E-77) laufen auch bei nicht schreibbarem Protokoll (Erfolg schreibt keine Zeile) –
-    nicht von E-29/E-91 erfasst; Entscheidungsvorschlag im Bericht M6 Dl. 2.
+12. ~~Wochenbericht-Zähler E-77~~ – erledigt (M6 Dl. 3).
+13. ~~M5-Gesamttest-Befunde 1, 2, 5~~ – erledigt (M6 Dl. 3).
+14. ~~Laufzeitwirkungen ohne schreibbares Protokoll~~ – entschieden mit **E-94** (zweite Ausnahme zu E-29).
+15. Netzprotokoll am Emulator: Android liefert Stapel erst nach ~1200 Ereignissen bzw. periodisch – Abruf am Emulator
+    evtl. nicht in Testzeit belegbar (Löschung > 7 Tage ist synthetisch belegt); am Core-M6 echt prüfen.
+16. L2 zählt Biometrie aus dem System-Fakt, der Ausweg-Bewerter nur mit Vigils Biometrie-Schlüssel (Entscheidungs-
+    vorschlag im Bericht M6 Dl. 3); Keystore-Stufe TEE am Core-M6 belegen (E-45).
 
 ## Nächste Schritte
 
-- Sonnet-Tests „Emulatortest M6 Dl. 1“ und „Emulatortest M6 Dl. 2“ mit `reset` und Debug-APK.
-- M6 Dl. 3: Wochenbericht #54 mit E-77-Zählern (Hook `Wochenbericht.exportZeile` vorhanden), Ausweg-Bewerter #67,
-  Netzprotokoll (E-14), Auto-Revoke-Zustand-Seite, Seite `Wochenbericht`, M5-Befunde 1/2/5, Version 0.7.0.
-- Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).
+- Sonnet-Test **„Emulatortest M6 (Gesamt)“** mit `reset` und Debug-APK 0.7.0 (7).
+- Vor M7: **E-9** – der Nutzer erzeugt den Vigil-Release-Schlüssel (offline gesichert; Fingerabdruck in
+  `tools/release-fingerprint.txt`), sonst kein Release-Skript und keine Signatur-Selbstprüfung.
+- M7: Selbstschutz, Selbstupdate, Signatur-Selbstprüfung, Absturz-Erfassung, Backup-Status, Info/`Update`-Seite,
+  Release-Skript, FRP-Konten-Einstellung (E-54), Android-16-Weichen, r8test/`apkanalyzer`, Barrierefreiheit.
+- Rückfragen an den Nutzer nur für E-9 und E-20 (`locksettings`).
