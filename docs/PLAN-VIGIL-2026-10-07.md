@@ -96,6 +96,10 @@ gemeint, und die Regel „kein `:ui-*` kennt ein anderes“ entfällt (Konsist d
 Geteilt wird erst ab ~3000 Zeilen je Bereich oder bei messbaren Bauzeitproblemen. Mit nur einem Feature-Modul entfällt
 das Plugin `vigil.android.feature` (§2.3).
 
+**Ergänzung 08.10.2026 (E-69, Supervisor):** `:testapk` ist das **11. Modul** – eine reine Testhilfe (harmlose
+Test-App für Installations-Proben am Emulator, Paket `de.ble1st.vigil.testapp`), hängt von keinem Modul ab und von ihm
+hängt keines ab; sie ist nie Teil der Vigil-APK.
+
 **Erlaubte Richtungen** (alles andere bricht `./gradlew pruefeModulgraph` und den Konsist-Test):
 
 | Modul | darf abhängen von | darf nie |
@@ -912,6 +916,11 @@ Multimodul-Gerüst].
 | E-63 *(Supervisor, M4 Dl. 3)* | **E-60 eingeschränkt:** nur die Zustandswechsel/Automatensignale `BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET` (HINWEIS, Reaktion nur `MELDEN`) werden **nur gezählt**. Alle HINWEIS-Ereignisse der **Wächter** (`ADB_AN` vor der Einführung, ADB-Shell-/Fremdverwaltungs-Hinweise aus dem Sicherheitsprotokoll, `UHR_VERSTELLT`, `KENNUNG_GEAENDERT`, `DATENTRAEGER_*`, `FEHLVERSUCH`, `UNERWARTETER_NEUSTART`) werden **protokolliert** (Spuren), unterliegen dem Flutschutz, erzeugen aber **keine Benachrichtigung** (E-59). Der Wochenbericht nennt zusätzlich die Zählerstände | `kern/ereignis/Zaehlregel` (Art ∈ Zustandswechsel), Eigenschaft PE-Z angepasst; `Wochenbericht.gezaehlt` |
 | E-64 *(Supervisor)* | **AppOps-Beobachter** (`startWatchingMode`, #5): ob Android fremde Änderungen ohne `WATCH_APPOPS` live meldet, klärt der Emulatortest M4 Dl. 2; **verbindlich** ist die Nachholung über Paket-Signale, Dienststart und 6-h-Lauf | Vermerk §5.1 #5; keine Code-Änderung |
 | E-65 *(Supervisor)* | **Restriktion → Katalog-ID** in `:app/Dienste` jetzt ergänzen (aus der `Massnahmentabelle` abgeleitet), damit die Restriktionslage bei einer Systemrücknahme (Sicherheitsprotokoll B-A) lesbar bleibt: nicht im Katalog bzw. nicht im Soll ⇒ „nicht im Soll“, im Soll und gesetzt ⇒ „gesetzt“, im Soll und nicht gesetzt ⇒ „fehlt“, unlesbar ⇒ Warnung | `Massnahmentabelle.idFuerRestriktion`, `Sicherheitslogquellen.lage` |
+| E-66 *(Supervisor, M4 Dl. 4)* | **Zero-Trust bleibt „nie rückwirkend“:** die Grundlinie gilt ab dem Einschalten von `app_allowlist_suspension`; der Nachhol-Abgleich (Dienststart, 6 h) erfasst nur Dritt-Apps, die seit der Grundlinie neu und unbekannt sind | wie M4 Dl. 3 umgesetzt (`kern/waechter/Appwaechter`); keine Änderung |
+| E-67 *(Supervisor)* | Vigil gewährt sich als Device Owner **`BLUETOOTH_CONNECT`** selbst (wie `POST_NOTIFICATIONS`), damit der Kennungen-Wächter (#17) Bluetooth-Name und -Sichtbarkeit lesen kann; **nicht** `BLUETOOTH_SCAN` | Manifest `:app`, `:geraet/Selbstgewaehrung`; Konsist „Sensorrechte nie GRANTED“ um `BLUETOOTH_CONNECT` als zweites Selbstrecht ergänzt |
+| E-68 *(Supervisor)* | Die Reaktionszeile **„MELDEN übersprungen (Hinweis)“ entfällt**: ein HINWEIS, dessen Reaktion nur `MELDEN` ist, schreibt keine Reaktionszeile (das Ereignis selbst steht im Protokoll, E-63) | `kern/ereignis`/`kern/reaktion` (M4 Dl. 4) |
+| E-69 *(Supervisor)* | **`:testapk`** ist das **11. Modul** (reine Testhilfe: Installations-Probe, hängt von nichts ab, nie Teil der Vigil-APK) | §2.1 Vermerk; `pruefeModulgraph` kennt es seit M4 Dl. 3 |
+| E-70 *(Supervisor)* | **Gesamtlauf nach Einführung und Stufenwechsel:** Nach dem Abschluss der Einführung und nach jedem Stufenwechsel läuft sofort ein Wächter-Gesamtlauf (M4-Dl.-2-Befund 3), damit z. B. `ADB_AN` nicht bis zu 6 h ungemeldet bleibt | `:app/Bedienung` stößt nach Erfolg `Waechterbereich.alle()` auf dem Strang an (M4 Dl. 4) |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
