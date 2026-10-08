@@ -1,8 +1,8 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version 0.3.0 (versionCode 3; Unreleased 0.4.0) · Meilenstein **M3 Bedienung Kern, Durchlauf 2
-von 3** (Schutz-Seiten, Einstellungen mit Maßnahmenwerten, Protokoll-Seite, Code-Eingabe; E-47…E-50). Offen:
-Sonnet-Emulatortest Dl. 1 und Dl. 2 (Anleitungen unten), dann Dl. 3.
+**Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)** · Meilenstein **M3 Bedienung Kern abgeschlossen (Durchlauf 3
+von 3:** Kacheln, Entschärfen-Activity, sichere Fenster überall, PIN vergessen, Info; E-51…E-54). Offen:
+Sonnet-Emulatortest **M3 gesamt** (Anleitung „Emulatortest M3 (Gesamt)“ unten), danach M4.
 M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 
 ## Erledigt
@@ -235,6 +235,57 @@ M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hin
   `OberflaechenSpeicher`, `letzte`/`anzahl`). Gesamt **471 Unit-Tests** + 23 Konsist-Tests (1 abgeschaltet). Zeilen
   `main`: `:ui` 4 384, `:kern` 4 599, `:daten` 1 422, `:geraet` 1 143, `:app` 569.
 
+### M3 Durchlauf 3 (Kacheln, Entschärfen, sichere Fenster, PIN vergessen, Info) – Version 0.4.0
+
+- Entscheidungen E-51…E-54 im Plan (Supervisor): „PIN vergessen“ mit Wiederherstellungscode (E-51), fremder Wert am
+  Gerät = „weicht ab“, der Abgleich (M4) darf ihn überschreiben (E-52), `factory_reset` am Emulator erlaubt (E-53),
+  FRP-Konten in M7 – bis dahin lässt die Stufe `frp_policy` aus (E-54).
+- **Kacheln** (`:laufzeit/kachel`): `UsbUebertragungKachel` (`usb_file_transfer`, `TOGGLEABLE_TILE`) und
+  `NeustartKachel`, beide mit `BIND_QUICK_SETTINGS_TILE`, Vektorsymbole, Zustände aktiv/inaktiv/nicht verfügbar
+  (ohne Device Owner oder unlesbar). Logik in `kern/aenderung/Kachelschalter`: Antippen bei **aus** ⇒ sofort
+  **verschärfen** über `Aenderungen.ausfuehren` mit Herkunft **KACHEL**, ohne PIN; bei **an** ⇒ nur die
+  Entschärfen-Activity. Eine Lockerung mit Herkunft KACHEL verweigert der Pfad (`KACHEL_NUR_IN_APP`, E-23, V-M3-05).
+  Bei gesperrtem Gerät erst `unlockAndRun`. Die Kacheln erreichen die Dienste über `KachelWirt`/`Kachelbedienung`
+  (`:app/Kacheldienst`, alles auf dem Strang, Rückruf auf dem Hauptfaden).
+- **`KachelEntschaerfenActivity`** (`:app`, Inhalt `ui.nachweis.KachelEntschaerfenSeite`): nicht exportiert,
+  `excludeFromRecents`, `showWhenLocked=false`, `taskAffinity=""`, `singleTask`; bei Keyguard nur „Erst Gerät
+  entsperren“. **USB erlauben:** Auftrag `Einzeln(usb_file_transfer, aus, OBERFLAECHE)` durch den Nachweisfluss – der
+  Pfad verlangt den frischen Nachweis (PIN, Code oder Biometrie), Token an genau diesen Auftrag gebunden (30 s bzw.
+  Einmal-Token); eine offene Sitzung zählt nie (der Fluss fragt immer). **Neustart:** Rückfrage (BFU-Erklärung), dann
+  **frische PIN im selben Vorgang** (`Nachweisstelle.mitPin`, ohne Code, ohne Biometrie) → `Reaktionen.neustartVonHand`
+  (derselbe Neustart-Weg wie `NEUSTART_BFU`: Anruf oder unlesbar ⇒ verweigert mit Hinweis, Merker, Zeile REAKTION
+  `VON_HAND: NEUSTART_BFU – …`). Schließt sich nach Erfolg (Toast) oder Abbruch.
+- **Sichere Fenster überall (E-50):** `Fensterregeln.anwenden(activity)` in `onCreate` und `onResume` jeder Activity
+  (`Fensterschutz`: FLAG_SECURE nach Build-Typ, `setHideOverlayWindows(true)` immer); jeder Compose-Dialog in `:ui`
+  setzt `properties = sichereDialogEigenschaften()` (`SecureFlagPolicy.SecureOn`; bei abgeschaltetem Debug-Schalter
+  `Inherit`), `VigilDialog` in `:design` immer `SecureOn`; `SichererBereich` markiert PIN-/Code-Inhalte zusätzlich
+  „Bedienungshilfen-sensibel“. Debug-Schalter `bildschirmschutz` wirkt **global** (nur `src/debug`); Release immer an.
+- **PIN vergessen (E-51):** `Nachweisstelle.pinMitCode` – Regeln und Gleichheit vor dem Code (Tippfehler kostet
+  keinen Code), Code gegen dieselbe PinBremse (gesperrt ⇒ nicht geprüft, falsch ⇒ Fehlversuch), neue PIN und
+  verbrauchter Code in **einem** Schreibvorgang, Zeile SICHERHEIT „PIN mit Wiederherstellungscode neu gesetzt, Code
+  verbraucht, übrig n“; die Bremse wird **nicht** zurückgesetzt, `FrischePin` wird **nicht** bestätigt. Wege: Link
+  „PIN vergessen? Mit Wiederherstellungscode“ in „PIN ändern“, auf der Nachweis-Seite und im PIN-Dialog der App (Route
+  `PinVergessen`, nicht in der Entschärfen-Activity); danach „noch n Codes“, unter 2 Rat zu neuen Codes.
+- **Feinschliff:** Countdown der Bremse in „PIN ändern“/„PIN vergessen“ läuft sekündlich mit (Eingaben bis 0
+  gesperrt, auch beim Öffnen während einer laufenden Sperre); Route **`Info`** als Seite (Version, versionCode,
+  Commit, Build-Typ, Module, Lizenzhinweis Apache-2.0); Einstellungen → Info.
+- `app/src/debug`: `AenderungDebugReceiver kachel` (s. Tabelle); `stufe` wählt `factory_reset` nicht mehr ab (E-53).
+- Konsist +4: jede Activity ruft `Fensterregeln.anwenden(` in `onCreate` und `onResume`; jeder
+  `Dialog`/`AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet` in `:ui`/`:design` mit `sichereDialogEigenschaften(` bzw.
+  `SecureFlagPolicy.SecureOn` (+ Regeltest); `Herkunft.KACHEL` in `src/main` nur in `Kachelschalter.kt` und
+  `Aenderungen.kt`.
+- Tests: +24 – `:kern` 10 (`KachelTest` 4: KACHEL-Lockerung ⇒ `KACHEL_NUR_IN_APP` auch mit gültigem Nachweis,
+  Verschärfung ohne PIN, an ⇒ Entschärfen, ohne DO nicht verfügbar; `NeustartVonHandTest` 3: Anruf/unlesbar ⇒
+  verweigert, sonst Merker + Zeile + Neustart, Merker-/Neustartfehler; `NachweisstelleTest` +3: PIN vergessen),
+  `:ui` 12 (`KachelUndPinVergessenTest` 8, Roborazzi Info, Entschärfen Neustart/gesperrt, PIN vergessen hell/dunkel),
+  `:app` 2 (`KachelEntschaerfenActivityTest`, Robolectric: Keyguard gesperrt ⇒ nur Hinweis, FLAG_SECURE; fremde
+  Kachelart ⇒ sofort zu). Gesamt **495 Unit-Tests + 27 Konsist-Tests** (1 abgeschaltet). Zeilen `main`: `:kern`
+  4 808, `:ui` 4 843, `:daten` 1 422, `:geraet` 1 143, `:design` 1 112, `:app` 739, `:laufzeit` 200.
+- **Platzhalter-Routen** (noch ohne Seite, 13): M4 `Apps`, `Eingabe`, `Waechter`, `Waechter/{id}`, `Meldungen`,
+  `Sicherheitsprotokoll`; M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`;
+  M7 `Update`. (`Vorschau` führt auf die Stufen-Seite; `Info` hat seit Dl. 3 eine Grundfassung, Integrität/DO-Status/
+  Absturzgründe kommen in M7.)
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -255,19 +306,21 @@ Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug
 
 | Empfänger / Befehl | Extras | Wirkung |
 |---|---|---|
-| `AenderungDebugReceiver` `stufe` | `--es stufe ALLTAG\|FESTUNG` | Stufenwahl über den Pfad wie der Einführungsschritt, die IDs „Nie am Emulator setzen“ einzeln abgewählt; Debug-Nachweis, Rückfragen bestätigt |
-| `OberflaecheDebugReceiver` `bildschirmschutz` | `--ez an false\|true` | FLAG_SECURE auf PIN-, Codes-, Nachweis-Seiten aus/an (Debug-Build; Release immer an); wirkt beim nächsten Öffnen der Seite |
+| `AenderungDebugReceiver` `stufe` | `--es stufe ALLTAG\|FESTUNG` | Stufenwahl über den Pfad wie der Einführungsschritt, die IDs „Nie am Emulator setzen“ einzeln abgewählt (seit Dl. 3 ohne `factory_reset`, E-53); Debug-Nachweis, Rückfragen bestätigt |
+| `AenderungDebugReceiver` `kachel` *(Dl. 3)* | `--es id usb_file_transfer\|neustart`, `--ez ziel true\|false`, `--ez oeffnen true` | `ziel true`: wie Antippen der Kachel (`Kachelschalter.antippen`; aus ⇒ `AUSGEFUEHRT …` mit Herkunft KACHEL, an ⇒ `ENTSCHAERFEN`); `ziel false`: Lockerung **direkt mit Herkunft KACHEL** durch den Pfad ⇒ `VERWEIGERT codes=[KACHEL_NUR_IN_APP]` (V-M3-05); `oeffnen true`: öffnet die `KachelEntschaerfenActivity` wie die Kachel. Danach `ruecklesen` |
+| `OberflaecheDebugReceiver` `bildschirmschutz` | `--ez an false\|true` | FLAG_SECURE **global** aus/an (alle Activities und Dialoge, E-50; Debug-Build; Release immer an); wirkt beim nächsten Öffnen/Fortsetzen (Home + App) |
 | `OberflaecheDebugReceiver` `export` | – | einfacher Export (E-46) ohne SAF-Dialog nach `/sdcard/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip`, setzt `letzterExportWandMs` |
 | `OberflaecheDebugReceiver` `stand` | – | `pinGesetzt codesUebrig codesNotiert export stufe sollIds offen einfuehrungOffenSoll abgeschlossen sperreRestMs biometrieSchluessel frisch` (ohne Geheimnisse); seit Dl. 2 auch `aus zusatz debuggingImSoll hinweise` |
 | `OberflaecheDebugReceiver` `werte` *(Dl. 2)* | – | gespeicherte Maßnahmenwerte und Gerätewerte `starkeAuthMs sperrzeitMs komplexitaet update` |
 | `ProtokollDebugReceiver` `anhaengen` | `--ez kopf_ueberspringen true` | letzte Zeile ohne Kettenkopf ⇒ `Abbruch`, beim nächsten Start bereinigt |
 | `ProtokollDebugReceiver` `schluessel` | – | Stufe von `vigil_protokoll_mac`, `vigil_pin_pfeffer` (+ `vigil_biometrie`, falls vorhanden) |
 
-**Nie am Emulator setzen** (sperren adb, Installation oder Netz aus): `debugging`, `usb_data_signaling`,
-`install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`, `private_dns_enforced`,
-`location_enforce`, `required_password_complexity`, `factory_reset`/`safe_boot` (Trio).
+**Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
+`usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
+`private_dns_enforced`, `location_enforce`, `required_password_complexity`.
+**Erlaubt seit E-53:** `factory_reset` (sperrt nur „Zurücksetzen“ in den Einstellungen; der Snapshot-`reset` bleibt).
 Ungefährlich: `usb_file_transfer`, `camera_dpm`, `keyguard_disable_secure_camera`, `nearby_streaming`,
-`bluetooth_sharing`, `content_suggestions`, `dhcp_hostname`, `forensik_schutz` (App-Logik).
+`bluetooth_sharing`, `content_suggestions`, `dhcp_hostname`, `forensik_schutz` (App-Logik), `factory_reset`.
 
 **Startzeilen:** Nach dem Boot startet der Prozess als Device Admin selbst; `Vigil: Protokoll beim Start: …` und
 `Prüfstellen-Selbsttest …` stehen dann 5–20 s nach „Boot fertig“ schon im Puffer – vor `am start` kein `logcat -c`.
@@ -302,77 +355,88 @@ Zustandszeile „Schreiben unterbrochen“ steht im Protokoll. Erwartung nie `Br
 3. Gegenprobe ohne Prüfregel: `--es befehl setzen --es id usb_file_transfer --ez ziel true --es unlesbar alle` ⇒
    `AUSGEFUEHRT` (keine Regel braucht Fakten), danach `ziel false` zurück.
 
-## Emulatortest M3 Durchlauf 1 (Anleitung für Sonnet)
+## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 
-Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), Debug-APK installieren, `am start -n
+Fasst die Karten aus Dl. 1, 2 und 3 zusammen (die Einzelanleitungen Dl. 1/2 sind hierin aufgegangen). Grundlage:
+`tools/emulator.sh reset` (Snapshot `vigil-do-basis`), Debug-APK 0.4.0 installieren, `am start -n
 de.ble1st.vigil/.MainActivity`. Abkürzungen: `B=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.`,
-Ausgabe `adb -s emulator-5556 logcat -d -s VigilDebug:I Vigil:I`. Bedienung per `uiautomator dump` + `input tap`.
-**Test-PIN:** eine feste, nicht triviale 6-stellige Ziffernfolge, die nur im Testlauf bekannt ist; in Berichten nur
-„Test-PIN“, nie die Ziffern, nie die Codes, nie das Bestätigungswort im Klartext („das Bestätigungswort“).
+Ausgabe `adb -s emulator-5556 logcat -d -s VigilDebug:I Vigil:I`. Bedienung per `uiautomator dump` + `input tap`. Seit
+Dl. 3 ist **jede** Seite FLAG_SECURE: für `uiautomator`/Fotos vorher `${B}OberflaecheDebugReceiver --es befehl
+bildschirmschutz --ez an false` und Home + App (am Ende wieder `--ez an true`; `uiautomator dump` funktioniert auch
+mit FLAG_SECURE, nur Bildschirmfotos nicht).
+**Test-PIN:** nur als ‹PIN› (neue PIN ‹PIN2›); nie Ziffern, Codes oder das Bestätigungswort im Klartext in Berichten.
+**Nur in der Vigil-App testen** – keinen Anruf auslösen, nie Dialer/Notruf; die Anruf-Regel des Neustarts ist per
+Unit-Test belegt (`NeustartVonHandTest`, `KachelUndPinVergessenTest`).
 
-**Vorsicht – Stufe anwenden:** Alltag und Festung enthalten `debugging` (und `factory_reset`); „Alltag anwenden“
-mit richtiger PIN schaltet am Emulator **adb ab**. Im Einführungsschritt Stufe daher Wort- und PIN-Dialog prüfen,
-die PIN-Abfrage dann **abbrechen** und die Stufe mit dem Debug-Befehl `stufe` setzen (gleicher Pfad, die am
-Emulator verbotenen IDs einzeln abgewählt). Das echte Anwenden ist eine zerstörende Karte (nur angekündigt, danach
-`reset`).
+**Zerstörende Karten (nur angekündigt, danach `tools/emulator.sh reset`):** „ADB-Sperre jetzt setzen“ und „Alltag
+anwenden“ mit Schalter „ADB-Sperre jetzt“ **an** (adb getrennt). **Neustart-Kachel mit ‹PIN›:** der Emulator startet
+neu – harmlos (kein Datenverlust), aber danach ist der Prozess frisch: warten bis `sys.boot_completed=1`; läuft der
+Emulator nicht mehr, `tools/emulator.sh start` (Kaltstart **ohne** Snapshot, der Gerätestand bleibt). Nach dem
+Neustart ist das Gerät BFU – einmal entsperren (Wischen, der Emulator hat keine sichere Sperre).
+
+**Kachel-Testweg:** zuerst `adb -s emulator-5556 shell cmd statusbar help | grep -i tile`. [Wissen, ungeprüft]
+API 35 kennt `add-tile`, `remove-tile`, `click-tile`. Dann:
+`adb shell cmd statusbar add-tile de.ble1st.vigil/de.ble1st.vigil.laufzeit.kachel.UsbUebertragungKachel` (bzw.
+`…NeustartKachel`), Klick per `adb shell cmd statusbar click-tile <dieselbe Komponente>`, Zustand per `adb shell
+dumpsys statusbar | grep -A3 -i vigil` oder `cmd statusbar expand-settings` + `uiautomator dump`. Fehlt `click-tile`:
+Debug-Befehl `${B}AenderungDebugReceiver --es befehl kachel …` (gleiche Logik `Kachelschalter.antippen`) und
+`--ez oeffnen true` (öffnet die Entschärfen-Activity wie die Kachel; `am start` geht nicht, die Activity ist nicht
+exportiert).
 
 | Karte | Schritte | Erwartung / Beleg |
 |---|---|---|
-| Start (M0-Befund 2) | App öffnen | „Einführung offen.“ mit Satz, Knopf „Einführung fortsetzen“, Lage-Karte (Stufe keine, Export noch nie, Protokoll „intakt (Zeilen: n)“); Bildschirmfoto möglich |
+| Start (M0-Befund 2) | App öffnen | „Einführung offen.“ mit Satz, Knopf „Einführung fortsetzen“, Lage-Karte (Stufe keine, Export noch nie, Protokoll „intakt (Zeilen: n)“); Bildschirmfoto nur mit `bildschirmschutz` aus (V-M3-07) |
 | V-M3-01 a PIN | „Einführung fortsetzen“; `input keyevent BACK` | „Schritt 1 von 5“ bleibt (Zurück verschluckt). `123456` + „Weiter“ ⇒ „Eine fortlaufende Folge …“; Test-PIN, „Weiter“, andere 6 Ziffern, „PIN speichern“ ⇒ „verschieden“; Test-PIN zweimal ⇒ „Schritt 2 von 5“; Protokoll: Zeile `SICHERHEIT` „PIN gesetzt“ |
-| V-M3-07 FLAG_SECURE | auf dem PIN- oder Codes-Schritt `adb exec-out screencap -p > s.png`; `dumpsys window windows \| grep -i -E "mCurrentFocus\|fl=.*SECURE"` | Bild schwarz/leer, Fenster mit `SECURE`; Startseite/Export-Schritt dagegen fotografierbar. Für Fotos: `${B}OberflaecheDebugReceiver --es befehl bildschirmschutz --ez an false`, Seite neu öffnen (Home + App) ⇒ Foto sichtbar; danach `--ez an true` |
+| V-M3-07 FLAG_SECURE überall | auf **jeder** Seite (Start, Schutz, Katalog, Protokoll, Einstellungen, Info, PIN-Schritt) und bei offenem Dialog (z. B. Protokollzeile, Wort-Dialog) `adb exec-out screencap -p > s.png`; `dumpsys window windows \| grep -i -E "mCurrentFocus\|fl=.*SECURE"` | Bild schwarz/leer, jedes Vigil-Fenster (auch Dialogfenster) mit `SECURE`. Für Fotos: `${B}OberflaecheDebugReceiver --es befehl bildschirmschutz --ez an false`, Home + App ⇒ Foto sichtbar (auch Dialoge, die danach geöffnet werden); danach `--ez an true`, Home + App ⇒ wieder schwarz |
 | V-M3-01 b Codes | „Codes erzeugen“ | 5 Codes `XXXX-XXXX`; „Weiter“ erst nach Schalter „notiert“; danach „Schritt 3 von 5“; `${B}OberflaecheDebugReceiver --es befehl stand` ⇒ `codesUebrig=5 codesNotiert=true` (Codes nie notieren/fotografieren) |
 | V-M3-01 c Export | **ohne SAF-Automatisierung:** `${B}OberflaecheDebugReceiver --es befehl export`; dann Home + App öffnen | Log `export: ok=true datei=/storage/emulated/0/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip bytes=… letzterExportWandMs=…`; `adb pull` der Datei, `unzip -l` ⇒ `protokoll.jsonl` + `kopf.json`; Seite „Schritt 4 von 5“. (Optional SAF: Knopf „Ziel wählen und exportieren“ ⇒ DocumentsUI „Speichern“) |
 | V-M3-04 L1-Wort | Stufe „Alltag“ wählen ⇒ Vorschau „Richtlinien an: n · aus: 0“ + IDs; „Alltag anwenden“ | Dialog „Bestätigen“ mit „USB-Debugging wird gesperrt“ + `L1_ADB_BESTAETIGEN`; falsches Wort ⇒ „Das Wort stimmt nicht.“; das Bestätigungswort **klein** geschrieben ⇒ PIN-Dialog |
 | Nachweis: Bremse | im PIN-Dialog 5× falsche PIN | 1.–4.: „Falsche PIN (Fehlversuche: n).“; 5.: „Noch 30 s gesperrt“ zählt herunter, Tasten aus; „Abbrechen“ ⇒ nichts angewendet (`stand` ⇒ `stufe=null`, `dumpsys device_policy` ohne neue Restriktion) |
-| Stufe (Debug) | `${B}AenderungDebugReceiver --es befehl stufe --es stufe ALLTAG`; Home + App | Log `stufe ALLTAG ohne [debugging, factory_reset] versuch=…: AUSGEFUEHRT …`; Seite „Schritt 5 von 5“ „Fertig“ mit „… (übrig: 5)“ |
-| V-M3-01 d Abschluss | „Einführung abschließen“ | Startseite „Geschützt – Alltag.“ (oder „Achtung.“, falls ein Rücklesen offen blieb, z. B. DHCP) mit Lage-Karte und Bereichen; Zeile SICHERHEIT „Einführung abgeschlossen“ |
-| V-M3-06 Sitzung ≠ Nachweis | Start → Einstellungen → Wiederherstellungscodes → Nachweis → „Mit PIN bestätigen“, Test-PIN | „Nachweis erbracht …“; `stand` ⇒ `frisch=true`; `input keyevent KEYCODE_POWER` ⇒ `stand` ⇒ `frisch=false`. Wieder wecken, Test-PIN ⇒ `frisch=true`; `input keyevent HOME`, 2 s ⇒ `frisch=false`; Test-PIN, 31 s warten ⇒ `frisch=false` |
-| M2-Befund 1 Abbruch | `${B}ProtokollDebugReceiver --es befehl anhaengen --ei anzahl 3 --ez kopf_ueberspringen true` | Log `anhaengen ohne Kopf: letzte Zeile ok=true … befund=Abbruch(…)`; Startseite (Home + App) zeigt Protokoll „Schreiben unterbrochen“; dann `am force-stop de.ble1st.vigil` + `am start …` ⇒ `Vigil: Protokoll beim Start: Abbruch(…) → Intakt(…)`; `pruefen` ⇒ `Intakt`; nie `Bruch` |
-| M2-Befund 2 Schlüssel | `${B}ProtokollDebugReceiver --es befehl schluessel` | `vigil_protokoll_mac stufe=… vigil_pin_pfeffer stufe=…` (am Emulator `SOFTWARE` erwartet, E-45); `vigil_biometrie` nur, wenn Biometrie zugelassen |
-
-## Emulatortest M3 Durchlauf 2 (Anleitung für Sonnet)
-
-Grundlage wie Dl. 1: `tools/emulator.sh reset`, Debug-APK installieren, `am start -n de.ble1st.vigil/.MainActivity`,
-`B=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.`, Ausgabe `adb -s emulator-5556 logcat -d -s
-VigilDebug:I Vigil:I`, Bedienung per `uiautomator dump` + `input tap`. Test-PIN nur als ‹PIN› (nie Ziffern, Codes oder
-das Bestätigungswort in Berichten). Vorbereitung: die Einführung wie in Dl. 1 bis „Schritt 5 von 5“ (PIN, Codes,
-`export` per Debug-Befehl), dann Stufe – **jetzt über die Oberfläche** (Karte V-M3-02) statt per Debug-Befehl.
-
-**Vorsicht:** Alltag enthält `debugging` und `factory_reset`. Mit dem Schalter „ADB-Sperre jetzt“ **aus** bleibt adb
-offen; `factory_reset` sperrt dann nur das Zurücksetzen in den Einstellungen (der Snapshot-`reset` des Emulators ist
-davon nicht betroffen). Mit „ADB-Sperre jetzt“ **an** schaltet die richtige PIN adb ab – das ist eine zerstörende Karte
-(nur angekündigt, danach `reset`). Am Emulator nie über Katalog/Detail einschalten: die Liste „Nie am Emulator setzen“
-oben (die App sperrt sie bewusst nicht).
-
-| Karte | Schritte | Erwartung / Beleg |
-|---|---|---|
 | V-M3-02 a Alltag mit Diff (Einführung) | „Schritt 4 von 5“: Karte „Alltag“ wählen; Schalter „ADB-Sperre jetzt“ ausschalten | Vorschau „Richtlinien an: n · aus: 0“, n um 1 kleiner als mit Schalter an; „Alltag anwenden“ ⇒ **kein** Wort-Dialog (L1_ADB entfällt, kein Trio), aber PIN-Dialog (`factory_reset` ist L1-relevant) – ‹PIN› ⇒ „Schritt 5 von 5“; `stand` ⇒ `stufe=ALLTAG aus=[debugging] debuggingImSoll=false`; Abschluss ⇒ Startseite mit Lage-Zeile „ADB-Sperre: offen (USB-Debugging erlaubt)“, adb funktioniert weiter |
+| V-M3-01 d Abschluss | „Einführung abschließen“ | Startseite „Geschützt – Alltag.“ (oder „Achtung.“, falls ein Rücklesen offen blieb, z. B. DHCP) mit Lage-Karte und Bereichen; Zeile SICHERHEIT „Einführung abgeschlossen“ |
 | V-M3-02 b Stufen-Seite, Diff | Start → Schutz | „Alltag.“ groß, Banner „ADB-Sperre offen“ mit Knopf „ADB-Sperre jetzt setzen“; Karte „Festung“ wählen ⇒ Vorschau „Richtlinien an: 8 · aus: 0“ mit Klartextnamen (u. a. „Tastaturen und Bedienungshilfen begrenzen“, „Selbstschutz von Vigil“) und Zeile „Aussperr-relevant …“; zurück auf Alltag ⇒ „Keine Änderung gegenüber dem Soll.“, „Anwenden“ aus. **Festung nicht anwenden** (`self_protection`, `accessibility_ime_allowlist`) |
 | V-M3-02 c Unterwegs | Schalter „Zusatz Unterwegs“ an | Vorschau „an: 7 · aus: 0“; „Anwenden“ ⇒ PIN-Dialog erscheint **nicht** zwingend (nur Verschärfung); `stand` ⇒ `zusatz=[UNTERWEGS]`; Schalter aus ⇒ Vorschau „an: 0 · aus: 7“ + „Abschwächen braucht deine PIN.“ |
 | V-M3-03 Abschwächen nur mit PIN | Unterwegs aus anwenden | PIN-Dialog; „Abbrechen“ ⇒ „Nichts geändert.“, `stand` ⇒ `zusatz=[UNTERWEGS]`; erneut, ‹PIN› ⇒ `zusatz=[]`; Protokoll: VORGANG `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` |
 | V-M3-03 Code statt PIN | Einzelschalter „Forensik-Schutz“ an, danach aus; im PIN-Dialog „Mit Wiederherstellungscode“, einen notierten Code (Groß/Klein egal) | „Code prüfen“ ⇒ Dialog „Code verbraucht – Noch gültige Codes: 4.“; `stand` ⇒ `codesUebrig=4`; Protokoll SICHERHEIT „Code verbraucht, übrig 4“; derselbe Code erneut ⇒ „Der Code passt nicht“ |
+| V-M3-05 Kachel ohne PIN ⇒ verweigert | `${B}AenderungDebugReceiver --es befehl kachel --es id usb_file_transfer --ez ziel true`, dann `… --ez ziel false` | 1.: `kachel usb_file_transfer antippen stand=INAKTIV: AUSGEFUEHRT … usb_file_transfer an GESETZT ist=true` (ohne PIN, Herkunft KACHEL); 2.: `kachel usb_file_transfer ziel=false herkunft=KACHEL stand=AKTIV: VERWEIGERT codes=[KACHEL_NUR_IN_APP]`, `ruecklesen … ist=true` (nichts gelockert); Protokoll: VORGANG mit Herkunft KACHEL |
+| Kachel USB sperren (Schnelleinstellung) | Kachel hinzufügen (`add-tile`), Zustand bei „erlaubt“; `click-tile` | Kachel inaktiv „erlaubt – antippen sperrt“ ⇒ nach dem Klick aktiv „gesperrt“, **keine** PIN-Abfrage; `ruecklesen usb_file_transfer` ⇒ `ist=true imSoll=true` |
+| Kachel USB erlauben nur mit Nachweis | bei „gesperrt“ `click-tile` (oder `kachel … --ez oeffnen true`) | Seite „USB-Dateiübertragung erlauben“ mit PIN-Dialog (mit Code-Umschalter, **ohne** „PIN vergessen“); „Abbrechen“ ⇒ Seite schließt, `ist=true`; erneut, ‹PIN› ⇒ Toast „USB-Dateiübertragung erlaubt.“, Seite zu, `ist=false`; Protokoll VORGANG Herkunft OBERFLAECHE `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN`. Gegenprobe Sitzung ≠ Nachweis: in der App ‹PIN› eingeben (Nachweis-Seite), sofort Kachel ⇒ trotzdem PIN-Dialog |
+| Kachel bei gesperrtem Gerät | `input keyevent KEYCODE_POWER`, wecken (Sperrbildschirm), `click-tile` | System verlangt erst das Entsperren (`unlockAndRun`); die Entschärfen-Seite erscheint nie über der Sperre (`showWhenLocked=false`); nach dem Entsperren PIN-Dialog bzw. „Erst Gerät entsperren“, solange gesperrt |
+| Neustart-Kachel: Rückfrage und PIN | `add-tile …NeustartKachel`, `click-tile` (oder `kachel --es id neustart --ez oeffnen true`) | Seite „Gerät neu starten“ mit BFU-Erklärung, Umriss-Knopf „Jetzt neu starten (mit PIN)“; PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; falsche PIN ⇒ „Falsche PIN …“, kein Neustart; „Abbrechen“ ⇒ Rückfrage bleibt, „Abbrechen“ ⇒ Seite zu. **Mit ‹PIN› nur als angekündigte Karte** (Emulator startet neu, s. oben): Protokoll nach dem Boot `REAKTION … VON_HAND: NEUSTART_BFU – Kachel, mit PIN: Neustart wird ausgelöst` |
+| Kachel ohne Device Owner | nur falls ein Emulator ohne DO bereitsteht (sonst auslassen) | beide Kacheln „nicht verfügbar“ |
+| V-M3-06 Sitzung ≠ Nachweis | Start → Einstellungen → Wiederherstellungscodes → Nachweis → „Mit PIN bestätigen“, Test-PIN | „Nachweis erbracht …“; `stand` ⇒ `frisch=true`; `input keyevent KEYCODE_POWER` ⇒ `stand` ⇒ `frisch=false`. Wieder wecken, Test-PIN ⇒ `frisch=true`; `input keyevent HOME`, 2 s ⇒ `frisch=false`; Test-PIN, 31 s warten ⇒ `frisch=false` |
 | Katalog | Schutz → „Alle Richtlinien“ | drei Kern-Gruppen (16/8/2 Zeilen), „Zusatz Unterwegs“ (7), Kopf „Experte (15)“ eingeklappt; „Anzeigen“ ⇒ Warnband „Experte“ + 15 Zeilen; je Zeile „Soll … · Gerät …“ |
 | Richtlinie | Katalog → „USB-Dateiübertragung sperren“ | Detail mit Kennung `usb_file_transfer`, „Nutzerrestriktion“, `UserManager.DISALLOW_USB_FILE_TRANSFER`, „Empfohlen“, „Keine Prüfregel …“; „Einschalten“ ⇒ Stand „Soll an · Gerät an“; „Ausschalten (mit PIN)“ ⇒ PIN-Dialog, ‹PIN› ⇒ „Soll aus · Gerät aus“. Gegenprobe `dumpsys device_policy` wie V-M2-02 |
 | ADB-Sperre jetzt setzen | nur als **angekündigte zerstörende Karte** | Wort-Dialog (L1_ADB_BESTAETIGEN) + PIN ⇒ adb getrennt; danach `reset` |
-| Einstellungen | Start → Einstellungen | Abschnitte Grund/Sicherheit/Protokoll/Info, Version „0.3.0 (3)“, Commit 10 Zeichen; „Hinweise anzeigen“ aus ⇒ Katalog ohne Erklärzeilen |
+| Einstellungen | Start → Einstellungen | Abschnitte Grund/Sicherheit/Protokoll/Info, Version „0.4.0 (4)“, Zeile „Info“, Commit 10 Zeichen; „Hinweise anzeigen“ aus ⇒ Katalog ohne Erklärzeilen |
+| Info | Einstellungen → Info | Version „0.4.0“, versionCode „4“, Commit (10 Zeichen), Build-Typ „debug“, Modulliste (10), Lizenzen-Text |
 | PIN ändern | Einstellungen → PIN ändern: falsche alte PIN, neue zweimal | „Die alte PIN stimmt nicht (Fehlversuche: n)“; dann ‹PIN› + neue ‹PIN2› zweimal ⇒ „PIN geändert …“; Protokoll SICHERHEIT „PIN geändert“; danach gilt nur ‹PIN2› (in Berichten nur „neue Test-PIN“) |
+| PIN ändern: Countdown | in „PIN ändern“ fünfmal falsche alte PIN (je neue ‹PIN2› zweimal) | ab dem 5. Fehlversuch „Zu viele Fehlversuche – noch n s gesperrt.“, die Sekunden zählen sichtbar herunter, Ziffernblock aus; bei 0 wieder bedienbar |
+| PIN vergessen (E-51) | „PIN ändern“ → „PIN vergessen? Mit Wiederherstellungscode“; einen notierten Code (Groß/Klein egal), dann neue ‹PIN3› zweimal | „Neue PIN gesetzt. Der Code ist verbraucht – noch gültige Codes: n.“; `stand` ⇒ `codesUebrig` um 1 kleiner; Protokoll SICHERHEIT „PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig n“; danach gilt nur ‹PIN3›; derselbe Code erneut ⇒ „Der Code passt nicht (Fehlversuche: 1)“. Weg auch über Start → Einstellungen → Wiederherstellungscodes → Nachweis („PIN vergessen? …“) und im PIN-Dialog jeder App-Seite |
 | Codes neu | Einstellungen → Wiederherstellungscodes → „Neue Codes erzeugen (mit PIN)“ | PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; 5 neue Codes (nie notieren/fotografieren; Seite ist FLAG_SECURE), „notiert“ + „Fertig“; `stand` ⇒ `codesUebrig=5`; ein alter Code passt nicht mehr |
 | Maßnahmenwerte (E-43) | Einstellungen → Maßnahmenwerte → „Höchste Zeit bis zur Sperre“ → 30 s → „Übernehmen (mit PIN)“ | `werte` ⇒ `sperrzeitSekunden=30`; ist `max_time_to_lock` an (Unterwegs an), folgt ein Auftrag: `werte` ⇒ `sperrzeitMs=30000`, `ruecklesen max_time_to_lock` ⇒ `ist=true`; bei Unterwegs aus nur gespeichert (`sperrzeitMs=0`). Abbruch im PIN-Dialog ⇒ alter Wert |
 | Protokoll | Start → Protokoll | „Kette intakt.“ mit Zeilenzahl; Liste neueste zuerst (`#n · Datum · TYP`); Filter „Sicherheit“ ⇒ nur SICHERHEIT; Zeile antippen ⇒ Dialog „Zeile n“ mit Inhalt, Vorgänger, Signatur; nach `ProtokollDebugReceiver anhaengen … kopf_ueberspringen true` + „Neu lesen und prüfen“ ⇒ „Schreiben unterbrochen.“ |
 | Startseite | nach den Karten | Lage-Zeilen „ADB-Sperre: offen …“ (solange offen), „Wiederherstellungscodes: n“ (bei 1: „1 – neue erzeugen“) |
+| Stufe (Debug) | `${B}AenderungDebugReceiver --es befehl stufe --es stufe ALLTAG`; Home + App | Log `stufe ALLTAG ohne [debugging, factory_reset] versuch=…: AUSGEFUEHRT …`; Seite „Schritt 5 von 5“ „Fertig“ mit „… (übrig: 5)“ |
+| M2-Befund 1 Abbruch | `${B}ProtokollDebugReceiver --es befehl anhaengen --ei anzahl 3 --ez kopf_ueberspringen true` | Log `anhaengen ohne Kopf: letzte Zeile ok=true … befund=Abbruch(…)`; Startseite (Home + App) zeigt Protokoll „Schreiben unterbrochen“; dann `am force-stop de.ble1st.vigil` + `am start …` ⇒ `Vigil: Protokoll beim Start: Abbruch(…) → Intakt(…)`; `pruefen` ⇒ `Intakt`; nie `Bruch` |
+| M2-Befund 2 Schlüssel | `${B}ProtokollDebugReceiver --es befehl schluessel` | `vigil_protokoll_mac stufe=… vigil_pin_pfeffer stufe=…` (am Emulator `SOFTWARE` erwartet, E-45); `vigil_biometrie` nur, wenn Biometrie zugelassen |
+
+Hinweise zu den übernommenen Karten: Die Stufen-Karte „Stufe (Debug)“ wählt seit Dl. 3 nur noch die IDs der Liste
+„Nie am Emulator setzen“ ab (`factory_reset` bleibt drin, E-53). „Alltag anwenden“ über die Oberfläche (V-M3-02 a) ist
+mit Schalter „ADB-Sperre jetzt“ **aus** ungefährlich.
 
 ## Offen
 
-1. Sonnet-Emulatortest M3 Dl. 1 und Dl. 2 (Anleitungen oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`.
-2. **M3 Dl. 3:** Kacheln USB-Übertragung + Neustart, `KachelEntschaerfenActivity`; sichere Fenster auf alle Seiten
-   (E-50, Konsist-Regel 9); versionCode 4 / 0.4.0.
-3. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4).
-4. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
-5. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-6. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4/M5. `LogMelder` bis M4.
+1. Sonnet-Emulatortest **M3 gesamt** (Anleitung oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`. Kachel-Testweg
+   (`cmd statusbar click-tile`) am Emulator erst noch zu belegen.
+2. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4).
+3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
+4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
+5. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4/M5. `LogMelder` bis M4.
+6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus.
+7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7.
 
 ## Nächste Schritte
 
-- Sonnet-Emulatortest M3 Dl. 1 + Dl. 2 mit `reset`, danach M3 Dl. 3.
+- Sonnet-Emulatortest M3 gesamt mit `reset`, danach M4 (Wächter K-B, App-Prüfung, Soll-Abgleich-Takt mit E-52).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

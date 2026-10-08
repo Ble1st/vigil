@@ -1,6 +1,34 @@
 # Änderungen
 
-## Unreleased 0.4.0 – M3 Bedienung Kern (versionCode bleibt 3 bis Durchlauf 3)
+## 0.4.0 (versionCode 4) – M3 Bedienung Kern – 08.10.2026
+
+**Zusammengefasst (Dl. 1–3):** Vigil ist jetzt bedienbar. Start mit Lage und „Nicht verwaltet“, Pflicht-Einführung
+(PIN → Codes → Export → Stufe), Nachweis mit PIN, Wiederherstellungscode oder Class-3-Biometrie (frisch, an den Auftrag
+gebunden, Sitzung ist nie Nachweis), Stufen-Seite mit exaktem Diff, Katalog und Richtlinien-Detail, Einstellungen (PIN
+ändern, PIN vergessen mit Code, Codes neu, Biometrie, Maßnahmenwerte, Export, Info), Protokoll-Seite mit Kettenstatus,
+Schnelleinstellungs-Kacheln USB-Übertragung und Neustart (verschärfen ohne PIN, lockern und neu starten nur mit
+frischem Nachweis), sichere Fenster auf jeder Seite und in jedem Dialog. Entscheidungen E-40…E-54.
+
+### Durchlauf 3 – 08.10.2026 (Kacheln, Entschärfen, sichere Fenster, PIN vergessen, Info)
+
+- Plan: Entscheidungen E-51 (PIN vergessen mit Wiederherstellungscode), E-52 (fremder Wert = weicht ab, Abgleich darf
+  überschreiben), E-53 (`factory_reset` am Emulator erlaubt), E-54 (FRP-Konten in M7).
+- `:kern`: `aenderung/Kachelschalter` (Kachelart, Kachelstand, Antippen: aus ⇒ verschärfen mit Herkunft KACHEL ohne
+  PIN, an ⇒ Entschärfen-Activity), `Reaktionen.neustartVonHand` (Anruf-Regel, Merker, Zeile REAKTION),
+  `Nachweisstelle.pinMitCode` (E-51: Code gegen dieselbe Bremse, PIN und Code in einem Schreibvorgang).
+- `:laufzeit/kachel`: `UsbUebertragungKachel` (TOGGLEABLE_TILE), `NeustartKachel`, Vektorsymbole,
+  `BIND_QUICK_SETTINGS_TILE`; `KachelWirt`/`Kachelbedienung`.
+- `:app`: `KachelEntschaerfenActivity` (nicht exportiert, nicht in „Zuletzt verwendet“, nie über der Sperre),
+  `Kacheldienst`, `Fensterschutz` + `Fensterregeln.anwenden` in jeder Activity (FLAG_SECURE, Overlays aus);
+  Bedienung für Kachel, PIN vergessen, Info (Build-Typ, versionCode).
+- `:ui`: `KachelEntschaerfenSeite` (USB erlauben mit frischem Nachweis als OBERFLAECHE, Neustart mit frischer PIN,
+  bei Anruf verweigert, bei gesperrtem Gerät nur Hinweis), `sichereDialogEigenschaften()` (SecureOn) für jeden
+  Dialog, PIN vergessen in „PIN ändern“, Nachweis-Seite und PIN-Dialog, mitlaufender Countdown der Bremse, Seite Info.
+- `:design`: `VigilDialog` immer SecureOn.
+- Debug: `AenderungDebugReceiver kachel` (V-M3-05), `bildschirmschutz` wirkt global, `stufe` ohne `factory_reset`-Abwahl.
+- Konsist +4 (Fensterregeln je Activity, SecureOn je Dialog + Regeltest, Herkunft.KACHEL nur im Kachelschalter/Pfad).
+- Tests: 24 neue (gesamt 495 Unit-Tests + 27 Konsist-Tests, 1 abgeschaltet), 4 neue Roborazzi-Seiten hell/dunkel.
+- `docs/STAND.md`: Emulatortest M3 (Gesamt) mit V-M3-01…07 und den Zusatzkarten aus Dl. 1–3.
 
 ### Durchlauf 2 – 08.10.2026 (Schutz, Einstellungen, Protokoll, Code-Eingabe)
 
