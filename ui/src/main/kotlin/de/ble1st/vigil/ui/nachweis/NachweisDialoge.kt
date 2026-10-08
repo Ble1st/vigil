@@ -96,6 +96,7 @@ fun PinInhalt(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
         ziffern = d.ziffern,
         meldung = meldungstext(d),
         countdown = d.sperreRestS > 0,
+        neutral = statusmeldung(d),
         bedienung = Ziffernbedienung(
             ziffer = fluss::ziffer,
             loeschen = fluss::loeschen,
@@ -153,6 +154,9 @@ private fun Wege(d: Dialogzustand.Pin, fluss: Nachweisfluss, titel: String) {
     }
 }
 
+/** „Wird geprüft …“ ist ein Status (neutrale Farbe), alles andere eine Fehler- oder Sperrmeldung. */
+internal fun statusmeldung(d: Dialogzustand.Pin): Boolean = d.pruefend && d.sperreRestS <= 0
+
 @Composable
 private fun meldungstext(d: Dialogzustand.Pin): String? = when {
     d.sperreRestS > 0 -> stringResource(R.string.nachweis_gesperrt, d.sperreRestS)
@@ -174,7 +178,7 @@ private fun Meldung(d: Dialogzustand.Pin) {
     Text(
         meldungstext(d).orEmpty(),
         style = stil,
-        color = MaterialTheme.colorScheme.error,
+        color = if (statusmeldung(d)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         minLines = MELDUNG_ZEILEN,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().testTag("pin_meldung"),

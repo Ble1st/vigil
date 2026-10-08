@@ -45,7 +45,8 @@ class Ziffernbedienung(
  * oben [kopf] (nimmt den freien Platz und scrollt bei Bedarf), unten ein **Block fester Höhe** – PIN-Punkte, Meldung
  * auf festem Platz (zwei Zeilen, M4-Befund 14) und der Ziffernblock. Der Block sitzt immer am unteren Rand; Dialog
  * ([PinFenster]) und Seite (`VigilSeite(scrollen = false)`) haben denselben Abstand zum unteren Fensterrand, also steht
- * die „1“ überall an derselben Stelle.
+ * die „1“ überall an derselben Stelle. [neutral]: die Meldung ist ein Status („Wird geprüft …“), kein Fehler
+ * (M6-D1 Befund 4).
  */
 @Composable
 fun PinFlaeche(
@@ -54,6 +55,7 @@ fun PinFlaeche(
     bedienung: Ziffernbedienung,
     modifier: Modifier = Modifier,
     countdown: Boolean = false,
+    neutral: Boolean = false,
     kopf: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -71,7 +73,8 @@ fun PinFlaeche(
             Text(
                 meldung.orEmpty(),
                 style = if (countdown) VigilTypo.countdown else MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.error,
+                // M6-D1 Befund 4: „Wird geprüft …“ ist ein Status, kein Fehler – neutrale Farbe.
+                color = if (neutral) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 minLines = MELDUNG_ZEILEN,
                 maxLines = MELDUNG_ZEILEN,
                 overflow = TextOverflow.Ellipsis,

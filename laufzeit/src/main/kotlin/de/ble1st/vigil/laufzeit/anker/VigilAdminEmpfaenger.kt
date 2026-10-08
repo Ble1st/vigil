@@ -18,8 +18,13 @@ import de.ble1st.vigil.laufzeit.LaufzeitWirt
 abstract class VigilAdminEmpfaenger : DeviceAdminReceiver() {
     private fun einreihen(context: Context, signal: Signal, zusatz: Map<String, String> = emptyMap()) {
         val e = Systemereignis(signal, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
-        val verteiler = (context.applicationContext as? LaufzeitWirt)?.laufzeit?.verteiler
-        if (verteiler != null) verteiler.einreihen(e) else Log.w(TAG, "ohne Laufzeit: $signal")
+        // Nur einreihen: die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang (ANR-Schutz).
+        val wirt = context.applicationContext as? LaufzeitWirt
+        if (wirt == null) {
+            Log.w(TAG, "ohne Laufzeit: $signal")
+            return
+        }
+        wirt.strang.einreihen { wirt.laufzeit.verteiler.verteilen(e) }
     }
 
     override fun onEnabled(context: Context, intent: Intent) = einreihen(context, Signal.ADMIN_AKTIV)
@@ -37,7 +42,11 @@ abstract class VigilAdminEmpfaenger : DeviceAdminReceiver() {
         einreihen(context, Signal.SICHERHEITSPROTOKOLL)
 
     override fun onNetworkLogsAvailable(context: Context, intent: Intent, batchToken: Long, networkLogsCount: Int) =
-        einreihen(context, Signal.NETZPROTOKOLL, mapOf("anzahl" to networkLogsCount.toString()))
+        einreihen(
+            context,
+            Signal.NETZPROTOKOLL,
+            mapOf(NETZ_ANZAHL to networkLogsCount.toString(), NETZ_TOKEN to batchToken.toString()),
+        )
 
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) =
         einreihen(context, Signal.SPERRMODUS_EIN, mapOf("paket" to pkg))
@@ -47,7 +56,11 @@ abstract class VigilAdminEmpfaenger : DeviceAdminReceiver() {
     override fun onTransferOwnershipComplete(context: Context, bundle: PersistableBundle?) =
         einreihen(context, Signal.UEBERTRAGUNG_FERTIG)
 
-    private companion object {
-        const val TAG = "VigilAdmin"
+    companion object {
+        private const val TAG = "VigilAdmin"
+
+        /** Zusatz des Signals `NETZPROTOKOLL` (#58): Anzahl und Batch-Token für `retrieveNetworkLogs`. */
+        const val NETZ_ANZAHL: String = "anzahl"
+        const val NETZ_TOKEN: String = "token"
     }
 }

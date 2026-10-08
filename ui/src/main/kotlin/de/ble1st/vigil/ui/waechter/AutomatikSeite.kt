@@ -85,15 +85,13 @@ fun AutomatikSeite(vm: AutomatikViewModel, zurueck: () -> Unit, stufenSeite: () 
  */
 @Composable
 fun AutomatikInhalt(z: AutomatikZustand, zurueck: (() -> Unit)?, stufenSeite: () -> Unit, b: Automatikbedienung) {
-    VigilSeite(titel = stringResource(R.string.seite_automatik), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_automatik),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+        rueckmeldungTag = "au_meldung",
+    ) {
         Text(stringResource(R.string.au_einleitung), style = MaterialTheme.typography.bodyLarge)
-        z.meldung?.let {
-            Text(
-                stringResource(it),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("au_meldung"),
-            )
-        }
         val s = z.stand
         when {
             !z.gelesen -> Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)

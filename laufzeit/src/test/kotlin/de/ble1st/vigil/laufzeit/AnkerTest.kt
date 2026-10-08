@@ -74,6 +74,10 @@ class AnkerTest {
         app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
         app.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
         shadowOf(Looper.getMainLooper()).idle()
+        // Seit M6 Dl. 3 reiht der Anker auf dem Strang ein (die Laufzeit entsteht erst dort): Strang abwarten.
+        val fertig = CountDownLatch(1)
+        app.strang.einreihen { fertig.countDown() }
+        assertTrue(fertig.await(10, TimeUnit.SECONDS))
         val v = app.laufzeit.verteiler
         assertEquals(1L, v.signalzaehler()[Signal.BILDSCHIRM_AUS])
         assertEquals(1L, v.signalzaehler()[Signal.ENTSPERRT])

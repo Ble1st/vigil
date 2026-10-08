@@ -152,11 +152,10 @@ import java.io.OutputStream
  * Genau **eine** Instanz je Prozess ([VigilApplication]); die Dateien von `:daten` sind über ihre Objekte
  * synchronisiert. Konstruktion ohne Binder- und Dateizugriff; alles Blockierende läuft auf dem [strang].
  */
-class Dienste(context: Context) {
+class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     private val app: Context = context.applicationContext
 
     val uhr: Uhr = SystemUhr
-    val strang: VigilStrang = VigilStrang()
 
     val zugriff: AndroidDpmZugriff = AndroidDpmZugriff(app)
     val zustand: AndroidGeraetezustand = AndroidGeraetezustand(app, zugriff)
@@ -213,9 +212,14 @@ class Dienste(context: Context) {
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
         Paketumgebung(pakete, daten.apps),
         // M5: Laufzeitwirkungen der Automaten (Diebstahl-/USB-Sperre) mit Besitzlisten, Soll unverändert.
-        Laufzeitumgebung(Laufzeitrestriktionen(zugriff, massnahmen), daten.besitz),
+        // E-77: Erfolge ohne Protokollzeile nur zählen (Wochenbericht).
+        Laufzeitumgebung(Laufzeitrestriktionen(zugriff, massnahmen), daten.besitz) { k ->
+            ereignisse.wirkungZaehlen(k)
+        },
         // M6: Vigil-Kiosk (#46–#48) – Zustand, Lock Task, Besitzliste `kiosk`, Android-Version (L2C).
         Kioskumgebung(daten.kiosk, lockTask, daten.besitz, LockTask::androidVersion),
+        // M5-Gesamttest Befund 5/9: nach jedem ausgeführten Richtlinien-Auftrag die Termine sofort heilen.
+        nachRichtlinie = { strang.einreihen { automatik.selbstheilung() } },
     )
 
     /** M6: das Gerät der Reaktionen (Sperren, Neustart, Funk, Kiosk-Bildschirm zeigen). */
@@ -565,8 +569,14 @@ class Dienste(context: Context) {
     var startbericht: Startbericht? = null
         private set
 
-    /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]); Takte planen (KEEP). */
-    fun starten() = strang.einreihen {
+    /** Startroutine auf dem Strang einreihen; Takte planen (KEEP). */
+    fun starten() = strang.einreihen { startenAufStrang() }
+
+    /**
+     * Startroutine **jetzt** (auf dem Strang aufrufen; [VigilApplication] baut die Dienste in derselben Aufgabe, damit
+     * nichts zwischen Bau und Startroutine läuft – ein früher Empfänger-Signal sieht schon den Selbsttest).
+     */
+    fun startenAufStrang() {
         startroutine()
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)

@@ -25,18 +25,28 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
 
     override fun lesen(): Ereignisstand? = runCatching {
         val f = speicher.lesen() ?: return@runCatching null
-        val gezaehlt = f.gezaehlt.entries.mapNotNull { (art, n) ->
-            runCatching { Ereignisart.valueOf(art) to n }.getOrNull()
-        }.toMap()
+        val gezaehlt = f.gezaehlt.alsArten()
+        val entprellt = f.entprellt.alsArten()
         // E-60: die Zähler gelten über einen Neustart hinweg, Entprellung und Flutschutz nicht.
-        if (f.boot != boot()) return@runCatching Ereignisstand(gezaehlt = gezaehlt)
-        Ereignisstand(Entprellung.Stand(f.entprellung), Flutschutz.Stand(f.flut.alsFenster()), gezaehlt)
+        if (f.boot != boot()) {
+            return@runCatching Ereignisstand(gezaehlt = gezaehlt, entprellt = entprellt, wirkungen = f.wirkungen)
+        }
+        Ereignisstand(
+            Entprellung.Stand(f.entprellung),
+            Flutschutz.Stand(f.flut.alsFenster()),
+            gezaehlt,
+            entprellt,
+            f.wirkungen,
+        )
     }.getOrNull()
 
     override fun schreiben(stand: Ereignisstand): Result<Unit> = runCatching {
         val gezaehlt = stand.gezaehlt.entries.associate { (art, n) -> art.name to n }
-        speicher.schreiben(StandForm(boot(), stand.entprellung.zuletzt, stand.flut.je.alsForm(), gezaehlt))
-            .getOrThrow()
+        val entprellt = stand.entprellt.entries.associate { (art, n) -> art.name to n }
+        val form = StandForm(
+            boot(), stand.entprellung.zuletzt, stand.flut.je.alsForm(), gezaehlt, entprellt, stand.wirkungen,
+        )
+        speicher.schreiben(form).getOrThrow()
     }
 
     @Serializable
@@ -69,7 +79,12 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
         val entprellung: Map<String, Long> = emptyMap(),
         val flut: Map<String, FensterForm> = emptyMap(),
         val gezaehlt: Map<String, Long> = emptyMap(),
+        val entprellt: Map<String, Long> = emptyMap(),
+        val wirkungen: Map<String, Long> = emptyMap(),
     )
+
+    private fun Map<String, Long>.alsArten(): Map<Ereignisart, Long> =
+        entries.mapNotNull { (art, n) -> runCatching { Ereignisart.valueOf(art) to n }.getOrNull() }.toMap()
 
     private fun Map<String, FensterForm>.alsFenster(): Map<Ereignisart, Flutschutz.Fenster> =
         entries.mapNotNull { (art, f) -> runCatching { Ereignisart.valueOf(art) to f.alsFenster() }.getOrNull() }

@@ -95,8 +95,9 @@ sealed interface Kioskfortsetzung {
  * nicht verbraucht; die Oberfläche bietet im Kiosk ohnehin keine Biometrie an. Dann [beendetMitNachweis] (vor allem
  * anderen, damit der folgende `onLockTaskModeExiting` nicht wieder anheftet), Zustand „aus“, Startbildschirm-Alias aus,
  * eigene Restriktionen zurück (nur die Besitzliste, PK-3), Freigabeliste leer (beendet den Lock Task). **Ausnahme zu
- * E-29 (E-91, die einzige):** Ist das Protokoll nicht schreibbar, endet der Kiosk trotzdem – ein Ausweg darf nie am
- * Protokoll hängen (sonst Aussperrung); das Ergebnis nennt den Teilabbruch.
+ * E-29 (E-91, eine von genau zwei; die andere sind die Laufzeitwirkungen):** Ist das Protokoll nicht schreibbar,
+ * endet der Kiosk trotzdem – ein Ausweg darf nie am Protokoll hängen (sonst Aussperrung); das Ergebnis nennt den
+ * Teilabbruch.
  */
 class Kioskpfad(
     private val protokoll: Protokoll,
@@ -184,7 +185,8 @@ class Kioskpfad(
         // Zuerst merken: der folgende onLockTaskModeExiting darf nicht wieder anheften.
         beendetMitNachweis = true
         val fehler = mutableListOf<String>()
-        // E-91: die einzige Ausnahme zu E-29 – ohne schreibbares Protokoll endet der Kiosk trotzdem (Aussperrschutz).
+        // E-91: Ausnahme zu E-29 (neben den Laufzeitwirkungen) – ohne schreibbares Protokoll endet der Kiosk
+        // trotzdem (Aussperrschutz).
         if (zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure) fehler += "Protokoll"
         val stand = u.ablage.lesen().getOrNull()
         if (u.ablage.schreiben((stand ?: Kioskstand()).copy(aktiv = false)).isFailure) fehler += "Kiosk-Zustand"

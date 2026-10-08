@@ -24,8 +24,15 @@ import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 import de.ble1st.vigil.kern.pruefstelle.Relevanz
 import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 
-/** Die Ports der Laufzeitwirkungen (M5): Restriktionen ohne Katalog-ID und die Besitzlisten. */
-data class Laufzeitumgebung(val geraet: Laufzeitgeraet, val besitz: Besitzablage) {
+/**
+ * Die Ports der Laufzeitwirkungen (M5): Restriktionen ohne Katalog-ID und die Besitzlisten; [gezaehlt] zählt jede
+ * erfolgreiche Wirkung ohne Protokollzeile (E-77, Schlüssel [Laufzeitpfad.zaehlschluessel]).
+ */
+data class Laufzeitumgebung(
+    val geraet: Laufzeitgeraet,
+    val besitz: Besitzablage,
+    val gezaehlt: (String) -> Unit = {},
+) {
     companion object {
         /** Ohne Automaten (Tests, die sie nicht brauchen): jeder Laufzeit-Auftrag bricht ab. */
         val KEINE: Laufzeitumgebung = Laufzeitumgebung(
@@ -66,7 +73,12 @@ data class Laufzeitumgebung(val geraet: Laufzeitgeraet, val besitz: Besitzablage
  *   **nach** dem erfolgreichen Zurücknehmen.
  * * **Protokoll:** Ablehnungen und Fehler schreiben eine Kopfzeile; ein erfolgreiches Setzen/Zurücknehmen nicht – es
  *   läuft bei jedem Sperren und Entsperren und würde das Protokoll verdrängen (Warden-Lehre
- *   `LockscreenLockdownManager`; die Zustandswechsel selbst werden nur gezählt, E-63).
+ *   `LockscreenLockdownManager`; die Zustandswechsel selbst werden nur gezählt, E-63). Erfolge werden stattdessen
+ *   **gezählt** (E-77, [Laufzeitumgebung.gezaehlt] → Wochenbericht).
+ * * **Ausnahme zu E-29 (E-94, die zweite neben dem Kiosk-Ausstieg):** Laufzeitwirkungen hängen **nicht** an einem
+ *   schreibbaren Protokoll – Verschärfen und Zurücknehmen laufen auch dann, sonst bliebe z. B. die WLAN-Konfiguration
+ *   nach dem Entsperren gesperrt. Die Fehler-/Ablehnungszeile wird versucht und scheitert still; der Soll ändert sich
+ *   nie, die Besitzliste bleibt konsistent.
  * * **Sonderfall Netzweg** (#40, Plan §2.6, Besitzer [Besitzer.NETZWEG]): hier nennt die Besitzliste **Soll-IDs**,
  *   deren Laufzeitwirkung ausgesetzt ist – nur [NETZWEG_AUSSETZBAR] (`wifi_state`). `an = false` setzt aus (Liste
  *   **vor** der Wirkung, Soll bleibt; eine Lockerung der Wirkung braucht keine Prüfstelle – Grundregel „Lockerung ⇒
@@ -228,7 +240,11 @@ class Laufzeitpfad(
 
     /** Fehler ⇒ eine Zeile (Teilabbruch); Erfolg ⇒ keine (siehe Klassenbeschreibung). */
     private fun ergebnis(vorgang: Long, a: Auftrag.Laufzeit, fehler: List<String>): Ergebnis {
-        if (fehler.isEmpty()) return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
+        if (fehler.isEmpty()) {
+            // E-77: Erfolg ohne Protokollzeile, nur gezählt (Wochenbericht).
+            runCatching { u.gezaehlt(zaehlschluessel(a)) }
+            return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
+        }
         val text = "${beschreibung(a)}: nicht wirksam ${fehler.sorted()}"
         protokollieren(zeile(vorgang, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, text))
         return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = false, abbruch = "nicht wirksam: ${fehler.sorted()}")
@@ -320,6 +336,9 @@ class Laufzeitpfad(
     companion object {
         /** #40: die einzigen Soll-IDs, deren Laufzeitwirkung der Netzweg aussetzen darf. */
         val NETZWEG_AUSSETZBAR: Set<KatalogId> = setOf(KatalogId("wifi_state"))
+
+        /** E-77-Zählschlüssel: „‹Besitzer› setzen|zurücknehmen“. */
+        fun zaehlschluessel(a: Auftrag.Laufzeit): String = "${a.besitzer} ${if (a.an) "setzen" else "zurücknehmen"}"
 
         fun beschreibung(a: Auftrag.Laufzeit): String =
             "Laufzeit ${a.besitzer} ${if (a.an) "setzen" else "zurücknehmen"} ${a.ziele.sorted()}"

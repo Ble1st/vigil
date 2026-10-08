@@ -72,14 +72,17 @@ fun ReaktionenSeite(vm: ReaktionenViewModel, zurueck: () -> Unit) {
  */
 @Composable
 fun ReaktionenInhalt(z: ReaktionenZustand, zurueck: (() -> Unit)?, b: Reaktionsbedienung) {
-    VigilSeite(titel = stringResource(R.string.seite_reaktionen), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_reaktionen),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         Text(stringResource(R.string.re_einleitung), style = MaterialTheme.typography.bodyLarge)
         Text(
             stringResource(R.string.re_kein_loeschen),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("re_kein_loeschen"),
         )
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         when {
             !z.gelesen -> Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
             z.belegung == null -> Text(stringResource(R.string.re_unlesbar), style = MaterialTheme.typography.bodyLarge)

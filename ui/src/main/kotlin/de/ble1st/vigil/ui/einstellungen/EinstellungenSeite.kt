@@ -68,13 +68,16 @@ fun EinstellungenInhalt(
     biometrie: (Boolean) -> Unit,
     exportieren: () -> Unit,
 ) {
-    VigilSeite(titel = stringResource(R.string.seite_einstellungen), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_einstellungen),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         val l = z.lage
         if (l == null) {
             Text(stringResource(R.string.einst_laedt), style = MaterialTheme.typography.bodyLarge)
             return@VigilSeite
         }
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
         ListenAbschnitt(titel = stringResource(R.string.einst_grund)) {
             Wertzeile(stringResource(R.string.einst_darstellung), stringResource(R.string.einst_darstellung_wert))
             Trennlinie()
@@ -162,13 +165,16 @@ fun CodesInhalt(
     codesNeu: () -> Unit,
     codesNotiert: () -> Unit,
 ) {
-    VigilSeite(titel = stringResource(R.string.seite_codes), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_codes),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         SichererBereich(schutz)
         Text(stringResource(R.string.codes_text), style = MaterialTheme.typography.bodyLarge)
         z.lage?.codesUebrig?.let {
             Text(stringResource(R.string.codes_uebrig, it), style = MaterialTheme.typography.titleMedium)
         }
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
         val codes = z.codes
         if (codes == null) {
             Button(

@@ -60,6 +60,8 @@ class Ereignisse(
     private var entprellung = Entprellung.Stand()
     private var flut = Flutschutz.Stand()
     private var gezaehlt: Map<Ereignisart, Long> = emptyMap()
+    private var entprellt: Map<Ereignisart, Long> = emptyMap()
+    private var wirkungen: Map<String, Long> = emptyMap()
     private var geladen = speicher == null
 
     /** Gespeicherten Stand einmal übernehmen; ein Lesefehler lässt den leeren Stand stehen. */
@@ -70,11 +72,13 @@ class Ereignisse(
             entprellung = it.entprellung
             flut = it.flut
             gezaehlt = it.gezaehlt
+            entprellt = it.entprellt
+            wirkungen = it.wirkungen
         }
     }
 
     private fun sichern() {
-        runCatching { speicher?.schreiben(Ereignisstand(entprellung, flut, gezaehlt)) }
+        runCatching { speicher?.schreiben(Ereignisstand(entprellung, flut, gezaehlt, entprellt, wirkungen)) }
     }
 
     /** Von Erzeugern aufzurufen (jeder Faden): reiht die Verarbeitung auf dem Strang ein. */
@@ -84,7 +88,11 @@ class Ereignisse(
     fun verarbeiten(e: Ereignis): Verarbeitung {
         laden()
         val ent = Entprellung.pruefen(entprellung, e)
-        if (!ent.durch) return Verarbeitung.Entprellt(e)
+        if (!ent.durch) {
+            entprellt = entprellt + (e.art to (entprellt[e.art] ?: 0L) + 1L)
+            sichern()
+            return Verarbeitung.Entprellt(e)
+        }
         entprellung = ent.stand
         return zaehlen(e) ?: weitergeben(e)
     }
@@ -117,11 +125,28 @@ class Ereignisse(
         return gezaehlt
     }
 
-    /** Nach dem Wochenbericht (M6): Zähler leeren. */
+    /** Alle Zähler für den Wochenbericht (M6 Dl. 3). */
+    @Synchronized
+    fun zaehler(): Zaehlerstand {
+        laden()
+        return Zaehlerstand(gezaehlt, entprellt, wirkungen)
+    }
+
+    /** E-77: eine erfolgreiche Laufzeitwirkung ohne Protokollzeile zählen (Schlüssel „‹Besitzer› setzen“). */
+    @Synchronized
+    fun wirkungZaehlen(schluessel: String) {
+        laden()
+        wirkungen = wirkungen + (schluessel to (wirkungen[schluessel] ?: 0L) + 1L)
+        sichern()
+    }
+
+    /** Nach dem Wochenbericht (M6): alle Zähler leeren. */
     @Synchronized
     fun zaehlerLeeren() {
         laden()
         gezaehlt = emptyMap()
+        entprellt = emptyMap()
+        wirkungen = emptyMap()
         sichern()
     }
 

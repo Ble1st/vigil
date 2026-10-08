@@ -42,13 +42,14 @@ fun WaechterSeite(
     meldungen: () -> Unit,
     reaktionen: () -> Unit = {},
     automatik: () -> Unit = {},
+    kiosk: () -> Unit = {},
 ) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    WaechterInhalt(z, zurueck, oeffnen, meldungen, vm::jetztPruefen, reaktionen, automatik)
+    WaechterInhalt(z, zurueck, oeffnen, meldungen, vm::jetztPruefen, reaktionen, automatik, kiosk)
 }
 
 /**
@@ -65,8 +66,13 @@ fun WaechterInhalt(
     pruefen: () -> Unit,
     reaktionen: () -> Unit = {},
     automatik: () -> Unit = {},
+    kiosk: () -> Unit = {},
 ) {
-    VigilSeite(titel = stringResource(R.string.seite_waechter), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_waechter),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         if (!z.gelesen) {
             Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
             return@VigilSeite
@@ -78,7 +84,6 @@ fun WaechterInhalt(
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("jetzt_pruefen"),
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
         z.geprueft?.let { Text(stringResource(R.string.w_geprueft, it), style = MaterialTheme.typography.bodyMedium) }
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         OutlinedButton(
             onClick = meldungen,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
@@ -91,6 +96,11 @@ fun WaechterInhalt(
             onClick = automatik,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("zu_automatik"),
         ) { Text(stringResource(R.string.seite_automatik)) }
+        // M6-D1 Befund 1: die Seite Kiosk war registriert, aber von nirgends erreichbar.
+        OutlinedButton(
+            onClick = kiosk,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("zu_kiosk"),
+        ) { Text(stringResource(R.string.seite_kiosk)) }
         ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_kb)) {
             Waechterlogik.KB.forEachIndexed { i, w ->
                 if (i > 0) Trennlinie()
@@ -199,7 +209,11 @@ fun WaechterDetailInhalt(
     uebernehmen: (Waechter) -> Unit,
 ) {
     val w = Waechter.entries.firstOrNull { it.name == id }
-    VigilSeite(titel = w?.titel ?: stringResource(R.string.seite_waechter_detail), zurueck = zurueck) {
+    VigilSeite(
+        titel = w?.titel ?: stringResource(R.string.seite_waechter_detail),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         if (w == null) {
             Text(stringResource(R.string.w_unbekannt, id), style = MaterialTheme.typography.bodyLarge)
             return@VigilSeite
@@ -211,7 +225,6 @@ fun WaechterDetailInhalt(
         }
         Zustandszeile(z, w)
         Pruefzeile(z.ausfall(w), w)
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         Button(
             onClick = pruefen,
             enabled = !z.laeuft,

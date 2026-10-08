@@ -9,6 +9,7 @@ import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.LaufzeitWirt
 import de.ble1st.vigil.laufzeit.takt.Takte
 
 /**
@@ -78,7 +79,14 @@ class BootEmpfaenger : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED -> UPDATE
             else -> return
         }
-        Takte.bootAbgleich(context, anlass)
+        // WorkManager nie auf dem Hauptfaden starten (M5-Gesamttest Befund 2): auf dem Strang einreihen.
+        val app = context.applicationContext
+        val wirt = app as? LaufzeitWirt ?: return Takte.bootAbgleich(app, anlass)
+        val ende = goAsync()
+        wirt.strang.einreihen {
+            runCatching { Takte.bootAbgleich(app, anlass) }
+            ende.finish()
+        }
     }
 
     companion object {

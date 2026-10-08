@@ -56,6 +56,10 @@ class PfadWelt(
     /** M6: Vigil-Kiosk (Zustand, Lock Task). */
     val kioskablage = FakeKioskablage()
     val kioskgeraet = FakeKioskgeraet()
+
+    /** E-77: gezählte Laufzeitwirkungen; M5-Befund 5: Aufträge, nach denen der Pfad die Termine heilen ließ. */
+    val wirkungen: MutableList<String> = mutableListOf()
+    val nachRichtlinie: MutableList<Auftrag> = mutableListOf()
     val pfad = Aenderungen(
         geraet,
         speicher,
@@ -64,8 +68,9 @@ class PfadWelt(
         pin,
         Pfadumgebung(reaktionsSpeicher) { selbsttestBestanden },
         Paketumgebung(pakete, apps),
-        Laufzeitumgebung(laufzeitgeraet, besitz),
+        Laufzeitumgebung(laufzeitgeraet, besitz) { wirkungen += it },
         Kioskumgebung(kioskablage, kioskgeraet, besitz) { ANDROID },
+        nachRichtlinie = { nachRichtlinie += it },
     )
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =

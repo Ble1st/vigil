@@ -1,6 +1,8 @@
 package de.ble1st.vigil.laufzeit
 
+import android.app.Application
 import android.util.Log
+import androidx.work.Configuration
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
@@ -90,7 +92,28 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
     }
 }
 
-/** Die Application stellt die [Laufzeit] bereit (wie `KachelWirt`). */
+/**
+ * Die Application stellt die [Laufzeit] bereit (wie `KachelWirt`). [laufzeit] darf teuer sein (baut beim ersten
+ * Gebrauch alle Dienste, Dateien, Keystore) – Empfänger und Dienste auf dem Hauptfaden reihen deshalb nur auf dem
+ * [strang] ein und greifen erst **dort** auf [laufzeit] zu (M5-Gesamttest Befund 2, M6-D1 Befund 3).
+ */
 interface LaufzeitWirt {
     val laufzeit: Laufzeit
+
+    /** Der eine Strang des Prozesses – billig, ohne Datei- oder Keystore-Zugriff erreichbar. */
+    val strang: VigilStrang get() = laufzeit.strang
+}
+
+/**
+ * **Prozesswurzel-Basis** (M5-Gesamttest Befund 2): Der Strang entsteht ohne Datei-/Keystore-Zugriff mit der
+ * Application; WorkManager wird **nicht** vom Default-Initializer (`androidx.startup`, im Manifest von `:app` per
+ * `tools:node="remove"` entfernt) auf dem Hauptfaden gestartet, sondern beim ersten `WorkManager.getInstance` auf dem
+ * Strang (On-Demand-Initialisierung über [Configuration.Provider]). WorkManager bleibt so in `:laufzeit` (Plan §6.4
+ * Regel 5).
+ */
+abstract class LaufzeitAnwendung : Application(), Configuration.Provider, LaufzeitWirt {
+    final override val strang: VigilStrang = VigilStrang()
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setMinimumLoggingLevel(Log.INFO).build()
 }

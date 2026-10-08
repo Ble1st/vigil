@@ -92,9 +92,12 @@ class KeystorePfeffer(quelle: Schluesselquelle, darfErzeugen: () -> Boolean) : P
     }
 }
 
-/** Port [Zufall] über `SecureRandom` (Salz, Wiederherstellungscodes). */
+/**
+ * Port [Zufall] über `SecureRandom` (Salz, Wiederherstellungscodes). Erst beim ersten Gebrauch erzeugt: direkt nach
+ * dem Hochfahren kann `SecureRandom()` lange brauchen (M6-D1 Befund 3: ANR in `Daten.<init>`).
+ */
 class SicherZufall : Zufall {
-    private val zufall = SecureRandom()
+    private val zufall by lazy { SecureRandom() }
 
-    override fun bytes(anzahl: Int): ByteArray = ByteArray(anzahl).also(zufall::nextBytes)
+    override fun bytes(anzahl: Int): ByteArray = ByteArray(anzahl).also { zufall.nextBytes(it) }
 }

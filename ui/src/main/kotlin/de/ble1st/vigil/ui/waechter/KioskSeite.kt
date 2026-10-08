@@ -139,7 +139,12 @@ fun KioskInhalt(
     alsVorgabe: () -> Unit,
     notruf: (Boolean) -> Unit,
 ) {
-    VigilSeite(titel = stringResource(R.string.seite_kiosk), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_kiosk),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+        rueckmeldungTag = "ki_meldung",
+    ) {
         val b = z.bild
         when {
             !z.gelesen -> Text(stringResource(R.string.ki_laedt))
@@ -154,7 +159,6 @@ fun KioskInhalt(
                 }
             }
         }
-        z.meldung?.let { Text(stringResource(it), modifier = Modifier.testTag("ki_meldung")) }
     }
 }
 

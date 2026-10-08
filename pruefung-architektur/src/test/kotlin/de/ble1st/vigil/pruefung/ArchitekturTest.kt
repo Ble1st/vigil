@@ -326,7 +326,10 @@ class ArchitekturTest {
         val d = produktion().single { it.path.endsWith(ADMIN_EMPFAENGER) }
         val code = nurCode(d.text)
         erwarteLeer("blockierende Aufrufe im Device-Admin-Empfänger", BLOCKIERT.findAll(code).map { it.value }.toList())
-        assertTrue(code.contains("verteiler.einreihen(")) { "Empfänger reiht nicht über den Verteiler ein" }
+        // Seit M6 Dl. 3 (M5-Gesamttest Befund 2): auf dem Strang einreihen, die Laufzeit entsteht erst dort.
+        assertTrue(Regex("""strang\.einreihen\s*\{\s*wirt\.laufzeit\.verteiler\.""").containsMatchIn(code)) {
+            "Empfänger reiht nicht über Strang und Verteiler ein"
+        }
     }
 
     /**

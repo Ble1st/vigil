@@ -1,20 +1,32 @@
 package de.ble1st.vigil
 
-import android.app.Application
+import android.os.Looper
 import de.ble1st.vigil.laufzeit.Laufzeit
-import de.ble1st.vigil.laufzeit.LaufzeitWirt
+import de.ble1st.vigil.laufzeit.LaufzeitAnwendung
 import de.ble1st.vigil.laufzeit.Sitzungsende
 import de.ble1st.vigil.laufzeit.kachel.KachelWirt
 import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
 
 /**
- * Prozesswurzel: baut die [Dienste] genau einmal je Prozess und reiht die Startroutine auf dem einen Strang ein
- * (Protokollkette prüfen, Prüfstellen-Selbsttest; bis er bestanden ist, keine Verschärfung am Gerät). Nichts
- * Blockierendes auf dem Hauptfaden. Seit M3 meldet sie das Sitzungsende an (`FrischePin.verfallen`).
- * Seit M4 stellt sie die `Laufzeit` bereit (Prozessanker, Device-Admin-Rückrufe, Boot-Abgleich, Worker).
+ * Prozesswurzel. **`onCreate` verdrahtet nur** (M5-Gesamttest Befund 2, M6-D1 Befund 3): Die [Dienste] (Dateien,
+ * Keystore, Zufall, Protokoll) entstehen beim ersten Gebrauch – im Normalfall als erste Aufgabe auf dem einen Strang,
+ * nie auf dem Hauptfaden während `handleBindApplication`. Danach reiht `Dienste.starten` die Startroutine ein
+ * (Protokollkette prüfen, Prüfstellen-Selbsttest; bis er bestanden ist, keine Verschärfung am Gerät). Seit M3 meldet
+ * sie das Sitzungsende an (`FrischePin.verfallen`), seit M4 stellt sie die `Laufzeit` bereit. WorkManager startet
+ * erst auf dem Strang (`LaufzeitAnwendung`, kein Default-Initializer).
  */
-class VigilApplication : Application(), KachelWirt, LaufzeitWirt {
-    lateinit var dienste: Dienste
+class VigilApplication : LaufzeitAnwendung(), KachelWirt {
+    private val bau: Lazy<Dienste> = lazy {
+        bauImHauptfaden = Looper.myLooper() == Looper.getMainLooper()
+        Dienste(this, strang)
+    }
+
+    /** Alle Dienste des Prozesses; der erste Zugriff baut sie (Activities greifen erst nach dem Start zu). */
+    val dienste: Dienste get() = bau.value
+
+    /** Test/Debug: wurden die Dienste auf dem Hauptfaden gebaut? `null` = noch nicht gebaut. */
+    @Volatile
+    var bauImHauptfaden: Boolean? = null
         private set
 
     /** Die Kacheln in `:laufzeit` erreichen die Dienste nur über diese Schnittstelle (M3 Dl. 3). */
@@ -25,9 +37,9 @@ class VigilApplication : Application(), KachelWirt, LaufzeitWirt {
 
     override fun onCreate() {
         super.onCreate()
-        dienste = Dienste(this)
-        // V-M3-06: Display aus oder Hintergrund beendet jede Frische – eine Sitzung ist nie Nachweis.
-        Sitzungsende(dienste.frischePin::verfallen).anmelden(this)
-        dienste.starten()
+        // V-M3-06: Display aus oder Hintergrund beendet jede Frische – eine Sitzung ist nie Nachweis. Ohne gebaute
+        // Dienste gibt es noch keinen Nachweis, der verfallen könnte.
+        Sitzungsende { if (bau.isInitialized()) dienste.frischePin.verfallen() }.anmelden(this)
+        strang.einreihen { dienste.startenAufStrang() }
     }
 }

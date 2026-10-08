@@ -63,11 +63,14 @@ fun WerteSeite(vm: EinstellungenViewModel, zurueck: () -> Unit) {
 @Composable
 fun WerteInhalt(z: EinstellungenZustand, zurueck: (() -> Unit)?, uebernehmen: (Einstellwerte) -> Unit) {
     var offen by remember { mutableStateOf<Wertart?>(null) }
-    VigilSeite(titel = stringResource(R.string.seite_werte), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_werte),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+    ) {
         val l = z.lage
         val w = l?.werte
         Text(stringResource(R.string.werte_text), style = MaterialTheme.typography.bodyLarge)
-        z.meldung?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
         z.ergebnis?.let {
             Text(
                 stringResource(R.string.schutz_ergebnis, it.schritte.size, it.abweichungen.size),

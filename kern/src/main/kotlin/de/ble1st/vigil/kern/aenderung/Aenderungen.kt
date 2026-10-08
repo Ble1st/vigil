@@ -72,6 +72,12 @@ class Aenderungen(
     pakete: Paketumgebung = Paketumgebung.KEINE,
     laufzeit: Laufzeitumgebung = Laufzeitumgebung.KEINE,
     kiosk: Kioskumgebung = Kioskumgebung.KEINE,
+    /**
+     * Nach jedem **ausgeführten** Richtlinien-Auftrag (jede Herkunft): z. B. die Termin-Selbstheilung der Automaten
+     * einreihen – „Täglicher Neustart aus“ sagt den Termin sofort ab (M5-Gesamttest Befund 5/9), auch wenn der Auftrag
+     * nicht aus der Oberfläche kam. Darf den Pfad nicht wieder betreten (nur einreihen).
+     */
+    private val nachRichtlinie: (Auftrag) -> Unit = {},
 ) {
     private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
     private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete)
@@ -99,7 +105,9 @@ class Aenderungen(
         is Auftrag.Laufzeit -> laufzeitpfad.ausfuehren(auftrag, fakten)
         // M6: Vigil-Kiosk – L2, Lock-Task-Freigabe, Restriktionen mit Besitzliste; Beenden nur mit Nachweis.
         is Auftrag.Kiosk -> kiosk.ausfuehren(auftrag, freigabe, fakten)
-        else -> richtlinien(auftrag, freigabe, fakten)
+        else -> richtlinien(auftrag, freigabe, fakten).also { e ->
+            if (e is Ergebnis.Ausgefuehrt) runCatching { nachRichtlinie(auftrag) }
+        }
     }
 
     /**

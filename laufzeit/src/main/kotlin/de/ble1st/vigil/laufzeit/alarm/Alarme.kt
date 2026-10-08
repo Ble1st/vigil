@@ -90,7 +90,7 @@ class AlarmEmpfaenger : BroadcastReceiver() {
         val wirt = context.applicationContext as? LaufzeitWirt ?: return
         Log.i(TAG, "Alarm ${art.name}")
         val ende = goAsync()
-        wirt.laufzeit.strang.einreihen {
+        wirt.strang.einreihen {
             runCatching { wirt.laufzeit.ablaeufe.automatik?.verarbeiten(Eingang.Alarm(art)) }
                 .onFailure { Log.e(TAG, "Alarm ${art.name}: ${it.javaClass.simpleName}") }
             ende.finish()

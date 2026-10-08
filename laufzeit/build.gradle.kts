@@ -19,7 +19,7 @@ dependencies {
     // Melder (NotificationCompat, ContextCompat).
     implementation(libs.androidx.core.ktx)
     // Takte 6 h / 24 h / 7 d und Boot-Arbeit (Plan §2.8).
-    implementation(libs.androidx.work.runtime)
+    api(libs.androidx.work.runtime)
     testImplementation(project(":testing"))
     testImplementation(libs.androidx.work.testing)
 }

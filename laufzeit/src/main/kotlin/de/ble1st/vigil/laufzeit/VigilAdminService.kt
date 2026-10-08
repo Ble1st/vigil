@@ -21,17 +21,23 @@ class VigilAdminService : DeviceAdminService() {
 
     override fun onCreate() {
         super.onCreate()
-        val laufzeit = (applicationContext as? LaufzeitWirt)?.laufzeit
-        val verteiler = laufzeit?.verteiler
-        val ziel: (Systemereignis) -> Unit = verteiler?.let { v -> v::einreihen }
-            ?: { e -> Log.w(TAG, "ohne Laufzeit: ${e.signal}") }
+        // Die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang – nie hier auf dem Hauptfaden.
+        val wirt = applicationContext as? LaufzeitWirt
+        val ziel: (Systemereignis) -> Unit = if (wirt != null) {
+            { e -> wirt.strang.einreihen { wirt.laufzeit.verteiler.verteilen(e) } }
+        } else {
+            { e -> Log.w(TAG, "ohne Laufzeit: ${e.signal}") }
+        }
         // #37: Herunterfahren auf dem Strang abwarten (höchstens HERUNTERFAHREN_MS), sonst fehlt die Shutdown-Marke.
-        val dringend: ((Systemereignis) -> Unit)? = laufzeit?.let { l ->
-            { e -> l.strang.warten(HERUNTERFAHREN_MS) { l.verteiler.verteilen(e) } }
+        val dringend: ((Systemereignis) -> Unit)? = wirt?.let { w ->
+            { e -> w.strang.warten(HERUNTERFAHREN_MS) { w.laufzeit.verteiler.verteilen(e) } }
         }
         anker = Anker(ziel, dringend).also { it.anmelden(this) }
-        // #47 Wachhund: jede Bindung zählt (nur bei aktivem Kiosk mehr als eine Zahl, kern/automatik/Wachhund).
-        ziel(Systemereignis(Signal.ANKER_GEBUNDEN, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
+        // #47 Wachhund: nur die **erste** Bindung je Prozess zählt (M6-D1 Befund 2: beim Kiosk-Start/-Ende bindet das
+        // System den Anker neu, ohne dass der Prozess neu startet – das ist kein Prozessstart).
+        if (Prozessmarke.ersteBindung()) {
+            ziel(Systemereignis(Signal.ANKER_GEBUNDEN, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
+        }
         Log.i(TAG, "Prozessanker gebunden: Empfänger/Beobachter ${angemeldet.first}/${angemeldet.second}")
     }
 
@@ -46,4 +52,17 @@ class VigilAdminService : DeviceAdminService() {
         const val TAG = "VigilAnker"
         const val HERUNTERFAHREN_MS = 3_000L
     }
+}
+
+/**
+ * **Prozessmarke des Wachhunds** (#47, M6-D1 Befund 2): `true` genau beim ersten Aufruf in diesem Prozess. Eine
+ * statische Marke lebt so lange wie der Prozess (gleiche PID); ein neuer Prozess beginnt wieder mit `false`.
+ */
+object Prozessmarke {
+    private val gebunden = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun ersteBindung(): Boolean = gebunden.compareAndSet(false, true)
+
+    /** Nur für Tests: wie ein neuer Prozess. */
+    internal fun zuruecksetzen() = gebunden.set(false)
 }

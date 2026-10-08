@@ -27,7 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import de.ble1st.vigil.design.R
 import de.ble1st.vigil.design.VigilAbstand
@@ -40,6 +43,9 @@ import de.ble1st.vigil.design.VigilAbstand
  * @param zurueck null = kein Zurück-Knopf (Startseite).
  * @param scrollen `false` = der Inhalt füllt die Seite ohne Scrollen (PIN-Seiten: der Ziffernblock sitzt unten an
  *   derselben Stelle wie im PIN-Dialog, M5-D2-Befund 6; der Inhalt scrollt dann selbst).
+ * @param rueckmeldung Rückmeldung nach einem Auftrag (M5-Gesamttest Befund 1): **unten verankert** wie eine
+ *   Snackbar, auch bei gescrollter Seite sichtbar; TalkBack liest sie vor (Live-Region). `null` = keine.
+ * @param rueckmeldungTag Test-Kennung der Rückmeldung.
  */
 @Composable
 fun VigilSeite(
@@ -47,6 +53,8 @@ fun VigilSeite(
     modifier: Modifier = Modifier,
     zurueck: (() -> Unit)? = null,
     scrollen: Boolean = true,
+    rueckmeldung: String? = null,
+    rueckmeldungTag: String = RUECKMELDUNG_TAG,
     inhalt: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
@@ -78,22 +86,59 @@ fun VigilSeite(
                         .semantics { heading() },
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (scrollen) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Column(
+            Box(Modifier.fillMaxSize()) {
+                Box(
                     modifier = Modifier
-                        .widthIn(max = VigilAbstand.inhaltMaxBreite)
-                        .fillMaxWidth()
-                        .then(if (scrollen) Modifier else Modifier.fillMaxSize())
-                        .padding(horizontal = VigilAbstand.seitenrand, vertical = VigilAbstand.l),
-                    verticalArrangement = Arrangement.spacedBy(VigilAbstand.xl),
-                    content = inhalt,
-                )
+                        .fillMaxSize()
+                        .then(if (scrollen) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = VigilAbstand.inhaltMaxBreite)
+                            .fillMaxWidth()
+                            .then(if (scrollen) Modifier else Modifier.fillMaxSize())
+                            .padding(horizontal = VigilAbstand.seitenrand, vertical = VigilAbstand.l),
+                        verticalArrangement = Arrangement.spacedBy(VigilAbstand.xl),
+                    ) {
+                        inhalt()
+                        // Platz unter dem letzten Element, damit die verankerte Rückmeldung nichts verdeckt.
+                        if (rueckmeldung != null && scrollen) Spacer(Modifier.heightIn(min = VigilAbstand.xxl * 2))
+                    }
+                }
+                if (rueckmeldung != null) {
+                    Rueckmeldung(
+                        rueckmeldung,
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = VigilAbstand.inhaltMaxBreite)
+                            .fillMaxWidth()
+                            .padding(VigilAbstand.m)
+                            .testTag(rueckmeldungTag),
+                    )
+                }
             }
         }
+    }
+}
+
+/** Test-Kennung der unten verankerten Rückmeldung (Standard). */
+const val RUECKMELDUNG_TAG: String = "vigil_rueckmeldung"
+
+/** Die verankerte Rückmeldung: Fläche in Snackbar-Farben, Live-Region (TalkBack liest neue Texte vor). */
+@Composable
+private fun Rueckmeldung(text: String, modifier: Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = VigilAbstand.xs,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = VigilAbstand.l, vertical = VigilAbstand.m),
+        )
     }
 }

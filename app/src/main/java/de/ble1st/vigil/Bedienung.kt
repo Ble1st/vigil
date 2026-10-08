@@ -73,7 +73,8 @@ class Bedienung(
     private val d: Dienste,
     private val app: Context,
     private val gesamtlauf: Gesamtlauf =
-        Gesamtlauf(d::gesamtlaufEinreihen) { d.strang.einreihen { d.automatik.selbstheilung() } },
+        // Termine heilt seit M6 Dl. 3 der Pfad selbst nach jedem Richtlinien-Auftrag (Dienste, `nachRichtlinie`).
+        Gesamtlauf(d::gesamtlaufEinreihen),
 ) : Oberflaeche {
     override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
 

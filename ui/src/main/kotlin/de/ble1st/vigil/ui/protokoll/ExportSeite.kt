@@ -130,9 +130,13 @@ fun ExportInhalt(
     pruefenOeffnen: () -> Unit,
     schluesselNeu: () -> Unit,
 ) {
-    VigilSeite(titel = stringResource(R.string.seite_export), zurueck = zurueck) {
+    VigilSeite(
+        titel = stringResource(R.string.seite_export),
+        zurueck = zurueck,
+        rueckmeldung = z.meldung?.let { stringResource(it) },
+        rueckmeldungTag = "ex_meldung",
+    ) {
         val b = z.bild
-        z.meldung?.let { Text(stringResource(it), modifier = Modifier.testTag("ex_meldung")) }
         when {
             !z.gelesen -> Text(stringResource(R.string.ex_laedt))
             b == null -> Text(stringResource(R.string.nicht_lesbar), style = MaterialTheme.typography.bodyLarge)

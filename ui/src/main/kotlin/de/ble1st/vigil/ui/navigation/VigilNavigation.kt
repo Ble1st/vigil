@@ -172,6 +172,7 @@ private fun Ziele(
                 { nav.navigate(Meldungen) },
                 { nav.navigate(Reaktionen) },
                 { nav.navigate(Automatik) },
+                { nav.navigate(Kiosk) },
             )
         }
         composable<WaechterDetail> {

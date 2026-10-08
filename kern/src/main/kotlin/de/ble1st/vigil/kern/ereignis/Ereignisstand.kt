@@ -7,12 +7,25 @@ import de.ble1st.vigil.kern.reaktion.Aktion
  *
  * @property gezaehlt nur gezählte Hinweise je Art (E-60: HINWEIS mit Reaktion nur `MELDEN`), seit dem letzten
  *   Wochenbericht – anders als Entprellung und Flutschutz **über einen Geräte-Neustart hinweg**.
+ * @property entprellt vom Entpreller verworfene Ereignisse je Art (M6 Dl. 3, Wochenbericht), ebenso über Neustarts.
+ * @property wirkungen erfolgreiche Laufzeitwirkungen ohne Protokollzeile (E-77) je „‹Besitzer› setzen|zurücknehmen“.
  */
 data class Ereignisstand(
     val entprellung: Entprellung.Stand = Entprellung.Stand(),
     val flut: Flutschutz.Stand = Flutschutz.Stand(),
     val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
+    val entprellt: Map<Ereignisart, Long> = emptyMap(),
+    val wirkungen: Map<String, Long> = emptyMap(),
 )
+
+/** Die Zählerstände für den Wochenbericht (E-60/E-63 Zustandswechsel, entprellt, E-77 Laufzeitwirkungen). */
+data class Zaehlerstand(
+    val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
+    val entprellt: Map<Ereignisart, Long> = emptyMap(),
+    val wirkungen: Map<String, Long> = emptyMap(),
+) {
+    val summe: Long get() = gezaehlt.values.sum() + entprellt.values.sum() + wirkungen.values.sum()
+}
 
 /**
  * **E-60, eingeschränkt durch E-63 (Pipeline-Regel):** Nur die **Zustandswechsel** [ZUSTANDSWECHSEL]

@@ -84,6 +84,20 @@
             </intent-filter>
         </receiver>
         <!-- VigilAdminService (DeviceAdminService) steht im Manifest von :laufzeit und wird hier eingemischt. -->
+
+        <!-- M5-Gesamttest Befund 2 (ANR beim Prozessstart): WorkManager nicht vom Default-Initializer auf dem
+             Hauptfaden starten. Nur dessen Eintrag fällt weg (ProcessLifecycleOwner braucht den Provider weiter);
+             VigilApplication ist Configuration.Provider (LaufzeitAnwendung), WorkManager startet auf dem Strang. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>
