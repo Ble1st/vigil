@@ -35,8 +35,9 @@ class AutoRevokeLeser(context: Context) : WaechterLeser<Autorevoke> {
 
 /**
  * **#17 Kennungen** (Warden `IdentWatch.lesen`): Gerätename (`Settings.Global.DEVICE_NAME`), Bluetooth-Name und
- * -Sichtbarkeit (`BluetoothAdapter`; ohne `BLUETOOTH_CONNECT`/`BLUETOOTH_SCAN` „nicht lesbar“ – Vigil fordert diese
- * Rechte nicht an), Privates DNS (`private_dns_mode`, `private_dns_specifier`) und Captive-Portal-Modus
+ * -Sichtbarkeit (`BluetoothAdapter`; `BLUETOOTH_CONNECT` gewährt sich Vigil als Device Owner selbst, E-67 – ohne
+ * das Recht bzw. ohne `BLUETOOTH_SCAN` für die Sichtbarkeit „nicht lesbar“), Privates DNS (`private_dns_mode`,
+ * `private_dns_specifier`) und Captive-Portal-Modus
  * (`captive_portal_mode`). Jeder nicht lesbare Wert ist `null` (Settings-Schlüssel ohne `@Readable` werfen ab
  * targetSdk 31) und wird nie als Änderung gemeldet.
  */

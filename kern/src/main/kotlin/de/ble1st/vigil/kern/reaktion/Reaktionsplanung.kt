@@ -113,6 +113,8 @@ object Reaktionsplanung {
     ): List<Befehl> {
         val erlaubt = Reaktionstabelle.erlaubt(e.art)
         return reaktionen.sortedWith(compareBy({ REIHENFOLGE.indexOf(it.aktion) }, { it.id?.wert.orEmpty() }))
+            // E-68: ein HINWEIS wird nie gemeldet – dafür entsteht kein Befehl und keine Reaktionszeile.
+            .filterNot { it.aktion == Aktion.MELDEN && e.stufe == Meldestufe.HINWEIS && !gefaltet }
             .map { r ->
                 if (r.aktion !in erlaubt) {
                     Befehl.Uebersprungen(r.aktion, "für ${e.art} nicht erlaubt")
@@ -146,7 +148,6 @@ object Reaktionsplanung {
 
     private fun melden(e: Ereignis, gefaltet: Boolean): Befehl = when {
         gefaltet -> Befehl.Uebersprungen(Aktion.MELDEN, "Flutschutz: zusammengefasst")
-        e.stufe == Meldestufe.HINWEIS -> Befehl.Uebersprungen(Aktion.MELDEN, "Hinweis: nur Wochenbericht")
         else -> Befehl.Melden(e.stufe)
     }
 

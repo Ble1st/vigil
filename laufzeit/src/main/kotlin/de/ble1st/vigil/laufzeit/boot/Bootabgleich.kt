@@ -3,6 +3,7 @@ package de.ble1st.vigil.laufzeit.boot
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ports.Uhr
@@ -10,8 +11,15 @@ import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.takt.Takte
 
-/** Ein Schritt des Boot-Abgleichs: [ausfuehren] liefert einen kurzen Ergebnistext oder wirft. */
-class Bootschritt(val name: String, val ausfuehren: (anlass: String) -> String)
+/**
+ * Ein Schritt des Boot-Abgleichs: [ausfuehren] liefert einen kurzen Ergebnistext oder wirft. [protokollieren]: das
+ * Ergebnis steht zusätzlich als Zustandszeile im Protokoll (M4-Dl.-2-Befund 5: Vor-Neustart-Sicherheitsprotokoll).
+ */
+class Bootschritt(
+    val name: String,
+    val protokollieren: Boolean = false,
+    val ausfuehren: (anlass: String) -> String,
+)
 
 /** Ergebnis je Schritt (Debug, Tests). */
 data class Schrittausgang(val name: String, val ergebnis: Result<String>)
@@ -29,7 +37,13 @@ class Bootabgleich(
     private val uhr: Uhr,
 ) {
     fun laufen(anlass: String): List<Schrittausgang> {
-        val ausgaenge = schritte.map { s -> Schrittausgang(s.name, runCatching { s.ausfuehren(anlass) }) }
+        val ausgaenge = schritte.map { s ->
+            Schrittausgang(s.name, runCatching { s.ausfuehren(anlass) }).also { a ->
+                // Befund 5: jedes Schrittergebnis auch im Logcat; ausgewählte zusätzlich im Protokoll.
+                runCatching { Log.i(TAG, "Boot-Schritt ${a.name}: ${a.ergebnis.getOrElse { "gescheitert" }}") }
+                a.ergebnis.getOrNull()?.takeIf { s.protokollieren }?.let { befund(zeile("${a.name}: $it")) }
+            }
+        }
         val gescheitert = ausgaenge.filter { it.ergebnis.isFailure }
         gescheitert.forEach { a ->
             val e = a.ergebnis.exceptionOrNull()
@@ -47,6 +61,10 @@ class Bootabgleich(
 
     private fun zeile(text: String) =
         Waechterbefund(Waechter.BOOT_ABGLEICH.titel, Befundart.ZUSTAND, text, uhr.wandMs(), uhr.laufMs())
+
+    private companion object {
+        const val TAG = "VigilTakt"
+    }
 }
 
 /**

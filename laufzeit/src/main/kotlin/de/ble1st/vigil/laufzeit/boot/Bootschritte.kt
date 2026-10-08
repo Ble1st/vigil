@@ -63,7 +63,7 @@ object Bootschritte {
             val m = u.bootspur.merken(u.boot(), u.uhr.wandMs(), u.uhr.laufMs(), anlass).getOrThrow()
             "BOOT_COUNT ${m.boot} (vorher ${m.vorherBoot ?: "–"})"
         },
-        Bootschritt("Vor-Neustart-Sicherheitsprotokoll") { anlass -> vorNeustart(u, anlass) },
+        Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) { anlass -> vorNeustart(u, anlass) },
         Bootschritt("Takte planen") { Takte.planen(u.context) },
         Bootschritt("Kiosk fortsetzen") { "ab M6" },
         Bootschritt("Gestartet") { anlass ->

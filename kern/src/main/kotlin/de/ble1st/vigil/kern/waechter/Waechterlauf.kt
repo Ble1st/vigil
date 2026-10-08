@@ -40,9 +40,17 @@ interface Waechterlauf {
 
     /**
      * Grundlinie = Ist („übernehmen“, nur mit frischer PIN – `:app/Dienste.grundlinieUebernehmen` über
-     * `Nachweisstelle.mitPin`; Oberfläche in Dl. 4). `false` = nicht lesbar oder für diesen Wächter nicht vorgesehen.
+     * `Nachweisstelle.mitPin`; Oberfläche Wächter-Detail). `false` = nicht lesbar oder für diesen Wächter nicht
+     * vorgesehen. [nachweis] steht in der Zustandszeile (M4-Dl.-2-Befund 7: der Debug-Befehl schreibt „ohne PIN“).
      */
-    fun uebernehmen(): Boolean = false
+    fun uebernehmen(nachweis: String = MIT_PIN): Boolean = false
+
+    /** Kann dieser Wächter eine Grundlinie übernehmen (Mengen-Wächter)? Steuert den Knopf im Wächter-Detail. */
+    val uebernehmbar: Boolean get() = false
+
+    companion object {
+        const val MIT_PIN: String = "mit PIN"
+    }
 }
 
 /**
@@ -81,12 +89,14 @@ class Mengenwaechter(
         return Laufbericht(waechter, "${zaehlen(ist)}, neu gemeldet ${b.neu.size}, weg ${b.weg.size}", b.neu.size)
     }
 
-    override fun uebernehmen(): Boolean {
+    override val uebernehmbar: Boolean get() = true
+
+    override fun uebernehmen(nachweis: String): Boolean {
         val ist = runCatching { leser.lesen() }.getOrNull()
         val alle = runCatching { u.ablage.lesen() }.getOrNull()
         val neu = ist?.let { MengenBewerter.uebernehmen(it, u.uhr.wandMs()) }
         val ok = neu != null && alle != null && u.ablage.schreiben(alle.mit(waechter, neu)).isSuccess
-        if (ok) u.zustand(waechter, "Grundlinie übernommen (mit PIN): ${zaehlen(ist.orEmpty())}")
+        if (ok) u.zustand(waechter, "Grundlinie übernommen ($nachweis): ${zaehlen(ist.orEmpty())}")
         return ok
     }
 

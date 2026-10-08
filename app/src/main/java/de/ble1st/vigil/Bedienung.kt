@@ -47,7 +47,11 @@ import kotlin.coroutines.resume
  * zum vorsichtigen Wert (nicht lesbar, nicht gespeichert).
  */
 @Suppress("TooManyFunctions") // je Methode des Oberflächen-Interfaces genau eine Weiterleitung
-class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche {
+class Bedienung(
+    private val d: Dienste,
+    private val app: Context,
+    private val gesamtlauf: Gesamtlauf = Gesamtlauf(d::gesamtlaufEinreihen),
+) : Oberflaeche {
     override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
 
     private suspend fun <T> strang(sonst: T, block: () -> T): T = suspendCancellableCoroutine { k ->
@@ -111,7 +115,7 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
     override suspend fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe): Ergebnis =
         strang<Ergebnis>(Ergebnis.Abgebrochen("Oberfläche: Ausnahme")) {
             d.aenderungen.ausfuehren(auftrag, freigabe, d.fakten)
-        }
+        }.also { gesamtlauf.nachAuftrag(auftrag, it) }
 
     // --- Einführung ---
 
@@ -304,7 +308,7 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             d.daten.export.letzterExportWandMs() != null && d.daten.soll.lesen().wahl.stufe != null
         fertig && d.daten.einfuehrung.schreiben(einf.copy(abgeschlossen = true)).isSuccess &&
             d.nachweis.notieren("Einführung abgeschlossen").isSuccess
-    }
+    }.also(gesamtlauf::nachAbschluss)
 
     private companion object {
         const val TAG = "Vigil"

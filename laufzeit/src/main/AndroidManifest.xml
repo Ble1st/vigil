@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Melder (E-59): Vigil gewährt sich das Recht als Device Owner selbst (Inventur #61), kein Dialog. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- E-67: Vigil gewährt sich BLUETOOTH_CONNECT als Device Owner selbst (Kennungen-Wächter #17: BT-Name und
+         -Sichtbarkeit lesen); nie BLUETOOTH_SCAN. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application>
         <!-- Boot-Abgleich (M4): reiht nur die beschleunigte Boot-Arbeit ein. Nicht exportiert: BOOT_COMPLETED und

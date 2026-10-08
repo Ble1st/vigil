@@ -22,6 +22,7 @@ import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Bootschritt
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
+import de.ble1st.vigil.laufzeit.takt.Nachlesen
 import de.ble1st.vigil.testing.FakeFaktenQuelle
 import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakeProtokoll
@@ -72,11 +73,24 @@ class TakteUndBootTest {
         assertTrue(befunde.last().text.contains("9 Schritte, davon 1 gescheitert"))
     }
 
+    @Test
+    fun `Vor-Neustart-Ergebnis steht als Zustandszeile im Protokoll (Befund 5)`() {
+        val schritte = listOf(
+            Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) {
+                "3 Einträge gesichert; 0 Alarme"
+            },
+            Bootschritt("Takte planen") { "geplant" },
+        )
+        Bootabgleich(schritte, gesundheit, { befunde += it }, uhr).laufen("Neustart")
+        assertTrue(befunde.any { it.text == "Vor-Neustart-Sicherheitsprotokoll: 3 Einträge gesichert; 0 Alarme" })
+        assertTrue(befunde.none { it.text.startsWith("Takte planen") })
+    }
+
     private val usb = KatalogId("usb_file_transfer")
     private val kamera = KatalogId("camera_dpm")
     private val dhcp = KatalogId("dhcp_hostname")
 
-    private fun abgleich(geraet: FakeGeraet, soll: Soll): Abgleichlauf {
+    private fun abgleich(geraet: FakeGeraet, soll: Soll, nachlesen: Nachlesen = Nachlesen.KEINS): Abgleichlauf {
         val speicher = FakeSollSpeicher(soll)
         val pfad = Aenderungen(
             geraet, speicher, FakeProtokoll(), uhr, FrischePin(uhr) { false },
@@ -84,8 +98,34 @@ class TakteUndBootTest {
         )
         return Abgleichlauf(
             speicher, geraet, pfad, FakeFaktenQuelle(), { emptySet() }, gesundheit, { ereignisse += it },
-            { befunde += it }, uhr,
+            { befunde += it }, uhr, nachlesen,
         )
+    }
+
+    @Test
+    fun `DHCP nach dem Start - Nachlesen ohne Fehlalarm (Befund 6)`() {
+        uhr.lauf = 60_000L
+        val soll = Soll(Richtlinienwahl(stufe = null, ein = setOf(dhcp)), setOf(dhcp))
+        // Erster Rücklesewert kurz nach dem Start „aus“, beim Nachlesen „an“ ⇒ nichts zu tun, kein Ereignis.
+        val geraet = FakeGeraet(zustand = mutableMapOf(dhcp to false))
+        val spaeter = Nachlesen(setOf(dhcp), { geraet.zustand[dhcp] = true }, pauseMs = 1)
+        val b1 = abgleich(geraet, soll, spaeter).laufen()
+        assertTrue(ereignisse.isEmpty() && geraet.aufrufe.isEmpty() && b1.nachStart.isEmpty())
+        // Bleibt es „aus“: in der Boot-Frist nachgezogen, nur Zustandszeile, kein SOLL_ABWEICHUNG.
+        geraet.zustand[dhcp] = false
+        var gewartet = 0
+        val bleibt = Nachlesen(setOf(dhcp), { gewartet++ }, pauseMs = 1)
+        val b2 = abgleich(geraet, soll, bleibt).laufen()
+        assertEquals(2, gewartet)
+        assertEquals(setOf(dhcp), b2.nachStart)
+        assertEquals(listOf(dhcp to true), geraet.aufrufe)
+        assertTrue(ereignisse.isEmpty())
+        assertTrue(befunde.any { it.art == Befundart.ZUSTAND && it.text.contains("ohne Meldung nachgezogen") })
+        // Außerhalb der Boot-Frist ist es eine echte Abweichung.
+        geraet.zustand[dhcp] = false
+        uhr.lauf = Nachlesen.BOOT_FRIST_MS + 1
+        abgleich(geraet, soll, bleibt).laufen()
+        assertEquals(Ereignisart.SOLL_ABWEICHUNG, ereignisse.single().art)
     }
 
     @Test

@@ -46,6 +46,12 @@ class SicherheitsprotokollTest {
     }
 
     @Test
+    fun `OS_STARTUP mit leerem Pruefzustand nennt unbekannt (Befund 4)`() {
+        val a = SicherheitslogBewerter.einordnen(e(Sicherheitstag.OS_STARTUP, "", "enforcing"), eigen, "7")
+        assertEquals("Gerät startete mit Prüfzustand unbekannt / dm-verity enforcing", a?.text)
+    }
+
+    @Test
     fun `Stufen wie Warden SecurityLogAlarm einordnen`() {
         assertEquals(Meldestufe.HINWEIS, stufe(Sicherheitstag.ADB_SHELL_CMD))
         assertEquals(Meldestufe.HINWEIS, stufe(Sicherheitstag.ADB_SHELL_INTERACTIVE))

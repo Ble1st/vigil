@@ -67,6 +67,7 @@ import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
+import de.ble1st.vigil.kern.waechter.Laufbericht
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
@@ -94,6 +95,7 @@ import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
+import de.ble1st.vigil.laufzeit.takt.Nachlesen
 import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.waechter.AdbLeser
@@ -164,7 +166,7 @@ class Dienste(context: Context) {
     val bedienung: Bedienung by lazy { Bedienung(this, app) }
 
     /** Apps am Gerät (Pausieren, Rechte; M4 Dl. 3) – nur über den Änderungspfad. */
-    private val pakete: Pakete = Pakete(zugriff)
+    val pakete: Pakete = Pakete(zugriff)
 
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
@@ -206,6 +208,8 @@ class Dienste(context: Context) {
     val abgleich: Abgleichlauf = Abgleichlauf(
         daten.soll, geraet, aenderungen, fakten, ::eigeneLaufzeit, gesundheit, verteiler::ereignis,
         { b -> ereignisse.befund(b) }, uhr,
+        // M4-Dl.-2-Befund 6: DHCP liest kurz nach dem Start „aus“ – nachlesen, in der Boot-Frist ohne Meldung.
+        Nachlesen(setOf(DHCP_ID), warten = { ms -> Thread.sleep(ms) }),
     )
 
     /** Kettenalarm #22 (6 h). */
@@ -343,6 +347,18 @@ class Dienste(context: Context) {
     fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
         nachweis.mitPin(pin) { waechter.uebernehmen(w) }
 
+    /**
+     * E-70: Wächter-Gesamtlauf (wie Dienststart/6 h, ohne die täglichen) auf dem Strang einreihen – nach dem
+     * Einführungsabschluss, nach einem Stufenwechsel und auf „Jetzt prüfen“ (Wächter-Seite).
+     */
+    fun gesamtlaufEinreihen(anlass: String) = strang.einreihen { gesamtlauf(anlass) }
+
+    /** Gesamtlauf jetzt (auf dem Strang aufrufen): Berichte aller Wächter außer den täglichen. */
+    fun gesamtlauf(anlass: String): List<Laufbericht> = waechter.alle().also { b ->
+        Log.i(TAG, "Gesamtlauf ($anlass): ${b.size} Wächter, ${b.sumOf { it.ereignisse }} Ereignisse, " +
+            "${b.count { it.ausfall != null }} Ausfall")
+    }
+
     /** Laufzeit (M4): Strang, Verteiler; Gesundheit, Takte, Boot-Abgleich und Wächter beim ersten Gebrauch. */
     val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
         Ablaeufe(
@@ -384,7 +400,9 @@ class Dienste(context: Context) {
             .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
         // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
-        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${Selbstgewaehrung(app).benachrichtigungen()}")
+        val selbst = Selbstgewaehrung(app)
+        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${selbst.benachrichtigungen()}")
+        Log.i(TAG, "Bluetooth-Recht selbst gewährt (E-67): ${selbst.bluetooth()}")
         runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
     }
 
@@ -511,5 +529,6 @@ class Dienste(context: Context) {
         val GESCHUETZTE_ROLLEN = setOf("SMS", "Telefon", "Startbildschirm")
         val FRP_ID = KatalogId("frp_policy")
         val USB_OTG_ID = KatalogId("usb_otg")
+        val DHCP_ID = KatalogId("dhcp_hostname")
     }
 }

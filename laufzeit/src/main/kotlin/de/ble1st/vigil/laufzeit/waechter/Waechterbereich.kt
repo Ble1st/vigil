@@ -38,7 +38,11 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
     fun taeglich(): List<Laufbericht> = TAEGLICH.filter { it in je }.mapNotNull { laufen(it) }
 
     /** Grundlinie = Ist (nur nach geprüfter PIN aufrufen, `:app/Dienste.grundlinieUebernehmen`). */
-    fun uebernehmen(w: Waechter): Boolean = runCatching { je[w]?.uebernehmen() == true }.getOrDefault(false)
+    fun uebernehmen(w: Waechter, nachweis: String = Waechterlauf.MIT_PIN): Boolean =
+        runCatching { je[w]?.uebernehmen(nachweis) == true }.getOrDefault(false)
+
+    /** Wächter, deren Grundlinie sich übernehmen lässt (Mengen-Wächter #1–#6, #8, #11). */
+    fun uebernehmbar(w: Waechter): Boolean = je[w]?.uebernehmbar == true
 
     override fun empfangen(e: Systemereignis) {
         AUSLOESER[e.signal].orEmpty().forEach { laufen(it) }

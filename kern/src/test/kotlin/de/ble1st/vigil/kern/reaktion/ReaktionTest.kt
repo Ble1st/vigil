@@ -169,10 +169,10 @@ class ReaktionTest {
     }
 
     @Test
-    fun `Hinweis wird nie gemeldet, nur protokolliert`() {
+    fun `Hinweis wird nie gemeldet und schreibt keine Reaktionszeile (E-68)`() {
         val w = ReaktionsWelt()
-        val b = w.reaktionen.reagieren(w.ereignis(Ereignisart.KENNUNG_GEAENDERT), false).single()
-        assertInstanceOf(Befehl.Uebersprungen::class.java, b.befehl)
+        val berichte = w.reaktionen.reagieren(w.ereignis(Ereignisart.KENNUNG_GEAENDERT), false)
+        assertTrue(berichte.isEmpty())
         assertTrue(w.melder.meldungen.isEmpty())
     }
 

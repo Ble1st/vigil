@@ -212,12 +212,15 @@ object SicherheitslogBewerter {
     private fun bootzustand(tag: Int, boot: String?, verity: String?): Sicherheitsalarm? =
         if (boot != null && verity != null && "$boot/$verity" != "green/enforcing") {
             Sicherheitsalarm(
-                tag, Meldestufe.WARNUNG, "Gerät startete mit Prüfzustand $boot / dm-verity $verity",
+                tag, Meldestufe.WARNUNG, "Gerät startete mit Prüfzustand ${wert(boot)} / dm-verity ${wert(verity)}",
                 einmalig = "boot:$boot/$verity",
             )
         } else {
             null
         }
+
+    /** M4-Dl.-2-Befund 4: ein leerer Wert (Emulator liefert keinen Prüfzustand) heißt „unbekannt“. */
+    private fun wert(w: String): String = w.ifBlank { "unbekannt" }
 
     private fun ruecknahme(
         tag: Int,

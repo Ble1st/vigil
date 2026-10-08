@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.FaktenQuelle
@@ -18,8 +19,44 @@ import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.SollAbgleich
 import de.ble1st.vigil.kern.waechter.Waechter
 
-/** Was ein Abgleich-Lauf ergab (Debug, Tests). */
-data class Abgleichbericht(val befund: Abgleichbefund?, val reparatur: Ergebnis?, val ausfall: String?)
+/**
+ * Was ein Abgleich-Lauf ergab (Debug, Tests).
+ *
+ * @property nachStart asynchron rückgelesene IDs, die kurz nach dem Start „aus“ lasen und ohne Ereignis nachgezogen
+ *   wurden (M4-Dl.-2-Befund 6, [Nachlesen]).
+ */
+data class Abgleichbericht(
+    val befund: Abgleichbefund?,
+    val reparatur: Ergebnis?,
+    val ausfall: String?,
+    val nachStart: Set<KatalogId> = emptySet(),
+)
+
+/**
+ * **Nachlesen asynchron rückgelesener Maßnahmen** (M4-Dl.-2-Befund 6, `dhcp_hostname`): Der Rückruf von
+ * `querySendDhcpHostnameRestriction` liefert kurz nach dem Gerätestart den Vorgabewert 0, solange der WLAN-Dienst seine
+ * gespeicherten Einstellungen noch nicht geladen hat [Einschätzung: am Emulator nach jedem Neustart beobachtet, die
+ * Reparatur las danach sofort „an“]. Deshalb gilt für [ids]: ein „aus“ wird bis zu [versuche]-mal nach [pauseMs]
+ * erneut gelesen (an ⇒ in Ordnung, nicht lesbar ⇒ nur Zustand). Liest es dann **innerhalb von [bootFristMs] nach dem
+ * Start** immer noch „aus“, zieht der Abgleich es nach (nur Einschalten, wie sonst) und schreibt nur eine
+ * Zustandszeile – **kein** `SOLL_ABWEICHUNG`, keine Meldung. Außerhalb der Frist gilt die Abweichung wie bei jeder ID.
+ */
+class Nachlesen(
+    val ids: Set<KatalogId>,
+    val warten: (Long) -> Unit,
+    val pauseMs: Long = PAUSE_MS,
+    val versuche: Int = VERSUCHE,
+    val bootFristMs: Long = BOOT_FRIST_MS,
+) {
+    companion object {
+        const val PAUSE_MS: Long = 3_000L
+        const val VERSUCHE: Int = 2
+        const val BOOT_FRIST_MS: Long = 10 * 60_000L
+
+        /** Ohne Nachlesen (Tests, Geräte ohne asynchrone Maßnahme). */
+        val KEINS: Nachlesen = Nachlesen(emptySet(), {})
+    }
+}
 
 /**
  * **Soll-Abgleich #21** (Plan §5.1, E-24, E-52) – auf dem Strang, im 6-h-Takt und im Boot-Abgleich: Soll lesen,
@@ -39,18 +76,58 @@ class Abgleichlauf(
     private val ereignis: (Ereignis) -> Unit,
     private val befund: (Waechterbefund) -> Unit,
     private val uhr: Uhr,
+    private val nachlesen: Nachlesen = Nachlesen.KEINS,
 ) {
     fun laufen(): Abgleichbericht {
-        val b = runCatching { bewerten() }.getOrElse { return ausfall(it.message ?: it.javaClass.simpleName) }
-        val reparatur = b.auftrag?.let { aenderungen.ausfuehren(it, Freigabe.KEINE, fakten) }
+        val roh = runCatching { bewerten() }.getOrElse { return ausfall(it.message ?: it.javaClass.simpleName) }
+        val (b, nachStart) = nachgelesen(roh)
+        val reparieren = b.abweichend + nachStart
+        val reparatur = if (reparieren.isEmpty()) {
+            null
+        } else {
+            aenderungen.ausfuehren(Auftrag.Abgleich(reparieren.toSortedSet()), Freigabe.KEINE, fakten)
+        }
         return if (reparatur is Ergebnis.Abgebrochen) {
             ausfall("Reparatur abgebrochen: ${reparatur.grund}", b)
         } else {
             if (b.abweichend.isNotEmpty()) ereignis(abweichung(b, reparatur))
+            if (nachStart.isNotEmpty()) nachStartZeile(nachStart, reparatur)
             zustand(b)
             gesundheit.erfolg(Waechter.SOLL_ABGLEICH)
-            Abgleichbericht(b, reparatur, null)
+            Abgleichbericht(b, reparatur, null, nachStart)
         }
+    }
+
+    /**
+     * Befund 6: asynchron rückgelesene „aus“-IDs erneut lesen; was in der Boot-Frist „aus“ bleibt, wird ohne Ereignis
+     * nachgezogen (zweiter Wert), was nicht mehr lesbar ist, wandert zu `unlesbar`.
+     */
+    private fun nachgelesen(b: Abgleichbefund): Pair<Abgleichbefund, Set<KatalogId>> {
+        val fraglich = b.abweichend intersect nachlesen.ids
+        if (fraglich.isEmpty()) return b to emptySet()
+        val stand = fraglich.associateWith<KatalogId, Boolean?> { false }.toMutableMap()
+        repeat(nachlesen.versuche) {
+            if (stand.values.none { it == false }) return@repeat
+            runCatching { nachlesen.warten(nachlesen.pauseMs) }
+            stand.filterValues { it == false }.keys.forEach { id ->
+                stand[id] = runCatching { geraet.ist(id) }.getOrNull()
+            }
+        }
+        val aus = stand.filterValues { it == false }.keys
+        val frisch = uhr.laufMs() < nachlesen.bootFristMs
+        val nachStart = if (frisch) aus.toSortedSet() else sortedSetOf()
+        val neu = b.copy(
+            abweichend = (b.abweichend - fraglich + (aus - nachStart)).toSortedSet(),
+            unlesbar = (b.unlesbar + stand.filterValues { it == null }.keys).toSortedSet(),
+        )
+        return neu to nachStart
+    }
+
+    private fun nachStartZeile(ids: Set<KatalogId>, r: Ergebnis?) {
+        val offen = (r as? Ergebnis.Ausgefuehrt)?.abweichungen.orEmpty() intersect ids
+        val stand = if (r is Ergebnis.Ausgefuehrt && offen.isEmpty()) "nachgezogen" else "nicht nachgezogen"
+        val text = "kurz nach dem Start „aus“ gelesen (Rücklesen asynchron), ohne Meldung $stand: ${namen(ids)}"
+        befund(Waechterbefund(Waechter.SOLL_ABGLEICH.titel, Befundart.ZUSTAND, text, uhr.wandMs(), uhr.laufMs()))
     }
 
     /** Soll, Gerät und Besitzlisten lesen und rein bewerten; wirft mit lesbarem Grund. */

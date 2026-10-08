@@ -309,7 +309,8 @@ class ArchitekturTest {
 
     /**
      * Plan §4.1, Auftrag M4 Dl. 3: **Sensorrechte nie erteilen** – `PERMISSION_GRANT_STATE_GRANTED` steht in
-     * `src/main` nur in der Selbstgewährung von `POST_NOTIFICATIONS`, und dort steht kein Sensorrecht. (Der Port
+     * `src/main` nur in der Selbstgewährung von `POST_NOTIFICATIONS`/`BLUETOOTH_CONNECT` (E-67), und dort steht kein
+     * Sensorrecht, auch kein `BLUETOOTH_SCAN`. (Der Port
      * `Paketgeraet` kennt nur DENIED/DEFAULT; Unit-Test `GeraetTest` „Sensorrechte nie erteilt“, Eigenschaft PP1.)
      */
     @Test
@@ -321,7 +322,9 @@ class ArchitekturTest {
         )
         erwarteLeer(
             "Sensorrecht in einer Datei mit PERMISSION_GRANT_STATE_GRANTED",
-            granted.flatMap { d -> SENSORRECHTE.filter { r -> Regex("\\b$r\\b").containsMatchIn(d.text) } },
+            granted.flatMap { d ->
+                (SENSORRECHTE + "BLUETOOTH_SCAN").filter { r -> Regex("\\b$r\\b").containsMatchIn(d.text) }
+            },
         )
         assertTrue(granted.any { it.path.endsWith(SELBSTGEWAEHRUNG) }) { "Selbstgewährung nicht gefunden" }
     }
@@ -503,7 +506,10 @@ class ArchitekturTest {
             "BODY_SENSORS", "BODY_SENSORS_BACKGROUND",
         )
 
-        /** Die einzige Stelle mit `PERMISSION_GRANT_STATE_GRANTED`: Vigil gewährt sich `POST_NOTIFICATIONS` (#61). */
+        /**
+         * Die einzige Stelle mit `PERMISSION_GRANT_STATE_GRANTED`: Vigil gewährt sich `POST_NOTIFICATIONS` (#61) und
+         * `BLUETOOTH_CONNECT` (E-67).
+         */
         const val SELBSTGEWAEHRUNG = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Selbstgewaehrung.kt"
 
         /** Die dünne DPM-Hülle: einzige Stelle für `setPackagesSuspended`/`setPermissionGrantState` an fremden Apps. */

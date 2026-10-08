@@ -65,7 +65,8 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             "lauf" -> lauf(d, id)
             "grundlinie_uebernehmen" -> {
                 val w = waechter(id)
-                Log.i(TAG, "grundlinie_uebernehmen ${w.name} (Debug, ohne PIN): ${d.waechter.uebernehmen(w)}")
+                val ok = d.waechter.uebernehmen(w, OHNE_PIN)
+                Log.i(TAG, "grundlinie_uebernehmen ${w.name} ($OHNE_PIN): $ok")
             }
             "zustand" -> zustand(d)
             "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
@@ -125,6 +126,9 @@ class WaechterDebugReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "VigilDebug"
         const val HERKUNFT = "Debug-Test"
+
+        /** Befund 7 (M4 Dl. 2): die Zustandszeile nennt den Debug-Weg, nie „mit PIN“. */
+        const val OHNE_PIN = "Debug, ohne PIN"
         const val NS_JE_MS = 1_000_000L
         const val FREMD = "com.fremd.verwaltung"
         const val SPRUNG_STANDARD = 7_200_000L
