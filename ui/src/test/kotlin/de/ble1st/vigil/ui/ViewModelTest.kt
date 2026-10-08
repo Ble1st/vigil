@@ -52,6 +52,20 @@ class ViewModelTest {
     }
 
     @Test
+    fun `E-99 roter Ausweg - Kopf Achtung Auswege pruefen, unter Bruch, Ausfall und Einfuehrung, E-98 vor allem`() {
+        fun a(l: Lage) = StartViewModel.aussage(l)
+        val rot = basis.copy(auswegRot = true)
+        assertEquals(R.string.start_aussage_auswege, a(rot).text)
+        assertEquals(StatusStufe.WARNUNG, a(rot).stufe)
+        assertEquals(R.string.start_satz_auswege, a(rot).satz)
+        assertEquals(StatusStufe.GEFAHR, a(rot.copy(protokoll = Kettenbefund.Bruch(1, "x"))).stufe)
+        assertEquals(StatusStufe.AUSFALL, a(rot.copy(ausfaelle = listOf("Uhr"))).stufe)
+        assertEquals(R.string.start_aussage_einfuehrung, a(rot.copy(einfuehrungOffen = true)).text)
+        assertEquals(R.string.start_satz_signatur, a(rot.copy(fremdeSignatur = true)).satz)
+        assertEquals(StatusStufe.GEFAHR, a(basis.copy(fremdeSignatur = true)).stufe)
+    }
+
+    @Test
     fun `StartViewModel liest die Lage`() {
         val ui = TestOberflaeche()
         val vm = StartViewModel(ui)

@@ -33,8 +33,23 @@ class StandardAppsLeser(context: Context, private val lage: Paketlage) : Waechte
         RoleManager.ROLE_DIALER -> aufloesen(Intent(Intent.ACTION_DIAL, TEL))
         RoleManager.ROLE_BROWSER -> aufloesen(Intent(Intent.ACTION_VIEW, WEB).addCategory(Intent.CATEGORY_BROWSABLE))
         RoleManager.ROLE_ASSISTANT -> aufloesen(Intent(Intent.ACTION_ASSIST))
-        RoleManager.ROLE_HOME -> aufloesen(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        RoleManager.ROLE_HOME -> startbildschirm()
         else -> null
+    }
+
+    /**
+     * M6-Gesamttest Befund 5: Hält Vigils eigener Kiosk-Alias (`KioskStartAlias`) die HOME-Rolle, zählt er nicht als
+     * Wechsel – der Leser meldet weiter den eigentlichen Startbildschirm (die übrige HOME-Activity mit der höchsten
+     * Priorität). So lösen weder der Kiosk-Start noch der Rückwechsel beim Beenden `STANDARD_APP_GEAENDERT` aus.
+     */
+    private fun startbildschirm(): String? {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val inhaber = aufloesen(home)
+        if (inhaber != app.packageName) return inhaber
+        val kandidaten = app.packageManager
+            .queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+            .map { it.activityInfo.packageName to it.priority }
+        return startbildschirm(inhaber, kandidaten, app.packageName)
     }
 
     private fun aufloesen(intent: Intent): String? = app.packageManager
@@ -43,6 +58,14 @@ class StandardAppsLeser(context: Context, private val lage: Paketlage) : Waechte
 
     companion object {
         private const val ANDROID = "android"
+
+        /** Befund 5, rein: Vigil selbst als HOME-Inhaber ⇒ die übrige HOME-Activity mit der höchsten Priorität. */
+        fun startbildschirm(inhaber: String?, kandidaten: List<Pair<String, Int>>, eigen: String): String? =
+            if (inhaber != eigen) {
+                inhaber
+            } else {
+                kandidaten.filter { it.first != eigen && it.first != ANDROID }.maxByOrNull { it.second }?.first
+            }
         private val SMS: Uri = Uri.parse("smsto:")
         private val TEL: Uri = Uri.parse("tel:")
         private val WEB: Uri = Uri.parse("http://")

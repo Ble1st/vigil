@@ -51,7 +51,7 @@ class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
 
         /**
          * Reihenfolge: fremde Signatur (E-98) vor Bruch (Gefahr) vor Ausfall (M5-D3-Befund 1) vor Einführung
-         * vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne
+         * vor rotem Ausweg (E-99) vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne
          * Device Owner zeigt die Seite „Nicht verwaltet“ statt einer Aussage.
          */
         fun aussage(l: Lage): Aussage = when {
@@ -67,6 +67,8 @@ class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
                 Aussage(R.string.start_aussage_achtung, StatusStufe.WARNUNG, R.string.start_satz_schluessel)
             l.einfuehrungOffen ->
                 Aussage(R.string.start_aussage_einfuehrung, StatusStufe.HINWEIS, R.string.start_satz_einfuehrung)
+            // E-99: roter Ausweg-Zustand – Warnform, kein Wald-Akzent (am Emulator wegen E-45 dauerhaft, gewollt).
+            l.auswegRot -> Aussage(R.string.start_aussage_auswege, StatusStufe.WARNUNG, R.string.start_satz_auswege)
             l.offen == null || l.offen > 0 ->
                 Aussage(R.string.start_aussage_achtung, StatusStufe.WARNUNG, R.string.start_satz_offen)
             l.protokoll == null || l.protokoll is Kettenbefund.Unpruefbar ->

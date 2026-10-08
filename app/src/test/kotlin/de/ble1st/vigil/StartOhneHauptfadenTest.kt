@@ -97,4 +97,21 @@ class ErinnerungNachEinfuehrungTest {
         assertTrue(fertig.await(30, TimeUnit.SECONDS))
         assertEquals(Exportdienst.EINFUEHRUNG_OFFEN, text)
     }
+
+    /** M6-Gesamttest Befund 1: Wochenlauf und Ausweg-Lage schweigen ebenso bis zum Abschluss der Einführung. */
+    @Test
+    fun `Wochenlauf und Ausweg-Zeile schweigen bis zum Abschluss der Einfuehrung`() {
+        val fertig = CountDownLatch(1)
+        var text: String? = null
+        app.strang.einreihen {
+            text = app.dienste.bericht.wochenlauf()
+            fertig.countDown()
+        }
+        assertTrue(fertig.await(30, TimeUnit.SECONDS))
+        assertEquals(Berichtdienst.EINFUEHRUNG_OFFEN, text)
+        val lage = kotlinx.coroutines.runBlocking { app.dienste.bedienung.lage() }
+        assertEquals(null, lage.auswegZeile)
+        assertEquals(false, lage.auswegRot)
+        assertEquals(emptyList<Any>(), app.dienste.daten.berichte.berichte().orEmpty())
+    }
 }

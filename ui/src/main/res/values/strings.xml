@@ -69,6 +69,8 @@
     <string name="start_aussage_einfuehrung">Einführung offen.</string>
     <string name="start_satz_einfuehrung">Lege PIN und Wiederherstellungscodes fest, exportiere das Protokoll und wähle eine Stufe. Erst danach schützt Vigil dieses Gerät.</string>
     <string name="start_aussage_achtung">Achtung.</string>
+    <string name="start_aussage_auswege">Achtung – Auswege prüfen.</string>
+    <string name="start_satz_auswege">Nicht genug prüfbare Auswege oder ein Mangel bei Protokoll oder Schlüssel. Details unter Wächter → Auswege und Schlüssel.</string>
     <string name="start_satz_offen">Nicht jede Richtlinie ließ sich bestätigen. Vigil versucht es beim nächsten Abgleich erneut.</string>
     <string name="start_satz_unpruefbar">Das Protokoll ist nicht prüfbar.</string>
     <string name="start_aussage_gefahr">Gefahr.</string>

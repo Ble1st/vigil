@@ -41,6 +41,8 @@ data class Lage(
     val schluesselFehlt: Boolean = false,
     /** #67: „Ausweg: nur n prüfbar“ (Ausweg-Bewerter), sonst `null`. */
     val auswegZeile: String? = null,
+    /** E-99: Ausweg-Bewerter rot (< 2 prüfbar oder E-29/E-38/E-45-Mangel) – Kopf „Achtung – Auswege prüfen.“. */
+    val auswegRot: Boolean = false,
     /** E-98 (#59): eigene Signatur weicht vom hinterlegten Release-Fingerabdruck ab (nur Release). */
     val fremdeSignatur: Boolean = false,
 )

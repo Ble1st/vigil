@@ -80,7 +80,11 @@ object Berichtsformen {
     private fun hinweise(b: Wochenbericht): List<String> = if (b.hinweise.isEmpty()) {
         listOf("Keine Hinweise in dieser Woche.")
     } else {
-        b.hinweise.map { g -> "${g.bereich}: ${g.text}" + if (g.anzahl > 1) " (${g.anzahl}×)" else "" }
+        // M6-Gesamttest Befund 2: beginnt der Text schon mit dem Bereich, nicht ein zweites Mal voranstellen.
+        b.hinweise.map { g ->
+            val text = if (g.text.startsWith("${g.bereich}:")) g.text else "${g.bereich}: ${g.text}"
+            text + if (g.anzahl > 1) " (${g.anzahl}×)" else ""
+        }
     }
 
     private fun gezaehlt(b: Wochenbericht): List<String> {
@@ -93,7 +97,7 @@ object Berichtsformen {
     private fun waechter(b: Wochenbericht): List<String> {
         val offen = b.ausfaelle.map { "Ausfall offen – ${it.quelle}: ${it.text}" }
         val zustaende = b.zustaende.map { "Zustand – ${it.quelle}: ${it.text}" }
-        return listOf("Ausfälle in der Woche: ${b.ausfaelleWoche}") + offen + zustaende
+        return listOf(b.ausfalltext) + offen + zustaende
     }
 
     private fun protokoll(b: Wochenbericht): List<String> = listOfNotNull(

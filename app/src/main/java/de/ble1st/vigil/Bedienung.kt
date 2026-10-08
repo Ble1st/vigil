@@ -124,7 +124,15 @@ class Bedienung(
             exportFaellig = runCatching { d.export.faellig() != Exportgrund.KEINER }.getOrDefault(false),
             exportHinweis = runCatching { Exporterinnerung.text(d.export.exportlage()) }.getOrNull(),
             schluesselFehlt = runCatching { d.export.schluesselFehlt() }.getOrDefault(false),
-            auswegZeile = runCatching { d.auswege.ansehen().lagezeile }.getOrNull(),
+            // M6-Gesamttest Befund 1: der Ausweg-Bewerter wertet erst nach der Einführung (keine PIN, keine Codes).
+            auswegZeile = if (einf?.abgeschlossen == true) {
+                runCatching { d.auswege.ansehen().lagezeile }.getOrNull()
+            } else {
+                null
+            },
+            // E-99: roter Ausweg-Zustand färbt den Kopf der Startseite.
+            auswegRot = einf?.abgeschlossen == true && runCatching { d.auswege.ansehen().stufe != null }
+                .getOrDefault(false),
             fremdeSignatur = runCatching { d.betrieb.fremdeSignatur() }.getOrDefault(false),
         )
     }

@@ -56,8 +56,10 @@ class BerichtDebugBefehle(private val app: Context, private val d: Dienste) {
             "netzprotokoll_stand" -> {
                 val l = d.netz.lage()
                 val alle = d.daten.netzprotokoll.eintraege()
-                Log.i(TAG, "netzprotokoll_stand an=${l.an} eintraege=${l.eintraege} zeilen=${l.zeilen} " +
-                    "bytes=${l.bytes} aeltester=${alle.firstOrNull()?.t} neuester=${alle.lastOrNull()?.t} " +
+                // M6-Gesamttest Befund 7: Ereignisse (Summe der Faltungen) vs. gespeicherte Zeilen klar benannt;
+                // ältester/neuester als Minimum/Maximum der Zeitstempel (nicht die Dateireihenfolge).
+                Log.i(TAG, "netzprotokoll_stand an=${l.an} ereignisse=${l.eintraege} zeilen=${l.zeilen} " +
+                    "bytes=${l.bytes} aeltester=${alle.minOfOrNull { it.t }} neuester=${alle.maxOfOrNull { it.t }} " +
                     "jetzt=${d.uhr.wandMs()} aufbewahrungTage=${l.aufbewahrungTage}")
             }
         }

@@ -109,11 +109,17 @@ data class Wochenbericht(
             else -> "Keine Auffälligkeiten in den letzten 7 Tagen"
         }
 
+    /**
+     * M6-Gesamttest Befund 4: **eine** Quelle für Kurzzeile und Abschnitt „Wächter“ – Ausfall-Zeilen der Woche, dazu
+     * die jetzt noch offenen Ausfälle.
+     */
+    val ausfalltext: String get() = "Ausfälle in der Woche: $ausfaelleWoche (offen: ${ausfaelle.size})"
+
     /** Eine Zeile fürs Protokoll (Warden `compactLine`). */
     val kurzzeile: String
         get() = "7 Tage: Zeilen $zeilen · Ereignisse ${jeArt.values.sum()} (Gefahr $gefahren, " +
             "Warnung ${jeStufe[Meldestufe.WARNUNG] ?: 0}, Hinweis ${jeStufe[Meldestufe.HINWEIS] ?: 0}) · " +
-            "zusammengefasst $zusammengefasst · Ausfälle ${ausfaelle.size} · Zustände ${zustaende.size} · " +
+            "zusammengefasst $zusammengefasst · $ausfalltext · Zustände ${zustaende.size} · " +
             "Export ${exportAlterTage?.let { "vor $it Tagen" } ?: "nie"} · Kette ${kettentext(kette)}" +
             zaehlertext() + (if (nurGezaehlt > gezaehlt.values.sum()) " · nur gezählt gesamt $nurGezaehlt" else "")
 

@@ -186,4 +186,25 @@ class WochenberichtTest {
         assertEquals(1, hinweise.size)
         assertFalse(hinweise.single().contains("ADB", ignoreCase = true)) { hinweise.toString() }
     }
+
+    @Test
+    fun `M6-Gesamttest Befunde 2 und 4 - kein doppelter Praefix, eine Quelle fuer die Ausfaelle`() {
+        val zeilen = kette(
+            listOf(
+                Eintraege.waechter(Waechterbefund("Kiosk", Befundart.AUSFALL, "Austritt", jetzt - 4, 1)),
+                Eintraege.waechter(Waechterbefund("Kiosk", Befundart.AUSFALL, "Wachhund", jetzt - 3, 1)),
+            ),
+        )
+        val b = Wochenberichte.erstellen(zeilen, fakten())
+        assertEquals(2, b.ausfaelleWoche)
+        val form = Berichtsformen.aus(b, vonHand = true)
+        val waechter = form.abschnitte.single { it.titel == "Wächter" }.zeilen
+        assertEquals(b.ausfalltext, waechter.first())
+        assertTrue(b.kurzzeile.contains(b.ausfalltext)) { b.kurzzeile }
+        assertFalse(b.kurzzeile.contains("Ausfälle 0")) { b.kurzzeile }
+        val gruppe = Hinweisgruppe("Sicherheitsprotokoll", "Sicherheitsprotokoll: ADB-Shell", 2)
+        val doppelt = b.copy(hinweise = listOf(gruppe))
+        val h = Berichtsformen.aus(doppelt, vonHand = true).abschnitte.single { it.titel == Berichtsformen.HINWEISE }
+        assertEquals(listOf("Sicherheitsprotokoll: ADB-Shell (2×)"), h.zeilen)
+    }
 }

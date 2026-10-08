@@ -36,8 +36,15 @@ class Berichtdienst(private val d: Dienste) {
         return form
     }
 
-    /** Wochenlauf als Logzeile. */
-    fun wochenlauf(): String = "Wochenbericht: ${erstellen(vonHand = false).kopfzeile}"
+    /**
+     * Wochenlauf als Logzeile. M6-Gesamttest Befund 1: vor dem Abschluss der Einführung weder Bericht noch Meldung
+     * (wie die Export-Erinnerung); die Zähler laufen weiter.
+     */
+    fun wochenlauf(): String {
+        val eingefuehrt = runCatching { d.daten.einfuehrung.lesen().abgeschlossen }.getOrDefault(false)
+        if (!eingefuehrt) return EINFUEHRUNG_OFFEN
+        return "Wochenbericht: ${erstellen(vonHand = false).kopfzeile}"
+    }
 
     /** Gespeicherte Berichte, neueste zuerst (`null` = unlesbar). */
     fun berichte(): List<Berichtsform>? = d.daten.berichte.berichte()
@@ -78,5 +85,6 @@ class Berichtdienst(private val d: Dienste) {
 
     companion object {
         const val TITEL: String = "Wochenbericht"
+        const val EINFUEHRUNG_OFFEN: String = "Wochenbericht: Einführung offen – kein Bericht, keine Meldung"
     }
 }

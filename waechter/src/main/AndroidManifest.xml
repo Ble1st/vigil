@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- :waechter: Paketsichtbarkeit für den Standard-Apps-Leser (#11) – der eigentliche Startbildschirm, wenn Vigils
+     Kiosk-Alias die HOME-Rolle hält (M6-Gesamttest Befund 5). Gleiche Abfrage steht auch in :geraet. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+</manifest>

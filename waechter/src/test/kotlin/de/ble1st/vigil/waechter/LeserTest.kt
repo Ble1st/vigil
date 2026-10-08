@@ -34,6 +34,16 @@ class LeserTest {
     }
 
     @Test
+    fun `Standard-Apps - Vigils Kiosk-Alias als Startbildschirm zaehlt nicht, der eigentliche Launcher bleibt`() {
+        val eigen = "de.ble1st.vigil"
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val kandidaten = listOf(eigen to 10, "android" to 5, launcher to 0)
+        assertEquals(launcher, StandardAppsLeser.startbildschirm(eigen, kandidaten, eigen))
+        assertEquals(launcher, StandardAppsLeser.startbildschirm(launcher, kandidaten, eigen))
+        assertEquals(null, StandardAppsLeser.startbildschirm(eigen, listOf(eigen to 1), eigen))
+    }
+
+    @Test
     fun `Bedienungshilfen - Komponenten, System und Freigabe nicht fremd, unbekannt fremd`() {
         systemApp("com.android.talkback")
         Settings.Secure.putString(
