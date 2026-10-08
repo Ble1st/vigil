@@ -1,10 +1,11 @@
 # Stand Vigil
 
 **Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
-Reaktionen – Durchlauf 2 von 4** (Fehlversuchs-Schutz, Displaysperre, Biometrie-Kanarienvogel, Boot-Spur mit
-abgesichertem Start und unerwartetem Neustart, Notfall-PIN; M4-Gesamttest-Befunde; E-76…E-80; Dl. 1: USB, Diebstahl-
-Sperre, Alarme, Neustarts). Offen: Sonnet-Test „Emulatortest M5 Dl. 2“ (Anleitung unten; Dl. 1 lief parallel). M4 abgeschlossen (Gesamttest `docs/GERAETETEST-VIGIL-M4-2026-10-08.md`), M3 im Kern grün, M2 grün,
-M1 abgeschlossen, M0 grün.
+Reaktionen – Durchlauf 3 von 4** (SIM-Notschalter, Offline, Netzweg mit WLAN-/Bluetooth-Sperre und L5, Funk-Auto-Aus,
+Reaktionstabelle einstellbar, Ereignisarten 30/30; E-81…E-84; M5-D2-Befund Notfall-PIN gespeichert; Dl. 1/2: USB,
+Diebstahl-Sperre, Alarme, Neustarts, Gerät in fremder Hand, Notfall-PIN). Offen: Sonnet-Test „Emulatortest M5 Dl. 3“
+(Anleitung unten). M5 Dl. 2 getestet (`docs/GERAETETEST-VIGIL-M5-D2-2026-10-08.md`), M4 abgeschlossen, M3 im Kern
+grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -676,6 +677,81 @@ M1 abgeschlossen, M0 grün.
   `:kern` 9 278 (vorher 8 361), `:laufzeit` 1 994 (1 943), `:daten` 1 994 (1 876), `:app` 1 459 (1 398; `src/debug`
   1 637), `:waechter` 606 (560), `:ui` 6 708 (6 626), `:geraet` 1 421, `:design` 1 127. versionCode bleibt 5.
 
+### M5 Durchlauf 3 (SIM, Offline, Netzweg, Funk-Auto-Aus, Reaktionswahl; E-81…E-84) – 08.10.2026
+
+- **Entscheidungen E-81…E-84** im Plan (Supervisor) und umgesetzt: **E-81** `NOTFALL_PIN` erlaubt nur `MELDEN`
+  (stumm), `SPERREN`, `NEUSTART_BFU` – einzige Art der ausdrücklichen Ausnahmeliste `Reaktionstabelle.
+  AUSNAHMEN_GRUNDMENGE` (Grundmenge für alle übrigen; PE-Z angepasst); **E-82** jeder Fehlversuch ab der Schwelle
+  löst `FEHLVERSUCHE_SCHWELLE` erneut aus, bis eine Entsperrung gelingt (PF-S1 neu; Schleifenschutz 1×/10 min, nie bei
+  Anruf, nur AFU bleibt); **E-83** die Notfall-Sperre „jede Eingabe falsch bis zum Neustart“ ist persistent
+  (`sicherheit/notfall.json`, `BOOT_COUNT` des Auslösens, Port `Notfallmarke`; unlesbar ⇒ nur der Speicherstand, nie
+  Dauersperre); **E-84** Debug `ausfall_test --es id <WAECHTER>`.
+- **Katalog geprüft:** `wifi_state` und `bluetooth` sind Experte-IDs (seit M1; Maßnahmen `DISALLOW_CHANGE_WIFI_STATE`,
+  `DISALLOW_BLUETOOTH`). `sim_killswitch`, `offline_watch`, `radio_auto_off` gibt es **nicht** – nicht angelegt, als
+  **Automatik-Einstellungen** gelöst (wie E-26): `Einstellwerte.simNotschalter` (Standard aus, Warden „nichts tun“),
+  `offlineSchwellen` ⊆ {15, 30, 60, 120} (Standard leer = aus, Warden ohne Regel), `funkAusWlan`/`funkAusBt`
+  (Standard aus, E-18), `funkAusMinuten` ∈ {1, 5, 15, 30, 60, 120} (Standard 15). Speicher `zustand/werte.json`;
+  Oberfläche Dl. 4 (hinter `werteMitPin`), jetzt Debug `automatik_werte`.
+- **Netz-Automaten** (`:kern/automatik/Netzautomaten.kt`, rein; ein gemeinsamer persistenter `Netzstand` in
+  `zustand/netz.json`, Befehl `Stand` **vor** allen Ereignissen; ein neuer Boot verwirft alle Laufzeit-Marken):
+
+  | # | Automat | Auslöser | Wirkung | Persistenz |
+  |---|---|---|---|---|
+  | 38 | `SimNotschalter` (Einstellung `simNotschalter`) | `SIM_STATE_CHANGED`, Bildschirm aus/an, Entsperren, Boot, 6 h, Alarm `SIM_FRIST` | Übergang Slot **BEREIT → FEHLT** im selben Boot **und** Keyguard gesperrt ⇒ `SIM_ENTNOMMEN_GESPERRT` (GEFAHR, Nutzlast `frist=offen`: nur **MELDEN** sofort) + Alarm `SIM_FRIST` (+15 s, Abbruch-Fenster). Entsperrt in der Frist oder SIM wieder da ⇒ Zeile „Reaktion abgebrochen … (das Ereignis bleibt)“; Frist abgelaufen, gesperrt, Slot leer ⇒ Reaktion mit `frist=abgelaufen` (Standard `SPERREN`, optional `KIOSK_EIN` – „kommt in M6“, `NEUSTART_BFU`), ohne zweite Meldung; SIM-Zustand unlesbar ⇒ Frist bis zu 4× verlängert, dann Abbruch. Entsperrt entnommen ⇒ nur Zeile. Neuer Boot ⇒ nur Grundlinie. **Höchstens eine Auslösung je `BOOT_COUNT`** (PS-1). **Kein Löschen.** | SIM je Slot, Frist (Slot, Beginn, Boot, Versuche), `simAusgeloest` |
+  | 39 | `Offline` (Einstellung `offlineSchwellen`) | jeder Automaten-Eingang (Netz-Rückruf `registerDefaultNetworkCallback` ⇒ Signal `NETZ`, Bildschirm, Entsperren, Alarme, 6 h, Dienststart) | Marke „offline seit“ (`elapsedRealtime`) beim ersten Eingang ohne Standardnetz; je Schwelle **genau einmal** je Phase `OFFLINE_SEIT` (WARNUNG, `minuten`), aufsteigend; online ⇒ Marke und Schwellen weg (Zeile „wieder online nach n min“, nur wenn etwas gemeldet war) – PO-1. Reaktion Standard `MELDEN`, erlaubt u. a. `SPERREN`, `KIOSK_EIN`. **Kein Minutentakt** (Entscheidungsvorschlag unten) | Marke, gemeldete Schwellen |
+  | 40 | `Netzweg` (`wifi_state` im Soll bzw. Diebstahl-Sperre) | jeder Eingang | Mobilfunkweg weg (SIM nicht bereit, Flugmodus, mobile Daten aus, unlesbar **oder** > 5 min offline) ⇒ `Auftrag.Laufzeit(netzweg, {wifi_state}, an=false)`: **Laufzeitwirkung ausgesetzt, Soll bleibt**, Pfadzeile „Netzweg: [wifi_state] ausgesetzt (Soll bleibt)“ + Zustand „Netzweg: WLAN-Sperre ausgesetzt – kein Mobilfunk-Datenweg (Grund); Soll bleibt“; Weg zurück ⇒ `an=true`: Selbsttest + Prüfstelle wie der Abgleich (L5 mit frischen Fakten, fail-closed) ⇒ „wieder wirksam“. Hält die Diebstahl-Sperre `no_change_wifi_state`/`no_config_mobile_networks`, gibt sie sie zurück (eigene Besitzliste) | Besitzliste `netzweg` (= ausgesetzte Soll-IDs) |
+  | 41 | `FunkAutoAus` (Einstellungen `funkAusWlan`/`funkAusBt`/`funkAusMinuten`) | Alarm `FUNK_AUS` (Kette alle max(5 min, Frist/3), Termin-Selbstheilung), 6 h, Boot | WLAN/BT an **und** unverbunden seit der Frist ⇒ `AndroidFunk.aus` (Zeile „… automatisch abgeschaltet“, Hinweis ohne Meldung wie Warden W2-C4; Fehler ⇒ Ausfall „Funk-Auto-Aus“); unlesbar = verbunden (nie abschalten); WLAN ruht mit `wifi_state` im Soll (nicht ausgesetzt). Setzt nie eine Restriktion, nie Soll | Leerlauf-Marken je Funk |
+
+- **Diebstahl-Sperre #29** um `no_change_wifi_state` + `no_config_mobile_networks` erweitert – **nur mit belegtem
+  Mobilfunkweg** (gleiche Netzweg-Prüfung `Netzweg.grund`), sonst die Warden-Grundliste wie bisher.
+- **Laufzeitpfad, Sonderfall Netzweg** (`kern/aenderung/Laufzeitpfad`): Besitzer `netzweg` nennt **Soll-IDs**, nur
+  `wifi_state` aussetzbar (jedes andere Ziel ⇒ `VERWEIGERT`); Aussetzen = Lockerung der Wirkung (Liste **vor** der
+  Wirkung, keine Prüfstelle – Grundregel „Lockerung ⇒ erlaubt“), Wiederherstellen nur Eigenes mit Prüfstelle
+  (Anfrage `Abgleich`). Jede tatsächliche Netzweg-Änderung schreibt eine Zeile (Plan §2.6), sonst gilt E-77.
+  Der **Soll-Abgleich** lässt ausgesetzte IDs in Ruhe (`SollAbgleich.bewerten(…, ausgesetzt)`, `Abgleichlauf`), sonst
+  stellte er die WLAN-Sperre ohne Netz wieder her.
+- **L5** (`wifi_state` ohne Mobilfunkweg ⇒ `L5_KEIN_NETZWEG`) war seit M1 verdrahtet; jetzt mit Tests am Pfad (PN-W1,
+  Einzelschalter verweigert). Warden-Vektoren unverändert grün.
+- **WLAN/BT aus** (`:geraet/AndroidFunk`, einzige Stelle): `WifiManager.setWifiEnabled(false)` und
+  `BluetoothAdapter.disable()` – für normale Apps seit API 29 bzw. 33 wirkungslos, für den **Device Owner
+  ausdrücklich ausgenommen** (AOSP „Deprecation Exemptions: Device Owner“; Warden live bestätigt); Erfolg nur bei
+  Rückgabe `true`, BT braucht `BLUETOOTH_CONNECT` (E-67, selbst gewährt). Neues Recht `CHANGE_WIFI_STATE` (normal).
+  Die Reaktionen `WLAN_AUS`/`BT_AUS` wirken jetzt echt (bisher „kommt“); `WLAN_AUS` wird bei gesperrtem WLAN-Schalter
+  (`wifi_state` im Soll) übersprungen (Warden `AUDIT_WLAN_AUS_UEBERSPRUNGEN`).
+- **Alarme:** `FUNK_AUS` (4205) und `SIM_FRIST` (4206) sind gebaut (alle vier `gebaut`); Termin-Selbstheilung kennt
+  beide (Funk aktiv mit Einstellung, SIM-Frist aktiv mit offener Frist dieses Boots).
+- **Reaktionstabelle einstellbar (E-13):** `Auftrag.Reaktionswahl` durch den Pfad (nur OBERFLAECHE, frische PIN auch
+  zum Verschärfen, Kopfzeile vor dem Speichern, `zustand/reaktionen.json`); Validierung gegen die erlaubte Menge
+  inkl. E-81; **Standard wiederherstellen** = Wahl der Standardbelegung (die Zeile entfällt). Oberfläche Dl. 4, jetzt
+  Debug `reaktion_setzen`.
+- **Ereignisarten 30/30:** `SIM_ENTNOMMEN_GESPERRT` und `OFFLINE_SEIT` haben echte Erzeuger
+  (`kern/automatik/Netzautomaten`); Klartexte „SIM entnommen“, „Gerät offline“. Konsist-Regel „jede Ereignisart hat
+  einen Produktionserzeuger“ **eingeschaltet** (`@Disabled` entfernt, `OFFEN` leer).
+- **Wächter-Gesundheit** je neuem Automaten (`SIM_NOTSCHALTER`, `OFFLINE`, `NETZWEG`, `FUNK_AUS`; Texte in `:ui`,
+  Seite Automatik in Dl. 4). Anker: Netz-Rückruf, SIM-Signal ⇒ Eingänge `SimWechsel`, `Netzwechsel`; 6-h-Lauf ⇒
+  `Takt`.
+- **Konsist** +2 / 1 eingeschaltet: „WLAN-/BT-Schalten nur in `:geraet`“ (`setWifiEnabled(`, `.disable()/.enable()`;
+  Lesen über `BluetoothAdapter` in `:waechter` bleibt, E-67), „`Auftrag.Laufzeit(Besitzer.NETZWEG` nur im
+  Netzweg-Automaten“ (Positivliste der Laufzeitwirkung um den Netzweg erweitert); Erzeuger-Regel vollständig.
+- **M5-D2-Befunde (Koordinator, vorrangig):** **1 (HOCH) Notfall-PIN wurde nie gespeichert** – `PinSpeicher`
+  (`daten/speicher/Sicherheitsspeicher.kt`) las/schrieb nur `pin` und `codes`; das Feld `notfall` fehlte, die Angabe
+  „`:daten/PinSpeicher` Feld `notfall`“ in Dl. 2 war falsch (die Tests liefen nur im Arbeitsspeicher). Jetzt
+  `PinForm(pin, codes, notfall)` (fehlendes Feld = keine Notfall-PIN), Datei-Rundweg-Test in `:daten`
+  (`SpeicherTest` „Notfall-PIN Datei-Rundweg …“: schreiben → neue Instanz → Hash gleich, Altdatei, PIN-Wechsel
+  behält ihn); die E-83-Marke `NotfallSpeicher` hat ebenfalls einen Datei-Rundweg (`NetzspeicherTest`). **2** über
+  der Schwelle „Fehlversuch 6 (über der Schwelle 5)“ statt „6/5“. **7/ANR** bei `SECURITY_LOGS_AVAILABLE` unter
+  Last: der Empfänger (`laufzeit/anker/VigilAdminEmpfaenger`) reiht schon nur ein (`Verteiler.einreihen` →
+  `launch`, kein Warten, kein `goAsync`); neue Konsist-Regel sichert das ab. Die ANR-Zeit fällt in den Prozessstart
+  unter Last (Load 7–47, gleichzeitig ANRs in SystemUI/Launcher) [Einschätzung] – am Core-M6 gegenprüfen.
+  **4** Anleitungen: `adb reboot` schickt **kein** `ACTION_SHUTDOWN` (Boot-Spur „unerwartet“ ist richtig), für
+  „sauber“ `svc power reboot`; eine pausierte App zeigt den System-Dialog „Blocked by work policy“.
+- Tests: gesamt **709** (665 Unit + 44 Konsist, **0** abgeschaltet; vorher 689); neu u. a. **PS-1**, **PS-2**,
+  **PO-1**, **PN-W1**, **PR-1**, **PF-S1** (neu, E-82), **PE-Z** (E-81), E-83 (Prozessneustart), Netzstand-/Werte-/
+  Notfall-Rundwege, Diebstahl mit/ohne Mobilfunkweg, Funk-Auto-Aus, Termin-Selbstheilung FUNK_AUS/SIM_FRIST, Alarme
+  (Robolectric), Konsist +3 und Erzeuger-Regel eingeschaltet. Zeilen `main`: `:kern` 9 969 (vorher 9 278),
+  `:laufzeit` 2 078 (1 994), `:daten` 2 101 (1 994), `:geraet` 1 548 (1 421), `:app` 1 484 (1 459; `src/debug` 1 875,
+  vorher 1 637), `:waechter` 606, `:ui` 6 713 (6 708), `:design` 1 127. versionCode bleibt 5.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -789,6 +865,22 @@ Bewerter, Pipeline (Entprellung 60 s, Flutschutz, Protokoll), Reaktionstabelle u
 | `biometrie_test` | – | der echte Biometrie-Wächter gegen eine **Kopie** der Grundlinie („aktiv“) mit einem Kanarienschlüssel, der „ungültig“ meldet ⇒ `BIOMETRIE_NEU` GEFAHR; Zustandszeile „Kanarienschlüssel neu angelegt“; `echter Kanarienschlüssel vorhanden=false` am Emulator (keine Biometrie) |
 | `boot_spur` | optional `--ez shutdown true\|false` (Standard true), `--ez safe true`, `--ei luecke n`, `--ez vigil true` | synthetischer Übergang „BOOT_COUNT − 1 − Lücke → jetzt“ durch den echten Bewerter: `shutdown false` ⇒ `UNERWARTETER_NEUSTART` HINWEIS (keine Meldung); `vigil true` ⇒ „von Vigil veranlasst“, nie unerwartet (PB-2); `safe true` ⇒ `ABGESICHERTER_START` WARNUNG (mit `safe_boot` im Soll GEFAHR); `luecke 1` ⇒ „vermutlich abgesicherter Modus“ WARNUNG. Zeile `boot_spur … meldungen=[…]`, `echte Spur unverändert …` |
 | `notfall_pin_setzen` | `--es pin <6–16 Ziffern>`, optional `--ez entfernen true` | Notfall-PIN setzen/entfernen **ohne Haupt-PIN (nur Debug**; `src/main`: Einstellungen in Dl. 4 hinter frischer PIN): `Gesetzt`, `GleichHauptPin`, `Mangel`, `KeineHauptPin`. **Eingabe nur über den echten PIN-Dialog** (z. B. Einstellungen → „PIN prüfen“) |
+
+**Seit M5 Dl. 3** – `U` (`AutomatikDebugReceiver`) und `W` (`WaechterDebugReceiver`), Ausgabe
+`logcat -d -s VigilDebug:I VigilAutomatik:I VigilSignal:I Vigil:I`. Synthetisch sind nur SIM-Zustand, Netz und
+Mobilfunkweg (eigener Ausführer mit Debug-Fakten); Automaten, Pfad, Besitzlisten, Alarme, Pipeline, Reaktionen echt.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `${U} sim_test` | `--ez gesperrt true` (Standard), `--ez echt_frist true` | schaltet den Notschalter ein (Debug ohne PIN), Grundlinie Slot 0 BEREIT, dann FEHLT ⇒ `SIM_ENTNOMMEN_GESPERRT` + Alarm `SIM_FRIST`; ohne `echt_frist` wird der echte Alarm abgesagt (sonst bricht der echte Ausführer am entsperrten Emulator ab) |
+| `${U} sim_entsperrt` | – | Eingang `ENTSPERRT` mit offener Frist ⇒ „Reaktion abgebrochen … (das Ereignis bleibt)“ |
+| `${U} sim_frist` | `--ez gesperrt true` | Frist-Ende jetzt, Slot 0 FEHLT ⇒ Reaktion nach der Frist (Standard `SPERREN`) |
+| `${U} offline_test` | `--ei minuten n` (Standard 30), `--es schwellen 15,30,60,120` | Offline-Marke vor n min (Debug), Eingang `Takt` ohne Netz ⇒ `OFFLINE_SEIT` je erreichter Schwelle |
+| `${U} netzweg_test` | `--ez mobilfunk true\|false`, `--ez gesperrt true`, `--ez soll true` | Netz-Automaten mit synthetischem Mobilfunkweg; `soll true` = nur Plan mit `wifi_state` im Soll (nichts ausgeführt, E-53) |
+| `${U} funk_aus_jetzt` | `--es funk WLAN\|BT`, `--ez direkt true` | Leerlauf-Marken auf „Frist abgelaufen“, Alarm `FUNK_AUS` verarbeiten; `direkt` = `AndroidFunk.aus` (Device-Owner-Ausnahme belegen; danach `svc wifi enable`) |
+| `${U} automatik_werte` | `--ez sim`, `--es schwellen`, `--ez wlan`, `--ez bt`, `--ei funk_minuten` | Automatik-Einstellungen **ohne PIN** (Debug), danach Termin-Selbstheilung |
+| `${U} reaktion_setzen` | `--es art <ART> --es aktionen "MELDEN,SPERREN"` [`--es id <katalogId>`] bzw. `--ez standard true` | E-13 über den echten Pfad (OBERFLAECHE, simulierte PIN: `versuch=1 BRAUCHT_FRISCHE_PIN`, `versuch=2 …`), danach `jetzt=… eigen=… erlaubt=…` |
+| `${W} ausfall_test` | `--es id <WAECHTER>` | E-84: Ausfall über die echte Gesundheit ⇒ Meldung `warnungen`, Deep-Link `Waechter/{id}` (einmal je Ausfall; `lauf --es id` meldet die Rückkehr) |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -962,7 +1054,7 @@ zeigt dann „entprellt (60 s)“), höchstens 10 je Art und Stunde (Flutschutz)
 |---|---|---|
 | Grundlinien Dl. 3 | nach dem Start `${W} zustand` | 18 Wächter-Zeilen (neu `ZERO_TRUST` – ohne Grundlinie, `APP_PRUEFUNG`, `KENNUNGEN`, `KONTEN`, `DATENTRAEGER` mit `bekannt=…`, `UHR`, `AUTO_REVOKE`, `BERECHTIGUNGEN`); `zustand uhr=Uhrstand(…markeMs=…)`; Protokoll: Zustand „Grundlinie gesetzt: n Dritt-Apps, davon k auffällig“ (App-Prüfung), „Uhr-Marke gesetzt“; `Prozessanker gebunden: Empfänger/Beobachter 3/12` (bzw. 3/11, falls ein Rückruf fehlt) |
 | V-M4-08 a Zero-Trust an | `${A} setzen --es id app_allowlist_suspension --ez ziel true` (App-Logik, ungefährlich; meldet der Pfad `BRAUCHT_BESTAETIGUNG`, mit `--ez bestaetigen true` wiederholen); `${W} zero_trust_abgleich` | `AUSGEFUEHRT … app_allowlist_suspension an GESETZT`; `lauf ZERO_TRUST: Grundlinie gesetzt (n Pakete)`; Zustand „Zero-Trust an: n Pakete als Grundlinie (nie rückwirkend)“ – **keine** vorhandene App pausiert |
-| V-M4-08 b Installation ⇒ pausiert | `adb -s emulator-5556 install testapk/build/outputs/apk/debug/testapk-debug.apk`; 5 s warten; `logcat -d -s VigilWaechter:I VigilSignal:I` | `Signal PAKET_NEU {paket=de.ble1st.vigil.testapp}`, danach `ZERO_TRUST: … neu 1` **vor** `APP_PRUEFUNG`; `${S} dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=true`; Meldung Kanal `warnungen` „Neue App pausiert: Vigil-Testapp“ mit Knopf **„Freigeben“** (Antippen öffnet die App auf der Seite **„Apps“**, Deep-Link-Karte unten); Protokoll: Änderung Herkunft Reaktion „Apps [de.ble1st.vigil.testapp]: pausieren“ + Schritt `GESETZT`, Zustand „neue App pausiert: Vigil-Testapp“, Ereignis `APP_AUFFAELLIG` (Warnung, „wurde ohne App-Store installiert“); App-Start (`${S} monkey -p de.ble1st.vigil.testapp 1`) ⇒ System-Dialog „App pausiert“ |
+| V-M4-08 b Installation ⇒ pausiert | `adb -s emulator-5556 install testapk/build/outputs/apk/debug/testapk-debug.apk`; 5 s warten; `logcat -d -s VigilWaechter:I VigilSignal:I` | `Signal PAKET_NEU {paket=de.ble1st.vigil.testapp}`, danach `ZERO_TRUST: … neu 1` **vor** `APP_PRUEFUNG`; `${S} dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=true`; Meldung Kanal `warnungen` „Neue App pausiert: Vigil-Testapp“ mit Knopf **„Freigeben“** (Antippen öffnet die App auf der Seite **„Apps“**, Deep-Link-Karte unten); Protokoll: Änderung Herkunft Reaktion „Apps [de.ble1st.vigil.testapp]: pausieren“ + Schritt `GESETZT`, Zustand „neue App pausiert: Vigil-Testapp“, Ereignis `APP_AUFFAELLIG` (Warnung, „wurde ohne App-Store installiert“); App-Start (`${S} monkey -p de.ble1st.vigil.testapp 1`) ⇒ System-Dialog „Blocked by work policy“ (M5-D2-Befund; nicht „App pausiert“) |
 | V-M4-08 c Freigeben nur mit PIN | `${W} freigeben --es paket de.ble1st.vigil.testapp`; dann `${W} zero_trust_abgleich` | `versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT bestaetigt=true`; `suspended=false`; `apps=Appstand(freigegeben=[de.ble1st.vigil.testapp] …)`; der Abgleich pausiert sie **nicht** wieder; Protokoll: Vorgang Oberfläche `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` „freigeben“ |
 | #13 App-Prüfung | `${W} app_pruefen --es paket de.ble1st.vigil.testapp` | `quelle=SIDELOAD installer=… startsymbol=true rechte=[CAMERA] befunde=[SIDELOAD] verdaechtig=true`; zweiter Aufruf ⇒ `lauf APP_PRUEFUNG: … neu gemeldet 0` (je Befundmenge einmal) |
 | #15 Berechtigungs-Wächter | `${A} setzen --es id permission_guard --ez ziel true`; `adb -s emulator-5556 install -r -g testapk/…/testapk-debug.apk` (gewährt CAMERA, Signal `PAKET_ERSETZT`); `${W} lauf --es id BERECHTIGUNGEN` | `lauf BERECHTIGUNGEN: … 1 verdächtig mit gewährten Rechten` (bzw. 0, wenn das Paket-Signal schon entzog); `${S} dumpsys package de.ble1st.vigil.testapp \| grep -A1 CAMERA` ⇒ `granted=false` mit `POLICY_FIXED`; Meldung „Rechte entzogen: Vigil-Testapp“ (Kanal `warnungen`); Protokoll Vorgang Reaktion „Rechte entziehen (alle gefährlichen)“; **nie** ein `granted=true` durch Vigil. Gegenprobe direkt: `${W} rechte_entziehen --es paket de.ble1st.vigil.testapp` ⇒ `AUSGEFUEHRT`; `rechte_entziehen --es paket com.android.settings` ⇒ `VERWEIGERT codes=[L3_KRITISCHES_PAKET]` |
@@ -1079,7 +1171,7 @@ setzen“ (auch nicht `safe_boot`, `required_password_complexity`), keine Uhrver
 | V-M5-08 Biometrie (Sim.) | `${W} lauf --es id BIOMETRIE`; `${W} biometrie_test` | `lauf …: Biometrie keine, Wächter ruht`, Zustand „Wächter ruht: keine Biometrie (Klasse 3) eingerichtet“ (einmal); Test: `BIOMETRIE_NEU` GEFAHR, Meldung `gefahr` „Neue Biometrie“; Zustand „Kanarienschlüssel neu angelegt (neue Grundlinie)“; echte Grundlinie bleibt `ruht`. Echte Biometrie: am Emulator `adb -e emu finger touch 1` setzt **keinen** Fingerabdruck ein (Einrichtung braucht die Einstellungen + Displaysperre, E-20) – Karte gelb mit Verweis auf `FremdhandTest` |
 | Boot-Spur a (Sim.) | `${W} boot_spur --ez shutdown false`; `${W} boot_spur --ez vigil true --ez shutdown false`; `${W} boot_spur --ez safe true`; `${W} boot_spur --ei luecke 1` | 1: `UNERWARTETER_NEUSTART` HINWEIS (Protokoll, **keine** Meldung); 2: Zeile „von Vigil veranlasst (Debug boot_spur)“, `meldungen=[]`; 3: `ABGESICHERTER_START` WARNUNG, Meldung `warnungen` „Abgesicherter Start“, **keine** Reaktionszeile `NEUSTART_BFU` (E-32); 4: „vermutlich im abgesicherten Modus … 1 Gerätestart ohne Vigil“ WARNUNG |
 | Boot-Spur b idempotent | `${W} lauf --es id BOOT_SPUR` zweimal; `${L} boot` | `lauf BOOT_SPUR: BOOT_COUNT n schon bewertet ereignisse=0` (beide), Boot-Schritt `Boot-Spur: BOOT_COUNT n schon bewertet` (PB-1) |
-| Boot-Spur c sauber (**Neustart**) | `adb -s emulator-5556 shell svc power reboot` (geht über `ShutdownThread` ⇒ `ACTION_SHUTDOWN`); danach `logcat -d -s VigilWaechter:I VigilTakt:I` | vor dem Neustart `VigilWaechter: BOOT_SPUR: Shutdown-Marke gesetzt`; danach Zustand „Neustart BOOT_COUNT n → n+1: sauber heruntergefahren“, **kein** Ereignis. Gegenprobe `adb reboot` [Wissen, ungeprüft: `adb reboot` setzt `sys.powerctl` direkt und schickt womöglich **kein** `ACTION_SHUTDOWN`] – Ergebnis „sauber“ oder `UNERWARTETER_NEUSTART` HINWEIS berichten |
+| Boot-Spur c sauber (**Neustart**) | `adb -s emulator-5556 shell svc power reboot` (geht über `ShutdownThread` ⇒ `ACTION_SHUTDOWN`); danach `logcat -d -s VigilWaechter:I VigilTakt:I` | vor dem Neustart `VigilWaechter: BOOT_SPUR: Shutdown-Marke gesetzt`; danach Zustand „Neustart BOOT_COUNT n → n+1: sauber heruntergefahren“, **kein** Ereignis. Gegenprobe `adb reboot`: schickt **kein** `ACTION_SHUTDOWN` (belegt im Emulatortest M5 Dl. 2) ⇒ `UNERWARTETER_NEUSTART` HINWEIS ist richtig; für „sauber“ immer `svc power reboot` |
 | Boot-Spur d unerwartet (**Neustart**) | `adb -s emulator-5556 emu kill`, `tools/emulator.sh start` (ohne Snapshot), App-Prozess abwarten | Protokoll `UNERWARTETER_NEUSTART` HINWEIS „Unerwarteter Neustart ohne sauberes Herunterfahren …“, Zustand „Neustart BOOT_COUNT … : unerwartet (kein Herunterfahren gesehen)“, **keine** Meldung, keine Neustart-Reaktion |
 | Notfall-PIN (**Neustart**) | `${W} notfall_pin_setzen --es pin <Haupt-PIN>` (⇒ `GleichHauptPin`), dann `--es pin <andere Test-PIN>` (⇒ `Gesetzt`); Bildschirmschutz aus; Start → Einstellungen → „PIN prüfen“: zuerst eine **falsche** PIN, dann die **Notfall-PIN** eingeben | `GleichHauptPin`, dann `Gesetzt`, Protokoll SICHERHEIT „Notfall-PIN gesetzt“ (ohne PIN); falsche PIN ⇒ „Falsche PIN (Fehlversuche: 1)“; Notfall-PIN ⇒ Dialog zeigt **ebenso** „Falsche PIN (Fehlversuche: 2)“, **keine** Benachrichtigung (`dumpsys notification` ohne neue Vigil-Meldung), Protokoll Ereignis `NOTFALL_PIN` GEFAHR + `NOTFALL_PIN: MELDEN – übersprungen: stumm (keine Benachrichtigung)` + `NEUSTART_BFU – Neustart wird ausgelöst`, Emulator startet neu; Meldungen-Seite zeigt sie **nicht**; nach dem Start Haupt-PIN wieder „richtig“, Boot-Spur „von Vigil veranlasst (Reaktion NOTFALL_PIN)“. Am Ende `notfall_pin_setzen --ez entfernen true` |
 | M4-Befunde | Apps: Test-APK installieren, „Freigeben“, „Vertrauen geben“/„Vertrauen entziehen“; PIN-Dialog: falsche PIN, dann sofort 6 Ziffern per `input tap` (Koordinaten aus dem Dump **vor** der falschen PIN); Simulator-Seite; `${W} uhr_test`; Wächter-Seite; nach `adb reboot` Protokoll | Status sofort „freigegeben“ bzw. „vertraut“ und Knopf gewechselt (Befunde 3/5); Knopf „Vertrauen entziehen“ **ohne** „(mit PIN)“ und ohne PIN-Dialog (E-80); alle 6 Ziffern zählen, die Meldungszeile hat festen Platz (Befund 14); Simulator-Knöpfe „UHR_VERSTELLT (WARNUNG)“, „SICHERHEITSPROTOKOLL (GEFAHR)“ und Logzeile `simulator … (Stufe …, Kanal …)` = tatsächliche Stufe; `uhr_test` Text „+2 h“ bzw. „−2 h“, Protokollzeit = jetzt (Befund 6); Vor-Neustart-Zeile „keine – Android lieferte keine …“ bzw. „… aus (nicht im Soll)“ (Befund 12); `appops set de.ble1st.vigil.testapp SYSTEM_ALERT_WINDOW allow` ⇒ `OVERLAY_NEU` für die Test-App echt (Befund 9) |
@@ -1094,29 +1186,66 @@ Stufenwechsel (Stufen-Seite), Neustart-Kachel mit ‹PIN› (angekündigter Neus
 Am Ende: `daily_reboot` aus (PIN-Simulation), Notfall-PIN entfernt, `fehlversuch --ez richtig true` oder
 `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-D2-2026-10-08.md`.
 
+## Emulatortest M5 Dl. 3 – Anleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset`, **neu gebaute** Debug-APK (versionCode 5, Commit laut Info) installieren, App
+einmal öffnen. Abkürzungen wie oben (`A`, `L`, `W`, `U`, `S=adb -s emulator-5556 shell`); Log über
+`adb -s emulator-5556 logcat -d -s VigilDebug:I VigilAutomatik:I VigilSignal:I Vigil:I`, Protokoll über die Seite
+Protokoll, Meldungen per `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`. **Synthetisch:** SIM, Offline
+und Mobilfunkweg werden nur als Debug-Fakten eingespeist (die Emulator-SIM, `gsm`-Befehle und der Telnet-Port bleiben
+unberührt); Automaten, Pfad, Besitzlisten, Alarme, Pipeline, Reaktionstabelle und Melder sind echt. **Nie** `wifi_state`
+setzen (E-53), nie Notruf/Dialer, kein `locksettings` (E-20). **Neustart nur**, wenn eine Karte `NEUSTART_BFU`
+einstellt (hier keine).
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M5-09 a SIM entnommen (Sim.) | `${U} sim_test --ez gesperrt true`; `${U} alarme` | `sim_test Grundlinie BEREIT` (Zeile Netzstand), dann `BEREIT → FEHLT gesperrt=true → Ereignis SIM_ENTNOMMEN_GESPERRT/GEFAHR`, `geplant SIM_FRIST …`; Meldung Kanal `gefahr` „SIM entnommen“ (Text „SIM aus Slot 1 bei gesperrtem Gerät entnommen“); Protokoll: Ereignis mit `frist: offen`, Reaktionszeile `SIM_ENTNOMMEN_GESPERRT: SPERREN – übersprungen: nach der Frist (15 s), entfällt bei Entsperren`; `sim_test: echter SIM_FRIST-Alarm abgesagt`; `alarme`: `SIM_FRIST gebaut=true geplant=false termin=lauf=…` |
+| V-M5-09 b Frist abgelaufen (Sim.) | ≥ 15 s nach a: `${U} sim_frist --ez gesperrt true` | Zeile „SIM-Notschalter: Frist abgelaufen, Gerät gesperrt, Slot leer – Reaktion folgt“, `Reaktion nach Frist SIM_ENTNOMMEN_GESPERRT`; Protokoll `MELDEN – übersprungen: schon vor der Frist gemeldet`, `SPERREN – ausgeführt` (Bildschirm geht aus); **keine** zweite Meldung; `gelöscht SIM_FRIST` |
+| V-M5-09 c Entsperrt in der Frist (PS-2) | `${U} sim_test --ez gesperrt true` erst **nach** a/b in einem **neuen** Boot möglich (einmal je Boot) – daher: `${A} …` nicht nötig, stattdessen nach `tools/emulator.sh reset` erneut: `${U} sim_test --ez gesperrt true`, dann sofort `${U} sim_entsperrt` | Zeile „SIM-Notschalter: Reaktion abgebrochen – Gerät in der Frist entsperrt (das Ereignis bleibt)“, `gelöscht SIM_FRIST`; Meldung „SIM entnommen“ steht (aus a), **keine** `SPERREN`-Zeile „ausgeführt“ |
+| V-M5-09 d einmal je Boot, entsperrt nie (PS-1) | im selben Boot erneut `${U} sim_test --ez gesperrt true`; dann `${U} sim_test --ez gesperrt false` | 1: Zeile „SIM aus Slot 1 erneut entnommen – in diesem Gerätestart schon ausgelöst“, **kein** Ereignis; 2: Zeile „… bei entsperrtem Gerät entnommen – SIM-Notschalter bewusst nicht ausgelöst“, kein Ereignis |
+| V-M5-09 e echte Frist (optional) | nach `reset`: `${U} sim_test --ez gesperrt true --ez echt_frist true`, 30 s warten | der **echte** Alarm `SIM_FRIST` kommt beim echten Ausführer an (Emulator: entsperrt) ⇒ Zeile „… Reaktion abgebrochen – Gerät in der Frist entsperrt“ (`VigilAutomatik: Alarm SIM_FRIST`) |
+| V-M5-10 a Offline (Sim., PO-1) | `${U} offline_test --ei minuten 35 --es schwellen 15,30,60,120`; nochmals `${U} offline_test --ei minuten 35`; `${U} offline_test --ei minuten 65` | 1: `OFFLINE_SEIT` 15 und 30 (je WARNUNG, Kanal `warnungen` „Gerät offline“, Text „seit mindestens 15/30 Minuten offline“), aufsteigend; 2: die Marke wird neu gesetzt (Debug), daher wieder 15/30 – **im echten Betrieb** nur einmal je Phase (Unit-Test PO-1); 3: 15/30/60 |
+| V-M5-10 b Rücksetzen bei online | danach Bildschirm aus/an (`${S} input keyevent 26` zweimal) | echter Eingang mit Netz ⇒ Zeile „Wieder online nach n min ohne Netz“, `${U} lage` zeigt `offlineSeitLaufMs=null` im Netzstand |
+| V-M5-10 c Netzweg + Diebstahl (Sim.) | `${A} setzen --es id lockscreen_lockdown --ez ziel true` (falls nicht im Soll); `${U} netzweg_test --ez mobilfunk true --ez gesperrt true`; `${U} signal --es art BILDSCHIRM_AUS --ez gesperrt true`; `${U} besitzliste`; `${U} netzweg_test --ez mobilfunk false --ez gesperrt true`; `${U} besitzliste`; `${U} signal --es art ENTSPERRT` | Bildschirm aus mit Mobilfunkweg ⇒ Besitzliste `diebstahl_sperre` enthält zusätzlich `no_change_wifi_state`, `no_config_mobile_networks` (Gegenprobe `dumpsys device_policy`); `mobilfunk false` ⇒ `diebstahl_sperre zurücknehmen [no_change_wifi_state, no_config_mobile_networks]: AUSGEFUEHRT`, Zeile „Diebstahl-Sperre: WLAN-Schalter und Mobilfunk-Einstellungen freigegeben – kein Mobilfunk-Datenweg (SIM nicht bereit)“; Entsperren ⇒ Besitzlisten leer |
+| V-M5-10 d Netzweg mit `wifi_state` (nur Plan) | `${U} netzweg_test --ez mobilfunk false --ez soll true`; `${U} netzweg_test --ez mobilfunk true --ez soll true` | 1: `grund=SIM nicht bereit`, Plan `Laufzeit(… netzweg … [wifi_state], an=false)` + Zeile „Netzweg: WLAN-Sperre ausgesetzt …; Soll bleibt“; 2: kein Netzweg-Plan (nichts ausgesetzt). **Nichts** wird am Gerät gesetzt (E-53); PN-W1 belegt der Unit-Test |
+| L5 Einzelschalter | `${A} setzen --es id wifi_state --ez ziel true --es unlesbar mobileDatenAn` | `VERWEIGERT codes=[L5_KEIN_NETZWEG]` (bzw. `FAKTEN_UNLESBAR`), `ruecklesen wifi_state: ist=false imSoll=false` – **es wird nichts gesetzt** |
+| Funk-Auto-Aus | `${U} automatik_werte --ez wlan true --ez bt true --ei funk_minuten 1`; `${U} alarme`; `${U} funk_aus_jetzt`; `${U} funk_aus_jetzt --es funk WLAN --ez direkt true`; danach **`${S} svc wifi enable`**; zum Schluss `${U} automatik_werte --ez wlan false --ez bt false` | `alarm FUNK_AUS gebaut=true geplant=true … restMs≈300000`; `funk_aus_jetzt lage: Funklage(wlanAn=true, wlanVerbunden=true …)` ⇒ verbunden, **nichts** abgeschaltet (Emulator-WLAN „AndroidWifi“ ist verbunden); `direkt WLAN: Success` = Device-Owner-Ausnahme belegt (WLAN geht aus; `Failure … abgelehnt` ⇒ Befund); BT am Emulator meist „kein Bluetooth-Adapter“ ⇒ gelb; am Ende Alarm abgesagt |
+| Reaktionswahl (E-13, E-81) | `${U} reaktion_setzen --es art OFFLINE_SEIT --es aktionen "MELDEN,SPERREN"`; `${U} reaktion_setzen --es art NOTFALL_PIN --es aktionen "MELDEN,WLAN_AUS"`; `${U} reaktion_setzen --es art SIM_ENTNOMMEN_GESPERRT --es aktionen "MELDEN,KIOSK_EIN"`; `${U} reaktion_setzen --es art OFFLINE_SEIT --ez standard true` | 1: `versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT`, `jetzt=[MELDEN, SPERREN] eigen=true`; 2: `VERWEIGERT grund=NOTFALL_PIN: nicht erlaubt [WLAN_AUS]`, `erlaubt=[MELDEN, SPERREN, NEUSTART_BFU]`; 3: `AUSGEFUEHRT` (Kiosk erlaubt, Wirkung „kommt in M6“); 4: `jetzt=[MELDEN] eigen=false`; Protokollzeilen „Reaktion … → …“ (Herkunft OBERFLAECHE) |
+| E-84 Ausfall | `${W} ausfall_test --es id UHR`; Meldung antippen; danach `${W} lauf --es id UHR` | `ausfall_test UHR: …`; Meldung Kanal `warnungen` „Wächter ausgefallen“ (o. ä.), Antippen öffnet **Wächter → Uhr** (Deep-Link `Waechter/UHR`), Startseite färbt sich; nach `lauf` Zeile „wieder in Ordnung“ |
+| E-82 Fehlversuche | `${W} fehlversuch --ei anzahl 4`; `${W} fehlversuch --ei anzahl 1` (5. ⇒ Schwelle, **Neustart** angekündigt) – nur mit ≥ 10 min Abstand zu einem Reaktionsneustart; **ohne** Neustart-Wunsch stattdessen: `${U} reaktion_setzen --es art FEHLVERSUCHE_SCHWELLE --es aktionen MELDEN`, dann `fehlversuch --ei anzahl 7` | ab dem 5. Fehlversuch **jeder** ein `FEHLVERSUCHE_SCHWELLE` (6, 7, … – Nutzlast `anzahl`, je eine Meldung `warnungen`, Flutschutz ab 10/h); am Ende `fehlversuch --ez richtig true` und `reaktion_setzen --es art FEHLVERSUCHE_SCHWELLE --ez standard true` |
+| E-83 Notfall-Sperre persistent | `${W} notfall_pin_setzen --es pin <andere Test-PIN>`; Reaktion ohne Neustart: `${U} reaktion_setzen --es art NOTFALL_PIN --es aktionen MELDEN`; Einstellungen → „PIN prüfen“: falsche PIN, dann Notfall-PIN; `${S} am force-stop de.ble1st.vigil`; App öffnen, „PIN prüfen“ mit der **Haupt-PIN** | nach dem Prozessneustart ist die Haupt-PIN weiter „falsch“ (Sperre bis zum Neustart, `sicherheit/notfall.json`); kein `NEUSTART_BFU`; Aufräumen: `tools/emulator.sh reset` (neuer Boot hebt die Sperre auf) – vorher nichts weiter testen |
+
+Am Ende: Funk-Auto-Aus aus, `svc wifi enable`, Reaktionen Standard, `tools/emulator.sh reset`. Bericht
+`docs/GERAETETEST-VIGIL-M5-D3-2026-10-08.md`.
+
 ## Offen
 
-1. Sonnet-Tests „Emulatortest M5 Dl. 1“ (Bericht `docs/GERAETETEST-VIGIL-M5-D1-2026-10-08.md`, parallel zu Dl. 2) und
-   **„Emulatortest M5 Dl. 2“** (Anleitung oben). M4-Gesamttest-Befunde bearbeitet (siehe M5 Dl. 2); Befund 1 (Ausfall
-   am Emulator nicht auslösbar – Debug-Befehl für einen Wächter-Ausfall vorgeschlagen), 7 (Commit-Stempel, M7-Skript),
-   8 (Anleitung E-72, erledigt), 10 (`ENTSPERRT` am Emulator) bleiben Hinweise.
-2. Konsist-Regel 4 „Produktionserzeuger“: nur noch **2** Arten offen (`SIM_ENTNOMMEN_GESPERRT`, `OFFLINE_SEIT` –
-   M5 Dl. 3); danach wird die abgeschaltete Regel „jede Ereignisart hat einen Produktionserzeuger“ eingeschaltet.
+1. Sonnet-Test **„Emulatortest M5 Dl. 3“** (Anleitung oben). Dl. 1/Dl. 2 getestet (Berichte `docs/GERAETETEST-VIGIL-
+   M5-D1/-D2-2026-10-08.md`); M5-D2-Befund 1 (Notfall-PIN nicht gespeichert) behoben – die Notfall-PIN-Karte wird im
+   M5-Gesamttest wiederholt. M4-Befund 1 (Ausfall) jetzt mit `ausfall_test` (E-84); 7 (Commit-Stempel, M7-Skript),
+   10 (`ENTSPERRT` am Emulator) bleiben Hinweise.
+2. **Offline-Prüftakt (Entscheidungsvorschlag):** `OFFLINE_SEIT` wird nur bei Eingängen geprüft (Netz-Rückruf,
+   Bildschirm, Entsperren, Alarme, Dienststart, 6 h). Liegt ein gestohlenes Gerät offline und ungenutzt, kommt die
+   15-min-Schwelle womöglich erst mit dem 6-h-Lauf. Vorschlag: **5. Alarm `OFFLINE_PRUEFUNG`** (ELAPSED, Code 4207,
+   nur geplant, solange offline **und** Schwellen eingestellt, Zeitpunkt = nächste Schwelle; inexakt) – oder
+   alternativ die Prüfung an den Inaktivitäts-Alarm hängen (nur mit `inactivity_reboot` im Soll, daher nicht
+   allgemein). Bis zur Entscheidung: nur Eingänge + 6 h.
 3. **E-20:** echte Sperr-Belege (Entsperren/`USER_PRESENT`, Keyguard „gesperrt“, Inaktivität und Forensik ohne
    Debug-Fakt) brauchen `adb shell locksettings` am Emulator (Nutzerfreigabe) oder das Core-M6; bis dahin gelten
    V-M5-01…05 mit Debug-Fakt „gesperrt“ (01/02 auch echt über Bildschirm aus/an ohne Sperrbildschirm).
 4. USB-Hardware-Variante (`usb_data_signaling` zur Laufzeit): **E-78** – Wort + PIN beim Einschalten der Option;
    Seite Automatik und Laufzeitpfad (zur Laufzeit nur fail-closed) zusammen in Dl. 4. Bis dahin verweigert die
    Prüfstelle (L1-ADB) sie ohne Dialog; die Option hat in `src/main` keinen Weg. Am Emulator nicht prüfbar.
-5. Diebstahl-Sperre ohne WLAN-Schalter/mobile Daten (`no_change_wifi_state`, `no_config_mobile_networks`): kommen mit
-   dem Netzweg-Wächter #40 (Dl. 3, P-06).
+5. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
+   SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter; ob ein Hersteller-Build die Device-Owner-
+   Ausnahme für `setWifiEnabled`/`BluetoothAdapter.disable` respektiert, belegt erst das Core-M6 (Warden: ja).
 6. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 7. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
 8. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
 9. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
    `Update`).
 10. Boot-Spur (#35–#37) bewertet; am Core-M6 prüfen: liefert `retrievePreRebootSecurityLogs` dort Einträge (Gegenprobe
-    `TAG_OS_SHUTDOWN`), schickt `adb reboot` ein `ACTION_SHUTDOWN` [Wissen, ungeprüft], und läuft Vigil nach einem
+    `TAG_OS_SHUTDOWN`), schickt `adb reboot` dort ein `ACTION_SHUTDOWN` (Emulator: nein, M5-D2), und läuft Vigil nach einem
     Start ohne Entsperren wirklich nicht (Lücke ⇒ „vermutlich abgesicherter Modus“).
 11. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
     prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
@@ -1127,17 +1256,20 @@ Am Ende: `daily_reboot` aus (PIN-Simulation), Notfall-PIN entfernt, `fehlversuch
 15. Automaten-Termine werden nach jedem ausgeführten Richtlinien-Auftrag der Oberfläche (`Gesamtlauf.nachAuftrag`)
     und bei jedem Bildschirm aus/Entsperren geheilt; ein Debug-`setzen` plant erst beim nächsten Sperren bzw. mit
     `${U} selbstheilung`.
-16. #32 Fehlversuche: Scheitert der Reaktionsneustart (Anruf, 10-min-Schutz), meldet dieselbe Folge **kein** zweites
-    `FEHLVERSUCHE_SCHWELLE` (PF-S1 „genau eins“); Warden hielt den Zähler auf Schwelle − 1 und versuchte beim nächsten
-    Fehlversuch erneut – Entscheidungsvorschlag im Bericht.
+16. #32 Fehlversuche: seit **E-82** löst jeder Fehlversuch ab der Schwelle erneut aus (Flutschutz 10/h,
+    Neustart 1×/10 min).
 17. #34 Biometrie echt nur am Core-M6 (Fingerabdruck einrichten braucht die Displaysperre, E-20); Notfall-PIN- und
     Fehlversuchs-Seiten (Einstellung der Schwelle, Notfall-PIN einrichten) in Dl. 4.
+18. Automatik-Einstellungen SIM-Notschalter, Offline-Schwellen, Funk-Auto-Aus (keine Katalog-IDs, als Einstellwerte
+    gelöst) und die Reaktionswahl haben bis Dl. 4 nur Debug-Wege; die Wächter-Seite zeigt die neuen Automaten noch
+    nicht (Abschnitt „Kommt mit M5“ unverändert, Seite Automatik in Dl. 4).
+19. Reaktion `KIOSK_EIN` (SIM, Offline) ist wählbar, wirkt aber erst mit M6 („kommt in M6“ als Fehlschlag-Zeile).
 
 ## Nächste Schritte
 
-- Sonnet-Test „Emulatortest M5 Dl. 2“ (Anleitung oben) mit `reset` und neuer Debug-APK.
-- M5 Dl. 3: #38 SIM-Notschalter (Sperren, Alarm `SIM_FRIST`), #39 Offline, #40 Netzweg + `wifi_state`/`bluetooth` + L5,
-  #41 Funk-Auto-Aus (Alarm `FUNK_AUS`), Reaktionstabelle einstellbar (E-13); danach Erzeuger-Regel ganz an. Dl. 4:
-  Seiten Reaktionen/Automatik (mit E-78 USB-Hardware, Schwelle Fehlversuche, Notfall-PIN-Einrichtung), Simulator K-C,
-  Gesamttest M5 (mit den Karten aus M4-Befund 15), Version 0.6.0.
+- Sonnet-Test „Emulatortest M5 Dl. 3“ (Anleitung oben) mit `reset` und neuer Debug-APK.
+- M5 Dl. 4: Seiten Reaktionen (Reaktionswahl-UI) und Automatik (E-78 USB-Hardware, Fehlversuch-Schwelle, Notfall-PIN
+  einrichten, Zubehör vertrauen nur AOA, SIM-Notschalter, Offline-Schwellen, Funk-Auto-Aus), Simulator K-C, Snapshot
+  `vigil-do-gesperrt` (E-20), Gesamttest M5 (mit den Karten aus M4-Befund 15 und der Notfall-PIN-Karte), Version
+  0.6.0; Entscheidung Offline-Prüftakt (Offen 2).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).

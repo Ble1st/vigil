@@ -2,6 +2,33 @@
 
 ## Unreleased – 0.6.0 (M5 Gerät in fremder Hand, Automatiken, Reaktionen)
 
+### Durchlauf 3 – 08.10.2026 (SIM, Offline, Netzweg, Funk-Auto-Aus, Reaktionswahl; E-81…E-84)
+
+- Plan: Entscheidungen E-81 (Notfall-PIN nur Melden stumm/Sperren/Neustart, Ausnahmeliste der Grundmenge), E-82
+  (Fehlversuche über der Schwelle lösen erneut aus), E-83 (Notfall-Sperre persistent an `BOOT_COUNT`), E-84
+  (Debug `ausfall_test`).
+- `:kern/automatik/Netzautomaten`: SIM-Notschalter #38 (READY → ABSENT bei Sperre, einmal je Boot,
+  `SIM_ENTNOMMEN_GESPERRT` mit 15-s-Abbruch-Fenster `SIM_FRIST`, Reaktion außer Melden erst nach der Frist, kein
+  Löschen), Offline #39 (`OFFLINE_SEIT` je Schwelle einmal, Marke persistent), Netzweg #40 (Laufzeitwirkung von
+  `wifi_state` ohne Mobilfunkweg aussetzen, Soll bleibt; Diebstahl-Sperre gibt WLAN-Schalter/Mobilfunk zurück),
+  Funk-Auto-Aus #41 (Alarm `FUNK_AUS`); persistenter `Netzstand`.
+- Diebstahl-Sperre mit `no_change_wifi_state` und `no_config_mobile_networks`, nur mit Mobilfunkweg.
+- `:kern/aenderung/Laufzeitpfad`: Sonderfall Netzweg (Soll-IDs aussetzen/wieder wirksam, Prüfstelle wie Abgleich);
+  Soll-Abgleich übergeht ausgesetzte IDs.
+- `:kern/reaktion`: Reaktion nach der SIM-Frist (`frist`), `WLAN_AUS` ruht bei gesperrtem WLAN-Schalter,
+  Reaktionswahl mit „Standard wiederherstellen“; `:geraet/AndroidFunk` (SIM, Netz, Mobilfunkweg, WLAN/BT;
+  `setWifiEnabled`/`BluetoothAdapter.disable` als Device Owner), Reaktionen `WLAN_AUS`/`BT_AUS` echt;
+  `:daten` `NetzSpeicher`, `NotfallSpeicher`, Automatik-Werte (SIM, Offline-Schwellen, Funk-Auto-Aus);
+  `:laufzeit` Netz-Rückruf, Signale → Eingänge, 6-h-`Takt`, Alarme vollständig.
+- Ereignisarten 30/30 mit Erzeuger; Konsist-Regel „jede Ereignisart hat einen Produktionserzeuger“ eingeschaltet,
+  neu „WLAN-/BT-Schalten nur in `:geraet`“ und „Netzweg-Aufträge nur aus dem Netzweg-Automaten“.
+- Debug: `sim_test`, `sim_entsperrt`, `sim_frist`, `offline_test`, `netzweg_test`, `funk_aus_jetzt`,
+  `automatik_werte`, `reaktion_setzen`, `ausfall_test`; Anleitung „Emulatortest M5 Dl. 3“.
+- Eigenschaften PS-1, PS-2, PO-1, PN-W1, PR-1, PF-S1 (neu, E-82), PE-Z (E-81).
+- M5-D2-Befund 1 (HOCH): Notfall-PIN wird in `pin.json` gespeichert (Feld `notfall`, Datei-Rundweg-Test); Befund 2
+  Fehlversuch-Text über der Schwelle; Konsist „Device-Admin-Empfänger reiht nur ein“; Anleitungen (`svc power
+  reboot`, „Blocked by work policy“).
+
 ### Durchlauf 2 – 08.10.2026 (Gerät in fremder Hand #32–#37, Notfall-PIN #43; E-76…E-80)
 
 - Plan: Entscheidungen E-76 (Laufzeitwirkungen als `Auftrag.Laufzeit` im einen Pfad, §2.4/§6.4), E-77 (Erfolg ohne
