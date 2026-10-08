@@ -225,6 +225,23 @@ class SeitenBilderTest {
 
     @Test fun eingabe() = bild("eingabe") { EingabeInhalt(M4Beispiele.eingabe, emptySet(), false, {}) { _, _ -> } }
 
+    // --- M5 Dl. 4: Reaktionen, Automatik ---
+
+    @Test fun reaktionen() = bild("reaktionen") {
+        val b = de.ble1st.vigil.kern.reaktion.Belegung.STANDARD.mit(
+            de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT,
+            setOf(
+                de.ble1st.vigil.kern.reaktion.Reaktion(de.ble1st.vigil.kern.reaktion.Aktion.MELDEN),
+                de.ble1st.vigil.kern.reaktion.Reaktion(de.ble1st.vigil.kern.reaktion.Aktion.SPERREN),
+            ),
+        )
+        de.ble1st.vigil.ui.waechter.ReaktionenInhalt(
+            de.ble1st.vigil.ui.waechter.ReaktionenZustand(b, gelesen = true),
+            {},
+            de.ble1st.vigil.ui.waechter.Reaktionsbedienung(),
+        )
+    }
+
     @Test fun sicherheitsprotokoll() = bild("sicherheitsprotokoll") {
         SicherheitsprotokollInhalt(SicherheitsprotokollZustand(M4Beispiele.sicherheit, true), {}, {}, {}, {})
     }

@@ -21,6 +21,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
@@ -352,6 +353,10 @@ class Bedienung(
 
     override suspend fun sicherheitsprotokoll(): Sicherheitsprotokolllage? =
         strang(null) { lagen.sicherheitsprotokoll() }
+
+    // --- M5 Dl. 4: Reaktionen ---
+
+    override suspend fun reaktionsbelegung(): Belegung? = strang(null) { d.daten.reaktionen.lesen() }
 
     private companion object {
         const val TAG = "Vigil"

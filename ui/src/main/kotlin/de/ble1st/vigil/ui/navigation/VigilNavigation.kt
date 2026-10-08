@@ -70,6 +70,8 @@ import de.ble1st.vigil.ui.waechter.Meldungen
 import de.ble1st.vigil.ui.waechter.MeldungenSeite
 import de.ble1st.vigil.ui.waechter.MeldungenViewModel
 import de.ble1st.vigil.ui.waechter.Reaktionen
+import de.ble1st.vigil.ui.waechter.ReaktionenSeite
+import de.ble1st.vigil.ui.waechter.ReaktionenViewModel
 import de.ble1st.vigil.ui.waechter.Waechter
 import de.ble1st.vigil.ui.waechter.WaechterDetail
 import de.ble1st.vigil.ui.waechter.WaechterDetailSeite
@@ -160,13 +162,15 @@ private fun Ziele(
                 zurueck,
                 { w -> nav.navigate(WaechterDetail(w.name)) },
                 { nav.navigate(Meldungen) },
+                { nav.navigate(Reaktionen) },
+                { nav.navigate(Automatik) },
             )
         }
         composable<WaechterDetail> {
             WaechterDetailSeite(viewModel { WaechterViewModel(abh) }, it.toRoute<WaechterDetail>().id, zurueck)
         }
         composable<Meldungen> { MeldungenSeite(viewModel { MeldungenViewModel(abh) }, zurueck) }
-        composable<Reaktionen> { Platzhalter(Seite.REAKTIONEN) }
+        composable<Reaktionen> { ReaktionenSeite(viewModel { ReaktionenViewModel(abh) }, zurueck) }
         composable<Automatik> { Platzhalter(Seite.AUTOMATIK) }
         composable<Kiosk> { Platzhalter(Seite.KIOSK) }
         composable<Protokoll> {

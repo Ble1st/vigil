@@ -26,6 +26,7 @@ import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.plan.Planung
 import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.sicherheit.FrischePin
@@ -163,6 +164,7 @@ class TestOberflaeche(
                 stufe = a.wahl.stufe
             }
             is Auftrag.Einzeln -> wahl = Planung.einzeln(wahl, a.id, a.an)
+            is Auftrag.Reaktionswahl -> belegung = belegung?.mit(a.art, a.reaktionen)
             else -> Unit
         }
     }
@@ -287,4 +289,10 @@ class TestOberflaeche(
     override suspend fun eingabelage(): Eingabelage? = eingabe
 
     override suspend fun sicherheitsprotokoll(): Sicherheitsprotokolllage? = sicherheit
+
+    // --- M5 Dl. 4: Reaktionen ---
+
+    var belegung: Belegung? = Belegung.STANDARD
+
+    override suspend fun reaktionsbelegung(): Belegung? = belegung
 }

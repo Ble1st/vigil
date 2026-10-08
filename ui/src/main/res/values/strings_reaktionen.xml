@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seite „Reaktionen“ (M5 Dl. 4, E-13) -->
+    <string name="re_einleitung">Je Ereignis legst du fest, was Vigil tut – nur aus der für dieses Ereignis erlaubten Auswahl. Jede Änderung braucht deine PIN.</string>
+    <string name="re_kein_loeschen">Löschen gibt es nicht: Vigil löscht das Gerät nie, auch nicht als Reaktion.</string>
+    <string name="re_unlesbar">Die Reaktionstabelle ist nicht lesbar – es gilt die Standardbelegung, ändern geht gerade nicht.</string>
+    <string name="re_gruppe_fremde_hand">Gerät in fremder Hand</string>
+    <string name="re_gruppe_schadsoftware">Schadsoftware und Einstellungen</string>
+    <string name="re_gruppe_zustand">Zustandswechsel (nur gezählt)</string>
+    <string name="re_jetzt">Reaktion: %1$s</string>
+    <string name="re_standard">Standard</string>
+    <string name="re_eigen">eigene Wahl</string>
+    <string name="re_auswahl_text">Wähle eine oder mehrere Reaktionen. Angeboten wird nur, was für dieses Ereignis erlaubt ist.</string>
+    <string name="re_notfall_stumm">Notfall-PIN: Melden bleibt stumm (keine Benachrichtigung) – wer das Gerät hält, darf nichts sehen. Erlaubt sind nur Melden, Sperren und Neustart.</string>
+    <string name="re_ab_m6">wählbar, wirkt erst mit dem Kiosk (M6)</string>
+    <string name="re_richtlinien_auf">Richtlinie zum Einschalten wählen</string>
+    <string name="re_richtlinien_zu">Richtlinien-Liste schließen</string>
+    <string name="re_speichern">Mit PIN speichern</string>
+    <string name="re_standard_wiederherstellen">Standard wiederherstellen (mit PIN)</string>
+    <string name="re_mindestens_eine">Mindestens eine Reaktion wählen.</string>
+    <string name="re_nicht_erlaubt">Diese Auswahl ist für das Ereignis nicht erlaubt.</string>
+    <string name="re_gespeichert">Reaktion gespeichert.</string>
+    <string name="re_nicht_gespeichert">Die Reaktion wurde nicht gespeichert.</string>
+
+    <!-- Aktionen -->
+    <string name="ak_melden">Melden</string>
+    <string name="ak_sperren">Sperren</string>
+    <string name="ak_neustart_bfu">Neustart (alle Daten wieder verschlüsselt)</string>
+    <string name="ak_richtlinie_ein">Richtlinie einschalten</string>
+    <string name="ak_stufe_anheben">Stufe auf Festung anheben</string>
+    <string name="ak_wlan_aus">WLAN ausschalten</string>
+    <string name="ak_bt_aus">Bluetooth ausschalten</string>
+    <string name="ak_kiosk_ein">Kiosk einschalten</string>
+    <string name="ak_pakete_pausieren">App pausieren</string>
+    <string name="ak_rechte_entziehen">Rechte der App entziehen</string>
+
+    <!-- Ereignisarten (Klartext) -->
+    <string name="ea_bedienungshilfe_neu">Neue Bedienungshilfe</string>
+    <string name="ea_zugriff_neu">Neuer Benachrichtigungszugriff</string>
+    <string name="ea_geraeteadmin_neu">Neuer Geräteadministrator</string>
+    <string name="ea_autofill_neu">Autofill-Dienst gewechselt</string>
+    <string name="ea_overlay_neu">Neues Overlay-Recht</string>
+    <string name="ea_app_auffaellig">Auffällige App</string>
+    <string name="ea_adb_an">USB-Debugging eingeschaltet</string>
+    <string name="ea_nutzer_ca_neu">Neues Nutzer-Zertifikat</string>
+    <string name="ea_sicherheitsprotokoll">Alarm aus dem Sicherheitsprotokoll</string>
+    <string name="ea_standard_app_geaendert">Standard-App geändert</string>
+    <string name="ea_kennung_geaendert">Gerätekennung geändert</string>
+    <string name="ea_konto_geaendert">Konto hinzugefügt oder entfernt</string>
+    <string name="ea_datentraeger_ein">Datenträger eingesteckt</string>
+    <string name="ea_datentraeger_aus">Datenträger entfernt</string>
+    <string name="ea_uhr_verstellt">Uhr verstellt</string>
+    <string name="ea_soll_abweichung">Richtlinie weicht vom Soll ab</string>
+    <string name="ea_protokoll_bruch">Protokoll verändert</string>
+    <string name="ea_usb_bei_sperre">USB-Verbindung bei gesperrtem Gerät</string>
+    <string name="ea_fehlversuch">Fehlversuch an der Displaysperre</string>
+    <string name="ea_fehlversuche_schwelle">Fehlversuche über der Schwelle</string>
+    <string name="ea_displaysperre_schwaecher">Displaysperre geschwächt</string>
+    <string name="ea_biometrie_neu">Neue Biometrie</string>
+    <string name="ea_abgesicherter_start">Abgesicherter Start</string>
+    <string name="ea_unerwarteter_neustart">Unerwarteter Neustart</string>
+    <string name="ea_sim_entnommen_gesperrt">SIM bei gesperrtem Gerät entnommen</string>
+    <string name="ea_offline_seit">Gerät offline</string>
+    <string name="ea_notfall_pin">Notfall-PIN eingegeben</string>
+    <string name="ea_bildschirm_aus">Bildschirm aus</string>
+    <string name="ea_entsperrt">Gerät entsperrt</string>
+    <string name="ea_gestartet">Gerät gestartet</string>
+</resources>

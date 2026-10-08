@@ -35,13 +35,20 @@ import java.time.format.DateTimeFormatter
 
 /** Wächter-Seite mit ViewModel. */
 @Composable
-fun WaechterSeite(vm: WaechterViewModel, zurueck: () -> Unit, oeffnen: (Waechter) -> Unit, meldungen: () -> Unit) {
+fun WaechterSeite(
+    vm: WaechterViewModel,
+    zurueck: () -> Unit,
+    oeffnen: (Waechter) -> Unit,
+    meldungen: () -> Unit,
+    reaktionen: () -> Unit = {},
+    automatik: () -> Unit = {},
+) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    WaechterInhalt(z, zurueck, oeffnen, meldungen, vm::jetztPruefen)
+    WaechterInhalt(z, zurueck, oeffnen, meldungen, vm::jetztPruefen, reaktionen, automatik)
 }
 
 /**
@@ -56,6 +63,8 @@ fun WaechterInhalt(
     oeffnen: (Waechter) -> Unit,
     meldungen: () -> Unit,
     pruefen: () -> Unit,
+    reaktionen: () -> Unit = {},
+    automatik: () -> Unit = {},
 ) {
     VigilSeite(titel = stringResource(R.string.seite_waechter), zurueck = zurueck) {
         if (!z.gelesen) {
@@ -74,6 +83,14 @@ fun WaechterInhalt(
             onClick = meldungen,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
         ) { Text(stringResource(R.string.seite_meldungen)) }
+        OutlinedButton(
+            onClick = reaktionen,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("zu_reaktionen"),
+        ) { Text(stringResource(R.string.seite_reaktionen)) }
+        OutlinedButton(
+            onClick = automatik,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("zu_automatik"),
+        ) { Text(stringResource(R.string.seite_automatik)) }
         ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_kb)) {
             Waechterlogik.KB.forEachIndexed { i, w ->
                 if (i > 0) Trennlinie()
