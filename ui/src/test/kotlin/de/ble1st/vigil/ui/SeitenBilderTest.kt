@@ -255,4 +255,30 @@ class SeitenBilderTest {
     @Test fun sicherheitsprotokoll() = bild("sicherheitsprotokoll") {
         SicherheitsprotokollInhalt(SicherheitsprotokollZustand(M4Beispiele.sicherheit, true), {}, {}, {}, {})
     }
+
+    // M6 Dl. 3: Wochenbericht, Export und ExportPruefen (fehlten in Dl. 2), hell und dunkel.
+    @Test fun wochenbericht() = bild("wochenbericht") {
+        de.ble1st.vigil.ui.protokoll.WochenberichtInhalt(
+            de.ble1st.vigil.ui.protokoll.WochenberichtZustand(M6Beispiele.berichte, gelesen = true),
+            {},
+        ) {}
+    }
+
+    @Test fun export() = bild("export") {
+        de.ble1st.vigil.ui.protokoll.ExportInhalt(
+            de.ble1st.vigil.ui.protokoll.ExportZustand(M6Beispiele.exportbild, gelesen = true),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+
+    @Test fun exportPruefen() = bild("export_pruefen") {
+        de.ble1st.vigil.ui.protokoll.ExportPruefenInhalt(
+            de.ble1st.vigil.ui.protokoll.ExportZustand(befund = M6Beispiele.intakt, geprueft = true),
+            {},
+            {},
+        )
+    }
 }

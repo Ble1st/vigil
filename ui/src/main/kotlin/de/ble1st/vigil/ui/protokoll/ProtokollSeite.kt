@@ -51,6 +51,7 @@ fun ProtokollSeite(
     zurueck: () -> Unit,
     export: (() -> Unit)? = null,
     sicherheitsprotokoll: (() -> Unit)? = null,
+    wochenbericht: (() -> Unit)? = null,
 ) {
     LifecycleResumeEffect(vm) {
         vm.laden()
@@ -58,7 +59,7 @@ fun ProtokollSeite(
     }
     val z by vm.stand.collectAsStateWithLifecycle()
     val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden)
-    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export)
+    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht)
 }
 
 /** Protokoll (Plan §3.4): Kettenstatus als Textstatus, Filter, Liste neueste zuerst, Detail-Dialog. */
@@ -69,15 +70,20 @@ fun ProtokollInhalt(
     a: Protokollaktionen,
     sicherheitsprotokoll: (() -> Unit)? = null,
     export: (() -> Unit)? = null,
+    wochenbericht: (() -> Unit)? = null,
 ) {
     VigilSeite(titel = stringResource(R.string.seite_protokoll), zurueck = zurueck) {
-        if (sicherheitsprotokoll != null || export != null) {
+        if (sicherheitsprotokoll != null || export != null || wochenbericht != null) {
             ListenAbschnitt {
                 sicherheitsprotokoll?.let {
                     NavigationsZeile(titel = stringResource(R.string.seite_sicherheitsprotokoll), onClick = it)
                 }
                 // M6 Dl. 2: signierter Export und Prüfung (Seiten Export, ExportPruefen).
                 export?.let { NavigationsZeile(titel = stringResource(R.string.seite_export), onClick = it) }
+                // M6 Dl. 3: Wochenbericht (#54) – aktueller Bericht und Verlauf.
+                wochenbericht?.let {
+                    NavigationsZeile(titel = stringResource(R.string.seite_wochenbericht), onClick = it)
+                }
             }
         }
         if (!z.gelesen) {

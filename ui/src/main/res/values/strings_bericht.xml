@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seite Wochenbericht (#54, M6 Dl. 3) -->
+    <string name="wb_einleitung">Einmal je Woche fasst Vigil zusammen, was in den letzten 7 Tagen geschah. Hier stehen auch alle Hinweise, die keine Benachrichtigung auslösen.</string>
+    <string name="wb_erstellen">Jetzt erstellen</string>
+    <string name="wb_laeuft">Wird erstellt …</string>
+    <string name="wb_erstellt">Bericht erstellt.</string>
+    <string name="wb_fehler">Der Bericht ließ sich nicht erstellen.</string>
+    <string name="wb_unlesbar">Die gespeicherten Berichte sind nicht lesbar.</string>
+    <string name="wb_keiner">Noch kein Wochenbericht. Der erste kommt nach einer Woche – oder jetzt mit „Jetzt erstellen“.</string>
+    <string name="wb_zeitraum">%1$s bis %2$s</string>
+    <string name="wb_von_hand">Von Hand erstellt (ohne Benachrichtigung).</string>
+    <string name="wb_verlauf">Frühere Berichte</string>
+    <string name="wb_verlauf_zeile">%1$s: %2$s</string>
+</resources>

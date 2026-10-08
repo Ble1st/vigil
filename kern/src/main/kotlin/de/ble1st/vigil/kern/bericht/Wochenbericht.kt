@@ -1,9 +1,13 @@
 package de.ble1st.vigil.kern.bericht
 
 import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.modell.Protokollzeile
+import de.ble1st.vigil.kern.modell.Vorgangsentscheidung
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -20,6 +24,10 @@ import de.ble1st.vigil.kern.protokoll.Kettenzeile
  * @property gezaehlt nur gezählte Zustandswechsel je Art (E-60/E-63, `Ereignisse.gezaehlt`).
  * @property exportOffeneZeilen Zeilen seit dem letzten Export (#55, M6 Dl. 2); `null` = nicht lesbar.
  * @property exportGrenze Kürzungsgrenze der Protokolldatei (Füllstand der Export-Erinnerung).
+ * @property entprellt vom Entpreller verworfene Ereignisse je Art (M6 Dl. 3).
+ * @property wirkungen erfolgreiche Laufzeitwirkungen ohne Protokollzeile (E-77) je „‹Besitzer› setzen|zurücknehmen“.
+ * @property stufe gewählte Stufe jetzt (Name), `null` = keine/unlesbar.
+ * @property kioskAktiv Kiosk läuft gerade; `null` = unlesbar.
  */
 data class Berichtsfakten(
     val jetztWandMs: Long,
@@ -29,6 +37,10 @@ data class Berichtsfakten(
     val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
     val exportOffeneZeilen: Long? = null,
     val exportGrenze: Int = 0,
+    val entprellt: Map<Ereignisart, Long> = emptyMap(),
+    val wirkungen: Map<String, Long> = emptyMap(),
+    val stufe: String? = null,
+    val kioskAktiv: Boolean? = null,
 )
 
 /** Eine Gruppe „Hinweise der Woche“ (Warden `HinweisGruppe`): gleiche Hinweise derselben Quelle zusammengefasst. */
@@ -44,6 +56,12 @@ data class Hinweisgruppe(val bereich: String, val text: String, val anzahl: Int)
  * @property exportAlterTage ganze Tage seit dem letzten Export; `null` = nie exportiert.
  * @property gezaehlt Zählerstände der nur gezählten Zustandswechsel (E-63: Bildschirm aus, Entsperrt, Gestartet).
  * @property exportZeile Zeile der Export-Erinnerung (#55, [Exporterinnerung]); `null` = kein Export fällig.
+ * @property entprellt / [wirkungen] weitere Zähler (entprellte Ereignisse, E-77 Laufzeitwirkungen).
+ * @property artTitel Klartext je Ereignisart im Zeitraum (Melder-Titel).
+ * @property ausfaelleWoche Ausfall-Zeilen der Wächter im Zeitraum (Protokoll), zusätzlich zu den offenen [ausfaelle].
+ * @property sicherheit Zeilen SICHERHEIT im Zeitraum (PIN, Codes, Export, Schlüssel …).
+ * @property aenderungen Vorgangs-Kopfzeilen im Zeitraum (Änderungspfad: Stufe, Einzelschalter, Reaktionen …).
+ * @property kioskEin / [kioskAus] Kiosk-Starts und -Enden im Zeitraum (Vorgangszeilen).
  */
 data class Wochenbericht(
     val vonWandMs: Long,
@@ -61,7 +79,20 @@ data class Wochenbericht(
     val kette: Kettenbefund,
     val gezaehlt: Map<Ereignisart, Long> = emptyMap(),
     val exportZeile: String? = null,
+    val entprellt: Map<Ereignisart, Long> = emptyMap(),
+    val wirkungen: Map<String, Long> = emptyMap(),
+    val artTitel: Map<Ereignisart, String> = emptyMap(),
+    val ausfaelleWoche: Int = 0,
+    val sicherheit: Int = 0,
+    val aenderungen: Int = 0,
+    val kioskEin: Int = 0,
+    val kioskAus: Int = 0,
+    val stufe: String? = null,
+    val kioskAktiv: Boolean? = null,
 ) {
+    /** Alle nur gezählten Vorgänge (keine Protokollzeile): Zustandswechsel, entprellt, Laufzeitwirkungen. */
+    val nurGezaehlt: Long get() = gezaehlt.values.sum() + entprellt.values.sum() + wirkungen.values.sum()
+
     /** Export älter als [Wochenberichte.EXPORT_ERINNERUNG_TAGE] oder nie: Erinnerung (Plan §5.4 #55). */
     val exportErinnerung: Boolean
         get() = exportAlterTage == null || exportAlterTage > Wochenberichte.EXPORT_ERINNERUNG_TAGE
@@ -84,7 +115,7 @@ data class Wochenbericht(
             "Warnung ${jeStufe[Meldestufe.WARNUNG] ?: 0}, Hinweis ${jeStufe[Meldestufe.HINWEIS] ?: 0}) · " +
             "zusammengefasst $zusammengefasst · Ausfälle ${ausfaelle.size} · Zustände ${zustaende.size} · " +
             "Export ${exportAlterTage?.let { "vor $it Tagen" } ?: "nie"} · Kette ${kettentext(kette)}" +
-            zaehlertext()
+            zaehlertext() + (if (nurGezaehlt > gezaehlt.values.sum()) " · nur gezählt gesamt $nurGezaehlt" else "")
 
     /** E-63: „ · gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9“ (leer ohne Zähler). */
     private fun zaehlertext(): String = if (gezaehlt.isEmpty()) {
@@ -109,7 +140,7 @@ data class Wochenbericht(
             }
         }
 
-    private fun kettentext(k: Kettenbefund): String = when (k) {
+    internal fun kettentext(k: Kettenbefund): String = when (k) {
         is Kettenbefund.Intakt -> "intakt"
         is Kettenbefund.Abbruch -> "Abbruch"
         is Kettenbefund.Bruch -> "GEBROCHEN"
@@ -130,8 +161,11 @@ object Wochenberichte {
         val ereignisse = zeilen.filter { it.typ == Eintragstyp.EREIGNIS.name }
         val gelesen = ereignisse.mapNotNull(Eintraege::alsEreignis)
         val zustaende = zeilen.mapNotNull(Eintraege::alsWaechterbefund).filter { it.art == Befundart.ZUSTAND }
-        val hinweise = gelesen.filter { it.stufe == Meldestufe.HINWEIS }.map { it.quelle to it.art.name } +
+        // „Hinweise der Woche“ – die einzige Sammelstelle für alles, was nie eine Benachrichtigung erzeugt (E-59/E-63):
+        // protokollierte HINWEIS-Ereignisse und Wächter-Zustände. Die nur gezählten Zustandswechsel stehen getrennt.
+        val hinweise = gelesen.filter { it.stufe == Meldestufe.HINWEIS }.map { it.quelle to titel(it) } +
             zustaende.map { "${it.quelle} (Zustand)" to it.text }
+        val vorgaenge = zeilen.filter { it.typ == Eintragstyp.VORGANG.name }.mapNotNull(::vorgangstext)
         return Wochenbericht(
             vonWandMs = von,
             bisWandMs = f.jetztWandMs,
@@ -149,11 +183,33 @@ object Wochenberichte {
             zustaende = f.waechter.filter { it.art == Befundart.ZUSTAND },
             kette = f.kette,
             gezaehlt = f.gezaehlt.filterValues { it > 0 }.toSortedMap(),
+            entprellt = f.entprellt.filterValues { it > 0 }.toSortedMap(),
+            wirkungen = f.wirkungen.filterValues { it > 0 }.toSortedMap(),
+            artTitel = gelesen.associate { it.art to titel(it) }.toSortedMap(),
+            ausfaelleWoche = zeilen.mapNotNull(Eintraege::alsWaechterbefund).count { it.art == Befundart.AUSFALL },
+            sicherheit = zeilen.count { it.typ == Eintragstyp.SICHERHEIT.name },
+            aenderungen = zeilen.count { it.typ == Eintragstyp.VORGANG.name },
+            kioskEin = vorgaenge.count { it.startsWith(KIOSK_EIN) },
+            kioskAus = vorgaenge.count { it == KIOSK_AUS },
+            stufe = f.stufe,
+            kioskAktiv = f.kioskAktiv,
             // #55 (M6 Dl. 2): dieselbe Erinnerung wie Startseite und Benachrichtigung – Hook für den Bericht (Dl. 3).
             exportZeile = Exportlage(f.letzterExportWandMs, f.jetztWandMs, f.exportOffeneZeilen, f.exportGrenze)
                 .takeIf { Exporterinnerung.grund(it) != Exportgrund.KEINER }?.let(Exporterinnerung::text),
         )
     }
+
+    private const val KIOSK_EIN = "Kiosk ein"
+    private const val KIOSK_AUS = "Kiosk aus"
+
+    /** Melder-Titel eines Ereignisses (Klartext), sonst der Name der Art. */
+    private fun titel(e: Ereignis): String = runCatching { Meldetexte.fuer(e).titel }.getOrDefault(e.art.name)
+
+    /** Text einer **ausgeführten** Vorgangs-Kopfzeile (`Protokollzeile.text`), `null` wenn unlesbar oder abgelehnt. */
+    private fun vorgangstext(z: Kettenzeile): String? = runCatching {
+        Eintraege.json.decodeFromString(Protokollzeile.serializer(), z.inhalt)
+            .takeIf { it.ergebnis == Vorgangsentscheidung.AUSFUEHREN.name }?.text
+    }.getOrNull()
 
     /** Der Bericht als Protokolleintrag (Typ `BERICHT`, Kurzzeile). */
     fun eintrag(b: Wochenbericht, laufMs: Long): Eintrag =

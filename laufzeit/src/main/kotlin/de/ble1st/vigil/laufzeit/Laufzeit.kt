@@ -22,6 +22,8 @@ class Ablaeufe(
     val bootabgleich: Bootabgleich,
     val waechter: Waechterbereich,
     val automatik: AutomatikAusfuehrer? = null,
+    /** 7-d-Lauf (#54, M6 Dl. 3): Wochenbericht erstellen und melden; liefert die Logzeile. */
+    val wochenbericht: (() -> String)? = null,
 )
 
 /**
@@ -71,8 +73,11 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         return hook("Tageslauf: $text")
     }
 
-    /** 7-d-Lauf: Hook Wochenbericht und Export-Erinnerung (M6). */
-    fun wochenLauf(): String = hook(WOCHENLAUF)
+    /** 7-d-Lauf (#54): Wochenbericht erstellen, ablegen, im Kanal `bericht` melden, Zähler leeren. */
+    fun wochenLauf(): String {
+        val lauf = ablaeufe.wochenbericht ?: return hook(WOCHENLAUF)
+        return hook(runCatching(lauf).getOrElse { e -> "Wochenbericht: Ausfall (${e.javaClass.simpleName})" })
+    }
 
     /** Boot-Abgleich (#49) mit Anlass „Neustart“ oder „App-Update“. */
     fun boot(anlass: String): String {
@@ -88,7 +93,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     private companion object {
         const val TAG = "VigilTakt"
-        const val WOCHENLAUF = "Wochenbericht und Export-Erinnerung: ab M6"
+        const val WOCHENLAUF = "Wochenbericht: nicht verdrahtet"
     }
 }
 

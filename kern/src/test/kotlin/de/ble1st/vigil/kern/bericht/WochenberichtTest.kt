@@ -4,6 +4,8 @@ import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
+import de.ble1st.vigil.kern.ereignis.Zaehlerstand
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ereignis.Zusammenfassung
 import de.ble1st.vigil.kern.protokoll.Eintraege
@@ -71,7 +73,9 @@ class WochenberichtTest {
         assertEquals(mapOf(Meldestufe.HINWEIS to 3, Meldestufe.GEFAHR to 1), b.jeStufe)
         assertEquals(1, b.unlesbar)
         assertEquals(37, b.zusammengefasst)
-        assertEquals(Hinweisgruppe("Test", "KENNUNG_GEAENDERT", 2), b.hinweise.first())
+        val art = Ereignisart.KENNUNG_GEAENDERT
+        val kennung = Ereignis(art, jetzt, 1, "Test", ReaktionsWelt.standardNutzlast(art))
+        assertEquals(Hinweisgruppe("Test", Meldetexte.fuer(kennung).titel, 2), b.hinweise.first())
         assertEquals(3, b.hinweise.size)
         assertTrue(b.hinweisAbschnitt.startsWith("Hinweise der Woche: 4"))
         assertEquals("1 Gefahren in 7 Tagen", b.kopfzeile)
@@ -107,7 +111,7 @@ class WochenberichtTest {
     }
 
     @Test
-    fun `PE7 Wochenbericht-Zaehlungen summieren zur Zeilenzahl`() = fuerAlle(
+    fun `PE7 PB-W1 Wochenbericht-Zaehlungen summieren zur Zeilenzahl und zu den Zaehlern`() = fuerAlle(
         Arb.list(
             Arb.choice(
                 arbitrary {
@@ -122,7 +126,20 @@ class WochenberichtTest {
             0..40,
         ),
     ) { eintraege ->
-        val b = Wochenberichte.erstellen(kette(eintraege), fakten())
+        val z = Zaehlerstand(
+            gezaehlt = mapOf(Ereignisart.BILDSCHIRM_AUS to eintraege.size.toLong(), Ereignisart.ENTSPERRT to 0L),
+            entprellt = mapOf(Ereignisart.USB_BEI_SPERRE to (eintraege.size % 3).toLong()),
+            wirkungen = mapOf("diebstahl_sperre setzen" to (eintraege.size / 2).toLong()),
+        )
+        val f = fakten().copy(gezaehlt = z.gezaehlt, entprellt = z.entprellt, wirkungen = z.wirkungen)
+        val b = Wochenberichte.erstellen(kette(eintraege), f)
+        // PB-W1: die nur gezählten Vorgänge summieren genau zu den Zählern (Nullen fallen weg, nichts kommt dazu).
+        assertEquals(z.summe, b.nurGezaehlt)
+        assertTrue(b.gezaehlt.values.all { it > 0 } && b.entprellt.values.all { it > 0 })
+        // Hinweise der Woche: genau die Gruppen aus HINWEIS-Ereignissen und Zuständen (Summe unten), nichts sonst.
+        val form = Berichtsformen.aus(b, vonHand = false)
+        val hinweisAbschnitt = form.abschnitte.single { it.titel == Berichtsformen.HINWEISE }
+        assertEquals(maxOf(1, b.hinweise.size), hinweisAbschnitt.zeilen.size)
         val imZeitraum = eintraege.count { it.wandMs in (jetzt - Wochenberichte.ZEITRAUM_MS)..jetzt }
         assertEquals(imZeitraum, b.zeilen)
         assertEquals(b.zeilen, b.jeTyp.values.sum())
@@ -130,5 +147,43 @@ class WochenberichtTest {
         assertEquals(b.jeArt.values.sum(), b.jeStufe.values.sum())
         val hinweise = b.hinweise.filterNot { it.bereich.endsWith("(Zustand)") }.sumOf { it.anzahl }
         assertEquals(b.jeStufe[Meldestufe.HINWEIS] ?: 0, hinweise)
+    }
+
+    @Test
+    fun `Wochenbericht zaehlt Stufe, Aenderungen, Sicherheit, Kiosk und Ausfaelle der Woche`() {
+        fun vorgang(text: String, ergebnis: String = "AUSFUEHREN") = Eintraege.vorgang(
+            de.ble1st.vigil.kern.modell.Protokollzeile(
+                de.ble1st.vigil.kern.modell.Zeilenart.VORGANG, 1, jetzt - 10, 1,
+                de.ble1st.vigil.kern.modell.Herkunft.OBERFLAECHE, ergebnis, text,
+            ),
+        )
+        val zeilen = kette(
+            listOf(
+                vorgang("Kiosk ein (STANDARD, Anlass Nutzer)"),
+                vorgang("Kiosk ein (STRENG, Anlass Nutzer)", "VERWEIGERT"),
+                vorgang("Kiosk aus"),
+                Eintraege.text(Eintragstyp.SICHERHEIT, jetzt - 5, 1, "Export geschrieben"),
+                Eintraege.waechter(Waechterbefund("Uhr", Befundart.AUSFALL, "Lesefehler", jetzt - 3, 1)),
+                ereignis(Ereignisart.UHR_VERSTELLT, jetzt - 2),
+                ereignis(Ereignisart.ADB_AN, jetzt - 1),
+            ),
+        )
+        val f = fakten().copy(stufe = "ALLTAG", kioskAktiv = false, wirkungen = mapOf("kiosk setzen" to 2L))
+        val b = Wochenberichte.erstellen(zeilen, f)
+        assertEquals(1, b.kioskEin)
+        assertEquals(1, b.kioskAus)
+        assertEquals(3, b.aenderungen)
+        assertEquals(1, b.sicherheit)
+        assertEquals(1, b.ausfaelleWoche)
+        val form = Berichtsformen.aus(b, vonHand = true)
+        assertTrue(form.vonHand && form.auffaellig) // ADB_AN ist GEFAHR
+        val texte = form.abschnitte.associate { it.titel to it.zeilen }
+        assertTrue(texte.getValue(Berichtsformen.PROTOKOLL).contains("Stufe: ALLTAG"))
+        assertTrue(texte.getValue(Berichtsformen.KIOSK).first().contains("gestartet: 1 · beendet: 1"))
+        assertTrue(texte.getValue(Berichtsformen.GEZAEHLT).contains("Laufzeitwirkung kiosk setzen: 2"))
+        // Hinweise der Woche: nur die HINWEIS-Art (Uhr), nicht die GEFAHR (ADB).
+        val hinweise = texte.getValue(Berichtsformen.HINWEISE)
+        assertEquals(1, hinweise.size)
+        assertFalse(hinweise.single().contains("ADB", ignoreCase = true)) { hinweise.toString() }
     }
 }

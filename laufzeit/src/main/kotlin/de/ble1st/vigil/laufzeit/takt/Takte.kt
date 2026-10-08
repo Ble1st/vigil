@@ -99,7 +99,7 @@ class TagesLauf(context: Context, params: WorkerParameters) : VigilWorker(contex
     override fun lauf(l: Laufzeit): String = l.tagesLauf()
 }
 
-/** 7 d: Hook Wochenbericht und Export-Erinnerung (M6). */
+/** 7 d: Wochenbericht (#54) – Benachrichtigung im Kanal `bericht` einmal je Woche. */
 class WochenLauf(context: Context, params: WorkerParameters) : VigilWorker(context, params) {
     override val name: String = "Wochenlauf"
 

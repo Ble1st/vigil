@@ -34,6 +34,8 @@
     <string name="ex_u_kein">Keine Vigil-Exportdatei.</string>
     <string name="ex_signatur">Signatur</string>
     <string name="ex_s_gueltig">gültig (Schlüssel dieses Geräts)</string>
+    <string name="ex_s_nur_manifest">Signatur ok, Inhalt trotzdem verändert (die Signatur deckt nur das Manifest)</string>
+    <string name="ex_p_nicht_verlaesslich">nicht verlässlich – die Datei ist verändert oder nicht prüfbar</string>
     <string name="ex_s_passt_nicht">passt nicht (anderes Gerät, alter Schlüssel oder verändert)</string>
     <string name="ex_s_nicht_pruefbar">nicht prüfbar (Schlüssel fehlt oder Export unsigniert)</string>
     <string name="ex_s_fehlt">fehlt</string>

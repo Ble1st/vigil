@@ -235,9 +235,7 @@ private fun Befund(b: Exportbefund) {
     ListenAbschnitt(titel = stringResource(R.string.ex_ergebnis)) {
         StatusBadge(stufe, text = stringResource(text), modifier = Modifier.testTag("ex_urteil"))
         b.grund?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Wertzeile(stringResource(R.string.ex_signatur), stringResource(signaturText(b.signatur)))
-        Wertzeile(stringResource(R.string.ex_kette), ketteText(b))
-        Wertzeile(stringResource(R.string.ex_praefix), praefixText(b.praefix))
+        SignaturUndPraefix(b)
         Wertzeile(stringResource(R.string.ex_zeilen), "${b.zeilen} (${b.ersteN ?: "–"}…${b.letzteN ?: "–"})")
         b.erstelltWandMs?.let { Wertzeile(stringResource(R.string.ex_erstellt), datum(it)) }
         b.dateifehler.forEach { f -> Wertzeile(f.name, f.grund) }
@@ -246,6 +244,32 @@ private fun Befund(b: Exportbefund) {
         }
         Text(stringResource(R.string.ex_beweis), style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/**
+ * M6-D2 Befund 1: bei verändertem oder unprüfbarem Inhalt keine beruhigenden Sätze – die Signatur deckt nur das
+ * Manifest, der Präfix-Vergleich ist dann nicht verlässlich.
+ */
+@Composable
+private fun SignaturUndPraefix(b: Exportbefund) {
+    val verlaesslich = b.urteil == Exporturteil.INTAKT || b.urteil == Exporturteil.ABBRUCH
+    val signatur = if (b.signatur == Signaturbefund.GUELTIG && !verlaesslich) {
+        stringResource(R.string.ex_s_nur_manifest)
+    } else {
+        stringResource(signaturText(b.signatur))
+    }
+    Text(
+        stringResource(R.string.ex_signatur) + ": " + signatur,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("ex_signatur"),
+    )
+    Wertzeile(stringResource(R.string.ex_kette), ketteText(b))
+    val praefix = if (verlaesslich) praefixText(b.praefix) else stringResource(R.string.ex_p_nicht_verlaesslich)
+    Text(
+        stringResource(R.string.ex_praefix) + ": " + praefix,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("ex_praefix"),
+    )
 }
 
 @StringRes

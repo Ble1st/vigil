@@ -50,6 +50,9 @@ object Meldeziel {
 
     /** Seite „Export“ (Export-Erinnerung #55, M6 Dl. 2). */
     const val EXPORT: String = "Export"
+
+    /** Seite „Wochenbericht“ (#54, M6 Dl. 3). */
+    const val WOCHENBERICHT: String = "Wochenbericht"
     private const val WAECHTER = "Waechter/"
 
     fun waechter(id: String): String = WAECHTER + id

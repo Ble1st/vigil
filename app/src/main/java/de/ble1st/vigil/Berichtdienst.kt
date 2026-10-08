@@ -1,0 +1,82 @@
+package de.ble1st.vigil
+
+import de.ble1st.vigil.kern.bericht.Berichtsfakten
+import de.ble1st.vigil.kern.bericht.Berichtsform
+import de.ble1st.vigil.kern.bericht.Berichtsformen
+import de.ble1st.vigil.kern.bericht.Wochenbericht
+import de.ble1st.vigil.kern.bericht.Wochenberichte
+import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.protokoll.Kette
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.waechter.Waechter
+
+/**
+ * **Wochenbericht** (#54, M6 Dl. 3, Warden `data/SecurityReport.kt`): sammelt die Berichtsfakten (Protokoll der
+ * letzten 7 Tage, Zähler E-60/E-63/E-77, Wächter, Kette, Export, Stufe, Kiosk), legt den Bericht ab (letzte 8),
+ * schreibt die Kurzzeile (Typ `BERICHT`) ins Protokoll und meldet im Kanal `bericht` (Antippen ⇒ Seite
+ * Wochenbericht). Alles auf dem Strang aufrufen.
+ */
+class Berichtdienst(private val d: Dienste) {
+    /**
+     * Wochenlauf (7-d-Worker): Bericht erstellen, ablegen, protokollieren, **einmal** melden und die Zähler leeren.
+     * [vonHand] = „Jetzt erstellen“ (Seite/Debug): ablegen ja, aber keine Benachrichtigung, Zähler bleiben stehen.
+     */
+    fun erstellen(vonHand: Boolean): Berichtsform {
+        d.ereignisse.abschliessen()
+        val b = bericht()
+        val form = Berichtsformen.aus(b, vonHand)
+        d.daten.berichte.ablegen(form)
+        d.daten.protokoll.eintragen(Wochenberichte.eintrag(b, d.uhr.laufMs()))
+        if (!vonHand) {
+            d.ereignisse.zaehlerLeeren()
+            d.melder.berichten(TITEL, b.kopfzeile, Meldeziel.WOCHENBERICHT)
+        }
+        return form
+    }
+
+    /** Wochenlauf als Logzeile. */
+    fun wochenlauf(): String = "Wochenbericht: ${erstellen(vonHand = false).kopfzeile}"
+
+    /** Gespeicherte Berichte, neueste zuerst (`null` = unlesbar). */
+    fun berichte(): List<Berichtsform>? = d.daten.berichte.berichte()
+
+    /** Der Bericht über die letzten 7 Tage – ohne Seiteneffekte. */
+    fun bericht(): Wochenbericht {
+        val zeilen = runCatching {
+            d.daten.protokollDatei.zeilen().filter { it.isNotEmpty() }.mapNotNull(Kette::lesen)
+        }.getOrDefault(emptyList())
+        val z = d.ereignisse.zaehler()
+        val lage = d.export.exportlage()
+        val f = Berichtsfakten(
+            jetztWandMs = d.uhr.wandMs(),
+            letzterExportWandMs = d.daten.export.letzterExportWandMs(),
+            waechter = waechterbefunde(),
+            kette = runCatching { d.daten.protokoll.pruefen() }.getOrElse { Kettenbefund.Unpruefbar("nicht lesbar") },
+            gezaehlt = z.gezaehlt,
+            exportOffeneZeilen = lage.offeneZeilen,
+            exportGrenze = lage.grenze,
+            entprellt = z.entprellt,
+            wirkungen = z.wirkungen,
+            stufe = runCatching { d.daten.soll.lesen().wahl.stufe?.name }.getOrNull(),
+            kioskAktiv = d.daten.kiosk.lesen().getOrNull()?.aktiv,
+        )
+        return Wochenberichte.erstellen(zeilen, f)
+    }
+
+    /** Offene Ausfälle aus der Wächter-Gesundheit als Befunde. */
+    private fun waechterbefunde(): List<Waechterbefund> {
+        val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
+        val jetzt = d.uhr.wandMs()
+        val ausfaelle = Waechter.entries.mapNotNull { w ->
+            val e = g.von(w)
+            e.ausfall?.let { Waechterbefund(w.titel, Befundart.AUSFALL, it, e.ausfallSeitWandMs ?: jetzt, 0) }
+        }
+        return ausfaelle
+    }
+
+    companion object {
+        const val TITEL: String = "Wochenbericht"
+    }
+}

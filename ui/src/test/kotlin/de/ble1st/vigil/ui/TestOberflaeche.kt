@@ -377,6 +377,15 @@ class TestOberflaeche(
 
     override suspend fun exportbild(): Exportbild? = exportbildWert
 
+    /** Wochenberichte (M6 Dl. 3). */
+    var berichteWert: MutableList<de.ble1st.vigil.kern.bericht.Berichtsform>? = mutableListOf()
+    var neuerBericht: de.ble1st.vigil.kern.bericht.Berichtsform? = null
+
+    override suspend fun wochenberichte(): List<de.ble1st.vigil.kern.bericht.Berichtsform>? = berichteWert?.toList()
+
+    override suspend fun wochenberichtErstellen(): de.ble1st.vigil.kern.bericht.Berichtsform? =
+        neuerBericht?.also { berichteWert?.add(0, it) }
+
     override suspend fun exportPruefen(quelle: Uri): de.ble1st.vigil.kern.protokoll.Exportbefund? = pruefbefund
 
     override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort {

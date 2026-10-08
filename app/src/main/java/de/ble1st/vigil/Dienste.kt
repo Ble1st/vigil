@@ -534,6 +534,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
             waechter,
             automatik,
+            wochenbericht = { bericht.wochenlauf() },
         )
     }
 
@@ -664,6 +665,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         Log.i(TAG, "$text (Protokoll ${if (geschrieben.isSuccess) "geschrieben" else "nicht schreibbar"})")
         return e
     }
+
+    /** M6 Dl. 3: Wochenbericht (#54). */
+    val bericht: Berichtdienst by lazy { Berichtdienst(this) }
 
     /** M6 Dl. 2: signierter Export, Prüfung, Export-Erinnerung (#55/#65). */
     val export: Exportdienst by lazy { Exportdienst(this) }

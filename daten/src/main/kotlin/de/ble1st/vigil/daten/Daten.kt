@@ -13,6 +13,7 @@ import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.daten.schluessel.Schluesselquelle
 import de.ble1st.vigil.daten.schluessel.SicherZufall
 import de.ble1st.vigil.daten.speicher.AppSpeicher
+import de.ble1st.vigil.daten.speicher.BerichtSpeicher
 import de.ble1st.vigil.daten.speicher.Besitzlisten
 import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.FehlversuchSpeicher
@@ -89,6 +90,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
 
     /** #46–#48: Vigil-Kiosk (aktiv, Strenge, Notruf-Bestätigung L2C, Wachhund-Marken; M6). */
     val kiosk: KioskSpeicher = KioskSpeicher(File(orte.zustand, "kiosk.json"))
+
+    /** #54: die letzten 8 Wochenberichte (M6 Dl. 3). */
+    val berichte: BerichtSpeicher = BerichtSpeicher(File(orte.zustand, "berichte.json"))
 
     /** #38/#39/#41: SIM-Grundlinie und -Frist, Offline-Marke, Funk-Leerlauf (M5 Dl. 3). */
     val netz: NetzSpeicher = NetzSpeicher(File(orte.zustand, "netz.json"))

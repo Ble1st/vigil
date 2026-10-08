@@ -8,6 +8,7 @@ import de.ble1st.vigil.kern.aenderung.Kachelstand
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import android.app.KeyguardManager
 import android.content.Context
+import de.ble1st.vigil.kern.bericht.Berichtsform
 import android.net.Uri
 import android.util.Log
 import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
@@ -500,6 +501,12 @@ class Bedienung(
     }
 
     override suspend fun reaktionsbelegung(): Belegung? = strang(null) { d.daten.reaktionen.lesen() }
+
+    // --- M6 Dl. 3: Wochenbericht (#54) ---
+
+    override suspend fun wochenberichte(): List<Berichtsform>? = strang(null) { d.bericht.berichte() }
+
+    override suspend fun wochenberichtErstellen(): Berichtsform? = strang(null) { d.bericht.erstellen(vonHand = true) }
 
     // --- M6 Dl. 2: Export, ExportPruefen, E-38 ---
 

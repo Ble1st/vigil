@@ -46,6 +46,8 @@ import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokoll
 import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollSeite
 import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollViewModel
 import de.ble1st.vigil.ui.protokoll.Wochenbericht
+import de.ble1st.vigil.ui.protokoll.WochenberichtSeite
+import de.ble1st.vigil.ui.protokoll.WochenberichtViewModel
 import de.ble1st.vigil.ui.schutz.Apps
 import de.ble1st.vigil.ui.schutz.AppsSeite
 import de.ble1st.vigil.ui.schutz.AppsViewModel
@@ -109,6 +111,7 @@ fun VigilNavigation(
             z == Meldeziel.MELDUNGEN -> nav.navigate(Meldungen)
             z == Meldeziel.APPS -> nav.navigate(Apps)
             z == Meldeziel.EXPORT -> nav.navigate(Export)
+            z == Meldeziel.WOCHENBERICHT -> nav.navigate(Wochenbericht)
         }
     }
     CompositionLocalProvider(
@@ -185,16 +188,20 @@ private fun Ziele(
         }
         composable<Kiosk> { KioskSeite(viewModel { KioskViewModel(abh) }, zurueck) }
         composable<Protokoll> {
-            ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck, { nav.navigate(Export) }) {
-                nav.navigate(Sicherheitsprotokoll)
-            }
+            ProtokollSeite(
+                viewModel { ProtokollViewModel(abh) },
+                zurueck,
+                export = { nav.navigate(Export) },
+                sicherheitsprotokoll = { nav.navigate(Sicherheitsprotokoll) },
+                wochenbericht = { nav.navigate(Wochenbericht) },
+            )
         }
         composable<Sicherheitsprotokoll> {
             SicherheitsprotokollSeite(viewModel { SicherheitsprotokollViewModel(abh) }, zurueck) {
                 nav.navigate(Richtlinie(SICHERHEITSPROTOKOLL_ID))
             }
         }
-        composable<Wochenbericht> { Platzhalter(Seite.WOCHENBERICHT) }
+        composable<Wochenbericht> { WochenberichtSeite(viewModel { WochenberichtViewModel(abh) }, zurueck) }
         composable<Export> {
             ExportSeite(viewModel { ExportViewModel(abh) }, zurueck) { nav.navigate(ExportPruefen) }
         }
