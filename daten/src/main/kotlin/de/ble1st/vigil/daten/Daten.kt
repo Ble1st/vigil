@@ -27,6 +27,8 @@ import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
 import de.ble1st.vigil.daten.speicher.SicherheitsprotokollSpeicher
+import de.ble1st.vigil.daten.speicher.Terminspeicher
+import de.ble1st.vigil.daten.speicher.Zubehoerliste
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.daten.speicher.WerteSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
@@ -70,6 +72,8 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
+    val termine: Terminspeicher = Terminspeicher(File(orte.zustand, "termine.json"))
+    val zubehoer: Zubehoerliste = Zubehoerliste(File(orte.zustand, "zubehoer.json"))
 
     val pin: PinSpeicher = PinSpeicher(File(orte.sicherheit, "pin.json"))
     val pfeffer: KeystorePfeffer = KeystorePfeffer(quelle) { pin.leer() }

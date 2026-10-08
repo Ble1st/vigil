@@ -167,7 +167,7 @@ class Reaktionen(
         }
 
     private fun neustart(e: Ereignis, b: Befehl.Geraet, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht {
-        val neu = Neustartmarke(lage.boot, lage.laufMs)
+        val neu = Neustartmarke(lage.boot, lage.laufMs, "Reaktion ${e.art}")
         if (runCatching { ports.merker.schreiben(neu) }.getOrElse { Result.failure(it) }.isFailure) {
             return Reaktionsbericht(b, false, "Neustart-Merker nicht schreibbar – kein Neustart (Schleifenschutz)")
         }
@@ -189,7 +189,8 @@ class Reaktionen(
         val boot = runCatching { ports.zustand.boot() }.getOrDefault(-1L)
         val ergebnis = when {
             anruf != false -> Handneustart.ANRUF
-            runCatching { ports.merker.schreiben(Neustartmarke(boot, uhr.laufMs())) }.getOrNull()?.isSuccess != true ->
+            runCatching { ports.merker.schreiben(Neustartmarke(boot, uhr.laufMs(), "von Hand: $anlass")) }
+                .getOrNull()?.isSuccess != true ->
                 Handneustart.MERKER
             else -> {
                 handzeile("$anlass: Neustart wird ausgelöst")
@@ -205,6 +206,44 @@ class Reaktionen(
             Handneustart.FEHLGESCHLAGEN -> handzeile("$anlass: Neustart fehlgeschlagen")
         }
         return ergebnis
+    }
+
+    /**
+     * **Neustart einer Automatik** (#30 Inaktivität, #31 täglich – M5): derselbe eine Neustart-Weg wie
+     * `NEUSTART_BFU` (Port `Reaktionsgeraet.neustart` → `:geraet/Neustart` mit Anruf-Regel), mit denselben Regeln
+     * ([Neustartregel.automatik]: nur AFU, nie bei Anruf, 1× je 10 min). Merker mit [anlass] **vor** dem Neustart
+     * (sonst keiner), Protokollzeile REAKTION, scheitert er, gilt wieder der alte Merker. Jede Entscheidung außer dem
+     * Neustart steht als Zeile im Protokoll; das Ergebnis entscheidet über einen Folgeversuch.
+     */
+    fun automatikNeustart(anlass: String): Neustartentscheidung {
+        val lage = Reaktionslage(
+            afu = runCatching { ports.zustand.afu() }.getOrDefault(true),
+            anrufAktiv = runCatching { ports.zustand.anrufAktiv() }.getOrNull(),
+            boot = runCatching { ports.zustand.boot() }.getOrDefault(-1L),
+            laufMs = uhr.laufMs(),
+            soll = Soll.LEER,
+        )
+        val marke = runCatching { ports.merker.lesen() }.getOrNull()
+        var n = Neustartregel.automatik(lage, marke)
+        if (n == Neustartentscheidung.NEUSTART) {
+            val merker = runCatching { ports.merker.schreiben(Neustartmarke(lage.boot, lage.laufMs, anlass)) }
+            if (merker.getOrNull()?.isSuccess != true) {
+                n = Neustartentscheidung.MERKER
+            } else {
+                automatikzeile("$anlass: Neustart wird ausgelöst")
+                val r = runCatching { ports.geraet.neustart() }.getOrElse { Result.failure(it) }
+                if (r.isSuccess) return n
+                runCatching { ports.merker.schreiben(marke) }
+                n = Neustartentscheidung.FEHLGESCHLAGEN
+            }
+        }
+        automatikzeile("$anlass: übersprungen – ${n.grund}")
+        return n
+    }
+
+    private fun automatikzeile(text: String) {
+        val zeile = "AUTOMATIK: NEUSTART_BFU – $text"
+        buch.eintragen(Eintraege.text(Eintragstyp.REAKTION, uhr.wandMs(), uhr.laufMs(), zeile))
     }
 
     private fun handzeile(text: String) {

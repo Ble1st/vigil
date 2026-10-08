@@ -34,8 +34,11 @@ data class Reaktionslage(
     }
 }
 
-/** Merker des letzten Vigil-Reaktionsneustarts (persistent, **vor** dem Neustart geschrieben; `:daten`, M2). */
-data class Neustartmarke(val boot: Long, val laufMs: Long)
+/**
+ * Merker des letzten **Vigil-eigenen** Neustarts (persistent, **vor** dem Neustart geschrieben; `:daten`, M2). Seit
+ * M5 mit [anlass] (Reaktion, Automatik, von Hand) – Grundlage für #37 „Vigil-eigene Neustarts gemerkt“ (M5 Dl. 2).
+ */
+data class Neustartmarke(val boot: Long, val laufMs: Long, val anlass: String? = null)
 
 /** Entscheidung über einen Reaktionsneustart (Warden `sentinel/RegelNeustart.kt`, `RegelNeustartRegel`). */
 enum class Neustartentscheidung(val grund: String) {
@@ -45,6 +48,8 @@ enum class Neustartentscheidung(val grund: String) {
     BEREITS_BFU("bereits im BFU-Zustand"),
     ANRUF("Anruf läuft oder nicht lesbar – Neustart übersprungen"),
     ZU_FRUEH("letzter Reaktionsneustart vor weniger als 10 min (Schleifenschutz)"),
+    MERKER("Neustart-Merker nicht schreibbar – kein Neustart (Schleifenschutz)"),
+    FEHLGESCHLAGEN("Android hat den Neustart abgelehnt"),
 }
 
 /** Schleifenschutz und Anruf-Regel des Reaktionsneustarts (rein). */
@@ -54,6 +59,17 @@ object Neustartregel {
     fun entscheiden(art: Ereignisart, lage: Reaktionslage, marke: Neustartmarke?): Neustartentscheidung = when {
         Aktion.NEUSTART_BFU !in Reaktionstabelle.erlaubt(art) -> Neustartentscheidung.SCHLEIFE
         art == Ereignisart.USB_BEI_SPERRE && !lage.forensikSchutz -> Neustartentscheidung.FORENSIK_AUS
+        !lage.afu -> Neustartentscheidung.BEREITS_BFU
+        lage.anrufAktiv != false -> Neustartentscheidung.ANRUF
+        zuFrueh(lage, marke) -> Neustartentscheidung.ZU_FRUEH
+        else -> Neustartentscheidung.NEUSTART
+    }
+
+    /**
+     * Neustart einer **Automatik** (#30 Inaktivität, #31 täglich; ohne Ereignisart): dieselben Regeln ohne die
+     * Arten-Prüfung – nur AFU, nie bei (möglichem) Anruf, höchstens 1× je 10 min.
+     */
+    fun automatik(lage: Reaktionslage, marke: Neustartmarke?): Neustartentscheidung = when {
         !lage.afu -> Neustartentscheidung.BEREITS_BFU
         lage.anrufAktiv != false -> Neustartentscheidung.ANRUF
         zuFrueh(lage, marke) -> Neustartentscheidung.ZU_FRUEH

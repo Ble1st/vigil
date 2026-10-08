@@ -34,5 +34,11 @@ object Waechtertexte {
         Waechter.KONTEN -> R.string.w_b_konten
         Waechter.DATENTRAEGER -> R.string.w_b_datentraeger
         Waechter.UHR -> R.string.w_b_uhr
+        Waechter.USB_AUTOSPERRE -> R.string.w_b_usb_autosperre
+        Waechter.USB_FORENSIK -> R.string.w_b_usb_forensik
+        Waechter.DIEBSTAHL_SPERRE -> R.string.w_b_diebstahl_sperre
+        Waechter.INAKTIVITAET -> R.string.w_b_inaktivitaet
+        Waechter.TAEGLICHER_NEUSTART -> R.string.w_b_taeglicher_neustart
+        Waechter.TERMINE -> R.string.w_b_termine
     }
 }

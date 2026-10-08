@@ -125,6 +125,13 @@ object Meldetexte {
                 "Nichts zu tun, wenn repariert; sonst Vigil öffnen und den Schutz prüfen.",
                 n[IDS]?.let { "Richtlinien $it" },
             )
+            Ereignisart.USB_BEI_SPERRE -> Meldetext(
+                "USB-Verbindung bei gesperrtem Gerät",
+                "Ein Rechner oder ein unbekanntes Zubehör hat bei gesperrtem Gerät eine USB-Datenverbindung aufgebaut.",
+                "Warst du das nicht: Kabel trennen und das Gerät nicht entsperren, solange Fremde dabei sind. Mit " +
+                    "„Forensik-Schutz“ startet Vigil neu (Schlüssel aus dem Speicher).",
+                n[DETAIL],
+            )
             Ereignisart.PROTOKOLL_BRUCH -> Meldetext(
                 "Protokollkette gebrochen",
                 "Das Vigil-Protokoll wurde verändert oder beschädigt.",

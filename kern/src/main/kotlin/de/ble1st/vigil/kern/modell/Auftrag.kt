@@ -39,6 +39,15 @@ sealed interface Auftrag {
     }
 
     /**
+     * **Laufzeitwirkung eines Automaten** (M5, Plan §2.6 „Ausnahmen, die keine sind“): [ziele] – Katalog-IDs oder
+     * Nutzerrestriktionen ohne Katalog-ID – setzen ([an]) bzw. zurücknehmen; **der Soll ändert sich nie**. Herkunft
+     * immer REAKTION; gelockert wird nur, was in der Besitzliste von [besitzer] steht (`aenderung/Laufzeitpfad`).
+     */
+    data class Laufzeit(val besitzer: String, val ziele: Set<String>, val an: Boolean) : Auftrag {
+        override val herkunft: Herkunft get() = Herkunft.REAKTION
+    }
+
+    /**
      * Reaktionstabelle einstellen (E-13): für [art] die Reaktionen [reaktionen] (⊆ erlaubte Menge, nicht leer).
      * Nur Herkunft OBERFLAECHE, immer mit frischem Nachweis (jede Änderung, auch eine Verschärfung).
      */

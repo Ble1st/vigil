@@ -71,4 +71,24 @@ enum class Waechter(val titel: String) {
 
     /** #20 Uhr und Hochwassermarke (`UHR_VERSTELLT`). */
     UHR("Uhr"),
+
+    // Automaten (M5 Dl. 1, `kern/automatik`): Namen gleich `Automat`.
+
+    /** #25 USB-Auto-Sperre (`usb_autolock_on_screen_off`). */
+    USB_AUTOSPERRE("USB-Auto-Sperre"),
+
+    /** #26/#27 USB-Wächter mit Zubehör-Liste (`USB_BEI_SPERRE`). */
+    USB_FORENSIK("USB-Wächter"),
+
+    /** #29 Diebstahl-Sperre (`lockscreen_lockdown`). */
+    DIEBSTAHL_SPERRE("Diebstahl-Sperre"),
+
+    /** #30 Inaktivitäts-Neustart (`inactivity_reboot`). */
+    INAKTIVITAET("Inaktivitäts-Neustart"),
+
+    /** #31 Täglicher Neustart (`daily_reboot`). */
+    TAEGLICHER_NEUSTART("Täglicher Neustart"),
+
+    /** #50 Termin-Selbstheilung der Alarme. */
+    TERMINE("Termine"),
 }

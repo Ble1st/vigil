@@ -1,6 +1,7 @@
 package de.ble1st.vigil.geraet
 
 import android.accounts.AccountManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioManager
 import android.os.UserManager
@@ -25,6 +26,13 @@ class AndroidGeraetezustand(context: Context, private val z: DpmZugriff) : Gerae
     override fun anrufAktiv(): Boolean? = runCatching {
         app.getSystemService(AudioManager::class.java).mode in ANRUF_MODI
     }.getOrNull()
+
+    /**
+     * Sperrbildschirm aktiv (`KeyguardManager.isKeyguardLocked`) – Eingang der Automaten #25/#27/#29/#30/#31 (M5);
+     * `null` = nicht lesbar (dann wird weder gelockert noch neu gestartet).
+     */
+    fun gesperrt(): Boolean? = runCatching { app.getSystemService(KeyguardManager::class.java).isKeyguardLocked }
+        .getOrNull()
 
     /** `Settings.Global.BOOT_COUNT`, −1 = unbekannt. */
     override fun boot(): Long = runCatching {

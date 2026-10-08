@@ -1,6 +1,7 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.automatik.Besitzablage
 import de.ble1st.vigil.kern.ereignis.Entprellung
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisstand
@@ -135,17 +136,17 @@ class Hochwassermarke(datei: File) : Uhrablage {
  * (Warden WD-04, N-6). `zustand/besitz.json`; der Aufrufer trägt **vor** der Wirkung ein und entfernt **nach**
  * dem Zurücknehmen. Unlesbar ⇒ Fehler (der Abgleich darf dann nichts als „eigene Laufzeitwirkung“ übergehen).
  */
-class Besitzlisten(datei: File) {
+class Besitzlisten(datei: File) : Besitzablage {
     private val speicher = JsonSpeicher(AtomareDatei(datei), BesitzForm.serializer())
 
     fun lesen(): Result<Map<String, Set<String>>> =
         runCatching { speicher.lesen()?.je.orEmpty().mapValues { it.value.toSortedSet() } }
 
-    fun liste(besitzer: String): Result<Set<String>> = lesen().map { it[besitzer].orEmpty() }
+    override fun liste(besitzer: String): Result<Set<String>> = lesen().map { it[besitzer].orEmpty() }
 
     /** Ersetzt die Liste von [besitzer]; eine leere Liste entfernt den Besitzer. */
     @Synchronized
-    fun ersetzen(besitzer: String, eintraege: Set<String>): Result<Unit> = runCatching {
+    override fun ersetzen(besitzer: String, eintraege: Set<String>): Result<Unit> = runCatching {
         val alt = lesen().getOrThrow()
         val neu = if (eintraege.isEmpty()) alt - besitzer else alt + (besitzer to eintraege)
         speicher.schreiben(BesitzForm(neu.toSortedMap().mapValues { it.value.sorted() })).getOrThrow()

@@ -7,7 +7,7 @@ enum class Komplexitaet { NIEDRIG, MITTEL, HOCH }
 data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
-enum class Wertmangel { STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET }
+enum class Wertmangel { STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT }
 
 /**
  * Die einstellbaren **Maßnahmenwerte** (E-43, Plan §3.4 `Einstellungen`): Vorgaben wie Warden (`WardenSettings`).
@@ -17,6 +17,10 @@ enum class Wertmangel { STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET }
  *
  * @property eingabeFreigabe Dritt-Pakete, die trotz `accessibility_ime_allowlist` Tastatur/Bedienungshilfe sein
  *   dürfen.
+ * @property inaktivitaetMinuten Frist des Inaktivitäts-Neustarts #30 (Warden `INACTIVITY_REBOOT`, Standard 8 h).
+ * @property neustartMinute Uhrzeit des täglichen Neustarts #31 als Minute des Tages (volle Stunden, Standard 04:00).
+ * @property usbHardware USB-Auto-Sperre #25 zusätzlich mit abgeschalteter Datenleitung (`usb_data_signaling`, nur
+ *   wenn das Gerät es kann; trennt auch Kopfhörer und Android Auto – daher Standard aus, Warden `KEY_USB_HW_AUTOLOCK`).
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -25,6 +29,9 @@ data class Einstellwerte(
     val updatefenster: Updatefenster = Updatefenster(FENSTER_START, FENSTER_ENDE),
     val dnsHost: String = "dns.quad9.net",
     val eingabeFreigabe: Set<String> = emptySet(),
+    val inaktivitaetMinuten: Int = INAKTIVITAET_STANDARD,
+    val neustartMinute: Int = NEUSTART_STANDARD,
+    val usbHardware: Boolean = false,
 ) {
     /** Erster Mangel oder `null` = gültig. */
     fun mangel(): Wertmangel? = when {
@@ -33,6 +40,8 @@ data class Einstellwerte(
         updatefenster !in UPDATEFENSTER -> Wertmangel.UPDATEFENSTER
         !hostGueltig(dnsHost) -> Wertmangel.DNS_HOST
         eingabeFreigabe.any { !paketGueltig(it) } -> Wertmangel.PAKET
+        inaktivitaetMinuten !in INAKTIVITAET_MINUTEN -> Wertmangel.INAKTIVITAET
+        neustartMinute !in NEUSTART_MINUTEN -> Wertmangel.NEUSTARTZEIT
         else -> null
     }
 
@@ -69,6 +78,14 @@ data class Einstellwerte(
 
         private val HOST = Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
         private val PAKET = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
+
+        /** Warden `WardenSettings.INACTIVITY_REBOOT`: 10 min bis 72 h. */
+        val INAKTIVITAET_MINUTEN: List<Int> = listOf(10, 30, 60, 120, 240, 480, 720, 1440, 4320)
+        const val INAKTIVITAET_STANDARD: Int = 480
+
+        /** Volle Stunden (Android bündelt den inexakten Alarm ohnehin um bis zu etwa eine Stunde). */
+        val NEUSTART_MINUTEN: List<Int> = (0..23).map { it * 60 }
+        const val NEUSTART_STANDARD: Int = 240
 
         fun hostGueltig(h: String): Boolean = HOST.matches(h)
 

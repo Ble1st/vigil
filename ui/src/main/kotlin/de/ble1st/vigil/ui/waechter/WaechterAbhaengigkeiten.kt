@@ -71,7 +71,13 @@ object Waechterlogik {
     /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot). */
     val ABLAEUFE: List<Waechter> =
         listOf(Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER)
-    val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet()
+
+    /** Automaten (M5 Dl. 1) – eigene Seite `Automatik` in Dl. 4; bis dahin nicht unter K-B. */
+    val AUTOMATEN: List<Waechter> = listOf(
+        Waechter.USB_AUTOSPERRE, Waechter.USB_FORENSIK, Waechter.DIEBSTAHL_SPERRE, Waechter.INAKTIVITAET,
+        Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE,
+    )
+    val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet()
 
     const val LETZTE: Int = 10
 

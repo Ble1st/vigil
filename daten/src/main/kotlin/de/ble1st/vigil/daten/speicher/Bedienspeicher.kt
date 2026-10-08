@@ -80,6 +80,9 @@ class WerteSpeicher(datei: File) {
         val updateEndeMinute: Int,
         val dnsHost: String,
         val eingabeFreigabe: List<String> = emptyList(),
+        val inaktivitaetMinuten: Int = Einstellwerte.INAKTIVITAET_STANDARD,
+        val neustartMinute: Int = Einstellwerte.NEUSTART_STANDARD,
+        val usbHardware: Boolean = false,
     ) {
         fun wert(): Einstellwerte = Einstellwerte(
             starkeAuthStunden = starkeAuthStunden,
@@ -88,6 +91,9 @@ class WerteSpeicher(datei: File) {
             updatefenster = Updatefenster(updateStartMinute, updateEndeMinute),
             dnsHost = dnsHost,
             eingabeFreigabe = eingabeFreigabe.toSortedSet(),
+            inaktivitaetMinuten = inaktivitaetMinuten,
+            neustartMinute = neustartMinute,
+            usbHardware = usbHardware,
         ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
 
         companion object {
@@ -99,6 +105,9 @@ class WerteSpeicher(datei: File) {
                 w.updatefenster.endeMinute,
                 w.dnsHost,
                 w.eingabeFreigabe.sorted(),
+                w.inaktivitaetMinuten,
+                w.neustartMinute,
+                w.usbHardware,
             )
         }
     }

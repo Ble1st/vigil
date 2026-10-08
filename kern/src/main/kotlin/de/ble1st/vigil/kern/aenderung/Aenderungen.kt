@@ -70,9 +70,11 @@ class Aenderungen(
     private val frischePin: FrischePin,
     private val umgebung: Pfadumgebung,
     pakete: Paketumgebung = Paketumgebung.KEINE,
+    laufzeit: Laufzeitumgebung = Laufzeitumgebung.KEINE,
 ) {
     private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
     private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete)
+    private val laufzeitpfad = Laufzeitpfad(geraet, soll, protokoll, uhr, umgebung.selbsttest, laufzeit)
 
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
@@ -88,6 +90,8 @@ class Aenderungen(
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis = when (auftrag) {
         is Auftrag.Reaktionswahl -> reaktionWaehlen(uhr.laufMs(), auftrag, freigabe)
         is Auftrag.Appauftrag -> apps(auftrag, freigabe, fakten)
+        // M5: Laufzeitwirkung der Automaten – Soll bleibt, Lockern nur aus der eigenen Besitzliste.
+        is Auftrag.Laufzeit -> laufzeitpfad.ausfuehren(auftrag, fakten)
         else -> richtlinien(auftrag, freigabe, fakten)
     }
 
@@ -171,7 +175,9 @@ class Aenderungen(
         val unbekannt = when (auftrag) {
             is Auftrag.Einzeln -> setOf(auftrag.id) - Katalog.ids
             is Auftrag.Wahl -> auftrag.wahl.ein + auftrag.wahl.aus - Katalog.ids
-            is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl, is Auftrag.Appauftrag -> emptySet()
+            is Auftrag.Abgleich, Auftrag.Uebernahme, is Auftrag.Reaktionswahl, is Auftrag.Appauftrag,
+            is Auftrag.Laufzeit,
+            -> emptySet()
         }
         return when {
             (h == Herkunft.ABGLEICH) != (auftrag is Auftrag.Abgleich) ->
@@ -435,6 +441,7 @@ class Aenderungen(
             Auftrag.Uebernahme -> "Übernahme des Ist als Soll"
             is Auftrag.Reaktionswahl -> "Reaktion ${auftrag.art} → ${auftrag.reaktionen.map { it.toString() }.sorted()}"
             is Auftrag.Appauftrag -> Paketpfad.beschreibung(auftrag)
+            is Auftrag.Laufzeit -> Laufzeitpfad.beschreibung(auftrag)
         }
     }
 }

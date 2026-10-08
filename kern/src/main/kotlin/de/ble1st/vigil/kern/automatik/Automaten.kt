@@ -1,0 +1,339 @@
+package de.ble1st.vigil.kern.automatik
+
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.KatalogId
+
+/**
+ * **Sperr-Automat** (Plan §2.4 Schablone 2, Warden WD-04): bei `BILDSCHIRM_AUS` – nur mit [sollId] im Soll – die
+ * [ziele] als Laufzeitwirkung setzen (der Pfad setzt nur, was weder im Soll steht noch schon gesetzt ist, und trägt
+ * es **vor** der Wirkung in die Besitzliste ein); bei `ENTSPERRT` – und bei `BILDSCHIRM_AN` ohne Sperrbildschirm
+ * (Sperrverzögerung, Smart Lock: dann kommt nie ein `USER_PRESENT`) – **nur das Gemerkte** zurücknehmen, auch wenn
+ * die Richtlinie inzwischen aus ist. Beim Boot: gesperrt ⇒ setzen, sonst Gemerktes zurück. Der Soll ändert sich nie.
+ */
+class Sperrautomat(
+    val automat: Automat,
+    val besitzer: String,
+    val sollId: KatalogId,
+    private val ziele: (Automatiklage) -> Set<String>,
+) {
+    fun auf(e: Eingang, l: Automatiklage): List<Automatikbefehl> = when (e) {
+        Eingang.BildschirmAus -> setzen(l)
+        Eingang.Entsperrt -> zuruecknehmen(l)
+        Eingang.BildschirmAn -> if (l.gesperrt == false) zuruecknehmen(l) else emptyList()
+        Eingang.Boot -> when (l.gesperrt) {
+            true -> setzen(l)
+            false -> zuruecknehmen(l)
+            null -> emptyList()
+        }
+        else -> emptyList()
+    }
+
+    private fun setzen(l: Automatiklage): List<Automatikbefehl> {
+        val z = ziele(l)
+        return if (sollId in l.soll && z.isNotEmpty()) {
+            listOf(Automatikbefehl.Laufzeit(automat, Auftrag.Laufzeit(besitzer, z, an = true)))
+        } else {
+            emptyList()
+        }
+    }
+
+    /** PA-U1/PA-D1: zurückgenommen wird genau die eigene Besitzliste – nie etwas anderes. */
+    private fun zuruecknehmen(l: Automatiklage): List<Automatikbefehl> {
+        val eigene = l.eigene(besitzer)
+        if (eigene.isEmpty()) return emptyList()
+        return listOf(Automatikbefehl.Laufzeit(automat, Auftrag.Laufzeit(besitzer, eigene, an = false)))
+    }
+}
+
+/** Die beiden Sperr-Automaten #25 und #29. */
+object Sperrautomaten {
+    val USB_FILE_TRANSFER: KatalogId = KatalogId("usb_file_transfer")
+    val USB_DATENLEITUNG: KatalogId = KatalogId("usb_data_signaling")
+    val USB_AUTOSPERRE_ID: KatalogId = KatalogId("usb_autolock_on_screen_off")
+    val DIEBSTAHL_ID: KatalogId = KatalogId("lockscreen_lockdown")
+
+    /**
+     * Diebstahl-Sperre: genau die Grundliste von Warden `LockscreenLockdownManager.sperrListe` (API ≥ 28) – Flugmodus,
+     * Standort, WLAN-Netze, Bluetooth-Kopplung, Hotspot. WLAN-Schalter und mobile Daten (P-06) kommen erst mit dem
+     * Netzweg-Wächter (M5 Dl. 3), weil sie nur mit belegtem Mobilfunk-Datenweg gesetzt werden dürfen.
+     */
+    val DIEBSTAHL_RESTRIKTIONEN: Set<String> = sortedSetOf(
+        "no_airplane_mode",
+        "no_config_location",
+        "no_config_wifi",
+        "no_config_bluetooth",
+        "no_config_tethering",
+    )
+
+    /**
+     * **#25 USB-Auto-Sperre** (Warden `UsbAutoLockManager`): `usb_file_transfer` (MTP/PTP); die Hardware-Variante
+     * `usb_data_signaling` nur mit der Automatik-Einstellung [de.ble1st.vigil.kern.modell.Einstellwerte.usbHardware],
+     * wenn das Gerät sie kann und kein vertrautes Zubehör verbunden ist (Kopfhörer, Android Auto).
+     */
+    val USB: Sperrautomat = Sperrautomat(Automat.USB_AUTOSPERRE, Besitzer.USB_AUTOSPERRE, USB_AUTOSPERRE_ID) { l ->
+        val hardware = l.werte.usbHardware && l.usbAbschaltbar == true && !l.vertrautVerbunden
+        setOfNotNull(USB_FILE_TRANSFER.wert, USB_DATENLEITUNG.wert.takeIf { hardware })
+    }
+
+    /** **#29 Diebstahl-Sperre** (Warden `LockscreenLockdownManager`, WD-04). */
+    val DIEBSTAHL: Sperrautomat =
+        Sperrautomat(Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID) { DIEBSTAHL_RESTRIKTIONEN }
+}
+
+/**
+ * Zustand des USB-Wächters #27 (nur im Prozess, wie Warden): [daten] = letzter USB-Datenzustand (`null` = noch
+ * keine Grundlinie), [letzterAlarmLaufMs] für die 30-s-Entprellung.
+ */
+data class Forensikstand(val daten: Boolean? = null, val letzterAlarmLaufMs: Long? = null)
+
+/**
+ * **#27 USB-Wächter / Forensik** und **#26 Zubehör-Liste** (Warden `WardenGuardService.onUsbState`,
+ * `ForensikZubehoer`, `UsbAccessoryAllowlist`): Eine **neue** USB-Datenverbindung (Flanke aus → an, nicht der
+ * Sticky-Anfangswert) bei **gesperrtem** Gerät ⇒ 3 s warten (ein Autoradio meldet sich erst nach dem AOA-Wechsel als
+ * Zubehör), dann: vertrautes AOA-Zubehör verbunden ⇒ nur eine Zeile; sonst `USB_BEI_SPERRE` (GEFAHR) – die
+ * Reaktionstabelle startet mit `forensik_schutz` neu (`NEUSTART_BFU`). Angesteckte Geräte werden nur bei
+ * **entsperrtem** Gerät gemerkt; ein PC taucht nie in der Liste auf und ist damit nie vertraut.
+ */
+object UsbForensik {
+    const val WARTEN_MS: Long = 3_000L
+    const val ENTPRELLUNG_MS: Long = 30_000L
+    private val A = Automat.USB_FORENSIK
+
+    fun auf(e: Eingang, l: Automatiklage, s: Forensikstand): Pair<Forensikstand, List<Automatikbefehl>> = when (e) {
+        is Eingang.UsbZustand -> zustand(e, l, s)
+        Eingang.UsbPruefen -> s to pruefen(l)
+        is Eingang.UsbAngesteckt ->
+            s to if (l.gesperrt == false) listOf(Automatikbefehl.Merken(A, e.zubehoer)) else emptyList()
+        else -> s to emptyList()
+    }
+
+    private fun zustand(
+        e: Eingang.UsbZustand,
+        l: Automatiklage,
+        s: Forensikstand,
+    ): Pair<Forensikstand, List<Automatikbefehl>> {
+        val vorher = s.daten
+        val neu = s.copy(daten = e.daten)
+        val flanke = !e.anfang && vorher == false && e.daten
+        val entprellt = s.letzterAlarmLaufMs?.let { l.laufMs - it in 0 until ENTPRELLUNG_MS } == true
+        return when {
+            !flanke || l.gesperrt != true || entprellt -> neu to emptyList()
+            e.zubehoerModus -> neu.copy(letzterAlarmLaufMs = l.laufMs) to pruefen(l)
+            else -> neu.copy(letzterAlarmLaufMs = l.laufMs) to
+                listOf(Automatikbefehl.Warten(A, WARTEN_MS, Eingang.UsbPruefen))
+        }
+    }
+
+    /** Nach der Wartezeit: vertrautes AOA ⇒ nur Zeile; sonst Ereignis `USB_BEI_SPERRE` (PA-F1). */
+    fun pruefen(l: Automatiklage): List<Automatikbefehl> {
+        val vertraut = l.vertrautesAoa
+        return if (vertraut != null) {
+            listOf(Automatikbefehl.Zeile(A, "Forensik-Schutz: vertrautes Zubehör ‹$vertraut› – kein Neustart"))
+        } else {
+            val detail = "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)"
+            listOf(Automatikbefehl.Ereignis(A, Ereignisart.USB_BEI_SPERRE, Meldestufe.GEFAHR, mapOf(DETAIL to detail)))
+        }
+    }
+}
+
+/**
+ * **#30 Inaktivitäts-Neustart** (Warden `InactivityRebootManager`): jedes Entsperren plant den Alarm neu
+ * (ELAPSED, jetzt + N min); feuert er und ist das Gerät **gesperrt** und AFU, folgt `NEUSTART_BFU`. Anruf (oder nicht
+ * lesbar) bzw. ausgebliebener Neustart ⇒ Folgeversuch in 5 min, höchstens [MAX_VERSUCHE]; danach wieder N min.
+ * Nicht gesperrt oder schon BFU ⇒ nur neu planen. Ein Alarm vor dem gespeicherten Termin (ein Entsperren hat ihn
+ * verschoben) wirkt nicht.
+ */
+object Inaktivitaet {
+    val ID: KatalogId = KatalogId("inactivity_reboot")
+    const val FOLGE_MS: Long = 5 * 60_000L
+    const val MAX_VERSUCHE: Int = 3
+    private const val MINUTE_MS: Long = 60_000L
+
+    /** Spielraum für einen zu früh gelieferten Alarm (inexakt). */
+    private const val SPIELRAUM_MS: Long = 60_000L
+
+    fun fristMs(l: Automatiklage): Long = l.werte.inaktivitaetMinuten * MINUTE_MS
+
+    fun auf(e: Eingang, l: Automatiklage): List<Automatikbefehl> {
+        val an = ID in l.soll
+        return when (e) {
+            Eingang.Entsperrt -> if (an) listOf(planen(l, l.laufMs + fristMs(l))) else absagen(l)
+            // Boot/Dienststart: ein gültiger Termin dieses Boots bleibt (ein Prozessneustart setzt die Frist nicht
+            // zurück); nach einem Neustart beginnt sie neu.
+            Eingang.Boot -> when {
+                !an -> absagen(l)
+                gueltig(l.termine[Alarmart.INAKTIVITAET], l) -> emptyList()
+                else -> listOf(planen(l, l.laufMs + fristMs(l)))
+            }
+            is Eingang.Alarm -> if (e.art != Alarmart.INAKTIVITAET) emptyList() else if (an) alarm(l) else absagen(l)
+            is Eingang.NeustartAusgeblieben ->
+                if (e.art == Alarmart.INAKTIVITAET && an) folgeversuch(l, e.grund) else emptyList()
+            else -> emptyList()
+        }
+    }
+
+    /** Termin aus diesem Boot und noch nicht fällig. */
+    fun gueltig(t: Termin?, l: Automatiklage): Boolean = t != null && t.boot == l.boot && t.zeitpunktMs > l.laufMs
+
+    private fun alarm(l: Automatiklage): List<Automatikbefehl> {
+        val t = l.termine[Alarmart.INAKTIVITAET]
+        val frueh = t != null && t.boot == l.boot && l.laufMs + SPIELRAUM_MS < t.zeitpunktMs
+        return when {
+            frueh -> emptyList()
+            l.gesperrt != true || !l.afu -> listOf(planen(l, l.laufMs + fristMs(l)))
+            l.anruf != false -> folgeversuch(l, "Anruf läuft oder nicht lesbar")
+            else -> listOf(
+                // Erst neu planen (scheitert der Neustart, ersetzt der Folgeversuch diesen Termin).
+                planen(l, l.laufMs + fristMs(l)),
+                Automatikbefehl.Neustart(
+                    Automat.INAKTIVITAET,
+                    "Inaktivität: ${l.werte.inaktivitaetMinuten} min ohne Entsperren",
+                    Alarmart.INAKTIVITAET,
+                ),
+            )
+        }
+    }
+
+    private fun folgeversuch(l: Automatiklage, grund: String): List<Automatikbefehl> {
+        val versuche = (l.termine[Alarmart.INAKTIVITAET]?.versuche ?: 0) + 1
+        return if (versuche <= MAX_VERSUCHE) {
+            listOf(
+                planen(l, l.laufMs + FOLGE_MS, versuche),
+                Automatikbefehl.Zeile(
+                    Automat.INAKTIVITAET,
+                    "Inaktivitäts-Neustart übersprungen: $grund – Folgeversuch in 5 min ($versuche/$MAX_VERSUCHE)",
+                ),
+            )
+        } else {
+            listOf(
+                planen(l, l.laufMs + fristMs(l)),
+                Automatikbefehl.Zeile(
+                    Automat.INAKTIVITAET,
+                    "Inaktivitäts-Neustart nach $MAX_VERSUCHE Folgeversuchen ausgesetzt: $grund",
+                ),
+            )
+        }
+    }
+
+    private fun planen(l: Automatiklage, zeitpunkt: Long, versuche: Int = 0) =
+        Automatikbefehl.Planen(Automat.INAKTIVITAET, Termin(Alarmart.INAKTIVITAET, zeitpunkt, l.boot, versuche))
+
+    private fun absagen(l: Automatiklage): List<Automatikbefehl> =
+        if (Alarmart.INAKTIVITAET in l.termine) {
+            listOf(Automatikbefehl.Absagen(Automat.INAKTIVITAET, Alarmart.INAKTIVITAET))
+        } else {
+            emptyList()
+        }
+}
+
+/**
+ * **#31 Täglicher Neustart** (Experte `daily_reboot`, E-19; Warden O-03): RTC-Alarm zur eingestellten Uhrzeit;
+ * feuert er, wird zuerst der nächste Tag geplant, dann – nur gesperrt, AFU, ohne Anruf – `NEUSTART_BFU`; sonst
+ * eine Zeile „ausgelassen“ (kein Folgeversuch, nächster Tag).
+ */
+object TaeglicherNeustart {
+    val ID: KatalogId = KatalogId("daily_reboot")
+
+    fun auf(e: Eingang, l: Automatiklage): List<Automatikbefehl> {
+        val an = ID in l.soll
+        val naechster = l.naechsterTaeglich
+        return when {
+            e is Eingang.Alarm && e.art == Alarmart.TAEGLICHER_NEUSTART -> if (an) alarm(l) else absagen(l)
+            e == Eingang.Boot || e == Eingang.Zeitwechsel ->
+                if (an && naechster != null) listOf(planen(l, naechster)) else if (an) emptyList() else absagen(l)
+            else -> emptyList()
+        }
+    }
+
+    private fun alarm(l: Automatiklage): List<Automatikbefehl> {
+        val naechster = l.naechsterTaeglich?.let { listOf(planen(l, it)) }.orEmpty()
+        val uhrzeit = uhrzeit(l.werte.neustartMinute)
+        val grund = when {
+            l.gesperrt != true -> "Gerät nicht gesperrt"
+            !l.afu -> "bereits im BFU-Zustand"
+            l.anruf != false -> "Anruf läuft oder nicht lesbar"
+            else -> null
+        }
+        return naechster + if (grund == null) {
+            listOf(Automatikbefehl.Neustart(Automat.TAEGLICHER_NEUSTART, "Täglicher Neustart ($uhrzeit)", folge = null))
+        } else {
+            val text = "Täglicher Neustart ausgelassen: $grund – nächster Termin morgen $uhrzeit"
+            listOf(Automatikbefehl.Zeile(Automat.TAEGLICHER_NEUSTART, text))
+        }
+    }
+
+    private fun planen(l: Automatiklage, wandMs: Long) =
+        Automatikbefehl.Planen(Automat.TAEGLICHER_NEUSTART, Termin(Alarmart.TAEGLICHER_NEUSTART, wandMs, l.boot))
+
+    private fun absagen(l: Automatiklage): List<Automatikbefehl> = if (Alarmart.TAEGLICHER_NEUSTART in l.termine) {
+        listOf(Automatikbefehl.Absagen(Automat.TAEGLICHER_NEUSTART, Alarmart.TAEGLICHER_NEUSTART))
+    } else {
+        emptyList()
+    }
+
+    /** „HH:MM“ einer Minute des Tages. */
+    fun uhrzeit(minute: Int): String = "%02d:%02d".format(minute / STUNDE, minute % STUNDE)
+
+    private const val STUNDE = 60
+}
+
+/**
+ * **#50 Termin-Selbstheilung** (Warden `AlarmSelfHealJob`, `FLAG_NO_CREATE`-Prinzip): Für jeden **aktiven** Alarm,
+ * dessen `PendingIntent` fehlt ([geplant] enthält ihn nicht – nach `force-stop`, Neustart, App-Update), wird neu
+ * geplant – **nie verschoben**: ein gespeicherter, noch gültiger Termin bleibt sein Zeitpunkt. Ein `PendingIntent`
+ * bleibt nach dem Feuern bestehen; ist sein Termin seit mehr als [UEBERFAELLIG_MS] vorbei (der Alarm wurde nicht
+ * verarbeitet), gilt er ebenfalls als fehlend. Ein inaktiver, aber geplanter Alarm wird abgesagt. Die reservierten
+ * Alarme werden nie geplant.
+ */
+object Terminheilung {
+    const val UEBERFAELLIG_MS: Long = 60 * 60_000L
+
+    fun auf(l: Automatiklage, geplant: Set<Alarmart>): List<Automatikbefehl> = Alarmart.entries.mapNotNull { art ->
+        val aktiv = aktiv(art, l)
+        val fehlt = art !in geplant || ueberfaellig(art, l)
+        when {
+            aktiv && fehlt -> zeitpunkt(art, l)?.let { t ->
+                Automatikbefehl.Planen(Automat.TERMINE, Termin(art, t, l.boot, l.termine[art]?.versuche ?: 0))
+            }
+            !aktiv && (art in geplant || art in l.termine) -> Automatikbefehl.Absagen(Automat.TERMINE, art)
+            else -> null
+        }
+    }
+
+    /** Termin seit mehr als [UEBERFAELLIG_MS] fällig (Laufzeit-Termine nur im selben Boot). */
+    private fun ueberfaellig(art: Alarmart, l: Automatiklage): Boolean {
+        val t = l.termine[art] ?: return false
+        val jetzt = if (art.wanduhr) l.wandMs else l.laufMs
+        return (art.wanduhr || t.boot == l.boot) && jetzt - t.zeitpunktMs > UEBERFAELLIG_MS
+    }
+
+    fun aktiv(art: Alarmart, l: Automatiklage): Boolean = when (art) {
+        Alarmart.INAKTIVITAET -> Inaktivitaet.ID in l.soll
+        Alarmart.TAEGLICHER_NEUSTART -> TaeglicherNeustart.ID in l.soll
+        Alarmart.FUNK_AUS, Alarmart.SIM_FRIST -> false
+    }
+
+    private fun zeitpunkt(art: Alarmart, l: Automatiklage): Long? {
+        val t = l.termine[art]
+        return when (art) {
+            Alarmart.INAKTIVITAET ->
+                t?.takeIf { it.boot == l.boot && it.zeitpunktMs > l.laufMs }?.zeitpunktMs
+                    ?: (l.laufMs + Inaktivitaet.fristMs(l))
+            Alarmart.TAEGLICHER_NEUSTART -> t?.takeIf { it.zeitpunktMs > l.wandMs }?.zeitpunktMs ?: l.naechsterTaeglich
+            Alarmart.FUNK_AUS, Alarmart.SIM_FRIST -> null
+        }
+    }
+}
+
+/** Alle Automaten zusammen: ein Eingang → Befehle in fester Reihenfolge (rein, deterministisch). */
+object Automaten {
+    fun auf(e: Eingang, l: Automatiklage, f: Forensikstand): Pair<Forensikstand, List<Automatikbefehl>> {
+        val (forensik, usb) = UsbForensik.auf(e, l, f)
+        val befehle = Sperrautomaten.USB.auf(e, l) + Sperrautomaten.DIEBSTAHL.auf(e, l) + usb +
+            Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l)
+        return forensik to befehle
+    }
+}

@@ -60,6 +60,12 @@
     <string name="w_b_konten">Meldet hinzugefügte und entfernte Konten.</string>
     <string name="w_b_datentraeger">Notiert eingesteckte und entfernte Speicherkarten und USB-Sticks; bei gesperrtem Gerät als Warnung.</string>
     <string name="w_b_uhr">Merkt sich die höchste gesehene Uhrzeit und meldet, wenn die Uhr zurückgestellt wurde.</string>
+    <string name="w_b_usb_autosperre">Sperrt beim Ausschalten des Bildschirms die USB-Datenübertragung und gibt nur sie beim Entsperren wieder frei.</string>
+    <string name="w_b_usb_forensik">Meldet eine USB-Datenverbindung bei gesperrtem Gerät; vertrautes Zubehör (z. B. Autoradio) ausgenommen, ein Rechner nie.</string>
+    <string name="w_b_diebstahl_sperre">Sperrt bei gesperrtem Gerät Flugmodus-, Standort-, WLAN-, Bluetooth- und Hotspot-Einstellungen und gibt nur das Eigene wieder frei.</string>
+    <string name="w_b_inaktivitaet">Startet das Gerät neu, wenn es die eingestellte Zeit nicht entsperrt wurde – nie während eines Anrufs.</string>
+    <string name="w_b_taeglicher_neustart">Startet das gesperrte Gerät täglich zur eingestellten Uhrzeit neu – nie während eines Anrufs.</string>
+    <string name="w_b_termine">Prüft, ob die Neustart-Termine beim System hinterlegt sind, und plant fehlende neu.</string>
 
     <!-- Meldungen -->
     <string name="m_anzahl">%1$d Meldungen, davon %2$d ungelesen</string>

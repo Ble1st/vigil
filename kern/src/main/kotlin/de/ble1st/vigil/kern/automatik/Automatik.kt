@@ -1,0 +1,219 @@
+package de.ble1st.vigil.kern.automatik
+
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
+import de.ble1st.vigil.kern.modell.KatalogId
+
+/**
+ * Die **vier Alarme** von Vigil (Plan §2.8: `setAndAllowWhileIdle`, inexakt, ohne `SCHEDULE_EXACT_ALARM`). Nur diese
+ * vier gibt es; [code] ist der `requestCode` des `PendingIntent` (Termin-Selbstheilung #50 prüft mit `FLAG_NO_CREATE`).
+ * Gespeichert wird der Name – nie umbenennen.
+ *
+ * @property wanduhr `true` = `RTC_WAKEUP` (Uhrzeit), sonst `ELAPSED_REALTIME_WAKEUP` (Laufzeit seit dem Start).
+ */
+enum class Alarmart(val wanduhr: Boolean, val code: Int, val titel: String) {
+    /** #30 Inaktivitäts-Neustart: N min nach dem letzten Entsperren. */
+    INAKTIVITAET(wanduhr = false, code = 4201, titel = "Inaktivitäts-Neustart"),
+
+    /** #31 Täglicher Neustart um HH:MM (Experte `daily_reboot`, E-19). */
+    TAEGLICHER_NEUSTART(wanduhr = true, code = 4204, titel = "Täglicher Neustart"),
+
+    /** #41 Funk-Auto-Aus (E-18, Automatik-Einstellung E-26) – reserviert, gebaut in M5 Dl. 3. */
+    FUNK_AUS(wanduhr = false, code = 4205, titel = "Funk-Auto-Aus"),
+
+    /** #38 SIM-Bestätigungsfrist (`sentinel/SimKillswitch.kt:67`) – reserviert, gebaut in M5 Dl. 3. */
+    SIM_FRIST(wanduhr = false, code = 4206, titel = "SIM-Bestätigungsfrist"),
+    ;
+
+    /** In M5 Dl. 1 gebaut (die übrigen sind reserviert und werden nie geplant). */
+    val gebaut: Boolean get() = this == INAKTIVITAET || this == TAEGLICHER_NEUSTART
+}
+
+/**
+ * Ein geplanter Termin (persistent, `:daten/Terminspeicher`): [zeitpunktMs] auf der Uhr der [art] (Laufzeit bzw.
+ * Wanduhr), [boot] = `BOOT_COUNT` bei der Planung (Laufzeit-Termine gelten nur im selben Boot), [versuche] =
+ * Folgeversuche nach Anruf bzw. gescheitertem Neustart.
+ */
+data class Termin(val art: Alarmart, val zeitpunktMs: Long, val boot: Long, val versuche: Int = 0)
+
+/**
+ * Ein angestecktes USB-Gerät bzw. AOA-Zubehör (#26, Warden `UsbAccessoryAllowlist.Entry`). [schluessel] =
+ * `vendorId:productId` (OTG-Gerät, Telefon ist Host) bzw. `Hersteller|Modell` (AOA-Zubehör); **nie** eine
+ * Seriennummer. Ein PC taucht hier nie auf (er gibt sich über `USB_STATE` nicht zu erkennen).
+ */
+data class Zubehoer(
+    val schluessel: String,
+    val name: String,
+    val gesehenWandMs: Long = 0L,
+    val vertraut: Boolean = false,
+) {
+    /** AOA-Zubehör (`Hersteller|Modell`) – nur das ist für den Forensik-Schutz vertrauensfähig. */
+    val istAoa: Boolean get() = '|' in schluessel
+}
+
+/** Ein Eingang der Automaten (Plan §2.4 Schablone 2): System-Signal, Alarm, Boot oder Rückmeldung. */
+sealed interface Eingang {
+    data object BildschirmAus : Eingang
+
+    data object BildschirmAn : Eingang
+
+    data object Entsperrt : Eingang
+
+    /**
+     * `USB_STATE`: [daten] = verbunden **und** konfiguriert (Host hat das Gerät eingerichtet), [zubehoerModus] =
+     * Funktion `accessory`, [anfang] = erster (Sticky-)Wert bei der Registrierung – nur Grundlinie.
+     */
+    data class UsbZustand(val daten: Boolean, val zubehoerModus: Boolean, val anfang: Boolean) : Eingang
+
+    /** 3 s nach einer USB-Datenverbindung bei Sperre (AOA-Erkennung, Warden `ForensikZubehoer.WARTEN_MS`). */
+    data object UsbPruefen : Eingang
+
+    /** `USB_DEVICE_ATTACHED` bzw. `USB_ACCESSORY_ATTACHED`. */
+    data class UsbAngesteckt(val zubehoer: Zubehoer) : Eingang
+
+    data class Alarm(val art: Alarmart) : Eingang
+
+    /** Boot-Abgleich (nach Neustart oder App-Update) bzw. Dienststart. */
+    data object Boot : Eingang
+
+    /** Uhr oder Zeitzone geändert (der tägliche Termin steht in Wandzeit). */
+    data object Zeitwechsel : Eingang
+
+    /** Ein Neustart der Automatik wurde nicht ausgelöst (Anruf, zu früh, Fehler) – Folgeversuch prüfen. */
+    data class NeustartAusgeblieben(val art: Alarmart, val grund: String) : Eingang
+}
+
+/** Was ein Automat auslöst; ausgeführt nur vom `AutomatikAusfuehrer` in `:laufzeit` (Plan §2.4). */
+sealed interface Automatikbefehl {
+    /** Wer den Befehl erzeugt hat (Gesundheit je Automat). */
+    val automat: Automat
+
+    /** Laufzeitwirkung über den einen Änderungspfad (Herkunft REAKTION, Besitzliste, nie Soll). */
+    data class Laufzeit(override val automat: Automat, val auftrag: Auftrag.Laufzeit) : Automatikbefehl
+
+    /**
+     * Reaktion `NEUSTART_BFU` über `kern/reaktion` (nur AFU, 1×/10 min, nie bei Anruf); [folge] = Alarm für
+     * Folgeversuche.
+     */
+    data class Neustart(override val automat: Automat, val anlass: String, val folge: Alarmart?) : Automatikbefehl
+
+    /** Ein Ereignis in die Pipeline (Reaktionstabelle). */
+    data class Ereignis(
+        override val automat: Automat,
+        val art: Ereignisart,
+        val stufe: Meldestufe,
+        val nutzlast: Map<String, String> = emptyMap(),
+    ) : Automatikbefehl
+
+    /** Termin planen (ersetzt einen bestehenden derselben Art). */
+    data class Planen(override val automat: Automat, val termin: Termin) : Automatikbefehl
+
+    data class Absagen(override val automat: Automat, val art: Alarmart) : Automatikbefehl
+
+    /** Nach [ms] den Eingang [dann] auf dem Strang (USB-Wartezeit). */
+    data class Warten(override val automat: Automat, val ms: Long, val dann: Eingang) : Automatikbefehl
+
+    /** Ein angestecktes Gerät in die Zubehör-Liste (#26). */
+    data class Merken(override val automat: Automat, val zubehoer: Zubehoer) : Automatikbefehl
+
+    /** Eine Zustandszeile ins Protokoll (keine Meldung). */
+    data class Zeile(override val automat: Automat, val text: String) : Automatikbefehl
+}
+
+/** Die Automaten (Gesundheit je Automat; `Waechter`-Eintrag mit gleichem Namen). */
+enum class Automat {
+    USB_AUTOSPERRE,
+    USB_FORENSIK,
+    DIEBSTAHL_SPERRE,
+    INAKTIVITAET,
+    TAEGLICHER_NEUSTART,
+    TERMINE,
+}
+
+/**
+ * Die Lage zum Zeitpunkt eines Eingangs (vom Ausführer frisch gelesen). Unlesbares ist `null` und wird jeweils so
+ * gedeutet, dass nie gelockert und nie neu gestartet wird.
+ *
+ * @property gesperrt Keyguard gesperrt (`KeyguardManager.isKeyguardLocked`).
+ * @property afu seit dem Start mindestens einmal entsperrt.
+ * @property anruf laufender Anruf; `null` = nicht lesbar (zählt wie „ja“).
+ * @property besitz je Besitzer die von Vigil zur Laufzeit gesetzten Ziele (Besitzlisten, WD-04).
+ * @property termine gespeicherte Termine.
+ * @property zubehoer die Zubehör-Liste (#26); [verbunden] die Schlüssel der gerade verbundenen Geräte/Zubehöre.
+ * @property usbAbschaltbar `canUsbDataSignalingBeDisabled`.
+ * @property naechsterTaeglich nächster Termin des täglichen Neustarts (Wandzeit, nach jetzt; vom Ausführer gerechnet).
+ */
+data class Automatiklage(
+    val soll: Set<KatalogId>,
+    val gesperrt: Boolean?,
+    val afu: Boolean,
+    val anruf: Boolean?,
+    val laufMs: Long,
+    val wandMs: Long,
+    val boot: Long,
+    val werte: Einstellwerte = Einstellwerte(),
+    val besitz: Map<String, Set<String>> = emptyMap(),
+    val termine: Map<Alarmart, Termin> = emptyMap(),
+    val zubehoer: List<Zubehoer> = emptyList(),
+    val verbunden: List<String> = emptyList(),
+    val usbAbschaltbar: Boolean? = false,
+    val naechsterTaeglich: Long? = null,
+) {
+    fun eigene(besitzer: String): Set<String> = besitz[besitzer].orEmpty()
+
+    /** Ein als vertraut markiertes Gerät/Zubehör ist gerade verbunden (Hardware-Ausnahme, Warden). */
+    val vertrautVerbunden: Boolean get() = zubehoer.any { it.vertraut && it.schluessel in verbunden }
+
+    /** Name des ersten verbundenen, vertrauten **AOA**-Zubehörs (Forensik, Warden `ForensikZubehoer.vertraut`). */
+    val vertrautesAoa: String?
+        get() = zubehoer.firstOrNull { it.vertraut && it.istAoa && it.schluessel in verbunden }?.name
+}
+
+/** Besitzer der Laufzeitwirkungen (Schlüssel der Besitzlisten, `:daten/Besitzlisten`) – nie umbenennen. */
+object Besitzer {
+    const val USB_AUTOSPERRE: String = "usb_autosperre"
+    const val DIEBSTAHL_SPERRE: String = "diebstahl_sperre"
+}
+
+/** Port: die Besitzlisten (`:daten/Besitzlisten`). Unlesbar ⇒ Fehler (dann wird nichts gelockert). */
+interface Besitzablage {
+    fun liste(besitzer: String): Result<Set<String>>
+
+    /** Ersetzt die Liste; leer = Besitzer entfernt. Synchron abgeschlossen (atomare Datei). */
+    fun ersetzen(besitzer: String, eintraege: Set<String>): Result<Unit>
+}
+
+/**
+ * Port: Nutzerrestriktionen **ohne** Katalog-ID (Diebstahl-Sperre, `:geraet`). Schreibend nur aus dem Änderungspfad
+ * (`kern/aenderung/Laufzeitpfad`, Konsist „setzen nur im Änderungspfad“).
+ */
+interface Laufzeitgeraet {
+    /** Gesetzt? `null` = nicht lesbar. */
+    fun ist(restriktion: String): Boolean?
+
+    fun setzen(restriktion: String, an: Boolean): Result<Unit>
+
+    /** E-65: die Katalog-ID, die diese Restriktion als Richtlinie setzt (dann gilt ihr Soll), sonst `null`. */
+    fun katalogId(restriktion: String): KatalogId?
+}
+
+/** Port: die gespeicherten Termine (`:daten/Terminspeicher`). */
+interface Terminablage {
+    fun lesen(): Map<Alarmart, Termin>
+
+    fun schreiben(termin: Termin): Result<Unit>
+
+    fun entfernen(art: Alarmart): Result<Unit>
+}
+
+/** Port: die Zubehör-Liste (`:daten/Zubehoerliste`, #26). */
+interface Zubehoerablage {
+    fun lesen(): List<Zubehoer>
+
+    fun merken(z: Zubehoer): Result<Unit>
+
+    /** Vertrauen setzen/entziehen; `false` = Schlüssel unbekannt. */
+    fun vertrauen(schluessel: String, vertraut: Boolean): Result<Boolean>
+}

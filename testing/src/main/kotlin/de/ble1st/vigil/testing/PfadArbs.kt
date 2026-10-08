@@ -93,6 +93,8 @@ object PfadArbs {
             is Auftrag.Pakete -> a.copy(herkunft = h)
             is Auftrag.Rechte -> a.copy(herkunft = h)
             is Auftrag.Vertrauen -> a.copy(herkunft = h)
+            // Laufzeitwirkungen haben immer Herkunft REAKTION; andere Herkünfte als Einzel-Auftrag.
+            is Auftrag.Laufzeit -> if (h == Herkunft.REAKTION) a else Auftrag.Einzeln(ID_AUSWAHL[0], a.an, h)
         },
     )
 }

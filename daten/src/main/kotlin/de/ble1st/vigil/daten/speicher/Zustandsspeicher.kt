@@ -108,13 +108,15 @@ class DateiReaktionsSpeicher(datei: File) : ReaktionsSpeicher {
 class DateiNeustartMerker(datei: File) : NeustartMerker {
     private val speicher = JsonSpeicher(AtomareDatei(datei), MerkerForm.serializer())
 
-    override fun lesen(): Neustartmarke? = speicher.lesen()?.marke?.let { Neustartmarke(it.boot, it.laufMs) }
+    override fun lesen(): Neustartmarke? =
+        speicher.lesen()?.marke?.let { Neustartmarke(it.boot, it.laufMs, it.anlass) }
 
     override fun schreiben(marke: Neustartmarke?): Result<Unit> =
-        speicher.schreiben(MerkerForm(marke?.let { MarkeForm(it.boot, it.laufMs) }))
+        speicher.schreiben(MerkerForm(marke?.let { MarkeForm(it.boot, it.laufMs, it.anlass) }))
 
+    /** Seit M5 mit Anlass (Vigil-eigener Neustart, #37); alte Dateien ohne Feld bleiben lesbar. */
     @Serializable
-    internal data class MarkeForm(val boot: Long, val laufMs: Long)
+    internal data class MarkeForm(val boot: Long, val laufMs: Long, val anlass: String? = null)
 
     @Serializable
     internal data class MerkerForm(val marke: MarkeForm? = null)

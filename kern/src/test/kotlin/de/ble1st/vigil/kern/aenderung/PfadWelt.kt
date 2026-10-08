@@ -11,6 +11,8 @@ import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.testing.FakeAppablage
+import de.ble1st.vigil.testing.FakeBesitzablage
+import de.ble1st.vigil.testing.FakeLaufzeitgeraet
 import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakePaketgeraet
 import de.ble1st.vigil.testing.FakeProtokoll
@@ -43,6 +45,10 @@ class PfadWelt(
     /** Apps am Gerät und App-Listen (M4 Dl. 3). */
     val pakete = FakePaketgeraet()
     val apps = FakeAppablage()
+
+    /** Laufzeitwirkungen der Automaten (M5): Restriktionen ohne Katalog-ID und Besitzlisten. */
+    val laufzeitgeraet = FakeLaufzeitgeraet()
+    val besitz = FakeBesitzablage()
     val pfad = Aenderungen(
         geraet,
         speicher,
@@ -51,6 +57,7 @@ class PfadWelt(
         pin,
         Pfadumgebung(reaktionsSpeicher) { selbsttestBestanden },
         Paketumgebung(pakete, apps),
+        Laufzeitumgebung(laufzeitgeraet, besitz),
     )
 
     fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe = Freigabe.KEINE): Ergebnis =

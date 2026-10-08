@@ -1,0 +1,311 @@
+package de.ble1st.vigil.kern.automatik
+
+import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.aenderung.PfadWelt
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Soll
+import de.ble1st.vigil.kern.modell.Zeilenart
+import de.ble1st.vigil.kern.reaktion.Neustartentscheidung
+import de.ble1st.vigil.kern.reaktion.ReaktionsWelt
+import de.ble1st.vigil.testing.Beispiele
+import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.arbitrary.subsequence
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** Automaten #25–#31 (M5 Dl. 1): reine Zustandsautomaten, Laufzeitpfad und Eigenschaften PA-U1/D1/N1/I1/F1. */
+class AutomatikTest {
+    private val usbId = Sperrautomaten.USB_FILE_TRANSFER
+    private val sollIds = listOf(
+        Sperrautomaten.USB_AUTOSPERRE_ID, Sperrautomaten.DIEBSTAHL_ID, usbId, KatalogId("location_enforce"),
+        Inaktivitaet.ID, TaeglicherNeustart.ID,
+    )
+
+    /** Pfad + Automaten; das Gerät hält Katalog-IDs (FakeGeraet) und Restriktionen ohne ID (FakeLaufzeitgeraet). */
+    private class Welt(soll: Set<KatalogId>, geraetAn: Set<KatalogId>, restriktionen: Set<String>) {
+        val p = PfadWelt(Soll.LEER.copy(ids = soll.toSortedSet()), geraetAn, fakten = Beispiele.fakten(geraetAn))
+        var gesperrt: Boolean? = false
+
+        init {
+            p.laufzeitgeraet.aktiv += restriktionen
+        }
+
+        fun lage(): Automatiklage = Automatiklage(
+            soll = p.speicher.soll.ids,
+            gesperrt = gesperrt,
+            afu = true,
+            anruf = false,
+            laufMs = p.uhr.lauf,
+            wandMs = p.uhr.wand,
+            boot = 1L,
+            besitz = p.besitz.je.toMap(),
+        )
+
+        /** Ein Eingang durch beide Sperr-Automaten und den Pfad. */
+        fun auf(e: Eingang): List<Ergebnis> =
+            (Sperrautomaten.USB.auf(e, lage()) + Sperrautomaten.DIEBSTAHL.auf(e, lage())).map { b ->
+                p.ausfuehren((b as Automatikbefehl.Laufzeit).auftrag)
+            }
+    }
+
+    private val eingaenge = Arb.list(
+        Arb.element(Eingang.BildschirmAus, Eingang.Entsperrt, Eingang.BildschirmAn, Eingang.Boot),
+        1..8,
+    )
+
+    /**
+     * **PA-U1** „UsbAutoSperre lockert nur Besitzliste“ (und PA-D1 für die Diebstahl-Sperre): beliebiger Soll,
+     * beliebig vorgesetzte Restriktionen, beliebige Folgen aus Bildschirm aus/an, Entsperren, Boot – nie wird ein
+     * Ziel abgeschaltet, das nicht in der eigenen Besitzliste stand; der Soll ändert sich nie; eine ID im Soll wird
+     * nie abgeschaltet; Vorgesetztes bleibt; gesetzt wird nie eine ID, die im Soll steht.
+     */
+    @Test
+    fun `PA-U1 und PA-D1 Sperr-Automaten lockern nur Eigenes, Soll bleibt`() = fuerAlle(
+        Arb.subsequence(sollIds),
+        Arb.subsequence(Sperrautomaten.DIEBSTAHL_RESTRIKTIONEN.toList()),
+        eingaenge,
+        durchlaeufe = 600,
+    ) { soll, vorher, folge ->
+        val w = Welt(soll.toSet(), soll.toSet(), vorher.toSet())
+        val sollVorher = w.p.speicher.soll
+        folge.forEach { e ->
+            w.gesperrt = e != Eingang.Entsperrt && e != Eingang.BildschirmAn
+            val besitzVorher = w.p.besitz.je.toMap()
+            val geraetVorher = w.p.geraet.aufrufe.size
+            val restVorher = w.p.laufzeitgeraet.aufrufe.size
+            w.auf(e)
+            val eigene = besitzVorher.values.flatten().toSet()
+            w.p.geraet.aufrufe.drop(geraetVorher).filter { !it.second }.forEach { (id, _) ->
+                assertTrue(id.wert in eigene) { "$id ohne Besitz abgeschaltet" }
+                assertFalse(id in soll) { "$id im Soll abgeschaltet" }
+            }
+            w.p.laufzeitgeraet.aufrufe.drop(restVorher).filter { !it.second }.forEach { (r, _) ->
+                assertTrue(r in eigene) { "$r ohne Besitz zurückgenommen" }
+            }
+            w.p.geraet.aufrufe.drop(geraetVorher).filter { it.second }.forEach { (id, _) ->
+                assertFalse(id in soll) { "$id im Soll trotzdem gesetzt (gehört dem Soll)" }
+            }
+        }
+        assertEquals(sollVorher, w.p.speicher.soll)
+        assertTrue(w.p.laufzeitgeraet.aktiv.containsAll(vorher)) { "vorgesetzte Restriktion verloren" }
+        // PA-D1: nach dem Entsperren ist jede Besitzliste leer und alles Eigene zurückgenommen.
+        w.gesperrt = false
+        w.auf(Eingang.Entsperrt)
+        assertTrue(w.p.besitz.je.isEmpty()) { "Besitz nach ENTSPERRT: ${w.p.besitz.je}" }
+        assertEquals(vorher.toSortedSet(), w.p.laufzeitgeraet.aktiv.toSortedSet())
+    }
+
+    @Test
+    fun `Laufzeitpfad verweigert REAKTION-Lockerung fremder Ziele ohne Pruefcode`() {
+        val w = Welt(setOf(usbId), setOf(usbId), setOf("no_config_wifi"))
+        val r = w.p.ausfuehren(Auftrag.Laufzeit(Besitzer.USB_AUTOSPERRE, setOf(usbId.wert), an = false))
+        assertTrue(r is Ergebnis.Verweigert && r.codes.isEmpty()) { "$r" }
+        val d = w.p.ausfuehren(Auftrag.Laufzeit(Besitzer.DIEBSTAHL_SPERRE, setOf("no_config_wifi"), an = false))
+        assertTrue(d is Ergebnis.Verweigert) { "$d" }
+        assertTrue(w.p.geraet.aufrufe.isEmpty() && w.p.laufzeitgeraet.aufrufe.isEmpty())
+        assertTrue(w.p.protokoll.zeilen.all { it.art == Zeilenart.VORGANG && it.ergebnis == "VERWEIGERT" })
+    }
+
+    @Test
+    fun `Diebstahl-Sperre setzt Besitz vor der Wirkung, Erfolg ohne Protokollzeile`() {
+        val w = Welt(setOf(Sperrautomaten.DIEBSTAHL_ID), emptySet(), setOf("no_config_tethering"))
+        w.gesperrt = true
+        w.auf(Eingang.BildschirmAus)
+        assertEquals(
+            Sperrautomaten.DIEBSTAHL_RESTRIKTIONEN - "no_config_tethering",
+            w.p.besitz.je[Besitzer.DIEBSTAHL_SPERRE],
+        )
+        assertTrue(w.p.protokoll.zeilen.isEmpty())
+        // Besitzliste nicht schreibbar ⇒ nichts gesetzt.
+        val v = Welt(setOf(Sperrautomaten.DIEBSTAHL_ID), emptySet(), emptySet())
+        v.p.besitz.schreibenScheitert = true
+        v.auf(Eingang.BildschirmAus)
+        assertTrue(v.p.laufzeitgeraet.aktiv.isEmpty())
+        assertEquals("ABGEBROCHEN", v.p.protokoll.zeilen.single().ergebnis)
+    }
+
+    @Test
+    fun `USB-Hardware-Variante nur mit Einstellung, abschaltbar und ohne vertrautes Zubehoer`() {
+        val basis = Welt(setOf(Sperrautomaten.USB_AUTOSPERRE_ID), emptySet(), emptySet()).lage()
+        fun ziele(l: Automatiklage) =
+            (Sperrautomaten.USB.auf(Eingang.BildschirmAus, l).single() as Automatikbefehl.Laufzeit).auftrag.ziele
+        assertEquals(setOf(usbId.wert), ziele(basis))
+        val hw = basis.copy(werte = basis.werte.copy(usbHardware = true), usbAbschaltbar = true)
+        assertEquals(setOf(usbId.wert, Sperrautomaten.USB_DATENLEITUNG.wert), ziele(hw))
+        assertEquals(setOf(usbId.wert), ziele(hw.copy(usbAbschaltbar = false)))
+        val auto = Zubehoer("Hersteller|Radio", "Radio", vertraut = true)
+        assertEquals(setOf(usbId.wert), ziele(hw.copy(zubehoer = listOf(auto), verbunden = listOf(auto.schluessel))))
+    }
+
+    /**
+     * **PA-N1** „NEUSTART_BFU ≤ 1/10 min, nie bei Anruf, nie in BFU“: beliebige Folgen von Automatik-Neustarts mit
+     * zufälligem Abstand, Anruf und AFU – zwischen zwei ausgelösten Neustarts liegen ≥ 10 min, keiner bei Anruf
+     * (oder unlesbar) und keiner im BFU-Zustand; jeder ausgelöste hat vorher einen Merker mit Anlass.
+     */
+    @Test
+    fun `PA-N1 Automatik-Neustart hoechstens 1 je 10 min, nie bei Anruf, nie BFU`() = fuerAlle(
+        Arb.list(Arb.bind(Arb.long(0L..900_000L), Arb.boolean().orNull(0.2), Arb.boolean(), ::Triple), 1..12),
+        durchlaeufe = 600,
+    ) { schritte ->
+        val w = ReaktionsWelt()
+        var letzter: Long? = null
+        schritte.forEach { (abstand, anruf, afu) ->
+            w.pfad.uhr.weiter(abstand)
+            w.zustand.anruf = anruf
+            w.zustand.afu = afu
+            val vorher = w.laufzeit.aufrufe.size
+            val n = w.reaktionen.automatikNeustart("Test")
+            val ausgeloest = w.laufzeit.aufrufe.size > vorher
+            assertEquals(n == Neustartentscheidung.NEUSTART, ausgeloest)
+            if (ausgeloest) {
+                assertTrue(anruf == false && afu) { "Neustart bei Anruf=$anruf afu=$afu" }
+                letzter?.let { assertTrue(w.pfad.uhr.lauf - it >= 600_000L) { "zwei Neustarts < 10 min" } }
+                letzter = w.pfad.uhr.lauf
+                assertEquals("Test", w.merker.marke?.anlass)
+            }
+        }
+    }
+
+    /**
+     * **PA-I1** „Inaktivitäts-Alarm wird bei jedem ENTSPERRT neu geplant, feuert nur bei gesperrt“: beliebige Lagen –
+     * ENTSPERRT plant mit `inactivity_reboot` im Soll immer jetzt + Frist (ELAPSED); ein fälliger Alarm löst nur bei
+     * gesperrtem Gerät, AFU und ohne Anruf einen Neustart aus, sonst wird neu geplant bzw. ein Folgeversuch.
+     */
+    @Test
+    fun `PA-I1 Inaktivitaet plant bei Entsperren, Neustart nur gesperrt`() = fuerAlle(
+        Arb.boolean().orNull(0.2),
+        Arb.boolean(),
+        Arb.boolean().orNull(0.2),
+        durchlaeufe = 600,
+    ) { gesperrt, afu, anruf ->
+        val l = Automatiklage(setOf(Inaktivitaet.ID), gesperrt, afu, anruf, 5_000_000L, Beispiele.JETZT, 1L)
+        val e = Inaktivitaet.auf(Eingang.Entsperrt, l)
+        assertEquals(
+            listOf(Termin(Alarmart.INAKTIVITAET, l.laufMs + Inaktivitaet.fristMs(l), 1L)),
+            e.filterIsInstance<Automatikbefehl.Planen>().map { it.termin },
+        )
+        val a = Inaktivitaet.auf(Eingang.Alarm(Alarmart.INAKTIVITAET), l)
+        val neustart = a.any { it is Automatikbefehl.Neustart }
+        assertEquals(gesperrt == true && afu && anruf == false, neustart)
+        assertTrue(a.any { it is Automatikbefehl.Planen }) { "nach dem Alarm immer ein Termin" }
+        // ohne Richtlinie: nichts geplant
+        assertTrue(Inaktivitaet.auf(Eingang.Entsperrt, l.copy(soll = emptySet())).none { it is Automatikbefehl.Planen })
+    }
+
+    @Test
+    fun `Inaktivitaet - Anruf ergibt hoechstens drei Folgeversuche in 5 min`() {
+        var l = Automatiklage(setOf(Inaktivitaet.ID), true, true, true, 10_000_000L, Beispiele.JETZT, 1L)
+        repeat(Inaktivitaet.MAX_VERSUCHE) { i ->
+            val p = Inaktivitaet.auf(Eingang.Alarm(Alarmart.INAKTIVITAET), l)
+                .filterIsInstance<Automatikbefehl.Planen>().single().termin
+            assertEquals(i + 1, p.versuche)
+            assertEquals(l.laufMs + Inaktivitaet.FOLGE_MS, p.zeitpunktMs)
+            l = l.copy(laufMs = p.zeitpunktMs, termine = mapOf(Alarmart.INAKTIVITAET to p))
+        }
+        val danach = Inaktivitaet.auf(Eingang.Alarm(Alarmart.INAKTIVITAET), l)
+            .filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(0, danach.versuche)
+        assertEquals(l.laufMs + Inaktivitaet.fristMs(l), danach.zeitpunktMs)
+    }
+
+    /**
+     * **PA-F1** „vertrautes AOA ⇒ kein USB_BEI_SPERRE; PC nie vertraut“: beliebige Zubehör-Listen (AOA und OTG,
+     * vertraut oder nicht) und verbundene Schlüssel – das Ereignis fehlt genau dann, wenn ein vertrautes **AOA**-
+     * Zubehör verbunden ist; ein vertrautes OTG-Gerät (`vendor:product`) oder ein PC (keine Kennung) verhindert es nie.
+     */
+    @Test
+    fun `PA-F1 vertrautes AOA verhindert USB_BEI_SPERRE, PC und OTG nie`() = fuerAlle(
+        Arb.subsequence(ZUBEHOER),
+        Arb.subsequence(ZUBEHOER.map { it.schluessel } + "pc-ohne-kennung"),
+        durchlaeufe = 600,
+    ) { liste, verbunden ->
+        val l = Automatiklage(emptySet(), true, true, false, 1L, 1L, 1L, zubehoer = liste, verbunden = verbunden)
+        val ereignis = UsbForensik.pruefen(l).any {
+            it is Automatikbefehl.Ereignis && it.art == Ereignisart.USB_BEI_SPERRE
+        }
+        val vertrautAoa = liste.any { it.vertraut && it.istAoa && it.schluessel in verbunden }
+        assertEquals(!vertrautAoa, ereignis)
+    }
+
+    @Test
+    fun `Forensik - nur Flanke bei gesperrt, 3 s Wartezeit, Anfangswert nur Grundlinie, Merken nur entsperrt`() {
+        val l = Automatiklage(emptySet(), true, true, false, 100_000L, 1L, 1L)
+        var s = Forensikstand()
+        val (s1, b1) = UsbForensik.auf(Eingang.UsbZustand(daten = true, zubehoerModus = false, anfang = true), l, s)
+        assertTrue(b1.isEmpty())
+        val (s2, _) = UsbForensik.auf(Eingang.UsbZustand(false, false, false), l, s1)
+        val (s3, b3) = UsbForensik.auf(Eingang.UsbZustand(true, false, false), l, s2)
+        assertEquals(listOf(Automatikbefehl.Warten(Automat.USB_FORENSIK, 3_000L, Eingang.UsbPruefen)), b3)
+        s = s3
+        // innerhalb 30 s: entprellt
+        val (s4, b4) = UsbForensik.auf(Eingang.UsbZustand(false, false, false), l, s)
+        val (_, b5) = UsbForensik.auf(Eingang.UsbZustand(true, false, false), l.copy(laufMs = 110_000L), s4)
+        assertTrue(b5.isEmpty())
+        assertTrue(b4.isEmpty())
+        // entsperrt: keine Bewertung; Zubehör wird gemerkt
+        val (_, b6) = UsbForensik.auf(Eingang.UsbZustand(true, false, false), l.copy(gesperrt = false), s2)
+        assertTrue(b6.isEmpty())
+        val z = Zubehoer("1:2", "Stick")
+        assertEquals(1, UsbForensik.auf(Eingang.UsbAngesteckt(z), l.copy(gesperrt = false), s).second.size)
+        assertTrue(UsbForensik.auf(Eingang.UsbAngesteckt(z), l, s).second.isEmpty())
+    }
+
+    @Test
+    fun `Taeglicher Neustart - nur gesperrt AFU ohne Anruf, immer naechster Tag`() {
+        val l = Automatiklage(
+            setOf(TaeglicherNeustart.ID), true, true, false, 1L, 1_000L, 1L, naechsterTaeglich = 9_000L,
+        )
+        val ok = TaeglicherNeustart.auf(Eingang.Alarm(Alarmart.TAEGLICHER_NEUSTART), l)
+        assertTrue(ok.any { it is Automatikbefehl.Neustart })
+        assertEquals(9_000L, ok.filterIsInstance<Automatikbefehl.Planen>().single().termin.zeitpunktMs)
+        val offen = TaeglicherNeustart.auf(Eingang.Alarm(Alarmart.TAEGLICHER_NEUSTART), l.copy(gesperrt = false))
+        assertTrue(offen.none { it is Automatikbefehl.Neustart })
+        assertTrue(offen.any { it is Automatikbefehl.Zeile && it.text.contains("nicht gesperrt") })
+        assertEquals("04:00", TaeglicherNeustart.uhrzeit(240))
+    }
+
+    @Test
+    fun `Selbstheilung plant nur fehlende aktive Alarme, nie verschoben, reservierte nie`() {
+        val t = Termin(Alarmart.INAKTIVITAET, 9_000_000L, 1L, versuche = 2)
+        val l = Automatiklage(
+            setOf(Inaktivitaet.ID, TaeglicherNeustart.ID), true, true, false, 5_000_000L, 1_000L, 1L,
+            termine = mapOf(Alarmart.INAKTIVITAET to t), naechsterTaeglich = 50_000L,
+        )
+        val b = Terminheilung.auf(l, geplant = emptySet())
+        val geplant = b.filterIsInstance<Automatikbefehl.Planen>().associate { it.termin.art to it.termin }
+        assertEquals(t, geplant[Alarmart.INAKTIVITAET])
+        assertEquals(50_000L, geplant[Alarmart.TAEGLICHER_NEUSTART]?.zeitpunktMs)
+        assertFalse(Alarmart.FUNK_AUS in geplant || Alarmart.SIM_FRIST in geplant)
+        assertTrue(Terminheilung.auf(l, geplant = setOf(Alarmart.INAKTIVITAET, Alarmart.TAEGLICHER_NEUSTART)).isEmpty())
+        // Überfällig (gefeuert, aber nicht verarbeitet): trotz PendingIntent neu, mit neuer Frist.
+        val alt = l.copy(laufMs = t.zeitpunktMs + Terminheilung.UEBERFAELLIG_MS + 1)
+        val neu = Terminheilung.auf(alt, setOf(Alarmart.INAKTIVITAET, Alarmart.TAEGLICHER_NEUSTART))
+            .filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(alt.laufMs + Inaktivitaet.fristMs(alt), neu.zeitpunktMs)
+        // Boot/Dienststart setzt einen gültigen Inaktivitäts-Termin nicht zurück.
+        assertTrue(Inaktivitaet.auf(Eingang.Boot, l).isEmpty())
+        assertEquals(1, Inaktivitaet.auf(Eingang.Boot, l.copy(boot = 2L)).size)
+        val aus = Terminheilung.auf(l.copy(soll = emptySet()), geplant = setOf(Alarmart.INAKTIVITAET))
+        assertEquals(listOf(Automatikbefehl.Absagen(Automat.TERMINE, Alarmart.INAKTIVITAET)), aus)
+    }
+
+    private companion object {
+        val ZUBEHOER = listOf(
+            Zubehoer("Hersteller|Radio", "Radio", vertraut = true),
+            Zubehoer("Firma|Dock", "Dock", vertraut = false),
+            Zubehoer("1234:5678", "Kopfhörer", vertraut = true),
+            Zubehoer("9:9", "Stick", vertraut = false),
+        )
+    }
+}
