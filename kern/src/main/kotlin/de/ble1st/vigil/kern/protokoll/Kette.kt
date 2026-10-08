@@ -57,6 +57,12 @@ interface ProtokollDatei {
     /** Alle Zeilen in Schreibreihenfolge, roh (auch eine unvollständige letzte). */
     fun zeilen(): List<String>
 
+    /**
+     * Die letzte nicht leere Zeile (roh), `null` bei leerer Datei – was der Schreiber vor jedem Eintrag braucht.
+     * Standard über [zeilen]; die Datei-Implementierung liest nur das Dateiende (M2-Offenpunkt).
+     */
+    fun letzte(): String? = zeilen().lastOrNull { it.isNotEmpty() }
+
     fun kopf(): Kettenkopf?
 
     fun anhaengen(zeile: String): Result<Unit>

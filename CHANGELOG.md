@@ -2,6 +2,26 @@
 
 ## Unreleased 0.4.0 – M3 Bedienung Kern (versionCode bleibt 3 bis Durchlauf 3)
 
+### Durchlauf 2 – 08.10.2026 (Schutz, Einstellungen, Protokoll, Code-Eingabe)
+
+- Plan: Entscheidungen E-47 (SICHERHEIT bestätigt), E-48 (ADB-Sperre jetzt), E-49 (Biometrie nur mit frischer PIN),
+  E-50 (sichere Fenster überall in Dl. 3).
+- `:ui` `ui.schutz`: Stufen-Seite mit exaktem Vorschau-Diff, Zusatz Unterwegs, „ADB-Sperre jetzt“ und „… jetzt setzen“,
+  Einzelschalter; Katalog (26 Kern sichtbar in drei Gruppen, Zusatz, Experte eingeklappt mit Warnband) mit
+  Soll/Ist-Text und Form-Punkt; Richtlinien-Detail; Klartext für alle 48 IDs.
+- `:ui` `ui.einstellungen`: Einstellungen (Grund, Sicherheit, Export, Info), PIN ändern, Codes neu, Biometrie mit
+  PIN, Maßnahmenwerte (Wertänderung bei aktiver ID als Auftrag über den Pfad, Rücknahme bei Ablehnung).
+- `:ui` `ui.protokoll`: Protokoll-Seite mit Kettenstatus, Filter Typ/Stufe, seitenweise, Detail.
+- `:ui` `ui.nachweis`: Code-Eingabe („Mit Wiederherstellungscode“) mit Hinweis „noch n Codes“ und Weg zu neuen
+  Codes; `Nachweisfluss.mitPin` (frische PIN im selben Vorgang). Einführung: Schalter „ADB-Sperre jetzt“.
+  Startseite: Lage-Zeilen „ADB-Sperre offen“ und Codes.
+- `:kern`: `Einstellwerte`, `Nachweisstelle.mitPin`/`pinAendern`, `ProtokollDatei.letzte()`.
+- `:daten`: `WerteSpeicher`, `OberflaechenSpeicher`; Protokolldatei liest je Eintrag nur das Ende, zählt Zeilen gemerkt.
+- `:geraet`: Rücklesen gegen den genauen Wert (Frist, Sperrzeit, Komplexität, Update-Fenster, DNS-Anbieter,
+  Eingabe-Freigabe), `DpmZugriff.dnsHost`, `Massnahmenwerte.aus`.
+- `:app`: `BuildConfig.COMMIT`, Bedienung für Schutz/Einstellungen/Protokoll; Debug `stand` erweitert, `werte` neu.
+- Tests: 36 neue (gesamt 471 Unit-Tests + 23 Konsist-Tests), 7 neue Roborazzi-Seiten hell/dunkel.
+
 ### Durchlauf 1 – 08.10.2026 (Start, Einführung, Nachweis, Sitzung)
 
 - Plan: Entscheidungen E-40…E-46 (Gerätemerker als Ist, `auto_time` aus lässt die Zeit an, DHCP-Vertrag, genaue

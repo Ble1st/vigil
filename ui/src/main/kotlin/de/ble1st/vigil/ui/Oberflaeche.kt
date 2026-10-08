@@ -1,6 +1,7 @@
 package de.ble1st.vigil.ui
 
 import de.ble1st.vigil.ui.einstellungen.EinstellungenAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
 import de.ble1st.vigil.ui.schutz.SchutzAbhaengigkeiten
 import de.ble1st.vigil.ui.start.EinfuehrungAbhaengigkeiten
 import de.ble1st.vigil.ui.start.StartAbhaengigkeiten
@@ -13,4 +14,5 @@ interface Oberflaeche :
     StartAbhaengigkeiten,
     EinfuehrungAbhaengigkeiten,
     SchutzAbhaengigkeiten,
-    EinstellungenAbhaengigkeiten
+    EinstellungenAbhaengigkeiten,
+    ProtokollAbhaengigkeiten

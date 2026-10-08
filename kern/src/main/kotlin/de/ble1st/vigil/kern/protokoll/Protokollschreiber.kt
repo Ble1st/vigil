@@ -21,7 +21,7 @@ class Protokollschreiber(private val datei: ProtokollDatei, private val schluess
     Protokollbuch {
     @Synchronized
     override fun eintragen(eintrag: Eintrag): Result<Unit> = runCatching {
-        val letzte = datei.zeilen().lastOrNull { it.isNotEmpty() }
+        val letzte = datei.letzte()
         val kopf = Kettenpruefung.kopfNachziehen(letzte, aktuellerKopf(), schluessel)
         val z = checkNotNull(Kette.anhaengen(kopf, eintrag, schluessel)) { "Protokollschlüssel unbrauchbar" }
         datei.anhaengen(Kette.text(z)).getOrThrow()

@@ -38,6 +38,9 @@ interface NachweisAbhaengigkeiten {
     /** PIN prüfen (`kern/sicherheit/Nachweisstelle`); [pin] wird überschrieben. */
     suspend fun pinPruefen(pin: CharArray): Pinantwort
 
+    /** Wiederherstellungscode prüfen und bei Treffer verbrauchen (`Nachweisstelle.codePruefen`); wird überschrieben. */
+    suspend fun codePruefen(code: CharArray): Pinantwort
+
     /** Ist Biometrie als Nachweis zugelassen (Schlüssel vorhanden)? */
     suspend fun biometrieZugelassen(): Boolean
 

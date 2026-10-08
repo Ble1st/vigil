@@ -22,6 +22,9 @@ import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.nachweis.PinInhalt
 import de.ble1st.vigil.ui.nachweis.UrteilInhalt
+import de.ble1st.vigil.ui.protokoll.ProtokollInhalt
+import de.ble1st.vigil.ui.protokoll.ProtokollZustand
+import de.ble1st.vigil.ui.protokoll.Protokollaktionen
 import de.ble1st.vigil.ui.schutz.KatalogInhalt
 import de.ble1st.vigil.ui.schutz.RichtlinieInhalt
 import de.ble1st.vigil.ui.schutz.SchutzInhalt
@@ -70,7 +73,8 @@ class SeitenBilderTest {
         }
     }
 
-    private val lage = Lage(true, false, Stufe.FESTUNG, 0, 1_760_000_000_000L, Kettenbefund.Intakt(42))
+    private val lage =
+        Lage(true, false, Stufe.FESTUNG, 0, 1_760_000_000_000L, Kettenbefund.Intakt(42), codesUebrig = 5)
     private val einf = Einfuehrungslage(true, true, true, true, null, false, 5, true, false)
 
     private fun start(l: Lage) = StartZustand(l, StartViewModel.aussage(l))
@@ -79,6 +83,20 @@ class SeitenBilderTest {
 
     @Test fun startEinfuehrungOffen() =
         bild("start_einfuehrung") { StartInhalt(start(lage.copy(einfuehrungOffen = true, stufe = null))) {} }
+
+    @Test fun startAdbOffen() = bild("start_adb_offen") {
+        StartInhalt(start(lage.copy(stufe = Stufe.ALLTAG, adbSperreOffen = true, codesUebrig = 1))) {}
+    }
+
+    @Test fun protokoll() = bild("protokoll") {
+        val z = ProtokollZustand(Beispielprotokoll.zeilen, true, Kettenbefund.Intakt(120), sichtbar = 8)
+        ProtokollInhalt(z, {}, Protokollaktionen())
+    }
+
+    @Test fun codeEingabe() {
+        val fluss = Nachweisfluss(TestOberflaeche(), MainScope()) { _: Ergebnis? -> }
+        bild("nachweis_code") { PinInhalt(Dialogzustand.Pin(codeMoeglich = true, code = true), fluss) }
+    }
 
     @Test fun nichtVerwaltet() = bild("nicht_verwaltet") { StartInhalt(start(lage.copy(deviceOwner = false))) {} }
 

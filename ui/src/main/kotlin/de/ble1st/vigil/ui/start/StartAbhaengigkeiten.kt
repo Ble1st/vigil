@@ -11,6 +11,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
  * @property einfuehrungOffen Einführung nicht abgeschlossen (oder nach einer Übernahme offen, E-27).
  * @property offen Soll-IDs ohne bestätigtes Rücklesen.
  * @property letzterExportWandMs letzter Export (E-46); `null` = noch nie.
+ * @property adbSperreOffen E-48: die Stufe sperrt USB-Debugging, der Soll aber nicht („ADB-Sperre offen“, Zustand).
+ * @property codesUebrig noch gültige Wiederherstellungscodes (`null` = nicht lesbar).
  */
 data class Lage(
     val deviceOwner: Boolean,
@@ -19,6 +21,8 @@ data class Lage(
     val offen: Int?,
     val letzterExportWandMs: Long?,
     val protokoll: Kettenbefund?,
+    val adbSperreOffen: Boolean = false,
+    val codesUebrig: Int? = null,
 )
 
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */

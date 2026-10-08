@@ -26,6 +26,7 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.CODES_KNAPP
 import de.ble1st.vigil.ui.navigation.Seite
 import java.time.Instant
 import java.time.ZoneId
@@ -97,6 +98,15 @@ private fun LageKarte(l: Lage) {
             l.letzterExportWandMs?.let(::datum) ?: stringResource(R.string.export_nie),
         )
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
+        if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
+        Zeile(
+            stringResource(R.string.lage_codes),
+            when (val c = l.codesUebrig) {
+                null -> stringResource(R.string.nicht_lesbar)
+                in 0 until CODES_KNAPP -> stringResource(R.string.lage_codes_knapp, c)
+                else -> c.toString()
+            },
+        )
     }
 }
 

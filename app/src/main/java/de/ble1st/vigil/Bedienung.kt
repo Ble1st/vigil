@@ -14,6 +14,9 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.protokoll.Kette
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.sicherheit.Nachweislage
 import de.ble1st.vigil.kern.sicherheit.PinAenderung
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
@@ -52,6 +55,7 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
 
     override suspend fun lage(): Lage = strang(LAGE_UNLESBAR) {
         val soll = runCatching { d.daten.soll.lesen() }.getOrNull()
+        val pin = d.daten.pin.lesen()
         val einf = runCatching { d.daten.einfuehrung.lesen() }.getOrNull()
         Lage(
             deviceOwner = d.zustand.deviceOwner(),
@@ -60,6 +64,8 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             offen = soll?.offen?.size,
             letzterExportWandMs = d.daten.export.letzterExportWandMs(),
             protokoll = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
+            adbSperreOffen = soll?.let { Stufenlogik.adbOffen(it.wahl, it.ids) } == true,
+            codesUebrig = pin.getOrNull()?.let { it.codes?.uebrig ?: 0 },
         )
     }
 
@@ -70,6 +76,9 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
 
     override suspend fun pinPruefen(pin: CharArray): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.pinPruefen(pin) }
+
+    override suspend fun codePruefen(code: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.codePruefen(code) }
 
     override suspend fun biometrieZugelassen(): Boolean = strang(false) { d.daten.biometrie.vorhanden() }
 
@@ -157,6 +166,15 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
             hinweise = d.daten.oberflaeche.hinweise(),
         )
     }
+
+    // --- Protokoll ---
+
+    /** Alle Zeilen in einem Lesevorgang (die Seite hält sie als Cache je Ansicht); unlesbare Zeilen fallen weg. */
+    override suspend fun protokollZeilen(): List<Kettenzeile>? = strang(null) {
+        d.daten.protokollDatei.zeilen().filter { it.isNotEmpty() }.mapNotNull(Kette::lesen)
+    }
+
+    override suspend fun protokollBefund(): Kettenbefund? = strang(null) { d.daten.protokoll.pruefen() }
 
     // --- Einstellungen ---
 

@@ -55,10 +55,21 @@ class OberflaecheDebugReceiver : BroadcastReceiver() {
                                 "einfuehrungOffenSoll=${soll?.einfuehrungOffen} abgeschlossen=${einf?.abgeschlossen} " +
                                 "sperreRestMs=${d.nachweis.lage().sperreRestMs} " +
                                 "biometrieSchluessel=${d.daten.biometrie.vorhanden()} " +
-                                "frisch=${d.frischePin.nochFrisch()}",
+                                "frisch=${d.frischePin.nochFrisch()} " +
+                                "aus=${soll?.wahl?.aus?.sorted()} zusatz=${soll?.wahl?.zusatz} " +
+                                "debuggingImSoll=${soll?.ids?.any { it.wert == "debugging" }} " +
+                                "hinweise=${d.daten.oberflaeche.hinweise()}",
                         )
                     }
-                    else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – bildschirmschutz | export | stand")
+                    "werte" -> Log.i(
+                        TAG,
+                        "werte: ${runCatching { d.daten.werte.lesen() }.getOrElse { "nicht lesbar" }} " +
+                            "geraet: starkeAuthMs=${runCatching { d.zugriff.starkeAuthMs() }.getOrNull()} " +
+                            "sperrzeitMs=${runCatching { d.zugriff.sperrzeitMs() }.getOrNull()} " +
+                            "komplexitaet=${runCatching { d.zugriff.komplexitaet() }.getOrNull()} " +
+                            "update=${runCatching { d.zugriff.updatevorgabe() }.getOrNull()}",
+                    )
+                    else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – bildschirmschutz | export | stand | werte")
                 }
             }.onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()

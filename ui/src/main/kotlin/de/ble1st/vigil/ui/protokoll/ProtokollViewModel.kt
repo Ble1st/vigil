@@ -1,0 +1,150 @@
+package de.ble1st.vigil.ui.protokoll
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.modell.Protokollzeile
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.ui.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Was `ui.protokoll` von außen braucht; `:app` implementiert es (Plan §2.2). */
+interface ProtokollAbhaengigkeiten {
+    /** Alle Zeilen der Kette in Schreibreihenfolge, **einmal je Ansicht** gelesen; `null` = nicht lesbar. */
+    suspend fun protokollZeilen(): List<Kettenzeile>?
+
+    /** Kettenprüfung (INTAKT/ABBRUCH/BRUCH/nicht prüfbar); `null` = nicht lesbar. */
+    suspend fun protokollBefund(): Kettenbefund?
+}
+
+/** Bedienungen der Protokoll-Seite (Tests und Bilder ohne ViewModel). */
+class Protokollaktionen(
+    val typ: (Typfilter) -> Unit = {},
+    val stufe: (Stufenfilter) -> Unit = {},
+    val mehr: () -> Unit = {},
+    val detail: (Kettenzeile?) -> Unit = {},
+    val neuLaden: () -> Unit = {},
+)
+
+/** Filter nach Eintragstyp (gruppiert); SONSTIGE fängt auch unbekannte Typen späterer Versionen. */
+enum class Typfilter(@param:StringRes val titel: Int, val typen: Set<Eintragstyp>) {
+    ALLE(R.string.prot_alle, emptySet()),
+    SICHERHEIT(R.string.prot_sicherheit, setOf(Eintragstyp.SICHERHEIT)),
+    AENDERUNG(R.string.prot_aenderung, setOf(Eintragstyp.VORGANG, Eintragstyp.SCHRITT)),
+    EREIGNIS(R.string.prot_ereignis, setOf(Eintragstyp.EREIGNIS, Eintragstyp.ZUSAMMENFASSUNG, Eintragstyp.REAKTION)),
+    ZUSTAND(R.string.prot_zustand, setOf(Eintragstyp.WAECHTER, Eintragstyp.SELBSTTEST)),
+    SONSTIGE(R.string.prot_sonstige, setOf(Eintragstyp.KUERZUNG, Eintragstyp.BERICHT)),
+    ;
+
+    fun passt(z: Kettenzeile): Boolean = when (this) {
+        ALLE -> true
+        SONSTIGE -> entries.filter { it != ALLE && it != SONSTIGE }.none { z.typ in it.namen }
+        else -> z.typ in namen
+    }
+
+    private val namen: Set<String> get() = typen.mapTo(mutableSetOf()) { it.name }
+}
+
+/** Filter nach Meldestufe (Ereignisse; Wächter-Ausfall = Warnung, Zustand = Hinweis). */
+enum class Stufenfilter(@param:StringRes val titel: Int, val stufe: Meldestufe?) {
+    ALLE(R.string.prot_alle, null),
+    GEFAHR(R.string.prot_gefahr, Meldestufe.GEFAHR),
+    WARNUNG(R.string.prot_warnung, Meldestufe.WARNUNG),
+    HINWEIS(R.string.prot_hinweis, Meldestufe.HINWEIS),
+}
+
+/**
+ * Zustand der Protokoll-Seite: die einmal gelesenen [zeilen] (Cache je Ansicht), Filter und wie viele der
+ * gefilterten Zeilen sichtbar sind (seitenweise, [ProtokollViewModel.SEITE]).
+ */
+data class ProtokollZustand(
+    val zeilen: List<Kettenzeile>? = null,
+    val gelesen: Boolean = false,
+    val befund: Kettenbefund? = null,
+    val typ: Typfilter = Typfilter.ALLE,
+    val stufe: Stufenfilter = Stufenfilter.ALLE,
+    val sichtbar: Int = ProtokollViewModel.SEITE,
+    val detail: Kettenzeile? = null,
+) {
+    /** Gefiltert, neueste zuerst. */
+    val gefiltert: List<Kettenzeile>
+        get() = zeilen.orEmpty().asReversed().filter { typ.passt(it) && stufePasst(it) }
+
+    private fun stufePasst(z: Kettenzeile): Boolean = stufe.stufe == null || stufeVon(z) == stufe.stufe
+
+    val seite: List<Kettenzeile> get() = gefiltert.take(sichtbar)
+
+    companion object {
+        /** Meldestufe einer Zeile, soweit sie eine hat. */
+        fun stufeVon(z: Kettenzeile): Meldestufe? = Eintraege.alsEreignis(z)?.stufe
+            ?: Eintraege.alsWaechterbefund(z)?.let {
+                when (it.art) {
+                    Befundart.AUSFALL -> Meldestufe.WARNUNG
+                    Befundart.ZUSTAND -> Meldestufe.HINWEIS
+                    Befundart.IN_ORDNUNG -> null
+                }
+            }
+
+        /** Kurzer Text einer Zeile für die Liste (der volle Inhalt steht im Detail). */
+        fun kurz(z: Kettenzeile): String {
+            val vorgang = if (z.typ == Eintragstyp.VORGANG.name || z.typ == Eintragstyp.SCHRITT.name) {
+                runCatching { Eintraege.json.decodeFromString(Protokollzeile.serializer(), z.inhalt) }.getOrNull()
+            } else {
+                null
+            }
+            val text = when {
+                vorgang != null -> listOfNotNull(
+                    vorgang.herkunft.name,
+                    vorgang.ergebnis,
+                    vorgang.id?.let { "$it ${if (vorgang.an == true) "an" else "aus"}" },
+                    vorgang.text.ifEmpty { null },
+                ).joinToString(" · ")
+                else -> Eintraege.alsEreignis(z)?.let { "${it.art} (${it.stufe})" }
+                    ?: Eintraege.alsWaechterbefund(z)?.let { "${it.quelle}: ${it.art} – ${it.text}" }
+                    ?: z.inhalt
+            }
+            return if (text.length > KURZ) text.take(KURZ) + "…" else text
+        }
+
+        private const val KURZ = 140
+    }
+}
+
+/**
+ * Protokoll-Seite (Plan §3.4 `Protokoll`, §4.4): Kettenstatus oben, Liste neueste zuerst mit Laufnummer, Filter nach
+ * Typ und Stufe, Detail mit allen Feldern. Gelesen wird **einmal je Ansicht** (beim Öffnen und auf „neu laden“) –
+ * Filter und weitere Seiten arbeiten auf dem Cache, nie je Zeile auf der Datei.
+ */
+class ProtokollViewModel(private val abh: ProtokollAbhaengigkeiten) : ViewModel() {
+    private val zustand = MutableStateFlow(ProtokollZustand())
+    val stand: StateFlow<ProtokollZustand> = zustand.asStateFlow()
+
+    fun laden() {
+        viewModelScope.launch {
+            val z = abh.protokollZeilen()
+            val b = abh.protokollBefund()
+            zustand.update { it.copy(zeilen = z, befund = b, gelesen = true, sichtbar = SEITE) }
+        }
+    }
+
+    fun typ(t: Typfilter) = zustand.update { it.copy(typ = t, sichtbar = SEITE) }
+
+    fun stufe(s: Stufenfilter) = zustand.update { it.copy(stufe = s, sichtbar = SEITE) }
+
+    fun mehr() = zustand.update { it.copy(sichtbar = it.sichtbar + SEITE) }
+
+    fun detail(z: Kettenzeile?) = zustand.update { it.copy(detail = z) }
+
+    companion object {
+        const val SEITE: Int = 50
+    }
+}

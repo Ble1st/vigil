@@ -61,10 +61,61 @@ class JsonlProtokollDatei internal constructor(
     @Volatile
     private var reserve = false
 
+    /** Zeilenzahl zur Dateilänge [gezaehltBei] (−1 = ungültig) – damit [anzahl] nicht je Eintrag die Datei liest. */
+    private var gezaehlt = 0
+    private var gezaehltBei = -1L
+
     @Synchronized
     override fun zeilen(): List<String> {
         if (!datei.isFile) return emptyList()
         return String(datei.readBytes(), Charsets.UTF_8).split('\n').dropLastWhile { it.isEmpty() }
+    }
+
+    /** Liest nur das Dateiende rückwärts in Blöcken (nicht die ganze Datei je Eintrag). */
+    @Synchronized
+    override fun letzte(): String? {
+        if (!datei.isFile) return null
+        return RandomAccessFile(datei, "r").use { f ->
+            var ende = f.length()
+            while (ende > 0 && byteAn(f, ende - 1) == ZEILENENDE) ende--
+            if (ende == 0L) return@use null
+            var start = ende
+            val puffer = ByteArray(BLOCK)
+            while (start > 0) {
+                val n = minOf(BLOCK.toLong(), start).toInt()
+                f.seek(start - n)
+                f.readFully(puffer, 0, n)
+                val i = (n - 1 downTo 0).firstOrNull { puffer[it] == ZEILENENDE }
+                if (i != null) {
+                    start = start - n + i + 1
+                    break
+                }
+                start -= n
+            }
+            val bytes = ByteArray((ende - start).toInt())
+            f.seek(start)
+            f.readFully(bytes)
+            String(bytes, Charsets.UTF_8)
+        }
+    }
+
+    /**
+     * Zahl der Zeilen wie `zeilen().size`, aber ohne die Datei zu lesen, solange nur diese Instanz anhängt
+     * (gemerkt zur Dateilänge; ändert sich die Länge von außen, wird neu gezählt).
+     */
+    @Synchronized
+    fun anzahl(): Int {
+        val l = laenge()
+        if (l != gezaehltBei) {
+            gezaehlt = zeilen().size
+            gezaehltBei = l
+        }
+        return gezaehlt
+    }
+
+    private fun byteAn(f: RandomAccessFile, pos: Long): Byte {
+        f.seek(pos)
+        return f.read().toByte()
     }
 
     /** `null`, wenn kein Kopf geschrieben ist **oder** die Kopfdatei unlesbar ist (gilt dann als leerer Kopf). */
@@ -82,8 +133,14 @@ class JsonlProtokollDatei internal constructor(
         val grenze = if (reserve) hoechstBytes + RESERVE_BYTES else hoechstBytes
         if (datei.length() + bytes.size > grenze) throw ProtokollVoll("Protokoll hat die Obergrenze erreicht")
         val neu = !datei.exists()
+        val vorher = datei.length()
+        val zaehlerGilt = gezaehltBei == vorher
         Dauerhaft.schreiben(datei, bytes, anhaengen = true)
         if (neu) Dauerhaft.verzeichnis(verzeichnis)
+        if (zaehlerGilt) {
+            gezaehlt++
+            gezaehltBei = datei.length()
+        }
     }
 
     @Synchronized
@@ -96,6 +153,7 @@ class JsonlProtokollDatei internal constructor(
     override fun ersetzen(zeilen: List<String>): Result<Unit> = runCatching {
         require(zeilen.none { '\n' in it }) { "Zeilenumbruch in einer Protokollzeile" }
         ersatz.schreiben(zeilen.joinToString("") { it + "\n" }.toByteArray(Charsets.UTF_8)).getOrThrow()
+        gezaehltBei = -1L
     }
 
     /**
@@ -166,6 +224,7 @@ class JsonlProtokollDatei internal constructor(
         const val RESERVE_BYTES: Long = 64L * 1024
 
         private const val KOPF_VERSION = 1
+        private const val BLOCK = 4096
         private const val ZEILENENDE: Byte = '\n'.code.toByte()
         private val json = Json { ignoreUnknownKeys = true }
     }

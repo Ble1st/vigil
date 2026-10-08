@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Protokoll-Seite, Code-Eingabe, Lage-Zeilen der Startseite (Plan §3.4; M3 Dl. 2). -->
+<resources>
+    <string name="prot_laedt">Protokoll wird gelesen und geprüft.</string>
+    <string name="prot_nicht_lesbar">Das Protokoll ist nicht lesbar.</string>
+    <string name="prot_intakt">Kette intakt.</string>
+    <string name="prot_intakt_satz">Geprüfte Zeilen: %1$d – Verkettung und Signatur stimmen.</string>
+    <string name="prot_abbruch">Schreiben unterbrochen.</string>
+    <string name="prot_abbruch_satz">Die letzte Zeile wurde nicht fertig geschrieben (z. B. Stromausfall). Das ist kein Eingriff; beim nächsten Start wird das Ende bereinigt.</string>
+    <string name="prot_bruch">Kette gebrochen.</string>
+    <string name="prot_bruch_satz">Eine Zeile wurde verändert oder entfernt. Exportiere das Protokoll und sichere es außerhalb des Geräts.</string>
+    <string name="prot_unpruefbar">Nicht prüfbar.</string>
+    <string name="prot_unpruefbar_satz">Der Protokollschlüssel rechnet nicht; die Kette lässt sich gerade nicht prüfen.</string>
+    <string name="prot_filter_typ">Typ</string>
+    <string name="prot_filter_stufe">Stufe</string>
+    <string name="prot_alle">Alle</string>
+    <string name="prot_sicherheit">Sicherheit</string>
+    <string name="prot_aenderung">Änderung</string>
+    <string name="prot_ereignis">Ereignis</string>
+    <string name="prot_zustand">Zustand</string>
+    <string name="prot_sonstige">Sonstige</string>
+    <string name="prot_gefahr">Gefahr</string>
+    <string name="prot_warnung">Warnung</string>
+    <string name="prot_hinweis">Hinweis</string>
+    <string name="prot_anzahl">Angezeigt: %1$d / %2$d (Protokoll gesamt: %3$d)</string>
+    <string name="prot_mehr">Weitere laden (%1$d)</string>
+    <string name="prot_neu_laden">Neu lesen und prüfen</string>
+    <string name="prot_kopf">#%1$d · %2$s · %3$s</string>
+    <string name="prot_detail">Zeile %1$d</string>
+    <string name="prot_feld_n">Laufnummer</string>
+    <string name="prot_feld_wand">Wanduhr</string>
+    <string name="prot_feld_lauf">Laufuhr (ms seit Start)</string>
+    <string name="prot_feld_typ">Typ</string>
+    <string name="prot_feld_inhalt">Inhalt</string>
+    <string name="prot_feld_prev">Vorgänger (SHA-256)</string>
+    <string name="prot_feld_mac">Signatur (HMAC)</string>
+
+    <!-- Code-Eingabe im Nachweis-Dialog -->
+    <string name="code_umschalter">Mit Wiederherstellungscode</string>
+    <string name="code_pin_umschalter">Mit PIN</string>
+    <string name="code_text">Gib einen deiner Wiederherstellungscodes ein. Er wird dabei verbraucht.</string>
+    <string name="code_feld">Wiederherstellungscode</string>
+    <string name="code_pruefen">Code prüfen</string>
+    <string name="code_falsch">Der Code passt nicht (Fehlversuche: %1$d).</string>
+    <string name="code_keine">Es gibt keinen gültigen Code mehr.</string>
+    <string name="code_hinweis_titel">Code verbraucht</string>
+    <string name="code_hinweis_rest">Noch gültige Codes: %1$d.</string>
+    <string name="code_hinweis_null">Keine Wiederherstellungscodes mehr. Ohne Codes ist die PIN dein einziger Rückweg – erzeuge jetzt neue.</string>
+    <string name="code_hinweis_knapp">Erzeuge bald neue Codes.</string>
+    <string name="code_neu_erzeugen">Codes neu erzeugen</string>
+
+    <!-- Startseite: Lage-Zeilen -->
+    <string name="lage_adb">ADB-Sperre</string>
+    <string name="lage_adb_offen">offen (USB-Debugging erlaubt)</string>
+    <string name="lage_codes">Wiederherstellungscodes</string>
+    <string name="lage_codes_knapp">%1$d – neue erzeugen</string>
+</resources>

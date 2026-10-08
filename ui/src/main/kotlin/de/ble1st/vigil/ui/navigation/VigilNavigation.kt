@@ -1,6 +1,7 @@
 package de.ble1st.vigil.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,12 +26,15 @@ import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
+import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
 import de.ble1st.vigil.ui.nachweis.Nachweis
 import de.ble1st.vigil.ui.nachweis.NachweisSeite
 import de.ble1st.vigil.ui.nachweis.NachweisViewModel
 import de.ble1st.vigil.ui.protokoll.Export
 import de.ble1st.vigil.ui.protokoll.ExportPruefen
 import de.ble1st.vigil.ui.protokoll.Protokoll
+import de.ble1st.vigil.ui.protokoll.ProtokollSeite
+import de.ble1st.vigil.ui.protokoll.ProtokollViewModel
 import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokoll
 import de.ble1st.vigil.ui.protokoll.Wochenbericht
 import de.ble1st.vigil.ui.schutz.Apps
@@ -71,7 +75,20 @@ fun VigilNavigation(
 ) {
     val oeffnen: (Seite) -> Unit = { nav.navigate(it.route) }
     val zurueck: () -> Unit = { nav.popBackStack() }
+    CompositionLocalProvider(LocalCodesOeffnen provides { nav.navigate(Codes) }) {
+        Ziele(abh, nav, modifier, oeffnen, zurueck)
+    }
+}
 
+/** Die Routentabelle: je Route ein Ziel. */
+@Composable
+private fun Ziele(
+    abh: Oberflaeche,
+    nav: NavHostController,
+    modifier: Modifier,
+    oeffnen: (Seite) -> Unit,
+    zurueck: () -> Unit,
+) {
     @Composable
     fun Platzhalter(seite: Seite, detail: String? = null) =
         PlatzhalterSeite(seite = seite, onOeffnen = oeffnen, zurueck = zurueck, detail = detail)
@@ -104,7 +121,7 @@ fun VigilNavigation(
         composable<Reaktionen> { Platzhalter(Seite.REAKTIONEN) }
         composable<Automatik> { Platzhalter(Seite.AUTOMATIK) }
         composable<Kiosk> { Platzhalter(Seite.KIOSK) }
-        composable<Protokoll> { Platzhalter(Seite.PROTOKOLL) }
+        composable<Protokoll> { ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) }
         composable<Sicherheitsprotokoll> { Platzhalter(Seite.SICHERHEITSPROTOKOLL) }
         composable<Wochenbericht> { Platzhalter(Seite.WOCHENBERICHT) }
         composable<Export> { Platzhalter(Seite.EXPORT) }

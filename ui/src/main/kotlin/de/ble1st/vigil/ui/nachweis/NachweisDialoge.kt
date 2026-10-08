@@ -22,13 +22,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.ble1st.vigil.design.VigilAbstand
@@ -42,12 +45,16 @@ import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.ui.R
 import kotlinx.coroutines.launch
 
-/** Zeigt den Dialog des [fluss] (PIN, Wort, Urteil) – nichts, solange keiner offen ist. */
+/** Weg zu „Codes neu erzeugen“ (bereitgestellt von der Navigation); `null` = nur der Hinweistext. */
+val LocalCodesOeffnen = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Zeigt den Dialog des [fluss] (PIN, Wort, Urteil, Code-Hinweis) – nichts, solange keiner offen ist. */
 @Composable
 fun NachweisDialoge(fluss: Nachweisfluss, schutz: Boolean) {
     val z by fluss.dialog.collectAsState()
+    val hinweis by fluss.codeHinweis.collectAsState()
     when (val d = z) {
-        null -> Unit
+        null -> hinweis?.let { CodeHinweisDialog(it, LocalCodesOeffnen.current, fluss::hinweisSchliessen) }
         is Dialogzustand.Pin -> PinDialog(d, fluss, schutz)
         is Dialogzustand.Wort -> WortDialog(d, fluss, schutz)
         is Dialogzustand.Verweigert -> UrteilDialog(d.codes, d.grund, fluss::abbrechen)
@@ -82,17 +89,26 @@ fun PinInhalt(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
             )
             Text(stringResource(R.string.nachweis_text), style = MaterialTheme.typography.bodyLarge)
-            PinPunkte(d.ziffern)
-            Meldung(d)
-            PinZiffernblock(
-                onZiffer = fluss::ziffer,
-                onLoeschen = fluss::loeschen,
-                onBestaetigen = fluss::pinBestaetigen,
-                bestaetigen = stringResource(R.string.nachweis_pruefen),
-                aktiv = !d.pruefend && d.sperreRestS == 0L,
-                bestaetigenAktiv = d.ziffern >= PinRegeln.MINDESTLAENGE,
-            )
-            if (d.biometrie) {
+            if (d.code) {
+                CodeEingabe(d, fluss)
+            } else {
+                PinPunkte(d.ziffern)
+                Meldung(d)
+                PinZiffernblock(
+                    onZiffer = fluss::ziffer,
+                    onLoeschen = fluss::loeschen,
+                    onBestaetigen = fluss::pinBestaetigen,
+                    bestaetigen = stringResource(R.string.nachweis_pruefen),
+                    aktiv = !d.pruefend && d.sperreRestS == 0L,
+                    bestaetigenAktiv = d.ziffern >= PinRegeln.MINDESTLAENGE,
+                )
+            }
+            if (d.codeMoeglich) {
+                TextButton(onClick = { fluss.codeModus(!d.code) }, modifier = Modifier.testTag("code_umschalter")) {
+                    Text(stringResource(if (d.code) R.string.code_pin_umschalter else R.string.code_umschalter))
+                }
+            }
+            if (d.biometrie && !d.code) {
                 OutlinedButton(onClick = {
                     scope.launch {
                         when (val b = fluss.biometrieVorbereiten()) {
@@ -118,6 +134,8 @@ private fun Meldung(d: Dialogzustand.Pin) {
         d.meldung == PinMeldung.KEINE_PIN -> stringResource(R.string.nachweis_keine_pin)
         d.meldung == PinMeldung.BIOMETRIE_UNGUELTIG -> stringResource(R.string.nachweis_biometrie_ungueltig)
         d.meldung == PinMeldung.BIOMETRIE_GESCHEITERT -> stringResource(R.string.nachweis_biometrie_gescheitert)
+        d.meldung == PinMeldung.CODE_FALSCH -> stringResource(R.string.code_falsch, d.fehlversuche)
+        d.meldung == PinMeldung.CODE_KEINE -> stringResource(R.string.code_keine)
         else -> null
     }
     if (text != null) {
@@ -125,6 +143,77 @@ private fun Meldung(d: Dialogzustand.Pin) {
         Text(text, style = stil, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/** Code statt PIN (Tastatur ohne Vorschläge; der Code wird beim Prüfen verbraucht). */
+@Composable
+private fun CodeEingabe(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
+    var eingabe by remember { mutableStateOf("") }
+    Text(stringResource(R.string.code_text), style = MaterialTheme.typography.bodyLarge)
+    OutlinedTextField(
+        value = eingabe,
+        onValueChange = { eingabe = it.take(CODE_MAX) },
+        singleLine = true,
+        label = { Text(stringResource(R.string.code_feld)) },
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Password,
+        ),
+        modifier = Modifier.testTag("code_feld"),
+    )
+    Meldung(d)
+    Button(
+        onClick = {
+            fluss.codeBestaetigen(eingabe)
+            eingabe = ""
+        },
+        enabled = !d.pruefend && d.sperreRestS == 0L && eingabe.isNotBlank(),
+        modifier = Modifier.testTag("code_pruefen"),
+    ) { Text(stringResource(R.string.code_pruefen)) }
+}
+
+/** Nach verbrauchtem Code: „noch n Codes“; bei 0 Warnung und Weg zu „Codes neu erzeugen“. */
+@Composable
+fun CodeHinweisDialog(uebrig: Int, codesOeffnen: (() -> Unit)?, onSchliessen: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onSchliessen,
+        shape = VigilFormen.sehrGross,
+        title = { Text(stringResource(R.string.code_hinweis_titel), style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+                Text(stringResource(R.string.code_hinweis_rest, uebrig), style = MaterialTheme.typography.bodyLarge)
+                when {
+                    uebrig == 0 -> Text(
+                        stringResource(R.string.code_hinweis_null),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    uebrig < CODES_KNAPP ->
+                        Text(stringResource(R.string.code_hinweis_knapp), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = {
+            if (codesOeffnen != null && uebrig < CODES_KNAPP) {
+                Button(onClick = {
+                    onSchliessen()
+                    codesOeffnen()
+                }) { Text(stringResource(R.string.code_neu_erzeugen)) }
+            } else {
+                Button(onClick = onSchliessen) { Text(stringResource(R.string.verstanden)) }
+            }
+        },
+        dismissButton = if (codesOeffnen != null && uebrig < CODES_KNAPP) {
+            { TextButton(onClick = onSchliessen) { Text(stringResource(R.string.verstanden)) } }
+        } else {
+            null
+        },
+    )
+}
+
+/** Unter dieser Zahl übriger Codes rät Vigil zu neuen (Startseite und Code-Hinweis). */
+const val CODES_KNAPP: Int = 2
+private const val CODE_MAX = 32
 
 /** Rückfrage der Prüfstelle; bei L1/L7 mit Bestätigungswort (Groß/Klein egal). */
 @Composable

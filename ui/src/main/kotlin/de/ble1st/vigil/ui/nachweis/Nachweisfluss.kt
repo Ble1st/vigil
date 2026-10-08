@@ -19,7 +19,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Meldung im PIN-Dialog (Texte in `strings.xml`). */
-enum class PinMeldung { FALSCH, NICHT_PRUEFBAR, KEINE_PIN, BIOMETRIE_UNGUELTIG, BIOMETRIE_GESCHEITERT }
+enum class PinMeldung {
+    FALSCH,
+    NICHT_PRUEFBAR,
+    KEINE_PIN,
+    BIOMETRIE_UNGUELTIG,
+    BIOMETRIE_GESCHEITERT,
+    CODE_FALSCH,
+    CODE_KEINE,
+}
 
 /** Was der Nachweis gerade zeigt; `null` = kein Dialog. Geheimnisse stehen nie im Zustand (nur die Ziffernzahl). */
 sealed interface Dialogzustand {
@@ -30,7 +38,10 @@ sealed interface Dialogzustand {
     data class Wort(val codes: List<Pruefcode>, val wortNoetig: Boolean = true, val falsch: Boolean = false) :
         Dialogzustand
 
-    /** PIN-Eingabe; [sperreRestS] > 0 = Bremse aktiv („noch n s“). */
+    /**
+     * PIN-Eingabe; [sperreRestS] > 0 = Bremse aktiv („noch n s“). [codeMoeglich] = Umschalter „Mit
+     * Wiederherstellungscode“ wird angeboten (nicht bei „frischer PIN im selben Vorgang“, E-49), [code] = er ist an.
+     */
     data class Pin(
         val ziffern: Int = 0,
         val meldung: PinMeldung? = null,
@@ -38,6 +49,8 @@ sealed interface Dialogzustand {
         val sperreRestS: Long = 0,
         val pruefend: Boolean = false,
         val biometrie: Boolean = false,
+        val codeMoeglich: Boolean = false,
+        val code: Boolean = false,
     ) : Dialogzustand
 
     /** Die Prüfstelle (oder der Pfad) verweigert: je Code ein Text und „was tun“. */
@@ -62,6 +75,11 @@ class Nachweisfluss(
 ) {
     private val zustand = MutableStateFlow<Dialogzustand?>(null)
     val dialog: StateFlow<Dialogzustand?> = zustand.asStateFlow()
+
+    private val hinweis = MutableStateFlow<Int?>(null)
+
+    /** Nach einem verbrauchten Wiederherstellungscode: wie viele noch gelten (Hinweis, bei 0 Warnung). */
+    val codeHinweis: StateFlow<Int?> = hinweis.asStateFlow()
 
     private var auftrag: Auftrag? = null
     private var freigabe = Freigabe.KEINE
@@ -130,6 +148,35 @@ class Nachweisfluss(
         zustand.value = p.copy(ziffern = 0, pruefend = true, meldung = null)
         val eigen = pruefer
         scope.launch { pinAntwort(if (eigen != null) eigen(eingabe) else abh.pinPruefen(eingabe)) }
+    }
+
+    /** Umschalter „Mit Wiederherstellungscode“ im PIN-Dialog. */
+    fun codeModus(an: Boolean) {
+        val p = zustand.value as? Dialogzustand.Pin ?: return
+        if (!p.codeMoeglich) return
+        pinLeeren()
+        zustand.value = p.copy(code = an, ziffern = 0, meldung = null)
+    }
+
+    /**
+     * Einen Wiederherstellungscode prüfen (`Nachweisstelle.codePruefen`): ein Treffer wird **vor** der Freigabe
+     * verbraucht (Zeile SICHERHEIT), danach geht es weiter wie nach der PIN; [codeHinweis] nennt die übrigen Codes.
+     */
+    fun codeBestaetigen(eingabe: String) {
+        val p = zustand.value as? Dialogzustand.Pin ?: return
+        val bereit = p.code && !p.pruefend && p.sperreRestS == 0L
+        if (!bereit || eingabe.isBlank()) return
+        val code = eingabe.toCharArray()
+        zustand.value = p.copy(pruefend = true, meldung = null)
+        scope.launch {
+            val a = abh.codePruefen(code)
+            if (a == Pinantwort.Bestanden) hinweis.value = abh.nachweislage().codesUebrig ?: 0
+            pinAntwort(a, code = true)
+        }
+    }
+
+    fun hinweisSchliessen() {
+        hinweis.value = null
     }
 
     /** Das eingegebene Bestätigungswort (Groß/Klein egal, zeitkonstanter Vergleich in `:kern`). */
@@ -201,17 +248,22 @@ class Nachweisfluss(
         val lage = abh.nachweislage()
         val bio = pruefer == null && abh.biometrieZugelassen()
         pinLeeren()
-        zustand.value = Dialogzustand.Pin(biometrie = bio, sperreRestS = sekunden(lage.sperreRestMs))
+        zustand.value = Dialogzustand.Pin(
+            biometrie = bio,
+            sperreRestS = sekunden(lage.sperreRestMs),
+            codeMoeglich = pruefer == null,
+        )
         if (lage.sperreRestMs > 0) zaehlen()
     }
 
-    private suspend fun pinAntwort(a: Pinantwort) {
+    private suspend fun pinAntwort(a: Pinantwort, code: Boolean = false) {
         when (a) {
             Pinantwort.Bestanden -> bestanden()
             is Pinantwort.Falsch -> {
                 val rest = sekunden(a.restMs)
                 val n = a.fehlversuche
-                aktualisieren { it.copy(meldung = PinMeldung.FALSCH, fehlversuche = n, sperreRestS = rest) }
+                val m = if (code) PinMeldung.CODE_FALSCH else PinMeldung.FALSCH
+                aktualisieren { it.copy(meldung = m, fehlversuche = n, sperreRestS = rest) }
                 if (a.restMs > 0) zaehlen()
             }
             is Pinantwort.Gesperrt -> {
@@ -219,7 +271,7 @@ class Nachweisfluss(
                 zaehlen()
             }
             Pinantwort.NichtPruefbar -> pinMeldung(PinMeldung.NICHT_PRUEFBAR)
-            Pinantwort.KeinePin -> pinMeldung(PinMeldung.KEINE_PIN)
+            Pinantwort.KeinePin -> pinMeldung(if (code) PinMeldung.CODE_KEINE else PinMeldung.KEINE_PIN)
         }
     }
 

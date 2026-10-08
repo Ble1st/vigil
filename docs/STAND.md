@@ -1,7 +1,8 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version 0.3.0 (versionCode 3; Unreleased 0.4.0) · Meilenstein **M3 Bedienung Kern, Durchlauf 1
-von 3** (Start, Einführung, Nachweis, Sitzung; E-40…E-46). Offen für Dl. 1: Sonnet-Emulatortest (Anleitung unten).
+**Stand:** 08.10.2026 · Version 0.3.0 (versionCode 3; Unreleased 0.4.0) · Meilenstein **M3 Bedienung Kern, Durchlauf 2
+von 3** (Schutz-Seiten, Einstellungen mit Maßnahmenwerten, Protokoll-Seite, Code-Eingabe; E-47…E-50). Offen:
+Sonnet-Emulatortest Dl. 1 und Dl. 2 (Anleitungen unten), dann Dl. 3.
 M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 
 ## Erledigt
@@ -176,6 +177,64 @@ M2 am Emulator grün (`docs/GERAETETEST-VIGIL-M2-2026-10-08.md`, V-M2-01 mit Hin
   `:app` 1 (Export-Verdrahtung); gesamt **435 Unit-Tests** + 23 Konsist-Tests (1 abgeschaltet). Zeilen `main`:
   `:ui` 1 843, `:kern` 4 452, `:daten` 1 286, `:app` 443, `:design` 1 108.
 
+### M3 Durchlauf 2 (Schutz, Einstellungen, Protokoll, Code-Eingabe)
+
+- Entscheidungen E-47…E-50 im Plan (Supervisor): Eintragstyp `SICHERHEIT` bestätigt; `debugging`/`factory_reset`
+  bleiben in Alltag, Schalter **„ADB-Sperre jetzt“** (Standard an) in Einführung und Stufen-Seite, Lage-Zeile „ADB-Sperre
+  offen“, „ADB-Sperre jetzt setzen“ (E-48); Biometrie in den Einstellungen nur mit frischer PIN (E-49); sichere Fenster
+  auf allen Seiten erst in Dl. 3 (E-50).
+- **Stufen-Seite** (`ui.schutz`, Route `Schutz`; `Vorschau` führt dorthin): aktuelle Stufe groß, Alltag/Festung,
+  Zusatz Unterwegs (additiv, Aus nur eigene IDs), „ADB-Sperre jetzt“, **exakter Diff** (Zahl an/aus, Klartextnamen,
+  aussperr-relevante IDs, „Abschwächen braucht deine PIN“), Anwenden als `Auftrag.Wahl` (OBERFLAECHE) über den
+  Nachweisfluss; Einzelschalter `forensik_schutz`, `usb_otg` als `Auftrag.Einzeln`. Reine Logik in
+  `ui/schutz/Stufenlogik` (Entwurf, Wahl, Diff, ADB offen). Der Entwurf übernimmt den gespeicherten ADB-Stand (eine
+  offene ADB-Sperre zeigt den Schalter aus); ohne Stufe Standard an.
+- **Katalog** (`Katalog`): 26 Kern-IDs in drei Gruppen (Alltag 16, Festung +8, Einzelschalter 2), Zusatz Unterwegs (7),
+  Experte (15) eingeklappt mit Warnband; je Zeile Soll/Ist als Text („Soll an · Gerät an · weicht ab“) und Form-Punkt
+  (voll/Ring/Quadrat, Textfarbe – kein Wald-Akzent als Status). **Richtlinien-Detail** (`Richtlinie/{id}`):
+  Erklärung, Kennung, Bereich, Umsetzung + API-Herkunft, Risiko mit Prüfregeln, Wert-Hinweis mit Weg zu den
+  Maßnahmenwerten, Stand, ein Schalter (Einschalten gefüllt, Ausschalten „mit PIN“ als Umriss). Klartext für alle 48
+  IDs in `strings_richtlinien.xml` (`Richtlinientexte`, Vollständigkeitstest).
+- **Einstellungen** (`ui.einstellungen`): Grund (Darstellung folgt dem System, Hinweise an/aus – steuern die
+  Erklärtexte in Katalog und Stufen-Seite, Sprache Deutsch), **PIN ändern** (alt → neu → Wiederholung, ein Aufruf
+  `Nachweisstelle.pinAendern`: Regeln/Gleichheit vor der alten PIN, Bremse, Codes bleiben, Zeile SICHERHEIT), **Codes
+  neu** (frische PIN, alte sofort ungültig, Anzeige einmal mit „notiert“, sicheres Fenster), **Biometrie**
+  zulassen/abschalten nur mit frischer PIN (E-49), **Maßnahmenwerte**, Export (wie Einführung), Info (Version, Commit aus
+  `BuildConfig.COMMIT` = HEAD beim Bauen, Lizenz-Hinweis). Frische PIN = `Nachweisfluss.mitPin` →
+  `Nachweisstelle.mitPin(pin) { Aktion }` (Prüfung und Aktion unter einer Sperre, ohne Biometrie, ohne 30-s-Fenster).
+- **Maßnahmenwerte (E-43)**: `kern/modell/Einstellwerte` (Frist starke Entsperrung 1/2/4/8/24/72 h, Sperre nach
+  15 s…10 min, Komplexität niedrig/mittel/hoch, Update-Fenster 00–02/02–04/04–06/22–00, DNS-Anbieter geprüft,
+  Eingabe-Freigabe als Paketliste); `:daten/WerteSpeicher` (`zustand/werte.json`, unlesbar ⇒ Fehler statt Vorgabe);
+  `Dienste.werte` = `Massnahmenwerte.aus(…)`. **Rücklesen genau:** `strong_auth_timeout`, `max_time_to_lock`,
+  `required_password_complexity`, `system_updates`, `private_dns_enforced` (Modus **und** Anbieter, neu
+  `DpmZugriff.dnsHost`) und `accessibility_ime_allowlist` (beide Listen = Freigabe) gelten nur bei genau dem
+  eingestellten Wert als „an“. **Wertänderung bei aktiver ID:** frische PIN → speichern → `Auftrag.Einzeln(id, an)`
+  über den Pfad (das Gerät weicht vom neuen Wert ab, der Pfad setzt und liest zurück); verweigert der Pfad oder bricht
+  der Nutzer ab, nimmt die Seite den Wert zurück (`werteZuruecknehmen`, Zeile SICHERHEIT).
+- **Protokoll-Seite** (`ui.protokoll`): Kettenstatus oben als Wort + Satz (intakt / Schreiben unterbrochen / Kette
+  gebrochen / nicht prüfbar), Liste neueste zuerst mit Laufnummer, Wanduhr, Typ, Kurztext; Filter Typ (Alle,
+  Sicherheit, Änderung, Ereignis, Zustand, Sonstige – unbekannte Typen landen dort) und Stufe (Gefahr/Warnung/Hinweis
+  aus Ereignis bzw. Wächterbefund); seitenweise je 50; Detail-Dialog mit allen Feldern (n, Wand, Lauf, Typ, Inhalt,
+  prev, mac). Gelesen **einmal je Ansicht** (Cache im ViewModel). **M2-Offenpunkt:** `ProtokollDatei.letzte()` liest
+  nur das Dateiende (Schreiber vor jedem Eintrag), `JsonlProtokollDatei.anzahl()` zählt nur nach fremden Änderungen
+  neu (Regelkürzung) – kein Lesen der ganzen Datei je Eintrag mehr.
+- **Code-Eingabe im Nachweis-Dialog**: Umschalter „Mit Wiederherstellungscode“ (nicht bei frischer PIN im selben
+  Vorgang) → Feld ohne Vorschläge → `Nachweisstelle.codePruefen` (Treffer vor der Freigabe verbraucht, Zeile
+  SICHERHEIT) → weiter wie nach der PIN; danach Hinweis „Noch gültige Codes: n“, unter 2 Rat zu neuen Codes, bei 0
+  Warnung und Knopf „Codes neu erzeugen“ (Navigation über `LocalCodesOeffnen`).
+- **Startseite**: Lage-Zeilen „ADB-Sperre: offen“ (nur wenn offen, Zustand) und „Wiederherstellungscodes: n“ (unter 2
+  „n – neue erzeugen“); Protokoll-Zeile wie bisher.
+- `app/src/debug`: `OberflaecheDebugReceiver stand` zusätzlich `aus zusatz debuggingImSoll hinweise`; neuer Befehl
+  `werte` (gespeicherte Werte + Gerätewerte Frist/Sperrzeit/Komplexität/Update).
+- Tests: +36 – `:ui` `SchutzTest` 9 (Diff, Unterwegs additiv, ADB-Schalter wählt `debugging` ab, Festung → Alltag nur
+  mit Nachweis für genau den Auftrag, Einzelschalter, Texte vollständig), `SchutzComposeTest` 1 (26 Kern sichtbar,
+  Experte eingeklappt ≤ 20, aufklappbar), `EinstellungenTest` 7 (Wert ⇒ Auftrag, inaktiv ⇒ nur speichern, Verweigerung
+  ⇒ zurück, ungültig, Codes neu, Biometrie ohne Biometrie-Knopf, PIN ändern), `ProtokollTest` 2,
+  `ProtokollComposeTest` 2 (Filter, Code-Eingabe verbraucht genau einen Code), 7 neue Roborazzi-Seiten hell/dunkel;
+  `:kern` 2 (`mitPin`, `pinAendern`); `:geraet` 1 („Rücklesen genauer Wert“); `:daten` 4 (`WerteSpeicher`,
+  `OberflaechenSpeicher`, `letzte`/`anzahl`). Gesamt **471 Unit-Tests** + 23 Konsist-Tests (1 abgeschaltet). Zeilen
+  `main`: `:ui` 4 384, `:kern` 4 599, `:daten` 1 422, `:geraet` 1 143, `:app` 569.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -199,7 +258,8 @@ Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug
 | `AenderungDebugReceiver` `stufe` | `--es stufe ALLTAG\|FESTUNG` | Stufenwahl über den Pfad wie der Einführungsschritt, die IDs „Nie am Emulator setzen“ einzeln abgewählt; Debug-Nachweis, Rückfragen bestätigt |
 | `OberflaecheDebugReceiver` `bildschirmschutz` | `--ez an false\|true` | FLAG_SECURE auf PIN-, Codes-, Nachweis-Seiten aus/an (Debug-Build; Release immer an); wirkt beim nächsten Öffnen der Seite |
 | `OberflaecheDebugReceiver` `export` | – | einfacher Export (E-46) ohne SAF-Dialog nach `/sdcard/Android/data/de.ble1st.vigil/files/vigil-protokoll-debug.zip`, setzt `letzterExportWandMs` |
-| `OberflaecheDebugReceiver` `stand` | – | `pinGesetzt codesUebrig codesNotiert export stufe sollIds offen einfuehrungOffenSoll abgeschlossen sperreRestMs biometrieSchluessel frisch` (ohne Geheimnisse) |
+| `OberflaecheDebugReceiver` `stand` | – | `pinGesetzt codesUebrig codesNotiert export stufe sollIds offen einfuehrungOffenSoll abgeschlossen sperreRestMs biometrieSchluessel frisch` (ohne Geheimnisse); seit Dl. 2 auch `aus zusatz debuggingImSoll hinweise` |
+| `OberflaecheDebugReceiver` `werte` *(Dl. 2)* | – | gespeicherte Maßnahmenwerte und Gerätewerte `starkeAuthMs sperrzeitMs komplexitaet update` |
 | `ProtokollDebugReceiver` `anhaengen` | `--ez kopf_ueberspringen true` | letzte Zeile ohne Kettenkopf ⇒ `Abbruch`, beim nächsten Start bereinigt |
 | `ProtokollDebugReceiver` `schluessel` | – | Stufe von `vigil_protokoll_mac`, `vigil_pin_pfeffer` (+ `vigil_biometrie`, falls vorhanden) |
 
@@ -271,13 +331,42 @@ Emulator verbotenen IDs einzeln abgewählt). Das echte Anwenden ist eine zerstö
 | M2-Befund 1 Abbruch | `${B}ProtokollDebugReceiver --es befehl anhaengen --ei anzahl 3 --ez kopf_ueberspringen true` | Log `anhaengen ohne Kopf: letzte Zeile ok=true … befund=Abbruch(…)`; Startseite (Home + App) zeigt Protokoll „Schreiben unterbrochen“; dann `am force-stop de.ble1st.vigil` + `am start …` ⇒ `Vigil: Protokoll beim Start: Abbruch(…) → Intakt(…)`; `pruefen` ⇒ `Intakt`; nie `Bruch` |
 | M2-Befund 2 Schlüssel | `${B}ProtokollDebugReceiver --es befehl schluessel` | `vigil_protokoll_mac stufe=… vigil_pin_pfeffer stufe=…` (am Emulator `SOFTWARE` erwartet, E-45); `vigil_biometrie` nur, wenn Biometrie zugelassen |
 
+## Emulatortest M3 Durchlauf 2 (Anleitung für Sonnet)
+
+Grundlage wie Dl. 1: `tools/emulator.sh reset`, Debug-APK installieren, `am start -n de.ble1st.vigil/.MainActivity`,
+`B=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.`, Ausgabe `adb -s emulator-5556 logcat -d -s
+VigilDebug:I Vigil:I`, Bedienung per `uiautomator dump` + `input tap`. Test-PIN nur als ‹PIN› (nie Ziffern, Codes oder
+das Bestätigungswort in Berichten). Vorbereitung: die Einführung wie in Dl. 1 bis „Schritt 5 von 5“ (PIN, Codes,
+`export` per Debug-Befehl), dann Stufe – **jetzt über die Oberfläche** (Karte V-M3-02) statt per Debug-Befehl.
+
+**Vorsicht:** Alltag enthält `debugging` und `factory_reset`. Mit dem Schalter „ADB-Sperre jetzt“ **aus** bleibt adb
+offen; `factory_reset` sperrt dann nur das Zurücksetzen in den Einstellungen (der Snapshot-`reset` des Emulators ist
+davon nicht betroffen). Mit „ADB-Sperre jetzt“ **an** schaltet die richtige PIN adb ab – das ist eine zerstörende Karte
+(nur angekündigt, danach `reset`). Am Emulator nie über Katalog/Detail einschalten: die Liste „Nie am Emulator setzen“
+oben (die App sperrt sie bewusst nicht).
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| V-M3-02 a Alltag mit Diff (Einführung) | „Schritt 4 von 5“: Karte „Alltag“ wählen; Schalter „ADB-Sperre jetzt“ ausschalten | Vorschau „Richtlinien an: n · aus: 0“, n um 1 kleiner als mit Schalter an; „Alltag anwenden“ ⇒ **kein** Wort-Dialog (L1_ADB entfällt, kein Trio), aber PIN-Dialog (`factory_reset` ist L1-relevant) – ‹PIN› ⇒ „Schritt 5 von 5“; `stand` ⇒ `stufe=ALLTAG aus=[debugging] debuggingImSoll=false`; Abschluss ⇒ Startseite mit Lage-Zeile „ADB-Sperre: offen (USB-Debugging erlaubt)“, adb funktioniert weiter |
+| V-M3-02 b Stufen-Seite, Diff | Start → Schutz | „Alltag.“ groß, Banner „ADB-Sperre offen“ mit Knopf „ADB-Sperre jetzt setzen“; Karte „Festung“ wählen ⇒ Vorschau „Richtlinien an: 8 · aus: 0“ mit Klartextnamen (u. a. „Tastaturen und Bedienungshilfen begrenzen“, „Selbstschutz von Vigil“) und Zeile „Aussperr-relevant …“; zurück auf Alltag ⇒ „Keine Änderung gegenüber dem Soll.“, „Anwenden“ aus. **Festung nicht anwenden** (`self_protection`, `accessibility_ime_allowlist`) |
+| V-M3-02 c Unterwegs | Schalter „Zusatz Unterwegs“ an | Vorschau „an: 7 · aus: 0“; „Anwenden“ ⇒ PIN-Dialog erscheint **nicht** zwingend (nur Verschärfung); `stand` ⇒ `zusatz=[UNTERWEGS]`; Schalter aus ⇒ Vorschau „an: 0 · aus: 7“ + „Abschwächen braucht deine PIN.“ |
+| V-M3-03 Abschwächen nur mit PIN | Unterwegs aus anwenden | PIN-Dialog; „Abbrechen“ ⇒ „Nichts geändert.“, `stand` ⇒ `zusatz=[UNTERWEGS]`; erneut, ‹PIN› ⇒ `zusatz=[]`; Protokoll: VORGANG `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` |
+| V-M3-03 Code statt PIN | Einzelschalter „Forensik-Schutz“ an, danach aus; im PIN-Dialog „Mit Wiederherstellungscode“, einen notierten Code (Groß/Klein egal) | „Code prüfen“ ⇒ Dialog „Code verbraucht – Noch gültige Codes: 4.“; `stand` ⇒ `codesUebrig=4`; Protokoll SICHERHEIT „Code verbraucht, übrig 4“; derselbe Code erneut ⇒ „Der Code passt nicht“ |
+| Katalog | Schutz → „Alle Richtlinien“ | drei Kern-Gruppen (16/8/2 Zeilen), „Zusatz Unterwegs“ (7), Kopf „Experte (15)“ eingeklappt; „Anzeigen“ ⇒ Warnband „Experte“ + 15 Zeilen; je Zeile „Soll … · Gerät …“ |
+| Richtlinie | Katalog → „USB-Dateiübertragung sperren“ | Detail mit Kennung `usb_file_transfer`, „Nutzerrestriktion“, `UserManager.DISALLOW_USB_FILE_TRANSFER`, „Empfohlen“, „Keine Prüfregel …“; „Einschalten“ ⇒ Stand „Soll an · Gerät an“; „Ausschalten (mit PIN)“ ⇒ PIN-Dialog, ‹PIN› ⇒ „Soll aus · Gerät aus“. Gegenprobe `dumpsys device_policy` wie V-M2-02 |
+| ADB-Sperre jetzt setzen | nur als **angekündigte zerstörende Karte** | Wort-Dialog (L1_ADB_BESTAETIGEN) + PIN ⇒ adb getrennt; danach `reset` |
+| Einstellungen | Start → Einstellungen | Abschnitte Grund/Sicherheit/Protokoll/Info, Version „0.3.0 (3)“, Commit 10 Zeichen; „Hinweise anzeigen“ aus ⇒ Katalog ohne Erklärzeilen |
+| PIN ändern | Einstellungen → PIN ändern: falsche alte PIN, neue zweimal | „Die alte PIN stimmt nicht (Fehlversuche: n)“; dann ‹PIN› + neue ‹PIN2› zweimal ⇒ „PIN geändert …“; Protokoll SICHERHEIT „PIN geändert“; danach gilt nur ‹PIN2› (in Berichten nur „neue Test-PIN“) |
+| Codes neu | Einstellungen → Wiederherstellungscodes → „Neue Codes erzeugen (mit PIN)“ | PIN-Dialog **ohne** Code-Umschalter und ohne Biometrie; 5 neue Codes (nie notieren/fotografieren; Seite ist FLAG_SECURE), „notiert“ + „Fertig“; `stand` ⇒ `codesUebrig=5`; ein alter Code passt nicht mehr |
+| Maßnahmenwerte (E-43) | Einstellungen → Maßnahmenwerte → „Höchste Zeit bis zur Sperre“ → 30 s → „Übernehmen (mit PIN)“ | `werte` ⇒ `sperrzeitSekunden=30`; ist `max_time_to_lock` an (Unterwegs an), folgt ein Auftrag: `werte` ⇒ `sperrzeitMs=30000`, `ruecklesen max_time_to_lock` ⇒ `ist=true`; bei Unterwegs aus nur gespeichert (`sperrzeitMs=0`). Abbruch im PIN-Dialog ⇒ alter Wert |
+| Protokoll | Start → Protokoll | „Kette intakt.“ mit Zeilenzahl; Liste neueste zuerst (`#n · Datum · TYP`); Filter „Sicherheit“ ⇒ nur SICHERHEIT; Zeile antippen ⇒ Dialog „Zeile n“ mit Inhalt, Vorgänger, Signatur; nach `ProtokollDebugReceiver anhaengen … kopf_ueberspringen true` + „Neu lesen und prüfen“ ⇒ „Schreiben unterbrochen.“ |
+| Startseite | nach den Karten | Lage-Zeilen „ADB-Sperre: offen …“ (solange offen), „Wiederherstellungscodes: n“ (bei 1: „1 – neue erzeugen“) |
+
 ## Offen
 
-1. Sonnet-Emulatortest M3 Dl. 1 (Anleitung oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`.
-2. **M3 Dl. 2/3:** Schutz-Seiten (Stufen, Katalog, Vorschau außerhalb der Einführung, Richtlinie), Einstellungen
-   (Grund, PIN ändern, Codes neu, Biometrie zulassen mit PIN, Maßnahmenwerte + Rücklesen der genauen Werte, E-43),
-   Protokoll-Seite, Kacheln + `KachelEntschaerfenActivity`; Code-Eingabe im Nachweis-Dialog (Kern fertig:
-   `Nachweisstelle.codePruefen`); sichere Fenster auf alle Seiten ausweiten (Konsist-Regel 9); versionCode 4.
+1. Sonnet-Emulatortest M3 Dl. 1 und Dl. 2 (Anleitungen oben); Bericht `docs/GERAETETEST-VIGIL-M3-…`.
+2. **M3 Dl. 3:** Kacheln USB-Übertragung + Neustart, `KachelEntschaerfenActivity`; sichere Fenster auf alle Seiten
+   (E-50, Konsist-Regel 9); versionCode 4 / 0.4.0.
 3. Konsist-Regel 4, Teil „Produktionserzeuger“ je Ereignisart (abgeschaltet bis M4).
 4. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 5. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
@@ -285,5 +374,5 @@ Emulator verbotenen IDs einzeln abgewählt). Das echte Anwenden ist eine zerstö
 
 ## Nächste Schritte
 
-- Sonnet-Emulatortest M3 Dl. 1 mit `reset`, danach M3 Dl. 2.
+- Sonnet-Emulatortest M3 Dl. 1 + Dl. 2 mit `reset`, danach M3 Dl. 3.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

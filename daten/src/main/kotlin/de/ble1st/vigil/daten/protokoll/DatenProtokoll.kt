@@ -58,7 +58,7 @@ class DatenProtokoll(
     fun kuerzen(behalten: Int): Result<Boolean> = schreiber.kuerzen(behalten, uhr.wandMs(), uhr.laufMs())
 
     private fun regelkuerzung() {
-        val anzahl = runCatching { datei.zeilen().size }.getOrDefault(0)
+        val anzahl = runCatching { datei.anzahl() }.getOrDefault(0)
         if (anzahl > hoechstZeilen + SPIELRAUM) kuerzen(hoechstZeilen)
     }
 

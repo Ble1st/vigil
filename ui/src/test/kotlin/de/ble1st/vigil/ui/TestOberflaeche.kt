@@ -14,6 +14,7 @@ import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.plan.Planung
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweislage
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
@@ -68,6 +69,8 @@ class TestOberflaeche(
         offen = 0,
         letzterExportWandMs = if (exportiert) uhr.wand else null,
         protokoll = protokoll,
+        adbSperreOffen = Stufenlogik.adbOffen(wahl, sollIds),
+        codesUebrig = ablage.stand.codes?.uebrig ?: 0,
     )
 
     override suspend fun nachweislage(): Nachweislage = nachweis.lage()
@@ -197,4 +200,14 @@ class TestOberflaeche(
         vorherige = null
         return true
     }
+
+    // --- Code und Protokoll ---
+
+    override suspend fun codePruefen(code: CharArray): Pinantwort = nachweis.codePruefen(code)
+
+    var zeilen: List<Kettenzeile>? = emptyList()
+
+    override suspend fun protokollZeilen(): List<Kettenzeile>? = zeilen
+
+    override suspend fun protokollBefund(): Kettenbefund? = protokoll
 }
