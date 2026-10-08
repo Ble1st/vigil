@@ -278,6 +278,11 @@ ersten Entsperren unlesbar. Geheimnisse liegen nur als gepfefferte Hashes vor. K
   (`setAndAllowWhileIdle`, inexakt, ohne `SCHEDULE_EXACT_ALARM`) nur für Inaktivitäts-Neustart, täglichen Neustart,
   Funk-Auto-Aus und die SIM-Bestätigungsfrist (Warden-Muster `sentinel/InactivityRebootManager.kt`). Offline/Netzweg
   ereignisgetrieben über `NetworkCallback` + verzögerten Auftrag statt Warden-Minutentakt [Einschätzung].
+  *Änderung 08.10.2026 (E-85):* **5 Alarme** statt 4 – dazu `OFFLINE_PRUEFUNG` (ELAPSED, Code 4207), nur geplant,
+  solange das Gerät offline ist **und** Offline-Schwellen eingestellt sind; Zeitpunkt = nächste noch nicht gemeldete
+  Schwelle. Begründung: ein gestohlenes, offline liegendes und unbenutztes Gerät bekommt sonst keinen Eingang (kein
+  Netz-Rückruf, kein Bildschirm) – die 15-min-Schwelle käme erst mit dem 6-h-Lauf. Weiter kein Minutentakt;
+  Selbstheilung (#50) wie bei den anderen Alarmen.
 
 ---
 
@@ -538,7 +543,7 @@ Android-16-Weichen (nur `BAKLAVA`): `AdvancedProtectionManager` lesen, `setAutoT
 **Ergebnis:** In Warden laufen Wächter in vier Takten (Wächterdienst-Empfänger, 6-h-Alarm, eigene Alarmketten,
 JobScheduler 12 h). Es gibt **keinen** WorkManager-Job; geplant wird über 7 AlarmManager-Ketten
 (`InactivityRebootManager`, `DailyReboot`, `PermissionGuard`, `PermissionAutoReset`, `RadioAutoOff`, `PolicyDrift`,
-`SecurityReport`) und `AlarmSelfHealJob` (JobScheduler). Vigil bündelt das zu 3 Worker-Takten + 4 Alarmen (§2.8).
+`SecurityReport`) und `AlarmSelfHealJob` (JobScheduler). Vigil bündelt das zu 3 Worker-Takten + 4 Alarmen (§2.8; *E-85: 5 Alarme, dazu `OFFLINE_PRUEFUNG`*).
 
 Spalten: Warden-Datei · Zweck · Auslöser · Reaktion in Warden → Vigil (Modul: Baustein; Ereignisart/Stufe) · M.
 L = Leser in `:waechter`, B = Bewerter in `:kern`, A = Automat in `:kern`, LZ = `:laufzeit`.
@@ -629,6 +634,12 @@ L = Leser in `:waechter`, B = Bewerter in `:kern`, A = Automat in `:kern`, LZ = 
 | 65 | `kontrolle/*` (`Guard.KONTROLLE`) | Kontroll-PC: Kopplung, signierter Prüfbericht, QR-Folge | Nutzer | – | **Rest in Kotlin:** signierter Export + `ExportPruefen` am Gerät (§4.6); Zustand „Signaturschlüssel vorhanden, letzter Export“ | M6 |
 | 66 | `data/LegacyCleanup.kt` | Altlasten früherer Versionen entfernen | Boot | zurücknehmen | inhaltlich entfällt (keine Vorversion); Ersatz: Schema-Migration (`v`) im Boot-Abgleich | M2 |
 | 67 | `sentinel/ExitHealthWatch.kt` (`Guard.EXIT_HEALTH`) | Auswege nutzbar? (PIN, Codes, Biometrie, Displaysperre-Notweg, Export) | 6 h, „jetzt prüfen“ | Befund ab Warnung ⇒ Wächter rot | B `AuswegBewerter` im 6-h-Lauf, gleiche Zählung wie L2; **Zustand**, nicht Ausfall (Review §1.4) | M6 |
+
+*Vermerk 08.10.2026 (E-86):* Für #38 SIM-Notschalter, #39 Offline und #41 Funk-Auto-Aus gibt es **keine**
+Katalog-IDs (`sim_killswitch`, `offline_watch`, `radio_auto_off` wurden nie angelegt); sie bleiben **dauerhaft
+Automatik-Einstellwerte** (`Einstellwerte.simNotschalter`, `offlineSchwellen`, `funkAusWlan`/`funkAusBt`/
+`funkAusMinuten`) wie Funk-Auto-Aus nach E-26, einstellbar auf der Seite `Automatik` mit PIN. Der Katalog bleibt bei
+48 IDs.
 
 **Nicht übernommen, weil in Warden bereits entfernt:** Auslöser `DECOY_OPENED` (Köder-App, `retired`,
 `BERICHT-KOEDER-ENTFERNT-2026-10-02.md`). **Keine Automatik, nur Bedienelemente** (übernommen als Feature, §3.4):
@@ -941,6 +952,8 @@ Multimodul-Gerüst].
 | E-82 *(Supervisor)* | **Fehlversuche nach gescheitertem Neustart:** Scheitert der Reaktionsneustart (Anruf, 10-min-Schutz), löst **jeder weitere Fehlversuch über der Schwelle erneut aus** (wie Warden `LoginWatchdog`), bis eine Entsperrung gelingt; der Schleifenschutz (1×/10 min, nie bei Anruf, nur AFU) bleibt | `kern/waechter/Fremdhand` (`Fehlversuchsregel`); PF-S1 neu: „SCHWELLE bei jedem Fehlversuch ≥ Schwelle, bis Erfolg“ (ersetzt „genau ein SCHWELLE-Ereignis je Folge“) |
 | E-83 *(Supervisor)* | **Notfall-PIN-Sperre persistent:** „Jede Eingabe falsch bis zum Neustart“ nach der Notfall-PIN überlebt einen Prozessneustart – gespeichert als `BOOT_COUNT` des Auslösens (`:daten`, `sicherheit/notfall.json`); ein neuer Boot hebt sie auf. Unlesbare Marke ⇒ nur der Stand im Speicher (nie Dauersperre) | `kern/sicherheit/Nachweisstelle` (Port `Notfallmarke`), `:daten/NotfallSpeicher` |
 | E-84 *(Supervisor)* | **Wächter-Ausfall provozieren** (M4-Gesamttest Befund 1) nur im Debug-Build: `ausfall_test --es id <WAECHTER>` ⇒ Ausfall-Meldung WARNUNG (Kanal `warnungen`) mit Deep-Link `Waechter/{id}`; nie in `src/main` | `app/src/debug` (`WaechterDebugReceiver`), Testkarte im Emulatortest M5 Dl. 3 |
+| E-85 *(Supervisor, M5 Dl. 4)* | **Fünfter Alarm `OFFLINE_PRUEFUNG`** (ELAPSED, Code 4207): nur geplant, solange offline **und** Offline-Schwellen eingestellt sind; Zeitpunkt = nächste noch nicht gemeldete Schwelle; Selbstheilung (#50) wie die anderen Alarme; kein Minutentakt | §2.8 „5 Alarme“; `kern/automatik` (`Alarmart.OFFLINE_PRUEFUNG`, `Offline`, `Terminheilung`), `laufzeit/alarm`, Konsist „genau 5 Alarme“ |
+| E-86 *(Supervisor)* | Die fehlenden Katalog-IDs `sim_killswitch`, `offline_watch`, `radio_auto_off` bleiben **dauerhaft Automatik-Einstellwerte**, keine Katalog-IDs (wie E-26) | Inventur §5.2 vermerkt; Katalog bleibt bei 48 IDs; Seite `Automatik` (M5 Dl. 4) |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
