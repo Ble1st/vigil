@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -421,7 +422,8 @@ private fun besitzText(h: Set<String>?): String = when {
 
 @Composable
 private fun dauer(minuten: Int): String = when {
-    minuten % MINUTEN_TAG == 0 -> stringResource(R.string.au_tage, minuten / MINUTEN_TAG)
+    // M5-Gesamttest Befund 4: „1 Tag“, „3 Tage“.
+    minuten % MINUTEN_TAG == 0 -> pluralStringResource(R.plurals.au_tage, minuten / MINUTEN_TAG, minuten / MINUTEN_TAG)
     minuten % MINUTEN_STUNDE == 0 -> stringResource(R.string.au_stunden, minuten / MINUTEN_STUNDE)
     else -> stringResource(R.string.au_minuten, minuten)
 }

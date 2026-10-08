@@ -268,7 +268,8 @@ fun WortDialog(d: Dialogzustand.Wort, fluss: Nachweisfluss, schutz: Boolean) {
         text = {
             SichererBereich(schutz)
             Column(verticalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
-                Codetexte(d.codes)
+                // M5-Gesamttest Befund 3: im Wort-Dialog nur Klartext, kein interner Code.
+                Codetexte(d.codes, mitCode = false)
                 if (d.wortNoetig) {
                     Text(
                         stringResource(R.string.wort_text, BESTAETIGUNGSWORT),
@@ -329,13 +330,13 @@ fun UrteilInhalt(codes: List<Pruefcode>, grund: String) {
 }
 
 @Composable
-private fun Codetexte(codes: List<Pruefcode>) {
+private fun Codetexte(codes: List<Pruefcode>, mitCode: Boolean = true) {
     codes.forEach { c ->
         val t = Urteiltexte.zu(c)
         Column(verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs)) {
             Text(stringResource(t.titel), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(t.tun), style = MaterialTheme.typography.bodyMedium)
-            Text(c.name, style = VigilTypo.code, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (mitCode) Text(c.name, style = VigilTypo.code, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

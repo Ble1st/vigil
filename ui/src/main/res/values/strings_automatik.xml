@@ -11,7 +11,10 @@
     <string name="au_besitz_unlesbar">Stand nicht lesbar.</string>
     <string name="au_minuten">%1$d min</string>
     <string name="au_stunden">%1$d h</string>
-    <string name="au_tage">%1$d Tage</string>
+    <plurals name="au_tage">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
 
     <string name="au_usb">USB</string>
     <string name="au_usb_autosperre">USB-Datenübertragung beim Sperren abschalten</string>
