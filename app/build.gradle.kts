@@ -1,4 +1,6 @@
 // :app – Kompositionswurzel (Plan §2.2): MainActivity, Device-Admin-Empfänger, Manifest. Kennt alle Module.
+import java.util.Properties
+
 plugins {
     id("vigil.android.app")
     id("vigil.android.compose")
@@ -20,13 +22,50 @@ val vigilVersionName: String = "0.7.0"
  * „kein Release-Fingerabdruck hinterlegt“, `assembleRelease` bricht ab (`pruefeReleaseFingerabdruck`).
  */
 val releaseFingerabdruck: String = providers.fileContents(
-    rootProject.layout.projectDirectory.file("tools/release-fingerprint.txt"),
+    // Nur für den Probelauf `tools/release.sh --dry-run --fingerprint-file <datei>` (Wegwerf-Schlüssel): eine andere
+    // Datei per -PvigilFingerprintDatei; ein echtes Release liest immer die Repo-Datei (das Skript erzwingt das).
+    providers.gradleProperty("vigilFingerprintDatei").orNull
+        ?.let { rootProject.layout.projectDirectory.file(it) }
+        ?: rootProject.layout.projectDirectory.file("tools/release-fingerprint.txt"),
 ).asText.map { text ->
     text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") }.orEmpty()
 }.getOrElse("")
 
+/**
+ * E-9 Signierung ohne Schlüssel im Repo: `keystore.properties` liegt **außerhalb** des Repos (Standard
+ * `~/.vigil-keys/keystore.properties`, überschreibbar per `-PvigilKeystoreProperties=<datei>`) mit `storeFile`,
+ * `storePassword`, `keyAlias`, `keyPassword`. Fehlt die Datei, gibt es keine Release-Signatur und `assembleRelease`
+ * bricht ab (`pruefeReleaseSignatur`). `-PvigilReleaseSignatur=skript` (nur `tools/release.sh`): Gradle baut die
+ * Release-APK **unsigniert**, das Skript signiert sie mit `apksigner` (v3 + Rotations-Lineage, die Gradle nicht kann).
+ */
+val keystorePropertiesDatei: File = providers.gradleProperty("vigilKeystoreProperties").orNull
+    ?.let { file(it) }
+    ?: File(System.getProperty("user.home"), ".vigil-keys/keystore.properties")
+val signaturDurchSkript: Boolean = providers.gradleProperty("vigilReleaseSignatur").orNull == "skript"
+val keystoreWerte: Properties? = keystorePropertiesDatei.takeIf { it.isFile }?.let { datei ->
+    Properties().apply { datei.inputStream().use { load(it) } }
+}
+val signaturFelder = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val fehlendeSignaturFelder: List<String> = signaturFelder.filter { keystoreWerte?.getProperty(it).isNullOrBlank() }
+
 android {
     namespace = "de.ble1st.vigil"
+
+    if (keystoreWerte != null && fehlendeSignaturFelder.isEmpty()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystoreWerte.getProperty("storeFile"))
+                storePassword = keystoreWerte.getProperty("storePassword")
+                keyAlias = keystoreWerte.getProperty("keyAlias")
+                keyPassword = keystoreWerte.getProperty("keyPassword")
+                // Plan §7/E-9: Schema v3 (trägt den Rotationsnachweis), v4 nur für ADB-Incremental – aus.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
+            }
+        }
+    }
 
     buildFeatures {
         buildConfig = true
@@ -41,6 +80,10 @@ android {
     }
 
     buildTypes {
+        getByName("release") {
+            // Ohne Datei bleibt die APK unsigniert – pruefeReleaseSignatur bricht den Build dann ohnehin ab.
+            signingConfig = if (signaturDurchSkript) null else signingConfigs.findByName("release")
+        }
         // M7: Update-Probe für die Emulator-Karten V-M7-01/02 – dieselbe Debug-App (Debug-Signatur, Debug-Quellen),
         // nur mit versionCode + 1. Bau: `./gradlew :app:assembleUpdateProbe` ⇒ app/build/outputs/update-probe/.
         create("updateProbe") {
@@ -84,6 +127,29 @@ val pruefeReleaseFingerabdruck = tasks.register("pruefeReleaseFingerabdruck") {
     }
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(pruefeReleaseFingerabdruck) }
+
+// E-9: ohne keystore.properties (außerhalb des Repos) kein Release-Build – kein Rückfall auf den Debug-Schlüssel.
+val pruefeReleaseSignatur = tasks.register("pruefeReleaseSignatur") {
+    val pfad = keystorePropertiesDatei.absolutePath
+    val vorhanden = keystoreWerte != null
+    val fehlend = fehlendeSignaturFelder
+    inputs.property("pfad", pfad)
+    inputs.property("vorhanden", vorhanden)
+    inputs.property("fehlend", fehlend)
+    doLast {
+        if (!vorhanden) {
+            throw GradleException(
+                "E-9: keine keystore.properties unter $pfad – assembleRelease abgebrochen (kein Rückfall auf den " +
+                    "Debug-Schlüssel). Datei außerhalb des Repos anlegen (docs/RELEASE-SCHLUESSEL.md) oder " +
+                    "-PvigilKeystoreProperties=<datei> angeben.",
+            )
+        }
+        if (fehlend.isNotEmpty()) {
+            throw GradleException("E-9: $pfad: es fehlen ${fehlend.joinToString()} – assembleRelease abgebrochen.")
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(pruefeReleaseSignatur) }
 
 // Update-Probe nach app/build/outputs/update-probe/ kopieren (Pfad für die Testanleitung).
 val updateProbeKopieren = tasks.register<Copy>("updateProbeKopieren") {

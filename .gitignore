@@ -19,6 +19,13 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+*.p12
+vigil-lineage
+*.lineage
+lineage
+
+# Release-Ausgaben (tools/release.sh) – APKs, Mappings, SHA256SUMS bleiben lokal
+release/
 
 # Sonstiges
 __pycache__/

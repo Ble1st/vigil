@@ -7,8 +7,8 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 
 /**
- * `vigil.android.app`: das Anwendungsmodul :app (Kompositionswurzel). Release bleibt unsigniert und
- * mit R8; Signatur erst mit dem Nutzer-Schlüssel (E-9, vor M7).
+ * `vigil.android.app`: das Anwendungsmodul :app (Kompositionswurzel). Release mit R8; signiert wird nur mit dem
+ * Nutzer-Schlüssel aus `keystore.properties` außerhalb des Repos (E-9, `app/build.gradle.kts`, `tools/release.sh`).
  */
 class VigilAndroidAppPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
