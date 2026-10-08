@@ -212,21 +212,47 @@ object SimNotschalter {
  * `offlineSchwellen`, Standard leer = aus wie Warden ohne Regel) **genau einmal** je Offline-Phase
  * `OFFLINE_SEIT(n)` (WARNUNG), aufsteigend (PO-1); wieder online ⇒ Marke und gemeldete Schwellen fallen weg. Die Marke
  * wird **vor** dem Ereignis gespeichert (Befehl `Stand` zuerst). Geprüft wird bei jedem Eingang (Netz-Rückruf,
- * Bildschirm, Entsperren, Alarme, 6 h, Dienststart) – einen Minutentakt gibt es nicht (Entscheidungsvorschlag:
- * eigener Prüfalarm, Bericht M5 Dl. 3). Die Marke dient auch dem Netzweg (#40: „seit über 5 min kein Netz“).
+ * Bildschirm, Entsperren, Alarme, 6 h, Dienststart) – einen Minutentakt gibt es nicht. **E-85:** Solange das Gerät
+ * offline ist und eine Schwelle noch aussteht, steht der Alarm `OFFLINE_PRUEFUNG` auf genau dieser nächsten Schwelle
+ * (Marke + n min); online, ohne Schwellen oder nach der letzten Schwelle wird er abgesagt. Die Marke dient auch dem
+ * Netzweg (#40: „seit über 5 min kein Netz“).
  */
 object Offline {
     const val MINUTE_MS: Long = 60_000L
     private val A = Automat.OFFLINE
 
-    fun auf(l: Automatiklage, s: Netzstand): Pair<Netzstand, List<Automatikbefehl>> {
+    fun auf(l: Automatiklage, s: Netzstand, e: Eingang = Eingang.Takt): Pair<Netzstand, List<Automatikbefehl>> {
         // Marke größer als „jetzt“ (BOOT_COUNT nicht lesbar, Warden): neue Phase.
         val zukunft = (s.offlineSeitLaufMs ?: 0L) > l.laufMs
         val basis = if (zukunft) s.copy(offlineSeitLaufMs = null, offlineGefeuert = emptySet()) else s
-        return when (l.online) {
+        val (neu, befehle) = when (l.online) {
             null -> s to emptyList()
             true -> mitNetz(l, basis)
             false -> ohneNetz(l, basis)
+        }
+        return neu to befehle + listOfNotNull(pruefalarm(e, l, neu))
+    }
+
+    /**
+     * E-85: Zeitpunkt der nächsten Offline-Prüfung (Laufzeit) – Marke + nächste nicht gemeldete Schwelle, frühestens
+     * jetzt; `null` = kein Alarm nötig (online, unbekannt, keine Schwelle offen, Marke aus einem anderen Boot).
+     */
+    fun naechstePruefung(l: Automatiklage, s: Netzstand): Long? {
+        val seit = s.offlineSeitLaufMs?.takeIf { l.online == false && it <= l.laufMs }
+        val naechste = l.werte.offlineSchwellen.sorted().firstOrNull { it !in s.offlineGefeuert }
+        return if (seit == null || naechste == null) null else maxOf(seit + naechste * MINUTE_MS, l.laufMs)
+    }
+
+    /** E-85: planen, wenn der Termin fehlt/abweicht oder der Alarm gerade kam; sonst absagen, wenn noch einer steht. */
+    private fun pruefalarm(e: Eingang, l: Automatiklage, s: Netzstand): Automatikbefehl? {
+        val t = naechstePruefung(l, s)
+        val alt = l.termine[Alarmart.OFFLINE_PRUEFUNG]
+        val alarm = e is Eingang.Alarm && e.art == Alarmart.OFFLINE_PRUEFUNG
+        return when {
+            t == null -> Automatikbefehl.Absagen(A, Alarmart.OFFLINE_PRUEFUNG).takeIf { alt != null || alarm }
+            alarm || alt == null || alt.zeitpunktMs != t || alt.boot != l.boot ->
+                Automatikbefehl.Planen(A, Termin(Alarmart.OFFLINE_PRUEFUNG, t, l.boot))
+            else -> null
         }
     }
 
@@ -387,7 +413,7 @@ object Netzautomaten {
         val neuerBoot = s0.boot == null || s0.boot != l.boot
         val basis = if (neuerBoot) Netzstand(boot = l.boot, sim = s0.sim, simAusgeloest = s0.simAusgeloest) else s0
         val (s1, sim) = SimNotschalter.auf(e, l, basis, neuerBoot)
-        val (s2, offline) = Offline.auf(l, s1)
+        val (s2, offline) = Offline.auf(l, s1, e)
         val netzweg = Netzweg.auf(l, s2)
         val (s3, funk) = FunkAutoAus.auf(e, l, s2)
         val stand = if (s3 != s0) listOf(Automatikbefehl.Stand(Automat.OFFLINE, s3)) else emptyList()

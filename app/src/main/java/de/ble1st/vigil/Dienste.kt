@@ -237,7 +237,16 @@ class Dienste(context: Context) {
     val gesundheit: Gesundheit = Gesundheit(daten.gesundheit, uhr) { b -> ereignisse.befund(b) }
 
     /** Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang. */
-    val verteiler: Verteiler = Verteiler(strang) { e -> ereignisse.verarbeiten(e) }
+    /**
+     * M5-D1-Befund 1: Ein entprelltes Ereignis (gleiche Art/Sache binnen 60 s) hinterlässt eine **Logzeile**
+     * (`VigilTakt`, nur Logcat – nie Protokoll, sonst verdrängte es die Kette), damit ein ausbleibender Vorgang
+     * erklärbar ist.
+     */
+    val verteiler: Verteiler = Verteiler(strang) { e ->
+        if (ereignisse.verarbeiten(e) is Verarbeitung.Entprellt) {
+            Log.i(TAKT_TAG, "entprellt ${e.art} (60 s, gleiche Art/Sache) – Quelle ${e.quelle}, keine Protokollzeile")
+        }
+    }
 
     /** Soll-Abgleich #21 (6 h, Boot): nur einschalten, über den einen Pfad. */
     val abgleich: Abgleichlauf = Abgleichlauf(
@@ -670,6 +679,7 @@ class Dienste(context: Context) {
 
     private companion object {
         const val TAG = "Vigil"
+        const val TAKT_TAG = "VigilTakt"
         val DEBUGGING = KatalogId("debugging")
         val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"

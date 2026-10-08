@@ -326,7 +326,8 @@ object TaeglicherNeustart {
  * geplant – **nie verschoben**: ein gespeicherter, noch gültiger Termin bleibt sein Zeitpunkt. Ein `PendingIntent`
  * bleibt nach dem Feuern bestehen; ist sein Termin seit mehr als [UEBERFAELLIG_MS] vorbei (der Alarm wurde nicht
  * verarbeitet), gilt er ebenfalls als fehlend. Ein inaktiver, aber geplanter Alarm wird abgesagt. Seit M5 Dl. 3
- * auch `FUNK_AUS` (aktiv mit Funk-Auto-Aus) und `SIM_FRIST` (aktiv mit offener Frist dieses Boots).
+ * auch `FUNK_AUS` (aktiv mit Funk-Auto-Aus) und `SIM_FRIST` (aktiv mit offener Frist dieses Boots), seit M5 Dl. 4
+ * `OFFLINE_PRUEFUNG` (E-85: aktiv, solange offline mit offener Schwelle).
  */
 object Terminheilung {
     const val UEBERFAELLIG_MS: Long = 60 * 60_000L
@@ -356,6 +357,8 @@ object Terminheilung {
         Alarmart.FUNK_AUS -> FunkAutoAus.aktiv(l)
         // Nur eine offene Frist dieses Boots; ist der Stand unlesbar, bleibt ein geplanter Alarm stehen.
         Alarmart.SIM_FRIST -> l.netz?.simFrist?.let { it.boot == l.boot } ?: (l.netz == null)
+        Alarmart.OFFLINE_PRUEFUNG -> l.netz?.let { n -> n.boot == l.boot && Offline.naechstePruefung(l, n) != null }
+            ?: (Alarmart.OFFLINE_PRUEFUNG in l.termine)
     }
 
     private fun zeitpunkt(art: Alarmart, l: Automatiklage): Long? {
@@ -369,6 +372,8 @@ object Terminheilung {
                 t?.takeIf { it.boot == l.boot && it.zeitpunktMs > l.laufMs }?.zeitpunktMs
                     ?: (l.laufMs + FunkAutoAus.taktMs(l))
             Alarmart.SIM_FRIST -> l.netz?.simFrist?.let { f -> maxOf(f.seitLaufMs + SimNotschalter.FRIST_MS, l.laufMs) }
+            Alarmart.OFFLINE_PRUEFUNG -> l.netz?.let { n -> Offline.naechstePruefung(l, n) }
+                ?: t?.takeIf { it.boot == l.boot }?.zeitpunktMs
         }
     }
 }

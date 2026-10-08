@@ -38,12 +38,15 @@ import de.ble1st.vigil.design.VigilAbstand
  * Inhalt scrollt, ist höchstens 720 dp breit und endet an der Navigationsleiste (Insets).
  *
  * @param zurueck null = kein Zurück-Knopf (Startseite).
+ * @param scrollen `false` = der Inhalt füllt die Seite ohne Scrollen (PIN-Seiten: der Ziffernblock sitzt unten an
+ *   derselben Stelle wie im PIN-Dialog, M5-D2-Befund 6; der Inhalt scrollt dann selbst).
  */
 @Composable
 fun VigilSeite(
     titel: String,
     modifier: Modifier = Modifier,
     zurueck: (() -> Unit)? = null,
+    scrollen: Boolean = true,
     inhalt: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
@@ -78,13 +81,14 @@ fun VigilSeite(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                    .then(if (scrollen) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = VigilAbstand.inhaltMaxBreite)
                         .fillMaxWidth()
+                        .then(if (scrollen) Modifier else Modifier.fillMaxSize())
                         .padding(horizontal = VigilAbstand.seitenrand, vertical = VigilAbstand.l),
                     verticalArrangement = Arrangement.spacedBy(VigilAbstand.xl),
                     content = inhalt,

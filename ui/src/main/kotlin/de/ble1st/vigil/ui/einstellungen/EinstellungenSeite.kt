@@ -28,8 +28,6 @@ import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilTypo
 import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.NavigationsZeile
-import de.ble1st.vigil.design.komponenten.PinPunkte
-import de.ble1st.vigil.design.komponenten.PinZiffernblock
 import de.ble1st.vigil.design.komponenten.SchalterZeile
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilKarte
@@ -37,7 +35,9 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+import de.ble1st.vigil.ui.nachweis.PinFlaeche
 import de.ble1st.vigil.ui.nachweis.SichererBereich
+import de.ble1st.vigil.ui.nachweis.Ziffernbedienung
 import de.ble1st.vigil.ui.schutz.Wertzeile
 import java.time.Instant
 import java.time.ZoneId
@@ -216,43 +216,68 @@ class Pineingabe(
 @Composable
 fun PinAendernInhalt(z: PinAendernZustand, schutz: Boolean, zurueck: (() -> Unit)?, e: Pineingabe) {
     val titel = if (z.mitCode) R.string.seite_pin_vergessen else R.string.seite_pin_aendern
-    VigilSeite(titel = stringResource(titel), zurueck = zurueck) {
+    // M5-D2-Befund 6: mit Ziffernblock ohne Scrollen – der Block sitzt unten wie im PIN-Dialog (PinFlaeche).
+    val ziffernblock = !z.fertig && z.phase != PinPhase.CODE
+    VigilSeite(titel = stringResource(titel), zurueck = zurueck, scrollen = !ziffernblock) {
         SichererBereich(schutz)
-        z.meldung?.let { m ->
-            val farbe = if (z.fertig) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
-            Text(stringResource(m, z.meldungZahl), style = MaterialTheme.typography.bodyLarge, color = farbe)
-        }
-        if (z.sperreRestS > 0) {
-            Text(
-                stringResource(R.string.pin_alt_gesperrt, z.sperreRestS),
-                style = VigilTypo.countdown,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        if (z.fertig) {
-            if (z.codesKnapp) Text(stringResource(R.string.pin_codes_knapp), style = MaterialTheme.typography.bodyLarge)
+        if (!ziffernblock) {
+            Meldungen(z)
+            if (z.fertig) {
+                if (z.codesKnapp) {
+                    Text(stringResource(R.string.pin_codes_knapp), style = MaterialTheme.typography.bodyLarge)
+                }
+                return@VigilSeite
+            }
+            Text(stringResource(schritt(z.phase)), style = MaterialTheme.typography.titleMedium)
+            CodeFeld(z, e.codeWeiter)
+            VergessenKnopf(z, e)
             return@VigilSeite
         }
-        Text(stringResource(schritt(z.phase)), style = MaterialTheme.typography.titleMedium)
-        if (z.phase == PinPhase.CODE) {
-            CodeFeld(z, e.codeWeiter)
-        } else {
-            PinPunkte(z.ziffern)
-            PinZiffernblock(
-                onZiffer = e.ziffer,
-                onLoeschen = e.loeschen,
-                onBestaetigen = e.weiter,
-                bestaetigen = stringResource(knopf(z)),
+        val meldung = when {
+            z.sperreRestS > 0 -> stringResource(R.string.pin_alt_gesperrt, z.sperreRestS)
+            else -> z.meldung?.let { stringResource(it, z.meldungZahl) }
+        }
+        PinFlaeche(
+            ziffern = z.ziffern,
+            meldung = meldung,
+            countdown = z.sperreRestS > 0,
+            bedienung = Ziffernbedienung(
+                ziffer = e.ziffer,
+                loeschen = e.loeschen,
+                bestaetigen = e.weiter,
+                text = stringResource(knopf(z)),
                 aktiv = !z.laeuft && z.sperreRestS == 0L,
                 bestaetigenAktiv = z.ziffern >= PinRegeln.MINDESTLAENGE,
-            )
+            ),
+        ) {
+            Text(stringResource(schritt(z.phase)), style = MaterialTheme.typography.titleMedium)
+            VergessenKnopf(z, e)
         }
-        TextButton(
-            onClick = { e.codeWeg(!z.mitCode) },
-            enabled = !z.laeuft,
-            modifier = Modifier.testTag("pin_vergessen"),
-        ) { Text(stringResource(if (z.mitCode) R.string.pin_vergessen_zurueck else R.string.pin_vergessen_link)) }
     }
+}
+
+@Composable
+private fun Meldungen(z: PinAendernZustand) {
+    z.meldung?.let { m ->
+        val farbe = if (z.fertig) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+        Text(stringResource(m, z.meldungZahl), style = MaterialTheme.typography.bodyLarge, color = farbe)
+    }
+    if (z.sperreRestS > 0) {
+        Text(
+            stringResource(R.string.pin_alt_gesperrt, z.sperreRestS),
+            style = VigilTypo.countdown,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
+private fun VergessenKnopf(z: PinAendernZustand, e: Pineingabe) {
+    TextButton(
+        onClick = { e.codeWeg(!z.mitCode) },
+        enabled = !z.laeuft,
+        modifier = Modifier.testTag("pin_vergessen"),
+    ) { Text(stringResource(if (z.mitCode) R.string.pin_vergessen_zurueck else R.string.pin_vergessen_link)) }
 }
 
 @StringRes

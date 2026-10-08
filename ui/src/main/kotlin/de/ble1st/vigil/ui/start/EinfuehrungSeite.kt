@@ -29,8 +29,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilTypo
-import de.ble1st.vigil.design.komponenten.PinPunkte
-import de.ble1st.vigil.design.komponenten.PinZiffernblock
 import de.ble1st.vigil.design.komponenten.SchalterZeile
 import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.design.komponenten.VigilSeite
@@ -38,7 +36,9 @@ import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+import de.ble1st.vigil.ui.nachweis.PinFlaeche
 import de.ble1st.vigil.ui.nachweis.SichererBereich
+import de.ble1st.vigil.ui.nachweis.Ziffernbedienung
 
 /** Einführung mit ViewModel; [onFertig] nach dem Abschluss (zur Startseite). */
 @Composable
@@ -93,7 +93,12 @@ class Einfuehrungsaktionen(
 @Composable
 fun EinfuehrungInhalt(z: EinfuehrungZustand, schutz: Boolean, aktionen: Einfuehrungsaktionen) {
     BackHandler(enabled = true) { }
-    VigilSeite(titel = stringResource(R.string.seite_einfuehrung), zurueck = null) {
+    // M5-D2-Befund 6: der PIN-Schritt scrollt nicht – der Ziffernblock sitzt unten wie im PIN-Dialog (PinFlaeche).
+    VigilSeite(
+        titel = stringResource(R.string.seite_einfuehrung),
+        zurueck = null,
+        scrollen = z.schritt != Schritt.PIN,
+    ) {
         val schritt = z.schritt
         if (schritt == null) {
             Text(stringResource(R.string.einf_laedt), style = MaterialTheme.typography.bodyLarge)
@@ -137,21 +142,24 @@ private fun Meldung(z: EinfuehrungZustand) {
 @Composable
 private fun PinSchritt(z: EinfuehrungZustand, schutz: Boolean, a: Einfuehrungsaktionen) {
     SichererBereich(schutz)
-    Kopf(R.string.einf_pin_titel, stringResource(R.string.einf_pin_text))
-    Text(
-        stringResource(if (z.pinZweite) R.string.einf_pin_zweite else R.string.einf_pin_erste),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    PinPunkte(z.pinZiffern)
-    Meldung(z)
-    PinZiffernblock(
-        onZiffer = a.ziffer,
-        onLoeschen = a.loeschen,
-        onBestaetigen = a.pinWeiter,
-        bestaetigen = stringResource(if (z.pinZweite) R.string.einf_pin_setzen else R.string.weiter),
-        aktiv = !z.laeuft,
-        bestaetigenAktiv = z.pinZiffern >= PinRegeln.MINDESTLAENGE,
-    )
+    PinFlaeche(
+        ziffern = z.pinZiffern,
+        meldung = z.meldung?.let { stringResource(it) },
+        bedienung = Ziffernbedienung(
+            ziffer = a.ziffer,
+            loeschen = a.loeschen,
+            bestaetigen = a.pinWeiter,
+            text = stringResource(if (z.pinZweite) R.string.einf_pin_setzen else R.string.weiter),
+            aktiv = !z.laeuft,
+            bestaetigenAktiv = z.pinZiffern >= PinRegeln.MINDESTLAENGE,
+        ),
+    ) {
+        Kopf(R.string.einf_pin_titel, stringResource(R.string.einf_pin_text))
+        Text(
+            stringResource(if (z.pinZweite) R.string.einf_pin_zweite else R.string.einf_pin_erste),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
 }
 
 @Composable

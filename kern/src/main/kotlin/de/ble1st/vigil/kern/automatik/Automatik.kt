@@ -7,8 +7,9 @@ import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
 
 /**
- * Die **vier Alarme** von Vigil (Plan §2.8: `setAndAllowWhileIdle`, inexakt, ohne `SCHEDULE_EXACT_ALARM`). Nur diese
- * vier gibt es; [code] ist der `requestCode` des `PendingIntent` (Termin-Selbstheilung #50 prüft mit `FLAG_NO_CREATE`).
+ * Die **fünf Alarme** von Vigil (Plan §2.8: `setAndAllowWhileIdle`, inexakt, ohne `SCHEDULE_EXACT_ALARM`; E-85).
+ * Nur diese fünf gibt es; [code] ist der `requestCode` des `PendingIntent` (Termin-Selbstheilung #50 prüft mit
+ * `FLAG_NO_CREATE`).
  * Gespeichert wird der Name – nie umbenennen.
  *
  * @property wanduhr `true` = `RTC_WAKEUP` (Uhrzeit), sonst `ELAPSED_REALTIME_WAKEUP` (Laufzeit seit dem Start).
@@ -28,9 +29,16 @@ enum class Alarmart(val wanduhr: Boolean, val code: Int, val titel: String) {
      * seit M5 Dl. 3 (ohne Löschen, E-8).
      */
     SIM_FRIST(wanduhr = false, code = 4206, titel = "SIM-Frist"),
+
+    /**
+     * #39 Offline-Prüfung (**E-85**, M5 Dl. 4): nur geplant, solange das Gerät offline ist **und** Offline-Schwellen
+     * eingestellt sind; Zeitpunkt = nächste noch nicht gemeldete Schwelle (ein offline liegendes, unbenutztes Gerät
+     * bekäme sonst keinen Eingang bis zum 6-h-Lauf).
+     */
+    OFFLINE_PRUEFUNG(wanduhr = false, code = 4207, titel = "Offline-Prüfung"),
     ;
 
-    /** Seit M5 Dl. 3 sind alle vier gebaut (bis Dl. 2 waren `FUNK_AUS` und `SIM_FRIST` reserviert). */
+    /** Alle fünf sind gebaut (bis M5 Dl. 2 waren `FUNK_AUS` und `SIM_FRIST` reserviert). */
     val gebaut: Boolean get() = true
 }
 

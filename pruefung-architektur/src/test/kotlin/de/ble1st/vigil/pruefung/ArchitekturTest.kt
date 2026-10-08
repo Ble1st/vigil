@@ -534,8 +534,8 @@ class ArchitekturTest {
     )
 
     /**
-     * M5 Dl. 1 (Plan §2.8, §6.4 Regel 5 verschärft): `AlarmManager` nur in `laufzeit/alarm` – genau vier Alarme an
-     * einer Stelle (Warden hatte sieben Alarmketten verteilt).
+     * M5 Dl. 1 (Plan §2.8, §6.4 Regel 5 verschärft): `AlarmManager` nur in `laufzeit/alarm` – genau fünf Alarme
+     * (E-85) an einer Stelle (Warden hatte sieben Alarmketten verteilt).
      */
     @Test
     fun `AlarmManager nur in laufzeit-alarm`() {
@@ -543,6 +543,21 @@ class ArchitekturTest {
             .map { it.path }
         erwarteLeer("AlarmManager nur in $ALARM_PAKET", treffer.filterNot { it.contains(ALARM_PAKET) })
         assertTrue(treffer.isNotEmpty()) { "keine Alarm-Hülle gefunden (Leiche?)" }
+    }
+
+    /**
+     * E-85 (Plan §2.8): **genau fünf Alarme** – `enum class Alarmart` hat fünf Einträge mit eindeutigen `requestCode`s
+     * 4201…4207; ein sechster braucht eine Nutzerentscheidung.
+     */
+    @Test
+    fun `genau fuenf Alarme`() {
+        val text = nurCode(projekt.files.single { it.path.endsWith(ALARM_DATEI) }.text)
+        val block = text.substringAfter("enum class Alarmart").substringBefore(";\n")
+        val codes = Regex("""^\s{4}([A-Z_]+)\(wanduhr = \w+, code = (\d+)""", RegexOption.MULTILINE).findAll(block)
+            .map { it.groupValues[1] to it.groupValues[2].toInt() }.toList()
+        assertTrue(codes.size == ANZAHL_ALARME) { "Alarme: $codes (E-85: genau $ANZAHL_ALARME)" }
+        assertTrue(codes.map { it.second }.toSet().size == codes.size) { "requestCode doppelt: $codes" }
+        assertTrue(codes.any { it.first == "OFFLINE_PRUEFUNG" && it.second == OFFLINE_CODE }) { "E-85 fehlt: $codes" }
     }
 
     /**
@@ -630,6 +645,9 @@ class ArchitekturTest {
         /** Seit M5 Dl. 3 leer: alle 30 Arten haben einen Produktionserzeuger. */
         val OFFEN: List<String> = emptyList()
         const val ANZAHL_ARTEN = 30
+        const val ANZAHL_ALARME = 5
+        const val ALARM_DATEI = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Automatik.kt"
+        const val OFFLINE_CODE = 4207
 
         /**
          * WLAN/BT schalten (Device-Owner-Ausnahme): `setWifiEnabled(` und `BluetoothAdapter.enable()/disable()` nur

@@ -12,7 +12,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,8 +36,6 @@ import androidx.compose.ui.window.Dialog
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
 import de.ble1st.vigil.design.VigilTypo
-import de.ble1st.vigil.design.komponenten.PinPunkte
-import de.ble1st.vigil.design.komponenten.PinZiffernblock
 import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
@@ -64,94 +61,118 @@ fun NachweisDialoge(fluss: Nachweisfluss, schutz: Boolean) {
     }
 }
 
-/** PIN-Eingabe als Dialog mit eigenem sicheren Fenster. */
+/**
+ * PIN-Eingabe als Dialog mit eigenem sicheren Fenster – fensterfüllend ([PinFenster]), damit der Ziffernblock an
+ * derselben Stelle steht wie auf den PIN-Seiten (M5-D2-Befund 6).
+ */
 @Composable
 fun PinDialog(d: Dialogzustand.Pin, fluss: Nachweisfluss, schutz: Boolean) {
     Dialog(onDismissRequest = fluss::abbrechen, properties = sichereDialogEigenschaften(systembreite = false)) {
         SichererBereich(schutz)
-        PinInhalt(d, fluss)
+        PinFenster { PinInhalt(d, fluss) }
     }
 }
 
-/** PIN-Eingabe mit Ziffernblock (keine Tastatur-App), Bremse „noch n s“, optional Biometrie. */
+/**
+ * PIN-Eingabe mit Ziffernblock (keine Tastatur-App), Bremse „noch n s“, optional Biometrie – als [PinFlaeche]; alles
+ * Wechselnde (Code-Umschalter, Biometrie, „PIN vergessen“, Abbrechen) steht **über** dem Block fester Höhe.
+ */
 @Composable
 fun PinInhalt(d: Dialogzustand.Pin, fluss: Nachweisfluss) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val titel = stringResource(R.string.nachweis_titel)
-    val pinStatt = stringResource(R.string.nachweis_pin_statt)
-    Surface(shape = VigilFormen.sehrGross, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    if (d.code) {
         Column(
-            modifier = Modifier.padding(VigilAbstand.xl).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(VigilAbstand.l),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                titel,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
-            Text(stringResource(R.string.nachweis_text), style = MaterialTheme.typography.bodyLarge)
-            if (d.code) {
-                CodeEingabe(d, fluss)
-            } else {
-                PinPunkte(d.ziffern)
-                Meldung(d)
-                PinZiffernblock(
-                    onZiffer = fluss::ziffer,
-                    onLoeschen = fluss::loeschen,
-                    onBestaetigen = fluss::pinBestaetigen,
-                    bestaetigen = stringResource(R.string.nachweis_pruefen),
-                    aktiv = !d.pruefend && d.sperreRestS == 0L,
-                    bestaetigenAktiv = d.ziffern >= PinRegeln.MINDESTLAENGE,
-                )
-            }
-            if (d.codeMoeglich) {
-                TextButton(onClick = { fluss.codeModus(!d.code) }, modifier = Modifier.testTag("code_umschalter")) {
-                    Text(stringResource(if (d.code) R.string.code_pin_umschalter else R.string.code_umschalter))
-                }
-            }
-            if (d.biometrie && !d.code) {
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        when (val b = fluss.biometrieVorbereiten()) {
-                            is Biometriezugang.Bereit -> Biometrie.zeigen(context, b, titel, pinStatt, fluss)
-                            Biometriezugang.Ungueltig -> fluss.biometrieUngueltig()
-                            Biometriezugang.Aus, Biometriezugang.Stoerung -> fluss.biometrieErgebnis(null)
-                        }
-                    }
-                }) { Text(stringResource(R.string.nachweis_biometrie)) }
-            }
-            LocalPinVergessenOeffnen.current?.let { vergessen ->
-                TextButton(onClick = {
-                    fluss.abbrechen()
-                    vergessen()
-                }) { Text(stringResource(R.string.pin_vergessen_link)) }
-            }
-            TextButton(onClick = fluss::abbrechen) { Text(stringResource(R.string.abbrechen)) }
+            PinKopf(titel)
+            CodeEingabe(d, fluss)
+            Wege(d, fluss, titel)
         }
+        return
+    }
+    PinFlaeche(
+        ziffern = d.ziffern,
+        meldung = meldungstext(d),
+        countdown = d.sperreRestS > 0,
+        bedienung = Ziffernbedienung(
+            ziffer = fluss::ziffer,
+            loeschen = fluss::loeschen,
+            bestaetigen = fluss::pinBestaetigen,
+            text = stringResource(R.string.nachweis_pruefen),
+            aktiv = !d.pruefend && d.sperreRestS == 0L,
+            bestaetigenAktiv = d.ziffern >= PinRegeln.MINDESTLAENGE,
+        ),
+    ) {
+        PinKopf(titel)
+        Wege(d, fluss, titel)
     }
 }
 
 @Composable
-private fun Meldung(d: Dialogzustand.Pin) {
-    val text = when {
-        d.sperreRestS > 0 -> stringResource(R.string.nachweis_gesperrt, d.sperreRestS)
-        d.pruefend -> stringResource(R.string.nachweis_prueft)
-        d.meldung == PinMeldung.FALSCH -> stringResource(R.string.nachweis_falsch, d.fehlversuche)
-        d.meldung == PinMeldung.NICHT_PRUEFBAR -> stringResource(R.string.nachweis_nicht_pruefbar)
-        d.meldung == PinMeldung.KEINE_PIN -> stringResource(R.string.nachweis_keine_pin)
-        d.meldung == PinMeldung.BIOMETRIE_UNGUELTIG -> stringResource(R.string.nachweis_biometrie_ungueltig)
-        d.meldung == PinMeldung.BIOMETRIE_GESCHEITERT -> stringResource(R.string.nachweis_biometrie_gescheitert)
-        d.meldung == PinMeldung.CODE_FALSCH -> stringResource(R.string.code_falsch, d.fehlversuche)
-        d.meldung == PinMeldung.CODE_KEINE -> stringResource(R.string.code_keine)
-        else -> null
+private fun PinKopf(titel: String) {
+    Text(
+        titel,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier.fillMaxWidth().semantics { heading() },
+    )
+    Text(stringResource(R.string.nachweis_text), style = MaterialTheme.typography.bodyLarge)
+}
+
+/** Code-Umschalter, Biometrie, „PIN vergessen“ und Abbrechen. */
+@Composable
+private fun Wege(d: Dialogzustand.Pin, fluss: Nachweisfluss, titel: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pinStatt = stringResource(R.string.nachweis_pin_statt)
+    if (d.codeMoeglich) {
+        TextButton(onClick = { fluss.codeModus(!d.code) }, modifier = Modifier.testTag("code_umschalter")) {
+            Text(stringResource(if (d.code) R.string.code_pin_umschalter else R.string.code_umschalter))
+        }
     }
-    // M4-Gesamttest Befund 14: Die Zeile ist **immer** da (fester Platz für zwei Zeilen). Verschwand die Meldung
-    // mit der ersten Ziffer, sprang der Ziffernblock nach oben – der nächste Tipp traf eine andere Taste.
+    if (d.biometrie && !d.code) {
+        OutlinedButton(onClick = {
+            scope.launch {
+                when (val b = fluss.biometrieVorbereiten()) {
+                    is Biometriezugang.Bereit -> Biometrie.zeigen(context, b, titel, pinStatt, fluss)
+                    Biometriezugang.Ungueltig -> fluss.biometrieUngueltig()
+                    Biometriezugang.Aus, Biometriezugang.Stoerung -> fluss.biometrieErgebnis(null)
+                }
+            }
+        }) { Text(stringResource(R.string.nachweis_biometrie)) }
+    }
+    LocalPinVergessenOeffnen.current?.let { vergessen ->
+        TextButton(onClick = {
+            fluss.abbrechen()
+            vergessen()
+        }) { Text(stringResource(R.string.pin_vergessen_link)) }
+    }
+    TextButton(onClick = fluss::abbrechen, modifier = Modifier.testTag("pin_abbrechen")) {
+        Text(stringResource(R.string.abbrechen))
+    }
+}
+
+@Composable
+private fun meldungstext(d: Dialogzustand.Pin): String? = when {
+    d.sperreRestS > 0 -> stringResource(R.string.nachweis_gesperrt, d.sperreRestS)
+    d.pruefend -> stringResource(R.string.nachweis_prueft)
+    d.meldung == PinMeldung.FALSCH -> stringResource(R.string.nachweis_falsch, d.fehlversuche)
+    d.meldung == PinMeldung.NICHT_PRUEFBAR -> stringResource(R.string.nachweis_nicht_pruefbar)
+    d.meldung == PinMeldung.KEINE_PIN -> stringResource(R.string.nachweis_keine_pin)
+    d.meldung == PinMeldung.BIOMETRIE_UNGUELTIG -> stringResource(R.string.nachweis_biometrie_ungueltig)
+    d.meldung == PinMeldung.BIOMETRIE_GESCHEITERT -> stringResource(R.string.nachweis_biometrie_gescheitert)
+    d.meldung == PinMeldung.CODE_FALSCH -> stringResource(R.string.code_falsch, d.fehlversuche)
+    d.meldung == PinMeldung.CODE_KEINE -> stringResource(R.string.code_keine)
+    else -> null
+}
+
+/** Meldungszeile der Code-Eingabe (fester Platz für zwei Zeilen, M4-Befund 14). */
+@Composable
+private fun Meldung(d: Dialogzustand.Pin) {
     val stil = if (d.sperreRestS > 0) VigilTypo.countdown else MaterialTheme.typography.bodyLarge
     Text(
-        text.orEmpty(),
+        meldungstext(d).orEmpty(),
         style = stil,
         color = MaterialTheme.colorScheme.error,
         minLines = MELDUNG_ZEILEN,
@@ -160,7 +181,7 @@ private fun Meldung(d: Dialogzustand.Pin) {
     )
 }
 
-/** Fester Platz der Meldungszeile im PIN-Dialog (Befund 14). */
+/** Fester Platz der Meldungszeile im Code-Modus (Befund 14). */
 private const val MELDUNG_ZEILEN = 2
 
 /** Code statt PIN (Tastatur ohne Vorschläge; der Code wird beim Prüfen verbraucht). */

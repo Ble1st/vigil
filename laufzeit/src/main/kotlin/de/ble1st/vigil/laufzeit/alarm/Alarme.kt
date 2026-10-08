@@ -25,11 +25,11 @@ interface Alarmplaner {
 }
 
 /**
- * **Die vier Alarme** (Plan §2.8, Inventur #30/#31/#41/#38): einzige Stelle mit `AlarmManager` (Konsist). Inexakt
- * mit `setAndAllowWhileIdle` (kein `SCHEDULE_EXACT_ALARM`): `ELAPSED_REALTIME_WAKEUP` für Fristen,
+ * **Die fünf Alarme** (Plan §2.8, E-85; Inventur #30/#31/#41/#38/#39): einzige Stelle mit `AlarmManager`
+ * (Konsist). Inexakt mit `setAndAllowWhileIdle` (kein `SCHEDULE_EXACT_ALARM`): `ELAPSED_REALTIME_WAKEUP` für Fristen,
  * `RTC_WAKEUP` für die Uhrzeit des täglichen Neustarts. Je Alarm ein eigener `PendingIntent` (eigene Aktion und
  * `requestCode`) an den nicht exportierten [AlarmEmpfaenger]; [geplant] prüft ihn mit `FLAG_NO_CREATE`
- * (Termin-Selbstheilung #50). Seit M5 Dl. 3 sind alle vier gebaut (Funk-Auto-Aus, SIM-Frist).
+ * (Termin-Selbstheilung #50). Seit M5 Dl. 3 sind Funk-Auto-Aus und SIM-Frist gebaut, seit Dl. 4 die Offline-Prüfung.
  */
 class Alarme(context: Context) : Alarmplaner {
     private val app: Context = context.applicationContext
@@ -81,7 +81,7 @@ class Alarme(context: Context) : Alarmplaner {
 }
 
 /**
- * Empfänger der vier Alarme (Manifest `:laufzeit`, **nicht exportiert** – nur der eigene `PendingIntent` erreicht
+ * Empfänger der fünf Alarme (Manifest `:laufzeit`, **nicht exportiert** – nur der eigene `PendingIntent` erreicht
  * ihn). Reiht nur ein (Plan §2.8): der Automat entscheidet auf dem Strang.
  */
 class AlarmEmpfaenger : BroadcastReceiver() {

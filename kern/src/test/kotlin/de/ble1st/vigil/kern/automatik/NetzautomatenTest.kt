@@ -304,6 +304,86 @@ class NetzautomatenTest {
         assertEquals(5 * 60_000L, FunkAutoAus.taktMs(lage(werte = werte)))
     }
 
+    /**
+     * **E-85 PO-A** „Offline-Prüfalarm nur offline mit offener Schwelle, auf die nächste Schwelle“: Für beliebige
+     * Folgen von Online/Offline-Eingängen (auch der Alarm selbst) und jede Schwellenauswahl wird `OFFLINE_PRUEFUNG`
+     * nur geplant, wenn das Gerät offline ist und eine Schwelle aussteht – genau auf Marke + nächste Schwelle; ohne
+     * offene Schwelle oder online steht nach dem Eingang kein Termin.
+     */
+    @Test
+    fun `E-85 Offline-Pruefalarm nur offline mit offener Schwelle auf die naechste Schwelle`() = fuerAlle(
+        Arb.subsequence(Einstellwerte.OFFLINE_MINUTEN),
+        Arb.list(Arb.bind(Arb.boolean().orNull(0.1), Arb.long(0L..50 * 60_000L), Arb.boolean()) { o, d, a ->
+            Triple(o, d, a)
+        }, 1..25),
+        durchlaeufe = 600,
+    ) { schwellen, folge ->
+        val werte = Einstellwerte(offlineSchwellen = schwellen.toSet())
+        var stand = Netzstand(boot = 1L)
+        var termine = emptyMap<Alarmart, Termin>()
+        var lauf = 1_000_000L
+        folge.forEach { (online, schritt, alarm) ->
+            lauf += schritt
+            val e = if (alarm) Eingang.Alarm(Alarmart.OFFLINE_PRUEFUNG) else Eingang.Netzwechsel
+            val l = lage(stand, laufMs = lauf, online = online, werte = werte).copy(termine = termine)
+            val b = Netzautomaten.auf(e, l)
+            stand = nach(b, stand)
+            val planen = b.filterIsInstance<Automatikbefehl.Planen>()
+                .filter { it.termin.art == Alarmart.OFFLINE_PRUEFUNG }
+            val absagen = b.filterIsInstance<Automatikbefehl.Absagen>().any { it.art == Alarmart.OFFLINE_PRUEFUNG }
+            val offen = schwellen.sorted().firstOrNull { it !in stand.offlineGefeuert }
+            val seit = stand.offlineSeitLaufMs
+            if (online == false && offen != null && seit != null) {
+                val soll = maxOf(seit + offen * 60_000L, lauf)
+                planen.forEach { assertEquals(soll, it.termin.zeitpunktMs) }
+                assertFalse(absagen)
+                termine = termine + (Alarmart.OFFLINE_PRUEFUNG to (planen.lastOrNull()?.termin
+                    ?: termine.getValue(Alarmart.OFFLINE_PRUEFUNG)))
+                assertEquals(soll, termine.getValue(Alarmart.OFFLINE_PRUEFUNG).zeitpunktMs)
+            } else {
+                assertTrue(planen.isEmpty())
+                if (Alarmart.OFFLINE_PRUEFUNG in termine) assertTrue(absagen)
+                termine = termine - Alarmart.OFFLINE_PRUEFUNG
+            }
+        }
+    }
+
+    @Test
+    fun `E-85 Offline-Pruefalarm Ablauf 15 dann 30 dann abgesagt, Selbstheilung plant nie verschoben`() {
+        val werte = Einstellwerte(offlineSchwellen = setOf(15, 30))
+        val start = Netzautomaten.auf(Eingang.Netzwechsel, lage(Netzstand(boot = 1L), online = false, werte = werte))
+        val s1 = nach(start, Netzstand(boot = 1L))
+        val t1 = start.filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(Alarmart.OFFLINE_PRUEFUNG to 1_000_000L + 15 * 60_000L, t1.art to t1.zeitpunktMs)
+        // Der Alarm kommt nach 15 min: Ereignis 15, nächster Termin auf 30.
+        val l2 = lage(s1, laufMs = t1.zeitpunktMs, online = false, werte = werte)
+            .copy(termine = mapOf(Alarmart.OFFLINE_PRUEFUNG to t1))
+        val b2 = Netzautomaten.auf(Eingang.Alarm(Alarmart.OFFLINE_PRUEFUNG), l2)
+        assertEquals(listOf("15"), b2.filterIsInstance<Automatikbefehl.Ereignis>().map { it.nutzlast[MINUTEN] })
+        val t2 = b2.filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(1_000_000L + 30 * 60_000L, t2.zeitpunktMs)
+        val s2 = nach(b2, s1)
+        // Selbstheilung (PendingIntent fehlt, z. B. nach force-stop): derselbe Zeitpunkt, nie verschoben.
+        val heil = Terminheilung.auf(
+            lage(s2, laufMs = t1.zeitpunktMs + 60_000L, online = false, werte = werte)
+                .copy(termine = mapOf(Alarmart.OFFLINE_PRUEFUNG to t2)),
+            geplant = emptySet(),
+        ).filterIsInstance<Automatikbefehl.Planen>().single { it.termin.art == Alarmart.OFFLINE_PRUEFUNG }
+        assertEquals(t2.zeitpunktMs, heil.termin.zeitpunktMs)
+        // Nach 30 min: Ereignis 30, keine Schwelle mehr offen ⇒ abgesagt.
+        val l3 = lage(s2, laufMs = t2.zeitpunktMs, online = false, werte = werte)
+            .copy(termine = mapOf(Alarmart.OFFLINE_PRUEFUNG to t2))
+        val b3 = Netzautomaten.auf(Eingang.Alarm(Alarmart.OFFLINE_PRUEFUNG), l3)
+        assertTrue(b3.any { it is Automatikbefehl.Absagen && it.art == Alarmart.OFFLINE_PRUEFUNG })
+        // Online bzw. ohne Schwellen: die Selbstheilung sagt einen stehenden Alarm ab und plant keinen.
+        val online = Terminheilung.auf(lage(s2, online = true, werte = werte), setOf(Alarmart.OFFLINE_PRUEFUNG))
+        assertTrue(online.any { it is Automatikbefehl.Absagen && it.art == Alarmart.OFFLINE_PRUEFUNG })
+        val ohne = Terminheilung.auf(lage(s2, online = false, werte = Einstellwerte()), emptySet())
+        assertTrue(ohne.none { it is Automatikbefehl.Planen && it.termin.art == Alarmart.OFFLINE_PRUEFUNG })
+        assertEquals(5, Alarmart.entries.size)
+        assertEquals(4207, Alarmart.OFFLINE_PRUEFUNG.code)
+    }
+
     @Test
     fun `Termin-Selbstheilung kennt FUNK_AUS und SIM_FRIST`() {
         val werte = Einstellwerte(funkAusWlan = true)
