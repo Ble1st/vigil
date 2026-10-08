@@ -32,6 +32,8 @@ class Schutzaktionen(
     val einzeln: (KatalogId, Boolean) -> Unit = { _, _ -> },
     val adbSetzen: () -> Unit = {},
     val katalog: () -> Unit = {},
+    val apps: () -> Unit = {},
+    val eingabe: () -> Unit = {},
 )
 
 /** Klartextname einer ID; ohne Eintrag die Kennung selbst. */

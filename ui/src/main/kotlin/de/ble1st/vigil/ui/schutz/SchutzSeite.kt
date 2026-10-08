@@ -40,7 +40,13 @@ import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 
 /** Stufen-Seite mit ViewModel (liest bei jeder Rückkehr neu). */
 @Composable
-fun SchutzSeite(vm: SchutzViewModel, zurueck: () -> Unit, onKatalog: () -> Unit) {
+fun SchutzSeite(
+    vm: SchutzViewModel,
+    zurueck: () -> Unit,
+    onKatalog: () -> Unit,
+    onApps: () -> Unit = {},
+    onEingabe: () -> Unit = {},
+) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
@@ -57,6 +63,8 @@ fun SchutzSeite(vm: SchutzViewModel, zurueck: () -> Unit, onKatalog: () -> Unit)
             einzeln = vm::einzeln,
             adbSetzen = vm::adbJetztSetzen,
             katalog = onKatalog,
+            apps = onApps,
+            eingabe = onEingabe,
         ),
     )
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
@@ -113,6 +121,10 @@ fun SchutzInhalt(z: SchutzZustand, zurueck: (() -> Unit)?, a: Schutzaktionen) {
         Einzelschalter(lage, !z.laeuft, a.einzeln)
         ListenAbschnitt {
             NavigationsZeile(titel = stringResource(R.string.schutz_alle_richtlinien), onClick = a.katalog)
+            Trennlinie()
+            NavigationsZeile(titel = stringResource(R.string.seite_apps), onClick = a.apps)
+            Trennlinie()
+            NavigationsZeile(titel = stringResource(R.string.seite_eingabe), onClick = a.eingabe)
         }
     }
 }

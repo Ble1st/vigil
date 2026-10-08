@@ -87,6 +87,7 @@ class Nachweisfluss(
     private var urteil: Urteil.Bestaetigung? = null
     private var laeufe = 0
     private var pruefer: (suspend (CharArray) -> Pinantwort)? = null
+    private var biometrieAktion: (suspend (() -> Unit) -> Boolean)? = null
     private var ticker: Job? = null
     private val pin = CharArray(PinVerfahren.PIN_LAENGE.last)
     private var laenge = 0
@@ -99,6 +100,7 @@ class Nachweisfluss(
     fun ausfuehren(a: Auftrag) {
         auftrag = a
         pruefer = null
+        biometrieAktion = null
         freigabe = Freigabe.KEINE
         laeufe = 0
         scope.launch { lauf() }
@@ -108,6 +110,7 @@ class Nachweisfluss(
     fun nurNachweis() {
         auftrag = null
         pruefer = null
+        biometrieAktion = null
         zuletztBestanden = false
         benoetigt = emptySet()
         scope.launch { pinZeigen() }
@@ -118,9 +121,20 @@ class Nachweisfluss(
      * führt die geschützte Aktion selbst aus (`Nachweisstelle.mitPin`). Bestanden ⇒ `fertig(null)` mit
      * [zuletztBestanden] = `true`.
      */
-    fun mitPin(pruefen: suspend (CharArray) -> Pinantwort) {
+    fun mitPin(pruefen: suspend (CharArray) -> Pinantwort) = mitPinOderBiometrie(pruefen, null)
+
+    /**
+     * E-55 (Neustart-Kachel): frische PIN **oder** Class-3-Biometrie im selben Vorgang, kein Code. [biometrie] bekommt
+     * die Krypto-Probe des Prompts und führt Prüfung und geschützte Aktion selbst unter einer Sperre aus
+     * (`Nachweisstelle.biometrieBestanden` + Aktion); `true` = bestanden. Ohne zugelassene Biometrie wie [mitPin].
+     */
+    fun mitPinOderBiometrie(
+        pruefen: suspend (CharArray) -> Pinantwort,
+        biometrie: (suspend (() -> Unit) -> Boolean)?,
+    ) {
         auftrag = null
         pruefer = pruefen
+        biometrieAktion = biometrie
         zuletztBestanden = false
         benoetigt = emptySet()
         scope.launch { pinZeigen() }
@@ -196,7 +210,8 @@ class Nachweisfluss(
     /** Biometrie bestanden: der Mac aus dem `CryptoObject` muss rechnen. */
     fun biometrieErgebnis(probe: (() -> Unit)?) {
         scope.launch {
-            val ok = probe != null && abh.biometrieBestanden(probe)
+            val eigen = biometrieAktion
+            val ok = probe != null && if (eigen != null) eigen(probe) else abh.biometrieBestanden(probe)
             if (ok) bestanden() else pinMeldung(PinMeldung.BIOMETRIE_GESCHEITERT)
         }
     }
@@ -246,7 +261,7 @@ class Nachweisfluss(
 
     private suspend fun pinZeigen() {
         val lage = abh.nachweislage()
-        val bio = pruefer == null && abh.biometrieZugelassen()
+        val bio = (pruefer == null || biometrieAktion != null) && abh.biometrieZugelassen()
         pinLeeren()
         zustand.value = Dialogzustand.Pin(
             biometrie = bio,

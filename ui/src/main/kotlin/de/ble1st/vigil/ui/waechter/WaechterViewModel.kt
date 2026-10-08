@@ -1,0 +1,120 @@
+package de.ble1st.vigil.ui.waechter
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.ble1st.vigil.design.StatusStufe
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.waechter.Gesundheitseintrag
+import de.ble1st.vigil.kern.waechter.Grundlinie
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.Nachweisfluss
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Zustand eines Wächters als Wort/Form (nie Farbe allein, nie Wald-Akzent als Status). */
+data class Waechterzustand(val stufe: StatusStufe, @param:StringRes val text: Int, val zahl: Int? = null)
+
+/**
+ * Zustand der Wächter-Seiten.
+ *
+ * @property zeilen Protokollzeilen (für „letzte Ereignisse“ im Detail), einmal je Ansicht gelesen.
+ * @property meldung Rückmeldung nach „Jetzt prüfen“/„Übernehmen“.
+ */
+data class WaechterZustand(
+    val lage: Waechterlage? = null,
+    val gelesen: Boolean = false,
+    val zeilen: List<Kettenzeile>? = null,
+    val laeuft: Boolean = false,
+    @param:StringRes val meldung: Int? = null,
+    val geprueft: Int? = null,
+) {
+    /**
+     * **Zustand** eines Wächters aus seiner Grundlinie – getrennt vom Ausfall ([ausfall]): offen gemeldete Elemente ⇒
+     * WARNUNG (ADB: GEFAHR), keine Grundlinie ⇒ HINWEIS, nicht im Soll ⇒ „aus“, sonst in Ordnung.
+     */
+    fun zustand(w: Waechter): Waechterzustand {
+        val l = lage ?: return Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
+        val g = l.grundlinien
+        return when {
+            w !in l.verdrahtet -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_kommt)
+            w in l.aus -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_aus)
+            w in Waechterlogik.ABLAEUFE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ablauf)
+            g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
+            else -> grundlinie(w, g.von(w))
+        }
+    }
+
+    private fun grundlinie(w: Waechter, g: Grundlinie?): Waechterzustand = when {
+        g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
+        g.gemeldet.isNotEmpty() -> Waechterzustand(
+            if (w == Waechter.ADB) StatusStufe.GEFAHR else StatusStufe.WARNUNG,
+            R.string.w_zustand_gemeldet,
+            g.gemeldet.size,
+        )
+        else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ok, g.bekannt.size)
+    }
+
+    /** **Ausfall** (Gesundheit #23): eigener Eintrag, unabhängig vom Zustand. */
+    fun ausfall(w: Waechter): Gesundheitseintrag = lage?.gesundheit?.von(w) ?: Gesundheitseintrag()
+}
+
+/**
+ * Wächter und Wächter-Detail (Plan §3.4): Zustand und Ausfall je Wächter, „Jetzt prüfen“ (Gesamtlauf, E-70),
+ * „Grundlinie übernehmen“ nur mit **frischer PIN im selben Vorgang** ([Nachweisfluss.mitPin], E-49).
+ */
+class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() {
+    private val zustand = MutableStateFlow(WaechterZustand())
+    val stand: StateFlow<WaechterZustand> = zustand.asStateFlow()
+
+    val fluss = Nachweisfluss(abh, viewModelScope) { fertig() }
+    val bildschirmschutz: Boolean get() = abh.bildschirmschutz
+
+    fun laden() {
+        viewModelScope.launch { neuLesen() }
+    }
+
+    /** „Jetzt prüfen“: alle Wächter laufen, danach neu lesen. */
+    fun jetztPruefen() {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        viewModelScope.launch {
+            val n = abh.gesamtlauf()
+            zustand.update {
+                it.copy(laeuft = false, geprueft = n, meldung = if (n == null) R.string.w_pruefen_fehler else null)
+            }
+            neuLesen()
+        }
+    }
+
+    /** Grundlinie := Ist mit frischer PIN. */
+    fun uebernehmen(w: Waechter) {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        fluss.mitPin { pin -> abh.grundlinieUebernehmen(w, pin) }
+    }
+
+    private fun fertig() {
+        val ok = fluss.zuletztBestanden
+        zustand.update { it.copy(laeuft = false, meldung = if (ok) R.string.w_uebernommen else null) }
+        viewModelScope.launch { neuLesen() }
+    }
+
+    private suspend fun neuLesen() {
+        val l = abh.waechterlage()
+        val z = abh.protokollZeilen()
+        zustand.update { it.copy(lage = l, zeilen = z, gelesen = true) }
+    }
+}
+
+/** Meldestufe → Status-Form der Design-Tokens (Text + Symbol). */
+fun Meldestufe.alsStatus(): StatusStufe = when (this) {
+    Meldestufe.GEFAHR -> StatusStufe.GEFAHR
+    Meldestufe.WARNUNG -> StatusStufe.WARNUNG
+    Meldestufe.HINWEIS -> StatusStufe.HINWEIS
+}

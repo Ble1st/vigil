@@ -46,7 +46,7 @@ class ProtokollComposeTest {
     fun `Protokoll - Kettenstatus oben, Filter Sicherheit zeigt nur Sicherheitszeilen`() {
         val ui = TestOberflaeche().apply { zeilen = Beispielprotokoll.zeilen }
         val vm = ProtokollViewModel(ui)
-        regel.setContent { VigilTheme(dunkel = false) { ProtokollSeite(vm) {} } }
+        regel.setContent { VigilTheme(dunkel = false) { ProtokollSeite(vm, {}) } }
         regel.waitForIdle()
         regel.onNodeWithText(regel.activity.getString(R.string.prot_intakt)).assertExists()
         assertEquals(ProtokollViewModel.SEITE, anzahl("zeile_"))
@@ -71,7 +71,7 @@ class ProtokollComposeTest {
         val codes = checkNotNull(ui.nachweis.codesErzeugen(ersetzen = false))
         ui.antworten = mutableListOf(Ergebnis.BrauchtFrischePin(setOf(KatalogId("forensik_schutz"))))
         val vm = SchutzViewModel(ui)
-        regel.setContent { VigilTheme(dunkel = false) { SchutzSeite(vm, {}) {} } }
+        regel.setContent { VigilTheme(dunkel = false) { SchutzSeite(vm, {}, onKatalog = {}) } }
         regel.waitForIdle()
         regel.onNodeWithTag("einzeln_forensik_schutz").performScrollTo().performClick()
         regel.waitForIdle()

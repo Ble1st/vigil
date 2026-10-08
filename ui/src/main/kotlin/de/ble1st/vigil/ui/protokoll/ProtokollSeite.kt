@@ -29,6 +29,7 @@ import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
 import de.ble1st.vigil.design.VigilTypo
 import de.ble1st.vigil.design.komponenten.ListenAbschnitt
+import de.ble1st.vigil.design.komponenten.NavigationsZeile
 import de.ble1st.vigil.design.komponenten.StatusAussage
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
@@ -45,19 +46,30 @@ import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
 /** Protokoll-Seite mit ViewModel (liest beim Öffnen einmal). */
 @Composable
-fun ProtokollSeite(vm: ProtokollViewModel, zurueck: () -> Unit) {
+fun ProtokollSeite(vm: ProtokollViewModel, zurueck: () -> Unit, sicherheitsprotokoll: (() -> Unit)? = null) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    ProtokollInhalt(z, zurueck, Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden))
+    val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden)
+    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll)
 }
 
 /** Protokoll (Plan §3.4): Kettenstatus als Textstatus, Filter, Liste neueste zuerst, Detail-Dialog. */
 @Composable
-fun ProtokollInhalt(z: ProtokollZustand, zurueck: (() -> Unit)?, a: Protokollaktionen) {
+fun ProtokollInhalt(
+    z: ProtokollZustand,
+    zurueck: (() -> Unit)?,
+    a: Protokollaktionen,
+    sicherheitsprotokoll: (() -> Unit)? = null,
+) {
     VigilSeite(titel = stringResource(R.string.seite_protokoll), zurueck = zurueck) {
+        sicherheitsprotokoll?.let {
+            ListenAbschnitt {
+                NavigationsZeile(titel = stringResource(R.string.seite_sicherheitsprotokoll), onClick = it)
+            }
+        }
         if (!z.gelesen) {
             Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
             return@VigilSeite

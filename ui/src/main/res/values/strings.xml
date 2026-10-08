@@ -3,7 +3,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="platzhalter">Platzhalter. Diese Seite entsteht in Meilenstein M%1$d.</string>
     <string name="abschnitt_seiten">Weiter zu</string>
-    <string name="detail_id">Kennung: %1$s</string>
 
     <string name="seite_start">Vigil</string>
     <string name="zweck_start">Lage auf einen Blick.</string>

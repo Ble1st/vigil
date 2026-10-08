@@ -53,6 +53,12 @@ interface KachelAbhaengigkeiten : NachweisAbhaengigkeiten {
 
     /** PIN prüfen und nur bei Erfolg `Reaktionen.neustartVonHand` (Anruf-Regel, Merker, Protokoll). */
     suspend fun neustartMitPin(pin: CharArray): Neustartantwort
+
+    /**
+     * E-55: Class-3-Biometrie statt PIN – [kryptoProbe] rechnet mit dem Mac aus dem `CryptoObject`
+     * (`Nachweisstelle.biometrieBestanden`), nur dann derselbe Neustart-Weg wie [neustartMitPin].
+     */
+    suspend fun neustartMitBiometrie(kryptoProbe: () -> Unit): Neustartantwort
 }
 
 /** Was die Seite gerade zeigt. */
@@ -65,7 +71,8 @@ data class KachelEnde(@param:StringRes val text: Int?)
  * Entschärfen aus einer Kachel (M3 Dl. 3, Warden Kachel-PIN-Fix f5e4d24): **eine Sitzung ist nie Nachweis**. USB:
  * der Auftrag „aus“ (OBERFLAECHE) geht durch den [Nachweisfluss], der Pfad verlangt den frischen Nachweis (PIN,
  * Code oder Biometrie) und bekommt das an genau diesen Auftrag gebundene Token. Neustart: Rückfrage, dann frische
- * PIN im selben Vorgang. Bei gesperrtem Gerät nur der Hinweis. Nach Erfolg oder Abbruch [ende].
+ * PIN oder Class-3-Biometrie im selben Vorgang (E-55, kein Code). Bei gesperrtem Gerät nur der Hinweis. Nach
+ * Erfolg oder Abbruch [ende].
  */
 class KachelEntschaerfenViewModel(private val abh: KachelAbhaengigkeiten, val art: Kachelart) : ViewModel() {
     private val zustand = MutableStateFlow(KachelPhase.LAEDT)
@@ -99,11 +106,17 @@ class KachelEntschaerfenViewModel(private val abh: KachelAbhaengigkeiten, val ar
         }
     }
 
-    /** Neustart nach der Rückfrage: frische PIN im selben Vorgang, ohne Code und ohne Biometrie. */
+    /** Neustart nach der Rückfrage: frische PIN oder Class-3-Biometrie im selben Vorgang, ohne Code (E-55). */
     fun neustarten() {
         if (zustand.value != KachelPhase.NEUSTART) return
         neustart = null
-        fluss.mitPin { pin -> abh.neustartMitPin(pin).also { neustart = it.neustart }.antwort }
+        fluss.mitPinOderBiometrie(
+            { pin -> abh.neustartMitPin(pin).also { neustart = it.neustart }.antwort },
+            { probe ->
+                val a = abh.neustartMitBiometrie(probe).also { neustart = it.neustart }
+                a.antwort == Pinantwort.Bestanden
+            },
+        )
     }
 
     fun schliessen() {

@@ -1,0 +1,199 @@
+package de.ble1st.vigil.ui.schutz
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.vigil.design.StatusStufe
+import de.ble1st.vigil.design.VigilAbstand
+import de.ble1st.vigil.design.VigilTypo
+import de.ble1st.vigil.design.komponenten.ListenAbschnitt
+import de.ble1st.vigil.design.komponenten.StatusBadge
+import de.ble1st.vigil.design.komponenten.StatusBanner
+import de.ble1st.vigil.design.komponenten.Trennlinie
+import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.waechter.AppBewerter
+import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+
+/** Apps-Seite mit ViewModel; System-Zurück schließt zuerst das App-Detail. */
+@Composable
+fun AppsSeite(vm: AppsViewModel, zurueck: () -> Unit) {
+    LifecycleResumeEffect(vm) {
+        vm.laden()
+        onPauseOrDispose { }
+    }
+    val z by vm.stand.collectAsStateWithLifecycle()
+    BackHandler(enabled = z.detail != null) { vm.detail(null) }
+    AppsInhalt(
+        z,
+        zurueck,
+        Appsaktionen(vm::detail, vm::freigeben, vm::vertrauen, vm::rechteZurueck),
+    )
+    NachweisDialoge(vm.fluss, vm.bildschirmschutz)
+}
+
+/**
+ * Apps (Plan §3.4): Zero-Trust-Hinweisband (wenn aus), Dritt-Apps mit Status (Wort + Form) und Befunden; Antippen ⇒
+ * App-Detail mit Quelle, Rechten, Befunden und den Aktionen (je mit frischem Nachweis über den Pfad).
+ */
+@Composable
+fun AppsInhalt(z: AppsZustand, zurueck: (() -> Unit)?, a: Appsaktionen) {
+    val app = z.detailApp
+    VigilSeite(
+        titel = app?.name ?: stringResource(R.string.seite_apps),
+        zurueck = if (app != null) ({ a.detail(null) }) else zurueck,
+    ) {
+        val lage = z.lage
+        when {
+            !z.gelesen -> Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
+            lage == null -> Text(stringResource(R.string.apps_nicht_lesbar), style = MaterialTheme.typography.bodyLarge)
+            app != null -> AppDetail(app, z, a)
+            else -> Liste(lage, a)
+        }
+    }
+}
+
+@Composable
+private fun Liste(lage: Appslage, a: Appsaktionen) {
+    if (!lage.zeroTrustAn) {
+        StatusBanner(
+            stufe = StatusStufe.HINWEIS,
+            titel = stringResource(R.string.apps_zt_aus),
+            text = stringResource(R.string.apps_zt_aus_text),
+            modifier = Modifier.testTag("zt_aus"),
+        )
+    }
+    if (lage.apps.isEmpty()) {
+        Text(stringResource(R.string.apps_keine), style = MaterialTheme.typography.bodyLarge)
+        return
+    }
+    ListenAbschnitt(titel = stringResource(R.string.apps_dritt, lage.apps.size)) {
+        Appslogik.sortiert(lage.apps).forEachIndexed { i, app ->
+            if (i > 0) Trennlinie()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = VigilAbstand.zeileZweizeilig)
+                    .clickable(role = Role.Button) { a.detail(app.paket) }
+                    .padding(vertical = VigilAbstand.s)
+                    .testTag("app_${app.paket}"),
+                verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
+            ) {
+                Text(app.name, style = MaterialTheme.typography.titleMedium)
+                Statusbadge(app)
+                if (app.befunde.isNotEmpty()) {
+                    Text(app.befunde.joinToString(" · ") { it.text }, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Statusbadge(app: Appzeile) {
+    val s = Appslogik.status(app)
+    val stufe = when (s) {
+        Appstatus.PAUSIERT -> StatusStufe.GESPERRT
+        Appstatus.AUFFAELLIG -> StatusStufe.WARNUNG
+        else -> StatusStufe.OK
+    }
+    StatusBadge(stufe = stufe, text = stringResource(s.wort))
+}
+
+@Composable
+private fun AppDetail(app: Appzeile, z: AppsZustand, a: Appsaktionen) {
+    Statusbadge(app)
+    Text(app.paket, style = VigilTypo.code)
+    Wert(R.string.apps_quelle, quelle(app))
+    if (app.befunde.isNotEmpty()) {
+        ListenAbschnitt(titel = stringResource(R.string.apps_befunde)) {
+            app.befunde.forEach { Text("• ${it.text}", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    ListenAbschnitt(titel = stringResource(R.string.apps_rechte)) {
+        val alle = app.angefordert + app.entzogen
+        if (alle.isEmpty()) {
+            Text(stringResource(R.string.apps_rechte_keine), style = MaterialTheme.typography.bodyMedium)
+        }
+        alle.sorted().forEach { r ->
+            val stand = when (r) {
+                in app.entzogen -> R.string.apps_recht_entzogen
+                in app.gewaehrt -> R.string.apps_recht_gewaehrt
+                else -> R.string.apps_recht_angefordert
+            }
+            Text("${AppBewerter.kurz(r)} – ${stringResource(stand)}", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    when {
+        z.ergebnis != null ->
+            Text(stringResource(R.string.apps_ausgefuehrt), style = MaterialTheme.typography.bodyLarge)
+        z.abgebrochen -> Text(stringResource(R.string.apps_nichts), style = MaterialTheme.typography.bodyLarge)
+    }
+    Aktionen(app, z.laeuft, a)
+}
+
+@Composable
+private fun Aktionen(app: Appzeile, laeuft: Boolean, a: Appsaktionen) {
+    if (Appslogik.freigebbar(app)) {
+        Button(
+            onClick = { a.freigeben(app) },
+            enabled = !laeuft,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("freigeben"),
+        ) { Text(stringResource(R.string.apps_freigeben)) }
+    }
+    OutlinedButton(
+        onClick = { a.vertrauen(app, !app.vertraut) },
+        enabled = !laeuft,
+        modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("vertrauen"),
+    ) { Text(stringResource(if (app.vertraut) R.string.apps_vertrauen_weg else R.string.apps_vertrauen)) }
+    val zurueck = Appslogik.zurueckgebbar(app)
+    if (zurueck.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { a.rechteZurueck(app) },
+            enabled = !laeuft,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("rechte_zurueck"),
+        ) {
+            Text(stringResource(R.string.apps_rechte_zurueck, zurueck.joinToString { AppBewerter.kurz(it) }))
+        }
+    }
+    val selbst = Appslogik.nurSelbst(app)
+    if (selbst.isNotEmpty()) {
+        Text(
+            stringResource(R.string.apps_sensor_selbst, selbst.joinToString { AppBewerter.kurz(it) }),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("sensor_hinweis"),
+        )
+    }
+}
+
+@Composable
+private fun quelle(app: Appzeile): String {
+    val q = stringResource(
+        when (app.quelle) {
+            Appquelle.STORE -> R.string.apps_quelle_store
+            Appquelle.SIDELOAD -> R.string.apps_quelle_sideload
+            Appquelle.ANDERE -> R.string.apps_quelle_andere
+        },
+    )
+    return app.installer?.let { "$q ($it)" } ?: q
+}
+
+@Composable
+private fun Wert(titel: Int, wert: String) = Wertzeile(stringResource(titel), wert)

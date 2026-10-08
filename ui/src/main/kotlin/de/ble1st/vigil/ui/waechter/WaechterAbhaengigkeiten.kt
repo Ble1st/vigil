@@ -1,0 +1,80 @@
+package de.ble1st.vigil.ui.waechter
+
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.kern.waechter.Gesundheitsstand
+import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
+
+/**
+ * Was die Wächter-Seiten brauchen (Plan §3.4 `Waechter`, `Waechter/{id}`): Gesundheit (#23) und Grundlinien aller
+ * Wächter – **Zustand** (was der Wächter sieht) und **Ausfall** (konnte nicht prüfen) getrennt (Plan §4.3).
+ *
+ * @property grundlinien `null` = Ablage nicht lesbar (Zustand „unbekannt“, nie „in Ordnung“).
+ * @property verdrahtet die in dieser Version laufenden Wächter (`Waechterbereich.waechter` + Abläufe).
+ * @property uebernehmbar Wächter mit „Grundlinie übernehmen“ (Mengen-Wächter #1–#6, #8, #11).
+ * @property aus Wächter, deren Maßnahme nicht im Soll steht (Zero-Trust, Berechtigungs-Wächter, Sicherheitsprotokoll).
+ */
+data class Waechterlage(
+    val gesundheit: Gesundheitsstand,
+    val grundlinien: Grundlinien?,
+    val verdrahtet: Set<Waechter>,
+    val uebernehmbar: Set<Waechter>,
+    val aus: Set<Waechter> = emptySet(),
+)
+
+/** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */
+interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigkeiten {
+    /** `null` = Gesundheit nicht lesbar. */
+    suspend fun waechterlage(): Waechterlage?
+
+    /** „Jetzt prüfen“: Gesamtlauf auf dem Strang (E-70); Zahl der gelaufenen Wächter, `null` = nicht möglich. */
+    suspend fun gesamtlauf(): Int?
+
+    /** Grundlinie := Ist, nur mit frischer PIN im selben Vorgang (`Dienste.grundlinieUebernehmen`, E-49). */
+    suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort
+
+    /** Laufnummern der als gelesen markierten Meldungen (nur lokal, `zustand/oberflaeche.json`; nie Protokoll). */
+    suspend fun gelesen(): Set<Long>
+
+    suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean
+}
+
+/** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */
+data class Meldung(val n: Long, val wandMs: Long, val ereignis: Ereignis)
+
+/** Reine Auswahl aus den Protokollzeilen (Tests ohne Android). */
+object Waechterlogik {
+    /** Ereignisse ab WARNUNG, neueste zuerst (Plan §3.4 `Meldungen`). */
+    fun meldungen(zeilen: List<Kettenzeile>): List<Meldung> = zeilen.asReversed().mapNotNull { z ->
+        Eintraege.alsEreignis(z)?.takeIf { it.stufe != Meldestufe.HINWEIS }?.let { Meldung(z.n, z.wandMs, it) }
+    }
+
+    /** Die letzten [hoechstens] Zeilen (Ereignis oder Befund) eines Wächters, neueste zuerst. */
+    fun letzte(zeilen: List<Kettenzeile>, w: Waechter, hoechstens: Int = LETZTE): List<Pair<Kettenzeile, String>> =
+        zeilen.asReversed().asSequence().mapNotNull { z ->
+            val e: Ereignis? = Eintraege.alsEreignis(z)
+            val b: Waechterbefund? = if (e == null) Eintraege.alsWaechterbefund(z) else null
+            when {
+                e != null && e.quelle == w.titel -> z to e.art.name
+                b != null && b.quelle == w.titel -> z to b.text
+                else -> null
+            }
+        }.take(hoechstens).toList()
+
+    /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot). */
+    val ABLAEUFE: List<Waechter> =
+        listOf(Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER)
+    val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet()
+
+    const val LETZTE: Int = 10
+
+    /** Grundlinie im Detail gekürzt auf so viele Einträge. */
+    const val GRUNDLINIE_KURZ: Int = 15
+}

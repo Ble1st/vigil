@@ -1,5 +1,19 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollInhalt
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollZustand
+import de.ble1st.vigil.ui.schutz.AppsInhalt
+import de.ble1st.vigil.ui.schutz.AppsZustand
+import de.ble1st.vigil.ui.schutz.Appsaktionen
+import de.ble1st.vigil.ui.schutz.EingabeInhalt
+import de.ble1st.vigil.ui.waechter.MeldungenInhalt
+import de.ble1st.vigil.ui.waechter.MeldungenZustand
+import de.ble1st.vigil.ui.waechter.Meldungsaktionen
+import de.ble1st.vigil.ui.waechter.WaechterDetailInhalt
+import de.ble1st.vigil.ui.waechter.WaechterInhalt
+import de.ble1st.vigil.ui.waechter.WaechterZustand
+import de.ble1st.vigil.ui.waechter.Waechterlogik
 import de.ble1st.vigil.ui.nachweis.KachelPhase
 import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenInhalt
 import de.ble1st.vigil.ui.einstellungen.Pineingabe
@@ -59,7 +73,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi-Referenzbilder der Seiten (M3 Dl. 1–3) hell und dunkel; dabei kein abgeschnittener Text. Aufnehmen:
+ * Roborazzi-Referenzbilder der Seiten (M3 Dl. 1–3, M4 Dl. 4) hell und dunkel; dabei kein abgeschnittener Text.
+ * Aufnehmen:
  * `./gradlew :ui:recordRoborazziDebug` (in CI nur aufnehmen, kein Vergleich). Dialoge werden als Inhalt ohne
  * eigenes Fenster aufgenommen (`PinInhalt`, `UrteilInhalt`; ein Dialog wäre ein zweites Fenster).
  */
@@ -184,5 +199,33 @@ class SeitenBilderTest {
 
     @Test fun pinVergessen() = bild("pin_vergessen") {
         PinAendernInhalt(PinAendernZustand(phase = PinPhase.CODE, mitCode = true), false, {}, Pineingabe())
+    }
+
+    // --- M4 Dl. 4: Wächter, Wächter-Detail, Meldungen, Apps, Eingabe, Sicherheitsprotokoll ---
+
+    private val waechterZustand =
+        WaechterZustand(M4Beispiele.waechter, gelesen = true, zeilen = M4Beispiele.zeilen)
+
+    @Test fun waechter() = bild("waechter") { WaechterInhalt(waechterZustand, {}, {}, {}, {}) }
+
+    @Test fun waechterDetail() = bild("waechter_detail") {
+        WaechterDetailInhalt(waechterZustand, Waechter.BEDIENUNGSHILFEN.name, {}, {}, {})
+    }
+
+    @Test fun meldungen() = bild("meldungen") {
+        val m = Waechterlogik.meldungen(M4Beispiele.zeilen)
+        MeldungenInhalt(MeldungenZustand(m, true, gelesenNr = setOf(1L)), {}, Meldungsaktionen())
+    }
+
+    @Test fun apps() = bild("apps") { AppsInhalt(AppsZustand(M4Beispiele.apps, true), {}, Appsaktionen()) }
+
+    @Test fun appDetail() = bild("app_detail") {
+        AppsInhalt(AppsZustand(M4Beispiele.apps, true, detail = M4Beispiele.app.paket), {}, Appsaktionen())
+    }
+
+    @Test fun eingabe() = bild("eingabe") { EingabeInhalt(M4Beispiele.eingabe, emptySet(), false, {}) { _, _ -> } }
+
+    @Test fun sicherheitsprotokoll() = bild("sicherheitsprotokoll") {
+        SicherheitsprotokollInhalt(SicherheitsprotokollZustand(M4Beispiele.sicherheit, true), {}, {}, {}, {})
     }
 }

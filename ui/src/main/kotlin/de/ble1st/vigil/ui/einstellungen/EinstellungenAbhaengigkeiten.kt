@@ -42,6 +42,20 @@ enum class Wertart(val id: KatalogId, @param:StringRes val titel: Int) {
     EINGABE(Einstellwerte.EINGABE, R.string.werte_eingabe),
 }
 
+/** Art eines Eingabe-Dienstes (Plan §4.1 `accessibility_ime_allowlist`). */
+enum class Eingabeart { TASTATUR, BEDIENUNGSHILFE }
+
+/**
+ * Ein installierter Eingabe-Dienst; [system] = `FLAG_SYSTEM` (Android lässt ihn trotz Freigabeliste immer zu).
+ */
+data class Eingabeeintrag(val paket: String, val name: String, val art: Eingabeart, val system: Boolean)
+
+/**
+ * Lage der Seite „Eingabe“: installierte Tastaturen und Bedienungshilfen, die aktive Tastatur (Paket, `null` =
+ * nicht lesbar) und ob `accessibility_ime_allowlist` im Soll ist (dann wirkt eine Änderung sofort über den Pfad).
+ */
+data class Eingabelage(val eintraege: List<Eingabeeintrag>, val aktiveIme: String?, val idAktiv: Boolean)
+
 /** Neue Codes mit frischer PIN: [codes] nur bei bestandener PIN und gespeicherten Codes (Klartext nur jetzt). */
 class Codeserneuerung(val antwort: Pinantwort, val codes: List<String>?) {
     override fun toString(): String = "Codeserneuerung($antwort, codes=${codes?.size})"
@@ -80,4 +94,10 @@ interface EinstellungenAbhaengigkeiten : NachweisAbhaengigkeiten {
 
     /** Einfacher SAF-Export (E-46). */
     suspend fun exportieren(ziel: Uri): Boolean
+}
+
+/** Seite „Eingabe“ (M4 Dl. 4): installierte IMEs und Bedienungshilfen; `:app` implementiert es. */
+fun interface EingabeAbhaengigkeiten {
+    /** `null` = nicht lesbar. */
+    suspend fun eingabelage(): Eingabelage?
 }

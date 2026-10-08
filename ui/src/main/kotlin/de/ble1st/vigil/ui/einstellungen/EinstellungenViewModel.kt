@@ -30,6 +30,7 @@ data class EinstellungenZustand(
     val codes: List<String>? = null,
     val ergebnis: Ergebnis.Ausgefuehrt? = null,
     val laeuft: Boolean = false,
+    val eingabe: Eingabelage? = null,
 )
 
 /**
@@ -39,7 +40,10 @@ data class EinstellungenZustand(
  * bekommt den neuen Wert und wird gegen genau ihn zurückgelesen. Lehnt der Pfad ab oder bricht der Nutzer ab, nimmt
  * die Seite den gespeicherten Wert zurück (Soll und Gerät bleiben beim alten Wert).
  */
-class EinstellungenViewModel(private val abh: EinstellungenAbhaengigkeiten) : ViewModel() {
+class EinstellungenViewModel(
+    private val abh: EinstellungenAbhaengigkeiten,
+    private val eingabeQuelle: EingabeAbhaengigkeiten? = null,
+) : ViewModel() {
     private val zustand = MutableStateFlow(EinstellungenZustand())
     val stand: StateFlow<EinstellungenZustand> = zustand.asStateFlow()
 
@@ -51,8 +55,28 @@ class EinstellungenViewModel(private val abh: EinstellungenAbhaengigkeiten) : Vi
     val fluss = Nachweisfluss(abh, viewModelScope) { e -> fertig(e) }
     val bildschirmschutz: Boolean get() = abh.bildschirmschutz
 
+    private var mitEingabe = false
+
     fun laden() {
         viewModelScope.launch { neuLesen() }
+    }
+
+    /** Seite „Eingabe“: zusätzlich die installierten Eingabe-Dienste lesen (bei jedem Neulesen). */
+    fun ladenMitEingabe() {
+        mitEingabe = true
+        laden()
+    }
+
+    /**
+     * Eingabe-Freigabe eines **Dritt**-Dienstes schalten (Plan §4.1): neuer Wert `eingabeFreigabe` ± Paket, sonst wie
+     * jede Wertänderung – frische PIN, speichern, bei aktiver ID `Auftrag.Einzeln(accessibility_ime_allowlist)` durch
+     * den Pfad (L4 prüft dort); System-Dienste haben keinen Schalter (immer erlaubt).
+     */
+    fun eingabeSchalten(e: Eingabeeintrag, an: Boolean) {
+        val w = zustand.value.lage?.werte ?: return
+        if (e.system) return
+        val neu = if (an) w.eingabeFreigabe + e.paket else w.eingabeFreigabe - e.paket
+        wert(w.copy(eingabeFreigabe = neu))
     }
 
     fun hinweise(an: Boolean) {
@@ -133,6 +157,7 @@ class EinstellungenViewModel(private val abh: EinstellungenAbhaengigkeiten) : Vi
 
     private suspend fun neuLesen() {
         val l = abh.einstellungslage()
-        zustand.update { it.copy(lage = l) }
+        val e = if (mitEingabe) eingabeQuelle?.eingabelage() else null
+        zustand.update { it.copy(lage = l, eingabe = e) }
     }
 }

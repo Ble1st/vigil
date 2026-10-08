@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wächter-Seite (M4 Dl. 4) -->
+    <string name="w_einleitung">Jeder Wächter zeigt zwei Dinge getrennt: seinen Zustand (was er sieht) und seine Prüfung (ob er prüfen konnte). Ein Ausfall heißt „konnte nicht prüfen“ – nicht „alles gut“.</string>
+    <string name="w_pruefen">Jetzt prüfen</string>
+    <string name="w_pruefen_laeuft">Prüft …</string>
+    <string name="w_pruefen_fehler">Prüfen war nicht möglich.</string>
+    <string name="w_geprueft">%1$d Wächter geprüft.</string>
+    <string name="w_abschnitt_kb">Wächter gegen Schadsoftware</string>
+    <string name="w_abschnitt_ablaeufe">Abläufe</string>
+    <string name="w_abschnitt_kommt">Kommt mit M5</string>
+    <string name="w_kommt_zeile">%1$s – kommt</string>
+    <string name="w_zustand_text">Zustand: %1$s</string>
+    <string name="w_zustand_ok">in Ordnung (%1$d bekannt)</string>
+    <string name="w_zustand_gemeldet">%1$d gemeldet, nicht übernommen</string>
+    <string name="w_zustand_keine_grundlinie">noch keine Grundlinie</string>
+    <string name="w_zustand_unbekannt">unbekannt (nicht lesbar)</string>
+    <string name="w_zustand_aus">aus (nicht im Soll)</string>
+    <string name="w_zustand_kommt">kommt</string>
+    <string name="w_zustand_ablauf">läuft im Takt</string>
+    <string name="w_ausfall">Ausfall: %1$s (seit %2$s)</string>
+    <string name="w_nie_gelaufen">Prüfung: noch nie gelaufen</string>
+    <string name="w_pruefung">Prüfung: zuletzt %1$s · letzter Erfolg %2$s</string>
+    <string name="w_unbekannt">Unbekannter Wächter: %1$s</string>
+    <string name="w_grundlinie">Grundlinie (%1$d bekannt, gesetzt %2$s)</string>
+    <string name="w_gemeldet_eintrag">%1$s – gemeldet</string>
+    <string name="w_weitere">… und %1$d weitere</string>
+    <string name="w_uebernehmen">Grundlinie übernehmen (mit PIN)</string>
+    <string name="w_uebernehmen_hinweis">Übernehmen heißt: alles, was dieser Wächter jetzt sieht, gilt ab sofort als bekannt. Gemeldetes verschwindet aus der Liste.</string>
+    <string name="w_uebernommen">Grundlinie übernommen.</string>
+    <string name="w_letzte">Letzte Ereignisse und Zustände</string>
+    <string name="w_letzte_keine">Noch nichts im Protokoll.</string>
+    <string name="w_m5_usb">USB bei gesperrtem Gerät</string>
+    <string name="w_m5_fehlversuche">Fehlversuche an der Displaysperre</string>
+    <string name="w_m5_displaysperre">Displaysperre geschwächt</string>
+    <string name="w_m5_biometrie">Neue Biometrie</string>
+    <string name="w_m5_neustart">Unerwarteter Neustart, abgesicherter Start</string>
+    <string name="w_m5_sim">SIM entnommen</string>
+    <string name="w_m5_offline">Länger offline</string>
+
+    <string name="w_b_soll_abgleich">Vergleicht alle 6 Stunden und nach dem Start, ob das Gerät den Schutz noch so hat, wie du ihn eingestellt hast. Abweichungen schaltet er wieder ein – nie aus.</string>
+    <string name="w_b_protokollkette">Prüft alle 6 Stunden die Kette des Protokolls. Ein Bruch heißt: jemand hat am Protokoll etwas verändert.</string>
+    <string name="w_b_boot_abgleich">Läuft nach jedem Neustart und App-Update: Daten prüfen, Selbsttest, Schutz nachziehen, Sicherheitsprotokoll von vor dem Neustart sichern.</string>
+    <string name="w_b_melder">Zeigt Meldungen. Fällt er aus (z. B. Benachrichtigungen verboten), gehen Warnungen nur noch ins Protokoll.</string>
+    <string name="w_b_bedienungshilfen">Meldet, wenn eine fremde App eine Bedienungshilfe einschaltet – damit kann sie den Bildschirm lesen und das Gerät bedienen.</string>
+    <string name="w_b_benachrichtigungszugriff">Meldet, wenn eine fremde App alle Benachrichtigungen mitlesen darf – auch Einmal-Codes.</string>
+    <string name="w_b_geraeteadmins">Meldet einen neuen Geräteadministrator außer Vigil.</string>
+    <string name="w_b_autofill">Meldet, wenn der Autofill-Dienst wechselt – er sieht eingegebene Passwörter.</string>
+    <string name="w_b_overlay">Meldet, wenn eine fremde App über anderen Apps einblenden darf (Schein-Fenster).</string>
+    <string name="w_b_install_erlaubnis">Meldet, wenn eine fremde App „Unbekannte Apps installieren“ darf.</string>
+    <string name="w_b_adb">Meldet eingeschaltetes USB-Debugging. Vor dem Ende der Einführung nur als Hinweis, danach als Gefahr.</string>
+    <string name="w_b_nutzer_ca">Meldet neue Nutzer-Zertifikate (CA) – damit lässt sich verschlüsselter Verkehr mitlesen.</string>
+    <string name="w_b_sicherheitsprotokoll">Wertet das Sicherheitsprotokoll von Android aus (nur mit „Sicherheitsprotokoll“ im Soll).</string>
+    <string name="w_b_standard_apps">Meldet einen Wechsel der Standard-App für SMS, Telefon, Browser, Assistent oder Startbildschirm.</string>
+    <string name="w_b_zero_trust">Pausiert jede neu installierte App, bis du sie mit PIN freigibst (nur mit Zero-Trust im Soll; nie rückwirkend).</string>
+    <string name="w_b_app_pruefung">Prüft Dritt-Apps auf Auffälligkeiten: ohne App-Store installiert, ohne Startsymbol, Sonderrechte, neue Rechte nach einem Update.</string>
+    <string name="w_b_berechtigungen">Entzieht auffälligen Apps gefährliche Rechte (nur mit Berechtigungs-Wächter im Soll). Erteilt nie ein Recht.</string>
+    <string name="w_b_auto_revoke">Zeigt, ob Android Rechte ungenutzter Apps selbst zurücknimmt (nur Zustand).</string>
+    <string name="w_b_kennungen">Notiert Änderungen an Gerätename, Bluetooth-Name und -Sichtbarkeit, Privatem DNS und Captive Portal (Hinweis).</string>
+    <string name="w_b_konten">Meldet hinzugefügte und entfernte Konten.</string>
+    <string name="w_b_datentraeger">Notiert eingesteckte und entfernte Speicherkarten und USB-Sticks; bei gesperrtem Gerät als Warnung.</string>
+    <string name="w_b_uhr">Merkt sich die höchste gesehene Uhrzeit und meldet, wenn die Uhr zurückgestellt wurde.</string>
+
+    <!-- Meldungen -->
+    <string name="m_anzahl">%1$d Meldungen, davon %2$d ungelesen</string>
+    <string name="m_alle_gelesen">Alle als gelesen markieren</string>
+    <string name="m_keine">Keine Meldungen.</string>
+    <string name="m_neu">Neu: %1$s</string>
+    <string name="m_passiert">Was ist passiert</string>
+    <string name="m_was_tun">Was tun</string>
+    <string name="m_daten">Detaildaten</string>
+</resources>

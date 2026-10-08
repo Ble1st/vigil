@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -13,7 +12,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.ui.Oberflaeche
-import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.einstellungen.Codes
 import de.ble1st.vigil.ui.einstellungen.CodesSeite
 import de.ble1st.vigil.ui.einstellungen.Einstellungen
@@ -42,8 +40,13 @@ import de.ble1st.vigil.ui.protokoll.Protokoll
 import de.ble1st.vigil.ui.protokoll.ProtokollSeite
 import de.ble1st.vigil.ui.protokoll.ProtokollViewModel
 import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokoll
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollSeite
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollViewModel
 import de.ble1st.vigil.ui.protokoll.Wochenbericht
 import de.ble1st.vigil.ui.schutz.Apps
+import de.ble1st.vigil.ui.schutz.AppsSeite
+import de.ble1st.vigil.ui.schutz.AppsViewModel
+import de.ble1st.vigil.ui.schutz.EingabeSeite
 import de.ble1st.vigil.ui.schutz.Eingabe
 import de.ble1st.vigil.ui.schutz.Katalog
 import de.ble1st.vigil.ui.schutz.KatalogSeite
@@ -64,9 +67,14 @@ import de.ble1st.vigil.ui.start.StartViewModel
 import de.ble1st.vigil.ui.waechter.Automatik
 import de.ble1st.vigil.ui.waechter.Kiosk
 import de.ble1st.vigil.ui.waechter.Meldungen
+import de.ble1st.vigil.ui.waechter.MeldungenSeite
+import de.ble1st.vigil.ui.waechter.MeldungenViewModel
 import de.ble1st.vigil.ui.waechter.Reaktionen
 import de.ble1st.vigil.ui.waechter.Waechter
 import de.ble1st.vigil.ui.waechter.WaechterDetail
+import de.ble1st.vigil.ui.waechter.WaechterDetailSeite
+import de.ble1st.vigil.ui.waechter.WaechterSeite
+import de.ble1st.vigil.ui.waechter.WaechterViewModel
 
 /**
  * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]; je Seite ein
@@ -89,6 +97,7 @@ fun VigilNavigation(
         when {
             id != null -> nav.navigate(WaechterDetail(id))
             z == Meldeziel.MELDUNGEN -> nav.navigate(Meldungen)
+            z == Meldeziel.APPS -> nav.navigate(Apps)
         }
     }
     CompositionLocalProvider(
@@ -111,8 +120,7 @@ private fun Ziele(
     zurueck: () -> Unit,
 ) {
     @Composable
-    fun Platzhalter(seite: Seite, detail: String? = null) =
-        PlatzhalterSeite(seite = seite, onOeffnen = oeffnen, zurueck = zurueck, detail = detail)
+    fun Platzhalter(seite: Seite) = PlatzhalterSeite(seite = seite, onOeffnen = oeffnen, zurueck = zurueck)
 
     NavHost(navController = nav, startDestination = Start, modifier = modifier) {
         composable<Start> { StartSeite(viewModel { StartViewModel(abh) }, onOeffnen = oeffnen) }
@@ -122,9 +130,19 @@ private fun Ziele(
             }
         }
         composable<NichtVerwaltet> { NichtVerwaltetSeite(zurueck = zurueck) }
-        composable<Schutz> { SchutzSeite(viewModel { SchutzViewModel(abh) }, zurueck) { nav.navigate(Katalog) } }
+        composable<Schutz> {
+            SchutzSeite(
+                viewModel { SchutzViewModel(abh) },
+                zurueck,
+                { nav.navigate(Katalog) },
+                { nav.navigate(Apps) },
+                { nav.navigate(Eingabe) },
+            )
+        }
         // Die Vorschau (exakter Diff + Anwenden) steht auf der Stufen-Seite selbst; die Route führt dorthin.
-        composable<Vorschau> { SchutzSeite(viewModel { SchutzViewModel(abh) }, zurueck) { nav.navigate(Katalog) } }
+        composable<Vorschau> {
+            SchutzSeite(viewModel { SchutzViewModel(abh) }, zurueck, onKatalog = { nav.navigate(Katalog) })
+        }
         composable<Katalog> {
             KatalogSeite(viewModel { SchutzViewModel(abh) }, zurueck) { id -> nav.navigate(Richtlinie(id.wert)) }
         }
@@ -132,18 +150,31 @@ private fun Ziele(
             val id = it.toRoute<Richtlinie>().id
             RichtlinieSeite(viewModel { SchutzViewModel(abh) }, id, zurueck) { nav.navigate(Massnahmenwerte) }
         }
-        composable<Apps> { Platzhalter(Seite.APPS) }
-        composable<Eingabe> { Platzhalter(Seite.EINGABE) }
-        composable<Waechter> { Platzhalter(Seite.WAECHTER) }
-        composable<WaechterDetail> {
-            Platzhalter(Seite.WAECHTER_DETAIL, stringResource(R.string.detail_id, it.toRoute<WaechterDetail>().id))
+        composable<Apps> { AppsSeite(viewModel { AppsViewModel(abh) }, zurueck) }
+        composable<Eingabe> { EingabeSeite(viewModel { EinstellungenViewModel(abh, abh) }, zurueck) }
+        composable<Waechter> {
+            WaechterSeite(
+                viewModel { WaechterViewModel(abh) },
+                zurueck,
+                { w -> nav.navigate(WaechterDetail(w.name)) },
+                { nav.navigate(Meldungen) },
+            )
         }
-        composable<Meldungen> { Platzhalter(Seite.MELDUNGEN) }
+        composable<WaechterDetail> {
+            WaechterDetailSeite(viewModel { WaechterViewModel(abh) }, it.toRoute<WaechterDetail>().id, zurueck)
+        }
+        composable<Meldungen> { MeldungenSeite(viewModel { MeldungenViewModel(abh) }, zurueck) }
         composable<Reaktionen> { Platzhalter(Seite.REAKTIONEN) }
         composable<Automatik> { Platzhalter(Seite.AUTOMATIK) }
         composable<Kiosk> { Platzhalter(Seite.KIOSK) }
-        composable<Protokoll> { ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) }
-        composable<Sicherheitsprotokoll> { Platzhalter(Seite.SICHERHEITSPROTOKOLL) }
+        composable<Protokoll> {
+            ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) { nav.navigate(Sicherheitsprotokoll) }
+        }
+        composable<Sicherheitsprotokoll> {
+            SicherheitsprotokollSeite(viewModel { SicherheitsprotokollViewModel(abh) }, zurueck) {
+                nav.navigate(Richtlinie(SICHERHEITSPROTOKOLL_ID))
+            }
+        }
         composable<Wochenbericht> { Platzhalter(Seite.WOCHENBERICHT) }
         composable<Export> { Platzhalter(Seite.EXPORT) }
         composable<ExportPruefen> { Platzhalter(Seite.EXPORT_PRUEFEN) }
@@ -172,3 +203,6 @@ private fun Ziele(
  * damit jedes Antippen genau einmal navigiert.
  */
 data class Meldungsziel(val ziel: String, val nummer: Long)
+
+/** Richtlinie „Sicherheitsprotokoll“ (Weg von der Seite Sicherheitsprotokoll, wenn es nicht im Soll ist). */
+private const val SICHERHEITSPROTOKOLL_ID = "security_logging"

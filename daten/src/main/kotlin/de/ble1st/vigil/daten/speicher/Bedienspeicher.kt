@@ -105,16 +105,31 @@ class WerteSpeicher(datei: File) {
 }
 
 /**
- * `zustand/oberflaeche.json`: Grundeinstellungen der Oberfläche ohne Sicherheitswirkung (Hinweise an/aus).
- * Fehlt oder unlesbar ⇒ Vorgabe (Hinweise an).
+ * `zustand/oberflaeche.json`: Grundeinstellungen der Oberfläche ohne Sicherheitswirkung (Hinweise an/aus) und die
+ * Laufnummern der **lokal als gelesen** markierten Meldungen (M4 Dl. 4; das Protokoll bleibt unberührt).
+ * Fehlt oder unlesbar ⇒ Vorgabe (Hinweise an, nichts gelesen).
  */
 class OberflaechenSpeicher(datei: File) {
     private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
 
-    fun hinweise(): Boolean = runCatching { speicher.lesen()?.hinweise }.getOrNull() ?: true
+    private fun form(): Form = runCatching { speicher.lesen() }.getOrNull() ?: Form()
 
-    fun hinweiseSetzen(an: Boolean): Result<Unit> = speicher.schreiben(Form(an))
+    fun hinweise(): Boolean = form().hinweise
+
+    @Synchronized
+    fun hinweiseSetzen(an: Boolean): Result<Unit> = speicher.schreiben(form().copy(hinweise = an))
+
+    fun gelesen(): Set<Long> = form().gelesen.toSet()
+
+    /** Höchstens [GELESEN_HOECHSTENS] Laufnummern (die neuesten) – die Datei wächst nicht ohne Grenze. */
+    @Synchronized
+    fun gelesenSetzen(nr: Set<Long>): Result<Unit> =
+        speicher.schreiben(form().copy(gelesen = nr.sortedDescending().take(GELESEN_HOECHSTENS).sorted()))
 
     @Serializable
-    internal data class Form(val hinweise: Boolean = true)
+    internal data class Form(val hinweise: Boolean = true, val gelesen: List<Long> = emptyList())
+
+    companion object {
+        const val GELESEN_HOECHSTENS: Int = 2_000
+    }
 }

@@ -1,5 +1,12 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.kern.waechter.Gesundheitsstand
+import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.einstellungen.Eingabelage
+import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
+import de.ble1st.vigil.ui.schutz.Appslage
+import de.ble1st.vigil.ui.waechter.Waechterlage
 import de.ble1st.vigil.ui.nachweis.Neustartantwort
 import de.ble1st.vigil.ui.nachweis.Kachellage
 import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
@@ -83,7 +90,7 @@ class TestOberflaeche(
 
     override suspend fun pinPruefen(pin: CharArray): Pinantwort = nachweis.pinPruefen(pin)
 
-    override suspend fun biometrieZugelassen() = false
+    override suspend fun biometrieZugelassen() = biometrieZu
 
     override suspend fun biometrieVorbereiten(): Biometriezugang = Biometriezugang.Aus
 
@@ -233,6 +240,14 @@ class TestOberflaeche(
 
     override suspend fun kachellage(art: Kachelart): Kachellage = Kachellage(kachelstand, anruf)
 
+    var biometrieZu = false
+
+    override suspend fun neustartMitBiometrie(kryptoProbe: () -> Unit): Neustartantwort {
+        if (!nachweis.biometrieBestanden(kryptoProbe)) return Neustartantwort(Pinantwort.NichtPruefbar, null)
+        neustarts += "neustart-biometrie"
+        return Neustartantwort(Pinantwort.Bestanden, Handneustart.AUSGELOEST)
+    }
+
     override suspend fun neustartMitPin(pin: CharArray): Neustartantwort {
         var n: Handneustart? = null
         val a = nachweis.mitPin(pin) {
@@ -240,4 +255,36 @@ class TestOberflaeche(
         }
         return Neustartantwort(a, n)
     }
+
+    // --- M4 Dl. 4: Wächter, Meldungen, Apps, Eingabe, Sicherheitsprotokoll ---
+
+    var waechter: Waechterlage? = Waechterlage(
+        Gesundheitsstand(),
+        Grundlinien(),
+        Waechter.entries.toSet(),
+        setOf(Waechter.BEDIENUNGSHILFEN),
+    )
+    var gesamtlaeufe = 0
+    val uebernommen = mutableListOf<Waechter>()
+    var gelesenNr: Set<Long> = emptySet()
+    var apps: Appslage? = Appslage(emptyList(), zeroTrustAn = false)
+    var eingabe: Eingabelage? = Eingabelage(emptyList(), null, idAktiv = false)
+    var sicherheit: Sicherheitsprotokolllage? = Sicherheitsprotokolllage(imSoll = false, zeilen = emptyList())
+
+    override suspend fun waechterlage(): Waechterlage? = waechter
+
+    override suspend fun gesamtlauf(): Int = (++gesamtlaeufe).let { Waechter.entries.size }
+
+    override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { uebernommen += w }
+
+    override suspend fun gelesen(): Set<Long> = gelesenNr
+
+    override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean = true.also { gelesenNr = laufnummern }
+
+    override suspend fun appslage(): Appslage? = apps
+
+    override suspend fun eingabelage(): Eingabelage? = eingabe
+
+    override suspend fun sicherheitsprotokoll(): Sicherheitsprotokolllage? = sicherheit
 }

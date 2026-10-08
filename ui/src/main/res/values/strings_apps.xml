@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps (M4 Dl. 4) -->
+    <string name="apps_nicht_lesbar">Die Apps sind gerade nicht lesbar.</string>
+    <string name="apps_zt_aus">Zero-Trust ist aus.</string>
+    <string name="apps_zt_aus_text">Neue Apps werden nicht pausiert. Einschalten unter Schutz → Festung oder im Katalog („Neue Apps pausieren“).</string>
+    <string name="apps_keine">Keine Dritt-Apps installiert.</string>
+    <string name="apps_dritt">Dritt-Apps (%1$d)</string>
+    <string name="apps_status_pausiert">pausiert</string>
+    <string name="apps_status_auffaellig">auffällig</string>
+    <string name="apps_status_vertraut">vertraut</string>
+    <string name="apps_status_freigegeben">freigegeben</string>
+    <string name="apps_status_ok">unauffällig</string>
+    <string name="apps_quelle">Quelle</string>
+    <string name="apps_quelle_store">App-Store</string>
+    <string name="apps_quelle_sideload">von Hand installiert</string>
+    <string name="apps_quelle_andere">anderer Installer</string>
+    <string name="apps_befunde">Befunde</string>
+    <string name="apps_rechte">Gefährliche Rechte</string>
+    <string name="apps_rechte_keine">Keine.</string>
+    <string name="apps_recht_entzogen">von Vigil entzogen</string>
+    <string name="apps_recht_gewaehrt">gewährt</string>
+    <string name="apps_recht_angefordert">angefordert</string>
+    <string name="apps_ausgefuehrt">Ausgeführt.</string>
+    <string name="apps_nichts">Nichts geändert.</string>
+    <string name="apps_freigeben">Freigeben (mit PIN)</string>
+    <string name="apps_vertrauen">Vertrauen geben (mit PIN)</string>
+    <string name="apps_vertrauen_weg">Vertrauen entziehen (mit PIN)</string>
+    <string name="apps_rechte_zurueck">Rechte zurückgeben (mit PIN): %1$s</string>
+    <string name="apps_sensor_selbst">Entzogene Sensorrechte (%1$s) gibt Vigil nie zurück. Erteile sie bei Bedarf selbst in den Android-Einstellungen.</string>
+
+    <!-- Eingabe -->
+    <string name="eingabe_nicht_lesbar">Die Eingabe-Dienste sind gerade nicht lesbar.</string>
+    <string name="eingabe_aktiv">„Tastaturen und Bedienungshilfen begrenzen“ ist an: nur System-Dienste und die hier erlaubten Dritt-Dienste dürfen laufen. Jede Änderung braucht deine PIN und wirkt sofort.</string>
+    <string name="eingabe_inaktiv">„Tastaturen und Bedienungshilfen begrenzen“ ist aus. Die Liste wirkt, sobald du die Begrenzung einschaltest (Festung).</string>
+    <string name="eingabe_l4">Prüfstelle L4: %1$s</string>
+    <string name="eingabe_tastaturen">Tastaturen</string>
+    <string name="eingabe_bedienungshilfen">Bedienungshilfen</string>
+    <string name="eingabe_keine">Keine installiert.</string>
+    <string name="eingabe_immer">System – immer erlaubt</string>
+
+    <!-- Sicherheitsprotokoll -->
+    <string name="sp_ohne">Ohne Alarm</string>
+    <string name="sp_aus">Sicherheitsprotokoll aus (nicht im Soll).</string>
+    <string name="sp_aus_text">Android sammelt keine Sicherheitsereignisse für Vigil. Einschalten mit der Richtlinie „Sicherheitsprotokoll“.</string>
+    <string name="sp_zur_richtlinie">Zur Richtlinie „Sicherheitsprotokoll“</string>
+    <string name="sp_anzahl">%1$d von %2$d (gesichert: %3$d)</string>
+    <string name="sp_keine">Keine Einträge.</string>
+    <string name="sp_tag_unbekannt">Unbekannter Eintrag (%1$d)</string>
+    <string name="sp_vor_neustart">vor Neustart</string>
+</resources>

@@ -37,6 +37,11 @@ import de.ble1st.vigil.ui.schutz.Stufenlogik
 import de.ble1st.vigil.ui.start.Einfuehrungslage
 import de.ble1st.vigil.ui.start.Lage
 import de.ble1st.vigil.ui.start.Stufenvorschau
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.einstellungen.Eingabelage
+import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
+import de.ble1st.vigil.ui.schutz.Appslage
+import de.ble1st.vigil.ui.waechter.Waechterlage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -242,6 +247,16 @@ class Bedienung(
             Neustartantwort(a, neustart)
         }
 
+    /** E-55: Biometrie-Probe und Neustart in einem Strang-Schritt; nur bestandene Probe löst den Neustart-Weg aus. */
+    override suspend fun neustartMitBiometrie(kryptoProbe: () -> Unit): Neustartantwort =
+        strang(Neustartantwort(Pinantwort.NichtPruefbar, null)) {
+            if (d.nachweis.biometrieBestanden(kryptoProbe)) {
+                Neustartantwort(Pinantwort.Bestanden, d.reaktionen.neustartVonHand("Kachel, mit Biometrie"))
+            } else {
+                Neustartantwort(Pinantwort.NichtPruefbar, null)
+            }
+        }
+
     override suspend fun codesNeu(pin: CharArray): Codeserneuerung = strang(CODES_UNPRUEFBAR) {
         var codes: List<String>? = null
         val a = d.nachweis.mitPin(pin) { codes = d.nachweis.codesErzeugen(ersetzen = true) }
@@ -309,6 +324,30 @@ class Bedienung(
         fertig && d.daten.einfuehrung.schreiben(einf.copy(abgeschlossen = true)).isSuccess &&
             d.nachweis.notieren("Einführung abgeschlossen").isSuccess
     }.also(gesamtlauf::nachAbschluss)
+
+    // --- M4 Dl. 4: Wächter, Meldungen, Apps, Eingabe, Sicherheitsprotokoll ---
+
+    private val lagen = Seitenlagen(d, app)
+
+    override suspend fun waechterlage(): Waechterlage? = strang(null) { lagen.waechter() }
+
+    override suspend fun gesamtlauf(): Int? = strang(null) { d.gesamtlauf("Jetzt prüfen").size }
+
+    /** E-49: frische PIN im selben Vorgang (`Nachweisstelle.mitPin`), dann Grundlinie := Ist. */
+    override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.grundlinieUebernehmen(w, pin) }
+
+    override suspend fun gelesen(): Set<Long> = strang(emptySet()) { d.daten.oberflaeche.gelesen() }
+
+    override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean =
+        strang(false) { d.daten.oberflaeche.gelesenSetzen(laufnummern).isSuccess }
+
+    override suspend fun appslage(): Appslage? = strang(null) { lagen.apps() }
+
+    override suspend fun eingabelage(): Eingabelage? = strang(null) { lagen.eingabe() }
+
+    override suspend fun sicherheitsprotokoll(): Sicherheitsprotokolllage? =
+        strang(null) { lagen.sicherheitsprotokoll() }
 
     private companion object {
         const val TAG = "Vigil"
