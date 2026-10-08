@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.work.Configuration
 import de.ble1st.vigil.kern.update.Sitzungsergebnis
 import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.Laufbericht
+import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
@@ -29,6 +31,15 @@ class Ablaeufe(
     val taeglich: (() -> String)? = null,
     /** #63 (M7): Ergebnis einer Selbstupdate-Session (Empfänger) – Protokoll, Mitteilung, Wächter; Logzeile. */
     val selbstupdate: ((Sitzungsergebnis) -> String)? = null,
+    /** M7-Gesamttest Befund 1: Probe „darf Vigil posten?“ (`Melder.bereit`) für die Ausfall-Nachprüfung. */
+    val melderBereit: (() -> Boolean)? = null,
+)
+
+/** Ergebnis eines [Laufzeit.gesamtlauf]: Wächter K-B, Zeilen der Abläufe, Zahl der Ausfälle der Abläufe. */
+data class Gesamtlaufbericht(
+    val waechter: List<Laufbericht>,
+    val ablaeufe: List<String>,
+    val ablaufAusfaelle: Int,
 )
 
 /**
@@ -53,6 +64,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         val t = ablaeufe.takt
         val a = t.abgleich.laufen()
         val k = t.kette.laufen()
+        val melder = melderNachpruefen()
         val w = ablaeufe.waechter.alle()
         runCatching(t.flutAbschliessen)
         val abgleich = a.ausfall?.let { "Ausfall ($it)" }
@@ -61,13 +73,63 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         val waechter = "${w.size} gelaufen, ${w.sumOf { it.ereignisse }} Ereignisse, $ausfall Ausfall"
         // M5 Dl. 3: Netz-Automaten (SIM, Offline, Netzweg, Funk-Auto-Aus) im Takt, dann die Termin-Selbstheilung.
         val termine = ablaeufe.automatik?.let { runCatching { it.takt() }.getOrElse { e -> "Ausfall ($e)" } }
-        return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Wächter $waechter; ${termine ?: "Termine: –"}"
+        val vorn = "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; " + (melder?.let { "$it; " } ?: "")
+        return vorn + "Wächter $waechter; ${termine ?: "Termine: –"}"
     }
 
-    /** Dienststart (Prozessstart): alle Wächter K-B einmal gegen ihre Grundlinien (Warden „bei Dienststart“). */
+    /**
+     * Dienststart (Prozessstart): offene Ausfälle der Abläufe nachprüfen ([ausfaelleNachpruefen]), dann alle
+     * Wächter K-B einmal gegen ihre Grundlinien (Warden „bei Dienststart“).
+     */
     fun dienststart(): String {
+        val nach = ausfaelleNachpruefen()
         val w = ablaeufe.waechter.alle()
-        return "Dienststart: ${w.size} Wächter, ${w.sumOf { it.ereignisse }} Ereignisse"
+        val kopf = "Dienststart: ${w.size} Wächter, ${w.sumOf { it.ereignisse }} Ereignisse"
+        return if (nach.isEmpty()) kopf else "$kopf; nachgeprüft: ${nach.joinToString()}"
+    }
+
+    /**
+     * **Gesamtlauf** („Jetzt prüfen“, Einführungsabschluss, Stufenwechsel; M7-Gesamttest Befund 1): jeder Wächter
+     * und Ablauf, der einen Ausfall halten kann, läuft einzeln – Soll-Abgleich (#21) immer, Kette (#22) und
+     * Benachrichtigungen nur bei offenem Ausfall ([ausfaelleNachpruefen]), dann die Wächter K-B (ohne die
+     * täglichen). Jeder erfolgreiche Lauf beendet einen Ausfall desselben Wächters.
+     */
+    fun gesamtlauf(): Gesamtlaufbericht {
+        val a = ablaeufe.takt.abgleich.laufen()
+        val nach = ausfaelleNachpruefen(abgleich = false)
+        val w = ablaeufe.waechter.alle()
+        val abgleich = a.ausfall?.let { "Soll-Abgleich Ausfall ($it)" } ?: "Soll-Abgleich in Ordnung"
+        return Gesamtlaufbericht(w, listOf(abgleich) + nach, if (a.ausfall != null) 1 else 0)
+    }
+
+    /**
+     * **Ausfall-Nachprüfung** (M7-Gesamttest Befund 1): Soll-Abgleich (#21), Protokollkette (#22) und
+     * Benachrichtigungen laufen sonst nur im 6-h-Takt bzw. beim nächsten Posten – ein Ausfall aus dem ersten Start
+     * stand deshalb bis zu 6 h (oder bis zur nächsten Meldung) auf der Startseite. Hier läuft jeder dieser Abläufe
+     * **mit offenem Ausfall** sofort erneut; ein Erfolg beendet den Ausfall (Zeile „wieder in Ordnung“). Für die
+     * Benachrichtigungen genügt die Probe „darf posten“ ([Ablaeufe.melderBereit]) – gepostet wird nichts.
+     */
+    fun ausfaelleNachpruefen(abgleich: Boolean = true): List<String> {
+        val g = ablaeufe.gesundheit.stand()
+        val t = ablaeufe.takt
+        return listOfNotNull(
+            if (abgleich && g.von(Waechter.SOLL_ABGLEICH).faellt) {
+                t.abgleich.laufen().ausfall?.let { "Soll-Abgleich weiter Ausfall ($it)" } ?: "Soll-Abgleich in Ordnung"
+            } else {
+                null
+            },
+            if (g.von(Waechter.PROTOKOLLKETTE).faellt) "Kette ${t.kette.laufen().javaClass.simpleName}" else null,
+            if (g.von(Waechter.MELDER).faellt) melderNachpruefen() else null,
+        )
+    }
+
+    /** Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). */
+    private fun melderNachpruefen(): String? {
+        val probe = ablaeufe.melderBereit
+        if (probe == null || !ablaeufe.gesundheit.stand().von(Waechter.MELDER).faellt) return null
+        val bereit = runCatching(probe).getOrDefault(false)
+        if (bereit) ablaeufe.gesundheit.erfolg(Waechter.MELDER)
+        return if (bereit) "Benachrichtigungen wieder erlaubt" else "Benachrichtigungen weiter nicht erlaubt"
     }
 
     /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16 (E-17). */

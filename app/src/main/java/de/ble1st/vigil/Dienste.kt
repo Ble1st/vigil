@@ -87,7 +87,6 @@ import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
-import de.ble1st.vigil.kern.waechter.Laufbericht
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
@@ -104,6 +103,7 @@ import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
 import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
+import de.ble1st.vigil.laufzeit.Gesamtlaufbericht
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
@@ -231,7 +231,10 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         SperrenJetzt(zugriff), Neustart(zugriff, zustand), funk::aus,
     ) { runCatching { kiosk.zeigen() } }
 
-    /** Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“. */
+    /**
+     * Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“; der Ausfall
+     * endet, sobald Vigil wieder posten darf (`Melder.bereit`, Ausfall-Nachprüfung, M7-Gesamttest Befund 1).
+     */
     val melder: Melder = Melder(
         app,
         fehler = { grund -> gesundheit.ausfall(Waechter.MELDER, grund) },
@@ -256,8 +259,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     val ereignisse: Ereignisse = Ereignisse(daten.protokoll, reaktionen, melder, strang, uhr, daten.ereignisstand)
 
-    /** Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile. */
-    val gesundheit: Gesundheit = Gesundheit(daten.gesundheit, uhr) { b -> ereignisse.befund(b) }
+    /**
+     * Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile; ein Ausfall endet mit
+     * dem nächsten erfolgreichen Lauf desselben Wächters (M7-Gesamttest Befund 1).
+     */
+    val gesundheit: Gesundheit =
+        Gesundheit(daten.gesundheit, uhr) { b -> ereignisse.befund(b) }
 
     /** Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang. */
     /**
@@ -467,11 +474,17 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     fun gesamtlaufEinreihen(anlass: String) = strang.einreihen { gesamtlauf(anlass) }
 
-    /** Gesamtlauf jetzt (auf dem Strang aufrufen): Berichte aller Wächter außer den täglichen. */
-    fun gesamtlauf(anlass: String): List<Laufbericht> = waechter.alle().also { b ->
+    /**
+     * Gesamtlauf jetzt (auf dem Strang aufrufen; M7-Gesamttest Befund 1): Soll-Abgleich, Nachprüfung offener Ausfälle
+     * (Kette, Benachrichtigungen) und alle Wächter außer den täglichen ([Laufzeit.gesamtlauf]).
+     */
+    fun gesamtlauf(anlass: String): Gesamtlaufbericht {
+        val g = laufzeit.gesamtlauf()
+        val b = g.waechter
         runCatching { Log.i(TAG, "Auswege ($anlass): ${auswege.pruefen().text}") }
         Log.i(TAG, "Gesamtlauf ($anlass): ${b.size} Wächter, ${b.sumOf { it.ereignisse }} Ereignisse, " +
-            "${b.count { it.ausfall != null }} Ausfall")
+            "${b.count { it.ausfall != null } + g.ablaufAusfaelle} Ausfall; ${g.ablaeufe.joinToString()}")
+        return g
     }
 
     /** Die vier Alarme (M5, Plan §2.8) – einzige `AlarmManager`-Stelle ist `laufzeit/alarm`. */
@@ -545,6 +558,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             taeglich = { netz.bereinigen() },
             // #63 (M7): Ergebnis einer Selbstupdate-Session (Empfänger, auch im neuen Prozess).
             selbstupdate = { e -> update.ergebnis(e) },
+            // M7-Gesamttest Befund 1: Ausfall „Benachrichtigungen“ endet, sobald Vigil wieder posten darf.
+            melderBereit = melder::bereit,
         )
     }
 
@@ -589,6 +604,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     fun startenAufStrang() {
         startroutine()
+        // E-59, Inventur #61: Kanäle anlegen, Benachrichtigungsrecht als Device Owner selbst gewähren – vor allem
+        // anderen, damit ein Ausfall der folgenden Schritte schon gemeldet werden kann (M7-Gesamttest Befund 1).
+        runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
+        val selbst = Selbstgewaehrung(app)
+        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${selbst.benachrichtigungen()}")
+        Log.i(TAG, "Bluetooth-Recht selbst gewährt (E-67): ${selbst.bluetooth()}")
         // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status – im Start-Ablauf auf dem Strang.
         runCatching { betrieb.beimStart().forEach { Log.i(TAG, it) } }
             .onFailure { Log.e(TAG, "Betrieb beim Start: ${it.javaClass.simpleName}") }
@@ -604,15 +625,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             .onFailure { Log.e(TAG, "Kiosk beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, "Automatik beim Start: ${automatik.boot()}") }
             .onFailure { Log.e(TAG, "Automatik beim Start: ${it.javaClass.simpleName}") }
+        // Wächter K-B einmal gegen die Grundlinien; offene Ausfälle der Abläufe nachprüfen (M7-Gesamttest Befund 1).
         runCatching { Log.i(TAG, laufzeit.dienststart()) }
             .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, "Auswege beim Start: ${auswege.pruefen().text}") }
             .onFailure { Log.e(TAG, "Auswege beim Start: ${it.javaClass.simpleName}") }
-        // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.
-        runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
-        val selbst = Selbstgewaehrung(app)
-        Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${selbst.benachrichtigungen()}")
-        Log.i(TAG, "Bluetooth-Recht selbst gewährt (E-67): ${selbst.bluetooth()}")
         runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
         runCatching { Log.i(TAG, export.erinnerungPruefen()) }
             .onFailure { Log.e(TAG, "Export-Erinnerung: ${it.javaClass.simpleName}") }

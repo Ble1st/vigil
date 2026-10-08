@@ -388,7 +388,8 @@ class Bedienung(
 
     override suspend fun waechterlage(): Waechterlage? = strang(null) { lagen.waechter() }
 
-    override suspend fun gesamtlauf(): Int? = strang(null) { d.gesamtlauf("Jetzt prüfen").size }
+    override suspend fun gesamtlauf(): Int? =
+        strang(null) { d.gesamtlauf("Jetzt prüfen").let { it.waechter.size + it.ablaeufe.size } }
 
     /** E-49: frische PIN im selben Vorgang (`Nachweisstelle.mitPin`), dann Grundlinie := Ist. */
     override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =

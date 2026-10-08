@@ -1,6 +1,7 @@
 package de.ble1st.vigil.laufzeit.melder
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -73,9 +74,22 @@ class Melder(
         posten(Meldekanal.BERICHT, ("bericht:" + titel).hashCode(), titel, text, ziel)
     }
 
+    /**
+     * Darf Vigil jetzt posten (Recht `POST_NOTIFICATIONS` und Benachrichtigungen an)? Probe ohne Posten – damit
+     * hebt die Ausfall-Nachprüfung einen Ausfall „Benachrichtigungen“ auf, sobald das Recht da ist (M7-Gesamttest
+     * Befund 1), statt bis zur nächsten echten Meldung zu warten.
+     */
+    fun bereit(): Boolean {
+        val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
+        val an = NotificationManagerCompat.from(app).areNotificationsEnabled()
+        return recht == PackageManager.PERMISSION_GRANTED && an
+    }
+
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 
+    // Recht in [bereit] geprüft (M7-Gesamttest Befund 1: gemeinsame Probe); eine SecurityException fängt runCatching.
+    @SuppressLint("MissingPermission")
     @Suppress("LongParameterList") // Kurztext getrennt vom Langtext (BigText), optionaler Knopf
     private fun posten(
         kanal: Meldekanal,
@@ -87,8 +101,7 @@ class Melder(
         aktion: String? = null,
     ) {
         val nm = NotificationManagerCompat.from(app)
-        val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
-        if (recht != PackageManager.PERMISSION_GRANTED || !nm.areNotificationsEnabled()) {
+        if (!bereit()) {
             Log.w(TAG, "Benachrichtigungen nicht erlaubt – $kanal nicht gepostet")
             fehler("Benachrichtigungen nicht erlaubt")
             return
