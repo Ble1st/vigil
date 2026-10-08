@@ -1,0 +1,130 @@
+package de.ble1st.vigil.debug
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import de.ble1st.vigil.Dienste
+import de.ble1st.vigil.VigilApplication
+import de.ble1st.vigil.kern.waechter.Fremddienststand
+import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
+import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
+import de.ble1st.vigil.kern.waechter.Sicherheitstag
+import de.ble1st.vigil.kern.waechter.Waechter
+import java.time.Instant
+
+/**
+ * **Nur Debug-Build** (Plan §6.4 Regel 8): Befehle für die Wächter K-B (Emulatortest M4 Dl. 2, V-M4-01…07, 11).
+ * Geschützt mit `android.permission.DUMP` (nur die adb-Shell). Alles läuft auf dem Strang der App (`goAsync`).
+ *
+ * `adb shell am broadcast -n de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl <befehl> [Extras]`:
+ * * `lauf --es id <WAECHTER>` – einen Wächter jetzt laufen lassen (`BEDIENUNGSHILFEN`, `OVERLAY`, … oder `alle`);
+ * * `grundlinie_uebernehmen --es id <WAECHTER>` – Grundlinie = Ist; **hier ohne PIN** (in `src/main` nur über
+ *   `Dienste.grundlinieUebernehmen` mit frischer PIN, Oberfläche in Dl. 4);
+ * * `zustand` – je Wächter Gesundheit und Grundlinie, dazu „fremder Dienst aktiv“ (#24) und die nur gezählten
+ *   Hinweise (E-60);
+ * * `seclog_test --es tag <TAG_…> [--es daten "a|b|c"]` – speist einen **synthetischen** Sicherheitsprotokoll-Eintrag
+ *   in die Tag → Stufe-Tabelle (Herkunft „Debug-Test“); ohne `daten` passende Beispielwerte je Tag.
+ */
+class WaechterDebugReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val ende = goAsync()
+        val d = (context.applicationContext as VigilApplication).dienste
+        val befehl = intent.getStringExtra("befehl").orEmpty()
+        val id = intent.getStringExtra("id") ?: intent.getStringExtra("tag")
+        val daten = intent.getStringExtra("daten")
+        d.strang.einreihen {
+            runCatching { ausfuehren(d, befehl, id, daten) }
+                .onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
+            ende.finish()
+        }
+    }
+
+    private fun ausfuehren(d: Dienste, befehl: String, id: String?, daten: String?) {
+        when (befehl) {
+            "lauf" -> lauf(d, id)
+            "grundlinie_uebernehmen" -> {
+                val w = waechter(id)
+                Log.i(TAG, "grundlinie_uebernehmen ${w.name} (Debug, ohne PIN): ${d.waechter.uebernehmen(w)}")
+            }
+            "zustand" -> zustand(d)
+            "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
+            else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | seclog_test")
+        }
+    }
+
+    private fun waechter(id: String?): Waechter =
+        Waechter.valueOf(requireNotNull(id) { "--es id <WAECHTER> fehlt" }.uppercase())
+
+    private fun lauf(d: Dienste, id: String?) {
+        val berichte = if (id.equals("alle", ignoreCase = true)) {
+            d.waechter.alle()
+        } else {
+            listOfNotNull(d.waechter.laufen(waechter(id)))
+        }
+        if (berichte.isEmpty()) Log.w(TAG, "lauf $id: nicht verdrahtet")
+        berichte.forEach { b ->
+            Log.i(TAG, "lauf ${b.waechter.name}: ${b.text} ereignisse=${b.ereignisse} ausfall=${b.ausfall ?: "-"}")
+        }
+    }
+
+    private fun zustand(d: Dienste) {
+        val gesundheit = d.gesundheit.stand()
+        val linien = runCatching { d.daten.grundlinien.lesen() }
+        d.waechter.waechter.sortedBy { it.ordinal }.forEach { w ->
+            val g = gesundheit.von(w)
+            val l = linien.getOrNull()?.von(w)
+            val linie = when {
+                linien.isFailure -> "Grundlinie unlesbar"
+                l == null -> "keine Grundlinie"
+                else -> "bekannt=${l.bekannt.size} gemeldet=${l.gemeldet.map { l.namen[it] ?: it }} " +
+                    "fremdAktiv=${l.fremdAktiv} gesetzt=${zeit(l.gesetztWandMs)}"
+            }
+            Log.i(
+                TAG,
+                "zustand ${w.name} letzterLauf=${zeit(g.letzterLaufWandMs)} ausfall=${g.ausfall ?: "-"} $linie",
+            )
+        }
+        Log.i(TAG, "zustand fremderDienst=${Fremddienststand(d.daten.grundlinien) { false }()} (FrischePin, E-31)")
+        Log.i(TAG, "zustand gezaehlt=${d.ereignisse.gezaehlt()} (E-60)")
+    }
+
+    private fun seclog(d: Dienste, name: String, daten: String?) {
+        val tag = Sicherheitstag.valueOf(name.removePrefix("TAG_").uppercase())
+        val werte = daten?.split('|') ?: BEISPIEL[tag].orEmpty()
+        val e = Sicherheitslogeintrag(-1, tag.nummer, System.currentTimeMillis() * NS_JE_MS, werte)
+        val w = d.waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter
+        val b = requireNotNull(w) { "Sicherheitsprotokoll-Wächter nicht verdrahtet" }.auswerten(listOf(e), HERKUNFT)
+        Log.i(TAG, "seclog_test ${tag.name} daten=$werte: ${b.text} ereignisse=${b.ereignisse}")
+    }
+
+    private fun zeit(ms: Long?): String = ms?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).toString() } ?: "-"
+
+    private companion object {
+        const val TAG = "VigilDebug"
+        const val HERKUNFT = "Debug-Test"
+        const val NS_JE_MS = 1_000_000L
+        const val FREMD = "com.fremd.verwaltung"
+
+        /** Beispielwerte, die die Tabelle auslösen (Warden-Datenformat je Tag). */
+        val BEISPIEL: Map<Sicherheitstag, List<String>> = mapOf(
+            Sicherheitstag.CERT_AUTHORITY_INSTALLED to listOf("1", "CN=Vigil Test-CA", "0"),
+            Sicherheitstag.OS_STARTUP to listOf("orange", "enforcing"),
+            Sicherheitstag.CRYPTO_SELF_TEST_COMPLETED to listOf("0"),
+            Sicherheitstag.KEY_INTEGRITY_VIOLATION to listOf("vigil_test_alias", "1000"),
+            Sicherheitstag.USER_RESTRICTION_REMOVED to listOf(FREMD, "0", "no_sms"),
+            Sicherheitstag.USER_RESTRICTION_ADDED to listOf(FREMD, "0", "no_sms"),
+            Sicherheitstag.BACKUP_SERVICE_TOGGLED to listOf(FREMD, "0", "1"),
+            Sicherheitstag.PASSWORD_CHANGED to listOf("0", "0"),
+            Sicherheitstag.PASSWORD_COMPLEXITY_SET to listOf(FREMD, "0", "6", "0", "0", "0", "0", "0", "0", "0"),
+            Sicherheitstag.PASSWORD_COMPLEXITY_REQUIRED to listOf(FREMD, "0", "0", "65536"),
+            Sicherheitstag.CAMERA_POLICY_SET to listOf(FREMD, "0", "0", "1"),
+            Sicherheitstag.MAX_SCREEN_LOCK_TIMEOUT_SET to listOf(FREMD, "0", "0", "30000"),
+            Sicherheitstag.MAX_PASSWORD_ATTEMPTS_SET to listOf(FREMD, "0", "0", "10"),
+            Sicherheitstag.KEYGUARD_DISABLED_FEATURES_SET to listOf(FREMD, "0", "0", "16"),
+            Sicherheitstag.PASSWORD_EXPIRATION_SET to listOf(FREMD, "0", "0", "0"),
+            Sicherheitstag.PASSWORD_HISTORY_LENGTH_SET to listOf(FREMD, "0", "0", "5"),
+            Sicherheitstag.REMOTE_LOCK to listOf(FREMD, "0", "0"),
+        )
+    }
+}

@@ -59,7 +59,7 @@ class MelderTest {
         melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
         melder.melden(ereignis(Ereignisart.SOLL_ABWEICHUNG), Meldestufe.WARNUNG)
         val alle = shadowOf(nm).allNotifications
-        assertEquals(listOf("gefahr", "warnungen"), alle.map { it.channelId })
+        assertEquals(listOf("gefahr", "warnungen"), alle.map { it.channelId }.sorted())
         alle.forEach { n ->
             assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
             val oeffentlich = requireNotNull(n.publicVersion) { "öffentliche Fassung fehlt" }

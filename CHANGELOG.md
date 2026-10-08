@@ -4,6 +4,28 @@
 
 versionCode bleibt 4 bis Durchlauf 4 (Version 0.5.0).
 
+### Durchlauf 2 – 08.10.2026 (Wächter K-B #1–#11, #24)
+
+- Plan: Entscheidungen E-60 (HINWEIS mit Reaktion nur MELDEN wird nur gezählt), E-61 (Kettenbruch genau einmal,
+  gemeinsame Marke Prozessstart/6 h), E-62 (Soll-Abgleich inkl. `dhcp_hostname`, „zu viel“ nur Zustand).
+- `:kern`: `ereignis/Zaehlregel` + Zähler im Ereignisstand (E-60), `ereignis/Meldetexte` (Titel, Text, „Was tun“,
+  Detail ohne Rohkennungen im Text), `waechter/` Schablone (`WaechterLeser`, `Element`, `Grundlinie(n)`,
+  `MengenBewerter`, `Mengenwaechter`, `AdbWaechter`, `Waechterumgebung`), `Kettenmerkmal` (E-61), Tag → Stufe-Tabelle
+  (`Sicherheitstag` 46 Tags, `SicherheitslogBewerter` = Warden `SecurityLogAlarm.einordnen` 1:1),
+  `Sicherheitslogwaechter` (#9/#10), `Fremddienststand` (#24: FrischePin liest den Wächterzustand).
+- `:waechter` (erstmals Code): Leser für Bedienungshilfen, Benachrichtigungszugriff, Geräteadmins, Autofill, Overlay
+  und Install-Erlaubnis (AppOps), ADB, Nutzer-CA (SHA-256), Standard-Apps; nur lesend.
+- `:daten`: `GrundlinienSpeicher`, `SicherheitsprotokollSpeicher`; Ereignis-Zähler bootübergreifend.
+- `:geraet`: `Sicherheitsprotokolle.laufend` (`retrieveSecurityLogs`), Werte einzeln.
+- `:laufzeit`: `waechter/Waechterbereich` (Signal → Wächter, Dienststart, 6-h-Lauf), Anker beobachtet zusätzlich
+  `autofill_service` und AppOps `SYSTEM_ALERT_WINDOW`, Boot-Schritt wertet Vor-Neustart-Einträge aus, Melder mit
+  Klartexten und Nummer je Sache und Stufe (Dl.-1-Befund 1).
+- `:app`: Verdrahtung aller elf Wächter, `grundlinieUebernehmen` nur mit frischer PIN; Debug
+  `WaechterDebugReceiver` (`lauf`, `grundlinie_uebernehmen`, `zustand`, `seclog_test`).
+- Konsist +3 („`:waechter` setzt nie“, Leser verdrahtet, Tag-Tabelle vollständig gegen Warden-Liste), Erzeuger-Regel
+  für 15 Arten (Importe zählen nicht), Ausnahme beobachteter Tag `WIPE_FAILURE`.
+- Tests: gesamt 578 (544 Unit + 34 Konsist, 1 abgeschaltet), u. a. PE-Z, PW1–PW3, Tag-Tabelle, Robolectric-Leser.
+
 ### Durchlauf 1 – 08.10.2026 (Laufzeit-Infrastruktur, M3-Befunde)
 
 - Plan: Entscheidungen E-55 (Neustart-Kachel PIN oder Biometrie), E-56 (PIN vergessen: Code zuerst, Erfolg setzt die

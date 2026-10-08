@@ -35,8 +35,8 @@ class ArchitekturTest {
 
     @Test
     fun `projekt wird gefunden`() {
-        // Schutz gegen „grün, weil nichts gelesen“: :design/:ui M0, :kern/:testing M1, :daten/:geraet M2.
-        listOf("design", "ui", "kern", "testing", "daten", "geraet").forEach { m ->
+        // Schutz gegen „grün, weil nichts gelesen“: :design/:ui M0, :kern/:testing M1, :daten/:geraet M2, :waechter M4.
+        listOf("design", "ui", "kern", "testing", "daten", "geraet", "waechter").forEach { m ->
             assertTrue(modul(m).isNotEmpty()) { "Konsist findet :$m nicht" }
         }
     }
@@ -231,19 +231,61 @@ class ArchitekturTest {
     private fun ohneErzeuger(arten: Collection<String>): List<String> {
         val erzeuger = produktion().filter { it.moduleName != "testing" }
             .filterNot { d -> listOf("/kern/ereignis/", "/kern/reaktion/").any { d.path.contains(it) } }
-            .map { nurCode(it.text) }
+            .map { d -> nurCode(d.text).lines().filterNot { it.trimStart().startsWith("import ") }.joinToString("\n") }
         return arten.filter { a -> erzeuger.none { Regex("\\bEreignisart\\.$a\\b").containsMatchIn(it) } }
     }
 
     /**
-     * Plan §6.4 Regel 4, Teil „Produktionserzeuger“ – **eingeschaltet für die Arten mit Erzeuger seit M4 Dl. 1**
-     * ([ERZEUGT]): Jede wird außerhalb von `kern/ereignis` und `kern/reaktion` von Produktionscode erzeugt.
+     * Plan §6.4 Regel 4, Teil „Produktionserzeuger“ – **eingeschaltet für die Arten mit Erzeuger seit M4 Dl. 1/2**
+     * ([ERZEUGT]): Jede wird außerhalb von `kern/ereignis` und `kern/reaktion` von Produktionscode erzeugt
+     * (`Ereignisart.X` im Code, Importzeilen zählen nicht).
      */
     @Test
     fun `Ereignisarten mit Erzeuger seit M4 haben einen Produktionserzeuger`() = erwarteLeer(
-        "Ereignisart ohne Produktionserzeuger (Plan §6.4 Regel 4, M4 Dl. 1)",
+        "Ereignisart ohne Produktionserzeuger (Plan §6.4 Regel 4, M4 Dl. 1/2)",
         ohneErzeuger(ERZEUGT),
     )
+
+    /**
+     * Plan §2.1/§2.2, Auftrag M4 Dl. 2: **`:waechter` setzt nie** – keine `set…(`-Aufrufe und keine
+     * `add…Restriction(`/`clear…Restriction(` in `:waechter/src/main` (zweite Schranke neben der fehlenden
+     * Abhängigkeit zu `:geraet`).
+     */
+    @Test
+    fun `waechter setzt nie`() {
+        val dateien = modul("waechter").filter { it.path.contains("/src/main/") }
+        assertTrue(dateien.isNotEmpty()) { "Konsist findet :waechter/src/main nicht" }
+        erwarteLeer(
+            ":waechter ruft keine Setter (set…, add…/clear…Restriction, setzen)",
+            dateien.filter { d -> WAECHTER_SETZT.containsMatchIn(nurCode(d.text)) }.map { it.path },
+        )
+    }
+
+    /** Plan §6.4 Regel 4, letzter Teil: jeder Wächter-Leser in `:waechter` ist in `:app/Dienste` verdrahtet. */
+    @Test
+    fun `jeder Waechter-Leser ist verdrahtet`() {
+        val leser = modul("waechter").filter { it.path.contains("/src/main/") }.flatMap { d ->
+            d.classes().filter { k -> k.parents().any { it.name.startsWith("WaechterLeser") } }.map { it.name }
+        }
+        assertTrue(leser.size >= MIN_LESER) { "zu wenige Leser gefunden: $leser" }
+        val dienste = modul("app").single { it.path.endsWith("/main/java/de/ble1st/vigil/Dienste.kt") }
+        erwarteLeer("Leser ohne Verdrahtung in Dienste.kt", leser.filterNot { nurCode(dienste.text).contains(it) })
+    }
+
+    /**
+     * Auftrag M4 Dl. 2 (#9): **Tag → Stufe-Tabelle vollständig** – jeder in Warden gelistete Tag
+     * (`data/SecurityLogStore.kt` `TAG_NAMES`, Testdaten [WARDEN_TAGS]) hat eine Zeile in
+     * `kern/waechter/Sicherheitstag`.
+     */
+    @Test
+    fun `Tag-Stufe-Tabelle hat jeden Warden-Tag`() {
+        val zeilen = modul("kern").filter { it.path.endsWith("/waechter/Sicherheitsprotokoll.kt") }
+            .flatMap { d -> d.classes().filter { it.name == "Sicherheitstag" } }
+            .flatMap { k -> k.enumConstants.map { "TAG_" + it.name } }
+        assertTrue(zeilen.size == WARDEN_TAGS.size && zeilen.toSet() == WARDEN_TAGS.toSet()) {
+            "fehlt: ${WARDEN_TAGS - zeilen.toSet()}, zu viel: ${zeilen - WARDEN_TAGS.toSet()}"
+        }
+    }
 
     /** Die beiden Listen decken genau die 30 Arten ab – keine Art fällt durch. */
     @Test
@@ -258,7 +300,7 @@ class ArchitekturTest {
      * Rest von Regel 4 „Produktionserzeuger“: die Arten in [OFFEN] bekommen ihren Erzeuger mit den Wächtern
      * (M4 Dl. 2/3) und Automaten (M5); bis dahin vorbereitet, aber abgeschaltet – nicht weggelassen.
      */
-    @Disabled("Rest ab M4 Dl. 2/3 und M5: Erzeuger der Arten in OFFEN (Wächter, Automaten) folgen (Plan §8)")
+    @Disabled("Rest ab M4 Dl. 3 und M5: Erzeuger der Arten in OFFEN (Wächter #17–#20, Automaten) folgen (Plan §8)")
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() = erwarteLeer(
         "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
@@ -397,16 +439,42 @@ class ArchitekturTest {
         const val MIN_BEGRUENDUNG = 20
         const val ANZAHL_EREIGNISARTEN = 30
 
-        /** Ereignisarten mit echtem Erzeuger seit M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung). */
-        val ERZEUGT = listOf("GESTARTET", "BILDSCHIRM_AUS", "ENTSPERRT", "SOLL_ABWEICHUNG", "PROTOKOLL_BRUCH")
-
-        /** Noch ohne Erzeuger: Wächter K-B (M4 Dl. 2/3) und K-C/Automaten (M5). */
-        val OFFEN = listOf(
+        /**
+         * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung) und
+         * M4 Dl. 2 (Wächter K-B #1–#11).
+         */
+        val ERZEUGT = listOf(
+            "GESTARTET", "BILDSCHIRM_AUS", "ENTSPERRT", "SOLL_ABWEICHUNG", "PROTOKOLL_BRUCH",
             "BEDIENUNGSHILFE_NEU", "ZUGRIFF_NEU", "GERAETEADMIN_NEU", "AUTOFILL_NEU", "OVERLAY_NEU", "APP_AUFFAELLIG",
-            "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT", "KENNUNG_GEAENDERT",
-            "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT", "USB_BEI_SPERRE", "FEHLVERSUCH",
-            "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU", "ABGESICHERTER_START",
-            "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
+            "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT",
+        )
+
+        /** Noch ohne Erzeuger: Wächter K-B #17–#20 (M4 Dl. 3) und K-C/Automaten (M5). */
+        val OFFEN = listOf(
+            "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
+            "USB_BEI_SPERRE", "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
+            "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
+        )
+
+        /** `:waechter` setzt nie: Setter, Restriktions-Änderungen, der Änderungsport. */
+        val WAECHTER_SETZT = Regex("""\.\s*(set[A-Z]\w*|(add|clear)\w*Restriction\w*|setzen)\s*\(""")
+        const val MIN_LESER = 8
+
+        /** Testdaten: die Tags aus Warden `data/SecurityLogStore.kt` `TAG_NAMES` (Stand 1.12.0, 46 Zeilen). */
+        val WARDEN_TAGS = listOf(
+            "TAG_ADB_SHELL_INTERACTIVE", "TAG_ADB_SHELL_CMD", "TAG_SYNC_RECV_FILE", "TAG_SYNC_SEND_FILE",
+            "TAG_APP_PROCESS_START", "TAG_KEYGUARD_DISMISSED", "TAG_KEYGUARD_DISMISS_AUTH_ATTEMPT",
+            "TAG_KEYGUARD_SECURED", "TAG_OS_STARTUP", "TAG_OS_SHUTDOWN", "TAG_LOGGING_STARTED", "TAG_LOGGING_STOPPED",
+            "TAG_MEDIA_MOUNT", "TAG_MEDIA_UNMOUNT", "TAG_PASSWORD_CHANGED", "TAG_PASSWORD_EXPIRATION_SET",
+            "TAG_PASSWORD_COMPLEXITY_SET", "TAG_MAX_SCREEN_LOCK_TIMEOUT_SET", "TAG_MAX_PASSWORD_ATTEMPTS_SET",
+            "TAG_KEYGUARD_DISABLED_FEATURES_SET", "TAG_REMOTE_LOCK", "TAG_WIPE_FAILURE", "TAG_KEY_GENERATED",
+            "TAG_KEY_IMPORT", "TAG_KEY_DESTRUCTION", "TAG_CERT_AUTHORITY_INSTALLED", "TAG_CERT_AUTHORITY_REMOVED",
+            "TAG_USER_RESTRICTION_ADDED", "TAG_USER_RESTRICTION_REMOVED", "TAG_CAMERA_POLICY_SET",
+            "TAG_PASSWORD_COMPLEXITY_REQUIRED", "TAG_WIFI_CONNECTION", "TAG_WIFI_DISCONNECTION",
+            "TAG_BLUETOOTH_CONNECTION", "TAG_BLUETOOTH_DISCONNECTION", "TAG_PACKAGE_INSTALLED", "TAG_PACKAGE_UPDATED",
+            "TAG_PACKAGE_UNINSTALLED", "TAG_CERT_VALIDATION_FAILURE", "TAG_KEY_INTEGRITY_VIOLATION",
+            "TAG_CRYPTO_SELF_TEST_COMPLETED", "TAG_BACKUP_SERVICE_TOGGLED", "TAG_NFC_ENABLED", "TAG_NFC_DISABLED",
+            "TAG_PASSWORD_HISTORY_LENGTH_SET", "TAG_LOG_BUFFER_SIZE_CRITICAL",
         )
 
         /** Vordergrunddienst (E-4): Start- und Typ-Aufrufe, Manifest-Attribut im Code. */

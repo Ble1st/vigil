@@ -10,9 +10,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import de.ble1st.vigil.kern.ereignis.Ereignis
-import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.reaktion.Meldungsport
@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * **Der Melder** (Plan §2.5, §4.6; E-59; Warden `data/PrivateBenachrichtigung.kt`): Port [Meldungsport] aus `:kern`.
+ * Titel, Text, „Was tun“ und Detail kommen aus `kern/ereignis/Meldetexte` (Paketnamen nur im Detail).
  * Die Stufe wählt den Kanal ([Meldekanal.fuer]); **HINWEIS postet nie**. Jede Meldung ist `VISIBILITY_PRIVATE` mit
  * einer öffentlichen Fassung ohne Paketnamen und Details; gruppiert je Kanal; Antippen öffnet `Meldungen` bzw. bei
  * einem Ausfall `Waechter/{id}` ([Meldeziel]). Entprellt ist vorher (Pipeline, Wächter-Gesundheit).
@@ -40,7 +41,9 @@ class Melder(
 
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
         val kanal = Meldekanal.fuer(stufe) ?: return
-        posten(kanal, ereignis.schluessel.hashCode(), titel(ereignis), text(ereignis), Meldeziel.MELDUNGEN)
+        val t = Meldetexte.fuer(ereignis)
+        // Nummer je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1).
+        posten(kanal, (ereignis.schluessel + "|" + stufe).hashCode(), t.titel, t.lang, Meldeziel.MELDUNGEN, t.text)
     }
 
     override fun ausfall(befund: Waechterbefund) {
@@ -53,7 +56,8 @@ class Melder(
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 
-    private fun posten(kanal: Meldekanal, nummer: Int, titel: String, text: String, ziel: String) {
+    @Suppress("LongParameterList") // Kurztext getrennt vom Langtext (BigText)
+    private fun posten(kanal: Meldekanal, nummer: Int, titel: String, text: String, ziel: String, kurz: String = text) {
         val nm = NotificationManagerCompat.from(app)
         val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
         if (recht != PackageManager.PERMISSION_GRANTED || !nm.areNotificationsEnabled()) {
@@ -69,7 +73,7 @@ class Melder(
         val n = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
             .setContentTitle(titel)
-            .setContentText(text)
+            .setContentText(kurz)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(oeffentlich)
@@ -97,16 +101,6 @@ class Melder(
         intent.putExtra(Meldeziel.EXTRA, ziel).addFlags(OEFFNEN)
         return PendingIntent.getActivity(app, nummer, intent, PENDING)
     }
-
-    private fun titel(e: Ereignis): String = when (e.art) {
-        Ereignisart.SOLL_ABWEICHUNG -> app.getString(R.string.melder_soll_abweichung)
-        Ereignisart.PROTOKOLL_BRUCH -> app.getString(R.string.melder_protokoll_bruch)
-        else -> app.getString(R.string.melder_allgemein, e.art.name.lowercase().replace('_', ' '))
-    }
-
-    /** Privater Text: Quelle und Nutzlast (Katalog-IDs, Paket, Befund – nie Geheimnisse). */
-    private fun text(e: Ereignis): String =
-        (listOf(e.quelle) + e.nutzlast.entries.sortedBy { it.key }.map { "${it.key}: ${it.value}" }).joinToString(" · ")
 
     private fun prioritaet(k: Meldekanal): Int =
         if (k == Meldekanal.GEFAHR) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT

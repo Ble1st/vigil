@@ -1,8 +1,9 @@
 # Stand Vigil
 
 **Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)**, Unreleased 0.5.0 · Meilenstein **M4 Wächter K-B +
-Infrastruktur, Durchlauf 1 von 4 fertig** (Laufzeit-Infrastruktur und M3-Befunde; E-55…E-59). Offen: Sonnet-Kurztest
-„Emulatortest M4 Dl. 1“ (Anleitung unten), danach M4 Dl. 2 (Wächter K-B Teil 1).
+Infrastruktur, Durchlauf 2 von 4 fertig** (Wächter #1–#11 und #24; E-60…E-62). Offen: Sonnet-Kurztest
+„Emulatortest M4 Dl. 2“ (Anleitung unten), danach M4 Dl. 3 (#12–#20, Zero-Trust, App-Prüfung, Berechtigungs-Wächter).
+M4 Dl. 1 am Emulator grün (`docs/GERAETETEST-VIGIL-M4-D1-2026-10-08.md`, Befunde 1/2/4 in Dl. 2 bearbeitet).
 M3 am Emulator im Kern grün (`docs/GERAETETEST-VIGIL-M3-2026-10-08.md`, Befunde 1–14 in M4 Dl. 1 bearbeitet),
 M2 grün (V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 
@@ -353,6 +354,65 @@ M2 grün (V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
 - Tests: +27 (gesamt **518 Unit-Tests + 31 Konsist-Tests**, 1 abgeschaltet). Zeilen `main`: `:laufzeit` 1 247 (vorher
   200), `:kern` 5 131, `:daten` 1 556, `:geraet` 1 246, `:app` 891, `:ui` 4 980, `:design` 1 127.
 
+### M4 Durchlauf 2 (Wächter K-B #1–#11, #24; E-60…E-62) – 08.10.2026
+
+- **Entscheidungen E-60…E-62** im Plan. **E-60:** HINWEIS mit Reaktion nur `MELDEN` wird **nur gezählt**
+  (`kern/ereignis/Zaehlregel`, `Verarbeitung.Gezaehlt`, Zähler im Ereignisstand, bootübergreifend; keine Protokoll-
+  und keine Reaktionszeile), Eigenschaft **PE-Z**. Betrifft `BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET`, aber auch
+  `ADB_AN` vor der Einführung und Sicherheitsprotokoll-Hinweise (ADB-Shell, fremde Verwaltung). **E-61:**
+  `kern/waechter/Kettenmerkmal` – Prozessstart (`Dienste.startroutine`) und 6-h-Lauf setzen dieselbe Bruch-Marke.
+  **E-62:** bestätigt, wie Dl. 1 umgesetzt.
+- **Schablone Wächter** (`:kern/waechter`): Port `WaechterLeser<B>` (null = Ausfall), `Element` (Schlüssel, Name,
+  Paket, fremd), `Grundlinie`/`Grundlinien` + Port `Grundlinienablage` (`:daten/GrundlinienSpeicher`,
+  `waechter/grundlinien.json`), **`MengenBewerter`** (erster Lauf = Grundlinie ohne Ereignis, Zustand „Grundlinie
+  gesetzt“; fremder Neuzugang ⇒ genau ein Ereignis, danach „gemeldet“; Wegfall ⇒ Zustand; nicht-fremd still;
+  Eigenschaften **PW1–PW3**), `Mengenwaechter` (Grundlinie vor den Ereignissen gespeichert; Gesundheit je Lauf),
+  `AdbWaechter`, `Sicherheitslogwaechter`; „übernehmen“ = Grundlinie := Ist, in `src/main` nur über
+  `Dienste.grundlinieUebernehmen` mit `Nachweisstelle.mitPin` (E-49; Oberfläche Dl. 4).
+- **Wächter** (Leser `:waechter`, nur lesend; Bewerter `:kern`; Auslöser `:laufzeit/waechter/Waechterbereich`):
+
+  | # | Wächter | Leser | Ereignis/Stufe | Auslöser |
+  |---|---|---|---|---|
+  | 1 | `BEDIENUNGSHILFEN` | `ENABLED_ACCESSIBILITY_SERVICES` (Komponenten) | `BEDIENUNGSHILFE_NEU` GEFAHR | Beobachter, Dienststart, 6 h |
+  | 2 | `BENACHRICHTIGUNGSZUGRIFF` | `enabled_notification_listeners` (Pakete) | `ZUGRIFF_NEU` GEFAHR | Beobachter, Dienststart, 6 h |
+  | 3 | `GERAETEADMINS` | `DPM.getActiveAdmins` (ohne Vigil/System) | `GERAETEADMIN_NEU` GEFAHR | Bildschirm an, Dienststart, 6 h |
+  | 4 | `AUTOFILL` | `AutofillManager`, Rückfall `autofill_service`; `DISALLOW_AUTOFILL` ⇒ keiner | `AUTOFILL_NEU` WARNUNG | Beobachter (neu), Bildschirm an, Dienststart, 6 h |
+  | 5 | `OVERLAY` | AppOps `SYSTEM_ALERT_WINDOW` je installierter App | `OVERLAY_NEU` WARNUNG | AppOps-Beobachter (neu), Pakete, Dienststart, 6 h |
+  | 6 | `INSTALL_ERLAUBNIS` | AppOps `android:request_install_packages` je App | `APP_AUFFAELLIG` WARNUNG („darf unbekannte Apps installieren“) | Pakete, Dienststart, 6 h |
+  | 7 | `ADB` | `ADB_ENABLED`, `DEVELOPMENT_SETTINGS_ENABLED` | `ADB_AN` HINWEIS vor / GEFAHR nach der Einführung, je Phase einmal; `debugging` im Soll ⇒ Soll-Abgleich | Beobachter, Dienststart, 6 h |
+  | 8 | `NUTZER_CA` | `DPM.getInstalledCaCerts` (Nutzer-Store) → SHA-256, CN | `NUTZER_CA_NEU` GEFAHR | 6 h, Dienststart, `TAG_CERT_AUTHORITY_INSTALLED` |
+  | 9 | `SICHERHEITSPROTOKOLL` | `:geraet/Sicherheitsprotokolle.laufend` (`retrieveSecurityLogs`), Ablage `waechter/sicherheitsprotokoll.json` (≤ 2 000) | `SICHERHEITSPROTOKOLL`, Stufe aus der Tabelle | `onSecurityLogsAvailable`, 6 h, Dienststart |
+  | 10 | (dasselbe) | `retrievePreRebootSecurityLogs` im Boot-Schritt, ohne schon Gesichertes | wie #9, `herkunft: vor Neustart` | Boot-Abgleich |
+  | 11 | `STANDARD_APPS` | Intent-Auflösung wie Warden (SMS über `Telephony.Sms`) für SMS/Telefon/Browser/Assistent/Startbildschirm | `STANDARD_APP_GEAENDERT` WARNUNG | Bildschirm an, Pakete entfernt, Dienststart, 6 h |
+
+  „Fremd“ = nicht System (`FLAG_SYSTEM`/`FLAG_UPDATED_SYSTEM_APP`), nicht Vigil, nicht in der Eingabe-Freigabe
+  (Einstellungen); ein unbekanntes Paket gilt als fremd. **Tag → Stufe-Tabelle** (`kern/waechter/Sicherheitsprotokoll`):
+  46 Tags (Namen aus Warden `TAG_NAMES`, Nummern SDK 37, `SicherheitstagSdkTest`), Bewertung = Warden
+  `SecurityLogAlarm.einordnen` 1:1 (kritisch = GEFAHR): GEFAHR `LOGGING_STOPPED`, `KEY_INTEGRITY_VIOLATION`,
+  `CRYPTO_SELF_TEST_COMPLETED`=0; WARNUNG `CERT_AUTHORITY_INSTALLED` (+ #8), `USER_RESTRICTION_REMOVED` fremd,
+  `PASSWORD_CHANGED`=0, `BACKUP_SERVICE_TOGGLED` fremd, `LOG_BUFFER_SIZE_CRITICAL`, `WIPE_FAILURE`; `OS_STARTUP` nicht
+  green/enforcing = **Zustand** (einmal je Zustand); HINWEIS ADB-Shell (einmal je Boot) und 10 Richtlinien-Tags einer
+  fremden Verwaltung; alle übrigen (Fehlversuche → M5, `OS_SHUTDOWN` → Boot-Spur M5, Schlüssel, Medien, Pakete …) kein
+  Alarm. Ohne `security_logging` im Soll: Zustand „aus“ (einmal), kein Ausfall. Rohkennungen (Verwaltungspaket,
+  Restriktion, CA-Inhaber) nur im Detail.
+- **#24 FrischePin:** `Fremddienststand` liest die Grundlinien von #1, #2, #4 (`fremdAktiv` des letzten Laufs) –
+  fremder Dienst ⇒ Einmal-Token (E-31); ohne Grundlinie Live-Abfrage, unlesbar = aktiv.
+- **Melder-Klartexte** (`kern/ereignis/Meldetexte`): Titel, Text mit App-Namen, „Was tun“, Detail (Paket, Komponente,
+  Fingerabdruck, IDs) für alle Arten der Wächter #1–#11 sowie `SOLL_ABWEICHUNG`/`PROTOKOLL_BRUCH`; übrige Arten
+  allgemein bis Dl. 3/M5. Benachrichtigungsnummer je Sache **und Stufe** (Dl.-1-Befund 1: eine Warnung ersetzt keine
+  Gefahr-Meldung mehr).
+- **Anker:** 3 Empfänger, **6 Beobachter** (neu `autofill_service` und AppOps `SYSTEM_ALERT_WINDOW` über
+  `startWatchingMode` – ohne `WATCH_APPOPS` meldet Android womöglich nur eigene Änderungen [Wissen, ungeprüft]; Pakete,
+  Dienststart und 6-h-Lauf holen nach). Dienststart (Prozessstart) lässt alle Wächter einmal laufen; der 6-h-Lauf
+  meldet `Wächter n gelaufen, m Ereignisse, k Ausfall`.
+- **Konsist** +3: „`:waechter` setzt nie“, „jeder Leser in `Dienste` verdrahtet“, „Tag-Tabelle hat jeden Warden-Tag“
+  (Testdaten aus Warden); Erzeuger-Regel jetzt für **15 Arten** (Importzeilen zählen nicht mehr), `OFFEN` = 15
+  (K-B #17–#20 in Dl. 3, K-C in M5); Ausnahme `WIPE_FAILURE` (beobachteter Tag) in „kein Modell kennt Löschen“.
+- Tests: gesamt **578** (544 Unit + 34 Konsist, 1 abgeschaltet); neu u. a. PE-Z, PW1–PW3, Mengen-/ADB-/
+  Sicherheitsprotokoll-Wächter, Tag-Tabelle, Meldetexte, Einmal-Token mit Wächterzustand, Robolectric-Leser #1/#2/#7.
+  Zeilen `main`: `:waechter` 322 (vorher 0), `:kern` 6 068, `:laufzeit` 1 348, `:daten` 1 668, `:geraet` 1 277,
+  `:app` 1 025.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -394,6 +454,16 @@ befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilSignal:I VigilMelder:I Vigi
 | `gesundheit` | – | je Wächter eine Zeile `gesundheit <WAECHTER> letzterLauf=… letzterErfolg=… ausfall=… seit=… gemeldet=…` |
 | `signale` | – | Zähler des Verteilers: `signale: {BILDSCHIRM_AUS=…, ENTSPERRT=…} ereignisse={…}` |
 | `abweichung_simulieren` | `--es id <katalogId>` | setzt die Maßnahme **am Kern vorbei** aus (Restriktion bzw. Gerätemerker; nur Debug) und startet den 6-h-Lauf: `… am Kern vorbei aus ok ist=false`, `sechs_stunden: …`, `… danach ist=true` (V-M4-09) |
+
+**Seit M4 Dl. 2** – `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.WaechterDebugReceiver --es
+befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I VigilMelder:I Vigil:I`):
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `lauf` | `--es id <WAECHTER>\|alle` | einen Wächter jetzt: `lauf BEDIENUNGSHILFEN: 2 Einträge, davon 1 Dritt-Apps, neu gemeldet 1, weg 0 ereignisse=1 ausfall=-`. Namen: `BEDIENUNGSHILFEN`, `BENACHRICHTIGUNGSZUGRIFF`, `GERAETEADMINS`, `AUTOFILL`, `OVERLAY`, `INSTALL_ERLAUBNIS`, `ADB`, `NUTZER_CA`, `SICHERHEITSPROTOKOLL`, `STANDARD_APPS` |
+| `grundlinie_uebernehmen` | `--es id <WAECHTER>` | Grundlinie := Ist, gemeldet leer; **Debug ohne PIN** (`src/main` nur mit frischer PIN) |
+| `zustand` | – | je Wächter `letzterLauf`, `ausfall`, `bekannt`, `gemeldet` (Namen), `fremdAktiv`; dazu `fremderDienst=` (#24) und `gezaehlt={…}` (E-60) |
+| `seclog_test` | `--es tag TAG_…`, optional `--es daten "a\|b"` | synthetischer Sicherheitsprotokoll-Eintrag durch die Tag → Stufe-Tabelle (Herkunft „Debug-Test“, wird gesichert); ohne `daten` passende Beispielwerte (CA: `1\|CN=Vigil Test-CA`, `OS_STARTUP`: `orange\|enforcing`, fremde Verwaltung `com.fremd.verwaltung`) |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -516,7 +586,7 @@ befehl`, `A=… .debug.AenderungDebugReceiver --es befehl`. Nur in der Vigil-App
 | Anker gebunden (#51/#52) | nach dem Start `logcat -d -s VigilAnker:I` | `Prozessanker gebunden: Empfänger/Beobachter 3/4`; `dumpsys activity services de.ble1st.vigil` zeigt `VigilAdminService` |
 | Signale → Ereignisse | `input keyevent KEYCODE_SLEEP`, dann `KEYCODE_WAKEUP` + wischen (Emulator ohne Keyguard: `USER_PRESENT` kommt evtl. nicht, Befund M3-4); `${L} signale` | `BILDSCHIRM_AUS≥1` (und `ENTSPERRT`, falls `USER_PRESENT` kam); Protokoll-Seite: Ereignis „Bildschirm aus (Hinweis)“; **keine** Benachrichtigung (HINWEIS, E-59) |
 | Kanäle + SelfGrant (#61) | `dumpsys notification \| grep -A3 "de.ble1st.vigil"` bzw. `cmd notification list_channels de.ble1st.vigil 0`; `dumpsys package de.ble1st.vigil \| grep POST_NOTIFICATIONS` | genau drei Kanäle `gefahr` (Wichtigkeit 4), `warnungen` (3), `bericht` (2); `POST_NOTIFICATIONS: granted=true` (ohne Dialog) |
-| Melder | `${L} melder_test --es stufe GEFAHR`, `… WARNUNG`, `… HINWEIS` | GEFAHR ⇒ `kanal=gefahr gepostet=true`, Meldung „Vigil meldet: soll abweichung“ mit Ton; WARNUNG ⇒ `kanal=warnungen`; HINWEIS ⇒ `kanal=keiner gepostet=false`, keine neue Meldung. `dumpsys notification --noredact \| grep -E "vis=PRIVATE\|publicVersion"`; Antippen der Meldung öffnet die App auf „Meldungen“ (Platzhalter) |
+| Melder | `${L} melder_test --es stufe GEFAHR`, `… WARNUNG`, `… HINWEIS` | GEFAHR ⇒ `kanal=gefahr gepostet=true`, Meldung „Schutz weicht vom Soll ab“ mit Ton; WARNUNG ⇒ `kanal=warnungen`; HINWEIS ⇒ `kanal=keiner gepostet=false`, keine neue Meldung. `dumpsys notification --noredact \| grep -E "vis=PRIVATE\|publicVersion"`; Antippen der Meldung öffnet die App auf „Meldungen“ (Platzhalter) |
 | V-M4-09 Soll-Abweichung repariert | Einführung abschließen oder `${A} stufe --es stufe ALLTAG`; `${A} ruecklesen --es id usb_file_transfer` ⇒ `ist=true`; dann `${L} abweichung_simulieren --es id usb_file_transfer` | Log: `am Kern vorbei aus ok ist=false`, `sechs_stunden: Soll-Abgleich abweichend=1 …`, `danach ist=true`; Protokoll: Vorgang **Abgleich · ausgeführt · USB-Dateiübertragung sperren an** und Ereignis „Soll abweichung (Warnung)“ mit `ids: usb_file_transfer`, `reparatur: repariert`; Benachrichtigung im Kanal `warnungen` („Schutz weicht vom Soll ab“) |
 | Abgleich ohne Abweichung | sofort noch einmal `${L} sechs_stunden` | `abweichend=0`; keine neue Meldung |
 | Kettenalarm | `${L} kette_pruefen` | `Intakt(…)`; `${L} gesundheit` ⇒ `PROTOKOLLKETTE … ausfall=-` |
@@ -535,21 +605,53 @@ immer erst `adb shell cmd statusbar expand-settings`, dann `click-tile`. **V-M3-
 (sonst `stand=AKTIV: ENTSCHAERFEN`, weil Alltag die Sperre schon setzt). **APK-Stand (Befund 9):** nach einem
 Versions-Commit die APK neu bauen; „Info“ zeigt dann den Vorgänger-Hash des Versions-Commits.
 
+## Emulatortest M4 Dl. 2 – Kurzanleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
+öffnen (Dienststart: alle Wächter setzen ihre Grundlinie). Abkürzungen: `W=adb -s emulator-5556 shell am broadcast -n
+de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl`, `L=… .debug.LaufzeitDebugReceiver --es befehl`,
+`S=adb -s emulator-5556 shell`. Nur in der Vigil-App testen (nie Dialer/Notruf). **Nie** `adb_enabled` oder
+`development_settings_enabled` auf 0 setzen (trennt adb). Meldungen: `dumpsys notification --noredact | grep -A4
+de.ble1st.vigil`; Protokoll über die Protokoll-Seite oder den Debug-Export.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Grundlinien | nach dem Start `${W} zustand`, `logcat -s VigilWaechter:I Vigil:I` | 10 Zeilen `zustand <WÄCHTER> … bekannt=…`; Log `Dienststart: 10 Wächter, … Ereignisse`; Protokoll: je Wächter Zustand „Grundlinie gesetzt: …“; `SICHERHEITSPROTOKOLL` vor der Einführung „aus (nicht im Soll)“ als Zustand (einmal) |
+| E-60 | `input keyevent KEYCODE_SLEEP`, `KEYCODE_WAKEUP`; `${L} signale`; `${W} zustand` | `BILDSCHIRM_AUS≥1` im Signalzähler, `zustand gezaehlt={BILDSCHIRM_AUS=…}`; **keine** Protokollzeile „Bildschirm aus“ mehr, keine Reaktionszeile (Dl.-1-Befund 2 erledigt) |
+| V-M4-01 Bedienungshilfe | `${S} settings put secure enabled_accessibility_services com.example.fremd/.SpyDienst` (synthetisch, Paket nicht installiert ⇒ fremd); falls keine Logzeile `VigilWaechter: BEDIENUNGSHILFEN:` kommt, `${W} lauf --es id BEDIENUNGSHILFEN` | Log `… neu gemeldet 1`; Protokoll: Ereignis `BEDIENUNGSHILFE_NEU` (Gefahr) mit `paket`, Reaktionszeile MELDEN; Meldung im Kanal `gefahr` „Neue Bedienungshilfe aktiv“ mit „Was tun“ und „Detail: Paket …“ (ohne Label zeigt der Name das Paket); `${W} zustand` ⇒ `fremdAktiv=true`, `fremderDienst=true` (#24, Einmal-Token; Wirkung per Unit-Test `FremddienstTokenTest`); zweiter `lauf` ⇒ `neu gemeldet 0`. Danach `${S} settings delete secure enabled_accessibility_services` ⇒ Zustand „nicht mehr da: …“, `fremderDienst=false` |
+| V-M4-02 Benachr.-Zugriff | `${S} cmd notification allow_listener com.example.fremd/.Mitleser` (scheitert bei nicht installiertem Paket: dann `${S} settings put secure enabled_notification_listeners com.example.fremd/.Mitleser`); ggf. `${W} lauf --es id BENACHRICHTIGUNGSZUGRIFF` | `ZUGRIFF_NEU` (Gefahr), Meldung „Neuer Benachrichtigungszugriff“; zurück mit `cmd notification disallow_listener …` bzw. dem alten Wert (vorher mit `settings get` sichern) |
+| V-M4-03 Admin (nur Zustand) | `${W} lauf --es id GERAETEADMINS`, `${W} zustand`; `${S} dumpsys device_policy \| grep -i admin` | `bekannt=1` (Vigil selbst, nicht fremd), `ereignisse=0`; kein `GERAETEADMIN_NEU` |
+| V-M4-04 Overlay | `${S} pm list packages -3`: gibt es außer `de.ble1st.vigil` eine Dritt-App ‹P›, `${S} appops set ‹P› SYSTEM_ALERT_WINDOW allow`, sonst eine System-App; dann `${W} lauf --es id OVERLAY` | Dritt-App ⇒ `OVERLAY_NEU` (Warnung, Kanal `warnungen`, „Neues Overlay-Recht“); System-App ⇒ **kein** Ereignis, `zustand OVERLAY bekannt` um 1 größer (System = nicht fremd). Zurück: `appops set ‹P› SYSTEM_ALERT_WINDOW default` + `lauf` ⇒ Zustand „nicht mehr da“. Zusatz #6: `appops set ‹P› REQUEST_INSTALL_PACKAGES allow` + `lauf --es id INSTALL_ERLAUBNIS` ⇒ `APP_AUFFAELLIG` „… darf unbekannte Apps installieren“ (nur bei Dritt-App) |
+| V-M4-05 ADB an | vor der Einführung: `${W} lauf --es id ADB`, `${W} zustand`; dann Einführung über die Oberfläche abschließen (V-M3-01, Schalter **„ADB-Sperre jetzt“ aus**), danach `${W} lauf --es id ADB` zweimal | vor der Einführung: `ADB_AN` als HINWEIS ⇒ nur gezählt (`gezaehlt={ADB_AN=1,…}`), keine Zeile, keine Meldung; nach der Einführung **einmal** `ADB_AN` GEFAHR (Protokoll + Meldung „USB-Debugging ist an“, Kanal `gefahr`), zweiter Lauf `ereignisse=0` |
+| V-M4-06 Nutzer-CA | `${W} seclog_test --es tag TAG_CERT_AUTHORITY_INSTALLED`; `logcat -s VigilWaechter:I` | `seclog_test … 1 Alarme`; Ereignis `SICHERHEITSPROTOKOLL` (Warnung, `tag: CERT_AUTHORITY_INSTALLED`, Detail „CN=Vigil Test-CA“); direkt danach Log `NUTZER_CA: 0 Einträge …` (Wächter #8 angestoßen). Ein echtes Nutzer-CA ist ohne UI nicht installierbar – #8 selbst per Unit-Test |
+| V-M4-07 Sicherheitslog-Tag | nacheinander `seclog_test --es tag` `TAG_LOGGING_STOPPED`, `TAG_OS_STARTUP`, `TAG_ADB_SHELL_CMD` (2×), `TAG_KEYGUARD_DISMISS_AUTH_ATTEMPT`, `TAG_USER_RESTRICTION_REMOVED` | `LOGGING_STOPPED` ⇒ GEFAHR (Kanal `gefahr`); `OS_STARTUP` ⇒ nur Zustand „Gerät startete mit Prüfzustand orange …“, keine Meldung; `ADB_SHELL_CMD` ⇒ HINWEIS nur gezählt, das zweite Mal gar nicht (einmal je Boot); `KEYGUARD_DISMISS_AUTH_ATTEMPT` ⇒ `0 Alarme`; `USER_RESTRICTION_REMOVED` ⇒ WARNUNG, Text ohne Paketnamen, Detail „Restriktion: no_sms, Verwaltung: com.fremd.verwaltung“ |
+| Sicherheitsprotokoll echt | nach der Einführung (Alltag enthält `security_logging`): `${W} lauf --es id SICHERHEITSPROTOKOLL` | `laufend: n Einträge, m Alarme` oder `nichts abrufbar (Ratenbegrenzung oder leer)`; **kein** Ausfall; nach `adb reboot` im Boot-Log `Vor-Neustart-Sicherheitsprotokoll: n Einträge gesichert; vor Neustart: …` |
+| V-M4-11 Standard-App | `${S} cmd role get-role-holders android.app.role.BROWSER` (bzw. `…HOME`); eine andere fähige App ‹B› wählen (`pm query-activities -a android.intent.action.VIEW -d http://x`), `${S} cmd role add-role-holder android.app.role.BROWSER ‹B›`; Bildschirm aus/an oder `${W} lauf --es id STANDARD_APPS` | `STANDARD_APP_GEAENDERT` (Warnung) „Neue Standard-App für Browser: „‹Label›““, Zustand „nicht mehr da: …“ für den alten Inhaber; zurück mit `add-role-holder` des alten Pakets |
+| Übernehmen | `${W} grundlinie_uebernehmen --es id BEDIENUNGSHILFEN`, `${W} zustand` | `true`; `gemeldet=[]`, Zustandszeile „Grundlinie übernommen (mit PIN)“ (Debug ohne PIN) |
+| Melder (Dl.-1-Befund 1) | `${L} melder_test --es stufe GEFAHR`, dann `… WARNUNG` | beide Meldungen stehen gleichzeitig (`gefahr` und `warnungen`), Titel „Schutz weicht vom Soll ab“ |
+| Gesundheit | `${L} gesundheit` | 14 Zeilen, nach den Karten ohne Ausfall |
+
 ## Offen
 
-1. Sonnet-Kurztest **M4 Dl. 1** (Anleitung oben).
-2. Konsist-Regel 4 „Produktionserzeuger“: 25 Arten offen (Liste `OFFEN` im Architekturtest; K-B in Dl. 2/3, K-C M5).
+1. Sonnet-Kurztest **M4 Dl. 2** (Anleitung oben).
+2. Konsist-Regel 4 „Produktionserzeuger“: 15 Arten offen (Liste `OFFEN`; K-B #17–#20 in Dl. 3, K-C M5).
 3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-5. App-Logik-IDs wirken nur als Merker (E-40); Wächter/Automaten lesen ihn ab M4 Dl. 2/M5.
-8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Vor-Neustart-Sicherheitsprotokoll wird gesichert,
-   ausgewertet ab Dl. 2. Boot-Spur-Marke wird geschrieben, bewertet ab M5.
+5. App-Logik-IDs wirken nur als Merker (E-40); Automaten lesen ihn ab M5.
 6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus.
 7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7.
+8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Boot-Spur-Marke wird geschrieben, bewertet ab M5
+   (`OS_STARTUP`/`OS_SHUTDOWN` liegen gesichert vor).
+9. Sicherheitsprotokoll B-A (`RestriktionLage` bei Systemrücknahme): Port vorhanden, in `Dienste` noch ohne
+   Restriktion→Katalog-Zuordnung (⇒ Warnung wie Warden bei unlesbarer Lage); erst auf Android 16 relevant.
+10. Overlay-Beobachter (`startWatchingMode`) ohne `WATCH_APPOPS` vermutlich nur für eigene Änderungen [Wissen] –
+    Emulatortest belegt es; Nachholung über Pakete/Dienststart/6 h besteht.
+11. „Übernehmen“ mit PIN: Kernweg `Dienste.grundlinieUebernehmen` fertig, Oberfläche (Wächter-Seite) in Dl. 4.
 
 ## Nächste Schritte
 
-- Sonnet-Kurztest M4 Dl. 1 mit `reset`, danach M4 Dl. 2 (Wächter K-B: Leser + Bewerter für #1–#11, Signalleser am
-  Verteiler, Sicherheitsprotokoll-Bewerter), Dl. 3 (#12–#20, #24, Zero-Trust, App-Prüfung, Berechtigungs-Wächter),
-  Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulatoren, E-55, Version 0.5.0).
+- Sonnet-Kurztest M4 Dl. 2 mit `reset`, danach M4 Dl. 3 (#12 Zero-Trust, #13/#14 App-Prüfung mit Install-Erlaubnis
+  als Befund, #15 Berechtigungs-Wächter, #16 Zustand, #17 Kennungen, #18 Konten, #19 Datenträger, #20 Uhr),
+  Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, „übernehmen“ mit PIN, Debug-Simulatoren, E-55,
+  Version 0.5.0).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

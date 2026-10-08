@@ -14,7 +14,4 @@
     <string name="melder_oeffentlich_text">Entsperren, um Details zu sehen.</string>
 
     <string name="melder_ausfall">Ausfall: %1$s</string>
-    <string name="melder_soll_abweichung">Schutz weicht vom Soll ab</string>
-    <string name="melder_protokoll_bruch">Protokollkette gebrochen</string>
-    <string name="melder_allgemein">Vigil meldet: %1$s</string>
 </resources>

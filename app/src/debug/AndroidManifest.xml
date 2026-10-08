@@ -28,5 +28,11 @@
             android:name=".debug.LaufzeitDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Wächter K-B (M4 Dl. 2): lauf, grundlinie_uebernehmen, zustand, seclog_test (synthetischer
+             Sicherheitsprotokoll-Eintrag). Nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.WaechterDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>
