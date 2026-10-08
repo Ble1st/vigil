@@ -79,6 +79,9 @@ object Waechterlogik {
     )
     val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet()
 
+    /** Wächter ohne Mengen-Grundlinie: ohne Eintrag „läuft“ statt „noch keine Grundlinie“ (Befund 11). */
+    val OHNE_GRUNDLINIE: Set<Waechter> = setOf(Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE)
+
     const val LETZTE: Int = 10
 
     /** Grundlinie im Detail gekürzt auf so viele Einträge. */

@@ -25,7 +25,7 @@
     <string name="apps_nichts">Nichts geändert.</string>
     <string name="apps_freigeben">Freigeben (mit PIN)</string>
     <string name="apps_vertrauen">Vertrauen geben (mit PIN)</string>
-    <string name="apps_vertrauen_weg">Vertrauen entziehen (mit PIN)</string>
+    <string name="apps_vertrauen_weg">Vertrauen entziehen</string>
     <string name="apps_rechte_zurueck">Rechte zurückgeben (mit PIN): %1$s</string>
     <string name="apps_sensor_selbst">Entzogene Sensorrechte (%1$s) gibt Vigil nie zurück. Erteile sie bei Bedarf selbst in den Android-Einstellungen.</string>
 

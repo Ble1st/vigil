@@ -8,6 +8,7 @@ import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldekanal
+import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
@@ -52,12 +53,18 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
 
     /** Einen Fall auslösen; Ergebnis als eine Zeile (auch im Logcat, Tag `VigilDebug`). */
     fun ausloesen(art: Ereignisart): String {
+        eingespeist = null
         val text = runCatching { fall(art) }.getOrElse { "Fehler ${it.javaClass.simpleName}: ${it.message}" }
-        val kanal = Meldekanal.fuer(art.stufe)?.id ?: "keiner"
-        val zeile = "simulator ${art.name} (Standard ${art.stufe}, Kanal $kanal): $text"
+        // M4-Gesamttest Befund 6: die **tatsächliche** Stufe des eingespeisten Ereignisses (nicht die Standardstufe).
+        val stufe = eingespeist ?: erwarteteStufe(art)
+        val kanal = Meldekanal.fuer(stufe)?.id ?: "keiner"
+        val zeile = "simulator ${art.name} (Stufe $stufe, Kanal $kanal): $text"
         Log.i(TAG, zeile)
         return zeile
     }
+
+    /** Stufe des zuletzt eingespeisten Ereignisses dieses Falls. */
+    private var eingespeist: Meldestufe? = null
 
     @Suppress("CyclomaticComplexMethod") // ein Zweig je Ereignisart
     private fun fall(art: Ereignisart): String = when (art) {
@@ -191,6 +198,7 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
             is Verarbeitung.Weitergegeben -> if (v.gefaltet) "Flutschutz: zusammengefasst" else "protokolliert"
         }
         val kanal = Meldekanal.fuer(e.stufe)?.id ?: "keiner"
+        if (eingespeist == null || e.art != Ereignisart.SOLL_ABWEICHUNG) eingespeist = e.stufe
         Log.i(TAG, "simulator eingespeist ${e.art} stufe=${e.stufe} kanal=$kanal: $wie")
     }
 
@@ -230,4 +238,15 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
             Ereignisart.PROTOKOLL_BRUCH,
         )
     }
+}
+
+/**
+ * M4-Gesamttest Befund 6: die Stufe, die ein Simulator-Fall **tatsächlich** erzeugt (Knopf-Beschriftung) – Uhr −2 h
+ * ist eine Warnung, der Sicherheitsprotokoll-Fall `LOGGING_STOPPED` eine Gefahr, ADB vor der Einführung ein Hinweis.
+ */
+internal fun erwarteteStufe(art: Ereignisart, einfuehrungFertig: Boolean = true): Meldestufe = when (art) {
+    Ereignisart.UHR_VERSTELLT -> Meldestufe.WARNUNG
+    Ereignisart.SICHERHEITSPROTOKOLL -> Meldestufe.GEFAHR
+    Ereignisart.ADB_AN -> if (einfuehrungFertig) Meldestufe.GEFAHR else Meldestufe.HINWEIS
+    else -> art.stufe
 }

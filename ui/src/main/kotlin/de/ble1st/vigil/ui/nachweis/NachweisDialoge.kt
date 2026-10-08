@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
@@ -146,11 +147,21 @@ private fun Meldung(d: Dialogzustand.Pin) {
         d.meldung == PinMeldung.CODE_KEINE -> stringResource(R.string.code_keine)
         else -> null
     }
-    if (text != null) {
-        val stil = if (d.sperreRestS > 0) VigilTypo.countdown else MaterialTheme.typography.bodyLarge
-        Text(text, style = stil, color = MaterialTheme.colorScheme.error)
-    }
+    // M4-Gesamttest Befund 14: Die Zeile ist **immer** da (fester Platz für zwei Zeilen). Verschwand die Meldung
+    // mit der ersten Ziffer, sprang der Ziffernblock nach oben – der nächste Tipp traf eine andere Taste.
+    val stil = if (d.sperreRestS > 0) VigilTypo.countdown else MaterialTheme.typography.bodyLarge
+    Text(
+        text.orEmpty(),
+        style = stil,
+        color = MaterialTheme.colorScheme.error,
+        minLines = MELDUNG_ZEILEN,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag("pin_meldung"),
+    )
 }
+
+/** Fester Platz der Meldungszeile im PIN-Dialog (Befund 14). */
+private const val MELDUNG_ZEILEN = 2
 
 /** Code statt PIN (Tastatur ohne Vorschläge; der Code wird beim Prüfen verbraucht). */
 @Composable

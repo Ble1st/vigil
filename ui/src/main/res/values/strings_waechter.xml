@@ -18,6 +18,7 @@
     <string name="w_zustand_aus">aus (nicht im Soll)</string>
     <string name="w_zustand_kommt">kommt</string>
     <string name="w_zustand_ablauf">läuft im Takt</string>
+    <string name="w_zustand_laeuft">läuft (ohne Grundlinie)</string>
     <string name="w_ausfall">Ausfall: %1$s (seit %2$s)</string>
     <string name="w_nie_gelaufen">Prüfung: noch nie gelaufen</string>
     <string name="w_pruefung">Prüfung: zuletzt %1$s · letzter Erfolg %2$s</string>

@@ -450,6 +450,7 @@ class Dienste(context: Context) {
         uhr = uhr,
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
         automatik = { automatik.boot() },
+        sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },
     )
 
     /** Ergebnis der Startroutine dieses Prozesses (`null` = noch nicht gelaufen). */

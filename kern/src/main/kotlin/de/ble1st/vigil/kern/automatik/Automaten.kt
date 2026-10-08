@@ -230,18 +230,24 @@ object Inaktivitaet {
 }
 
 /**
- * **#31 Täglicher Neustart** (Experte `daily_reboot`, E-19; Warden O-03): RTC-Alarm zur eingestellten Uhrzeit;
- * feuert er, wird zuerst der nächste Tag geplant, dann – nur gesperrt, AFU, ohne Anruf – `NEUSTART_BFU`; sonst
- * eine Zeile „ausgelassen“ (kein Folgeversuch, nächster Tag).
+ * **#31 Täglicher Neustart** (Experte `daily_reboot`, E-19; Warden O-03, `TaeglicherNeustartRegel`): RTC-Alarm zur
+ * eingestellten Uhrzeit. Feuert er und ist das Gerät gesperrt, AFU und ohne Anruf, wird zuerst der nächste Tag geplant,
+ * dann `NEUSTART_BFU`. **E-79:** steht etwas entgegen (nicht gesperrt, Anruf, BFU) – oder blieb der Neustart aus –,
+ * wird der Termin wie in Warden um [VERSCHIEBUNG_MS] verschoben, höchstens [MAX_VERSCHIEBUNGEN]-mal; danach Zeile
+ * „ausgelassen“ und der nächste Tag.
  */
 object TaeglicherNeustart {
     val ID: KatalogId = KatalogId("daily_reboot")
+    const val VERSCHIEBUNG_MS: Long = 15 * 60_000L
+    const val MAX_VERSCHIEBUNGEN: Int = 8
 
     fun auf(e: Eingang, l: Automatiklage): List<Automatikbefehl> {
         val an = ID in l.soll
         val naechster = l.naechsterTaeglich
         return when {
             e is Eingang.Alarm && e.art == Alarmart.TAEGLICHER_NEUSTART -> if (an) alarm(l) else absagen(l)
+            e is Eingang.NeustartAusgeblieben && e.art == Alarmart.TAEGLICHER_NEUSTART ->
+                if (an) verschieben(l, e.grund) else emptyList()
             e == Eingang.Boot || e == Eingang.Zeitwechsel ->
                 if (an && naechster != null) listOf(planen(l, naechster)) else if (an) emptyList() else absagen(l)
             else -> emptyList()
@@ -249,24 +255,48 @@ object TaeglicherNeustart {
     }
 
     private fun alarm(l: Automatiklage): List<Automatikbefehl> {
-        val naechster = l.naechsterTaeglich?.let { listOf(planen(l, it)) }.orEmpty()
-        val uhrzeit = uhrzeit(l.werte.neustartMinute)
         val grund = when {
             l.gesperrt != true -> "Gerät nicht gesperrt"
             !l.afu -> "bereits im BFU-Zustand"
             l.anruf != false -> "Anruf läuft oder nicht lesbar"
             else -> null
         }
-        return naechster + if (grund == null) {
-            listOf(Automatikbefehl.Neustart(Automat.TAEGLICHER_NEUSTART, "Täglicher Neustart ($uhrzeit)", folge = null))
+        if (grund != null) return verschieben(l, grund)
+        val naechster = l.naechsterTaeglich?.let { listOf(planen(l, it)) }.orEmpty()
+        val uhrzeit = uhrzeit(l.werte.neustartMinute)
+        // Erst der nächste Tag; bleibt der Neustart aus, verschiebt NeustartAusgeblieben diesen Termin (E-79).
+        return naechster + Automatikbefehl.Neustart(
+            Automat.TAEGLICHER_NEUSTART,
+            "Täglicher Neustart ($uhrzeit)",
+            folge = Alarmart.TAEGLICHER_NEUSTART,
+        )
+    }
+
+    /** E-79: 15 min später erneut, höchstens 8-mal je Termin; danach nächster Tag. */
+    private fun verschieben(l: Automatiklage, grund: String): List<Automatikbefehl> {
+        val bisher = l.termine[Alarmart.TAEGLICHER_NEUSTART]?.versuche ?: 0
+        val uhrzeit = uhrzeit(l.werte.neustartMinute)
+        return if (bisher < MAX_VERSCHIEBUNGEN) {
+            val n = bisher + 1
+            listOf(
+                planen(l, l.wandMs + VERSCHIEBUNG_MS, n),
+                Automatikbefehl.Zeile(
+                    Automat.TAEGLICHER_NEUSTART,
+                    "Täglicher Neustart verschoben: $grund – neuer Versuch in 15 min ($n/$MAX_VERSCHIEBUNGEN)",
+                ),
+            )
         } else {
-            val text = "Täglicher Neustart ausgelassen: $grund – nächster Termin morgen $uhrzeit"
-            listOf(Automatikbefehl.Zeile(Automat.TAEGLICHER_NEUSTART, text))
+            val text = "Täglicher Neustart ausgelassen: $grund (nach $MAX_VERSCHIEBUNGEN Verschiebungen) – " +
+                "nächster Termin morgen $uhrzeit"
+            l.naechsterTaeglich?.let { listOf(planen(l, it)) }.orEmpty() +
+                Automatikbefehl.Zeile(Automat.TAEGLICHER_NEUSTART, text)
         }
     }
 
-    private fun planen(l: Automatiklage, wandMs: Long) =
-        Automatikbefehl.Planen(Automat.TAEGLICHER_NEUSTART, Termin(Alarmart.TAEGLICHER_NEUSTART, wandMs, l.boot))
+    private fun planen(l: Automatiklage, wandMs: Long, versuche: Int = 0) = Automatikbefehl.Planen(
+        Automat.TAEGLICHER_NEUSTART,
+        Termin(Alarmart.TAEGLICHER_NEUSTART, wandMs, l.boot, versuche),
+    )
 
     private fun absagen(l: Automatiklage): List<Automatikbefehl> = if (Alarmart.TAEGLICHER_NEUSTART in l.termine) {
         listOf(Automatikbefehl.Absagen(Automat.TAEGLICHER_NEUSTART, Alarmart.TAEGLICHER_NEUSTART))

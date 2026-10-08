@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Installations-Probe für den Emulatortest (M4 Dl. 3): kein eigener Code, eine Activity der Plattform, ein
      gefährliches Recht (CAMERA). Zero-Trust pausiert sie nach der Installation, die App-Prüfung meldet die
-     Sideload-Quelle (adb), der Berechtigungs-Wächter entzieht CAMERA, wenn es (adb install -g) gewährt ist. -->
+     Sideload-Quelle (adb), der Berechtigungs-Wächter entzieht CAMERA, wenn es (adb install -g) gewährt ist.
+     M4-Gesamttest Befund 9: zusätzlich SYSTEM_ALERT_WINDOW und REQUEST_INSTALL_PACKAGES (Sonderrechte, nur per
+     `appops set … allow` erteilbar), damit Overlay-Wächter #5 und Install-Erlaubnis #6 ihren Dritt-App-Zweig echt
+     zeigen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature
@@ -9,6 +12,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"

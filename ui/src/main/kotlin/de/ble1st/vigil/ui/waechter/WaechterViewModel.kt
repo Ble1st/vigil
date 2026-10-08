@@ -51,6 +51,9 @@ data class WaechterZustand(
     }
 
     private fun grundlinie(w: Waechter, g: Grundlinie?): Waechterzustand = when {
+        // M4-Gesamttest Befund 11: Wächter ohne Mengen-Grundlinie (Uhr-Marke, Sicherheitsprotokoll, Auto-Revoke, K-C)
+        // laufen trotzdem – „noch keine Grundlinie“ wäre falsch.
+        g == null && w in Waechterlogik.OHNE_GRUNDLINIE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_laeuft)
         g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
         g.gemeldet.isNotEmpty() -> Waechterzustand(
             if (w == Waechter.ADB) StatusStufe.GEFAHR else StatusStufe.WARNUNG,

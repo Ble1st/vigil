@@ -85,7 +85,8 @@ internal class AppDebugBefehle(private val context: Context, private val d: Dien
         val b = UhrBewerter.bewerten(stand, probe)
         val zeile = "uhr_test sprung_ms=$sprungMs: stufe=${b.stufe} sprung=${b.sprungMs} text=${b.text}"
         Log.i(TAG, zeile)
-        UhrWaechter.ereignis(b, probe)?.let(::einspeisen)
+        // Befund 6: das Ereignis trägt die **echte** Wanduhr (sonst spränge die Zeitleiste im Protokoll).
+        UhrWaechter.ereignis(b, probe)?.copy(wandMs = d.uhr.wandMs())?.let(::einspeisen)
         return zeile
     }
 

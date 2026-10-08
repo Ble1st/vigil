@@ -449,9 +449,9 @@ object UhrBewerter {
     const val TEXT_MARKE: String =
         "Uhr liegt vor dem zuletzt gesehenen Zeitpunkt – Export-Frische nach Hochwassermarke gerechnet"
 
-    /** „2 Tage 4 h“, „10 min“, „< 1 min“ (Betrag). */
+    /** „2 Tage 4 h“, „10 min“, „< 1 min“ (Betrag, auf volle Minuten gerundet – M4-Gesamttest Befund 6). */
     fun dauer(ms: Long): String {
-        val a = abs(ms)
+        val a = (abs(ms) + MINUTE_MS / 2) / MINUTE_MS * MINUTE_MS
         val tage = a / TAG_MS
         val stunden = (a % TAG_MS) / STUNDE_MS
         val minuten = (a % STUNDE_MS) / MINUTE_MS

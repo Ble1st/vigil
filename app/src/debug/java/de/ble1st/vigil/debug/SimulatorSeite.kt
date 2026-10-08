@@ -68,6 +68,6 @@ fun SimulatorSeite(zurueck: () -> Unit) {
     }
 }
 
-private fun titel(art: Ereignisart): String = "${art.name} (${art.stufe})"
+private fun titel(art: Ereignisart): String = "${art.name} (${erwarteteStufe(art)})"
 
 private const val ANZEIGE = 8

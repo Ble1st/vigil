@@ -42,6 +42,8 @@ class Bootumgebung(
     val sicherheit: Sicherheitslogwaechter? = null,
     /** M5: Automaten nach dem Boot (Diebstahl-/USB-Sperre bei gesperrtem Gerät, Termine neu planen, #50). */
     val automatik: (() -> String)? = null,
+    /** M4-Gesamttest Befund 12: `security_logging` im Soll? (`null` = nicht lesbar) – „aus“ ≠ „leer“. */
+    val sicherheitsprotokollAn: () -> Boolean? = { null },
 )
 
 /**
@@ -98,7 +100,13 @@ object Bootschritte {
         val roh = if (anlass == BootEmpfaenger.NEUSTART) u.sicherheitsprotokolle.vorNeustart() else null
         return when {
             anlass != BootEmpfaenger.NEUSTART -> "kein Neustart"
-            roh == null -> "keine (Sicherheitsprotokoll aus/nicht verfügbar)"
+            // Befund 12: „aus“ und „Android liefert nichts“ getrennt benennen.
+            roh == null -> when (runCatching(u.sicherheitsprotokollAn).getOrNull()) {
+                false -> "keine – Sicherheitsprotokoll aus (nicht im Soll)"
+                true -> "keine – Android lieferte keine (auf diesem Gerät nicht unterstützt oder Puffer leer)"
+                null -> "keine – Android lieferte keine (Sicherheitsprotokoll-Stand unbekannt)"
+            }
+            roh.isEmpty() -> "keine Einträge vor dem Neustart"
             else -> {
                 val eintraege = roh.map { VorNeustartProtokoll.Eintrag(it.id, it.tag, it.zeitNs, it.stufe, it.daten) }
                 val n = u.vorNeustart.ersetzen(eintraege, u.uhr.wandMs()).getOrThrow()

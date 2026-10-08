@@ -276,6 +276,35 @@ class AutomatikTest {
     }
 
     @Test
+    fun `E-79 Taeglicher Neustart - 15 min verschoben, hoechstens 8-mal, dann naechster Tag`() {
+        val l = Automatiklage(
+            setOf(TaeglicherNeustart.ID), false, true, false, 1L, 100_000L, 1L, naechsterTaeglich = 86_400_000L,
+        )
+        val a = Alarmart.TAEGLICHER_NEUSTART
+        val erst = TaeglicherNeustart.auf(Eingang.Alarm(a), l)
+        val p = erst.filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(100_000L + TaeglicherNeustart.VERSCHIEBUNG_MS, p.zeitpunktMs)
+        assertEquals(1, p.versuche)
+        val zeile = erst.filterIsInstance<Automatikbefehl.Zeile>().single().text
+        assertTrue(zeile.contains("verschoben") && zeile.contains("1/8")) { zeile }
+        // Anruf und BFU verschieben ebenso.
+        val anruf = TaeglicherNeustart.auf(Eingang.Alarm(a), l.copy(gesperrt = true, anruf = true))
+        assertEquals(1, anruf.filterIsInstance<Automatikbefehl.Planen>().single().termin.versuche)
+        val bfu = TaeglicherNeustart.auf(Eingang.Alarm(a), l.copy(gesperrt = true, afu = false))
+        assertTrue(bfu.none { it is Automatikbefehl.Neustart })
+        // Nach 8 Verschiebungen: nächster Tag, Versuche zurück auf 0.
+        val achte = l.copy(termine = mapOf(a to Termin(a, 99_000L, 1L, versuche = 8)))
+        val aus = TaeglicherNeustart.auf(Eingang.Alarm(a), achte)
+        val t = aus.filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(86_400_000L, t.zeitpunktMs)
+        assertEquals(0, t.versuche)
+        assertTrue(aus.any { it is Automatikbefehl.Zeile && it.text.contains("ausgelassen") })
+        // Ein ausgebliebener Neustart verschiebt ebenfalls (Folgeversuch).
+        val ausgeblieben = TaeglicherNeustart.auf(Eingang.NeustartAusgeblieben(a, "zu früh"), l.copy(gesperrt = true))
+        assertEquals(1, ausgeblieben.filterIsInstance<Automatikbefehl.Planen>().single().termin.versuche)
+    }
+
+    @Test
     fun `Selbstheilung plant nur fehlende aktive Alarme, nie verschoben, reservierte nie`() {
         val t = Termin(Alarmart.INAKTIVITAET, 9_000_000L, 1L, versuche = 2)
         val l = Automatiklage(

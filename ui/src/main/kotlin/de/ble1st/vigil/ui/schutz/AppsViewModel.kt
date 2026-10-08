@@ -76,8 +76,9 @@ object Appslogik {
     fun status(a: Appzeile): Appstatus = when {
         a.pausiert == true -> Appstatus.PAUSIERT
         a.vertraut -> Appstatus.VERTRAUT
-        a.befunde.isNotEmpty() -> Appstatus.AUFFAELLIG
+        // M4-Gesamttest Befund 3: eine Freigabe muss sichtbar sein, auch wenn die App auffällig bleibt.
         a.freigegeben -> Appstatus.FREIGEGEBEN
+        a.befunde.isNotEmpty() -> Appstatus.AUFFAELLIG
         else -> Appstatus.UNAUFFAELLIG
     }
 
@@ -88,6 +89,21 @@ object Appslogik {
     fun nurSelbst(a: Appzeile): Set<String> = (a.entzogen intersect SENSORRECHTE).toSortedSet()
 
     fun freigebbar(a: Appzeile): Boolean = a.pausiert == true && a.vonVigilPausiert
+
+    /** Erwartete Lage nach einem ausgeführten Auftrag der Seite (sofort angezeigt, bis neu gelesen ist). */
+    fun nach(l: Appslage, a: Auftrag): Appslage = Appslage(
+        l.apps.map { z ->
+            when {
+                a is Auftrag.Pakete && !a.pausieren && z.paket in a.pakete ->
+                    z.copy(pausiert = false, vonVigilPausiert = false, freigegeben = true)
+                a is Auftrag.Vertrauen && z.paket == a.paket -> z.copy(vertraut = a.vertraut)
+                a is Auftrag.Rechte && !a.entziehen && z.paket == a.paket ->
+                    z.copy(entzogen = z.entzogen - a.rechte.orEmpty())
+                else -> z
+            }
+        },
+        l.zeroTrustAn,
+    )
 
     /** Sortierung: pausiert, auffällig, dann nach Name. */
     fun sortiert(apps: List<Appzeile>): List<Appzeile> = apps.sortedWith(compareBy({ status(it).ordinal }, { it.name }))
@@ -139,15 +155,34 @@ class AppsViewModel(private val abh: AppsAbhaengigkeiten) : ViewModel() {
         start(Auftrag.Rechte(a.paket, rechte, entziehen = false, herkunft = Herkunft.OBERFLAECHE))
     }
 
+    /** Der laufende Auftrag (für die sofortige Anzeige nach „Ausgeführt“, M4-Gesamttest Befund 5). */
+    private var auftrag: Auftrag? = null
+
     private fun start(a: Auftrag) {
         if (zustand.value.laeuft) return
+        auftrag = a
         zustand.update { it.copy(laeuft = true, ergebnis = null, abgebrochen = false) }
         fluss.ausfuehren(a)
     }
 
+    /**
+     * Befund 5: Nach „Ausgeführt“ zeigt die Seite die Wirkung **sofort** (Status und Knopf aus dem Auftrag); die Knöpfe
+     * bleiben gesperrt, bis die Lage neu gelesen ist (das Lesen aller Apps dauert einige Sekunden).
+     */
     private fun fertig(e: Ergebnis?) {
-        zustand.update { it.copy(laeuft = false, ergebnis = e as? Ergebnis.Ausgefuehrt, abgebrochen = e == null) }
-        viewModelScope.launch { neuLesen() }
+        val a = auftrag.takeIf { e is Ergebnis.Ausgefuehrt }
+        auftrag = null
+        zustand.update {
+            it.copy(
+                lage = a?.let { x -> it.lage?.let { l -> Appslogik.nach(l, x) } } ?: it.lage,
+                ergebnis = e as? Ergebnis.Ausgefuehrt,
+                abgebrochen = e == null,
+            )
+        }
+        viewModelScope.launch {
+            neuLesen()
+            zustand.update { it.copy(laeuft = false) }
+        }
     }
 
     private suspend fun neuLesen() {
