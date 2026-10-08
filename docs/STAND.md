@@ -1,9 +1,9 @@
 # Stand Vigil
 
 **Stand:** 08.10.2026 · Version **0.5.0 (versionCode 5)** · Meilenstein **M5 Gerät in fremder Hand, Automatiken,
-Reaktionen – Durchlauf 1 von 4** (USB-Auto-Sperre, Zubehör-Liste, USB-Wächter/Forensik, Diebstahl-Sperre, Alarm-Hülle
-mit Termin-Selbstheilung, Inaktivitäts- und täglicher Neustart; E-71…E-75). Offen: Sonnet-Test „Emulatortest M5 Dl. 1“
-(Anleitung unten). M4 abgeschlossen (Gesamttest `docs/GERAETETEST-VIGIL-M4-2026-10-08.md`), M3 im Kern grün, M2 grün,
+Reaktionen – Durchlauf 2 von 4** (Fehlversuchs-Schutz, Displaysperre, Biometrie-Kanarienvogel, Boot-Spur mit
+abgesichertem Start und unerwartetem Neustart, Notfall-PIN; M4-Gesamttest-Befunde; E-76…E-80; Dl. 1: USB, Diebstahl-
+Sperre, Alarme, Neustarts). Offen: Sonnet-Test „Emulatortest M5 Dl. 2“ (Anleitung unten; Dl. 1 lief parallel). M4 abgeschlossen (Gesamttest `docs/GERAETETEST-VIGIL-M4-2026-10-08.md`), M3 im Kern grün, M2 grün,
 M1 abgeschlossen, M0 grün.
 
 ## Erledigt
@@ -618,6 +618,64 @@ M1 abgeschlossen, M0 grün.
   `:laufzeit` 1 943 (1 544), `:daten` 1 876 (1 761), `:geraet` 1 421 (1 386), `:app` 1 398 (1 319; `src/debug` 1 436),
   `:waechter` 560, `:ui` 6 626, `:design` 1 127. versionCode bleibt 5 (bis Dl. 4).
 
+### M5 Durchlauf 2 (Gerät in fremder Hand #32–#37, Notfall-PIN #43; E-76…E-80) – 08.10.2026
+
+- **Entscheidungen E-76…E-80** im Plan (Supervisor): E-76 Laufzeitwirkungen der Automaten als `Auftrag.Laufzeit` im
+  einen Pfad (Plan §2.4/§6.4 angepasst), E-77 Erfolg ohne Protokollzeile, nur gezählt, E-78 USB-Hardware-Sperre:
+  Wort + PIN beim Einschalten (Seite Automatik **und** Laufzeitpfad zusammen in Dl. 4), E-79 täglicher Neustart 15 min
+  verschoben (höchstens 8), E-80 „Vertrauen entziehen“ ohne PIN.
+- **Wächter „Gerät in fremder Hand“** (Bewerter rein in `:kern/waechter/Fremdhand.kt` und `Bootspur.kt`, Leser in
+  `:waechter`, Auslöser `Waechterbereich`, Wächter-Gesundheit je Wächter, eigener Abschnitt auf der Wächter-Seite):
+
+  | # | Wächter | Auslöser | Ereignis / Stufe | Reaktion (Standard) |
+  |---|---|---|---|---|
+  | 32 | `FEHLVERSUCHE` (`FehlversuchsWaechter`, Zähler `waechter/fehlversuche.json`, bootübergreifend) | `onPasswordFailed` (Signal `PASSWORT_FALSCH`), `onPasswordSucceeded` setzt zurück | `FEHLVERSUCH` HINWEIS je Fehlversuch (protokolliert, nie gemeldet, E-63); ab der Schwelle (`Einstellwerte.fehlversuchSchwelle`, Warden 3/4/5/7/10, Standard **5**) **genau ein** `FEHLVERSUCHE_SCHWELLE` WARNUNG je Folge (PF-S1) | `NEUSTART_BFU` (nur AFU, 1×/10 min, nie bei Anruf); **nie Löschen** |
+  | 33 | `DISPLAYSPERRE` (`SperrLeser`: `isDeviceSecure`, `getPasswordComplexity` – als Device Owner ohne `REQUEST_PASSWORD_COMPLEXITY`) | `onPasswordChanged`, Entsperren (`USER_PRESENT`), Dienststart, 6 h | erster Lauf = Grundlinie **= Ist, auch „unsicher“** (Zustand, kein Ereignis); danach nur bei Verschlechterung: entfernt ⇒ `DISPLAYSPERRE_SCHWAECHER` GEFAHR, Stufe gesunken ⇒ WARNUNG (PD-1); mit `required_password_complexity` im Soll und Stufe darunter zusätzlich `SOLL_ABWEICHUNG` | Melden |
+  | 34 | `BIOMETRIE` (Kanarienschlüssel `vigil_kanarie`, `:daten/KanarienSchluessel`: AES, Auth je Vorgang, `setInvalidatedByBiometricEnrollment(true)`; getrennt von `vigil_biometrie`) | Bildschirm an, Dienststart, 6 h | `Cipher.init` ⇒ `KeyPermanentlyInvalidatedException` (oder Schlüssel fehlt) ⇒ `BIOMETRIE_NEU` GEFAHR, Schlüssel neu angelegt (Zustandszeile); ruhender Wächter + neue Biometrie ⇒ ebenso; ohne Class-3-Biometrie **ruht** er (Zustand) | Melden |
+  | 35 | `BOOT_SPUR` (`BootLeser`: `BOOT_COUNT`, `isSafeMode`, `no_safe_boot`; Spur `waechter/bootspur.json`) | Boot-Schritt „Boot-Spur“, Dienststart, 6 h – idempotent je `BOOT_COUNT` (PB-1); `ACTION_SHUTDOWN` setzt die Shutdown-Marke (Empfänger hält den Broadcast mit `goAsync`, wartet ≤ 3 s auf den Strang) | Übergang gesehener → jetziger Boot einmal bewertet; Gegenprobe aus `retrievePreRebootSecurityLogs` nur bei neuem Boot (`TAG_OS_SHUTDOWN`, `KEYGUARD_DISMISSED`, `APP_PROCESS_START`) | – |
+  | 36 | (dasselbe) | Start **ohne Vigil** dazwischen (Lücke im `BOOT_COUNT`) oder `isSafeMode` | `ABGESICHERTER_START`: Lücke ⇒ WARNUNG („vermutlich“), mit Beleg „entsperrt, Vigil lief nicht“ WARNUNG, `no_safe_boot` gesetzt ⇒ HINWEIS; **`safe_boot` im Soll ⇒ belegter Fall GEFAHR (Soll-Abweichung)** | Melden; **kein Neustart** (E-32, Tabelle) |
+  | 37 | (dasselbe) | neuer Boot ohne Lücke, **nicht** von Vigil (Merker-Anlass, PB-2), ohne Shutdown-Marke und ohne `TAG_OS_SHUTDOWN` | `UNERWARTETER_NEUSTART` HINWEIS; mehr als 3 in 24 h WARNUNG | Melden; kein Neustart |
+
+- **#43 Notfall-PIN** (`kern/sicherheit/Nachweisstelle`): eigener Hash (`PinStand.notfall`, `:daten/PinSpeicher` Feld
+  `notfall`), gleiche Regeln, **nie gleich der Haupt-PIN** (`NotfallSetzung.GleichHauptPin`; umgekehrt lehnt PIN
+  ändern/PIN vergessen eine neue Haupt-PIN gleich der Notfall-PIN ab: `PinMangel.WIE_NOTFALL`). `notfallSetzen`/
+  `notfallEntfernen` (Oberfläche in Dl. 4 hinter `mitPin`; jetzt Debug). Erkennung in `pinPruefen` **nur nach einer
+  falschen Haupt-PIN** (`notfallPruefen`, zwei PBKDF2-Runden wie jede falsche Eingabe – die Laufzeit verrät nichts):
+  Antwort **wie „falsch“** (zählt in der Bremse), Ereignis `NOTFALL_PIN` (GEFAHR) über den Strang, und bis zum
+  Neustart ist **jede** Eingabe falsch (PIN, Code, Biometrie). **Stumm:** `Meldekanal.STUMM` – der Melder postet nie
+  (`fuerEreignis`), die Reaktionsplanung überspringt `MELDEN` („stumm (keine Benachrichtigung)“), die Seite Meldungen
+  zeigt sie nicht; Protokollzeile ja. Reaktionstabelle: `NOTFALL_PIN` erlaubt nur `MELDEN`, `SPERREN`, `NEUSTART_BFU`
+  (Standard Melden + Neustart). **Kein Löschen** (E-8/E-22).
+- **Displaysperre am Emulator:** Der Emulator hat keine Sperre (`isDeviceSecure=false`) – der erste Lauf setzt die
+  Grundlinie „keine Displaysperre“ **ohne** Ereignis (Zustandszeile „Grundlinie gesetzt: Keine Displaysperre …“), die
+  Wächter-Seite zeigt den Zustand „keine Displaysperre – Schutz bei Diebstahl wirkungslos“ (WARNUNG-Badge) und die
+  Startseite eine Lage-Zeile „Displaysperre: keine – …“. Ereignisse nur bei Verschlechterung, also am Emulator nur
+  synthetisch (`displaysperre_test`).
+- **Ereignisarten:** 7 neue echte Erzeuger – `FEHLVERSUCH`, `FEHLVERSUCHE_SCHWELLE`, `DISPLAYSPERRE_SCHWAECHER`,
+  `BIOMETRIE_NEU` (`Fremdhand.kt`), `ABGESICHERTER_START`, `UNERWARTETER_NEUSTART` (`Bootspur.kt`), `NOTFALL_PIN`
+  (`Nachweisstelle`). Erzeugt **28 von 30**; Konsist `OFFEN` = `SIM_ENTNOMMEN_GESPERRT`, `OFFLINE_SEIT` (Dl. 3).
+  `FEHLVERSUCHE_SCHWELLE` hat laut Auftrag die Stufe WARNUNG (der Bewerter setzt sie; die Standardstufe der Art bleibt
+  GEFAHR, nie umbenannt).
+- **M4-Gesamttest-Befunde:** 2 Anleitung V-M4-05 (`ADB_AN` vor der Einführung = HINWEIS mit Zeile); 3 App-Status
+  „freigegeben“ vor „auffällig“; 4 = E-80; 5 Apps-Seite zeigt die Wirkung sofort (erwartete Lage aus dem Auftrag,
+  Knöpfe gesperrt bis neu gelesen); 6 Simulator-Beschriftung = tatsächliche Stufe, Dauertexte auf Minuten gerundet
+  („+2 h“), `uhr_test` mit echter Wanduhr im Protokoll; 9 `:testapk` mit `SYSTEM_ALERT_WINDOW` und
+  `REQUEST_INSTALL_PACKAGES`; 11 Wächter ohne Mengen-Grundlinie „läuft (ohne Grundlinie)“; 12 Vor-Neustart-Zeile
+  „keine – Sicherheitsprotokoll aus (nicht im Soll)“ / „keine – Android lieferte keine …“ / „keine Einträge …“;
+  13/15 Anleitung (unten); 14 PIN-Dialog mit festem Platz für die Meldung – **Ursache:** die Zeile „Falsche PIN …“
+  verschwand mit der ersten Ziffer, der Ziffernblock sprang eine Zeile nach oben und der nächste Tipp (Koordinaten aus
+  dem vorigen `uiautomator dump`) traf eine andere Stelle; die Eingabe selbst ging nicht verloren (Prüfung lief schon
+  nicht mehr). 1/7/8/10 ohne Code (Hinweise, siehe Offen).
+- **E-79** täglicher Neustart: nicht gesperrt/Anruf/BFU oder ausgebliebener Neustart ⇒ Termin +15 min (`Termin.versuche`),
+  Zeile „Täglicher Neustart verschoben: … (n/8)“; nach 8 ⇒ „ausgelassen … nächster Termin morgen HH:MM“.
+- **Konsist** +1 „Melder stumm für NOTFALL_PIN“; Erzeuger-Regel jetzt 28 Arten; „jeder Leser verdrahtet“ mit
+  `SperrLeser`, `BootLeser`; „kein Löschcode“, „kein Modell kennt Löschen“ unverändert grün.
+- Tests: gesamt **689** (648 Unit + 41 Konsist, 1 abgeschaltet; vorher 666); neu u. a.
+  **PF-S1**, **PD-1**, **PB-1**, **PB-2**, **PN-1**, Fehlversuchs-/Displaysperre-/Biometrie-/Boot-Spur-Wächter,
+  Gegenprobe, Notfall-PIN (≠ Haupt-PIN, wie falsch bis zum Neustart, Wechsel behält sie), E-79. Zeilen `main`:
+  `:kern` 9 278 (vorher 8 361), `:laufzeit` 1 994 (1 943), `:daten` 1 994 (1 876), `:app` 1 459 (1 398; `src/debug`
+  1 637), `:waechter` 606 (560), `:ui` 6 708 (6 626), `:geraet` 1 421, `:design` 1 127. versionCode bleibt 5.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -717,6 +775,20 @@ gesperrt true --es aoa 'Vigil|Testradio'"`.
 
 Der 6-h-Lauf (`${L} sechs_stunden`) endet jetzt mit `Termine geplant=[…]` statt „Termine: ab M5“; der Boot-Schritt
 „Takte planen“ nennt zusätzlich die Automatik (`… ; <Befehle>; Termine geplant=[…]`).
+
+**Seit M5 Dl. 2** – derselbe `WaechterDebugReceiver` (`W=… .debug.WaechterDebugReceiver --es befehl`), Ausgabe
+`logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I VigilMelder:I Vigil:I`. Synthetisch ist nur der Eingang –
+Bewerter, Pipeline (Entprellung 60 s, Flutschutz, Protokoll), Reaktionstabelle und Melder sind echt.
+`displaysperre_test`, `biometrie_test` und `boot_spur` ändern **keine** echte Grundlinie bzw. Boot-Spur.
+`${W} lauf --es id` kennt jetzt auch `FEHLVERSUCHE`, `DISPLAYSPERRE`, `BIOMETRIE`, `BOOT_SPUR`.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `fehlversuch` | `--ei anzahl n` (1–20), optional `--ez richtig true` | n synthetische `onPasswordFailed`-Signale über den **echten** Verteiler (Zähler `waechter/fehlversuche.json` echt): je Signal `fehlversuch i: Signal PASSWORT_FALSCH`, `VigilWaechter: FEHLVERSUCHE: Fehlversuch i/5`; ab der Schwelle (5) `FEHLVERSUCHE_SCHWELLE` ⇒ Reaktion `NEUSTART_BFU` (**der Emulator startet neu** – nur angekündigt). `--ez richtig true` = ein `onPasswordSucceeded` (Zähler 0, Zustandszeile „Erfolgreich entsperrt nach n Fehlversuchen …“) |
+| `displaysperre_test` | optional `--ez sicher true\|false` (Standard false), `--ei stufe 0\|65536\|196608\|327680`, `--ez soll true` | synthetischer Ist gegen die synthetische Grundlinie „sicher, hoch“: ohne Extras ⇒ `DISPLAYSPERRE_SCHWAECHER` GEFAHR „Displaysperre entfernt …“; `--ez sicher true --ei stufe 65536` ⇒ WARNUNG „geschwächt: hoch → niedrig“; `--ez soll true` ⇒ zusätzlich `SOLL_ABWEICHUNG` (`ids: required_password_complexity`). Zeile `displaysperre_test … eingespeist … protokolliert` und `echte Grundlinie unverändert […]` |
+| `biometrie_test` | – | der echte Biometrie-Wächter gegen eine **Kopie** der Grundlinie („aktiv“) mit einem Kanarienschlüssel, der „ungültig“ meldet ⇒ `BIOMETRIE_NEU` GEFAHR; Zustandszeile „Kanarienschlüssel neu angelegt“; `echter Kanarienschlüssel vorhanden=false` am Emulator (keine Biometrie) |
+| `boot_spur` | optional `--ez shutdown true\|false` (Standard true), `--ez safe true`, `--ei luecke n`, `--ez vigil true` | synthetischer Übergang „BOOT_COUNT − 1 − Lücke → jetzt“ durch den echten Bewerter: `shutdown false` ⇒ `UNERWARTETER_NEUSTART` HINWEIS (keine Meldung); `vigil true` ⇒ „von Vigil veranlasst“, nie unerwartet (PB-2); `safe true` ⇒ `ABGESICHERTER_START` WARNUNG (mit `safe_boot` im Soll GEFAHR); `luecke 1` ⇒ „vermutlich abgesicherter Modus“ WARNUNG. Zeile `boot_spur … meldungen=[…]`, `echte Spur unverändert …` |
+| `notfall_pin_setzen` | `--es pin <6–16 Ziffern>`, optional `--ez entfernen true` | Notfall-PIN setzen/entfernen **ohne Haupt-PIN (nur Debug**; `src/main`: Einstellungen in Dl. 4 hinter frischer PIN): `Gesetzt`, `GleichHauptPin`, `Mangel`, `KeineHauptPin`. **Eingabe nur über den echten PIN-Dialog** (z. B. Einstellungen → „PIN prüfen“) |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -876,9 +948,9 @@ zeigt dann „entprellt (60 s)“), höchstens 10 je Art und Stunde (Flutschutz)
 | V-M4-02 Benachr.-Zugriff | `${S} cmd notification allow_listener com.example.fremd/.Mitleser` (scheitert bei nicht installiertem Paket: dann `${S} settings put secure enabled_notification_listeners com.example.fremd/.Mitleser`); ggf. `${W} lauf --es id BENACHRICHTIGUNGSZUGRIFF` | `ZUGRIFF_NEU` (Gefahr), Meldung „Neuer Benachrichtigungszugriff“; zurück mit `cmd notification disallow_listener …` bzw. dem alten Wert (vorher mit `settings get` sichern) |
 | V-M4-03 Admin (nur Zustand) | `${W} lauf --es id GERAETEADMINS`, `${W} zustand`; `${S} dumpsys device_policy \| grep -i admin` | `bekannt=1` (Vigil selbst, nicht fremd), `ereignisse=0`; kein `GERAETEADMIN_NEU` |
 | V-M4-04 Overlay | `${S} pm list packages -3`: gibt es außer `de.ble1st.vigil` eine Dritt-App ‹P›, `${S} appops set ‹P› SYSTEM_ALERT_WINDOW allow`, sonst eine System-App; dann `${W} lauf --es id OVERLAY` | Dritt-App ⇒ `OVERLAY_NEU` (Warnung, Kanal `warnungen`, „Neues Overlay-Recht“); System-App ⇒ **kein** Ereignis, `zustand OVERLAY bekannt` um 1 größer (System = nicht fremd). Zurück: `appops set ‹P› SYSTEM_ALERT_WINDOW default` + `lauf` ⇒ Zustand „nicht mehr da“. Zusatz #6: `appops set ‹P› REQUEST_INSTALL_PACKAGES allow` + `lauf --es id INSTALL_ERLAUBNIS` ⇒ `APP_AUFFAELLIG` „… darf unbekannte Apps installieren“ (nur bei Dritt-App) |
-| V-M4-05 ADB an | vor der Einführung: `${W} lauf --es id ADB`, `${W} zustand`; dann Einführung über die Oberfläche abschließen (V-M3-01, Schalter **„ADB-Sperre jetzt“ aus**), danach `${W} lauf --es id ADB` zweimal | vor der Einführung: `ADB_AN` als HINWEIS ⇒ nur gezählt (`gezaehlt={ADB_AN=1,…}`), keine Zeile, keine Meldung; nach der Einführung **einmal** `ADB_AN` GEFAHR (Protokoll + Meldung „USB-Debugging ist an“, Kanal `gefahr`), zweiter Lauf `ereignisse=0` |
+| V-M4-05 ADB an | vor der Einführung: `${W} lauf --es id ADB`, `${W} zustand`; dann Einführung über die Oberfläche abschließen (V-M3-01, Schalter **„ADB-Sperre jetzt“ aus**), danach `${W} lauf --es id ADB` zweimal | vor der Einführung: `ADB_AN` als HINWEIS **mit Protokollzeile** (E-63, M4-Gesamttest Befund 2), **keine** Meldung, `gezaehlt` bleibt ohne `ADB_AN`; nach der Einführung **einmal** `ADB_AN` GEFAHR (Protokoll + Meldung „USB-Debugging ist an“, Kanal `gefahr`), zweiter Lauf `ereignisse=0` |
 | V-M4-06 Nutzer-CA | `${W} seclog_test --es tag TAG_CERT_AUTHORITY_INSTALLED`; `logcat -s VigilWaechter:I` | `seclog_test … 1 Alarme`; Ereignis `SICHERHEITSPROTOKOLL` (Warnung, `tag: CERT_AUTHORITY_INSTALLED`, Detail „CN=Vigil Test-CA“); direkt danach Log `NUTZER_CA: 0 Einträge …` (Wächter #8 angestoßen). Ein echtes Nutzer-CA ist ohne UI nicht installierbar – #8 selbst per Unit-Test |
-| V-M4-07 Sicherheitslog-Tag | nacheinander `seclog_test --es tag` `TAG_LOGGING_STOPPED`, `TAG_OS_STARTUP`, `TAG_ADB_SHELL_CMD` (2×), `TAG_KEYGUARD_DISMISS_AUTH_ATTEMPT`, `TAG_USER_RESTRICTION_REMOVED` | `LOGGING_STOPPED` ⇒ GEFAHR (Kanal `gefahr`); `OS_STARTUP` ⇒ nur Zustand „Gerät startete mit Prüfzustand orange …“, keine Meldung; `ADB_SHELL_CMD` ⇒ HINWEIS nur gezählt, das zweite Mal gar nicht (einmal je Boot); `KEYGUARD_DISMISS_AUTH_ATTEMPT` ⇒ `0 Alarme`; `USER_RESTRICTION_REMOVED` ⇒ WARNUNG, Text ohne Paketnamen, Detail „Restriktion: no_sms, Verwaltung: com.fremd.verwaltung“ |
+| V-M4-07 Sicherheitslog-Tag | nacheinander `seclog_test --es tag` `TAG_LOGGING_STOPPED`, `TAG_OS_STARTUP`, `TAG_ADB_SHELL_CMD` (2×), `TAG_KEYGUARD_DISMISS_AUTH_ATTEMPT`, `TAG_USER_RESTRICTION_REMOVED` | `LOGGING_STOPPED` ⇒ GEFAHR (Kanal `gefahr`); `OS_STARTUP` ⇒ nur Zustand „Gerät startete mit Prüfzustand orange …“, keine Meldung; `ADB_SHELL_CMD` ⇒ HINWEIS mit Protokollzeile ohne Meldung (E-63), das zweite Mal gar nicht (einmal je Boot); `KEYGUARD_DISMISS_AUTH_ATTEMPT` ⇒ `0 Alarme`; `USER_RESTRICTION_REMOVED` ⇒ WARNUNG, Text ohne Paketnamen, Detail „Restriktion: no_sms, Verwaltung: com.fremd.verwaltung“ |
 | Sicherheitsprotokoll echt | nach der Einführung (Alltag enthält `security_logging`): `${W} lauf --es id SICHERHEITSPROTOKOLL` | `laufend: n Einträge, m Alarme` oder `nichts abrufbar (Ratenbegrenzung oder leer)`; **kein** Ausfall; nach `adb reboot` im Boot-Log `Vor-Neustart-Sicherheitsprotokoll: n Einträge gesichert; vor Neustart: …` |
 | Standard-App (#11) | am Emulator ohne zweiten Inhaber nicht echt auslösbar (D2-Befund 2) ⇒ **Simulator** „STANDARD_APP_GEAENDERT“ | `STANDARD_APP_GEAENDERT` (Warnung) „Neue Standard-App für Browser: „‹Label›““, Zustand „nicht mehr da: …“ für den alten Inhaber; zurück mit `add-role-holder` des alten Pakets |
 | Übernehmen | `${W} grundlinie_uebernehmen --es id BEDIENUNGSHILFEN`, `${W} zustand` | `true`; `gemeldet=[]`, Zustandszeile „Grundlinie übernommen (Debug, ohne PIN)“ (D2-Befund 7) |
@@ -984,19 +1056,58 @@ setzen“ (auch nicht `usb_data_signaling`), keine Uhrverstellung.
 Am Ende: `lockscreen_lockdown`, `usb_autolock_on_screen_off`, `forensik_schutz`, `inactivity_reboot`, `daily_reboot`
 aus (PIN-Simulation) oder `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-D1-2026-10-08.md`.
 
+## Emulatortest M5 Dl. 2 – Anleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset`, **neu gebaute** Debug-APK (versionCode 5, Commit laut Info) installieren, App
+einmal öffnen (Dienststart: alle Wächter laufen einmal, die neuen setzen ihre Grundlinie). Abkürzungen wie oben
+(`A`, `L`, `W`, `U`, `S=adb -s emulator-5556 shell`); Protokoll über die Seite Protokoll oder den Debug-Export,
+Meldungen per `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`. **Grenzen:** Der Emulator hat keine
+Displaysperre (`isDeviceSecure=false`, keine Fehlversuche möglich), keine Class-3-Biometrie und kein
+Vor-Neustart-Sicherheitsprotokoll – Fehlversuche, Displaysperre-Verschlechterung und Biometrie nur synthetisch.
+**Neustart-Karten** (06 b, Boot-Spur c/d, Notfall-PIN) starten den Emulator neu: vorher ankündigen, danach `adb -s
+emulator-5556 wait-for-device` + `sys.boot_completed=1`; startet er nicht selbst wieder, `tools/emulator.sh start`.
+Zwischen zwei Reaktionsneustarts **≥ 10 min** (Schleifenschutz). Nie Notruf/Dialer, nichts aus „Nie am Emulator
+setzen“ (auch nicht `safe_boot`, `required_password_complexity`), keine Uhrverstellung, kein `locksettings` (E-20).
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Wächter-Seite (neu) | Start → Wächter | Abschnitt **„Gerät in fremder Hand“** mit Fehlversuchs-Schutz („läuft (ohne Grundlinie)“), Displaysperre (**„keine Displaysperre – Schutz bei Diebstahl wirkungslos“**, Warnung-Badge), Biometrie („ruht (keine Biometrie eingerichtet)“), Boot-Spur („läuft (ohne Grundlinie)“); „Kommt mit M5“ nur noch USB, SIM, Offline; Uhr/Sicherheitsprotokoll/Rechte ungenutzter Apps „läuft (ohne Grundlinie)“ (M4-Befund 11); „Jetzt prüfen“ ⇒ „20 Wächter geprüft.“ |
+| Startseite Lage | Start | Zeile **„Displaysperre: keine – Schutz bei Diebstahl wirkungslos“** (kein Alarm, keine Meldung) |
+| V-M5-06 a Fehlversuche (Sim.) | `${W} fehlversuch --ei anzahl 3`; `${W} lauf --es id FEHLVERSUCHE`; `${W} fehlversuch --ez richtig true` | je Signal `VigilWaechter: FEHLVERSUCHE: Fehlversuch n/5`; Protokoll 3× Ereignis `FEHLVERSUCH` (HINWEIS, Text „Fehlversuch n/5 an der Displaysperre“), **keine** Meldung, keine Reaktionszeile; `lauf … 3 Fehlversuche in Folge (Schwelle 5)`; nach `richtig`: Zustand „Erfolgreich entsperrt nach 3 Fehlversuchen – Zähler zurückgesetzt“, `fehlversuch: Zähler jetzt Fehlversuchsstand(anzahl=0, …)` |
+| V-M5-06 b Schwelle ⇒ Neustart (Sim., **Neustart**) | `${W} fehlversuch --ei anzahl 5` (≥ 10 min nach dem letzten Reaktionsneustart); nach dem Start `${W} lauf --es id FEHLVERSUCHE`, `${U} alarme` | Fehlversuch 1…5, beim 5. zusätzlich `FEHLVERSUCHE_SCHWELLE` WARNUNG ⇒ Meldung Kanal `warnungen` „Fehlversuche an der Displaysperre“, Reaktionszeile `FEHLVERSUCHE_SCHWELLE: NEUSTART_BFU – Neustart wird ausgelöst`, Emulator startet neu; danach `5 Fehlversuche in Folge` (**Boot setzt nicht zurück**), `neustartmerker … anlass=Reaktion FEHLVERSUCHE_SCHWELLE`; Protokoll Boot-Spur „Neustart BOOT_COUNT n → n+1: von Vigil veranlasst (Reaktion FEHLVERSUCHE_SCHWELLE)“, **kein** `UNERWARTETER_NEUSTART`; ein weiterer `fehlversuch --ei anzahl 1` ⇒ kein zweites SCHWELLE; am Ende `fehlversuch --ez richtig true` |
+| V-M5-07 Displaysperre (Sim.) | `${W} lauf --es id DISPLAYSPERRE` (zweimal); `${W} displaysperre_test`; nach > 60 s `${W} displaysperre_test --ez sicher true --ei stufe 65536 --ez soll true` | `lauf …: keine Displaysperre ereignisse=0` (zweimal, **kein Dauer-Alarm**); Protokoll beim ersten Dienststart Zustand „Grundlinie gesetzt: Keine Displaysperre eingerichtet …“; Test 1: `DISPLAYSPERRE_SCHWAECHER` GEFAHR, Meldung `gefahr` „Displaysperre geschwächt“ / „Displaysperre entfernt …“; Test 2: WARNUNG „geschwächt: hoch → niedrig“ + `SOLL_ABWEICHUNG` (Kanal `warnungen`, Detail „Richtlinien required_password_complexity“); `echte Grundlinie unverändert [sicher=false, stufe=0]` |
+| V-M5-08 Biometrie (Sim.) | `${W} lauf --es id BIOMETRIE`; `${W} biometrie_test` | `lauf …: Biometrie keine, Wächter ruht`, Zustand „Wächter ruht: keine Biometrie (Klasse 3) eingerichtet“ (einmal); Test: `BIOMETRIE_NEU` GEFAHR, Meldung `gefahr` „Neue Biometrie“; Zustand „Kanarienschlüssel neu angelegt (neue Grundlinie)“; echte Grundlinie bleibt `ruht`. Echte Biometrie: am Emulator `adb -e emu finger touch 1` setzt **keinen** Fingerabdruck ein (Einrichtung braucht die Einstellungen + Displaysperre, E-20) – Karte gelb mit Verweis auf `FremdhandTest` |
+| Boot-Spur a (Sim.) | `${W} boot_spur --ez shutdown false`; `${W} boot_spur --ez vigil true --ez shutdown false`; `${W} boot_spur --ez safe true`; `${W} boot_spur --ei luecke 1` | 1: `UNERWARTETER_NEUSTART` HINWEIS (Protokoll, **keine** Meldung); 2: Zeile „von Vigil veranlasst (Debug boot_spur)“, `meldungen=[]`; 3: `ABGESICHERTER_START` WARNUNG, Meldung `warnungen` „Abgesicherter Start“, **keine** Reaktionszeile `NEUSTART_BFU` (E-32); 4: „vermutlich im abgesicherten Modus … 1 Gerätestart ohne Vigil“ WARNUNG |
+| Boot-Spur b idempotent | `${W} lauf --es id BOOT_SPUR` zweimal; `${L} boot` | `lauf BOOT_SPUR: BOOT_COUNT n schon bewertet ereignisse=0` (beide), Boot-Schritt `Boot-Spur: BOOT_COUNT n schon bewertet` (PB-1) |
+| Boot-Spur c sauber (**Neustart**) | `adb -s emulator-5556 shell svc power reboot` (geht über `ShutdownThread` ⇒ `ACTION_SHUTDOWN`); danach `logcat -d -s VigilWaechter:I VigilTakt:I` | vor dem Neustart `VigilWaechter: BOOT_SPUR: Shutdown-Marke gesetzt`; danach Zustand „Neustart BOOT_COUNT n → n+1: sauber heruntergefahren“, **kein** Ereignis. Gegenprobe `adb reboot` [Wissen, ungeprüft: `adb reboot` setzt `sys.powerctl` direkt und schickt womöglich **kein** `ACTION_SHUTDOWN`] – Ergebnis „sauber“ oder `UNERWARTETER_NEUSTART` HINWEIS berichten |
+| Boot-Spur d unerwartet (**Neustart**) | `adb -s emulator-5556 emu kill`, `tools/emulator.sh start` (ohne Snapshot), App-Prozess abwarten | Protokoll `UNERWARTETER_NEUSTART` HINWEIS „Unerwarteter Neustart ohne sauberes Herunterfahren …“, Zustand „Neustart BOOT_COUNT … : unerwartet (kein Herunterfahren gesehen)“, **keine** Meldung, keine Neustart-Reaktion |
+| Notfall-PIN (**Neustart**) | `${W} notfall_pin_setzen --es pin <Haupt-PIN>` (⇒ `GleichHauptPin`), dann `--es pin <andere Test-PIN>` (⇒ `Gesetzt`); Bildschirmschutz aus; Start → Einstellungen → „PIN prüfen“: zuerst eine **falsche** PIN, dann die **Notfall-PIN** eingeben | `GleichHauptPin`, dann `Gesetzt`, Protokoll SICHERHEIT „Notfall-PIN gesetzt“ (ohne PIN); falsche PIN ⇒ „Falsche PIN (Fehlversuche: 1)“; Notfall-PIN ⇒ Dialog zeigt **ebenso** „Falsche PIN (Fehlversuche: 2)“, **keine** Benachrichtigung (`dumpsys notification` ohne neue Vigil-Meldung), Protokoll Ereignis `NOTFALL_PIN` GEFAHR + `NOTFALL_PIN: MELDEN – übersprungen: stumm (keine Benachrichtigung)` + `NEUSTART_BFU – Neustart wird ausgelöst`, Emulator startet neu; Meldungen-Seite zeigt sie **nicht**; nach dem Start Haupt-PIN wieder „richtig“, Boot-Spur „von Vigil veranlasst (Reaktion NOTFALL_PIN)“. Am Ende `notfall_pin_setzen --ez entfernen true` |
+| M4-Befunde | Apps: Test-APK installieren, „Freigeben“, „Vertrauen geben“/„Vertrauen entziehen“; PIN-Dialog: falsche PIN, dann sofort 6 Ziffern per `input tap` (Koordinaten aus dem Dump **vor** der falschen PIN); Simulator-Seite; `${W} uhr_test`; Wächter-Seite; nach `adb reboot` Protokoll | Status sofort „freigegeben“ bzw. „vertraut“ und Knopf gewechselt (Befunde 3/5); Knopf „Vertrauen entziehen“ **ohne** „(mit PIN)“ und ohne PIN-Dialog (E-80); alle 6 Ziffern zählen, die Meldungszeile hat festen Platz (Befund 14); Simulator-Knöpfe „UHR_VERSTELLT (WARNUNG)“, „SICHERHEITSPROTOKOLL (GEFAHR)“ und Logzeile `simulator … (Stufe …, Kanal …)` = tatsächliche Stufe; `uhr_test` Text „+2 h“ bzw. „−2 h“, Protokollzeit = jetzt (Befund 6); Vor-Neustart-Zeile „keine – Android lieferte keine …“ bzw. „… aus (nicht im Soll)“ (Befund 12); `appops set de.ble1st.vigil.testapp SYSTEM_ALERT_WINDOW allow` ⇒ `OVERLAY_NEU` für die Test-App echt (Befund 9) |
+| Täglicher Neustart (E-79) | `${A} setzen --es id daily_reboot --ez ziel true`, `${U} selbstheilung`, `${U} taeglich_jetzt` (nicht gesperrt), `${U} alarme` | Zustand „Täglicher Neustart verschoben: Gerät nicht gesperrt – neuer Versuch in 15 min (1/8)“, `alarm TAEGLICHER_NEUSTART … restMs≈900000 versuche=1`; am Ende `daily_reboot` aus |
+
+Hinweise zur Anleitung (M4-Gesamttest): **Befund 13** – läuft vor der Einführung der Debug-`export`, entfällt
+Schritt 3 (Export) der Einführung (es folgt direkt „Schritt 4 von 5“) – vor der Einführung keinen Debug-Export.
+**Befund 15** – in den Gesamttest M5 (Dl. 4) kommen zusätzlich: Start-Dialog einer pausierten App, „PIN vergessen“
+mit gültigem Code (Codes bei der Einführung notieren, nur als „Test-Code“ berichten), Gesamtlauf nach einem
+Stufenwechsel (Stufen-Seite), Neustart-Kachel mit ‹PIN› (angekündigter Neustart).
+
+Am Ende: `daily_reboot` aus (PIN-Simulation), Notfall-PIN entfernt, `fehlversuch --ez richtig true` oder
+`tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-D2-2026-10-08.md`.
+
 ## Offen
 
-1. M4-Gesamttest ist gelaufen (`docs/GERAETETEST-VIGIL-M4-2026-10-08.md`, 15 Befunde – Bearbeitung nach
-   Supervisor-Entscheidung); Sonnet-Test **„Emulatortest M5 Dl. 1“** (Anleitung oben).
-2. Konsist-Regel 4 „Produktionserzeuger“: 9 Arten offen (Liste `OFFEN`: `FEHLVERSUCH`, `FEHLVERSUCHE_SCHWELLE`,
-   `DISPLAYSPERRE_SCHWAECHER`, `BIOMETRIE_NEU`, `ABGESICHERTER_START`, `UNERWARTETER_NEUSTART`,
-   `SIM_ENTNOMMEN_GESPERRT`, `OFFLINE_SEIT`, `NOTFALL_PIN` – M5 Dl. 2/3).
+1. Sonnet-Tests „Emulatortest M5 Dl. 1“ (Bericht `docs/GERAETETEST-VIGIL-M5-D1-2026-10-08.md`, parallel zu Dl. 2) und
+   **„Emulatortest M5 Dl. 2“** (Anleitung oben). M4-Gesamttest-Befunde bearbeitet (siehe M5 Dl. 2); Befund 1 (Ausfall
+   am Emulator nicht auslösbar – Debug-Befehl für einen Wächter-Ausfall vorgeschlagen), 7 (Commit-Stempel, M7-Skript),
+   8 (Anleitung E-72, erledigt), 10 (`ENTSPERRT` am Emulator) bleiben Hinweise.
+2. Konsist-Regel 4 „Produktionserzeuger“: nur noch **2** Arten offen (`SIM_ENTNOMMEN_GESPERRT`, `OFFLINE_SEIT` –
+   M5 Dl. 3); danach wird die abgeschaltete Regel „jede Ereignisart hat einen Produktionserzeuger“ eingeschaltet.
 3. **E-20:** echte Sperr-Belege (Entsperren/`USER_PRESENT`, Keyguard „gesperrt“, Inaktivität und Forensik ohne
    Debug-Fakt) brauchen `adb shell locksettings` am Emulator (Nutzerfreigabe) oder das Core-M6; bis dahin gelten
    V-M5-01…05 mit Debug-Fakt „gesperrt“ (01/02 auch echt über Bildschirm aus/an ohne Sperrbildschirm).
-4. USB-Hardware-Variante (`usb_data_signaling` zur Laufzeit): nur mit Einstellung `usbHardware` und
-   `canUsbDataSignalingBeDisabled`; die Prüfstelle (L1-ADB) verweigert sie ohne Dialog – Bestätigung beim Einschalten
-   auf der Seite Automatik (Dl. 4, Entscheidungsvorschlag). Am Emulator nicht prüfbar.
+4. USB-Hardware-Variante (`usb_data_signaling` zur Laufzeit): **E-78** – Wort + PIN beim Einschalten der Option;
+   Seite Automatik und Laufzeitpfad (zur Laufzeit nur fail-closed) zusammen in Dl. 4. Bis dahin verweigert die
+   Prüfstelle (L1-ADB) sie ohne Dialog; die Option hat in `src/main` keinen Weg. Am Emulator nicht prüfbar.
 5. Diebstahl-Sperre ohne WLAN-Schalter/mobile Daten (`no_change_wifi_state`, `no_config_mobile_networks`): kommen mit
    dem Netzweg-Wächter #40 (Dl. 3, P-06).
 6. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
@@ -1004,7 +1115,9 @@ aus (PIN-Simulation) oder `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-V
 8. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
 9. 7 Platzhalter-Routen (M5 `Reaktionen`, `Automatik`; M6 `Kiosk`, `Wochenbericht`, `Export`, `ExportPruefen`; M7
    `Update`).
-10. Boot-Spur-Marke wird geschrieben, bewertet ab M5 Dl. 2 (#35–#37; der Neustart-Merker trägt jetzt den Anlass).
+10. Boot-Spur (#35–#37) bewertet; am Core-M6 prüfen: liefert `retrievePreRebootSecurityLogs` dort Einträge (Gegenprobe
+    `TAG_OS_SHUTDOWN`), schickt `adb reboot` ein `ACTION_SHUTDOWN` [Wissen, ungeprüft], und läuft Vigil nach einem
+    Start ohne Entsperren wirklich nicht (Lücke ⇒ „vermutlich abgesicherter Modus“).
 11. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
     prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
 12. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart; die Freigabeliste überlebt eine Deinstallation.
@@ -1014,12 +1127,17 @@ aus (PIN-Simulation) oder `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-V
 15. Automaten-Termine werden nach jedem ausgeführten Richtlinien-Auftrag der Oberfläche (`Gesamtlauf.nachAuftrag`)
     und bei jedem Bildschirm aus/Entsperren geheilt; ein Debug-`setzen` plant erst beim nächsten Sperren bzw. mit
     `${U} selbstheilung`.
+16. #32 Fehlversuche: Scheitert der Reaktionsneustart (Anruf, 10-min-Schutz), meldet dieselbe Folge **kein** zweites
+    `FEHLVERSUCHE_SCHWELLE` (PF-S1 „genau eins“); Warden hielt den Zähler auf Schwelle − 1 und versuchte beim nächsten
+    Fehlversuch erneut – Entscheidungsvorschlag im Bericht.
+17. #34 Biometrie echt nur am Core-M6 (Fingerabdruck einrichten braucht die Displaysperre, E-20); Notfall-PIN- und
+    Fehlversuchs-Seiten (Einstellung der Schwelle, Notfall-PIN einrichten) in Dl. 4.
 
 ## Nächste Schritte
 
-- Sonnet-Test „Emulatortest M5 Dl. 1“ (V-M5-01…05, 11) mit `reset` und neuer Debug-APK.
-- M5 Dl. 2: #32 Fehlversuche, #33 Displaysperre, #34 Biometrie-Kanarienvogel, #35–#37 Boot-Spur/Safe-Mode/Reboot
-  (Merker-Anlass nutzen), #43 Notfall-PIN. Dl. 3: #38 SIM, #39 Offline, #40 Netzweg + `wifi_state`/`bluetooth` + L5,
-  #41 Funk-Auto-Aus (Alarm `FUNK_AUS`), Reaktionstabelle einstellbar (E-13). Dl. 4: Seiten Reaktionen/Automatik,
-  Simulator K-C, Version 0.6.0.
+- Sonnet-Test „Emulatortest M5 Dl. 2“ (Anleitung oben) mit `reset` und neuer Debug-APK.
+- M5 Dl. 3: #38 SIM-Notschalter (Sperren, Alarm `SIM_FRIST`), #39 Offline, #40 Netzweg + `wifi_state`/`bluetooth` + L5,
+  #41 Funk-Auto-Aus (Alarm `FUNK_AUS`), Reaktionstabelle einstellbar (E-13); danach Erzeuger-Regel ganz an. Dl. 4:
+  Seiten Reaktionen/Automatik (mit E-78 USB-Hardware, Schwelle Fehlversuche, Notfall-PIN-Einrichtung), Simulator K-C,
+  Gesamttest M5 (mit den Karten aus M4-Befund 15), Version 0.6.0.
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`).

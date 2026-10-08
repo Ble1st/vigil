@@ -2,6 +2,29 @@
 
 ## Unreleased – 0.6.0 (M5 Gerät in fremder Hand, Automatiken, Reaktionen)
 
+### Durchlauf 2 – 08.10.2026 (Gerät in fremder Hand #32–#37, Notfall-PIN #43; E-76…E-80)
+
+- Plan: Entscheidungen E-76 (Laufzeitwirkungen als `Auftrag.Laufzeit` im einen Pfad, §2.4/§6.4), E-77 (Erfolg ohne
+  Protokollzeile, gezählt), E-78 (USB-Hardware-Sperre: Wort + PIN beim Einschalten, Dl. 4), E-79 (täglicher Neustart
+  15 min verschoben, höchstens 8), E-80 („Vertrauen entziehen“ ohne PIN).
+- `:kern/waechter/Fremdhand`: Fehlversuchs-Schutz #32 (`FEHLVERSUCH` HINWEIS, genau ein `FEHLVERSUCHE_SCHWELLE`
+  WARNUNG je Folge ⇒ `NEUSTART_BFU`, Zähler bootübergreifend, Schwelle in `Einstellwerte`), Displaysperre #33
+  (Grundlinie = Ist auch ohne Sperre, Ereignis nur bei Verschlechterung, Soll-Abweichung mit
+  `required_password_complexity`), Biometrie-Kanarienvogel #34 (`vigil_kanarie`, `BIOMETRIE_NEU` GEFAHR).
+- `:kern/waechter/Bootspur`: Boot-Spur #35 (idempotent je `BOOT_COUNT`, Merker-Anlass, Shutdown-Marke,
+  Vor-Neustart-Gegenprobe), abgesicherter Start #36 (`ABGESICHERTER_START`, kein Neustart, `safe_boot` im Soll ⇒
+  GEFAHR), unerwarteter Neustart #37 (HINWEIS, > 3/24 h WARNUNG).
+- `:kern/sicherheit`: Notfall-PIN #43 (eigener Hash, ≠ Haupt-PIN, Antwort wie „falsch“ bis zum Neustart,
+  `NOTFALL_PIN` GEFAHR **stumm** über `Meldekanal.STUMM`, Standard `NEUSTART_BFU`, kein Löschen).
+- `:waechter`: `SperrLeser`, `BootLeser`; `:daten`: `KanarienSchluessel`, `FehlversuchSpeicher`, Boot-Spur mit Stand,
+  `PinSpeicher` mit Notfall-Hash; `:laufzeit`: Fehlversuchs-Signale, Shutdown-Marke (`goAsync`), Melder stumm.
+- M4-Gesamttest-Befunde 2/3/5/6/9/11/12/13/14/15 (App-Status, sofortige Anzeige, Simulator-Stufen, gerundete
+  Dauer, `:testapk`-Rechte, „läuft (ohne Grundlinie)“, Vor-Neustart-Text, PIN-Dialog ohne Layoutsprung, Anleitungen).
+- `:ui`: Wächter-Abschnitt „Gerät in fremder Hand“, Startseite „Displaysperre: keine“, Meldungen ohne stumme Arten.
+- Debug: `fehlversuch`, `displaysperre_test`, `biometrie_test`, `boot_spur`, `notfall_pin_setzen`.
+- Konsist +1 („Melder stumm für NOTFALL_PIN“), Erzeuger 28/30 (`OFFEN` = SIM, Offline). Eigenschaften PF-S1, PD-1,
+  PB-1, PB-2, PN-1.
+
 ### Durchlauf 1 – 08.10.2026 (USB, Diebstahl-Sperre, Alarme, Neustarts; E-71…E-75)
 
 - Plan: Entscheidungen E-71 (Restriktions-Rücknahme mit Katalog-ID und Klartext), E-72 (Einmal-Schlüssel erst nach

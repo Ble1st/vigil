@@ -29,6 +29,10 @@ import java.time.Instant
  * Seit M4 Dl. 3 ([AppDebugBefehle]): `app_pruefen --es paket <pkg>`, `zero_trust_abgleich`, `freigeben --es paket
  * <pkg>` (Debug ohne PIN), `rechte_entziehen --es paket <pkg>`, `uhr_test --el sprung_ms <ms>`, `datentraeger_test
  * --ez ein true|false`, `konto_test [--ez weg true]`.
+ *
+ * Seit M5 Dl. 2 ([FremdhandDebugBefehle]): `fehlversuch --ei anzahl n [--ez richtig true]`, `displaysperre_test
+ * [--ez sicher false] [--ei stufe <DPM>] [--ez soll true]`, `biometrie_test`, `boot_spur [--ez shutdown false]
+ * [--ez safe true] [--ei luecke n] [--ez vigil true]`, `notfall_pin_setzen --es pin <Ziffern> [--ez entfernen true]`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -52,6 +56,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
                     "uhr_test" -> a.uhrTest(sprung)
                     "datentraeger_test" -> a.datentraegerTest(schalter)
                     "konto_test" -> a.kontoTest(weg = !schalter)
+                    in FREMDHAND -> fremdhand(FremdhandDebugBefehle(d), befehl, intent)
                     else -> ausfuehren(d, befehl, id, daten)
                 }
             }
@@ -71,6 +76,26 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             "zustand" -> zustand(d)
             "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
             else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | $NEU")
+        }
+    }
+
+    /** M5 Dl. 2: Befehle „Gerät in fremder Hand“ (#32–#37, #43). */
+    private fun fremdhand(f: FremdhandDebugBefehle, befehl: String, i: Intent) {
+        when (befehl) {
+            "fehlversuch" -> f.fehlversuch(i.getIntExtra("anzahl", 1), i.getBooleanExtra("richtig", false))
+            "displaysperre_test" -> f.displaysperre(
+                i.getBooleanExtra("sicher", false),
+                i.getIntExtra("stufe", -1).takeIf { it >= 0 },
+                i.getBooleanExtra("soll", false),
+            )
+            "biometrie_test" -> f.biometrie()
+            "boot_spur" -> f.bootspur(
+                shutdown = i.getBooleanExtra("shutdown", true),
+                safe = i.getBooleanExtra("safe", false),
+                luecke = i.getIntExtra("luecke", 0),
+                vigil = i.getBooleanExtra("vigil", false),
+            )
+            "notfall_pin_setzen" -> f.notfallPin(i.getStringExtra("pin"), i.getBooleanExtra("entfernen", false))
         }
     }
 
@@ -133,7 +158,9 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         const val FREMD = "com.fremd.verwaltung"
         const val SPRUNG_STANDARD = 7_200_000L
         const val NEU = "seclog_test | app_pruefen | zero_trust_abgleich | freigeben | rechte_entziehen | uhr_test | " +
-            "datentraeger_test | konto_test"
+            "datentraeger_test | konto_test | fehlversuch | displaysperre_test | biometrie_test | boot_spur | " +
+            "notfall_pin_setzen"
+        val FREMDHAND = setOf("fehlversuch", "displaysperre_test", "biometrie_test", "boot_spur", "notfall_pin_setzen")
 
         /** Beispielwerte, die die Tabelle auslösen (Warden-Datenformat je Tag). */
         val BEISPIEL: Map<Sicherheitstag, List<String>> = mapOf(
