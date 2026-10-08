@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.waechter
 
 import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.Meldestufe
@@ -75,6 +76,9 @@ class FremdhandTest {
         f.falsch()
         assertEquals(2, w.ereignisse.count { it.art == Ereignisart.FEHLVERSUCHE_SCHWELLE })
         assertEquals("6", w.ereignisse.last().nutzlast.getValue(ANZAHL))
+        // M5-D2-Befund 2: kein „6/5“ mehr.
+        val text = w.ereignisse.first { it.art == Ereignisart.FEHLVERSUCH && it.nutzlast[ANZAHL] == "6" }.nutzlast[TEXT]
+        assertEquals("Fehlversuch 6 (über der Schwelle 5) an der Displaysperre", text)
         f.richtig()
         assertEquals(0, z.s.anzahl)
         assertTrue(w.zustaende().any { it.contains("zurückgesetzt") })

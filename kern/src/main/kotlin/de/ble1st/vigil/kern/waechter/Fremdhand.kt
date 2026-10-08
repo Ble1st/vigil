@@ -91,7 +91,7 @@ class FehlversuchsWaechter(
         }
         if (alt.isFailure || !gespeichert) return u.ausfall(waechter, "Zähler nicht lesbar oder nicht schreibbar")
         u.gesundheit.erfolg(waechter)
-        return Laufbericht(waechter, "Fehlversuch ${b.stand.anzahl}/${schwelleSicher()}", b.arten.size)
+        return Laufbericht(waechter, zaehltext(b.stand.anzahl), b.arten.size)
     }
 
     /** `onPasswordSucceeded`: Folge zurücksetzen (Zustandszeile nur, wenn es Fehlversuche gab). */
@@ -108,8 +108,14 @@ class FehlversuchsWaechter(
 
     private fun schwelleSicher(): Int = runCatching(schwelle).getOrDefault(Fehlversuchsregel.STANDARD)
 
+    /** M5-D2-Befund 2: über der Schwelle kein „6/5“, sondern „Fehlversuch 6 (über der Schwelle 5)“. */
+    private fun zaehltext(n: Int): String {
+        val s = schwelleSicher()
+        return if (n <= s) "Fehlversuch $n/$s" else "Fehlversuch $n (über der Schwelle $s)"
+    }
+
     private fun text(art: Ereignisart, n: Int): String = if (art == Ereignisart.FEHLVERSUCH) {
-        "Fehlversuch $n/${schwelleSicher()} an der Displaysperre"
+        "${zaehltext(n)} an der Displaysperre"
     } else {
         "$n Fehlversuche in Folge an der Displaysperre – Schwelle ${schwelleSicher()} erreicht"
     }

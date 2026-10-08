@@ -132,6 +132,33 @@ class SpeicherTest {
         assertFalse("beschädigt ist nie „keine PIN“", p.leer())
     }
 
+    /**
+     * M5-D2-Befund 1 (HOCH): Die Notfall-PIN (#43) muss die **Datei** überleben – schreiben, mit einer neuen Instanz
+     * neu laden, Notfall-Hash vorhanden und gleich; eine ältere Datei ohne Feld `notfall` heißt „keine Notfall-PIN“;
+     * Wechsel der Haupt-PIN behält den Notfall-Hash.
+     */
+    @Test
+    fun `PIN - Notfall-PIN Datei-Rundweg, Altdatei ohne Feld, PIN-Wechsel behaelt sie`() {
+        val p = PinSpeicher(datei("pin.json"))
+        val pfeffer = FakePfeffer()
+        val zufall = FakeZufall()
+        val pin = checkNotNull(PinVerfahren.erzeugen("123456".toCharArray(), zufall, pfeffer, iterationen = 1_000))
+        val notfall = checkNotNull(PinVerfahren.erzeugen("592731".toCharArray(), zufall, pfeffer, iterationen = 1_000))
+        p.schreiben(PinStand(pin, null, notfall)).getOrThrow()
+        assertTrue(datei("pin.json").readText().contains("\"notfall\""))
+        val gelesen = PinSpeicher(datei("pin.json")).lesen().getOrThrow()
+        assertEquals(notfall.kodieren(), gelesen.notfall?.kodieren())
+        assertEquals(pin.kodieren(), gelesen.pin?.kodieren())
+        val neuePin = checkNotNull(PinVerfahren.erzeugen("693825".toCharArray(), zufall, pfeffer, iterationen = 1_000))
+        p.schreiben(gelesen.mit(pin = neuePin)).getOrThrow()
+        assertEquals(notfall.kodieren(), PinSpeicher(datei("pin.json")).lesen().getOrThrow().notfall?.kodieren())
+        // Altdatei (vor M5 Dl. 3): nur pin und codes ⇒ keine Notfall-PIN, kein Fehler.
+        datei("alt.json").writeText("""{"v":1,"pin":"${pin.kodieren()}"}""")
+        val alt = PinSpeicher(datei("alt.json")).lesen().getOrThrow()
+        assertEquals(pin.kodieren(), alt.pin?.kodieren())
+        assertEquals(null, alt.notfall)
+    }
+
     @Test
     fun `Bremse - fehlt ergibt keinen Fehlversuch, Rundweg, unlesbar ergibt volle gedeckelte Sperre`() {
         val jetzt = Zeitpunkt(1_000_000, 5_000, 3)

@@ -28,11 +28,14 @@ class PinSpeicher(datei: File) : PinAblage {
         val codes = f.codes?.let { plaetze ->
             Codesatz(plaetze.map { p -> p?.let { checkNotNull(PinHash.lesen(it)) { "Code-Hash beschädigt" } } })
         }
-        PinStand(pin, codes)
+        // #43 Notfall-PIN (M5-D2-Befund 1): eigenes Feld; fehlt es (ältere Datei), gibt es keine Notfall-PIN.
+        val notfall = f.notfall?.let { checkNotNull(PinHash.lesen(it)) { "Notfall-Hash beschädigt" } }
+        PinStand(pin, codes, notfall)
     }
 
-    override fun schreiben(stand: PinStand): Result<Unit> =
-        speicher.schreiben(PinForm(stand.pin?.kodieren(), stand.codes?.plaetze?.map { it?.kodieren() }))
+    override fun schreiben(stand: PinStand): Result<Unit> = speicher.schreiben(
+        PinForm(stand.pin?.kodieren(), stand.codes?.plaetze?.map { it?.kodieren() }, stand.notfall?.kodieren()),
+    )
 
     /**
      * Sicher leer: Datei fehlt oder enthält weder PIN noch Codes. Eine unlesbare Datei ist **nicht** leer (dann
@@ -41,7 +44,7 @@ class PinSpeicher(datei: File) : PinAblage {
     fun leer(): Boolean = lesen().getOrNull()?.leer == true
 
     @Serializable
-    internal data class PinForm(val pin: String? = null, val codes: List<String?>? = null)
+    internal data class PinForm(val pin: String? = null, val codes: List<String?>? = null, val notfall: String? = null)
 }
 
 /**
