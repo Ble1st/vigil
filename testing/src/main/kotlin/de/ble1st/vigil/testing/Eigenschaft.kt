@@ -33,4 +33,16 @@ object Eigenschaft {
     ) {
         runBlocking { checkAll(konfig(durchlaeufe), a, b, c) { x, y, z -> pruefe(x, y, z) } }
     }
+
+    @Suppress("LongParameterList") // vier Generatoren + Durchläufe + Prüfung
+    fun <A, B, C, D> fuerAlle(
+        a: Arb<A>,
+        b: Arb<B>,
+        c: Arb<C>,
+        d: Arb<D>,
+        durchlaeufe: Int = DURCHLAEUFE,
+        pruefe: (A, B, C, D) -> Unit,
+    ) {
+        runBlocking { checkAll(konfig(durchlaeufe), a, b, c, d) { w, x, y, z -> pruefe(w, x, y, z) } }
+    }
 }

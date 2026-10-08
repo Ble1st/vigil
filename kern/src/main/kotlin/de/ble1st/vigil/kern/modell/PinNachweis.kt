@@ -17,6 +17,7 @@ package de.ble1st.vigil.kern.modell
  * @property auftrag der Auftrag, für den der Nachweis angefordert wurde (`null` = ungebunden). Solange ein
  *   fremder Dienst aktiv ist, ist der Nachweis ein **Einmal-Token** genau für diesen Auftrag und genau den
  *   benötigten Umfang (E-31).
+ * @property quelle womit die Abfrage bestanden wurde (E-89: der Kiosk-Ausstieg nimmt keine Biometrie an).
  */
 class PinNachweis internal constructor(
     val umfang: Set<KatalogId>,
@@ -26,6 +27,7 @@ class PinNachweis internal constructor(
     val nummer: Long,
     val unmittelbar: Boolean,
     val auftrag: Auftrag? = null,
+    val quelle: Nachweisquelle = Nachweisquelle.PIN,
 ) {
     override fun toString(): String = "PinNachweis(…)"
 
@@ -33,4 +35,15 @@ class PinNachweis internal constructor(
         /** Gültigkeit eines Nachweises (Plan §2.6: ≤ 30 s). */
         const val GUELTIG_MS: Long = 30_000L
     }
+}
+
+/**
+ * Womit eine PIN-Abfrage bestanden wurde (E-89). Die `Nachweisstelle` setzt sie beim Bestätigen; der
+ * Kiosk-Ausstieg verweigert einen Nachweis aus [BIOMETRIE] (ein Angreifer mit dem Gerät könnte einen Finger
+ * erzwingen).
+ */
+enum class Nachweisquelle {
+    PIN,
+    CODE,
+    BIOMETRIE,
 }

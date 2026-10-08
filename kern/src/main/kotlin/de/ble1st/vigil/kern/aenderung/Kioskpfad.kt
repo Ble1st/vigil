@@ -13,6 +13,7 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Urteil
@@ -89,12 +90,13 @@ sealed interface Kioskfortsetzung {
  * scheitert das, wird alles zurückgenommen), Restriktionen als Laufzeitwirkung (Besitzer `kiosk`, Soll bleibt),
  * Startbildschirm-Alias. Anheften (`startLockTask`) tut danach nur die `KioskActivity`.
  *
- * **Ausschalten**: nur OBERFLAECHE mit **frischem Nachweis** (PIN oder Wiederherstellungscode; die Oberfläche bietet
- * im Kiosk keine Biometrie an) – PK-1. Dann [beendetMitNachweis] (vor allem anderen, damit der folgende
- * `onLockTaskModeExiting` nicht wieder anheftet), Zustand „aus“, Startbildschirm-Alias aus, eigene Restriktionen
- * zurück (nur die Besitzliste, PK-3), Freigabeliste leer (beendet den Lock Task). **Ausnahme zu E-29:** Ist das
- * Protokoll nicht schreibbar, endet der Kiosk trotzdem – ein Ausweg darf nie am Protokoll hängen (sonst Aussperrung);
- * das Ergebnis nennt den Teilabbruch.
+ * **Ausschalten**: nur OBERFLAECHE mit **frischem Nachweis** aus PIN oder Wiederherstellungscode – PK-1. **E-89:** Ein
+ * Nachweis der Quelle [Nachweisquelle.BIOMETRIE] wird verweigert („Nachweisquelle nicht zulässig“, kein Prüfcode) und
+ * nicht verbraucht; die Oberfläche bietet im Kiosk ohnehin keine Biometrie an. Dann [beendetMitNachweis] (vor allem
+ * anderen, damit der folgende `onLockTaskModeExiting` nicht wieder anheftet), Zustand „aus“, Startbildschirm-Alias aus,
+ * eigene Restriktionen zurück (nur die Besitzliste, PK-3), Freigabeliste leer (beendet den Lock Task). **Ausnahme zu
+ * E-29 (E-91, die einzige):** Ist das Protokoll nicht schreibbar, endet der Kiosk trotzdem – ein Ausweg darf nie am
+ * Protokoll hängen (sonst Aussperrung); das Ergebnis nennt den Teilabbruch.
  */
 class Kioskpfad(
     private val protokoll: Protokoll,
@@ -175,12 +177,14 @@ class Kioskpfad(
         }
         if (herkunft != null) return ablehnen(vorgang, a, herkunft)
         val n = freigabe.nachweis
+        if (n != null && n.quelle == Nachweisquelle.BIOMETRIE) return ablehnen(vorgang, a, QUELLE_UNZULAESSIG)
         if (n == null || !frischePin.einloesen(n, emptySet(), a)) {
             return ablehnen(vorgang, a, Ergebnis.BrauchtFrischePin(emptySet()))
         }
         // Zuerst merken: der folgende onLockTaskModeExiting darf nicht wieder anheften.
         beendetMitNachweis = true
         val fehler = mutableListOf<String>()
+        // E-91: die einzige Ausnahme zu E-29 – ohne schreibbares Protokoll endet der Kiosk trotzdem (Aussperrschutz).
         if (zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure) fehler += "Protokoll"
         val stand = u.ablage.lesen().getOrNull()
         if (u.ablage.schreiben((stand ?: Kioskstand()).copy(aktiv = false)).isFailure) fehler += "Kiosk-Zustand"
@@ -321,6 +325,10 @@ class Kioskpfad(
 
     companion object {
         private val UNLESBAR = Ergebnis.Verweigert("Fakten nicht lesbar", listOf(Pruefcode.FAKTEN_UNLESBAR))
+
+        /** E-89: Grund ohne Prüfcode (wie die REAKTION-Lockerung). */
+        val QUELLE_UNZULAESSIG: Ergebnis.Verweigert =
+            Ergebnis.Verweigert("Nachweisquelle nicht zulässig: Kiosk beenden nur mit PIN oder Wiederherstellungscode")
 
         fun anlass(h: Herkunft): Kioskanlass = when (h) {
             Herkunft.KACHEL -> Kioskanlass.KACHEL

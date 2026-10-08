@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.sicherheit
 
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.ports.Uhr
 
@@ -25,15 +26,17 @@ import de.ble1st.vigil.kern.ports.Uhr
 class FrischePin(private val uhr: Uhr, private val fremderDienst: () -> Boolean = { false }) {
     private var bestaetigtLaufMs: Long? = null
     private var unmittelbar: Boolean = false
+    private var quelle: Nachweisquelle = Nachweisquelle.PIN
     private var epoche: Long = 0L
     private var zaehler: Long = 0L
     private val eingeloest = LinkedHashSet<Long>()
 
-    /** Die PIN-Abfrage wurde gerade bestanden. */
+    /** Die PIN-Abfrage wurde gerade bestanden – mit [quelle] (E-89: der Nachweis trägt sie weiter). */
     @Synchronized
-    fun bestaetigt() {
+    fun bestaetigt(quelle: Nachweisquelle = Nachweisquelle.PIN) {
         bestaetigtLaufMs = uhr.laufMs()
         unmittelbar = true
+        this.quelle = quelle
     }
 
     /** Display aus, Hintergrund oder Sitzung gesperrt: neue Epoche, keine Frische mehr. */
@@ -64,7 +67,7 @@ class FrischePin(private val uhr: Uhr, private val fremderDienst: () -> Boolean 
         // E-31: kein 30-s-Fenster – mit dem Einmal-Token ist die Eingabe verbraucht.
         if (fremd) bestaetigtLaufMs = null
         zaehler++
-        return PinNachweis(umfang.toSortedSet(), uhr.laufMs(), uhr.wandMs(), epoche, zaehler, direkt, auftrag)
+        return PinNachweis(umfang.toSortedSet(), uhr.laufMs(), uhr.wandMs(), epoche, zaehler, direkt, auftrag, quelle)
     }
 
     /**

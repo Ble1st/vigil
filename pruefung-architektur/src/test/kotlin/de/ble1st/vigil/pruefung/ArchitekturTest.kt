@@ -776,8 +776,11 @@ class ArchitekturTest {
 
         const val NACHWEISSTELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/sicherheit/Nachweisstelle.kt"
 
-        /** Aufruf `x.bestaetigt()` (die Eigenschaft `freigabe.bestaetigt` ohne Klammern zählt nicht). */
-        val BESTAETIGT = Regex("""\.\s*bestaetigt\s*\(\s*\)""")
+        /**
+         * Aufruf `x.bestaetigt()` bzw. `x.bestaetigt(Nachweisquelle.…)` (E-89); die Eigenschaft `freigabe.bestaetigt`
+         * ohne Klammern zählt nicht.
+         */
+        val BESTAETIGT = Regex("""\.\s*bestaetigt\s*\(\s*(Nachweisquelle\.\w+|quelle)?\s*\)""")
 
         /** `SDK_INT` samt Vergleich (Regel 7). */
         val SDK_INT = Regex("""SDK_INT\s*[<>=!]*\s*[\w.]*""")

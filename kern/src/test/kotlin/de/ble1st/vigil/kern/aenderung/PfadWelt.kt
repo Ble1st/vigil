@@ -6,6 +6,7 @@ import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
@@ -71,19 +72,23 @@ class PfadWelt(
         pfad.ausfuehren(auftrag, freigabe) { checkNotNull(fakten) { "Fakten nicht lesbar" } }
 
     /** Gültiger Nachweis direkt nach einer PIN-Eingabe, optional an [auftrag] gebunden (E-31). */
-    fun nachweis(umfang: Set<KatalogId> = Katalog.ids, auftrag: Auftrag? = null): PinNachweis {
-        pin.bestaetigt()
+    fun nachweis(
+        umfang: Set<KatalogId> = Katalog.ids,
+        auftrag: Auftrag? = null,
+        quelle: Nachweisquelle = Nachweisquelle.PIN,
+    ): PinNachweis {
+        pin.bestaetigt(quelle)
         return checkNotNull(pin.nachweis(umfang, auftrag))
     }
 
     /** Nachweis der gewünschten Art; `null` bei [NachweisArt.KEINER]. */
-    fun nachweis(art: NachweisArt): PinNachweis? = when (art) {
+    fun nachweis(art: NachweisArt, quelle: Nachweisquelle = Nachweisquelle.PIN): PinNachweis? = when (art) {
         NachweisArt.KEINER -> null
-        NachweisArt.GUELTIG -> nachweis()
-        NachweisArt.ABGELAUFEN -> nachweis().also { uhr.weiter(PinNachweis.GUELTIG_MS) }
-        NachweisArt.ZU_KLEIN -> nachweis(emptySet())
-        NachweisArt.ALTE_EPOCHE -> nachweis().also { pin.verfallen() }
-        NachweisArt.VERBRAUCHT -> nachweis().also { check(pin.einloesen(it, emptySet())) }
+        NachweisArt.GUELTIG -> nachweis(quelle = quelle)
+        NachweisArt.ABGELAUFEN -> nachweis(quelle = quelle).also { uhr.weiter(PinNachweis.GUELTIG_MS) }
+        NachweisArt.ZU_KLEIN -> nachweis(emptySet(), quelle = quelle)
+        NachweisArt.ALTE_EPOCHE -> nachweis(quelle = quelle).also { pin.verfallen() }
+        NachweisArt.VERBRAUCHT -> nachweis(quelle = quelle).also { check(pin.einloesen(it, emptySet())) }
     }
 
     companion object {

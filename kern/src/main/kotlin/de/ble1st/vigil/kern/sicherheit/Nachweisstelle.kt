@@ -3,6 +3,7 @@ package de.ble1st.vigil.kern.sicherheit
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.ports.Pfeffer
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.ports.Zufall
@@ -328,7 +329,9 @@ class Nachweisstelle(
                 val verbraucht = p.ergebnis != Pinpruefung.PASST ||
                     ablage.schreiben(stand.mit(codes = p.satz)).isSuccess
                 if (verbraucht) {
-                    auswerten(p.ergebnis, gesperrt.stand) { notieren("Code verbraucht, übrig ${p.satz.uebrig}") }
+                    auswerten(p.ergebnis, gesperrt.stand, Nachweisquelle.CODE) {
+                        notieren("Code verbraucht, übrig ${p.satz.uebrig}")
+                    }
                 } else {
                     Pinantwort.NichtPruefbar
                 }
@@ -505,7 +508,7 @@ class Nachweisstelle(
     fun biometrieBestanden(kryptoProbe: () -> Unit): Boolean {
         if (notfallAktiv() || runCatching(kryptoProbe).isFailure) return false
         bremse.schreiben(PinBremse.erfolg())
-        frischePin.bestaetigt()
+        frischePin.bestaetigt(Nachweisquelle.BIOMETRIE)
         return true
     }
 
@@ -563,11 +566,16 @@ class Nachweisstelle(
         return a
     }
 
-    private fun auswerten(p: Pinpruefung, stand: Bremsstand, beiErfolg: () -> Unit): Pinantwort = when (p) {
+    private fun auswerten(
+        p: Pinpruefung,
+        stand: Bremsstand,
+        quelle: Nachweisquelle = Nachweisquelle.PIN,
+        beiErfolg: () -> Unit,
+    ): Pinantwort = when (p) {
         Pinpruefung.PASST -> {
             bremse.schreiben(PinBremse.erfolg())
             beiErfolg()
-            frischePin.bestaetigt()
+            frischePin.bestaetigt(quelle)
             Pinantwort.Bestanden
         }
         Pinpruefung.PASST_NICHT -> {

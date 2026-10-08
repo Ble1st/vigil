@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.reaktion.Aktion
@@ -18,6 +19,7 @@ import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.testing.Beispiele
 import de.ble1st.vigil.testing.Eigenschaft
 import de.ble1st.vigil.testing.NachweisArt
+import de.ble1st.vigil.testing.PfadArbs
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.enum
@@ -164,22 +166,31 @@ class KioskTest {
 
     // --- Eigenschaften (Plan §6.1, je 2 000 Fälle, fester Startwert) ---
 
-    /** PK-1: Der Kiosk endet nie ohne gültigen frischen Nachweis – egal welche Herkunft, Strenge oder Freigabe. */
+    /**
+     * PK-1: Der Kiosk endet nie ohne gültigen frischen Nachweis – egal welche Herkunft, Strenge oder Freigabe – und
+     * (E-89) nie mit einem Nachweis aus Biometrie: nur PIN oder Wiederherstellungscode.
+     */
     @Test
-    fun `PK-1 Kiosk-Ausstieg nie ohne Nachweis`() = Eigenschaft.fuerAlle(
+    fun `PK-1 Kiosk-Ausstieg nie ohne Nachweis und nie mit Biometrie`() = Eigenschaft.fuerAlle(
         Arb.enum<Herkunft>(),
         Arb.enum<NachweisArt>(),
         Arb.enum<KioskStrenge>(),
-    ) { h, n, s ->
+        Arb.enum<Nachweisquelle>(),
+    ) { h, n, s, q ->
         val w = welt(notruf = true)
         assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, w.ausfuehren(ein(s)))
         val a = Auftrag.Kiosk(false, s, h)
-        val nachweis = w.nachweis(n)
+        val nachweis = w.nachweis(n, q)
         val r = w.ausfuehren(a, PfadWelt.allesBestaetigt(nachweis))
         // Der Kiosk braucht keinen ID-Umfang: auch ein Nachweis mit leerem Umfang (ZU_KLEIN) ist gültig.
-        val gueltig = h == Herkunft.OBERFLAECHE && n in setOf(NachweisArt.GUELTIG, NachweisArt.ZU_KLEIN)
+        val gueltig = h == Herkunft.OBERFLAECHE && n in setOf(NachweisArt.GUELTIG, NachweisArt.ZU_KLEIN) &&
+            q != Nachweisquelle.BIOMETRIE
+        if (h == Herkunft.OBERFLAECHE && nachweis != null && q == Nachweisquelle.BIOMETRIE) {
+            assertEquals(Kioskpfad.QUELLE_UNZULAESSIG, r) { "$n $s: $r" }
+            assertTrue(r is Ergebnis.Verweigert && r.codes.isEmpty())
+        }
         if (!gueltig) {
-            assertFalse(r is Ergebnis.Ausgefuehrt) { "$h $n $s: $r" }
+            assertFalse(r is Ergebnis.Ausgefuehrt) { "$h $n $s $q: $r" }
             assertTrue(w.kioskablage.stand.aktiv)
             assertTrue(w.kioskgeraet.freigegeben)
             assertFalse(w.pfad.kiosk.beendetMitNachweis)
@@ -247,6 +258,36 @@ class KioskTest {
         assertTrue(w.kioskgeraet.aufrufe.isEmpty())
         if (h in setOf(Herkunft.OBERFLAECHE, Herkunft.KACHEL)) {
             assertTrue(Pruefcode.L2D_FREMD_APP in (r as Ergebnis.Verweigert).codes)
+        }
+    }
+
+    /**
+     * E-91: Der Kiosk-Ausstieg ist die **einzige** Ausnahme zu E-29 – bei nicht schreibbarem Protokoll endet der Kiosk
+     * mit gültigem Nachweis trotzdem (Teilabbruch „Protokoll“); jeder Richtlinien-Auftrag (beliebiger Fall) und der
+     * Kiosk-Start bleiben ohne Wirkung.
+     */
+    @Test
+    fun `E-91 Kiosk-Ausstieg einzige Ausnahme zu E-29`() {
+        val w = welt(notruf = true)
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, w.ausfuehren(ein(KioskStrenge.STANDARD)))
+        w.protokoll.fehlerAb = 1
+        val a = Auftrag.Kiosk.beenden()
+        val r = w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a))) as Ergebnis.Ausgefuehrt
+        assertTrue(r.abbruch.orEmpty().contains("Protokoll")) { r.toString() }
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertFalse(w.kioskgeraet.freigegeben)
+        // Kiosk-Start ohne Protokoll: nichts angefasst.
+        val vorher = w.kioskgeraet.aufrufe.size
+        assertInstanceOf(Ergebnis.Abgebrochen::class.java, w.ausfuehren(ein(KioskStrenge.STANDARD)))
+        assertEquals(vorher, w.kioskgeraet.aufrufe.size)
+        assertFalse(w.kioskablage.stand.aktiv)
+        // Jeder Richtlinien-Auftrag ohne Protokoll: weder Gerät noch Soll.
+        Eigenschaft.fuerAlle(PfadArbs.fall, durchlaeufe = 500) { f ->
+            val (p, freigabe) = PfadWelt.aus(f)
+            p.protokoll.fehlerAb = 1
+            p.ausfuehren(f.auftrag, freigabe)
+            assertTrue(p.geraet.aufrufe.isEmpty()) { "${f.auftrag}: ${p.geraet.aufrufe}" }
+            assertTrue(p.speicher.geschrieben.isEmpty()) { "${f.auftrag}" }
         }
     }
 }
