@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
 import de.ble1st.vigil.design.VigilTheme
@@ -24,7 +25,8 @@ fun VigilKarte(
     inhalt: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        // M7 Dl. 2: Karte als eine Einheit für TalkBack (Knöpfe darin bleiben eigene Fokusstellen).
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         shape = VigilFormen.gross,
         color = VigilTheme.farben.karte,
         contentColor = MaterialTheme.colorScheme.onSurface,

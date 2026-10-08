@@ -39,8 +39,9 @@ flock -w 3600 ~/.warden-build.lock ./gradlew --no-daemon pruefeModulgraph testDe
 
 In den JVM-Modulen sind `testDebugUnitTest` und `lintDebug` Sammeltasks für `test` bzw. `lint`.
 Referenzbilder des Komponentenkatalogs: `./gradlew :design:recordRoborazziDebug` (aufnehmen),
-`:design:verifyRoborazziDebug` (vergleichen). Release-Builds bleiben unsigniert (Schlüssel E-9 vor M7).
-CI: `.github/workflows/ci.yml` (gleicher Pflicht-Build, JDK 25, keine Secrets).
+`:design:verifyRoborazziDebug` (vergleichen). Release nur lokal über `tools/release.sh` (Schlüssel E-9 außerhalb des Repos, `docs/RELEASE-SCHLUESSEL.md`).
+**Kein CI** (E-104, Repo privat): vor jedem Commit und Release lokal `tools/pruefen.sh` – Gradle-Wrapper-Prüfsumme,
+Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test` (apkanalyzer) in einem Lauf unter dem Build-Lock.
 
 ## Emulator
 

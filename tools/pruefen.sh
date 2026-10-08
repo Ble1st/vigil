@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Lokale Prüfung vor jedem Commit und Release (E-104: kein CI auf GitHub – das Repo ist privat).
+# Ersetzt die frühere GitHub-Actions-Kette 1:1:
+#   1. Gradle-Wrapper prüfen: SHA-256 von gradle/wrapper/gradle-wrapper.jar gegen die offizielle Prüfsumme in
+#      gradle/wrapper/gradle-wrapper.jar.sha256 (Quelle: https://services.gradle.org/distributions/
+#      gradle-<version>-wrapper.jar.sha256; bei einem Wrapper-Update dort neu holen und mitcommitten).
+#   2. Unter dem Build-Lock (flock -w 3600 ~/.warden-build.lock, --no-daemon, nie parallel), JDK 25 aus
+#      ~/.gradle/jdks: pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug + Update-Probe + r8test +
+#      pruefeR8test – Debug-APK, Probe und r8test stammen damit immer aus demselben Lauf (M7-D1-Befund 1).
+# Aufruf: tools/pruefen.sh            Exit 0 = grün, 1 = Werkzeug/Wrapper, 2 = Gradle rot
+set -euo pipefail
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd -- "$REPO_DIR"
+
+JAR="gradle/wrapper/gradle-wrapper.jar"
+ERWARTET=$(tr -d ' \n\r' < "$JAR.sha256" 2>/dev/null || true)
+[[ "$ERWARTET" =~ ^[0-9a-f]{64}$ ]] || { echo "pruefen: $JAR.sha256 fehlt oder ist leer" >&2; exit 1; }
+IST=$(sha256sum -- "$JAR" | cut -d' ' -f1)
+if [[ "$IST" != "$ERWARTET" ]]; then
+    echo "pruefen: Gradle-Wrapper weicht ab ($IST ≠ $ERWARTET) – $JAR nicht verwenden" >&2
+    exit 1
+fi
+echo "pruefen: Gradle-Wrapper ok ($IST)"
+
+if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME:-}/bin/java" ]]; then
+    JAVA_HOME="$(ls -d "$HOME"/.gradle/jdks/jdk-25* 2>/dev/null | head -1 || true)"
+fi
+[[ -n "$JAVA_HOME" && -x "$JAVA_HOME/bin/java" ]] || { echo "pruefen: kein JDK 25 unter ~/.gradle/jdks" >&2; exit 1; }
+export JAVA_HOME
+
+AUFGABEN=(pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug
+    :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test)
+echo "pruefen: ./gradlew --no-daemon ${AUFGABEN[*]} (wartet auf ~/.warden-build.lock)"
+flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" || { echo "pruefen: ROT" >&2; exit 2; }
+echo "pruefen: grün – Debug-APK, Update-Probe und r8test aus diesem Lauf (Commit $(git rev-parse --short=10 HEAD)$( [[ -n "$(git status --porcelain)" ]] && echo ', Arbeitsbaum mit Änderungen'))"

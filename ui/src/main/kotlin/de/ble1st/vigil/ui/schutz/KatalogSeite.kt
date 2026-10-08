@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,13 +90,16 @@ fun KatalogInhalt(z: SchutzZustand, zurueck: (() -> Unit)?, onRichtlinie: (Katal
                     stringResource(R.string.katalog_experte, Kataloggruppen.EXPERTE.size),
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { experteOffen = !experteOffen }) {
-                    Text(
-                        stringResource(
-                            if (experteOffen) R.string.katalog_experte_verbergen else R.string.katalog_experte_zeigen,
-                        ),
-                    )
-                }
+                // M7 Dl. 2 (Barrierefreiheit): nur die Zeile ist bedienbar – vorher war der Knopf eine zweite
+                // Fokusstelle für dieselbe Aktion.
+                Text(
+                    stringResource(
+                        if (experteOffen) R.string.katalog_experte_verbergen else R.string.katalog_experte_zeigen,
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = VigilAbstand.m),
+                )
             }
             if (experteOffen) {
                 StatusBanner(

@@ -127,7 +127,7 @@ data class WaldFarben(
             linie = Color(0xFF2D322D),
             aufFlaeche = Color(0xFFE9EEEA),
             aufFlaecheGedaempft = Color(0xFFB1BAB3),
-            umriss = Color(0xFF808981),
+            umriss = Color(0xFF838C84), // M7 Dl. 2: vorher 808981 (2,99:1 auf surfaceBright)
             invers = Color(0xFFE9EEEA),
             aufInvers = Color(0xFF111512),
             inversAkzent = Color(0xFF047857),

@@ -5,9 +5,9 @@
 #   1. Vorbedingungen: Branch main, sauberer Arbeitsbaum, CHANGELOG-Abschnitt „## <version>“, Tag noch frei,
 #      Release-Fingerabdruck (tools/release-fingerprint.txt, E-98) nicht leer, keystore.properties (außerhalb des
 #      Repos, Standard ~/.vigil-keys/keystore.properties) mit storeFile/storePassword/keyAlias/keyPassword.
-#   2. Gradle unter dem Build-Lock (flock, --no-daemon, nie parallel): Pflicht-Build (pruefeModulgraph
-#      testDebugUnitTest lintDebug detekt) + assembleRelease; die Release-APK entsteht UNSIGNIERT
-#      (-PvigilReleaseSignatur=skript), weil Gradle keine Rotations-Lineage kann.
+#   2. tools/pruefen.sh (E-104 statt CI: Wrapper-Prüfsumme, Pflicht-Build, Update-Probe, r8test + pruefeR8test),
+#      danach unter dem Build-Lock (flock, --no-daemon, nie parallel) assembleRelease; die Release-APK entsteht
+#      UNSIGNIERT (-PvigilReleaseSignatur=skript), weil Gradle keine Rotations-Lineage kann.
 #   3. apksigner sign: Schema v3 (v2 dazu, v1/v4 aus); liegt eine Lineage (Standard ~/.vigil-keys/vigil-lineage),
 #      signiert das Skript v3-only mit --lineage (Schlüsselwechsel, docs/RELEASE-SCHLUESSEL.md).
 #   4. apksigner verify --print-certs -v; Zertifikat-SHA-256 des (neuesten) Signers == Fingerabdruck, sonst Abbruch.
@@ -44,7 +44,7 @@ Optionen:
   --lineage <d>                Rotations-Lineage (statt ~/.vigil-keys/vigil-lineage, falls vorhanden)
   --ohne-lineage               keine Lineage verwenden, auch wenn die Standarddatei existiert
   --fingerprint-file <d>       nur mit --dry-run: Erwartungswert statt tools/release-fingerprint.txt
-  --ohne-tests                 nur mit --dry-run: Pflicht-Build überspringen (nur assembleRelease)
+  --ohne-tests                 nur mit --dry-run: tools/pruefen.sh überspringen (nur assembleRelease)
   -h, --help                   diese Hilfe
 
 Exit: 0 ok · 1 Werkzeug · 2 Aufruf · 3 Vorbedingung · 4 Fingerabdruck fehlt · 5 keystore.properties ·
@@ -155,12 +155,15 @@ APK_NAME="vigil-$VERSION_NAME-vc$VERSION_CODE.apk"
 MAPPING_NAME="mapping-vc$VERSION_CODE.txt"
 [[ -e "$ZIEL/$APK_NAME" || -e "$ZIEL/$MAPPING_NAME" ]] && fehler 3 "$ZIEL/$APK_NAME bzw. $MAPPING_NAME existiert schon – nie überschreiben, versionCode erhöhen"
 
-# --- 2. Gradle unter dem Build-Lock ----------------------------------------------------------------------------
+# --- 2. Prüfung (tools/pruefen.sh, E-104) und Gradle unter dem Build-Lock ---------------------------------------
+if [[ $OHNE_TESTS -eq 0 ]]; then
+    hinweis "tools/pruefen.sh (Wrapper, Pflicht-Build, Update-Probe, r8test + pruefeR8test)"
+    "$SKRIPT_DIR/pruefen.sh" >&2 || fehler 6 "tools/pruefen.sh rot"
+fi
 exec 9>"$HOME/.warden-build.lock"
 hinweis "warte auf den Build-Lock (~/.warden-build.lock) …"
 flock -w 3600 9 || fehler 1 "Build-Lock nicht erhalten"
 AUFGABEN=(assembleRelease)
-[[ $OHNE_TESTS -eq 1 ]] || AUFGABEN=(pruefeModulgraph testDebugUnitTest lintDebug detekt assembleRelease)
 GRADLE_ARGS=(--no-daemon "-PvigilKeystoreProperties=$KS_PROPS" -PvigilReleaseSignatur=skript)
 [[ -n "$FP_DATEI" ]] && GRADLE_ARGS+=("-PvigilFingerprintDatei=$FP_DATEI")
 hinweis "./gradlew ${AUFGABEN[*]}"

@@ -70,9 +70,9 @@ tools/release.sh --tag          # echtes Release von main mit sauberem Arbeitsba
 ```
 
 Ablauf: Vorbedingungen (Branch `main`, sauberer Arbeitsbaum, CHANGELOG-Abschnitt `## <version> …`, Tag frei,
-Fingerabdruck in `tools/release-fingerprint.txt`, `keystore.properties` vollständig) → unter dem Build-Lock
-(`flock ~/.warden-build.lock`, `--no-daemon`) Pflicht-Build `pruefeModulgraph testDebugUnitTest lintDebug detekt` +
-`assembleRelease` (unsigniert, `-PvigilReleaseSignatur=skript`) → `apksigner sign` (Schema v3, dazu v2; mit Lineage nur
+Fingerabdruck in `tools/release-fingerprint.txt`, `keystore.properties` vollständig) → `tools/pruefen.sh`
+(E-104 statt CI: Wrapper-Prüfsumme, Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test`) → unter dem Build-Lock
+(`flock ~/.warden-build.lock`, `--no-daemon`) `assembleRelease` (unsigniert, `-PvigilReleaseSignatur=skript`) → `apksigner sign` (Schema v3, dazu v2; mit Lineage nur
 v3) → `apksigner verify --print-certs -v` + Vergleich des Zertifikat-SHA-256 mit `tools/release-fingerprint.txt`
 (Abweichung ⇒ Abbruch) → `tools/apk-pruefen.sh` (apkanalyzer: `debuggable=false`, keine Debug-/Simulator-Klassen in Dex,
 Manifest und R8-Mapping) → `release/vigil-<version>-vc<n>.apk`, `release/mapping-vc<n>.txt`, `release/SHA256SUMS`

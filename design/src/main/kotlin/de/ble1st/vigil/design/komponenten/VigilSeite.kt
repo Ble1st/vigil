@@ -25,13 +25,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import de.ble1st.vigil.design.R
 import de.ble1st.vigil.design.VigilAbstand
 
@@ -63,6 +65,11 @@ fun VigilSeite(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = VigilAbstand.kopfzeileMinHoehe)
+                    // Fokus-Reihenfolge (M7 Dl. 2): Kopf zuerst, dann Inhalt, die verankerte Rückmeldung zuletzt.
+                    .semantics {
+                        isTraversalGroup = true
+                        traversalIndex = REIHE_KOPF
+                    }
                     .padding(horizontal = VigilAbstand.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -122,6 +129,9 @@ fun VigilSeite(
     }
 }
 
+private const val REIHE_KOPF = -1f
+private const val REIHE_RUECKMELDUNG = 1f
+
 /** Test-Kennung der unten verankerten Rückmeldung (Standard). */
 const val RUECKMELDUNG_TAG: String = "vigil_rueckmeldung"
 
@@ -133,7 +143,10 @@ private fun Rueckmeldung(text: String, modifier: Modifier) {
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
         shape = MaterialTheme.shapes.medium,
         shadowElevation = VigilAbstand.xs,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+            traversalIndex = REIHE_RUECKMELDUNG
+        },
     ) {
         Text(
             text = text,

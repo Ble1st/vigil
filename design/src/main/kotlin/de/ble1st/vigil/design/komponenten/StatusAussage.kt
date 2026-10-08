@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ble1st.vigil.design.StatusStufe
@@ -34,7 +36,11 @@ fun StatusAussage(
         return
     }
     val farbe = VigilTheme.farben.status(stufe).akzent
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+    // M7 Dl. 2: Statusaussage als Live-Region (TalkBack liest eine Änderung vor) und als eine Einheit.
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(VigilAbstand.s),
+    ) {
         Icon(
             painter = painterResource(stufe.symbol),
             contentDescription = stringResource(stufe.wort),

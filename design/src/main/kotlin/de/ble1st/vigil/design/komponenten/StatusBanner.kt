@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.design.VigilAbstand
@@ -42,8 +44,10 @@ fun StatusBanner(
 ) {
     val f = VigilTheme.farben.status(stufe)
     Row(
+        // M7 Dl. 2: Banner als Live-Region und eine Einheit (Statuswort + Titel + Text am Stück).
         modifier = modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .height(IntrinsicSize.Min)
             .clip(VigilFormen.mittel)
             .background(f.container),

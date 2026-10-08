@@ -1,52 +1,48 @@
 package de.ble1st.vigil.ui
 
-import de.ble1st.vigil.kern.waechter.Waechter
-import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollInhalt
-import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollZustand
-import de.ble1st.vigil.ui.schutz.AppsInhalt
-import de.ble1st.vigil.ui.schutz.AppsZustand
-import de.ble1st.vigil.ui.schutz.Appsaktionen
-import de.ble1st.vigil.ui.schutz.EingabeInhalt
-import de.ble1st.vigil.ui.waechter.MeldungenInhalt
-import de.ble1st.vigil.ui.waechter.MeldungenZustand
-import de.ble1st.vigil.ui.waechter.Meldungsaktionen
-import de.ble1st.vigil.ui.waechter.WaechterDetailInhalt
-import de.ble1st.vigil.ui.waechter.WaechterInhalt
-import de.ble1st.vigil.ui.waechter.WaechterZustand
-import de.ble1st.vigil.ui.waechter.Waechterlogik
-import de.ble1st.vigil.ui.nachweis.KachelPhase
-import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenInhalt
-import de.ble1st.vigil.ui.einstellungen.Pineingabe
-import de.ble1st.vigil.ui.einstellungen.PinPhase
-import de.ble1st.vigil.ui.einstellungen.PinAendernZustand
-import de.ble1st.vigil.ui.einstellungen.PinAendernInhalt
-import de.ble1st.vigil.ui.einstellungen.InfoInhalt
-import de.ble1st.vigil.kern.aenderung.Kachelart
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.aenderung.Kachelart
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.einstellungen.EinstellungenInhalt
 import de.ble1st.vigil.ui.einstellungen.EinstellungenZustand
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
+import de.ble1st.vigil.ui.einstellungen.InfoInhalt
+import de.ble1st.vigil.ui.einstellungen.PinAendernInhalt
+import de.ble1st.vigil.ui.einstellungen.PinAendernZustand
+import de.ble1st.vigil.ui.einstellungen.PinPhase
+import de.ble1st.vigil.ui.einstellungen.Pineingabe
 import de.ble1st.vigil.ui.einstellungen.WerteInhalt
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
+import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenInhalt
+import de.ble1st.vigil.ui.nachweis.KachelPhase
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.nachweis.PinInhalt
 import de.ble1st.vigil.ui.nachweis.UrteilInhalt
 import de.ble1st.vigil.ui.protokoll.ProtokollInhalt
 import de.ble1st.vigil.ui.protokoll.ProtokollZustand
 import de.ble1st.vigil.ui.protokoll.Protokollaktionen
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollInhalt
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollZustand
+import de.ble1st.vigil.ui.schutz.AppsInhalt
+import de.ble1st.vigil.ui.schutz.AppsZustand
+import de.ble1st.vigil.ui.schutz.Appsaktionen
+import de.ble1st.vigil.ui.schutz.EingabeInhalt
 import de.ble1st.vigil.ui.schutz.KatalogInhalt
 import de.ble1st.vigil.ui.schutz.RichtlinieInhalt
 import de.ble1st.vigil.ui.schutz.SchutzInhalt
@@ -63,6 +59,13 @@ import de.ble1st.vigil.ui.start.StartInhalt
 import de.ble1st.vigil.ui.start.StartViewModel
 import de.ble1st.vigil.ui.start.StartZustand
 import de.ble1st.vigil.ui.start.Stufenvorschau
+import de.ble1st.vigil.ui.waechter.MeldungenInhalt
+import de.ble1st.vigil.ui.waechter.MeldungenZustand
+import de.ble1st.vigil.ui.waechter.Meldungsaktionen
+import de.ble1st.vigil.ui.waechter.WaechterDetailInhalt
+import de.ble1st.vigil.ui.waechter.WaechterInhalt
+import de.ble1st.vigil.ui.waechter.WaechterZustand
+import de.ble1st.vigil.ui.waechter.Waechterlogik
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -94,6 +97,23 @@ class SeitenBilderTest {
             regel.pruefeKeinAbgeschnittenerText()
             regel.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (d) "dunkel" else "hell"}.png")
         }
+    }
+
+    /**
+     * M7 Dl. 2: dieselbe Seite bei **200 % Schrift** (hell), Bild `<name>_200.png`; kein Text abgeschnitten.
+     * Die zehn wichtigsten Seiten (Start, Schutz, Katalog, Wächter, Meldungen, Protokoll, Export, Einstellungen, Info,
+     * PIN-Abfrage) – Plan §6.1 „Komponentenkatalog hell/dunkel/200 %“.
+     */
+    private fun bild200(name: String, inhalt: @Composable () -> Unit) {
+        regel.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                VigilTheme(dunkel = false) { inhalt() }
+            }
+        }
+        regel.waitForIdle()
+        regel.pruefeKeinAbgeschnittenerText()
+        regel.onRoot().captureRoboImage("src/test/screenshots/${name}_200.png")
     }
 
     private val lage =
@@ -280,5 +300,88 @@ class SeitenBilderTest {
             {},
             {},
         )
+    }
+
+    // --- M7 Dl. 2: Update und Info mit Betriebslage (neu aufgenommen), 200 % für die zehn wichtigsten Seiten ---
+
+    private val betrieb = de.ble1st.vigil.ui.einstellungen.Betriebsbild(
+        signatur = de.ble1st.vigil.kern.betrieb.Signaturstatus.KEIN_FINGERABDRUCK,
+        integritaet = emptyList(),
+        fingerabdruckKurz = "AB:AB:AB:AB … AB:AB:AB:AB",
+        releaseKurz = null,
+        backup = false,
+        keystoreStufe = "TEE",
+        selbstschutz = false to false,
+        selbstschutzImSoll = false,
+        prozessenden = emptyList(),
+    )
+
+    private fun infoInhalt(): @Composable () -> Unit {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        return { InfoInhalt(l.copy(versionName = "0.8.0", versionCode = 8, buildTyp = "debug"), {}, betrieb) }
+    }
+
+    @Test fun infoBetrieb() = bild("info_betrieb", infoInhalt())
+
+    @Test fun update() = bild("update") {
+        de.ble1st.vigil.ui.einstellungen.UpdateInhalt(
+            de.ble1st.vigil.ui.einstellungen.UpdateZustand(
+                de.ble1st.vigil.ui.einstellungen.Updatebild(
+                    "0.8.0",
+                    8,
+                    true,
+                    null,
+                    letztes = null,
+                    start = null,
+                    sitzungOffen = false,
+                ),
+                gelesen = true,
+            ),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+
+    @Test fun start200() = bild200("start_festung") { StartInhalt(start(lage)) {} }
+
+    @Test fun schutz200() = bild200("schutz_stufe") { SchutzInhalt(schutz(), {}, Schutzaktionen()) }
+
+    @Test fun katalog200() = bild200("katalog") { KatalogInhalt(schutz(), {}) {} }
+
+    @Test fun waechter200() = bild200("waechter") { WaechterInhalt(waechterZustand, {}, {}, {}, {}) }
+
+    @Test fun meldungen200() = bild200("meldungen") {
+        MeldungenInhalt(MeldungenZustand(Waechterlogik.meldungen(M4Beispiele.zeilen), true), {}, Meldungsaktionen())
+    }
+
+    @Test fun protokoll200() = bild200("protokoll") {
+        ProtokollInhalt(
+            ProtokollZustand(Beispielprotokoll.zeilen, true, Kettenbefund.Intakt(120), sichtbar = 8),
+            {},
+            Protokollaktionen(),
+        )
+    }
+
+    @Test fun export200() = bild200("export") {
+        de.ble1st.vigil.ui.protokoll.ExportInhalt(
+            de.ble1st.vigil.ui.protokoll.ExportZustand(M6Beispiele.exportbild, gelesen = true),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+
+    @Test fun einstellungen200() = bild200("einstellungen") {
+        EinstellungenInhalt(einstellungen(), {}, Einstellungswege(), {}, {}) {}
+    }
+
+    @Test fun info200() = bild200("info_betrieb", infoInhalt())
+
+    @Test fun nachweisPin200() {
+        val fluss = Nachweisfluss(TestOberflaeche(), MainScope()) { _: Ergebnis? -> }
+        bild200("nachweis_pin") { PinInhalt(Dialogzustand.Pin(ziffern = 2), fluss) }
     }
 }

@@ -312,7 +312,7 @@ Abnahme (200 % Schrift ohne Wortbruch, TalkBack-Überschriften, 48 dp).
 | Linie (`stroke_card`, `surfaceVariant`) | `#E2E8E3` | `#2D322D` | Linien statt Rahmen |
 | `onSurface` | `#18211C` | `#E9EEEA` | |
 | `onSurfaceVariant` (Fließtext) | `#4B5A50` (7,09:1) | `#B1BAB3` (8,56:1 auf Karte) | ≥ 7:1 |
-| `outline` | `#66756B` | `#808981` | Nicht-Text ≥ 3:1 |
+| `outline` | `#66756B` | `#838C84` (M7 Dl. 2, vorher `#808981`: 2,99:1 auf `surfaceBright`) | Nicht-Text ≥ 3:1 |
 | `inverseSurface` / `inverseOnSurface` / `inversePrimary` | `#232824` / `#F3F6F3` / `#34D399` | `#E9EEEA` / `#111512` / `#047857` | Snackbar |
 | **Akzent `primary`** (Wald, Moos) | `#3A5C12` auf `#FFFFFF` (7,72:1) | `#C5E1A5` auf `#1A2E05` (10,2:1) | nur Hauptknopf, Fortschrittslinie, Listensymbole, Abschnittsköpfe, Auswahl, Schalter – **nie** Statusaussage, nie Fläche |
 | PIN-Taste | `#E3EBD3` / Aufdruck `#2E4A10` | `#2A3A1C` / `#DDEBC8` | tonale Akzentfläche |
@@ -739,10 +739,12 @@ Bestätigungswörter in Berichten; Test-PIN nur als „Test-PIN“.
 11. Jeder Wächter benutzt `WaechterLeser` + Bewerter; jede Automatik ist ein `:kern`-Automat (keine Logik in Empfängern).
 
 **Statische Prüfung:** Android Lint (`warningsAsErrors` für Sicherheits-Checks), detekt mit Projektregeln
-[Wissen: Kompatibilität detekt ↔ Kotlin 2.4 in M0 prüfen; sonst nur Lint + Konsist]. **CI (GitHub Actions):**
-`pruefeModulgraph :kern:test testDebugUnitTest :pruefung-architektur:test lintDebug detekt assembleDebug` auf
-Ubuntu mit JDK 25; Gradle-Wrapper-Prüfung; keine Geheimnisse, kein Signieren, kein Release-Build, keine Secrets im
-Repository.
+[Wissen: Kompatibilität detekt ↔ Kotlin 2.4 in M0 prüfen; sonst nur Lint + Konsist]. ~~**CI (GitHub Actions)**~~
+*(E-104: kein CI auf GitHub – das Repo ist privat)*: **lokale Prüfung `tools/pruefen.sh`** vor jedem Commit und Release
+– Gradle-Wrapper-Prüfsumme (`gradle/wrapper/gradle-wrapper.jar.sha256`, offizieller Wert von services.gradle.org),
+dann unter dem Build-Lock `pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug assembleUpdateProbe
+assembleR8test pruefeR8test` mit JDK 25; keine Geheimnisse, kein Signieren, kein Release-Build (Release nur über
+`tools/release.sh`, das `tools/pruefen.sh` als Vorbedingung ruft).
 
 ---
 
@@ -972,6 +974,7 @@ Multimodul-Gerüst].
 | E-100 *(Supervisor, M7 Dl. 2)* | **Keine automatische Aufhebung einer Installationssperre vor dem Selbstupdate:** Steht `DISALLOW_INSTALL_APPS` (Installationssperre) im Soll, hebt Vigil sie für ein Selbstupdate **nicht** selbst auf; die Regel „keine Installationssperre“ bleibt VERLETZT, bis der Nutzer die Sperre über den Änderungspfad (PIN) zurücknimmt, und L7 erklärt das (offene Session ⇒ neue Sperre verweigert) | `kern/update/Updateregeln` (unverändert), Seite Update (Hinweistext) |
 | E-101 *(Supervisor, M7 Dl. 2)* | **Update-Probe = aktueller `versionCode` + 1** automatisch (kein eigener Wert): Mit 0.8.0 (vc 8) trägt die Probe vc 9 und `versionName` `0.8.0-probe` | `app/build.gradle.kts` (`onVariants` für `updateProbe`) |
 | E-102 *(Supervisor, M7 Dl. 2)* | **Parallelarbeit im geteilten Arbeitsbaum:** Testagenten committen nur ihre eine Berichtsdatei mit `git commit -o <Datei>`; Implementierungsagenten stagen (`git add` gezielter Dateien) **nur unmittelbar vor dem Commit**, nie `git add -A`/`git stash`; `git pull --rebase` nur bei sauberem `git status` (Zwischenfall M7 Dl. 1: geteilter Index) | `docs/STAND.md` Abschnitt „Arbeitsregeln“ |
+| E-104 *(Nutzer, 08.10.2026, M7 Dl. 2)* | **Kein CI auf GitHub:** das Repo ist privat, es gibt keine GitHub-Actions-Pipeline. `.github/workflows/ci.yml` entfällt; Ersatz ist die lokale Prüfung `tools/pruefen.sh` (Wrapper-Prüfsumme + bisherige CI-Kette inkl. `assembleR8test pruefeR8test`, unter `flock`, `--no-daemon`, JDK 25) vor jedem Commit und Release; `tools/release.sh` ruft sie als Vorbedingung | §6.4, README, `docs/STAND.md` Arbeitsregeln, `tools/pruefen.sh`, `tools/release.sh` |
 
 **Arbeitsmodus (Nutzer):** Nach M0 laufen Umsetzung (Opus) und Emulatortest (Sonnet) abwechselnd bis M7 ohne
 Rückfragen; Rückfragen nur für E-9 (Schlüssel) und E-20 (`locksettings`).
