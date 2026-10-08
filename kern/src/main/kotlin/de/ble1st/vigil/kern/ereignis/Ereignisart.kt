@@ -71,3 +71,15 @@ const val SPRUNG_MS: String = "sprungMs"
 const val IDS: String = "ids"
 const val ANZAHL: String = "anzahl"
 const val MINUTEN: String = "minuten"
+
+/** Anzeigename (App-Label, Zertifikat-Kurzform) – Meldetexte nennen ihn statt der Rohkennung. */
+const val NAME: String = "name"
+
+/** Rohkennungen und Einzelheiten (Komponente, Verwaltungspaket) – nur im Detail einer Meldung. */
+const val DETAIL: String = "detail"
+
+/** Klartext eines Befunds (Sicherheitsprotokoll). */
+const val TEXT: String = "text"
+
+/** Herkunft eines Sicherheitsprotokoll-Eintrags („laufend“, „vor Neustart“). */
+const val HERKUNFT: String = "herkunft"

@@ -27,6 +27,14 @@ import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignisart.APP_AUFFAELLIG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.AUTOFILL_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BEDIENUNGSHILFE_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.OVERLAY_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.ZUGRIFF_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisse
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
@@ -41,9 +49,21 @@ import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
+import de.ble1st.vigil.kern.waechter.Mengenwaechter
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Waechter.AUTOFILL
+import de.ble1st.vigil.kern.waechter.Waechter.BEDIENUNGSHILFEN
+import de.ble1st.vigil.kern.waechter.Waechter.BENACHRICHTIGUNGSZUGRIFF
+import de.ble1st.vigil.kern.waechter.Waechter.GERAETEADMINS
+import de.ble1st.vigil.kern.waechter.Waechter.INSTALL_ERLAUBNIS
+import de.ble1st.vigil.kern.waechter.Waechter.OVERLAY
+import de.ble1st.vigil.kern.waechter.Waechterlauf
+import de.ble1st.vigil.kern.waechter.Waechterumgebung
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.Taktwaechter
@@ -57,6 +77,14 @@ import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Takte
+import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
+import de.ble1st.vigil.waechter.AdbLeser
+import de.ble1st.vigil.waechter.AppOpsLeser
+import de.ble1st.vigil.waechter.AutofillLeser
+import de.ble1st.vigil.waechter.BedienungshilfenLeser
+import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
+import de.ble1st.vigil.waechter.GeraeteadminLeser
+import de.ble1st.vigil.waechter.Paketlage
 import java.io.OutputStream
 
 /**
@@ -148,12 +176,53 @@ class Dienste(context: Context) {
     val kette: Kettenwaechter =
         Kettenwaechter(daten.protokoll::pruefen, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
 
-    /** Laufzeit (M4): Strang, Verteiler; Gesundheit, Takte und Boot-Abgleich beim ersten Gebrauch. */
+    /** Paketlage der Leser: Dritt-App = nicht System, nicht Vigil, nicht in der Eingabe-Freigabe (Einstellungen). */
+    private val paketlage: Paketlage = Paketlage(app) { daten.werte.lesen().eingabeFreigabe }
+
+    /** Ports und Senken der Wächter K-B: Grundlinien, Gesundheit, Pipeline (auf dem Strang). */
+    private val waechterumgebung: Waechterumgebung =
+        Waechterumgebung(daten.grundlinien, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
+
+    /** Die Wächter K-B (#1–#11): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
+    val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
+
+    private fun waechterlaeufe(): List<Waechterlauf> {
+        val u = waechterumgebung
+        return listOf(
+            Mengenwaechter(
+                BEDIENUNGSHILFEN, BEDIENUNGSHILFE_NEU, BedienungshilfenLeser(app, paketlage), u, ::mitDetail,
+            ),
+            Mengenwaechter(BENACHRICHTIGUNGSZUGRIFF, ZUGRIFF_NEU, BenachrichtigungszugriffLeser(app, paketlage), u),
+            Mengenwaechter(GERAETEADMINS, GERAETEADMIN_NEU, GeraeteadminLeser(app, paketlage), u, ::mitDetail),
+            Mengenwaechter(AUTOFILL, AUTOFILL_NEU, AutofillLeser(app, paketlage), u),
+            Mengenwaechter(OVERLAY, OVERLAY_NEU, AppOpsLeser.overlay(app, paketlage), u),
+            Mengenwaechter(INSTALL_ERLAUBNIS, APP_AUFFAELLIG, AppOpsLeser.installieren(app, paketlage), u) { e ->
+                Mengenwaechter.standardNutzlast(e) + (BEFUND to BEFUND_INSTALLIEREN)
+            },
+            AdbWaechter(
+                AdbLeser(app),
+                u,
+                einfuehrungFertig = { daten.einfuehrung.lesen().abgeschlossen },
+                debuggingImSoll = { DEBUGGING in daten.soll.lesen().ids },
+                abgleich = { abgleich.laufen() },
+            ),
+        )
+    }
+
+    /**
+     * Grundlinie eines Wächters übernehmen (Nutzer-CA „übernehmen“, Plan §5.1 #8) – nur mit **frischer PIN im selben
+     * Vorgang** (E-49, `Nachweisstelle.mitPin`), auf dem Strang aufrufen. Oberfläche in Dl. 4.
+     */
+    fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { waechter.uebernehmen(w) }
+
+    /** Laufzeit (M4): Strang, Verteiler; Gesundheit, Takte, Boot-Abgleich und Wächter beim ersten Gebrauch. */
     val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
         Ablaeufe(
             gesundheit,
             Taktwaechter(abgleich, kette) { ereignisse.abschliessen() },
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
+            waechter,
         )
     }
 
@@ -181,6 +250,10 @@ class Dienste(context: Context) {
     /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]); Takte planen (KEEP). */
     fun starten() = strang.einreihen {
         startroutine()
+        // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
+        verteiler.anmelden(waechter)
+        runCatching { Log.i(TAG, laufzeit.dienststart()) }
+            .onFailure { Log.e(TAG, "Wächter beim Start: ${it.javaClass.simpleName}") }
         // E-59, Inventur #61: Kanäle anlegen und das Benachrichtigungsrecht als Device Owner selbst gewähren.
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
         Log.i(TAG, "Benachrichtigungsrecht selbst gewährt: ${Selbstgewaehrung(app).benachrichtigungen()}")
@@ -200,6 +273,10 @@ class Dienste(context: Context) {
         check(e == Selbsttestergebnis.Bestanden) { "Prüfstellen-Selbsttest gescheitert" }
         return "bestanden"
     }
+
+    /** Nutzlast mit Komponente im Detail (Bedienungshilfe, Geräteadmin): Paket und Name wie üblich. */
+    private fun mitDetail(e: Element): Map<String, String> =
+        Mengenwaechter.standardNutzlast(e) + (DETAIL to e.schluessel)
 
     /** Eigene Laufzeitwirkungen (Besitzlisten, M5) – der Soll-Abgleich meldet sie nie als „zuviel“. */
     private fun eigeneLaufzeit(): Set<KatalogId> = daten.besitz.lesen().getOrThrow().values.flatten()
@@ -298,5 +375,7 @@ class Dienste(context: Context) {
 
     private companion object {
         const val TAG = "Vigil"
+        val DEBUGGING = KatalogId("debugging")
+        const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"
     }
 }

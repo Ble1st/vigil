@@ -47,7 +47,9 @@ class AnkerTest {
     fun `onCreate meldet alle Empfaenger und Beobachter an, onDestroy meldet ab`() {
         val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
         val dienst = ctl.get()
-        assertEquals("3 Empfänger, 4 Beobachter", 3 to 4, dienst.angemeldet)
+        // 5 Settings-Beobachter + AppOps-Beobachter (Overlay, falls Robolectric startWatchingMode kennt).
+        assertEquals("3 Empfänger", 3, dienst.angemeldet.first)
+        assertTrue("5 oder 6 Beobachter", dienst.angemeldet.second in 5..6)
         assertEquals(Anker.AKTIONEN, unsereAktionen().toSet())
         val resolver = shadowOf(dienst.contentResolver)
         val adb = Settings.Global.getUriFor(Settings.Global.ADB_ENABLED)

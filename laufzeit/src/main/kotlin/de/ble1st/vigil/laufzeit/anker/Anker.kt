@@ -1,5 +1,6 @@
 package de.ble1st.vigil.laufzeit.anker
 
+import android.app.AppOpsManager
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
@@ -18,22 +19,33 @@ import android.provider.Settings
  *
  * Empfänger: Bildschirm an/aus, Entsperren, USB-Zustand, USB-Gerät/-Zubehör angesteckt, Zeit und Zeitzone,
  * Herunterfahren, SIM-Zustand (ein Filter); Paket neu/ersetzt/entfernt (Schema `package`); Datenträger ein/aus
- * (Schema `file`). Beobachter: Bedienungshilfen, Benachrichtigungszugriff, ADB, Entwickleroptionen.
+ * (Schema `file`). Beobachter: Bedienungshilfen, Benachrichtigungszugriff, ADB, Entwickleroptionen, Autofill-Dienst
+ * (M4 Dl. 2) und AppOps „Über anderen Apps einblenden“ (`startWatchingMode`, #5; ohne `WATCH_APPOPS` meldet
+ * Android womöglich nur eigene Änderungen [Wissen, ungeprüft] – Pakete, Dienststart und 6-h-Lauf holen nach).
  * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
  */
 class Anker(private val ziel: (Systemereignis) -> Unit) {
     private val empfaenger = mutableListOf<BroadcastReceiver>()
     private val beobachter = mutableListOf<ContentObserver>()
+    private var appOps: AppOpsManager.OnOpChangedListener? = null
 
     val empfaengerZahl: Int get() = empfaenger.size
-    val beobachterZahl: Int get() = beobachter.size
+    val beobachterZahl: Int get() = beobachter.size + if (appOps != null) 1 else 0
 
     fun anmelden(context: Context) {
-        if (empfaenger.isNotEmpty() || beobachter.isNotEmpty()) return
+        if (empfaenger.isNotEmpty() || beobachter.isNotEmpty() || appOps != null) return
         registrieren(context, systemFilter())
         registrieren(context, paketFilter())
         registrieren(context, datentraegerFilter())
         BEOBACHTET.forEach { (uri, signal) -> beobachten(context.contentResolver, uri, signal) }
+        overlayBeobachten(context)
+    }
+
+    private fun overlayBeobachten(context: Context) {
+        val l = AppOpsManager.OnOpChangedListener { _, _ -> ziel(Systemereignis(Signal.OVERLAY_RECHT, wand(), lauf())) }
+        val ops = context.getSystemService(AppOpsManager::class.java) ?: return
+        val ok = runCatching { ops.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, null, l) }.isSuccess
+        if (ok) appOps = l
     }
 
     fun abmelden(context: Context) {
@@ -41,6 +53,8 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
         empfaenger.clear()
         beobachter.forEach { runCatching { context.contentResolver.unregisterContentObserver(it) } }
         beobachter.clear()
+        appOps?.let { l -> runCatching { context.getSystemService(AppOpsManager::class.java)?.stopWatchingMode(l) } }
+        appOps = null
     }
 
     private fun registrieren(context: Context, filter: IntentFilter) {
@@ -67,6 +81,9 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
 
         /** Benachrichtigungszugriff (`Settings.Secure.ENABLED_NOTIFICATION_LISTENERS`, nicht öffentlich). */
         const val BENACHRICHTIGUNGSZUGRIFF: String = "enabled_notification_listeners"
+
+        /** Autofill-Dienst (`Settings.Secure.AUTOFILL_SERVICE`, nicht öffentlich, aber lesbar). */
+        const val AUTOFILL_DIENST: String = "autofill_service"
 
         private val SYSTEM = mapOf(
             Intent.ACTION_SCREEN_ON to Signal.BILDSCHIRM_AN,
@@ -95,6 +112,7 @@ class Anker(private val ziel: (Systemereignis) -> Unit) {
             Settings.Secure.getUriFor(BENACHRICHTIGUNGSZUGRIFF) to Signal.BENACHRICHTIGUNGSZUGRIFF,
             Settings.Global.getUriFor(Settings.Global.ADB_ENABLED) to Signal.ADB,
             Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) to Signal.ENTWICKLEROPTIONEN,
+            Settings.Secure.getUriFor(AUTOFILL_DIENST) to Signal.AUTOFILL,
         )
 
         private fun systemFilter() = IntentFilter().apply { SYSTEM.keys.forEach(::addAction) }

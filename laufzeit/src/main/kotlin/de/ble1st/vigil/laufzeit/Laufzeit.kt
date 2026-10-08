@@ -7,12 +7,18 @@ import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Schrittausgang
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
+import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 
 /** Die Wächter und Abläufe der Takte, gebündelt (gebaut von `:app/Dienste`). */
 class Taktwaechter(val abgleich: Abgleichlauf, val kette: Kettenwaechter, val flutAbschliessen: () -> Unit)
 
-/** Gesundheit, Takt-Wächter und Boot-Abgleich (gebaut von `:app/Dienste`). */
-class Ablaeufe(val gesundheit: Gesundheit, val takt: Taktwaechter, val bootabgleich: Bootabgleich)
+/** Gesundheit, Takt-Wächter, Boot-Abgleich und die Wächter K-B (gebaut von `:app/Dienste`). */
+class Ablaeufe(
+    val gesundheit: Gesundheit,
+    val takt: Taktwaechter,
+    val bootabgleich: Bootabgleich,
+    val waechter: Waechterbereich,
+)
 
 /**
  * Die Laufzeit-Bausteine eines Prozesses (Plan §2.2 `:laufzeit`), gebaut von `:app/Dienste` (Verdrahtung von Hand):
@@ -29,17 +35,26 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         private set
 
     /**
-     * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), offene Flutschutz-Zusammenfassungen. Hooks:
-     * Nachholung der Wächter-Grundlinien (M4 Dl. 2/3), Termin-Selbstheilung (M5).
+     * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), Nachholung aller Wächter K-B gegen ihre
+     * Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen. Hook: Termin-Selbstheilung (M5).
      */
     fun sechsStunden(): String {
         val t = ablaeufe.takt
         val a = t.abgleich.laufen()
         val k = t.kette.laufen()
+        val w = ablaeufe.waechter.alle()
         runCatching(t.flutAbschliessen)
         val abgleich = a.ausfall?.let { "Ausfall ($it)" }
             ?: "abweichend=${a.befund?.abweichend?.size ?: 0} unlesbar=${a.befund?.unlesbar?.size ?: 0}"
-        return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Grundlinien: ab Dl. 2/3; Termine: ab M5"
+        val ausfall = w.count { it.ausfall != null }
+        val waechter = "${w.size} gelaufen, ${w.sumOf { it.ereignisse }} Ereignisse, $ausfall Ausfall"
+        return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Wächter $waechter; Termine: ab M5"
+    }
+
+    /** Dienststart (Prozessstart): alle Wächter K-B einmal gegen ihre Grundlinien (Warden „bei Dienststart“). */
+    fun dienststart(): String {
+        val w = ablaeufe.waechter.alle()
+        return "Dienststart: ${w.size} Wächter, ${w.sumOf { it.ereignisse }} Ereignisse"
     }
 
     /** 24-h-Lauf: Hook Berechtigungs-Wächter (M4 Dl. 3), Auto-Revoke-Zustand (M6, E-17). */

@@ -24,11 +24,13 @@ enum class Signal {
     DATENTRAEGER_EIN,
     DATENTRAEGER_AUS,
 
-    // Beobachter (ContentObserver)
+    // Beobachter (ContentObserver, AppOps)
     BEDIENUNGSHILFEN,
     BENACHRICHTIGUNGSZUGRIFF,
     ADB,
     ENTWICKLEROPTIONEN,
+    AUTOFILL,
+    OVERLAY_RECHT,
 
     // Device-Admin-Rückrufe (VigilAdminEmpfaenger)
     PASSWORT_FALSCH,
