@@ -99,8 +99,15 @@ object Kennungen {
     fun merkmal(k: Kennung, roh: String): String =
         if (k.art == Kennungsart.NAME) kurzname(roh) + "#" + pruefwert(roh) else roh
 
-    /** Anzeige eines Merkmals. */
-    fun anzeige(k: Kennung, merkmal: String): String = when (k.art) {
+    /** Anzeige eines Merkmals; E-74: ein nicht gesetzter Wert (leer) heißt „nicht gesetzt“. */
+    fun anzeige(k: Kennung, merkmal: String): String = when {
+        k.art != Kennungsart.TEXT && merkmal.substringBeforeLast('#').isEmpty() -> NICHT_GESETZT
+        else -> anzeigeGesetzt(k, merkmal)
+    }
+
+    private const val NICHT_GESETZT = "nicht gesetzt"
+
+    private fun anzeigeGesetzt(k: Kennung, merkmal: String): String = when (k.art) {
         Kennungsart.NAME -> "„${merkmal.substringBeforeLast('#')}“"
         Kennungsart.TEXT -> merkmal.ifEmpty { "keiner" }
         Kennungsart.SCHALTER, Kennungsart.CAPTIVE -> when (merkmal) {

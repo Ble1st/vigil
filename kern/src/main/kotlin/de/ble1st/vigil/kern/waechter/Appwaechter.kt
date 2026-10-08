@@ -311,29 +311,29 @@ class BerechtigungsWaechter(
     override fun laufen(): Laufbericht {
         val an = runCatching(aktiv).getOrDefault(false)
         val apps = if (an) runCatching { q.leser.lesen() }.getOrNull() else null
-        val vertraut = if (an) runCatching { q.stand().vertraut }.getOrNull() else null
+        val stand = if (an) runCatching { q.stand() }.getOrNull() else null
         return when {
             !an -> {
                 u.gesundheit.erfolg(waechter)
                 Laufbericht(waechter, "aus (permission_guard nicht im Soll)")
             }
             apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
-            vertraut == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
-            else -> durchgehen(apps, vertraut)
+            stand == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
+            else -> durchgehen(apps, stand.vertraut, stand.entzogen)
         }
     }
 
-    private fun durchgehen(apps: List<App>, vertraut: Set<String>): Laufbericht {
-        val ziele = Berechtigungen.ziele(apps, vertraut, q.eigenesPaket)
-        val gescheitert = ziele.filterNot { behandeln(it) }.map { it.name }
+    private fun durchgehen(apps: List<App>, vertraut: Set<String>, entzogen: Map<String, Set<String>>): Laufbericht {
+        val ziele = Berechtigungen.ziele(apps, vertraut, q.eigenesPaket, entzogen)
+        val gescheitert = ziele.filterNot { behandeln(it, Berechtigungen.offen(it, entzogen)) }.map { it.name }
         if (gescheitert.isNotEmpty()) return u.ausfall(waechter, "Entzug gescheitert: ${gescheitert.joinToString()}")
         u.gesundheit.erfolg(waechter)
-        return Laufbericht(waechter, "${apps.size} Apps, ${ziele.size} verdächtig mit gewährten Rechten")
+        return Laufbericht(waechter, "${apps.size} Apps, ${ziele.size} verdächtig mit offenen gefährlichen Rechten")
     }
 
-    private fun behandeln(a: App): Boolean {
-        val rechte = a.gewaehrt.joinToString { AppBewerter.kurz(it) }
-        return when (val e = runCatching { entziehen(a.paket, a.gewaehrt) }.getOrNull()) {
+    private fun behandeln(a: App, offen: Set<String>): Boolean {
+        val rechte = offen.sorted().joinToString { AppBewerter.kurz(it) }
+        return when (val e = runCatching { entziehen(a.paket, offen) }.getOrNull()) {
             is Ergebnis.Ausgefuehrt -> {
                 u.zustand(waechter, "Rechte entzogen: ${a.name} ($rechte)")
                 q.mitteilen(Berechtigungen.mitteilung(a, rechte))
@@ -350,17 +350,29 @@ class BerechtigungsWaechter(
 
 /** Reine Regeln des Berechtigungs-Wächters (Eigenschaft PP1). */
 object Berechtigungen {
-    /** Verdächtige, nicht vertraute Dritt-Apps mit mindestens einem gewährten gefährlichen Recht. */
-    fun ziele(apps: List<App>, vertraut: Set<String>, eigen: String): List<App> = apps.filter {
-        !it.system && it.paket != eigen && it.paket !in vertraut && it.gewaehrt.isNotEmpty() &&
+    /**
+     * Verdächtige, nicht vertraute Dritt-Apps mit mindestens einem **offenen** gefährlichen Recht – E-73: gewährt
+     * oder nur angefordert und noch nicht von Vigil verweigert ([entzogen]); auch nie erteilte werden festgenagelt.
+     */
+    fun ziele(
+        apps: List<App>,
+        vertraut: Set<String>,
+        eigen: String,
+        entzogen: Map<String, Set<String>> = emptyMap(),
+    ): List<App> = apps.filter {
+        !it.system && it.paket != eigen && it.paket !in vertraut && offen(it, entzogen).isNotEmpty() &&
             AppBewerter.verdaechtig(it)
     }.sortedBy { it.paket }
+
+    /** Gewährte und angeforderte gefährliche Rechte, die Vigil noch nicht verweigert hat (E-73). */
+    fun offen(a: App, entzogen: Map<String, Set<String>>): Set<String> =
+        (a.gewaehrt + a.angefordert).toSortedSet() - entzogen[a.paket].orEmpty()
 
     fun mitteilung(a: App, rechte: String): Mitteilung = Mitteilung(
         stufe = Meldestufe.WARNUNG,
         schluessel = "rechte:${a.paket}",
         titel = "Rechte entzogen: ${a.name}",
-        text = "Vigil hat der auffälligen App „${a.name}“ gefährliche Rechte entzogen ($rechte).",
+        text = "Vigil hat der auffälligen App „${a.name}“ gefährliche Rechte entzogen bzw. gesperrt ($rechte).",
         detail = "Paket ${a.paket}",
         ziel = Meldeziel.APPS,
         aktion = "Ansehen",

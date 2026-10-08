@@ -93,10 +93,27 @@ class SicherheitsprotokollTest {
     @Test
     fun `Systemruecknahme beim Start - nur im Soll und fehlt ist Warnung`() {
         val ein = e(Sicherheitstag.USER_RESTRICTION_REMOVED, "NULL", "0", "no_cellular_2g")
-        fun mit(l: RestriktionLage) = SicherheitslogBewerter.einordnen(ein, eigen, "7") { l }?.stufe
+        fun mit(l: RestriktionLage) = SicherheitslogBewerter.einordnen(ein, eigen, "7", { l })?.stufe
         assertEquals(Meldestufe.WARNUNG, mit(RestriktionLage.IM_SOLL_FEHLT))
         assertEquals(Meldestufe.HINWEIS, mit(RestriktionLage.IM_SOLL_GESETZT))
         assertEquals(Meldestufe.HINWEIS, mit(RestriktionLage.NICHT_IM_SOLL))
+    }
+
+    @Test
+    fun `E-71 Detail nennt Klartext und Katalog-ID vor dem Android-Schluessel`() {
+        val name = { s: String ->
+            if (s == "no_usb_file_transfer") "USB-Übertragung sperren (usb_file_transfer)" else null
+        }
+        val fremd = e(Sicherheitstag.USER_RESTRICTION_REMOVED, "NULL", "0", "no_usb_file_transfer")
+        val a = SicherheitslogBewerter.einordnen(fremd, eigen, "7", { null }, name)
+        assertEquals(
+            "Richtlinie: USB-Übertragung sperren (usb_file_transfer) · Android-Schlüssel: no_usb_file_transfer, " +
+                "Verwaltung: NULL",
+            a?.detail,
+        )
+        val ohne = e(Sicherheitstag.USER_RESTRICTION_REMOVED, "NULL", "0", "no_cellular_2g")
+        val b = SicherheitslogBewerter.einordnen(ohne, eigen, "7", { RestriktionLage.NICHT_IM_SOLL }, name)
+        assertEquals("Richtlinie: keine Vigil-Richtlinie · Android-Schlüssel: no_cellular_2g", b?.detail)
     }
 
     @Test
@@ -157,6 +174,25 @@ class SicherheitsprotokollTest {
         roh = null
         assertTrue(s.laufen().text.contains("nichts abrufbar"))
         assertNull(w.gesundheit.stand().von(Waechter.SICHERHEITSPROTOKOLL).ausfall)
+    }
+
+    @Test
+    fun `E-72 Einmal-Schluessel erst nach nicht entprellter Verarbeitung verbraucht`() {
+        val w = WaechterWelt()
+        val ablage = Ablage()
+        var durch = false
+        val wu = w.umgebung
+        val u = Waechterumgebung(wu.ablage, wu.gesundheit, wu.ereignis, wu.befund, wu.uhr) { durch }
+        val ein = e(Sicherheitstag.USER_RESTRICTION_REMOVED, "NULL", "0", "no_cellular_2g")
+        val q = Sicherheitslogquellen(
+            { listOf(ein) }, eigen, { 7L }, { true }, lage = { RestriktionLage.NICHT_IM_SOLL },
+        )
+        val s = Sicherheitslogwaechter(q, ablage, u)
+        s.laufen()
+        assertTrue(ablage.merker.isEmpty(), "entprellt: Schlüssel bleibt frei")
+        durch = true
+        s.laufen()
+        assertEquals(setOf("sys:7:no_cellular_2g"), ablage.merker)
     }
 
     @Test

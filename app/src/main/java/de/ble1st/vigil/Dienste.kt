@@ -33,6 +33,7 @@ import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisse
+import de.ble1st.vigil.kern.ereignis.Verarbeitung
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
@@ -98,6 +99,7 @@ import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Nachlesen
 import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
+import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.waechter.AdbLeser
 import de.ble1st.vigil.waechter.AppLeser
 import de.ble1st.vigil.waechter.AutoRevokeLeser
@@ -224,7 +226,11 @@ class Dienste(context: Context) {
 
     /** Ports und Senken der Wächter K-B: Grundlinien, Gesundheit, Pipeline (auf dem Strang). */
     private val waechterumgebung: Waechterumgebung =
-        Waechterumgebung(daten.grundlinien, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
+        Waechterumgebung(daten.grundlinien, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr) { e ->
+            // E-72: Rückmeldung „nicht entprellt“ für die Einmal-Schlüssel des Sicherheitsprotokoll-Wächters.
+            verteiler.zaehlen(e)
+            ereignisse.verarbeiten(e) !is Verarbeitung.Entprellt
+        }
 
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
@@ -321,6 +327,12 @@ class Dienste(context: Context) {
         }
     }.getOrNull()
 
+    /** E-71: Restriktionsschlüssel → „Klartextname (Katalog-ID)“; `null` = Vigil setzt ihn nie als Richtlinie. */
+    private fun richtlinienname(schluessel: String): String? = massnahmen.idFuerRestriktion(schluessel)?.let { id ->
+        val name = Richtlinientexte.zu(id)?.let { t -> runCatching { app.getString(t.name) }.getOrNull() }
+        if (name == null) id.wert else "$name (${id.wert})"
+    }
+
     /** SMS-, Telefon- und Startbildschirm-App: Zero-Trust pausiert sie nie (zusätzlich zu L3). */
     private fun rolleninhaber(): Set<String> = StandardAppsLeser(app, paketlage).lesen()
         .filter { it.schluessel.substringBefore('=') in GESCHUETZTE_ROLLEN }
@@ -335,6 +347,7 @@ class Dienste(context: Context) {
             imSoll = { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids },
             lage = ::restriktionslage,
             caPruefen = { waechter.laufen(NUTZER_CA) },
+            richtlinie = ::richtlinienname,
         ),
         daten.sicherheitsprotokoll,
         waechterumgebung,

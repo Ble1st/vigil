@@ -30,7 +30,11 @@ class Pakete(private val z: DpmZugriff) : Paketgeraet {
         pruefen()
         val gefaehrlich = z.gefaehrlicheRechte(paket)
         val ziel = when {
-            entziehen -> rechte?.intersect(gefaehrlich.keys) ?: gefaehrlich.filterValues { it }.keys
+            // E-73: ohne Auswahl alle angeforderten gefährlichen Rechte, die noch nicht verweigert sind – auch nie
+            // erteilte (DENIED nagelt fest, die App kann sie später nicht beantragen).
+            entziehen -> rechte?.intersect(gefaehrlich.keys) ?: gefaehrlich.keys.filterNot { r ->
+                runCatching { z.rechtVerweigert(paket, r) }.getOrDefault(false)
+            }
             else -> (rechte ?: gefaehrlich.keys).filter { r ->
                 runCatching { z.rechtVerweigert(paket, r) }.getOrDefault(false)
             }

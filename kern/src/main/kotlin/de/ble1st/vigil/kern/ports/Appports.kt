@@ -15,7 +15,8 @@ interface Paketgeraet {
     /**
      * Gefährliche Rechte von [paket] **entziehen** (`PERMISSION_GRANT_STATE_DENIED`) oder dem Nutzer
      * **zurückgeben** (`PERMISSION_GRANT_STATE_DEFAULT`, nur von Vigil verweigerte). **Nie `GRANTED`.** [rechte]
-     * `null` = alle gewährten gefährlichen bzw. alle von der Verwaltung verweigerten. Ergebnis: die umgestellten
+     * `null` = alle angeforderten gefährlichen, noch nicht verweigerten (E-73: auch nie erteilte werden
+     * festgenagelt) bzw. alle von der Verwaltung verweigerten. Ergebnis: die umgestellten
      * Rechte.
      */
     fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean): Result<Set<String>>

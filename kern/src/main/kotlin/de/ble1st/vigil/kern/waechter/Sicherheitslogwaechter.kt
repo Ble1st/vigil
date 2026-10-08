@@ -30,6 +30,7 @@ interface Sicherheitslogablage {
  * @property holen `retrieveSecurityLogs` über `:geraet` (`null` = Android liefert nichts: aus oder Ratenbegrenzung).
  * @property imSoll `security_logging` steht im Soll – sonst ist der Wächter nur Zustand „aus“.
  * @property caPruefen stößt den Nutzer-CA-Wächter an (`TAG_CERT_AUTHORITY_INSTALLED`, zweiter Auslöser von #8).
+ * @property richtlinie E-71: Restriktionsschlüssel → „Klartextname (Katalog-ID)“, `null` = keine Vigil-Richtlinie.
  */
 class Sicherheitslogquellen(
     val holen: () -> List<Sicherheitslogeintrag>?,
@@ -38,6 +39,7 @@ class Sicherheitslogquellen(
     val imSoll: () -> Boolean,
     val lage: (String) -> RestriktionLage? = { null },
     val caPruefen: () -> Unit = {},
+    val richtlinie: (String) -> String? = { null },
 )
 
 /**
@@ -93,10 +95,11 @@ class Sicherheitslogwaechter(
         val gesichert = ablage.anhaengen(eintraege, u.uhr.wandMs())
         val boot = (if (herkunft == VOR_NEUSTART) "vor:" else "") + runCatching(q.boot).getOrDefault(-1L)
         val bekannt = runCatching { ablage.bekannt() }.getOrDefault(emptySet())
-        val alarme = SicherheitslogBewerter.alarme(eintraege, q.eigenesPaket, bekannt, boot, q.lage)
-        val neuBekannt = alarme.mapNotNull { it.einmalig }
+        val alarme = SicherheitslogBewerter.alarme(eintraege, q.eigenesPaket, bekannt, boot, q.lage, q.richtlinie)
+        // E-72 (M4-D3-Befund 5): ein Einmal-Schlüssel gilt erst als verbraucht, wenn die Pipeline das Ereignis nicht
+        // entprellt hat – sonst meldet der nächste Lauf es noch einmal.
+        val neuBekannt = alarme.filter { a -> melden(a, herkunft) }.mapNotNull { it.einmalig }
         if (neuBekannt.isNotEmpty()) ablage.bekanntSetzen(SicherheitslogBewerter.behalten(bekannt, boot) + neuBekannt)
-        alarme.forEach { a -> melden(a, herkunft) }
         if (alarme.any { it.tag == Sicherheitstag.CERT_AUTHORITY_INSTALLED.nummer }) runCatching(q.caPruefen)
         if (gesichert.isFailure) return u.ausfall(waechter, "Sicherheitsprotokoll nicht speicherbar")
         u.gesundheit.erfolg(waechter)
@@ -104,15 +107,16 @@ class Sicherheitslogwaechter(
         return Laufbericht(waechter, "$herkunft: ${eintraege.size} Einträge, $ereignisse Alarme", ereignisse)
     }
 
-    private fun melden(a: Sicherheitsalarm, herkunft: String) {
+    /** Meldet [a]; `true` = angekommen (Zustandszeile oder nicht entprelltes Ereignis, E-72). */
+    private fun melden(a: Sicherheitsalarm, herkunft: String): Boolean {
         if (a.zustand) {
             u.zustand(waechter, "${a.text} (${Sicherheitstag.titel(a.tag)}, $herkunft)")
-            return
+            return true
         }
         val nutzlast = mapOf(TAG to Sicherheitstag.name(a.tag), TEXT to a.text, HERKUNFT to herkunft) +
             listOfNotNull(a.detail?.let { DETAIL to it })
         val art = Ereignisart.SICHERHEITSPROTOKOLL
-        u.ereignis(Ereignis(art, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast, a.stufe))
+        return u.durch(Ereignis(art, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast, a.stufe))
     }
 
     /** Zustandszeile nur bei Wechsel des Merkmals (Gesundheit „gemeldet“), etwa „aus“ einmal statt je Takt. */

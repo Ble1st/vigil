@@ -56,14 +56,20 @@ class KennungenLeser(context: Context) : WaechterLeser<Map<Kennung, String?>> {
         )
     }
 
+    /** E-74: nicht gesetzt (`null`) = Grundwert „leer“; nur eine Ausnahme heißt „nicht lesbar“ (`null`). */
     private fun global(schluessel: String): String? =
-        runCatching { Settings.Global.getString(app.contentResolver, schluessel) }.getOrNull()
+        runCatching { Settings.Global.getString(app.contentResolver, schluessel).orEmpty() }.getOrNull()
 
+    /**
+     * Bluetooth-Name und -Sichtbarkeit. E-74: kein Adapter bzw. kein Name = „leer“; nur ohne Recht
+     * (`SecurityException`) oder bei einer anderen Ausnahme „nicht lesbar“.
+     */
     @SuppressLint("MissingPermission") // ohne Recht: SecurityException ⇒ nicht lesbar
     private fun bluetooth(): Pair<String?, String?> {
-        val adapter = runCatching { app.getSystemService(BluetoothManager::class.java)?.adapter }.getOrNull()
-            ?: return null to null
-        val name = runCatching { adapter.name }.getOrNull()
+        val dienst = runCatching { app.getSystemService(BluetoothManager::class.java) }
+        val adapter = dienst.getOrNull()?.adapter
+        if (adapter == null) return if (dienst.isFailure) null to null else LEER to LEER
+        val name = runCatching { adapter.name.orEmpty() }.getOrNull()
         val sichtbar = runCatching {
             if (adapter.scanMode == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE) "1" else "0"
         }.getOrNull()
@@ -71,6 +77,8 @@ class KennungenLeser(context: Context) : WaechterLeser<Map<Kennung, String?>> {
     }
 
     companion object {
+        private const val LEER = ""
+
         /** Global-Schlüssel mit Beobachter im Anker (Bluetooth hat keinen; Bildschirm an holt nach). */
         val BEOBACHTET: List<String> = listOf(
             Settings.Global.DEVICE_NAME,

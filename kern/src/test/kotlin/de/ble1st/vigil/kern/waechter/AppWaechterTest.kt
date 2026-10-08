@@ -255,6 +255,28 @@ class AppWaechterTest {
         assertEquals("Rechte entzogen: org.sideload", welt.mitteilungen.single().titel)
     }
 
+    @Test
+    fun `E-73 nie erteilte Rechte verdaechtiger Apps festnageln, vertraute nie, nur einmal`() {
+        val welt = Welt(
+            listOf(
+                app("org.sideload", quelle = Appquelle.SIDELOAD, angefordert = setOf(KAMERA, MIKRO)),
+                app("org.vertraut", quelle = Appquelle.SIDELOAD, angefordert = setOf(KAMERA)),
+            ),
+        )
+        welt.pfad.apps.stand = Appstand(vertraut = setOf("org.vertraut"))
+        welt.guardAn = true
+        welt.guard.laufen()
+        assertEquals(listOf("entziehen:org.sideload"), welt.pfad.pakete.aufrufe)
+        assertEquals(setOf(KAMERA, MIKRO), welt.pfad.apps.stand.entzogen["org.sideload"])
+        welt.guard.laufen()
+        assertEquals(1, welt.pfad.pakete.aufrufe.size, "festgenagelt: kein zweiter Aufruf")
+        // Reaktion an einer vertrauten App: der Pfad verweigert, nichts am Gerät.
+        val auftrag = Auftrag.Rechte("org.vertraut", null, entziehen = true, herkunft = Herkunft.REAKTION)
+        val r = welt.pfad.ausfuehren(auftrag)
+        assertTrue(r is Ergebnis.Verweigert) { "$r" }
+        assertEquals(1, welt.pfad.pakete.aufrufe.size)
+    }
+
     /**
      * **PP1** „Berechtigungs-Wächter erteilt nie“: beliebige Apps (Sensorrechte, Quellen, Befunde, vertraut) – jeder
      * Rechte-Aufruf am Gerät ist ein Entzug, kein Paket hat danach mehr gewährte Rechte als vorher, und eine

@@ -108,9 +108,10 @@ class GeraetTest {
         val kamera = "android.permission.CAMERA"
         val mikro = "android.permission.RECORD_AUDIO"
         z.rechte["org.example.spiel"] = mutableMapOf(kamera to true, mikro to false)
-        assertEquals(setOf(kamera), p.rechte("org.example.spiel", null, entziehen = true).getOrThrow())
-        assertEquals(setOf(kamera), p.rechte("org.example.spiel", null, entziehen = false).getOrThrow())
-        assertEquals(listOf(true, false), z.rechtAufrufe.map { it.third })
+        // E-73: auch das nie erteilte Mikrofon wird festgenagelt (DENIED), danach beide zurückgebbar.
+        assertEquals(setOf(kamera, mikro), p.rechte("org.example.spiel", null, entziehen = true).getOrThrow())
+        assertEquals(setOf(kamera, mikro), p.rechte("org.example.spiel", null, entziehen = false).getOrThrow())
+        assertEquals(listOf(true, true, false, false), z.rechtAufrufe.map { it.third })
         // jedes Sensorrecht: entziehen ja, ein Weg zu GRANTED existiert nicht (DpmZugriff.rechtSetzen kennt ihn nicht)
         z.rechte["org.x"] = Pakete.SENSORRECHTE.associateWith { true }.toMutableMap()
         assertEquals(Pakete.SENSORRECHTE, p.rechte("org.x", null, entziehen = true).getOrThrow())

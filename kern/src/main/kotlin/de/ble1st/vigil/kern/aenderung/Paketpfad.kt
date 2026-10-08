@@ -67,6 +67,8 @@ internal class Paketpfad(
             a.pakete.isEmpty() || a.pakete.any { it.isBlank() } -> Ablehnung("keine gültigen Pakete")
             a.lockert -> nachweis(a, freigabe)
             a is Auftrag.Vertrauen -> null
+            // E-73: einer vertrauten App entzieht Vigil nichts (auch keine Reaktion).
+            a is Auftrag.Rechte && vertraut(a.paket) -> Ablehnung("vertraute App – Rechte bleiben (E-73): ${a.paket}")
             else -> verschaerfung(a, fakten)
         }
         val kopf = if (ablehnung == null) {
@@ -80,6 +82,10 @@ internal class Paketpfad(
             else -> wirken(vorgang, a)
         }
     }
+
+    /** Vertraut laut App-Liste; unlesbar ⇒ nicht vertraut (Verschärfen bleibt möglich). */
+    private fun vertraut(paket: String): Boolean =
+        runCatching { paket in u.apps.lesen().vertraut }.getOrDefault(false)
 
     private fun nachweis(a: Auftrag.Appauftrag, freigabe: Freigabe): Ablehnung? {
         val n = freigabe.nachweis

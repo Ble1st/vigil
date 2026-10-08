@@ -19,7 +19,17 @@ class Waechterumgebung(
     val ereignis: (Ereignis) -> Unit,
     val befund: (Waechterbefund) -> Unit,
     val uhr: Uhr,
+    private val verarbeitet: ((Ereignis) -> Boolean)? = null,
 ) {
+    /**
+     * E-72: [ereignis] mit Rückmeldung – `false`, wenn die Pipeline es entprellt hat (nichts geschrieben). Ohne
+     * eigene Rückmeldung gilt jedes Ereignis als angekommen.
+     */
+    fun durch(e: Ereignis): Boolean = verarbeitet?.invoke(e) ?: run {
+        ereignis(e)
+        true
+    }
+
     fun zustand(w: Waechter, text: String) =
         befund(Waechterbefund(w.titel, Befundart.ZUSTAND, text, uhr.wandMs(), uhr.laufMs()))
 

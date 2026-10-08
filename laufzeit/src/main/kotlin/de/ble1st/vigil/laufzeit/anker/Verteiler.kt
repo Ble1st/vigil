@@ -49,8 +49,13 @@ class Verteiler(private val strang: Strang, private val erzeugen: (Ereignis) -> 
 
     /** Ein Ereignis in die Pipeline geben und zählen (auf dem Strang aufrufen). */
     fun ereignis(e: Ereignis) {
-        erzeugt.getOrPut(e.art) { AtomicLong() }.incrementAndGet()
+        zaehlen(e)
         erzeugen(e)
+    }
+
+    /** Nur zählen (wenn der Aufrufer die Pipeline selbst ruft, um ihr Ergebnis zu sehen – E-72). */
+    fun zaehlen(e: Ereignis) {
+        erzeugt.getOrPut(e.art) { AtomicLong() }.incrementAndGet()
     }
 
     /** Zähler je Signal (Debug, Tests). */

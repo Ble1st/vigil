@@ -144,6 +144,7 @@ object SicherheitslogBewerter {
         eigenesPaket: String,
         boot: String = "",
         lage: (String) -> RestriktionLage? = { null },
+        richtlinie: (String) -> String? = { null },
     ): Sicherheitsalarm? {
         val d = e.daten
         val tag = Sicherheitstag.von(e.tag) ?: return null
@@ -163,7 +164,7 @@ object SicherheitslogBewerter {
             Sicherheitstag.CERT_AUTHORITY_INSTALLED ->
                 Sicherheitsalarm(e.tag, Meldestufe.WARNUNG, "CA-Zertifikat installiert", detail = d.getOrNull(1))
                     .takeIf { zahl(d.getOrNull(0)) == 1L }
-            Sicherheitstag.USER_RESTRICTION_REMOVED -> ruecknahme(e.tag, d, eigenesPaket, boot, lage)
+            Sicherheitstag.USER_RESTRICTION_REMOVED -> ruecknahme(e, eigenesPaket, boot, lage, richtlinie)
             Sicherheitstag.PASSWORD_CHANGED ->
                 Sicherheitsalarm(e.tag, Meldestufe.WARNUNG, "Displaysperre entfernt (Komplexität 0)")
                     .takeIf { zahl(d.getOrNull(0)) == 0L }
@@ -198,9 +199,10 @@ object SicherheitslogBewerter {
         bekannt: Set<String>,
         boot: String = "",
         lage: (String) -> RestriktionLage? = { null },
+        richtlinie: (String) -> String? = { null },
     ): List<Sicherheitsalarm> {
         val gesehen = bekannt.toMutableSet()
-        return eintraege.mapNotNull { einordnen(it, eigenesPaket, boot, lage) }
+        return eintraege.mapNotNull { einordnen(it, eigenesPaket, boot, lage, richtlinie) }
             .filter { a -> a.einmalig == null || gesehen.add(a.einmalig) }
     }
 
@@ -223,43 +225,58 @@ object SicherheitslogBewerter {
     private fun wert(w: String): String = w.ifBlank { "unbekannt" }
 
     private fun ruecknahme(
-        tag: Int,
-        d: List<String>,
+        e: Sicherheitslogeintrag,
         eigenesPaket: String,
         boot: String,
         lage: (String) -> RestriktionLage?,
+        richtlinie: (String) -> String?,
     ): Sicherheitsalarm? {
-        val admin = d.getOrNull(0)
-        val schluessel = d.getOrNull(2)
+        val tag = e.tag
+        val admin = e.daten.getOrNull(0)
+        val schluessel = e.daten.getOrNull(2)
+        val bezug = bezug(schluessel, richtlinie)
         return when {
             admin == null || admin == eigenesPaket -> null
             admin == SYSTEM_ADMIN && schluessel != null && schluessel in SYSTEM_BOOT_RESTRIKTIONEN ->
-                systemRuecknahme(tag, schluessel, boot, lage(schluessel))
+                systemRuecknahme(tag, schluessel, boot, lage(schluessel), bezug)
             else -> Sicherheitsalarm(
                 tag, Meldestufe.WARNUNG, "Eine Restriktion wurde von einer fremden Verwaltung zurückgenommen",
-                detail = "Restriktion: ${schluessel ?: "?"}, Verwaltung: $admin",
+                detail = "$bezug, Verwaltung: $admin",
             )
         }
     }
 
-    /** Warden B-A: Systemrücknahme beim Start – nur eine echte Abweichung vom Soll ist eine Warnung. */
-    private fun systemRuecknahme(tag: Int, schluessel: String, boot: String, lage: RestriktionLage?) = when (lage) {
-        RestriktionLage.IM_SOLL_FEHLT, null -> Sicherheitsalarm(
-            tag,
-            Meldestufe.WARNUNG,
-            "Eine Restriktion wurde vom System zurückgenommen" +
-                if (lage != null) " und nicht wiederhergestellt" else "",
-            detail = "Restriktion: $schluessel",
-        )
-        RestriktionLage.IM_SOLL_GESETZT, RestriktionLage.NICHT_IM_SOLL -> Sicherheitsalarm(
-            tag,
-            Meldestufe.HINWEIS,
-            "Systemdienst räumte eine Restriktion beim Gerätestart ab – " +
-                if (lage == RestriktionLage.IM_SOLL_GESETZT) "Richtlinie wieder gesetzt" else "nicht im Soll",
-            einmalig = "sys:$boot:$schluessel",
-            detail = "Restriktion: $schluessel",
-        )
+    /**
+     * E-71 (M4-D3-Befund 3): das Detail nennt zuerst die Katalog-ID mit Klartextnamen ([richtlinie], z. B.
+     * „USB-Datenübertragung sperren (usb_file_transfer)“), den Android-Schlüssel erst danach.
+     */
+    private fun bezug(schluessel: String?, richtlinie: (String) -> String?): String {
+        val name = schluessel?.let { runCatching { richtlinie(it) }.getOrNull() } ?: KEINE_RICHTLINIE
+        return "Richtlinie: $name · Android-Schlüssel: ${schluessel ?: "?"}"
     }
+
+    /** Warden B-A: Systemrücknahme beim Start – nur eine echte Abweichung vom Soll ist eine Warnung. */
+    private fun systemRuecknahme(tag: Int, schluessel: String, boot: String, lage: RestriktionLage?, bezug: String) =
+        when (lage) {
+            RestriktionLage.IM_SOLL_FEHLT, null -> Sicherheitsalarm(
+                tag,
+                Meldestufe.WARNUNG,
+                "Eine Restriktion wurde vom System zurückgenommen" +
+                    if (lage != null) " und nicht wiederhergestellt" else "",
+                detail = bezug,
+            )
+            RestriktionLage.IM_SOLL_GESETZT, RestriktionLage.NICHT_IM_SOLL -> Sicherheitsalarm(
+                tag,
+                Meldestufe.HINWEIS,
+                "Systemdienst räumte eine Restriktion beim Gerätestart ab – " +
+                    if (lage == RestriktionLage.IM_SOLL_GESETZT) "Richtlinie wieder gesetzt" else "nicht im Soll",
+                einmalig = "sys:$boot:$schluessel",
+                detail = bezug,
+            )
+        }
+
+    /** E-71: Restriktion ohne Katalog-ID (Vigil setzt sie nie als Richtlinie). */
+    const val KEINE_RICHTLINIE: String = "keine Vigil-Richtlinie"
 
     private fun fremd(d: List<String>, eigenesPaket: String): String? = d.getOrNull(0)?.takeIf { it != eigenesPaket }
 
