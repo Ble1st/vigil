@@ -186,7 +186,9 @@ class ArchitekturTest {
             val namen = d.classes().flatMap { k -> k.enumConstants.map { it.name } } +
                 d.classesAndInterfacesAndObjects().map { it.name } +
                 d.properties(includeNested = true).map { it.name }
-            namen.filter { n -> LOESCHNAMEN.any { n.contains(it, ignoreCase = true) } }.map { "${d.path}: $it" }
+            namen.filter { n -> LOESCHNAMEN.any { n.contains(it, ignoreCase = true) } }
+                .filterNot { n -> d.path.endsWith(TAG_TABELLE) && n == BEOBACHTETER_TAG }
+                .map { "${d.path}: $it" }
         },
     )
 
@@ -385,6 +387,13 @@ class ArchitekturTest {
         // Zusammengesetzt, damit dieser Test sich nicht selbst findet.
         val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device")
         val LOESCHNAMEN = listOf("loesch", "wipe")
+
+        /**
+         * Einzige Ausnahme: der **beobachtete** Android-Tag `TAG_WIPE_FAILURE` in der Tag → Stufe-Tabelle (#9, Warden
+         * 1:1) – ein Eintrag des System-Sicherheitsprotokolls, keine Vigil-Aktion und kein Löschmodell.
+         */
+        const val TAG_TABELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt"
+        const val BEOBACHTETER_TAG = "WIPE_FAILURE"
         const val MIN_BEGRUENDUNG = 20
         const val ANZAHL_EREIGNISARTEN = 30
 

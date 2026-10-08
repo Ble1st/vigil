@@ -23,19 +23,18 @@ import de.ble1st.vigil.geraet.Neustart
 import de.ble1st.vigil.geraet.Pakete
 import de.ble1st.vigil.geraet.Selbstgewaehrung
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
+import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.DETAIL
-import de.ble1st.vigil.kern.ereignis.Ereignisart.APP_AUFFAELLIG
-import de.ble1st.vigil.kern.ereignis.Ereignisart.AUTOFILL_NEU
-import de.ble1st.vigil.kern.ereignis.Ereignisart.BEDIENUNGSHILFE_NEU
-import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
-import de.ble1st.vigil.kern.ereignis.Ereignisart.OVERLAY_NEU
-import de.ble1st.vigil.kern.ereignis.Ereignisart.ZUGRIFF_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisse
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.ROLLE
+import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
@@ -52,16 +51,21 @@ import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.AdbWaechter
 import de.ble1st.vigil.kern.waechter.Element
+import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
+import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
+import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.Waechter.AUTOFILL
 import de.ble1st.vigil.kern.waechter.Waechter.BEDIENUNGSHILFEN
 import de.ble1st.vigil.kern.waechter.Waechter.BENACHRICHTIGUNGSZUGRIFF
 import de.ble1st.vigil.kern.waechter.Waechter.GERAETEADMINS
 import de.ble1st.vigil.kern.waechter.Waechter.INSTALL_ERLAUBNIS
+import de.ble1st.vigil.kern.waechter.Waechter.NUTZER_CA
 import de.ble1st.vigil.kern.waechter.Waechter.OVERLAY
+import de.ble1st.vigil.kern.waechter.Waechter.STANDARD_APPS
 import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
 import de.ble1st.vigil.laufzeit.Ablaeufe
@@ -84,7 +88,9 @@ import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
 import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
+import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
+import de.ble1st.vigil.waechter.StandardAppsLeser
 import java.io.OutputStream
 
 /**
@@ -120,8 +126,14 @@ class Dienste(context: Context) {
     /** Stand des Prüfstellen-Selbsttests: `false` bis er beim Start bestanden ist (fail-closed). */
     val selbsttest: Selbsttestlauf = Selbsttestlauf()
 
-    /** Fremde Bedienungshilfe ⇒ Einmal-Token (E-31); nicht lesbar zählt als aktiv. */
-    val frischePin: FrischePin = FrischePin(uhr) { runCatching { system.fremdeBedienungshilfe() }.getOrDefault(true) }
+    /**
+     * Inventur #24 (E-31): fremder Dienst (Bedienungshilfe, Benachrichtigungszugriff, Autofill einer Dritt-App) laut
+     * **Wächterzustand** ⇒ Einmal-Token; ohne Grundlinie die Live-Abfrage; unlesbar zählt als aktiv.
+     */
+    val frischePin: FrischePin = FrischePin(
+        uhr,
+        Fremddienststand(daten.grundlinien) { runCatching { system.fremdeBedienungshilfe() }.getOrDefault(true) },
+    )
 
     /** PIN, Codes, Biometrie: die eine Stelle, die eine bestandene Abfrage bestätigt (M3, `kern/sicherheit`). */
     val nachweis: Nachweisstelle = Nachweisstelle(
@@ -179,6 +191,9 @@ class Dienste(context: Context) {
     /** Paketlage der Leser: Dritt-App = nicht System, nicht Vigil, nicht in der Eingabe-Freigabe (Einstellungen). */
     private val paketlage: Paketlage = Paketlage(app) { daten.werte.lesen().eingabeFreigabe }
 
+    /** Sicherheitsprotokoll des Device Owners (nur lesen, `:geraet`). */
+    private val sicherheitsprotokolle: Sicherheitsprotokolle = Sicherheitsprotokolle(app)
+
     /** Ports und Senken der Wächter K-B: Grundlinien, Gesundheit, Pipeline (auf dem Strang). */
     private val waechterumgebung: Waechterumgebung =
         Waechterumgebung(daten.grundlinien, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
@@ -186,28 +201,53 @@ class Dienste(context: Context) {
     /** Die Wächter K-B (#1–#11): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
 
-    private fun waechterlaeufe(): List<Waechterlauf> {
+    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + listOf(
+        AdbWaechter(
+            AdbLeser(app),
+            waechterumgebung,
+            einfuehrungFertig = { daten.einfuehrung.lesen().abgeschlossen },
+            debuggingImSoll = { DEBUGGING in daten.soll.lesen().ids },
+            abgleich = { abgleich.laufen() },
+        ),
+        Mengenwaechter(
+            NUTZER_CA, Ereignisart.NUTZER_CA_NEU, NutzerCaLeser(app) { AndroidDpmZugriff.admin(app) }, waechterumgebung,
+        ) { e -> mapOf(SHA256 to e.schluessel, NAME to e.name) },
+        sicherheitswaechter(),
+        Mengenwaechter(
+            STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
+        ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
+    )
+
+    /** #1–#6: Bedienungshilfen, Benachrichtigungszugriff, Admins, Autofill, Overlay, Install-Erlaubnis. */
+    private fun zugriffswaechter(): List<Waechterlauf> {
         val u = waechterumgebung
+        val p = paketlage
         return listOf(
             Mengenwaechter(
-                BEDIENUNGSHILFEN, BEDIENUNGSHILFE_NEU, BedienungshilfenLeser(app, paketlage), u, ::mitDetail,
+                BEDIENUNGSHILFEN, Ereignisart.BEDIENUNGSHILFE_NEU, BedienungshilfenLeser(app, p), u, ::mitDetail,
             ),
-            Mengenwaechter(BENACHRICHTIGUNGSZUGRIFF, ZUGRIFF_NEU, BenachrichtigungszugriffLeser(app, paketlage), u),
-            Mengenwaechter(GERAETEADMINS, GERAETEADMIN_NEU, GeraeteadminLeser(app, paketlage), u, ::mitDetail),
-            Mengenwaechter(AUTOFILL, AUTOFILL_NEU, AutofillLeser(app, paketlage), u),
-            Mengenwaechter(OVERLAY, OVERLAY_NEU, AppOpsLeser.overlay(app, paketlage), u),
-            Mengenwaechter(INSTALL_ERLAUBNIS, APP_AUFFAELLIG, AppOpsLeser.installieren(app, paketlage), u) { e ->
+            Mengenwaechter(BENACHRICHTIGUNGSZUGRIFF, Ereignisart.ZUGRIFF_NEU, BenachrichtigungszugriffLeser(app, p), u),
+            Mengenwaechter(GERAETEADMINS, Ereignisart.GERAETEADMIN_NEU, GeraeteadminLeser(app, p), u, ::mitDetail),
+            Mengenwaechter(AUTOFILL, Ereignisart.AUTOFILL_NEU, AutofillLeser(app, p), u),
+            Mengenwaechter(OVERLAY, Ereignisart.OVERLAY_NEU, AppOpsLeser.overlay(app, p), u),
+            Mengenwaechter(INSTALL_ERLAUBNIS, Ereignisart.APP_AUFFAELLIG, AppOpsLeser.installieren(app, p), u) { e ->
                 Mengenwaechter.standardNutzlast(e) + (BEFUND to BEFUND_INSTALLIEREN)
             },
-            AdbWaechter(
-                AdbLeser(app),
-                u,
-                einfuehrungFertig = { daten.einfuehrung.lesen().abgeschlossen },
-                debuggingImSoll = { DEBUGGING in daten.soll.lesen().ids },
-                abgleich = { abgleich.laufen() },
-            ),
         )
     }
+
+    /** #9/#10: Sicherheitsprotokoll; ein CA-Tag stößt den Nutzer-CA-Wächter #8 an. */
+    private fun sicherheitswaechter(): Sicherheitslogwaechter = Sicherheitslogwaechter(
+        Sicherheitslogquellen(
+            holen = { sicherheitsprotokolle.laufend()?.map { it.alsKern() } },
+            eigenesPaket = app.packageName,
+            boot = zustand::boot,
+            imSoll = { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids },
+            caPruefen = { waechter.laufen(NUTZER_CA) },
+        ),
+        daten.sicherheitsprotokoll,
+        waechterumgebung,
+    )
 
     /**
      * Grundlinie eines Wächters übernehmen (Nutzer-CA „übernehmen“, Plan §5.1 #8) – nur mit **frischer PIN im selben
@@ -236,10 +276,11 @@ class Dienste(context: Context) {
         abgleich = abgleich,
         bootspur = daten.bootspur,
         boot = zustand::boot,
-        sicherheitsprotokolle = Sicherheitsprotokolle(app),
+        sicherheitsprotokolle = sicherheitsprotokolle,
         vorNeustart = daten.vorNeustart,
         verteiler = verteiler,
         uhr = uhr,
+        sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
     )
 
     /** Ergebnis der Startroutine dieses Prozesses (`null` = noch nicht gelaufen). */
@@ -376,6 +417,7 @@ class Dienste(context: Context) {
     private companion object {
         const val TAG = "Vigil"
         val DEBUGGING = KatalogId("debugging")
+        val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"
     }
 }

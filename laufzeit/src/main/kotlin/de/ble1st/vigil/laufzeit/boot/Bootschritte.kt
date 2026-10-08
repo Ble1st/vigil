@@ -4,6 +4,7 @@ import android.content.Context
 import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
+import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
@@ -13,6 +14,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
@@ -36,6 +38,8 @@ class Bootumgebung(
     val vorNeustart: VorNeustartProtokoll,
     val verteiler: Verteiler,
     val uhr: Uhr,
+    /** #10: wertet die Vor-Neustart-Einträge mit der Tag → Stufe-Tabelle aus (Herkunft „vor Neustart“). */
+    val sicherheit: Sicherheitslogwaechter? = null,
 )
 
 /**
@@ -93,7 +97,8 @@ object Bootschritte {
             else -> {
                 val eintraege = roh.map { VorNeustartProtokoll.Eintrag(it.id, it.tag, it.zeitNs, it.stufe, it.daten) }
                 val n = u.vorNeustart.ersetzen(eintraege, u.uhr.wandMs()).getOrThrow()
-                "$n Einträge gesichert (Auswertung ab Dl. 2)"
+                val bewertet = u.sicherheit?.vorNeustart(roh.map { it.alsKern() })?.text ?: "nicht bewertet"
+                "$n Einträge gesichert; $bewertet"
             }
         }
     }

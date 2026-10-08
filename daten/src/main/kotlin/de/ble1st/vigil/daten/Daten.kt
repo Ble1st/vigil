@@ -25,6 +25,7 @@ import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
+import de.ble1st.vigil.daten.speicher.SicherheitsprotokollSpeicher
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.daten.speicher.WerteSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
@@ -80,6 +81,8 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val bootspur: Bootspur = Bootspur(File(orte.waechter, "bootspur.json"))
     val vorNeustart: VorNeustartProtokoll = VorNeustartProtokoll(File(orte.waechter, "sicherheit_vor_neustart.json"))
     val grundlinien: GrundlinienSpeicher = GrundlinienSpeicher(File(orte.waechter, "grundlinien.json"))
+    val sicherheitsprotokoll: SicherheitsprotokollSpeicher =
+        SicherheitsprotokollSpeicher(File(orte.waechter, "sicherheitsprotokoll.json"))
 
     val neustart: DateiNeustartMerker = DateiNeustartMerker(File(orte.de, "neustart.json"))
 }
