@@ -60,6 +60,9 @@ interface EinstellungenAbhaengigkeiten : NachweisAbhaengigkeiten {
 
     suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung
 
+    /** E-56 „PIN vergessen“, Schritt 1: Code zuerst prüfen, ohne ihn zu verbrauchen (`codeVorpruefen`). */
+    suspend fun codeVorpruefen(code: CharArray): Pinantwort
+
     /** E-51 „PIN vergessen“: neue PIN mit einem Wiederherstellungscode (`Nachweisstelle.pinMitCode`). */
     suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode
 

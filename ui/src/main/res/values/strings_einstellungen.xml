@@ -2,6 +2,8 @@
 <!-- Einstellungen, PIN ändern, Codes, Maßnahmenwerte (Plan §3.4; M3 Dl. 2). -->
 <resources>
     <string name="seite_pin_aendern">PIN ändern</string>
+    <string name="einst_pin_pruefen">PIN prüfen</string>
+    <string name="einst_pin_pruefen_text">Testen, ob du deine PIN noch weißt – ändert nichts.</string>
     <string name="zweck_pin_aendern">Alte PIN, dann die neue zweimal.</string>
     <string name="seite_werte">Maßnahmenwerte</string>
     <string name="zweck_werte">Fristen, Komplexität, Update-Fenster, DNS-Anbieter und Eingabe-Freigabe.</string>
@@ -49,7 +51,7 @@
     <string name="codes_fehler">Die Codes konnten nicht gespeichert werden. Die alten gelten weiter.</string>
 
     <!-- Maßnahmenwerte -->
-    <string name="werte_text">Jeder Wert gilt, sobald die zugehörige Richtlinie an ist; Vigil liest genau diesen Wert vom Gerät zurück. Ändern braucht deine PIN; ist die Richtlinie an, setzt Vigil den neuen Wert sofort über den Änderungspfad.</string>
+    <string name="werte_text">Jeder Wert gilt, sobald die zugehörige Richtlinie an ist; Vigil liest genau diesen Wert vom Gerät zurück. Ändern braucht deine PIN; ist die Richtlinie an, setzt Vigil den neuen Wert sofort als Schutzänderung.</string>
     <string name="werte_nicht_lesbar">Die Maßnahmenwerte sind nicht lesbar. Vigil ändert nichts.</string>
     <string name="werte_starke_auth">Frist für starke Entsperrung</string>
     <string name="werte_sperrzeit">Höchste Zeit bis zur Sperre</string>

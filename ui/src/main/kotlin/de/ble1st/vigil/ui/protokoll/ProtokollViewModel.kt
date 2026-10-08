@@ -94,8 +94,11 @@ data class ProtokollZustand(
                 }
             }
 
-        /** Kurzer Text einer Zeile für die Liste (der volle Inhalt steht im Detail). */
-        fun kurz(z: Kettenzeile): String {
+        /**
+         * Kurzer Text einer Zeile für die Liste (der volle Inhalt steht im Detail). M3-Befund 8: lesbar statt
+         * Rohkennungen – Herkunft und Ergebnis als Wort, Katalog-IDs über [name] als Klartextname (unbekannt ⇒ ID).
+         */
+        fun kurz(z: Kettenzeile, name: (String) -> String = { it }): String {
             val vorgang = if (z.typ == Eintragstyp.VORGANG.name || z.typ == Eintragstyp.SCHRITT.name) {
                 runCatching { Eintraege.json.decodeFromString(Protokollzeile.serializer(), z.inhalt) }.getOrNull()
             } else {
@@ -103,17 +106,54 @@ data class ProtokollZustand(
             }
             val text = when {
                 vorgang != null -> listOfNotNull(
-                    vorgang.herkunft.name,
-                    vorgang.ergebnis,
-                    vorgang.id?.let { "$it ${if (vorgang.an == true) "an" else "aus"}" },
+                    HERKUNFT[vorgang.herkunft.name] ?: wort(vorgang.herkunft.name),
+                    wort(vorgang.ergebnis),
+                    vorgang.id?.let { "${name(it)} ${if (vorgang.an == true) "an" else "aus"}" },
                     vorgang.text.ifEmpty { null },
                 ).joinToString(" · ")
-                else -> Eintraege.alsEreignis(z)?.let { "${it.art} (${it.stufe})" }
-                    ?: Eintraege.alsWaechterbefund(z)?.let { "${it.quelle}: ${it.art} – ${it.text}" }
+                else -> Eintraege.alsEreignis(z)?.let { "${satz(it.art.name)} (${wort(it.stufe.name)})" }
+                    ?: Eintraege.alsWaechterbefund(z)?.let { "${it.quelle}: ${wort(it.art.name)} – ${it.text}" }
                     ?: z.inhalt
             }
             return if (text.length > KURZ) text.take(KURZ) + "…" else text
         }
+
+        /** Herkunft eines Vorgangs als Wort. */
+        private val HERKUNFT = mapOf(
+            "OBERFLAECHE" to "App",
+            "KACHEL" to "Kachel",
+            "ABGLEICH" to "Abgleich",
+            "REAKTION" to "Reaktion",
+            "UEBERNAHME" to "Übernahme",
+        )
+
+        /** Wörter für Entscheidungen, Schrittergebnisse, Stufen, Befundarten (sonst klein, mit Leerzeichen). */
+        private val WOERTER = mapOf(
+            "AUSFUEHREN" to "ausgeführt",
+            "NICHTS_ZU_TUN" to "nichts zu tun",
+            "VERWEIGERT" to "verweigert",
+            "BRAUCHT_BESTAETIGUNG" to "Rückfrage",
+            "BRAUCHT_FRISCHE_PIN" to "braucht PIN",
+            "ABGEBROCHEN" to "abgebrochen",
+            "GESETZT" to "gesetzt",
+            "NUR_SOLL" to "nur Soll",
+            "NICHT_UNTERSTUETZT" to "nicht unterstützt",
+            "ABWEICHUNG" to "weicht ab",
+            "UNLESBAR" to "nicht lesbar",
+            "NICHT_AUSGEFUEHRT" to "nicht ausgeführt",
+            "FEHLER" to "Fehler",
+            "GEFAHR" to "Gefahr",
+            "WARNUNG" to "Warnung",
+            "HINWEIS" to "Hinweis",
+            "AUSFALL" to "Ausfall",
+            "ZUSTAND" to "Zustand",
+            "IN_ORDNUNG" to "wieder in Ordnung",
+        )
+
+        fun wort(roh: String): String = WOERTER[roh] ?: roh.lowercase().replace('_', ' ')
+
+        /** Ereignisart als Satzanfang („SOLL_ABWEICHUNG“ → „Soll abweichung“). */
+        private fun satz(roh: String): String = wort(roh).replaceFirstChar { it.uppercase() }
 
         private const val KURZ = 140
     }

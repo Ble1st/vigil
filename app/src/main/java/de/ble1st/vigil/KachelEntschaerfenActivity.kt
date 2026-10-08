@@ -6,14 +6,13 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.kern.aenderung.Kachelart
+import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenSeite
 import de.ble1st.vigil.ui.nachweis.KachelEntschaerfenViewModel
-import de.ble1st.vigil.ui.nachweis.LocalBildschirmschutz
 
 /**
  * **Entschärfen aus einer Kachel** (Plan §3.3, Warden `ui/tile/TileDisarmActivity`, Kachel-PIN-Fix f5e4d24): eine
@@ -36,7 +35,7 @@ class KachelEntschaerfenActivity : FragmentActivity() {
         val bedienung = (application as VigilApplication).dienste.bedienung
         setContent {
             VigilTheme {
-                CompositionLocalProvider(LocalBildschirmschutz provides bedienung.bildschirmschutz) {
+                BildschirmschutzBereitstellen({ bedienung.bildschirmschutz }) {
                     KachelEntschaerfenSeite(viewModel { KachelEntschaerfenViewModel(bedienung, art) }) { ende ->
                         ende.text?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
                         finish()

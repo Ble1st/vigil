@@ -6,6 +6,7 @@ import de.ble1st.vigil.kern.ports.Zufall
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
+import java.security.MessageDigest
 
 /**
  * PIN und Wiederherstellungscodes (Plan §2.7 „Sicherheit“, §4.5): nur Hashes ([PinHash]), je Code ein Platz, ein
@@ -115,7 +116,8 @@ data class Nachweislage(val pinGesetzt: Boolean?, val codesUebrig: Int?, val spe
  * und werden hier überschrieben. Jede sicherheitsrelevante Änderung schreibt eine Zeile [Eintragstyp.SICHERHEIT]
  * (ohne Geheimnis). Rein: Speicher, Schlüssel, Uhren und Neustartzähler sind Ports; Aufruf nur auf dem Strang.
  */
-@Suppress("LongParameterList") // acht Ports, von Hand verdrahtet (Dienste); ein Sammelobjekt verschleierte sie nur
+// acht Ports, von Hand verdrahtet (Dienste); ein Sammelobjekt verschleierte sie nur. Je Nachweisweg eine Funktion.
+@Suppress("LongParameterList", "TooManyFunctions")
 class Nachweisstelle(
     private val ablage: PinAblage,
     private val bremse: BremsAblage,
@@ -126,6 +128,11 @@ class Nachweisstelle(
     private val frischePin: FrischePin,
     private val buch: Protokollbuch,
 ) {
+    /** Gemerkter Treffer der Code-Vorprüfung (E-56); nur im Speicher, nie gespeichert. */
+    private var vorpruefung: Vorpruefung? = null
+
+    private class Vorpruefung(val platz: Int, val summe: ByteArray, val hash: String?, val laufMs: Long, val boot: Long)
+
     @Synchronized
     fun lage(): Nachweislage {
         val stand = ablage.lesen().getOrNull()
@@ -217,12 +224,50 @@ class Nachweisstelle(
     }
 
     /**
-     * **PIN vergessen** (E-51): neue PIN mit einem Wiederherstellungscode setzen. Erst die neue PIN (zweimal gleich,
-     * ohne [PinMangel] – ein Tippfehler kostet keinen Code), dann der Code gegen die [PinBremse] (gesperrt ⇒ nicht
-     * geprüft; ein falscher Code ist ein Fehlversuch derselben Bremse), dann **ein** Schreibvorgang: neue PIN und
-     * verbrauchter Code zusammen – scheitert er, gilt beides wie vorher. Die Bremse wird bei Erfolg **nicht**
-     * zurückgesetzt, und der Code-Weg bestätigt keine [FrischePin] (er ist kein Nachweis für einen Auftrag). Zeile
-     * SICHERHEIT ohne Geheimnis. Alle drei Eingaben werden überschrieben.
+     * **„PIN vergessen“, Schritt 1** (E-56, M3-Befund 7): prüft den Code **zuerst**, ohne ihn zu verbrauchen –
+     * gesperrt ⇒ nicht geprüft, falsch ⇒ Fehlversuch in derselben Bremse (sofort gemeldet), passt ⇒
+     * [Pinantwort.Bestanden] **ohne** Frische und ohne Bremsen-Rücksetzung. Der Treffer wird kurz (≤ [VORPRUEFUNG_MS],
+     * gleicher Boot) mit Platz und Prüfsumme gemerkt, damit [pinMitCode] ihn ohne zweite PBKDF2-Runde einlöst. [code]
+     * wird überschrieben.
+     */
+    @Synchronized
+    fun codeVorpruefen(code: CharArray): Pinantwort {
+        vorpruefung = null
+        val summe = codeSumme(code)
+        val gesperrt = sperre()
+        val stand = ablage.lesen().getOrNull()
+        val satz = stand?.codes
+        return when {
+            gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs).also { code.fill('\u0000') }
+            stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
+            satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
+            else -> {
+                val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
+                when (p.ergebnis) {
+                    Pinpruefung.PASST -> {
+                        val j = jetzt()
+                        vorpruefung = Vorpruefung(p.platz, summe, satz.plaetze[p.platz]?.kodieren(), j.laufMs, j.boot)
+                        Pinantwort.Bestanden
+                    }
+                    Pinpruefung.PASST_NICHT -> {
+                        val n = PinBremse.fehlversuch(gesperrt.stand, jetzt())
+                        bremse.schreiben(n)
+                        Pinantwort.Falsch(PinBremse.pruefen(n, jetzt()).restMs, n.fehlversuche)
+                    }
+                    Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
+                }
+            }
+        }
+    }
+
+    /**
+     * **PIN vergessen** (E-51, E-56), Schritt 2: neue PIN mit einem Wiederherstellungscode setzen. Erst die neue PIN
+     * (zweimal gleich, ohne [PinMangel] – ein Tippfehler kostet keinen Code), dann der Code gegen die [PinBremse]
+     * (gesperrt ⇒ nicht geprüft; ein falscher Code ist ein Fehlversuch derselben Bremse; ein frischer Treffer aus
+     * [codeVorpruefen] wird ohne zweite Rechnung eingelöst), dann **ein** Schreibvorgang: neue PIN und verbrauchter
+     * Code zusammen – scheitert er, gilt beides wie vorher. **E-56:** Erfolg setzt die Bremse zurück; der Code-Weg
+     * bestätigt keine [FrischePin] (er ist kein Nachweis für einen Auftrag). Zeile SICHERHEIT ohne Geheimnis. Alle drei
+     * Eingaben werden überschrieben.
      */
     @Synchronized
     fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode = try {
@@ -250,7 +295,28 @@ class Nachweisstelle(
             stand == null -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
             satz == null || satz.uebrig == 0 -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.KeinePin)
             hash == null -> PinNeuMitCode.NichtSpeicherbar
-            else -> codeEinloesen(Wiederherstellungscodes.pruefen(code, satz, pfeffer), hash, gesperrt.stand)
+            else -> {
+                val p = vorgeprueft(code, satz) ?: Wiederherstellungscodes.pruefen(code, satz, pfeffer)
+                codeEinloesen(p, hash, gesperrt.stand)
+            }
+        }.also { vorpruefung = null }
+    }
+
+    /**
+     * Treffer aus [codeVorpruefen] für genau diesen Code (Prüfsumme), denselben noch gültigen Platz (gleicher Hash) und
+     * innerhalb der Frist im selben Boot – sonst `null` (dann wird voll geprüft). Überschreibt [code] nicht.
+     */
+    private fun vorgeprueft(code: CharArray, satz: Codesatz): Codepruefung? {
+        val v = vorpruefung
+        val j = jetzt()
+        val frisch = v != null && v.boot == j.boot && j.laufMs >= v.laufMs && j.laufMs - v.laufMs <= VORPRUEFUNG_MS
+        val gueltig = frisch && v != null && v.platz in satz.plaetze.indices && v.hash != null &&
+            satz.plaetze[v.platz]?.kodieren() == v.hash && MessageDigest.isEqual(v.summe, codeSumme(code))
+        return if (gueltig && v != null) {
+            val rest = Codesatz(satz.plaetze.mapIndexed { i, h -> if (i == v.platz) null else h })
+            Codepruefung(Pinpruefung.PASST, rest, v.platz)
+        } else {
+            null
         }
     }
 
@@ -262,6 +328,8 @@ class Nachweisstelle(
         }
         Pinpruefung.NICHT_PRUEFBAR -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
         Pinpruefung.PASST -> if (ablage.schreiben(PinStand(hash, p.satz)).isSuccess) {
+            // E-56: Erfolg setzt die Bremse zurück (wie eine richtige PIN).
+            bremse.schreiben(PinBremse.erfolg())
             notieren("PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig ${p.satz.uebrig}")
             PinNeuMitCode.Gesetzt(p.satz.uebrig)
         } else {
@@ -350,9 +418,24 @@ class Nachweisstelle(
         Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
     }
 
+    /** SHA-256 des normalisierten Codes; [code] bleibt, die Normalform wird überschrieben. */
+    private fun codeSumme(code: CharArray): ByteArray {
+        val n = Wiederherstellungscodes.normalisieren(code)
+        return try {
+            MessageDigest.getInstance("SHA-256").digest(String(n).toByteArray(Charsets.UTF_8))
+        } finally {
+            n.fill('\u0000')
+        }
+    }
+
     /** Ältere Iterationszahl nach richtiger Eingabe anheben (ohne Formatwechsel). */
     private fun anheben(pin: CharArray, hash: PinHash) {
         val neu = PinVerfahren.anheben(pin, hash, zufall, pfeffer) ?: return
         ablage.lesen().getOrNull()?.let { ablage.schreiben(PinStand(neu, it.codes)) }
+    }
+
+    companion object {
+        /** Höchstalter einer Code-Vorprüfung (E-56): Zeit für zweimal die neue PIN. */
+        const val VORPRUEFUNG_MS: Long = 5 * 60_000L
     }
 }

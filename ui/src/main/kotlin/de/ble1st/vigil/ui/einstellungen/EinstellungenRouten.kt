@@ -33,4 +33,6 @@ class Einstellungswege(
     val codes: () -> Unit = {},
     val werte: () -> Unit = {},
     val info: () -> Unit = {},
+    /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */
+    val pinPruefen: () -> Unit = {},
 )

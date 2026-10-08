@@ -46,8 +46,9 @@ data class PinAendernZustand(
 /**
  * PIN ändern (Plan §3.4 `Einstellungen`): alte PIN → neue PIN → Wiederholung, dann **ein** Aufruf
  * `Nachweisstelle.pinAendern` (Regeln und Gleichheit zuerst, dann die alte PIN mit Bremse, dann speichern).
- * **PIN vergessen** (E-51, [mitCode]): Wiederherstellungscode → neue PIN → Wiederholung, dann **ein** Aufruf
- * `Nachweisstelle.pinMitCode` (der Code wird verbraucht, Fehlversuche zählen in dieselbe Bremse). Die Bremse läuft
+ * **PIN vergessen** (E-51/E-56, [mitCode]): Wiederherstellungscode (sofort geprüft, `codeVorpruefen`) → neue PIN →
+ * Wiederholung, dann **ein** Aufruf `Nachweisstelle.pinMitCode` (der Code wird verbraucht, Fehlversuche zählen in
+ * dieselbe Bremse, Erfolg setzt sie zurück). Die Bremse läuft
  * als Countdown mit. Die Eingaben liegen nur in `CharArray`s und werden nach jedem Versuch überschrieben.
  */
 @Suppress("TooManyFunctions") // je Bedienung (Ziffer, Löschen, Weiter, Code, Weg) eine Funktion
@@ -95,7 +96,11 @@ class PinAendernViewModel(private val abh: EinstellungenAbhaengigkeiten, mitCode
         zustand.update { start(an).copy(sperreRestS = it.sperreRestS) }
     }
 
-    /** Den Code übernehmen (nur Form prüfen – geprüft und verbraucht wird er erst zusammen mit der neuen PIN). */
+    /**
+     * Den Code übernehmen (E-56, M3-Befund 7): Form prüfen, dann den Code **sofort** prüfen lassen (ohne ihn zu
+     * verbrauchen); falsch ⇒ Meldung und Fehlversuch jetzt, nicht erst nach der neuen PIN. Verbraucht wird er erst
+     * zusammen mit der neuen PIN ([mitCodeSetzen]).
+     */
     fun codeWeiter(eingabe: String) {
         if (zustand.value.phase != PinPhase.CODE || gesperrt()) return
         val n = Wiederherstellungscodes.normalisieren(eingabe.toCharArray())
@@ -107,8 +112,17 @@ class PinAendernViewModel(private val abh: EinstellungenAbhaengigkeiten, mitCode
         leeren(PinPhase.CODE)
         n.copyInto(felder.getValue(PinPhase.CODE))
         laengen[PinPhase.CODE] = n.size
-        n.fill('\u0000')
-        zustand.update { it.copy(phase = PinPhase.NEU, ziffern = 0, meldung = null) }
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        viewModelScope.launch {
+            val r = abh.codeVorpruefen(n)
+            if (r == Pinantwort.Bestanden) {
+                zustand.update { it.copy(phase = PinPhase.NEU, ziffern = 0, laeuft = false) }
+            } else {
+                leeren(PinPhase.CODE)
+                zustand.value = abgelehnt(r, mitCode = true)
+                sperren(rest(r))
+            }
+        }
     }
 
     fun weiter() {

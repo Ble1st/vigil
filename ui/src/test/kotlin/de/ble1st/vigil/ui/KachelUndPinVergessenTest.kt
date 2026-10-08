@@ -130,12 +130,18 @@ class KachelUndPinVergessenTest {
     }
 
     @Test
-    fun `PIN vergessen - Code wird verbraucht und setzt die neue PIN (E-51)`() {
+    fun `PIN vergessen - Code zuerst geprueft, dann verbraucht, Erfolg setzt die Bremse zurueck (E-51, E-56)`() {
         val codes = requireNotNull(ui.nachweis.codesErzeugen(ersetzen = false))
         val vm = PinAendernViewModel(ui, mitCode = true)
         assertEquals(PinPhase.CODE, vm.stand.value.phase)
         vm.codeWeiter("12-3")
         assertEquals(R.string.pin_code_ungueltig, vm.stand.value.meldung)
+        // E-56: ein falscher Code fällt sofort auf (vor der neuen PIN) und zählt in die Bremse.
+        vm.codeWeiter("AAAA-AAAA")
+        assertEquals(R.string.pin_code_falsch, vm.stand.value.meldung)
+        assertEquals(PinPhase.CODE, vm.stand.value.phase)
+        assertEquals(1, ui.bremse.stand.fehlversuche)
+        assertEquals(5, ui.ablage.stand.codes?.uebrig)
         vm.codeWeiter(codes[2].lowercase())
         assertEquals(PinPhase.NEU, vm.stand.value.phase)
         "739164".forEach(vm::ziffer)
@@ -146,6 +152,7 @@ class KachelUndPinVergessenTest {
         assertEquals(R.string.pin_neu_gesetzt, vm.stand.value.meldung)
         assertEquals(4L, vm.stand.value.meldungZahl)
         assertEquals(4, ui.ablage.stand.codes?.uebrig)
+        assertEquals("E-56: Erfolg setzt die Bremse zurück", 0, ui.bremse.stand.fehlversuche)
         assertEquals(Pinantwort.Bestanden, ui.nachweis.pinPruefen("739164".toCharArray()))
     }
 

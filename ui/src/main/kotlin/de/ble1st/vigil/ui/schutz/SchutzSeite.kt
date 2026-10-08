@@ -183,8 +183,10 @@ private fun Vorschau(z: SchutzZustand, anwenden: () -> Unit) {
             IdListe(stringResource(R.string.schutz_vorschau_an), d.ein)
             IdListe(stringResource(R.string.schutz_vorschau_aus), d.aus)
             if (d.relevant.isNotEmpty()) {
+                // M3-Befund 8: Klartextnamen statt Katalog-IDs.
+                val namen = d.relevant.map { richtlinienName(it) }.joinToString(", ")
                 Text(
-                    stringResource(R.string.schutz_vorschau_relevant, d.relevant.joinToString(", ") { it.wert }),
+                    stringResource(R.string.schutz_vorschau_relevant, namen),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

@@ -24,7 +24,7 @@
     <string name="schutz_vorschau_leer">Keine Änderung gegenüber dem Soll.</string>
     <string name="schutz_vorschau_an">Wird eingeschaltet</string>
     <string name="schutz_vorschau_aus">Wird ausgeschaltet</string>
-    <string name="schutz_vorschau_relevant">Aussperr-relevant – die Prüfstelle fragt nach: %1$s</string>
+    <string name="schutz_vorschau_relevant">Vigil fragt vor diesen Sperren nach, weil sie dich aussperren können: %1$s</string>
     <string name="schutz_vorschau_pin">Abschwächen braucht deine PIN.</string>
     <string name="schutz_anwenden">Anwenden</string>
     <string name="schutz_ergebnis">Ausgeführte Schritte: %1$d · nicht bestätigt: %2$d</string>

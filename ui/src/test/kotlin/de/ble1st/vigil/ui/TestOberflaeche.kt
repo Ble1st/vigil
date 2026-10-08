@@ -217,6 +217,8 @@ class TestOberflaeche(
 
     override suspend fun protokollBefund(): Kettenbefund? = protokoll
 
+    override suspend fun codeVorpruefen(code: CharArray): Pinantwort = nachweis.codeVorpruefen(code)
+
     override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =
         nachweis.pinMitCode(code, neu, wiederholung)
 

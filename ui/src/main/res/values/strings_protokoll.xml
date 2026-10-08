@@ -25,6 +25,16 @@
     <string name="prot_anzahl">Angezeigt: %1$d / %2$d (Protokoll gesamt: %3$d)</string>
     <string name="prot_mehr">Weitere laden (%1$d)</string>
     <string name="prot_neu_laden">Neu lesen und prüfen</string>
+    <string name="prot_typ_vorgang">Änderung</string>
+    <string name="prot_typ_schritt">Änderungsschritt</string>
+    <string name="prot_typ_ereignis">Ereignis</string>
+    <string name="prot_typ_zusammenfassung">Zusammenfassung</string>
+    <string name="prot_typ_waechter">Wächter</string>
+    <string name="prot_typ_reaktion">Reaktion</string>
+    <string name="prot_typ_kuerzung">Kürzung</string>
+    <string name="prot_typ_bericht">Bericht</string>
+    <string name="prot_typ_selbsttest">Selbsttest</string>
+    <string name="prot_typ_sicherheit">Sicherheit</string>
     <string name="prot_kopf">#%1$d · %2$s · %3$s</string>
     <string name="prot_detail">Zeile %1$d</string>
     <string name="prot_feld_n">Laufnummer</string>

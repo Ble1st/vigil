@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,8 +33,10 @@ import de.ble1st.vigil.design.komponenten.StatusAussage
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.ui.schutz.Wertzeile
 import java.time.Instant
 import java.time.ZoneId
@@ -148,10 +151,10 @@ private fun Zeile(k: Kettenzeile, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
     ) {
         Text(
-            stringResource(R.string.prot_kopf, k.n, zeit(k.wandMs), k.typ),
+            stringResource(R.string.prot_kopf, k.n, zeit(k.wandMs), typName(k.typ)),
             style = MaterialTheme.typography.labelLarge,
         )
-        Text(ProtokollZustand.kurz(k), style = MaterialTheme.typography.bodyMedium)
+        Text(ProtokollZustand.kurz(k, idName()), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -185,3 +188,29 @@ private fun Detail(k: Kettenzeile, onSchliessen: () -> Unit) {
 
 private fun zeit(wandMs: Long): String = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
     .format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
+
+/** Katalog-ID → Klartextname (M3-Befund 8); unbekannte oder ungültige Kennungen bleiben stehen. */
+@Composable
+private fun idName(): (String) -> String {
+    val res = LocalContext.current.resources
+    return { id ->
+        runCatching { Richtlinientexte.zu(KatalogId(id)) }.getOrNull()?.let { res.getString(it.name) } ?: id
+    }
+}
+
+/** Eintragstyp als Wort für den Zeilenkopf (M3-Befund 8: kein „VORGANG“/„SCHRITT“). */
+@Composable
+private fun typName(typ: String): String = TYPWORT[typ]?.let { stringResource(it) } ?: typ
+
+private val TYPWORT: Map<String, Int> = mapOf(
+    "VORGANG" to R.string.prot_typ_vorgang,
+    "SCHRITT" to R.string.prot_typ_schritt,
+    "EREIGNIS" to R.string.prot_typ_ereignis,
+    "ZUSAMMENFASSUNG" to R.string.prot_typ_zusammenfassung,
+    "WAECHTER" to R.string.prot_typ_waechter,
+    "REAKTION" to R.string.prot_typ_reaktion,
+    "KUERZUNG" to R.string.prot_typ_kuerzung,
+    "BERICHT" to R.string.prot_typ_bericht,
+    "SELBSTTEST" to R.string.prot_typ_selbsttest,
+    "SICHERHEIT" to R.string.prot_typ_sicherheit,
+)

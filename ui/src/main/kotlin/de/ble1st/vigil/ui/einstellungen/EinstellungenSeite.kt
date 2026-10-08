@@ -94,6 +94,12 @@ fun EinstellungenInhalt(
             NavigationsZeile(stringResource(R.string.seite_pin_aendern), onClick = wege.pinAendern)
             Trennlinie()
             NavigationsZeile(
+                stringResource(R.string.einst_pin_pruefen),
+                onClick = wege.pinPruefen,
+                untertitel = stringResource(R.string.einst_pin_pruefen_text),
+            )
+            Trennlinie()
+            NavigationsZeile(
                 stringResource(R.string.seite_codes),
                 onClick = wege.codes,
                 untertitel = l.codesUebrig?.let { stringResource(R.string.einst_codes_uebrig, it) }

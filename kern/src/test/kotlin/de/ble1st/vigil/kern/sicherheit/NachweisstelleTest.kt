@@ -226,4 +226,27 @@ class NachweisstelleTest {
         assertEquals(PinNeuMitCode.NichtSpeicherbar, stelle.pinMitCode(c(codes[1]), c("739164"), c("739164")))
         assertEquals(Wiederherstellungscodes.ANZAHL, ablage.stand.codes?.uebrig)
     }
+
+    @Test
+    fun `PIN vergessen E-56 - Code zuerst, falsch zaehlt sofort, Treffer eingeloest, Erfolg setzt Bremse zurueck`() {
+        pinSetzen()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        val falsch = stelle.codeVorpruefen(c("AAAA-AAAA"))
+        assertInstanceOf(Pinantwort.Falsch::class.java, falsch)
+        assertEquals(1, bremse.stand.fehlversuche)
+        val code = c(codes[3])
+        assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(code))
+        assertTrue(code.all { it == '\u0000' })
+        // Vorprüfung verbraucht nichts und bestätigt keine Frische.
+        assertEquals(Wiederherstellungscodes.ANZAHL, ablage.stand.codes?.uebrig)
+        assertEquals(1, bremse.stand.fehlversuche)
+        val r = stelle.pinMitCode(c(codes[3].lowercase()), c("739164"), c("739164"))
+        assertEquals(PinNeuMitCode.Gesetzt(Wiederherstellungscodes.ANZAHL - 1), r)
+        assertEquals(0, bremse.stand.fehlversuche, "Erfolg setzt die Bremse zurück")
+        // Ein anderer Code nach der Vorprüfung wird voll geprüft (kein Einlösen auf fremden Treffer).
+        assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(c(codes[0])))
+        val fremd = stelle.pinMitCode(c("BBBB-BBBB"), c("592816"), c("592816"))
+        assertInstanceOf(PinNeuMitCode.CodeAbgelehnt::class.java, fremd)
+        assertEquals(Wiederherstellungscodes.ANZAHL - 1, ablage.stand.codes?.uebrig)
+    }
 }

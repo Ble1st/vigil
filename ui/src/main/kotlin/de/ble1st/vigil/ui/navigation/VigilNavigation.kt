@@ -28,7 +28,7 @@ import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.gemeinsam.PlatzhalterSeite
-import de.ble1st.vigil.ui.nachweis.LocalBildschirmschutz
+import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
 import de.ble1st.vigil.ui.nachweis.LocalPinVergessenOeffnen
 import de.ble1st.vigil.ui.nachweis.Nachweis
@@ -82,9 +82,10 @@ fun VigilNavigation(
     CompositionLocalProvider(
         LocalCodesOeffnen provides { nav.navigate(Codes) },
         LocalPinVergessenOeffnen provides { nav.navigate(PinVergessen) },
-        LocalBildschirmschutz provides abh.bildschirmschutz,
     ) {
-        Ziele(abh, nav, modifier, oeffnen, zurueck)
+        BildschirmschutzBereitstellen({ abh.bildschirmschutz }) {
+            Ziele(abh, nav, modifier, oeffnen, zurueck)
+        }
     }
 }
 
@@ -140,6 +141,7 @@ private fun Ziele(
                 codes = { nav.navigate(Codes) },
                 werte = { nav.navigate(Massnahmenwerte) },
                 info = { nav.navigate(Info) },
+                pinPruefen = { nav.navigate(Nachweis) },
             )
             EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
         }

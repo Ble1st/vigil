@@ -3,7 +3,7 @@
 <resources>
     <string name="kachel_usb">USB-Übertragung</string>
     <string name="kachel_usb_gesperrt">gesperrt</string>
-    <string name="kachel_usb_erlaubt">erlaubt – antippen sperrt</string>
+    <string name="kachel_usb_erlaubt">erlaubt</string>
     <string name="kachel_neustart">Vigil-Neustart</string>
     <string name="kachel_neustart_untertitel">mit PIN</string>
     <string name="kachel_nicht_verfuegbar">nicht verfügbar</string>

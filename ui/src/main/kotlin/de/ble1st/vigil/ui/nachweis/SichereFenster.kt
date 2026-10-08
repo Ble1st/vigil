@@ -4,18 +4,37 @@ import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /**
  * Debug-Schalter „Bildschirmschutz“ (E-50): `true` = FLAG_SECURE überall (Release immer). Bereitgestellt von der
  * Navigation bzw. der Entschärfen-Activity aus `NachweisAbhaengigkeiten.bildschirmschutz`.
  */
 val LocalBildschirmschutz = staticCompositionLocalOf { true }
+
+/**
+ * Stellt [LocalBildschirmschutz] bereit und **liest den Schalter bei jedem Fortsetzen neu** (M3-Befund 1): Die
+ * Komposition überlebt Home + App, ein einmal gelesener Wert wäre danach veraltet – dann blieben Dialoge SECURE,
+ * obwohl die Activity den Schutz schon abgeschaltet hat (und umgekehrt). [lesen] ist billig (Release: konstant).
+ */
+@Composable
+fun BildschirmschutzBereitstellen(lesen: () -> Boolean, inhalt: @Composable () -> Unit) {
+    var schutz by remember { mutableStateOf(lesen()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { schutz = lesen() }
+    CompositionLocalProvider(LocalBildschirmschutz provides schutz, content = inhalt)
+}
 
 /**
  * Eigenschaften **jedes** Dialogs in `:ui` (E-50, Konsist): eigenes Dialogfenster mit `FLAG_SECURE`
@@ -41,10 +60,12 @@ fun sichereDialogEigenschaften(systembreite: Boolean = true): DialogProperties =
 @Composable
 fun SichererBereich(schutz: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view, schutz) {
+    // M3-Befund 1: der Debug-Schalter gilt auch hier (der Wert des Aufrufers kann älter sein als der Schalter).
+    val sicher = schutz && LocalBildschirmschutz.current
+    DisposableEffect(view, sicher) {
         val dialog = dialogfenster(view)
         if (dialog != null) {
-            if (schutz) dialog.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (sicher) dialog.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             runCatching { dialog.setHideOverlayWindows(true) }
         }
         val wurzel = view.rootView

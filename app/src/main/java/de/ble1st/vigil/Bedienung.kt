@@ -213,6 +213,9 @@ class Bedienung(private val d: Dienste, private val app: Context) : Oberflaeche 
     override suspend fun pinAendern(alt: CharArray, neu: CharArray, wiederholung: CharArray): PinAenderung =
         strang<PinAenderung>(PinAenderung.NichtSpeicherbar) { d.nachweis.pinAendern(alt, neu, wiederholung) }
 
+    override suspend fun codeVorpruefen(code: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.codeVorpruefen(code) }
+
     override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =
         strang<PinNeuMitCode>(PinNeuMitCode.NichtSpeicherbar) { d.nachweis.pinMitCode(code, neu, wiederholung) }
 
