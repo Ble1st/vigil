@@ -91,4 +91,15 @@ enum class Waechter(val titel: String) {
 
     /** #50 Termin-Selbstheilung der Alarme. */
     TERMINE("Termine"),
+
+    // Gerät in fremder Hand (M5 Dl. 2, `kern/waechter/Fremdhand`, `Bootspur`).
+
+    /** #32 Fehlversuchs-Schutz (`FEHLVERSUCH`, `FEHLVERSUCHE_SCHWELLE`). */
+    FEHLVERSUCHE("Fehlversuchs-Schutz"),
+
+    /** #33 Displaysperre (`DISPLAYSPERRE_SCHWAECHER`). */
+    DISPLAYSPERRE("Displaysperre"),
+
+    /** #34 Biometrie-Kanarienvogel (`BIOMETRIE_NEU`). */
+    BIOMETRIE("Biometrie"),
 }

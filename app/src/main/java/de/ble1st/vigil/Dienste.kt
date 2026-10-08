@@ -58,7 +58,12 @@ import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.BiometrieWaechter
+import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
+import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
+import de.ble1st.vigil.kern.waechter.Sperrstufe
 import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
 import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
 import de.ble1st.vigil.kern.waechter.DatentraegerWaechter
@@ -123,6 +128,7 @@ import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
+import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import java.io.OutputStream
 
@@ -246,7 +252,8 @@ class Dienste(context: Context) {
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
 
-    private fun waechterlaeufe(): List<Waechterlauf> = zugriffswaechter() + appwaechter() + systemwaechter() + listOf(
+    private fun waechterlaeufe(): List<Waechterlauf> =
+        zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + listOf(
         AdbWaechter(
             AdbLeser(app),
             waechterumgebung,
@@ -320,6 +327,27 @@ class Dienste(context: Context) {
         ),
         UhrWaechter(UhrLeser(app), daten.uhrmarke, waechterumgebung),
     )
+
+    /**
+     * Gerät in fremder Hand (M5 Dl. 2): #32 Fehlversuchs-Schutz (Schwelle aus den Automatik-Werten), #33 Displaysperre
+     * (`required_password_complexity` im Soll ⇒ zusätzlich Soll-Abweichung), #34 Biometrie-Kanarienvogel
+     * (`vigil_kanarie`, getrennt vom Nachweis-Schlüssel).
+     */
+    private fun fremdhandwaechter(): List<Waechterlauf> = listOf(
+        FehlversuchsWaechter(daten.fehlversuche, { daten.werte.lesen().fehlversuchSchwelle }, waechterumgebung),
+        DisplaysperreWaechter(SperrLeser(app), waechterumgebung, ::verlangteSperrstufe),
+        BiometrieWaechter(daten.kanarie, { runCatching { system.biometrieKlasse3() }.getOrNull() }, waechterumgebung),
+    )
+
+    /** Verlangte DPM-Stufe, wenn `required_password_complexity` im Soll steht (#33), sonst `null`. */
+    private fun verlangteSperrstufe(): Int? {
+        if (DisplaysperreWaechter.KOMPLEXITAET_ID !in daten.soll.lesen().ids) return null
+        return when (daten.werte.lesen().komplexitaet) {
+            Komplexitaet.NIEDRIG -> Sperrstufe.NIEDRIG
+            Komplexitaet.MITTEL -> Sperrstufe.MITTEL
+            Komplexitaet.HOCH -> Sperrstufe.HOCH
+        }
+    }
 
     /**
      * E-65: Lage einer vom System zurückgenommenen Restriktion (Sicherheitsprotokoll B-A) – Katalog-ID aus der

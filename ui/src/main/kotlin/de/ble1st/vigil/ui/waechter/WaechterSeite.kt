@@ -80,6 +80,12 @@ fun WaechterInhalt(
                 Waechterzeile(z, w) { oeffnen(w) }
             }
         }
+        ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_fremde_hand)) {
+            Waechterlogik.FREMDE_HAND.forEachIndexed { i, w ->
+                if (i > 0) Trennlinie()
+                Waechterzeile(z, w) { oeffnen(w) }
+            }
+        }
         ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_ablaeufe)) {
             Waechterlogik.ABLAEUFE.forEachIndexed { i, w ->
                 if (i > 0) Trennlinie()
@@ -263,9 +269,6 @@ fun zeit(wandMs: Long?): String = if (wandMs == null || wandMs <= 0L) {
 /** M5-Wächter (K-C), noch nicht gebaut – ausgegraut als „kommt“. */
 private val KOMMT: List<Int> = listOf(
     R.string.w_m5_usb,
-    R.string.w_m5_fehlversuche,
-    R.string.w_m5_displaysperre,
-    R.string.w_m5_biometrie,
     R.string.w_m5_neustart,
     R.string.w_m5_sim,
     R.string.w_m5_offline,

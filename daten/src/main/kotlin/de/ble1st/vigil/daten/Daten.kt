@@ -6,6 +6,7 @@ import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
 import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
+import de.ble1st.vigil.daten.schluessel.KanarienSchluessel
 import de.ble1st.vigil.daten.schluessel.KeystorePfeffer
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.daten.schluessel.Schluesselquelle
@@ -13,6 +14,7 @@ import de.ble1st.vigil.daten.schluessel.SicherZufall
 import de.ble1st.vigil.daten.speicher.AppSpeicher
 import de.ble1st.vigil.daten.speicher.Besitzlisten
 import de.ble1st.vigil.daten.speicher.Bootspur
+import de.ble1st.vigil.daten.speicher.FehlversuchSpeicher
 import de.ble1st.vigil.daten.speicher.BremseSpeicher
 import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
 import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
@@ -85,6 +87,10 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val uhrmarke: Hochwassermarke = Hochwassermarke(File(orte.waechter, "uhr.json"))
     val gesundheit: GesundheitSpeicher = GesundheitSpeicher(File(orte.waechter, "gesundheit.json"))
     val bootspur: Bootspur = Bootspur(File(orte.waechter, "bootspur.json"))
+    val fehlversuche: FehlversuchSpeicher = FehlversuchSpeicher(File(orte.waechter, "fehlversuche.json"))
+
+    /** #34: Kanarienschlüssel `vigil_kanarie` (getrennt vom Nachweis-Schlüssel [biometrie]). */
+    val kanarie: KanarienSchluessel = KanarienSchluessel()
     val vorNeustart: VorNeustartProtokoll = VorNeustartProtokoll(File(orte.waechter, "sicherheit_vor_neustart.json"))
     val grundlinien: GrundlinienSpeicher = GrundlinienSpeicher(File(orte.waechter, "grundlinien.json"))
     val sicherheitsprotokoll: SicherheitsprotokollSpeicher =

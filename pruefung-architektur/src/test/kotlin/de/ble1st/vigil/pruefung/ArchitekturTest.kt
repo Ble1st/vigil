@@ -549,6 +549,8 @@ class ArchitekturTest {
             "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
             // M5 Dl. 1: USB-Wächter #27 (kern/automatik/UsbForensik)
             "USB_BEI_SPERRE",
+            // M5 Dl. 2: #32–#34 (kern/waechter/Fremdhand)
+            "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -567,7 +569,6 @@ class ArchitekturTest {
 
         /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5 Dl. 2/3). */
         val OFFEN = listOf(
-            "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
             "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
         )
 

@@ -77,10 +77,14 @@ object Waechterlogik {
         Waechter.USB_AUTOSPERRE, Waechter.USB_FORENSIK, Waechter.DIEBSTAHL_SPERRE, Waechter.INAKTIVITAET,
         Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE,
     )
-    val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet()
+    /** Gerät in fremder Hand (M5 Dl. 2, #32–#37): eigener Abschnitt der Wächter-Seite. */
+    val FREMDE_HAND: List<Waechter> = listOf(Waechter.FEHLVERSUCHE, Waechter.DISPLAYSPERRE, Waechter.BIOMETRIE)
+
+    val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet() - FREMDE_HAND.toSet()
 
     /** Wächter ohne Mengen-Grundlinie: ohne Eintrag „läuft“ statt „noch keine Grundlinie“ (Befund 11). */
-    val OHNE_GRUNDLINIE: Set<Waechter> = setOf(Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE)
+    val OHNE_GRUNDLINIE: Set<Waechter> =
+        setOf(Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE)
 
     const val LETZTE: Int = 10
 

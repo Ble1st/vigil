@@ -40,5 +40,8 @@ object Waechtertexte {
         Waechter.INAKTIVITAET -> R.string.w_b_inaktivitaet
         Waechter.TAEGLICHER_NEUSTART -> R.string.w_b_taeglicher_neustart
         Waechter.TERMINE -> R.string.w_b_termine
+        Waechter.FEHLVERSUCHE -> R.string.w_b_fehlversuche
+        Waechter.DISPLAYSPERRE -> R.string.w_b_displaysperre
+        Waechter.BIOMETRIE -> R.string.w_b_biometrie
     }
 }

@@ -15,7 +15,7 @@ data class Meldetext(val titel: String, val text: String, val wasTun: String, va
 
 /**
  * **Melder-Klartexte** je Ereignisart (rein, getestet in `MeldetexteTest`): Titel, Text, „was tun“, Detail. Die Arten
- * aus M5 (K-C) haben einen allgemeinen Text, bis ihr Automat kommt.
+ * aus M5 (K-C) ohne Erzeuger (SIM, Offline) haben einen allgemeinen Text, bis ihr Automat kommt.
  */
 object Meldetexte {
     @Suppress("CyclomaticComplexMethod", "LongMethod") // eine Zeile je Ereignisart
@@ -137,6 +137,44 @@ object Meldetexte {
                 "Das Vigil-Protokoll wurde verändert oder beschädigt.",
                 "Protokoll exportieren und aufbewahren; Vigil zeigt die Stelle im Protokoll.",
                 n[BEFUND],
+            )
+            Ereignisart.FEHLVERSUCH -> Meldetext(
+                "Fehlversuch an der Displaysperre",
+                n[TEXT] ?: "Falsche Eingabe an der Displaysperre (${n[ANZAHL]} in Folge).",
+                "Warst du das nicht: Gerät im Blick behalten; ab der Schwelle startet Vigil neu.",
+                null,
+            )
+            Ereignisart.FEHLVERSUCHE_SCHWELLE -> Meldetext(
+                "Fehlversuche an der Displaysperre",
+                n[TEXT] ?: "${n[ANZAHL]} Fehlversuche in Folge an der Displaysperre.",
+                "Warst du das nicht: Jemand versucht, das Gerät zu entsperren. Vigil startet es neu (Schlüssel aus " +
+                    "dem Speicher, danach ist die volle Displaysperre nötig). Es werden keine Daten gelöscht.",
+                null,
+            )
+            Ereignisart.DISPLAYSPERRE_SCHWAECHER -> Meldetext(
+                "Displaysperre geschwächt",
+                n[TEXT] ?: "Die Displaysperre wurde entfernt oder geschwächt.",
+                "Warst du das nicht: Einstellungen → Sicherheit → Displaysperre wieder einrichten (PIN oder Passwort).",
+                n[DETAIL],
+            )
+            Ereignisart.BIOMETRIE_NEU -> Meldetext(
+                "Neue Biometrie",
+                n[TEXT] ?: "Ein Fingerabdruck oder Gesicht wurde eingerichtet oder entfernt.",
+                "Warst du das nicht: Einstellungen → Sicherheit → Fingerabdruck/Gesicht prüfen und fremde Einträge " +
+                    "löschen – wer seinen Finger eingerichtet hat, kommt sonst jederzeit hinein.",
+                null,
+            )
+            Ereignisart.ABGESICHERTER_START -> Meldetext(
+                "Abgesicherter Start",
+                n[TEXT] ?: "Das Gerät lief im abgesicherten Modus – dort ist Vigil außer Betrieb.",
+                "Warst du das nicht: Gerät prüfen; die Richtlinie „Abgesicherten Modus sperren“ verhindert das.",
+                null,
+            )
+            Ereignisart.UNERWARTETER_NEUSTART -> Meldetext(
+                "Unerwarteter Neustart",
+                n[TEXT] ?: "Das Gerät startete neu, ohne heruntergefahren zu werden.",
+                "Gehäuft und nicht erklärbar: Gerät prüfen (Absturz, Akku oder erzwungener Neustart).",
+                null,
             )
             else -> Meldetext(
                 "Vigil meldet: ${e.art.name.lowercase().replace('_', ' ')}",

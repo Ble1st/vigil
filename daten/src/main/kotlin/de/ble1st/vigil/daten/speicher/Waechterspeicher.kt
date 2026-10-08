@@ -1,6 +1,8 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.waechter.Fehlversuchsablage
+import de.ble1st.vigil.kern.waechter.Fehlversuchsstand
 import de.ble1st.vigil.kern.waechter.Gesundheitsablage
 import de.ble1st.vigil.kern.waechter.Gesundheitseintrag
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
@@ -99,4 +101,24 @@ class VorNeustartProtokoll(datei: File) {
     companion object {
         const val HOECHSTENS: Int = 2_000
     }
+}
+
+/**
+ * **Fehlversuchs-Zähler** #32 (`waechter/fehlversuche.json`, Port [Fehlversuchsablage]): Fehlversuche in Folge an der
+ * Displaysperre, bootübergreifend (ein Neustart setzt ihn nicht zurück – nur eine erfolgreiche Entsperrung). Fehlt die
+ * Datei, gibt es keine Fehlversuche; ist sie unlesbar, wirft [lesen] (der Wächter zählt dann ab der Schwelle weiter).
+ */
+class FehlversuchSpeicher(datei: File) : Fehlversuchsablage {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
+
+    override fun lesen(): Fehlversuchsstand =
+        speicher.lesen()?.let { Fehlversuchsstand(it.anzahl, it.ersterWandMs, it.schwelleGemeldet) }
+            ?: Fehlversuchsstand()
+
+    @Synchronized
+    override fun schreiben(s: Fehlversuchsstand): Result<Unit> =
+        speicher.schreiben(Form(s.anzahl, s.ersterWandMs, s.schwelleGemeldet))
+
+    @Serializable
+    internal data class Form(val anzahl: Int = 0, val ersterWandMs: Long? = null, val schwelleGemeldet: Boolean = false)
 }

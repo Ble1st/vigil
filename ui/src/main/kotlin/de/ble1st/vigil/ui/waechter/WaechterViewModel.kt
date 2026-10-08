@@ -55,6 +55,13 @@ data class WaechterZustand(
         // laufen trotzdem – „noch keine Grundlinie“ wäre falsch.
         g == null && w in Waechterlogik.OHNE_GRUNDLINIE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_laeuft)
         g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
+        // #33: „keine Displaysperre“ als Lage (die Grundlinie ist der Ist, auch ohne Sperre – kein Dauer-Alarm).
+        w == Waechter.DISPLAYSPERRE && "sicher=false" in g.bekannt ->
+            Waechterzustand(StatusStufe.WARNUNG, R.string.w_zustand_keine_sperre)
+        w == Waechter.DISPLAYSPERRE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_sperre_ok)
+        // #34: ohne Biometrie ruht der Kanarienvogel.
+        w == Waechter.BIOMETRIE && "ruht" in g.bekannt -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_ruht)
+        w == Waechter.BIOMETRIE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_kanarie)
         g.gemeldet.isNotEmpty() -> Waechterzustand(
             if (w == Waechter.ADB) StatusStufe.GEFAHR else StatusStufe.WARNUNG,
             R.string.w_zustand_gemeldet,

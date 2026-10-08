@@ -1,6 +1,7 @@
 package de.ble1st.vigil.laufzeit.waechter
 
 import android.util.Log
+import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Laufbericht
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.Waechterlauf
@@ -45,7 +46,19 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
     fun uebernehmbar(w: Waechter): Boolean = je[w]?.uebernehmbar == true
 
     override fun empfangen(e: Systemereignis) {
+        // #32: die Device-Admin-Rückrufe `onPasswordFailed/Succeeded` zählen bzw. setzen zurück.
+        val fehlversuche = je[Waechter.FEHLVERSUCHE] as? FehlversuchsWaechter
+        when (e.signal) {
+            Signal.PASSWORT_FALSCH -> fehlversuche?.let { f -> protokollieren(runCatching { f.falsch() }) }
+            Signal.PASSWORT_RICHTIG -> fehlversuche?.let { f -> protokollieren(runCatching { f.richtig() }) }
+            else -> Unit
+        }
         AUSLOESER[e.signal].orEmpty().forEach { laufen(it) }
+    }
+
+    private fun protokollieren(r: Result<Laufbericht>) {
+        r.onSuccess { Log.i(TAG, "${it.waechter.name}: ${it.text}") }
+            .onFailure { Log.w(TAG, "FEHLVERSUCHE: Fehler ${it.javaClass.simpleName}") }
     }
 
     companion object {
@@ -73,7 +86,11 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Signal.OVERLAY_RECHT to listOf(Waechter.OVERLAY),
             Signal.BILDSCHIRM_AN to listOf(
                 Waechter.GERAETEADMINS, Waechter.AUTOFILL, Waechter.STANDARD_APPS, Waechter.KENNUNGEN,
+                Waechter.BIOMETRIE,
             ),
+            // #33: Displaysperre geändert (`onPasswordChanged`) und Entsperren (`USER_PRESENT`).
+            Signal.PASSWORT_GEAENDERT to listOf(Waechter.DISPLAYSPERRE),
+            Signal.ENTSPERRT to listOf(Waechter.DISPLAYSPERRE),
             Signal.PAKET_NEU to PAKET_NEU,
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(

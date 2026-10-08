@@ -7,7 +7,9 @@ enum class Komplexitaet { NIEDRIG, MITTEL, HOCH }
 data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
-enum class Wertmangel { STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT }
+enum class Wertmangel {
+    STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT, FEHLVERSUCHE,
+}
 
 /**
  * Die einstellbaren **Maßnahmenwerte** (E-43, Plan §3.4 `Einstellungen`): Vorgaben wie Warden (`WardenSettings`).
@@ -21,6 +23,8 @@ enum class Wertmangel { STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, 
  * @property neustartMinute Uhrzeit des täglichen Neustarts #31 als Minute des Tages (volle Stunden, Standard 04:00).
  * @property usbHardware USB-Auto-Sperre #25 zusätzlich mit abgeschalteter Datenleitung (`usb_data_signaling`, nur
  *   wenn das Gerät es kann; trennt auch Kopfhörer und Android Auto – daher Standard aus, Warden `KEY_USB_HW_AUTOLOCK`).
+ * @property fehlversuchSchwelle Fehlversuche in Folge bis `FEHLVERSUCHE_SCHWELLE` (#32, Warden
+ *   `LOCKSCREEN_FAILED_THRESHOLD`: 3/4/5/7/10, Standard 5; Oberfläche M5 Dl. 4).
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -32,6 +36,7 @@ data class Einstellwerte(
     val inaktivitaetMinuten: Int = INAKTIVITAET_STANDARD,
     val neustartMinute: Int = NEUSTART_STANDARD,
     val usbHardware: Boolean = false,
+    val fehlversuchSchwelle: Int = FEHLVERSUCHE_STANDARD,
 ) {
     /** Erster Mangel oder `null` = gültig. */
     fun mangel(): Wertmangel? = when {
@@ -42,6 +47,7 @@ data class Einstellwerte(
         eingabeFreigabe.any { !paketGueltig(it) } -> Wertmangel.PAKET
         inaktivitaetMinuten !in INAKTIVITAET_MINUTEN -> Wertmangel.INAKTIVITAET
         neustartMinute !in NEUSTART_MINUTEN -> Wertmangel.NEUSTARTZEIT
+        fehlversuchSchwelle !in FEHLVERSUCHE -> Wertmangel.FEHLVERSUCHE
         else -> null
     }
 
@@ -86,6 +92,10 @@ data class Einstellwerte(
         /** Volle Stunden (Android bündelt den inexakten Alarm ohnehin um bis zu etwa eine Stunde). */
         val NEUSTART_MINUTEN: List<Int> = (0..23).map { it * 60 }
         const val NEUSTART_STANDARD: Int = 240
+
+        /** Warden `LOCKSCREEN_FAILED_THRESHOLD`. */
+        val FEHLVERSUCHE: List<Int> = listOf(3, 4, 5, 7, 10)
+        const val FEHLVERSUCHE_STANDARD: Int = 5
 
         fun hostGueltig(h: String): Boolean = HOST.matches(h)
 

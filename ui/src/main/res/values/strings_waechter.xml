@@ -19,6 +19,14 @@
     <string name="w_zustand_kommt">kommt</string>
     <string name="w_zustand_ablauf">läuft im Takt</string>
     <string name="w_zustand_laeuft">läuft (ohne Grundlinie)</string>
+    <string name="w_zustand_keine_sperre">keine Displaysperre – Schutz bei Diebstahl wirkungslos</string>
+    <string name="w_zustand_sperre_ok">Displaysperre vorhanden</string>
+    <string name="w_zustand_ruht">ruht (keine Biometrie eingerichtet)</string>
+    <string name="w_zustand_kanarie">Kanarienschlüssel gültig</string>
+    <string name="w_abschnitt_fremde_hand">Gerät in fremder Hand</string>
+    <string name="w_b_fehlversuche">Zählt Fehlversuche an der Displaysperre (bleibt über einen Neustart erhalten). Ab der Schwelle (Standard 5) startet Vigil das Gerät neu – danach ist die volle Displaysperre nötig. Es wird nie etwas gelöscht. Eine erfolgreiche Entsperrung setzt den Zähler zurück.</string>
+    <string name="w_b_displaysperre">Meldet, wenn die Displaysperre entfernt (Gefahr) oder geschwächt wird (Warnung). Der erste Lauf merkt sich den Ist-Stand, auch wenn es keine Sperre gibt – dann steht hier „keine Displaysperre“.</string>
+    <string name="w_b_biometrie">Ein eigener Kanarienschlüssel wird ungültig, sobald jemand einen Fingerabdruck oder ein Gesicht einrichtet oder entfernt. Ohne eingerichtete Biometrie ruht der Wächter.</string>
     <string name="w_ausfall">Ausfall: %1$s (seit %2$s)</string>
     <string name="w_nie_gelaufen">Prüfung: noch nie gelaufen</string>
     <string name="w_pruefung">Prüfung: zuletzt %1$s · letzter Erfolg %2$s</string>
@@ -32,9 +40,6 @@
     <string name="w_letzte">Letzte Ereignisse und Zustände</string>
     <string name="w_letzte_keine">Noch nichts im Protokoll.</string>
     <string name="w_m5_usb">USB bei gesperrtem Gerät</string>
-    <string name="w_m5_fehlversuche">Fehlversuche an der Displaysperre</string>
-    <string name="w_m5_displaysperre">Displaysperre geschwächt</string>
-    <string name="w_m5_biometrie">Neue Biometrie</string>
     <string name="w_m5_neustart">Unerwarteter Neustart, abgesicherter Start</string>
     <string name="w_m5_sim">SIM entnommen</string>
     <string name="w_m5_offline">Länger offline</string>
