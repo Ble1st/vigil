@@ -48,8 +48,14 @@ import de.ble1st.vigil.waechter.KennungenLeser
  * echten Pfad (das Gerät hat sie ohnehin). Auf dem Strang aufrufen.
  */
 internal class Simulator(private val context: Context, private val d: Dienste) {
-    /** Die simulierbaren Arten (K-B ohne die nur gezählten Zustandswechsel, E-63). */
-    val arten: List<Ereignisart> = ARTEN
+    /** Alle 30 Arten (M5 Dl. 4): K-B, K-C ([SimulatorFremdhand]) und die nur gezählten Zustandswechsel. */
+    val arten: List<Ereignisart> = Ereignisart.entries
+
+    /** Debug-Fakt „gesperrt“ für die K-C-Fälle (Schalter auf der Seite; der Emulator hat keinen Sperrbildschirm). */
+    @Volatile
+    var gesperrt: Boolean = true
+
+    private val fremdhand = SimulatorFremdhand(d, { gesperrt }, ::umgebung, ::verarbeiten)
 
     /** Einen Fall auslösen; Ergebnis als eine Zeile (auch im Logcat, Tag `VigilDebug`). */
     fun ausloesen(art: Ereignisart): String {
@@ -57,7 +63,7 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         val text = runCatching { fall(art) }.getOrElse { "Fehler ${it.javaClass.simpleName}: ${it.message}" }
         // M4-Gesamttest Befund 6: die **tatsächliche** Stufe des eingespeisten Ereignisses (nicht die Standardstufe).
         val stufe = eingespeist ?: erwarteteStufe(art)
-        val kanal = Meldekanal.fuer(stufe)?.id ?: "keiner"
+        val kanal = kanal(art, stufe)
         val zeile = "simulator ${art.name} (Stufe $stufe, Kanal $kanal): $text"
         Log.i(TAG, zeile)
         return zeile
@@ -92,7 +98,8 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         Ereignisart.UHR_VERSTELLT -> AppDebugBefehle(context, d).uhrTest(UHR_ZURUECK_MS)
         Ereignisart.SOLL_ABWEICHUNG -> sollAbweichung()
         Ereignisart.PROTOKOLL_BRUCH -> kettenbruch()
-        else -> "nicht simulierbar (K-C ab M5 bzw. nur gezählter Zustandswechsel)"
+        // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
+        else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }
 
     /**
@@ -197,7 +204,7 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
             is Verarbeitung.Gezaehlt -> "nur gezählt"
             is Verarbeitung.Weitergegeben -> if (v.gefaltet) "Flutschutz: zusammengefasst" else "protokolliert"
         }
-        val kanal = Meldekanal.fuer(e.stufe)?.id ?: "keiner"
+        val kanal = kanal(e.art, e.stufe)
         if (eingespeist == null || e.art != Ereignisart.SOLL_ABWEICHUNG) eingespeist = e.stufe
         Log.i(TAG, "simulator eingespeist ${e.art} stufe=${e.stufe} kanal=$kanal: $wie")
     }
@@ -228,16 +235,13 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         fun standard(e: Element): Map<String, String> = Mengenwaechter.standardNutzlast(e)
 
         fun mitDetail(e: Element): Map<String, String> = standard(e) + (DETAIL to e.schluessel)
-
-        val ARTEN: List<Ereignisart> = listOf(
-            Ereignisart.BEDIENUNGSHILFE_NEU, Ereignisart.ZUGRIFF_NEU, Ereignisart.GERAETEADMIN_NEU,
-            Ereignisart.AUTOFILL_NEU, Ereignisart.OVERLAY_NEU, Ereignisart.APP_AUFFAELLIG, Ereignisart.ADB_AN,
-            Ereignisart.NUTZER_CA_NEU, Ereignisart.SICHERHEITSPROTOKOLL, Ereignisart.STANDARD_APP_GEAENDERT,
-            Ereignisart.KENNUNG_GEAENDERT, Ereignisart.KONTO_GEAENDERT, Ereignisart.DATENTRAEGER_EIN,
-            Ereignisart.DATENTRAEGER_AUS, Ereignisart.UHR_VERSTELLT, Ereignisart.SOLL_ABWEICHUNG,
-            Ereignisart.PROTOKOLL_BRUCH,
-        )
     }
+}
+
+/** Kanal der erwarteten Meldung; Notfall-PIN stumm (E-81): „keine Benachrichtigung erwartet“. */
+internal fun kanal(art: Ereignisart, stufe: Meldestufe): String = when {
+    art in Meldekanal.STUMM -> "keiner – stumm, keine Benachrichtigung erwartet"
+    else -> Meldekanal.fuer(stufe)?.id ?: "keiner"
 }
 
 /**
@@ -245,7 +249,7 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
  * ist eine Warnung, der Sicherheitsprotokoll-Fall `LOGGING_STOPPED` eine Gefahr, ADB vor der Einführung ein Hinweis.
  */
 internal fun erwarteteStufe(art: Ereignisart, einfuehrungFertig: Boolean = true): Meldestufe = when (art) {
-    Ereignisart.UHR_VERSTELLT -> Meldestufe.WARNUNG
+    Ereignisart.UHR_VERSTELLT, Ereignisart.FEHLVERSUCHE_SCHWELLE -> Meldestufe.WARNUNG
     Ereignisart.SICHERHEITSPROTOKOLL -> Meldestufe.GEFAHR
     Ereignisart.ADB_AN -> if (einfuehrungFertig) Meldestufe.GEFAHR else Meldestufe.HINWEIS
     else -> art.stufe

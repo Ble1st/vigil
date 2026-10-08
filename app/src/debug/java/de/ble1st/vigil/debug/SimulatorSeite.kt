@@ -19,8 +19,10 @@ import de.ble1st.vigil.VigilApplication
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilTypo
 import de.ble1st.vigil.design.komponenten.ListenAbschnitt
+import de.ble1st.vigil.design.komponenten.SchalterZeile
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -41,9 +43,22 @@ fun SimulatorSeite(zurueck: () -> Unit) {
     var laeuft by remember { mutableStateOf(false) }
     VigilSeite(titel = "Simulator (Debug)", zurueck = zurueck) {
         Text(
-            "Synthetische Fälle durch die echten Bewerter. Gleiche Art binnen 60 s ⇒ entprellt; höchstens 10 je " +
-                "Art und Stunde (Flutschutz). HINWEIS meldet nie (E-59).",
+            "Synthetische Fälle durch die echten Bewerter und Automaten (alle 30 Arten). Gleiche Art binnen 60 s ⇒ " +
+                "entprellt; höchstens 10 je Art und Stunde (Flutschutz). HINWEIS meldet nie (E-59). Die " +
+                "Reaktionstabelle ist echt: steht dort ein Neustart (USB bei Sperre mit Forensik-Schutz, " +
+                "Fehlversuch-Schwelle, Notfall-PIN), startet das Gerät neu.",
             style = MaterialTheme.typography.bodyMedium,
+        )
+        var gesperrt by remember { mutableStateOf(sim.gesperrt) }
+        SchalterZeile(
+            titel = "Debug-Fakt „gesperrt“",
+            beschreibung = "Für USB bei Sperre und SIM entnommen (der Emulator hat keinen Sperrbildschirm).",
+            an = gesperrt,
+            onAenderung = {
+                gesperrt = it
+                sim.gesperrt = it
+            },
+            modifier = Modifier.testTag("sim_gesperrt"),
         )
         ListenAbschnitt(titel = "Ergebnisse") {
             if (zeilen.isEmpty()) Text("Noch nichts ausgelöst.", style = MaterialTheme.typography.bodyMedium)
@@ -68,6 +83,7 @@ fun SimulatorSeite(zurueck: () -> Unit) {
     }
 }
 
-private fun titel(art: Ereignisart): String = "${art.name} (${erwarteteStufe(art)})"
+private fun titel(art: Ereignisart): String =
+    "${art.name} (${erwarteteStufe(art)})" + if (art in Meldekanal.STUMM) " – stumm" else ""
 
 private const val ANZEIGE = 8

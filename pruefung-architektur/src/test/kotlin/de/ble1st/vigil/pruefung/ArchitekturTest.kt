@@ -447,19 +447,22 @@ class ArchitekturTest {
     }
 
     /**
-     * Erzeuger-Regel K-B vollständig (M4-DoD): jede der 20 K-B-Arten hat einen Produktionserzeuger ([ERZEUGT]), keine
-     * steht mehr in [OFFEN], und der Debug-Simulator deckt jede K-B-Art außer den nur gezählten Zustandswechseln ab.
+     * Erzeuger-Regel vollständig (M4-DoD, M5): jede Art hat einen Produktionserzeuger ([ERZEUGT]), keine steht mehr in
+     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 30 Arten** ab (K-B,
+     * K-C und die nur gezählten Zustandswechsel, M5 Dl. 4) – jede Art mit eigenem Fall `Ereignisart.X`.
      */
     @Test
-    fun `Erzeuger-Regel K-B vollstaendig und Simulator deckt K-B ab`() {
+    fun `Erzeuger-Regel vollstaendig und Simulator deckt alle 30 Arten ab`() {
         assertTrue(ERZEUGT.containsAll(KB) && KB.none { it in OFFEN }) { "K-B ohne Erzeuger: ${KB - ERZEUGT.toSet()}" }
         erwarteLeer("K-B ohne Erzeuger in src/main", ohneErzeuger(KB))
-        val sim = projekt.files.filter { it.path.endsWith("/app/src/debug/java/de/ble1st/vigil/debug/Simulator.kt") }
-        assertTrue(sim.size == 1) { "Simulator.kt nicht gefunden" }
-        val text = nurCode(sim.single().text)
+        val sim = projekt.files.filter { d -> SIMULATOR_DATEIEN.any { d.path.endsWith(it) } }
+        assertTrue(sim.size == SIMULATOR_DATEIEN.size) { "Simulator-Dateien nicht gefunden: ${sim.map { it.path }}" }
+        val text = sim.joinToString("\n") { nurCode(it.text) }
+        val alle = ERZEUGT.toSet()
+        assertTrue(alle.size == ANZAHL_ARTEN) { "Arten: ${alle.size}" }
         erwarteLeer(
-            "K-B-Art ohne Simulator-Fall",
-            (KB - ZUSTANDSWECHSEL.toSet()).filterNot { Regex("Ereignisart\\.$it\\b").containsMatchIn(text) },
+            "Art ohne Simulator-Fall",
+            alle.filterNot { Regex("Ereignisart\\.$it\\b").containsMatchIn(text) },
         )
     }
 
@@ -638,6 +641,12 @@ class ArchitekturTest {
 
         /** Nur gezählte Zustandswechsel (E-63) – echt auslösbar, kein Simulator-Fall nötig. */
         val ZUSTANDSWECHSEL = listOf("BILDSCHIRM_AUS", "ENTSPERRT", "GESTARTET")
+
+        /** Simulator-Dateien (M5 Dl. 4): K-B in `Simulator.kt`, K-C und Zustandswechsel in `SimulatorFremdhand.kt`. */
+        val SIMULATOR_DATEIEN = listOf(
+            "/app/src/debug/java/de/ble1st/vigil/debug/Simulator.kt",
+            "/app/src/debug/java/de/ble1st/vigil/debug/SimulatorFremdhand.kt",
+        )
 
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
