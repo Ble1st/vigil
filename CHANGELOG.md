@@ -4,6 +4,31 @@
 
 versionCode bleibt 4 bis Durchlauf 4 (Version 0.5.0).
 
+### Durchlauf 3 – 08.10.2026 (Wächter K-B #12–#20, E-63…E-65)
+
+- Plan: Entscheidungen E-63 (nur Zustandswechsel werden gezählt, Wächter-Hinweise protokolliert, Wochenbericht mit
+  Zählerständen), E-64 (AppOps-Beobachter nur Zugabe zur Nachholung), E-65 (Restriktion → Katalog-ID in `Dienste`).
+- `:kern`: `Auftrag.Appauftrag` (`Pakete`, `Rechte`, `Vertrauen`) durch den einen Änderungspfad
+  (`aenderung/Paketpfad`: Herkunft, Selbsttest, L3, frischer Nachweis bei jeder Lockerung, Kopf-/Schrittzeilen);
+  Reaktionen `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` über den Pfad; Ports `Paketgeraet`, `Appablage`, `Uhrablage`;
+  Wächter `ZeroTrustWaechter` (#12), `AppPruefungWaechter` (#13/#14, `AppBewerter`), `BerechtigungsWaechter` (#15),
+  `AutoRevokeWaechter` (#16, nur Zustand), `KennungenWaechter` (#17), `KontenWaechter` (#18), `DatentraegerWaechter`
+  (#19), `UhrWaechter` + `UhrBewerter` (#20, Warden `ClockWatch` 1:1); `Mitteilung` (Meldung ohne Ereignisart mit
+  Knopf), Klartexte für die neuen Arten; `Zaehlregel.ZUSTANDSWECHSEL` (E-63).
+- `:waechter`: `AppLeser`, `AutoRevokeLeser`, `KennungenLeser`, `KontenLeser`, `DatentraegerLeser`, `UhrLeser`.
+- `:geraet`: `Pakete` (Port `Paketgeraet`: pausieren, Rechte DENIED/DEFAULT, nie GRANTED), `DpmZugriff` um
+  gefährliche Rechte erweitert, `Massnahmentabelle.idFuerRestriktion` (E-65); `DpmReaktionsgeraet` ohne Pakete.
+- `:daten`: `AppSpeicher` (`zustand/apps.json`), `Hochwassermarke` mit Uhr-Bezug (Port `Uhrablage`, alte Dateien
+  lesbar).
+- `:laufzeit`: Anker mit Kennungs-Beobachtern, `OnAccountsUpdateListener`, `StorageVolumeCallback` (Signale `KENNUNG`,
+  `KONTEN`); `Waechterbereich` mit täglichen Wächtern (#15/#16 im 24-h-Lauf) und Zero-Trust zuerst bei Paket-Signalen;
+  `Melder.mitteilen` mit Knopf.
+- `:app`: Verdrahtung #12–#20, Restriktionslage (E-65); Debug `app_pruefen`, `zero_trust_abgleich`, `freigeben`,
+  `rechte_entziehen`, `uhr_test`, `datentraeger_test`, `konto_test`.
+- Neues Modul `:testapk` (Installations-Probe `de.ble1st.vigil.testapp` mit `CAMERA`, ohne Code).
+- Konsist +2 („Sensorrechte nie GRANTED“, „Pakete nur über den Änderungspfad“), Erzeuger-Regel für alle 20 K-B-Arten.
+- Tests: gesamt 609 (573 Unit + 36 Konsist, 1 abgeschaltet), u. a. PZ1, PZ2, PP1, PU1.
+
 ### Durchlauf 2 – 08.10.2026 (Wächter K-B #1–#11, #24)
 
 - Plan: Entscheidungen E-60 (HINWEIS mit Reaktion nur MELDEN wird nur gezählt), E-61 (Kettenbruch genau einmal,

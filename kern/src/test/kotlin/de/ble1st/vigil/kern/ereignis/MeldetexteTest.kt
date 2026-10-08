@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Melder-Klartexte: jede Art der Wächter K-B #1–#11 hat Titel, Text und „was tun“; Rohkennungen nur im Detail. */
+/** Melder-Klartexte: jede Art der Wächter K-B #1–#20 hat Titel, Text und „was tun“; Rohkennungen nur im Detail. */
 class MeldetexteTest {
     private val paket = "com.evil.spy"
 
@@ -18,7 +18,9 @@ class MeldetexteTest {
         Ereignisart.BEDIENUNGSHILFE_NEU, Ereignisart.ZUGRIFF_NEU, Ereignisart.GERAETEADMIN_NEU,
         Ereignisart.AUTOFILL_NEU, Ereignisart.OVERLAY_NEU, Ereignisart.APP_AUFFAELLIG, Ereignisart.ADB_AN,
         Ereignisart.NUTZER_CA_NEU, Ereignisart.SICHERHEITSPROTOKOLL, Ereignisart.STANDARD_APP_GEAENDERT,
-        Ereignisart.SOLL_ABWEICHUNG, Ereignisart.PROTOKOLL_BRUCH,
+        Ereignisart.SOLL_ABWEICHUNG, Ereignisart.PROTOKOLL_BRUCH, Ereignisart.KENNUNG_GEAENDERT,
+        Ereignisart.KONTO_GEAENDERT, Ereignisart.DATENTRAEGER_EIN, Ereignisart.DATENTRAEGER_AUS,
+        Ereignisart.UHR_VERSTELLT,
     )
 
     @Test
@@ -39,5 +41,19 @@ class MeldetexteTest {
             "„Spion-App“ kann jetzt den Bildschirm lesen und das Gerät bedienen.",
             Meldetexte.fuer(ereignis(Ereignisart.BEDIENUNGSHILFE_NEU)).text,
         )
+    }
+
+    @Test
+    fun `Konto hinzu und weg, Uhr mit Sprung im Detail`() {
+        val n = mapOf(RICHTUNG to "hinzu", NAME to "com.google (m…@gmail.com)")
+        val hinzu = Ereignis(Ereignisart.KONTO_GEAENDERT, 1, 1, "Test", n)
+        assertEquals("Konto hinzugefügt", Meldetexte.fuer(hinzu).titel)
+        val weg = hinzu.copy(nutzlast = mapOf(RICHTUNG to "weg", NAME to "com.google (g…@gmail.com)"))
+        assertEquals("Konto entfernt", Meldetexte.fuer(weg).titel)
+        val u = mapOf(SPRUNG_MS to "-7200000", TEXT to "Uhr um −2 h verstellt")
+        val uhr = Ereignis(Ereignisart.UHR_VERSTELLT, 1, 1, "Test", u)
+        val t = Meldetexte.fuer(uhr)
+        assertEquals("Uhr um −2 h verstellt.", t.text)
+        assertEquals("Sprung -7200000 ms", t.detail)
     }
 }

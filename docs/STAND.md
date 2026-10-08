@@ -1,11 +1,11 @@
 # Stand Vigil
 
 **Stand:** 08.10.2026 · Version **0.4.0 (versionCode 4)**, Unreleased 0.5.0 · Meilenstein **M4 Wächter K-B +
-Infrastruktur, Durchlauf 2 von 4 fertig** (Wächter #1–#11 und #24; E-60…E-62). Offen: Sonnet-Kurztest
-„Emulatortest M4 Dl. 2“ (Anleitung unten), danach M4 Dl. 3 (#12–#20, Zero-Trust, App-Prüfung, Berechtigungs-Wächter).
-M4 Dl. 1 am Emulator grün (`docs/GERAETETEST-VIGIL-M4-D1-2026-10-08.md`, Befunde 1/2/4 in Dl. 2 bearbeitet).
-M3 am Emulator im Kern grün (`docs/GERAETETEST-VIGIL-M3-2026-10-08.md`, Befunde 1–14 in M4 Dl. 1 bearbeitet),
-M2 grün (V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
+Infrastruktur, Durchlauf 3 von 4 fertig** (Wächter #12–#20, E-63…E-65; alle 20 K-B-Ereignisarten haben einen echten
+Erzeuger). Offen: Sonnet-Kurztest „Emulatortest M4 Dl. 3“ (Anleitung unten), danach M4 Dl. 4 (Seiten Wächter/
+Meldungen/Apps/Eingabe/Sicherheitsprotokoll, Debug-Simulatoren-Seite, E-55, Version 0.5.0).
+M4 Dl. 2 am Emulator grün mit Einschränkungen (`docs/GERAETETEST-VIGIL-M4-D2-2026-10-08.md`; E-64: der AppOps-Beobachter
+meldet fremde Änderungen live). M4 Dl. 1 grün, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Erledigt
 
@@ -413,6 +413,63 @@ M2 grün (V-M2-01 mit Hinweis), M1 abgeschlossen, M0 grün.
   Zeilen `main`: `:waechter` 322 (vorher 0), `:kern` 6 068, `:laufzeit` 1 348, `:daten` 1 668, `:geraet` 1 277,
   `:app` 1 025.
 
+### M4 Durchlauf 3 (Wächter K-B #12–#20, E-63…E-65) – 08.10.2026
+
+- **Entscheidungen E-63…E-65** im Plan. **E-63:** nur die Zustandswechsel `BILDSCHIRM_AUS`, `ENTSPERRT`, `GESTARTET`
+  werden gezählt (`Zaehlregel.ZUSTANDSWECHSEL`); alle **Wächter-Hinweise** (`ADB_AN` vor der Einführung,
+  Sicherheitsprotokoll-Hinweise, `KENNUNG_GEAENDERT`, `DATENTRAEGER_*`, `UHR_VERSTELLT` …) laufen durch Protokoll und
+  Flutschutz, ohne Benachrichtigung; der Wochenbericht nennt die Zählerstände (`Wochenbericht.gezaehlt`, Kurzzeile
+  „ · gezählt …“). **E-64:** AppOps-Beobachter ist Zugabe (laut Emulatortest Dl. 2 live auch für fremde Änderungen),
+  verbindlich bleibt die Nachholung. **E-65:** `Massnahmentabelle.idFuerRestriktion` (17 Restriktionen +
+  `no_config_location` → `location_enforce`), `Dienste.restriktionslage` für das Sicherheitsprotokoll (B-A).
+- **Aufträge an Apps im einen Änderungspfad** (`kern/modell/Auftrag.Appauftrag`, `kern/aenderung/Paketpfad`):
+  `Auftrag.Pakete(pakete, pausieren, herkunft)`, `Auftrag.Rechte(paket, rechte?, entziehen, herkunft)`,
+  `Auftrag.Vertrauen(paket, vertraut, herkunft)`. Herkunft: nur OBERFLAECHE lockert (Freigeben, Rechte zurückgeben,
+  Vertrauen – immer mit **frischem Nachweis** für genau diesen Auftrag), REAKTION nur verschärfend, KACHEL ⇒
+  `KACHEL_NUR_IN_APP`, ABGLEICH/UEBERNAHME nie; jede Verschärfung: Selbsttest bestanden, dann **L3**
+  (`PaketeSperren`, unlesbare Fakten ⇒ `FAKTEN_UNLESBAR`); Kopfzeile vor der Wirkung, je Paket eine Schrittzeile
+  (`an` = verschärfend). Ports `Paketgeraet` (`:geraet/Pakete`: `setPackagesSuspended`, `setPermissionGrantState`
+  **DENIED/DEFAULT, nie GRANTED**) und `Appablage` (`:daten/AppSpeicher`, `zustand/apps.json`: freigegeben,
+  vertraut, von Vigil pausiert, entzogene Rechte). Die Reaktionen `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` laufen jetzt
+  ebenfalls über den Pfad (`Reaktionsgeraet` ohne Paketmethoden).
+- **Wächter** (Leser `:waechter`, Bewerter `:kern/waechter/Appwaechter.kt` + `Systemwaechter.kt`, Auslöser
+  `Waechterbereich`):
+
+  | # | Wächter | Leser | Bewerter / Ereignis | Auslöser | Reaktion |
+  |---|---|---|---|---|---|
+  | 12 | `ZERO_TRUST` (nur mit `app_allowlist_suspension` im Soll) | `AppLeser` (alle Pakete, `MATCH_UNINSTALLED_PACKAGES`) | Grundlinie = Pakete beim Einschalten (nie rückwirkend); neue Nicht-System-App außer Vigil, freigegeben, vertraut, SMS-/Telefon-/Startbildschirm-Inhaber ⇒ pausieren; **kein Ereignis** | `PACKAGE_ADDED` (zuerst), Dienststart (=Boot), 6 h; aus ⇒ Grundlinie verworfen | `Auftrag.Pakete(pausieren, REAKTION)` → L3; Mitteilung WARNUNG „Neue App pausiert: ‹Label›“ mit Knopf „Freigeben“ (Ziel `Apps`) |
+  | 13/14 | `APP_PRUEFUNG` | `AppLeser`: Quelle (`getInstallSourceInfo`: Installer/Update-Eigentümer, `packageSource`), Startsymbol, Bedienungshilfe, Overlay, Admin, Install-Erlaubnis angefordert, gefährliche Rechte angefordert/gewährt | `AppBewerter` (System nie, vertraut nie); `APP_AUFFAELLIG` WARNUNG je App und **neuer** Befundmenge (Merkmal `g=…|r=…` in der Grundlinie); „neue gefährliche Rechte nach Update“ = Diff der angeforderten Rechte | `PACKAGE_ADDED/REPLACED/REMOVED`, Dienststart, 6 h | Meldung |
+  | 15 | `BERECHTIGUNGEN` (nur mit `permission_guard` im Soll) | `AppLeser` | verdächtig (bleibender Befund), nicht vertraut, gewährte gefährliche Rechte | **24-h-Lauf** (`Laufzeit.tagesLauf`), Paket-Signale | `Auftrag.Rechte(entziehen, REAKTION)` → L3 → DENIED; Mitteilung WARNUNG „Rechte entzogen“; kein Einfrieren (E-25) |
+  | 16 | `AUTO_REVOKE` | `AutoRevokeLeser` | **Zustand** nur bei Änderung; kein Ereignis, kein Ausfall | 24 h, Dienststart | – |
+  | 17 | `KENNUNGEN` | `KennungenLeser`: `device_name`, Bluetooth-Name/-Sichtbarkeit, `private_dns_mode`/`_specifier`, `captive_portal_mode` | Grundlinie (Namen gekürzt + Prüfwert, nie Klartext); `KENNUNG_GEAENDERT` HINWEIS je geänderter Kennung (Alt → Neu) | 4 Settings-Beobachter (Signal `KENNUNG`), Bildschirm an, Dienststart, 6 h | protokolliert (E-63) |
+  | 18 | `KONTEN` | `KontenLeser` (`AccountManager`, DO ohne `GET_ACCOUNTS`) | `KONTO_GEAENDERT`: hinzu WARNUNG; Google weg GEFAHR nur mit `frp_policy` im Soll, sonst WARNUNG; anderes weg HINWEIS; ein Ereignis je Richtung; Grundlinie mit Prüfwert + „typ (k…@domain)“ | `OnAccountsUpdateListener` (Signal `KONTEN`), Dienststart, 6 h | Meldung |
+  | 19 | `DATENTRAEGER` | `DatentraegerLeser` (`storageVolumes` entnehmbar+eingehängt, `isDeviceLocked`) | `DATENTRAEGER_EIN` HINWEIS (gesperrt WARNUNG), `DATENTRAEGER_AUS` HINWEIS; `usb_otg` im Soll ⇒ zusätzlich `SOLL_ABWEICHUNG` + Soll-Abgleich | `StorageVolumeCallback`, `MEDIA_MOUNTED/EJECT`, Dienststart, 6 h | Meldung ab WARNUNG |
+  | 20 | `UHR` | `UhrLeser` (Wand, Lauf, `BOOT_COUNT`, `currentNetworkTimeClock`) | `UhrBewerter` = Warden `ClockWatch` 1:1 (Schwelle 2 min, Warnung ab 5 min zurück ohne Netzzeit, nach Neustart > 5 min vor der Marke); `UHR_VERSTELLT` HINWEIS/WARNUNG; **Hochwassermarke** + Bezug in `waechter/uhr.json` (Port `Uhrablage`) ⇒ `Fakten.jetztWandMs` | `TIME_CHANGED`, `TIMEZONE_CHANGED`, Dienststart, 6 h | Meldung ab WARNUNG |
+
+- **#16-Ergebnis (E-17): nicht sauber lesbar.** Der globale Schalter „Rechte ungenutzter Apps zurücknehmen“ liegt in
+  `DeviceConfig` (Namensraum `permissions`) und ist nur mit `READ_DEVICE_CONFIG` lesbar [Wissen];
+  `isAutoRevokeWhitelisted(paket)` verlangt für fremde Pakete die Installer-Rolle. Lesbar ist nur Vigils eigene Ausnahme
+  (`isAutoRevokeWhitelisted()`). Zustand: „Rechte ungenutzter Apps zurücknehmen: nicht lesbar (…); Vigil selbst: …“.
+- **Melder:** `Mitteilung` (Port `Meldungsport.mitteilen`) für Wächter-Reaktionen ohne Ereignisart, mit Knopf
+  (`Meldeziel.APPS`); Klartexte für `APP_AUFFAELLIG` (allgemein), `KENNUNG_GEAENDERT`, `KONTO_GEAENDERT` (hinzu/weg),
+  `DATENTRAEGER_EIN/AUS`, `UHR_VERSTELLT`.
+- **Anker:** 3 Empfänger, **12 Beobachter** (+4 Kennungs-Settings, `OnAccountsUpdateListener`,
+  `StorageVolumeCallback`); neue Signale `KENNUNG`, `KONTEN`. `Waechterbereich.alle()` ohne die täglichen Wächter
+  (`TAEGLICH` = #15, #16), `taeglich()` im 24-h-Lauf; Paket-Signale lösen Zero-Trust **zuerst** aus.
+- **`:testapk`** (neues Modul, hängt von nichts ab, `pruefeModulgraph` kennt es): `de.ble1st.vigil.testapp`, Activity =
+  `android.app.Activity` (kein Code), ein gefährliches Recht `CAMERA`; APK
+  `testapk/build/outputs/apk/debug/testapk-debug.apk` (Debug-Schlüssel). Installations-Probe für V-M4-08, #13, #15.
+- **Konsist** +2: „Sensorrechte nie GRANTED“ (`PERMISSION_GRANT_STATE_GRANTED` nur in der Selbstgewährung von
+  `POST_NOTIFICATIONS`, dort kein Sensorrecht), „Pakete nur über den Änderungspfad“ (`setPackagesSuspended`/
+  `setPermissionGrantState` nur in `AndroidDpmZugriff`/`Selbstgewaehrung`, `.pausieren(`/`.rechte(`/`.rechtSetzen(`
+  nur in `Paketpfad`/`Pakete`); Erzeuger-Regel jetzt für **20 Arten** (alle K-B), `OFFEN` = 10 (nur K-C, M5).
+- Tests: gesamt **609** (573 Unit + 36 Konsist, 1 abgeschaltet); neu u. a. **PZ1** (Zero-Trust pausiert nie ein
+  kritisches Paket, echter Pfad), **PZ2** (Freigabe nie ohne frisches Token, alle Herkünfte/Nachweisarten/fremder
+  Dienst), **PP1** (Berechtigungs-Wächter erteilt nie), **PU1** (Uhr: Sprung unter der Schwelle kein Ereignis, Marke
+  monoton), Wächter-/Pfad-Tests #12–#20, Robolectric-Leser (`SystemleserTest`), Speicher (`AppSpeicher`, Uhr-Bezug),
+  E-65-Tabelle, `Pakete` DENIED/DEFAULT. Zeilen `main`: `:waechter` 551, `:kern` 7 400, `:laufzeit` 1 445,
+  `:geraet` 1 370, `:daten` 1 746, `:app` 1 117.
+
 ## Debug-Befehle für den Emulatortest (nur Debug-Build)
 
 Alle Befehle: `adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.AenderungDebugReceiver --es befehl …`
@@ -464,6 +521,23 @@ befehl …` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I Vi
 | `grundlinie_uebernehmen` | `--es id <WAECHTER>` | Grundlinie := Ist, gemeldet leer; **Debug ohne PIN** (`src/main` nur mit frischer PIN) |
 | `zustand` | – | je Wächter `letzterLauf`, `ausfall`, `bekannt`, `gemeldet` (Namen), `fremdAktiv`; dazu `fremderDienst=` (#24) und `gezaehlt={…}` (E-60) |
 | `seclog_test` | `--es tag TAG_…`, optional `--es daten "a\|b"` | synthetischer Sicherheitsprotokoll-Eintrag durch die Tag → Stufe-Tabelle (Herkunft „Debug-Test“, wird gesichert); ohne `daten` passende Beispielwerte (CA: `1\|CN=Vigil Test-CA`, `OS_STARTUP`: `orange\|enforcing`, fremde Verwaltung `com.fremd.verwaltung`) |
+
+**Seit M4 Dl. 3** – derselbe `WaechterDebugReceiver` (`W=… .debug.WaechterDebugReceiver --es befehl`), Ausgabe
+`logcat -d -s VigilDebug:I VigilWaechter:I VigilSignal:I VigilMelder:I VigilTakt:I Vigil:I`. Synthetische Befehle
+(`uhr_test`, `datentraeger_test`, `konto_test`) laufen durch die echten Bewerter und die Pipeline, ändern aber
+**keine** Grundlinie und keine Uhr-Marke; `lauf --es id` kennt jetzt auch `ZERO_TRUST`, `APP_PRUEFUNG`, `BERECHTIGUNGEN`,
+`AUTO_REVOKE`, `KENNUNGEN`, `KONTEN`, `DATENTRAEGER`, `UHR`.
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `app_pruefen` | `--es paket <pkg>` | Merkmale und Befunde (`quelle installer startsymbol rechte gewaehrt befunde verdaechtig`), dann `lauf APP_PRUEFUNG` |
+| `zero_trust_abgleich` | – | Nachhol-Abgleich #12 jetzt (`lauf ZERO_TRUST: … neu n …`), danach `apps=Appstand(…)` |
+| `freigeben` | `--es paket <pkg>` | `Auftrag.Pakete(freigeben, OBERFLAECHE)` durch den Pfad: `versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT …` – **Debug ohne PIN** (Token simuliert; `src/main` nur mit frischem Nachweis) |
+| `rechte_entziehen` | `--es paket <pkg>` | `Auftrag.Rechte(entziehen, REAKTION)` wie der Berechtigungs-Wächter: `AUSGEFUEHRT …` bzw. `VERWEIGERT codes=[L3_KRITISCHES_PAKET]`, `entzogen={…}` |
+| `uhr_test` | `--el sprung_ms <ms>` (Standard 7200000) | erst `lauf UHR`, dann synthetische Messung „jetzt + Sprung“ durch den Uhr-Bewerter: `stufe=… sprung=… text=…`, Ereignis in die Pipeline; **Uhr am Emulator nie verstellen** |
+| `datentraeger_test` | `--ez ein true\|false` | synthetische „Vigil-Test-Karte“ (UUID `VIGIL-TEST`) ein- bzw. ausgehängt gegen die echte Grundlinie (vorher einmal `lauf --es id DATENTRAEGER`) |
+| `konto_test` | optional `--ez weg true` | synthetisches Konto `com.google (v…@gmail.com)` hinzu bzw. weg gegen die echte Grundlinie (vorher `lauf --es id KONTEN`) |
+| `zustand` | – | wie Dl. 2, dazu `apps=Appstand(…)` und `uhr=Uhrstand(…)` |
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
@@ -631,27 +705,58 @@ de.ble1st.vigil`; Protokoll über die Protokoll-Seite oder den Debug-Export.
 | Melder (Dl.-1-Befund 1) | `${L} melder_test --es stufe GEFAHR`, dann `… WARNUNG` | beide Meldungen stehen gleichzeitig (`gefahr` und `warnungen`), Titel „Schutz weicht vom Soll ab“ |
 | Gesundheit | `${L} gesundheit` | 14 Zeilen, nach den Karten ohne Ausfall |
 
+## Emulatortest M4 Dl. 3 – Kurzanleitung für Sonnet
+
+Grundlage: `tools/emulator.sh reset` (Snapshot `vigil-do-basis`), **neu gebaute** Debug-APK installieren, App einmal
+öffnen (Dienststart: alle Wächter setzen ihre Grundlinie; Zero-Trust und Berechtigungs-Wächter sind ohne Soll „aus“).
+Abkürzungen: `W=adb -s emulator-5556 shell am broadcast -n de.ble1st.vigil/.debug.WaechterDebugReceiver --es befehl`,
+`A=… .debug.AenderungDebugReceiver --es befehl`, `L=… .debug.LaufzeitDebugReceiver --es befehl`,
+`S=adb -s emulator-5556 shell`; Test-APK **`testapk/build/outputs/apk/debug/testapk-debug.apk`** (Paket
+`de.ble1st.vigil.testapp`, Startsymbol „Vigil-Testapp“, fordert `CAMERA` an; baut mit `assembleDebug`). Nur in der
+Vigil-App bzw. der Test-App testen (nie Dialer/Notruf). **Uhr am Emulator nie verstellen** (kein `date`, kein `cmd alarm
+set-time`) – nur `uhr_test`. Meldungen: `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`.
+
+| Karte | Schritte | Erwartung / Beleg |
+|---|---|---|
+| Grundlinien Dl. 3 | nach dem Start `${W} zustand` | 18 Wächter-Zeilen (neu `ZERO_TRUST` – ohne Grundlinie, `APP_PRUEFUNG`, `KENNUNGEN`, `KONTEN`, `DATENTRAEGER` mit `bekannt=…`, `UHR`, `AUTO_REVOKE`, `BERECHTIGUNGEN`); `zustand uhr=Uhrstand(…markeMs=…)`; Protokoll: Zustand „Grundlinie gesetzt: n Dritt-Apps, davon k auffällig“ (App-Prüfung), „Uhr-Marke gesetzt“; `Prozessanker gebunden: Empfänger/Beobachter 3/12` (bzw. 3/11, falls ein Rückruf fehlt) |
+| V-M4-08 a Zero-Trust an | `${A} setzen --es id app_allowlist_suspension --ez ziel true` (App-Logik, ungefährlich; meldet der Pfad `BRAUCHT_BESTAETIGUNG`, mit `--ez bestaetigen true` wiederholen); `${W} zero_trust_abgleich` | `AUSGEFUEHRT … app_allowlist_suspension an GESETZT`; `lauf ZERO_TRUST: Grundlinie gesetzt (n Pakete)`; Zustand „Zero-Trust an: n Pakete als Grundlinie (nie rückwirkend)“ – **keine** vorhandene App pausiert |
+| V-M4-08 b Installation ⇒ pausiert | `adb -s emulator-5556 install testapk/build/outputs/apk/debug/testapk-debug.apk`; 5 s warten; `logcat -d -s VigilWaechter:I VigilSignal:I` | `Signal PAKET_NEU {paket=de.ble1st.vigil.testapp}`, danach `ZERO_TRUST: … neu 1` **vor** `APP_PRUEFUNG`; `${S} dumpsys package de.ble1st.vigil.testapp \| grep -i suspend` ⇒ `suspended=true`; Meldung Kanal `warnungen` „Neue App pausiert: Vigil-Testapp“ mit Knopf **„Freigeben“** (Antippen öffnet die App auf „Apps“ – Platzhalter bis Dl. 4); Protokoll: Änderung Herkunft Reaktion „Apps [de.ble1st.vigil.testapp]: pausieren“ + Schritt `GESETZT`, Zustand „neue App pausiert: Vigil-Testapp“, Ereignis `APP_AUFFAELLIG` (Warnung, „wurde ohne App-Store installiert“); App-Start (`${S} monkey -p de.ble1st.vigil.testapp 1`) ⇒ System-Dialog „App pausiert“ |
+| V-M4-08 c Freigeben nur mit PIN | `${W} freigeben --es paket de.ble1st.vigil.testapp`; dann `${W} zero_trust_abgleich` | `versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT bestaetigt=true`; `suspended=false`; `apps=Appstand(freigegeben=[de.ble1st.vigil.testapp] …)`; der Abgleich pausiert sie **nicht** wieder; Protokoll: Vorgang Oberfläche `BRAUCHT_FRISCHE_PIN`, dann `AUSFUEHREN` „freigeben“ |
+| #13 App-Prüfung | `${W} app_pruefen --es paket de.ble1st.vigil.testapp` | `quelle=SIDELOAD installer=… startsymbol=true rechte=[CAMERA] befunde=[SIDELOAD] verdaechtig=true`; zweiter Aufruf ⇒ `lauf APP_PRUEFUNG: … neu gemeldet 0` (je Befundmenge einmal) |
+| #15 Berechtigungs-Wächter | `${A} setzen --es id permission_guard --ez ziel true`; `adb -s emulator-5556 install -r -g testapk/…/testapk-debug.apk` (gewährt CAMERA, Signal `PAKET_ERSETZT`); `${W} lauf --es id BERECHTIGUNGEN` | `lauf BERECHTIGUNGEN: … 1 verdächtig mit gewährten Rechten` (bzw. 0, wenn das Paket-Signal schon entzog); `${S} dumpsys package de.ble1st.vigil.testapp \| grep -A1 CAMERA` ⇒ `granted=false` mit `POLICY_FIXED`; Meldung „Rechte entzogen: Vigil-Testapp“ (Kanal `warnungen`); Protokoll Vorgang Reaktion „Rechte entziehen (alle gefährlichen)“; **nie** ein `granted=true` durch Vigil. Gegenprobe direkt: `${W} rechte_entziehen --es paket de.ble1st.vigil.testapp` ⇒ `AUSGEFUEHRT`; `rechte_entziehen --es paket com.android.settings` ⇒ `VERWEIGERT codes=[L3_KRITISCHES_PAKET]` |
+| #16 Auto-Revoke | `${W} lauf --es id AUTO_REVOKE` | `Rechte ungenutzter Apps zurücknehmen: nicht lesbar (…); Vigil selbst: …`; Zustand nur einmal, kein Ereignis, kein Ausfall |
+| #17 Kennungen (E-63) | `${S} settings get global device_name` (merken), `${S} settings put global device_name Vigil-Test`; 5 s; danach alten Wert zurück | live `Signal KENNUNG`, `KENNUNGEN: … geändert 1`; Protokoll: Ereignis „Kennung geändert“ (**Hinweis**) „Gerätename: „…“ → „Vi…““; **keine** Benachrichtigung; `zustand gezaehlt=` enthält **kein** `KENNUNG_GEAENDERT` (nur Zustandswechsel werden gezählt) |
+| V-M4-10 Konto (Simulator) | `${W} lauf --es id KONTEN`; `${W} konto_test`; `${W} konto_test --ez weg true` | `konto_test weg=false frp=false: hinzu=[com.google (v…@gmail.com)] … [KONTO_GEAENDERT/WARNUNG]` ⇒ Meldung „Konto hinzugefügt“ (Kanal `warnungen`); `weg=true` ⇒ `KONTO_GEAENDERT/WARNUNG` „Konto entfernt“ (GEFAHR nur mit `frp_policy` im Soll – am Emulator nicht, E-54); Grundlinie unverändert (`zustand KONTEN bekannt=…` gleich) |
+| V-M4-11 microSD (Simulator) | `${W} lauf --es id DATENTRAEGER`; `${W} datentraeger_test --ez ein true`; `… --ez ein false`; dann `${A} setzen --es id usb_otg --ez ziel true` (ungefährlich), `datentraeger_test --ez ein true`, danach `usb_otg` wieder aus (mit PIN-Simulation) | 1.: `[DATENTRAEGER_EIN/HINWEIS]` – Protokoll „Datenträger eingehängt“, **keine** Meldung (E-63); 2.: `[DATENTRAEGER_AUS/HINWEIS]`; 3.: `[DATENTRAEGER_EIN/HINWEIS, SOLL_ABWEICHUNG/WARNUNG]` ⇒ Meldung „Schutz weicht vom Soll ab“ (`ids: usb_otg`), Log `Soll-Abgleich` danach `abweichend=0` (Restriktion steht) |
+| V-M4-12 Uhr (Simulator) | `${W} uhr_test --el sprung_ms 7200000`; `${W} uhr_test --el sprung_ms -7200000`; `${W} uhr_test --el sprung_ms 60000`; `${W} zustand` | +2 h ⇒ `stufe=HINWEIS … Uhr um +2 h verstellt` (Protokoll, keine Meldung); −2 h ⇒ `stufe=WARNUNG` ⇒ Meldung „Uhr verstellt“ (Kanal `warnungen`, Detail „Sprung -7200000 ms“); 1 min ⇒ `stufe=null`, nichts; `zustand uhr=` Marke unverändert (synthetisch, nichts gespeichert) |
+| E-65 Restriktionslage | `${W} seclog_test --es tag TAG_USER_RESTRICTION_REMOVED --es daten "NULL\|0\|no_cellular_2g"` | ohne `cellular_2g` im Soll: Zustand/Hinweis „Systemdienst räumte eine Restriktion beim Gerätestart ab – nicht im Soll“ (kein WARNUNG mehr wie vor E-65) |
+| Tageslauf | `${L} sechs_stunden`; Takte unverändert | `Wächter 16 gelaufen …` (ohne #15/#16); `adb shell dumpsys jobscheduler \| grep -i vigil` drei Jobs |
+| Gesundheit | `${L} gesundheit` | 22 Zeilen, nach den Karten ohne Ausfall |
+
+Zum Schluss `adb -s emulator-5556 uninstall de.ble1st.vigil.testapp` und `${A} setzen --es id app_allowlist_suspension
+--ez ziel false` bzw. `permission_guard … false` (PIN-Simulation) – oder `tools/emulator.sh reset`.
+
 ## Offen
 
-1. Sonnet-Kurztest **M4 Dl. 2** (Anleitung oben).
-2. Konsist-Regel 4 „Produktionserzeuger“: 15 Arten offen (Liste `OFFEN`; K-B #17–#20 in Dl. 3, K-C M5).
+1. Sonnet-Kurztest **M4 Dl. 3** (Anleitung oben).
+2. Konsist-Regel 4 „Produktionserzeuger“: 10 Arten offen (Liste `OFFEN`, nur K-C, M5).
 3. PBKDF2-Iterationen am Core-M6 messen; Keystore-Stufe am Core-M6 belegen (E-45, TEE).
 4. Kiosk-Fakten bis M6 leer; signierter Export + `ExportPruefen` in M6 (E-46).
-5. App-Logik-IDs wirken nur als Merker (E-40); Automaten lesen ihn ab M5.
-6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus.
-7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7.
-8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Boot-Spur-Marke wird geschrieben, bewertet ab M5
-   (`OS_STARTUP`/`OS_SHUTDOWN` liegen gesichert vor).
-9. Sicherheitsprotokoll B-A (`RestriktionLage` bei Systemrücknahme): Port vorhanden, in `Dienste` noch ohne
-   Restriktion→Katalog-Zuordnung (⇒ Warnung wie Warden bei unlesbarer Lage); erst auf Android 16 relevant.
-10. Overlay-Beobachter (`startWatchingMode`) ohne `WATCH_APPOPS` vermutlich nur für eigene Änderungen [Wissen] –
-    Emulatortest belegt es; Nachholung über Pakete/Dienststart/6 h besteht.
-11. „Übernehmen“ mit PIN: Kernweg `Dienste.grundlinieUebernehmen` fertig, Oberfläche (Wächter-Seite) in Dl. 4.
+5. App-Logik-IDs wirken als Merker (E-40); seit Dl. 3 lesen Zero-Trust (`app_allowlist_suspension`) und
+   Berechtigungs-Wächter (`permission_guard`) den **Soll**; die Automaten folgen in M5.
+6. FRP-Konten-Einstellung in M7 (E-54); bis dahin lässt die Stufe `frp_policy` aus (Konten-Wächter: GEFAHR erst dann).
+7. 13 Platzhalter-Routen (Liste unter „M3 Durchlauf 3“) für M4–M7; die Mitteilungen „Neue App pausiert“/„Rechte
+   entzogen“ öffnen `Apps` (Platzhalter bis Dl. 4: Freigeben, Vertrauen, Rechte zurückgeben mit PIN).
+8. E-55 (Neustart-Kachel mit Biometrie) – Umsetzung in Dl. 4 (UI). Boot-Spur-Marke wird geschrieben, bewertet ab M5.
+9. „Übernehmen“ mit PIN: Kernweg `Dienste.grundlinieUebernehmen` fertig, Oberfläche (Wächter-Seite) in Dl. 4.
+10. #16 Auto-Revoke: globaler Schalter nicht lesbar (nur `DeviceConfig` mit `READ_DEVICE_CONFIG`) [Wissen]; am Core-M6
+    prüfen, ob es einen lesbaren Weg gibt (sonst bleibt der Zustand „nicht lesbar“).
+11. Zero-Trust: Nachhol-Abgleich beim Boot über den Dienststart (der Prozess startet als Device Admin); ein eigener
+    Boot-Schritt wäre doppelt. Die Freigabeliste überlebt eine Deinstallation (wie Warden `TrustedApps`).
+12. Debug-Befunde Dl. 2 (Testbericht) – Bearbeitung in Dl. 4 mit den Seiten.
 
 ## Nächste Schritte
 
-- Sonnet-Kurztest M4 Dl. 2 mit `reset`, danach M4 Dl. 3 (#12 Zero-Trust, #13/#14 App-Prüfung mit Install-Erlaubnis
-  als Befund, #15 Berechtigungs-Wächter, #16 Zustand, #17 Kennungen, #18 Konten, #19 Datenträger, #20 Uhr),
-  Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/Sicherheitsprotokoll, „übernehmen“ mit PIN, Debug-Simulatoren, E-55,
-  Version 0.5.0).
+- Sonnet-Kurztest M4 Dl. 3 mit `reset` und `:testapk`, danach Dl. 4 (Seiten Wächter/Meldungen/Apps/Eingabe/
+  Sicherheitsprotokoll, „übernehmen“ und Freigeben/Vertrauen mit PIN, Debug-Simulatoren-Seite, E-55, Version 0.5.0).
 - Rückfragen an den Nutzer nur für E-9 (Release-Schlüssel, vor M7) und E-20 (`locksettings`, vor M5).

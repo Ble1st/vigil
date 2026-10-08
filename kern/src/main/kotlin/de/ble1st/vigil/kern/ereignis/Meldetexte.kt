@@ -15,7 +15,7 @@ data class Meldetext(val titel: String, val text: String, val wasTun: String, va
 
 /**
  * **Melder-Klartexte** je Ereignisart (rein, getestet in `MeldetexteTest`): Titel, Text, „was tun“, Detail. Die Arten
- * aus Dl. 3 und M5 haben einen allgemeinen Text, bis ihr Wächter kommt.
+ * aus M5 (K-C) haben einen allgemeinen Text, bis ihr Automat kommt.
  */
 object Meldetexte {
     @Suppress("CyclomaticComplexMethod", "LongMethod") // eine Zeile je Ereignisart
@@ -60,10 +60,11 @@ object Meldetexte {
                 detail,
             )
             Ereignisart.APP_AUFFAELLIG -> Meldetext(
-                "Auffällige App",
+                "Auffällige App: $name",
                 "$app ${n[BEFUND] ?: "ist auffällig"}.",
-                "Hast du das nicht selbst erlaubt: Einstellungen → Apps → Spezieller App-Zugriff → Unbekannte Apps " +
-                    "installieren, Erlaubnis entziehen; sonst die App prüfen.",
+                "Kennst du die App nicht: in Vigil unter Apps prüfen und deinstallieren. Ist sie in Ordnung, dort " +
+                    "als vertraut markieren (mit PIN). Eine Install-Erlaubnis entziehst du unter Einstellungen → " +
+                    "Apps → Spezieller App-Zugriff → Unbekannte Apps installieren.",
                 detail,
             )
             Ereignisart.ADB_AN -> Meldetext(
@@ -92,6 +93,32 @@ object Meldetexte {
                 "Warst du das nicht: Einstellungen → Apps → Standard-Apps prüfen und zurückstellen.",
                 n[PAKET]?.let { "Paket $it" },
             )
+            Ereignisart.KENNUNG_GEAENDERT -> Meldetext(
+                "Kennung geändert: ${n[NAME] ?: "Gerätekennung"}",
+                "${n[TEXT] ?: "Eine Gerätekennung wurde geändert"}.",
+                "Warst du das nicht: Einstellungen prüfen (Gerätename, Bluetooth, Privates DNS) und zurückstellen.",
+                n[KENNUNG]?.let { "Einstellung $it" },
+            )
+            Ereignisart.KONTO_GEAENDERT -> kontotext(n)
+            Ereignisart.DATENTRAEGER_EIN -> Meldetext(
+                "Datenträger eingehängt",
+                "${n[TEXT] ?: "Ein Wechseldatenträger wurde eingehängt"}.",
+                "Kennst du ihn nicht: Datenträger entfernen und das Gerät prüfen; Daten darauf sind unverschlüsselt.",
+                n[DETAIL],
+            )
+            Ereignisart.DATENTRAEGER_AUS -> Meldetext(
+                "Datenträger entfernt",
+                "${n[TEXT] ?: "Ein Wechseldatenträger wurde entfernt"}.",
+                "Nichts zu tun, wenn du ihn entnommen hast.",
+                n[DETAIL],
+            )
+            Ereignisart.UHR_VERSTELLT -> Meldetext(
+                "Uhr verstellt",
+                "${n[TEXT] ?: "Die Uhr wurde verstellt"}.",
+                "Warst du das nicht: Datum und Uhrzeit auf automatisch stellen. Vigil rechnet die Export-Frische mit " +
+                    "der höchsten je gesehenen Zeit.",
+                n[SPRUNG_MS]?.let { "Sprung $it ms" },
+            )
             Ereignisart.SOLL_ABWEICHUNG -> Meldetext(
                 "Schutz weicht vom Soll ab",
                 "Richtlinien waren nicht wie eingestellt – ${n["reparatur"] ?: "geprüft"}.",
@@ -111,5 +138,23 @@ object Meldetexte {
                 n.entries.sortedBy { it.key }.joinToString(" · ") { "${it.key}: ${it.value}" }.ifEmpty { null },
             )
         }
+    }
+
+    /** `KONTO_GEAENDERT`: hinzu (Warnung) oder weg (Gefahr nur bei Google-Konto und FRP im Soll). */
+    private fun kontotext(n: Map<String, String>): Meldetext = if (n[RICHTUNG] == "hinzu") {
+        Meldetext(
+            "Konto hinzugefügt",
+            "Neues Konto auf dem Gerät: ${n[NAME] ?: "unbekannt"}.",
+            "Warst du das nicht: Einstellungen → Passwörter und Konten, das Konto entfernen – ein fremdes " +
+                "Google-Konto bindet den Werksreset-Schutz an Fremde.",
+            n[DETAIL],
+        )
+    } else {
+        Meldetext(
+            "Konto entfernt",
+            "Vom Gerät entfernt: ${n[NAME] ?: "ein Konto"}.",
+            "Warst du das nicht: Konto wieder anmelden – hängt der Werksreset-Schutz daran, wirkt er sonst nicht.",
+            n[DETAIL],
+        )
     }
 }

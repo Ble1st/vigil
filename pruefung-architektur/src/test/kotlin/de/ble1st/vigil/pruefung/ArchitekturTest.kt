@@ -300,12 +300,53 @@ class ArchitekturTest {
      * Rest von Regel 4 „Produktionserzeuger“: die Arten in [OFFEN] bekommen ihren Erzeuger mit den Wächtern
      * (M4 Dl. 2/3) und Automaten (M5); bis dahin vorbereitet, aber abgeschaltet – nicht weggelassen.
      */
-    @Disabled("Rest ab M4 Dl. 3 und M5: Erzeuger der Arten in OFFEN (Wächter #17–#20, Automaten) folgen (Plan §8)")
+    @Disabled("Rest ab M5: Erzeuger der Arten in OFFEN (K-C-Automaten) folgen (Plan §8)")
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() = erwarteLeer(
         "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
         ohneErzeuger(ereignisarten()),
     )
+
+    /**
+     * Plan §4.1, Auftrag M4 Dl. 3: **Sensorrechte nie erteilen** – `PERMISSION_GRANT_STATE_GRANTED` steht in
+     * `src/main` nur in der Selbstgewährung von `POST_NOTIFICATIONS`, und dort steht kein Sensorrecht. (Der Port
+     * `Paketgeraet` kennt nur DENIED/DEFAULT; Unit-Test `GeraetTest` „Sensorrechte nie erteilt“, Eigenschaft PP1.)
+     */
+    @Test
+    fun `Sensorrechte nie GRANTED`() {
+        val granted = produktion().filter { d -> nurCode(d.text).contains("PERMISSION_GRANT_STATE_GRANTED") }
+        erwarteLeer(
+            "PERMISSION_GRANT_STATE_GRANTED außerhalb der Selbstgewährung",
+            granted.map { it.path }.filterNot { it.endsWith(SELBSTGEWAEHRUNG) },
+        )
+        erwarteLeer(
+            "Sensorrecht in einer Datei mit PERMISSION_GRANT_STATE_GRANTED",
+            granted.flatMap { d -> SENSORRECHTE.filter { r -> Regex("\\b$r\\b").containsMatchIn(d.text) } },
+        )
+        assertTrue(granted.any { it.path.endsWith(SELBSTGEWAEHRUNG) }) { "Selbstgewährung nicht gefunden" }
+    }
+
+    /**
+     * Auftrag M4 Dl. 3: **`setPackagesSuspended` nur in `:geraet` und nur über den Änderungspfad** – der Systemaufruf
+     * (und `setPermissionGrantState` an fremden Apps) steht nur in der DPM-Hülle bzw. der Selbstgewährung; die Wirkung
+     * am Port (`.pausieren(`, `.rechte(`, `.rechtSetzen(`) rufen nur `kern/aenderung/Paketpfad` und `geraet/Pakete`.
+     */
+    @Test
+    fun `Pakete nur ueber den Aenderungspfad`() {
+        erwarteLeer(
+            "setPackagesSuspended/setPermissionGrantState außerhalb der DPM-Hülle",
+            produktion().filter { d -> SYSTEMAUFRUF_PAKETE.containsMatchIn(nurCode(d.text)) }
+                .map { it.path }.filterNot { it.endsWith(DPM_HUELLE) || it.endsWith(SELBSTGEWAEHRUNG) },
+        )
+        erwarteLeer(
+            "Paketwirkung außerhalb von Paketpfad/Pakete",
+            produktion().filter { it.moduleName != "testing" }
+                .filter { d -> PAKETWIRKUNG.containsMatchIn(nurCode(d.text)) }
+                .map { it.path }.filterNot { p -> PAKETWIRKUNG_ERLAUBT.any { p.endsWith(it) } },
+        )
+        assertTrue(PAKETWIRKUNG.containsMatchIn(nurCode("u.geraet.pausieren(pakete, true)")))
+        assertFalse(PAKETWIRKUNG.containsMatchIn(nurCode("// geraet.pausieren(x)\noverride fun pausieren(a: Int)")))
+    }
 
     /** Plan §6.4 Regel 3, E-59: `NotificationChannel(` nur in `laufzeit/melder/Kanaele.kt` (drei Kanäle, `:kern`). */
     @Test
@@ -440,20 +481,40 @@ class ArchitekturTest {
         const val ANZAHL_EREIGNISARTEN = 30
 
         /**
-         * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung) und
-         * M4 Dl. 2 (Wächter K-B #1–#11).
+         * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung), M4 Dl. 2
+         * (Wächter K-B #1–#11) und M4 Dl. 3 (#17–#20) – alle 20 K-B-Arten.
          */
         val ERZEUGT = listOf(
             "GESTARTET", "BILDSCHIRM_AUS", "ENTSPERRT", "SOLL_ABWEICHUNG", "PROTOKOLL_BRUCH",
             "BEDIENUNGSHILFE_NEU", "ZUGRIFF_NEU", "GERAETEADMIN_NEU", "AUTOFILL_NEU", "OVERLAY_NEU", "APP_AUFFAELLIG",
             "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT",
+            "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
         )
 
-        /** Noch ohne Erzeuger: Wächter K-B #17–#20 (M4 Dl. 3) und K-C/Automaten (M5). */
+        /** Noch ohne Erzeuger: nur noch K-C/Automaten (M5). */
         val OFFEN = listOf(
-            "KENNUNG_GEAENDERT", "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT",
             "USB_BEI_SPERRE", "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
             "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
+        )
+
+        /** Sensorrechte (Plan §4.1): ein Device Owner darf sie nie erteilen (`SecurityException` ab targetSdk 35). */
+        val SENSORRECHTE = listOf(
+            "CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION",
+            "BODY_SENSORS", "BODY_SENSORS_BACKGROUND",
+        )
+
+        /** Die einzige Stelle mit `PERMISSION_GRANT_STATE_GRANTED`: Vigil gewährt sich `POST_NOTIFICATIONS` (#61). */
+        const val SELBSTGEWAEHRUNG = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Selbstgewaehrung.kt"
+
+        /** Die dünne DPM-Hülle: einzige Stelle für `setPackagesSuspended`/`setPermissionGrantState` an fremden Apps. */
+        const val DPM_HUELLE = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/AndroidDpmZugriff.kt"
+
+        /** Aufruf am Port `Paketgeraet` bzw. an der Hülle: `x.pausieren(`, `x.rechte(`, `x.rechtSetzen(`. */
+        val SYSTEMAUFRUF_PAKETE = Regex("""\b(setPackagesSuspended|setPermissionGrantState)\s*\(""")
+        val PAKETWIRKUNG = Regex("""\.\s*(pausieren|rechte|rechtSetzen)\s*\(""")
+        val PAKETWIRKUNG_ERLAUBT = listOf(
+            "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Paketpfad.kt",
+            "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Pakete.kt",
         )
 
         /** `:waechter` setzt nie: Setter, Restriktions-Änderungen, der Änderungsport. */

@@ -25,6 +25,10 @@ import java.time.Instant
  *   Hinweise (E-60);
  * * `seclog_test --es tag <TAG_…> [--es daten "a|b|c"]` – speist einen **synthetischen** Sicherheitsprotokoll-Eintrag
  *   in die Tag → Stufe-Tabelle (Herkunft „Debug-Test“); ohne `daten` passende Beispielwerte je Tag.
+ *
+ * Seit M4 Dl. 3 ([AppDebugBefehle]): `app_pruefen --es paket <pkg>`, `zero_trust_abgleich`, `freigeben --es paket
+ * <pkg>` (Debug ohne PIN), `rechte_entziehen --es paket <pkg>`, `uhr_test --el sprung_ms <ms>`, `datentraeger_test
+ * --ez ein true|false`, `konto_test [--ez weg true]`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,8 +37,24 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         val befehl = intent.getStringExtra("befehl").orEmpty()
         val id = intent.getStringExtra("id") ?: intent.getStringExtra("tag")
         val daten = intent.getStringExtra("daten")
+        val paket = intent.getStringExtra("paket")
+        val sprung = intent.getLongExtra("sprung_ms", SPRUNG_STANDARD)
+        val schalter = intent.getBooleanExtra("ein", !intent.getBooleanExtra("weg", false))
+        val app = context.applicationContext
         d.strang.einreihen {
-            runCatching { ausfuehren(d, befehl, id, daten) }
+            runCatching {
+                val a = AppDebugBefehle(app, d)
+                when (befehl) {
+                    "app_pruefen" -> a.appPruefen(requireNotNull(paket) { "--es paket fehlt" })
+                    "zero_trust_abgleich" -> a.zeroTrust()
+                    "freigeben" -> a.freigeben(requireNotNull(paket) { "--es paket fehlt" })
+                    "rechte_entziehen" -> a.rechteEntziehen(requireNotNull(paket) { "--es paket fehlt" })
+                    "uhr_test" -> a.uhrTest(sprung)
+                    "datentraeger_test" -> a.datentraegerTest(schalter)
+                    "konto_test" -> a.kontoTest(weg = !schalter)
+                    else -> ausfuehren(d, befehl, id, daten)
+                }
+            }
                 .onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()
         }
@@ -49,7 +69,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             }
             "zustand" -> zustand(d)
             "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
-            else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | seclog_test")
+            else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | $NEU")
         }
     }
 
@@ -86,7 +106,9 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             )
         }
         Log.i(TAG, "zustand fremderDienst=${Fremddienststand(d.daten.grundlinien) { false }()} (FrischePin, E-31)")
-        Log.i(TAG, "zustand gezaehlt=${d.ereignisse.gezaehlt()} (E-60)")
+        Log.i(TAG, "zustand gezaehlt=${d.ereignisse.gezaehlt()} (E-60/E-63)")
+        Log.i(TAG, "zustand apps=${runCatching { d.daten.apps.lesen() }.getOrNull()}")
+        Log.i(TAG, "zustand uhr=${runCatching { d.daten.uhrmarke.stand() }.getOrNull()}")
     }
 
     private fun seclog(d: Dienste, name: String, daten: String?) {
@@ -105,6 +127,9 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         const val HERKUNFT = "Debug-Test"
         const val NS_JE_MS = 1_000_000L
         const val FREMD = "com.fremd.verwaltung"
+        const val SPRUNG_STANDARD = 7_200_000L
+        const val NEU = "seclog_test | app_pruefen | zero_trust_abgleich | freigeben | rechte_entziehen | uhr_test | " +
+            "datentraeger_test | konto_test"
 
         /** Beispielwerte, die die Tabelle auslösen (Warden-Datenformat je Tag). */
         val BEISPIEL: Map<Sicherheitstag, List<String>> = mapOf(
