@@ -1,0 +1,103 @@
+package de.ble1st.vigil.laufzeit.boot
+
+import android.content.Context
+import de.ble1st.vigil.daten.speicher.Bootspur
+import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
+import de.ble1st.vigil.geraet.Sicherheitsprotokolle
+import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.ports.FaktenQuelle
+import de.ble1st.vigil.kern.ports.SollSpeicher
+import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Takte
+
+/** Was die Boot-Schritte brauchen (Verdrahtung in `:app/Dienste`; ein Parameterobjekt, daher viele Felder). */
+@Suppress("LongParameterList")
+class Bootumgebung(
+    val context: Context,
+    /** Migration/`DatenStart.pruefen` (einmal je Prozess; der Prozessstart hat es meist schon getan). */
+    val datenPruefen: () -> String,
+    /** Prüfstellen-Selbsttest, falls noch nicht bestanden. */
+    val selbsttest: () -> String,
+    val soll: SollSpeicher,
+    val aenderungen: Aenderungen,
+    val fakten: FaktenQuelle,
+    val abgleich: Abgleichlauf,
+    val bootspur: Bootspur,
+    val boot: () -> Long,
+    val sicherheitsprotokolle: Sicherheitsprotokolle,
+    val vorNeustart: VorNeustartProtokoll,
+    val verteiler: Verteiler,
+    val uhr: Uhr,
+)
+
+/**
+ * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 9 – Lockdown/Zero-Trust/Kiosk
+ * sind M5/M6-Hooks): (1) Daten und Migration, (2) Selbsttest, (3) Selbstschutz nachziehen (nur wenn im Soll),
+ * (4) Soll-Abgleich, (5) Boot-Spur-Marke, (6) Vor-Neustart-Sicherheitsprotokoll holen, (7) Takte neu planen,
+ * (8) Kiosk fortsetzen (M6), (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
+ */
+object Bootschritte {
+    val SELBSTSCHUTZ: KatalogId = KatalogId("self_protection")
+
+    fun vigil(u: Bootumgebung): List<Bootschritt> = listOf(
+        Bootschritt("Daten und Migration") { u.datenPruefen() },
+        Bootschritt("Selbsttest") { u.selbsttest() },
+        Bootschritt("Selbstschutz") { selbstschutz(u) },
+        Bootschritt("Soll-Abgleich") {
+            val a = u.abgleich.laufen()
+            a.ausfall?.let { "Ausfall: $it" } ?: "abweichend=${a.befund?.abweichend?.map { it.wert }.orEmpty()}"
+        },
+        Bootschritt("Boot-Spur") { anlass ->
+            val m = u.bootspur.merken(u.boot(), u.uhr.wandMs(), u.uhr.laufMs(), anlass).getOrThrow()
+            "BOOT_COUNT ${m.boot} (vorher ${m.vorherBoot ?: "–"})"
+        },
+        Bootschritt("Vor-Neustart-Sicherheitsprotokoll") { anlass -> vorNeustart(u, anlass) },
+        Bootschritt("Takte planen") { Takte.planen(u.context) },
+        Bootschritt("Kiosk fortsetzen") { "ab M6" },
+        Bootschritt("Gestartet") { anlass ->
+            if (anlass != BootEmpfaenger.NEUSTART) {
+                "kein Neustart ($anlass)"
+            } else {
+                val e = Ereignis(
+                    Ereignisart.GESTARTET,
+                    u.uhr.wandMs(),
+                    u.uhr.laufMs(),
+                    Waechter.BOOT_ABGLEICH.titel,
+                    mapOf(ANLASS to anlass),
+                )
+                u.verteiler.ereignis(e)
+                "Ereignis GESTARTET"
+            }
+        },
+    )
+
+    private fun selbstschutz(u: Bootumgebung): String {
+        if (SELBSTSCHUTZ !in u.soll.lesen().ids) return "nicht im Soll"
+        val r = u.aenderungen.ausfuehren(Auftrag.Abgleich(setOf(SELBSTSCHUTZ)), Freigabe.KEINE, u.fakten)
+        return r.javaClass.simpleName
+    }
+
+    private fun vorNeustart(u: Bootumgebung, anlass: String): String {
+        val roh = if (anlass == BootEmpfaenger.NEUSTART) u.sicherheitsprotokolle.vorNeustart() else null
+        return when {
+            anlass != BootEmpfaenger.NEUSTART -> "kein Neustart"
+            roh == null -> "keine (Sicherheitsprotokoll aus/nicht verfügbar)"
+            else -> {
+                val eintraege = roh.map { VorNeustartProtokoll.Eintrag(it.id, it.tag, it.zeitNs, it.stufe, it.daten) }
+                val n = u.vorNeustart.ersetzen(eintraege, u.uhr.wandMs()).getOrThrow()
+                "$n Einträge gesichert (Auswertung ab Dl. 2)"
+            }
+        }
+    }
+
+    /** Nutzlast-Feld von `GESTARTET`. */
+    const val ANLASS: String = "anlass"
+}

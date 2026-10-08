@@ -26,7 +26,7 @@ class TestWirt : Application(), LaufzeitWirt {
     val ereignisse: MutableList<Ereignis> = mutableListOf()
     override val laufzeit: Laufzeit by lazy {
         val strang = VigilStrang()
-        Laufzeit(strang, Verteiler({ it() }) { e -> ereignisse += e })
+        Laufzeit(strang, Verteiler({ it() }) { e -> ereignisse += e }) { error("im Anker-Test nicht gebraucht") }
     }
 }
 

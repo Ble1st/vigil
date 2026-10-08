@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Boot-Abgleich nach Neustart (Plan §5.4 #49). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
+        <!-- Boot-Abgleich (M4): reiht nur die beschleunigte Boot-Arbeit ein. Nicht exportiert: BOOT_COMPLETED und
+             MY_PACKAGE_REPLACED sendet das System, das auch nicht exportierte Empfänger erreicht. -->
+        <receiver
+            android:name=".boot.BootEmpfaenger"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Prozessanker des Device Owners (Plan §2.8, E-4: kein Vordergrunddienst). Das System bindet ihn,
              solange Vigil Device Owner ist; nur das System darf binden (BIND_DEVICE_ADMIN). -->
         <service

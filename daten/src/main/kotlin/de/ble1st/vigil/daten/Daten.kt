@@ -11,6 +11,7 @@ import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.daten.schluessel.Schluesselquelle
 import de.ble1st.vigil.daten.schluessel.SicherZufall
 import de.ble1st.vigil.daten.speicher.Besitzlisten
+import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.BremseSpeicher
 import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
 import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
@@ -18,10 +19,12 @@ import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
 import de.ble1st.vigil.daten.speicher.EinfuehrungSpeicher
 import de.ble1st.vigil.daten.speicher.ExportSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
+import de.ble1st.vigil.daten.speicher.GesundheitSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
+import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.daten.speicher.WerteSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import java.io.File
@@ -72,6 +75,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
 
     val ereignisstand: FlutschutzSpeicher = FlutschutzSpeicher(File(orte.waechter, "ereignisstand.json"), boot)
     val uhrmarke: Hochwassermarke = Hochwassermarke(File(orte.waechter, "uhr.json"))
+    val gesundheit: GesundheitSpeicher = GesundheitSpeicher(File(orte.waechter, "gesundheit.json"))
+    val bootspur: Bootspur = Bootspur(File(orte.waechter, "bootspur.json"))
+    val vorNeustart: VorNeustartProtokoll = VorNeustartProtokoll(File(orte.waechter, "sicherheit_vor_neustart.json"))
 
     val neustart: DateiNeustartMerker = DateiNeustartMerker(File(orte.de, "neustart.json"))
 }

@@ -380,7 +380,7 @@ class ArchitekturTest {
         const val ANZAHL_EREIGNISARTEN = 30
 
         /** Ereignisarten mit echtem Erzeuger seit M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung). */
-        val ERZEUGT = listOf("BILDSCHIRM_AUS", "ENTSPERRT", "PROTOKOLL_BRUCH")
+        val ERZEUGT = listOf("GESTARTET", "BILDSCHIRM_AUS", "ENTSPERRT", "SOLL_ABWEICHUNG", "PROTOKOLL_BRUCH")
 
         /** Noch ohne Erzeuger: Wächter K-B (M4 Dl. 2/3) und K-C/Automaten (M5). */
         val OFFEN = listOf(
@@ -388,8 +388,7 @@ class ArchitekturTest {
             "ADB_AN", "NUTZER_CA_NEU", "SICHERHEITSPROTOKOLL", "STANDARD_APP_GEAENDERT", "KENNUNG_GEAENDERT",
             "KONTO_GEAENDERT", "DATENTRAEGER_EIN", "DATENTRAEGER_AUS", "UHR_VERSTELLT", "USB_BEI_SPERRE", "FEHLVERSUCH",
             "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU", "ABGESICHERTER_START",
-            "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN", "GESTARTET",
-            "SOLL_ABWEICHUNG",
+            "UNERWARTETER_NEUSTART", "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT", "NOTFALL_PIN",
         )
 
         /** Vordergrunddienst (E-4): Start- und Typ-Aufrufe, Manifest-Attribut im Code. */

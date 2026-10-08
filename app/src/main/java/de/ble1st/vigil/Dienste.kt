@@ -21,11 +21,13 @@ import de.ble1st.vigil.geraet.Massnahmentabelle
 import de.ble1st.vigil.geraet.Massnahmenwerte
 import de.ble1st.vigil.geraet.Neustart
 import de.ble1st.vigil.geraet.Pakete
+import de.ble1st.vigil.geraet.Sicherheitsprotokolle
 import de.ble1st.vigil.geraet.SperrenJetzt
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.Ereignisse
+import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -37,10 +39,19 @@ import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
+import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.LogMelder
+import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.boot.Bootabgleich
+import de.ble1st.vigil.laufzeit.boot.Bootschritte
+import de.ble1st.vigil.laufzeit.boot.Bootumgebung
+import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
+import de.ble1st.vigil.laufzeit.takt.Takte
 import java.io.OutputStream
 
 /**
@@ -111,11 +122,75 @@ class Dienste(context: Context) {
 
     val ereignisse: Ereignisse = Ereignisse(daten.protokoll, reaktionen, melder, strang, uhr, daten.ereignisstand)
 
-    /** Laufzeit (M4): Strang und Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe, Boot). */
-    val laufzeit: Laufzeit = Laufzeit(strang, Verteiler(strang) { e -> ereignisse.verarbeiten(e) })
+    /** Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile. */
+    val gesundheit: Gesundheit = Gesundheit(daten.gesundheit, uhr) { b -> ereignisse.befund(b) }
 
-    /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]). */
-    fun starten() = strang.einreihen { startroutine() }
+    /** Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang. */
+    val verteiler: Verteiler = Verteiler(strang) { e -> ereignisse.verarbeiten(e) }
+
+    /** Soll-Abgleich #21 (6 h, Boot): nur einschalten, über den einen Pfad. */
+    val abgleich: Abgleichlauf = Abgleichlauf(
+        daten.soll, geraet, aenderungen, fakten, ::eigeneLaufzeit, gesundheit, verteiler::ereignis,
+        { b -> ereignisse.befund(b) }, uhr,
+    )
+
+    /** Kettenalarm #22 (6 h). */
+    val kette: Kettenwaechter =
+        Kettenwaechter(daten.protokoll::pruefen, gesundheit, verteiler::ereignis, { b -> ereignisse.befund(b) }, uhr)
+
+    /** Laufzeit (M4): Strang, Verteiler; Gesundheit, Takte und Boot-Abgleich beim ersten Gebrauch. */
+    val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
+        Ablaeufe(
+            gesundheit,
+            Taktwaechter(abgleich, kette) { ereignisse.abschliessen() },
+            Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
+        )
+    }
+
+    private fun bootumgebung() = Bootumgebung(
+        context = app,
+        datenPruefen = ::datenGeprueft,
+        selbsttest = ::selbsttestFuerBoot,
+        soll = daten.soll,
+        aenderungen = aenderungen,
+        fakten = fakten,
+        abgleich = abgleich,
+        bootspur = daten.bootspur,
+        boot = zustand::boot,
+        sicherheitsprotokolle = Sicherheitsprotokolle(app),
+        vorNeustart = daten.vorNeustart,
+        verteiler = verteiler,
+        uhr = uhr,
+    )
+
+    /** Ergebnis der Startroutine dieses Prozesses (`null` = noch nicht gelaufen). */
+    @Volatile
+    var startbericht: Startbericht? = null
+        private set
+
+    /** Startroutine auf dem Strang einreihen (Prozessstart, [VigilApplication.onCreate]); Takte planen (KEEP). */
+    fun starten() = strang.einreihen {
+        startroutine()
+        runCatching { Takte.planen(app) }.onFailure { Log.e(TAG, "Takte nicht planbar: ${it.javaClass.simpleName}") }
+    }
+
+    /** Boot-Schritt 1: die Startroutine lief in diesem Prozess schon (sonst jetzt). */
+    private fun datenGeprueft(): String {
+        val b = startbericht ?: startroutine().first ?: error("Protokoll-Start gescheitert")
+        return "Protokoll ${b.nachher.javaClass.simpleName}"
+    }
+
+    /** Boot-Schritt 2: Selbsttest nur, wenn er in diesem Prozess noch nicht bestanden ist; gescheitert ⇒ Fehler. */
+    private fun selbsttestFuerBoot(): String {
+        if (selbsttest.bestanden()) return "bestanden (Prozessstart)"
+        val e = selbsttestAusfuehren()
+        check(e == Selbsttestergebnis.Bestanden) { "Prüfstellen-Selbsttest gescheitert" }
+        return "bestanden"
+    }
+
+    /** Eigene Laufzeitwirkungen (Besitzlisten, M5) – der Soll-Abgleich meldet sie nie als „zuviel“. */
+    private fun eigeneLaufzeit(): Set<KatalogId> = daten.besitz.lesen().getOrThrow().values.flatten()
+        .mapNotNullTo(sortedSetOf()) { runCatching { KatalogId(it) }.getOrNull() }
 
     /**
      * Beim Start, vor allem anderen auf dem Strang: (1) Protokollkette prüfen (`DatenStart`, E-35/E-37) und das
@@ -125,6 +200,7 @@ class Dienste(context: Context) {
     fun startroutine(): Pair<Startbericht?, Selbsttestergebnis> {
         val bericht = runCatching { daten.start.pruefen() }
             .onFailure { Log.e(TAG, "Protokoll-Start gescheitert: ${it.javaClass.simpleName}") }.getOrNull()
+        startbericht = bericht
         bericht?.let { b ->
             Log.i(TAG, "Protokoll beim Start: ${b.vorher} → ${b.nachher}")
             b.ereignis?.let(ereignisse::verarbeiten)

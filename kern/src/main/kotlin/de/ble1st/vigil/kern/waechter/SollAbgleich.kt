@@ -1,0 +1,49 @@
+package de.ble1st.vigil.kern.waechter
+
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Soll
+
+/**
+ * Befund des Soll-Abgleichs (Plan §5.1 #21).
+ *
+ * @property abweichend Soll-IDs, die das Gerät rückgelesen **nicht** an hat (auch ein fremder Wert, E-52) – nur sie
+ *   werden repariert, und nur durch Einschalten.
+ * @property unlesbar Soll-IDs, deren Rücklesen nichts liefert: **kein** Ereignis, nur Zustand (z. B. DHCP, E-42).
+ * @property zuviel IDs außerhalb des Solls, die am Gerät an sind und keiner Vigil-Laufzeitwirkung gehören: nur
+ *   melden (Zustand), nie lösen – Lösen wäre eine Lockerung, die niemand bestellt hat.
+ */
+data class Abgleichbefund(
+    val abweichend: Set<KatalogId>,
+    val unlesbar: Set<KatalogId>,
+    val zuviel: Set<KatalogId>,
+) {
+    /** Reparaturauftrag (Herkunft ABGLEICH, E-24) oder `null`, wenn nichts abweicht. */
+    val auftrag: Auftrag.Abgleich? get() = if (abweichend.isEmpty()) null else Auftrag.Abgleich(abweichend)
+
+    val ruhig: Boolean get() = abweichend.isEmpty() && unlesbar.isEmpty() && zuviel.isEmpty()
+}
+
+/**
+ * **Soll-Abgleich als reiner Bewerter** (Plan §2.4 „Sonderbewerter“, §5.1 #21; Warden `DriftKern`): Soll gegen den
+ * rückgelesenen Ist. Nicht unterstützte IDs (keine Maßnahme auf diesem Gerät) zählen nie. Eigene Laufzeitwirkungen
+ * (Besitzlisten: Diebstahl-Sperre, USB-Auto-Sperre, Kiosk – Plan §2.6, Warden N-6) sind nie „zuviel“.
+ *
+ * Eigenschaft **PA1**: Der Auftrag enthält nur Soll-IDs, und der Änderungspfad plant daraus nie eine Lockerung.
+ */
+object SollAbgleich {
+    fun bewerten(
+        soll: Soll,
+        ist: (KatalogId) -> Boolean?,
+        unterstuetzt: Set<KatalogId>,
+        eigeneLaufzeit: Set<KatalogId> = emptySet(),
+    ): Abgleichbefund {
+        val pruefbar = soll.ids intersect unterstuetzt
+        val stand = pruefbar.associateWith(ist)
+        return Abgleichbefund(
+            abweichend = stand.filterValues { it == false }.keys.toSortedSet(),
+            unlesbar = stand.filterValues { it == null }.keys.toSortedSet(),
+            zuviel = (unterstuetzt - soll.ids - eigeneLaufzeit).filterTo(sortedSetOf()) { ist(it) == true },
+        )
+    }
+}
