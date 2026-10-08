@@ -162,6 +162,18 @@ class ArchitekturTest {
         assertTrue(stellen.size == 1) { "genau eine SDK-Weiche erwartet, gefunden: ${stellen.map { it.first.path }}" }
     }
 
+    /**
+     * Debug-Nachweis (M2 Dl. 2): `FrischePin.bestaetigt()` – „die PIN-Abfrage wurde gerade bestanden“ – ruft in
+     * `src/main` niemand auf; nur der Debug-Knopf (`app/src/debug`) simuliert damit die PIN-Eingabe. Ab M3 kommt
+     * die PIN-Abfrage (`ui/nachweis`) als einzige erlaubte Stelle hinzu.
+     */
+    @Test
+    fun `PIN-Bestaetigung nur in src-debug, nie in main`() = erwarteLeer(
+        "FrischePin.bestaetigt() nicht in src/main (Debug-Nachweis-Token nur im Debug-Build)",
+        produktion().filter { it.moduleName != "testing" }.filter { d -> BESTAETIGT.containsMatchIn(nurCode(d.text)) }
+            .map { it.path },
+    )
+
     @Test
     fun `kein Modell kennt Loeschen`() = erwarteLeer(
         "E-8/E-22: in :kern weder Aktion noch Feld, Typ oder Code für Löschen (ersetzt Eigenschaft P15)",
@@ -301,6 +313,9 @@ class ArchitekturTest {
             "android.app.admin.DevicePolicyManager", "android.os.UserManager", "android.net.wifi.WifiManager",
         )
         val SYSTEMSETTER = Regex("""\.\s*(set[A-Z]\w*|add[A-Z]\w*|clear[A-Z]\w*|lockNow|reboot)\s*\(""")
+
+        /** Aufruf `x.bestaetigt()` (die Eigenschaft `freigabe.bestaetigt` ohne Klammern zählt nicht). */
+        val BESTAETIGT = Regex("""\.\s*bestaetigt\s*\(\s*\)""")
 
         /** `SDK_INT` samt Vergleich (Regel 7). */
         val SDK_INT = Regex("""SDK_INT\s*[<>=!]*\s*[\w.]*""")

@@ -1,6 +1,30 @@
 # Änderungen
 
-## Unreleased – M2 Daten und Gerät
+## 0.3.0 (versionCode 3) – M2 Daten und Gerät – 08.10.2026
+
+### Durchlauf 2 – 08.10.2026
+
+- Plan: Entscheidungen E-36 (Nutzer-Authentifizierung nur für den Biometrie-Schlüssel, Pfeffer „nur entsperrt“),
+  E-37 (Kettenbefund Abbruch = Wächterbefund ZUSTAND), E-38 (Ausweg „neuer Protokollschlüssel“ erst M6), E-39
+  (DataStore aus dem Version Catalog entfernt, eigene atomare Dateien mit fsync).
+- `:geraet` (neu): `DpmZugriff`/`AndroidDpmZugriff` (dünne Systemhülle, einzige SDK-Weiche: automatische Zeit ab
+  API 36), `Massnahmentabelle` (48/48 Katalog-IDs: 17 Restriktionen, 4 Keyguard-Bits, 18 DPM-Methoden, 9 App-Logik
+  über Gerätemerker; DHCP-Rücklesen nach Rückruf ≤ 2 s, sonst ungeprüft), `DpmGeraet` (Port `Geraet`, fail-closed
+  ohne Device Owner, nie Hauptfaden), `FaktenSammler`/`Systemlage` (alle Fakten, unlesbar ⇒ `null`),
+  `AndroidGeraetezustand` (AFU, Anruf über `AudioManager`, `BOOT_COUNT`), `Neustart` (einziger Weg, Anruf-Regel),
+  `SperrenJetzt`, `Pakete` (`setPackagesSuspended`), `DpmReaktionsgeraet`; Manifest mit `<queries>` statt
+  `QUERY_ALL_PACKAGES`.
+- `:daten`: `Merkerliste` (Gerätemerker). `:laufzeit`: `EinStrang` (serieller Ausführer), `LogMelder` (bis M4).
+- `:app`: `VigilApplication` + `Dienste` (Verdrahtung von Hand): beim Start `DatenStart.pruefen()` und
+  Prüfstellen-Selbsttest auf dem Strang (bis bestanden keine Verschärfung am Gerät); `Aenderungen` mit
+  `Pfadumgebung`, `Reaktionen`, `Ereignisse` mit `FlutschutzSpeicher`, `FrischePin`.
+- `app/src/debug`: `AenderungDebugReceiver` (Debug-Knopf: `setzen`, `ruecklesen`, `fakten`, `selbsttest`,
+  `abgleich`; Debug-Nachweis nur hier), `ProtokollDebugReceiver` mit der `Daten`-Instanz der App.
+- Konsist: Systemsetter nur in `:geraet`, genau eine SDK-Weiche (`>= 36`, nur `:geraet`), `FrischePin.bestaetigt()`
+  nie in `src/main`, `DpmGeraet` in der setzen-Positivliste.
+- Tests: 24 in `:geraet`, 1 in `:daten`, 1 Verdrahtungstest in `:app` (Robolectric, `vigil.android.app` mit
+  Robolectric offline); `docs/STAND.md` mit den Debug-Befehlen für V-M2-01…03.
+- `:app`: versionCode 3, versionName 0.3.0.
 
 ### Durchlauf 1 – 08.10.2026
 

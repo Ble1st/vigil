@@ -4,6 +4,7 @@ import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.dependencies
 
 /**
  * `vigil.android.app`: das Anwendungsmodul :app (Kompositionswurzel). Release bleibt unsigniert und
@@ -21,6 +22,14 @@ class VigilAndroidAppPlugin : Plugin<Project> {
                 isShrinkResources = true
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             }
+        }
+        // Verdrahtungstest unter Robolectric (M2 Dl. 2): wie vigil.android.lib.
+        robolectricOffline()
+        dependencies {
+            add("testImplementation", libs.lib("junit4"))
+            add("testImplementation", libs.lib("robolectric"))
+            add("testImplementation", libs.lib("androidx-test-ext-junit"))
+            add("testImplementation", libs.lib("androidx-espresso-core"))
         }
         Unit
     }

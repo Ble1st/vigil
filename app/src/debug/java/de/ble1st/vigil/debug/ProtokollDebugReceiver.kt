@@ -4,10 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
+import de.ble1st.vigil.VigilApplication
 import de.ble1st.vigil.daten.Daten
-import de.ble1st.vigil.daten.DatenOrte
 import de.ble1st.vigil.daten.schluessel.AndroidSchluesselquelle
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
 import de.ble1st.vigil.kern.ports.Uhr
@@ -27,8 +26,9 @@ import kotlin.concurrent.thread
  * * `kuerzen` – `--ei behalten K` (Standard 10): Kürzung mit verkettetem Vermerk.
  * * `schluessel` – Sicherheitsstufe des Protokollschlüssels im AndroidKeyStore (TEE/STRONGBOX).
  *
- * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Eine `Daten`-Instanz je Prozess, damit die
- * Sperren der Dateien gelten; die Arbeit läuft mit `goAsync` auf einem eigenen Faden.
+ * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Die `Daten`-Instanz ist die der App
+ * (`VigilApplication.dienste`), damit die Sperren der Dateien gelten; die Arbeit läuft mit `goAsync` auf einem
+ * eigenen Faden (`anhaengen` mit Pausen soll den Strang der App nicht blockieren).
  */
 class ProtokollDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -105,15 +105,7 @@ class ProtokollDebugReceiver : BroadcastReceiver() {
             override fun laufMs(): Long = SystemClock.elapsedRealtime()
         }
 
-        @Volatile
-        private var instanz: Daten? = null
-
-        @Synchronized
-        fun daten(context: Context): Daten = instanz ?: Daten(
-            DatenOrte.aus(context),
-            AndroidSchluesselquelle(context),
-            UHR,
-        ) { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1).toLong() }
-            .also { instanz = it }
+        /** Die eine `Daten`-Instanz des Prozesses (aus den Dienste, M2 Dl. 2). */
+        fun daten(context: Context): Daten = (context.applicationContext as VigilApplication).dienste.daten
     }
 }

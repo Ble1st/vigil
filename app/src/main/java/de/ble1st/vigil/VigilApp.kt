@@ -6,7 +6,7 @@ import de.ble1st.vigil.ui.navigation.VigilNavigation
 
 /**
  * Wurzel der Oberfläche: Theme (hell/dunkel nach System, keine dynamischen Farben) + NavHost. Die
- * Verdrahtung von Hand (Plan §2.2) kommt ab M2 hinzu.
+ * Verdrahtung von Hand (Plan §2.2) steht in [Dienste] (M2), gebaut von [VigilApplication].
  */
 @Composable
 fun VigilApp() {

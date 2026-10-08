@@ -10,5 +10,12 @@
             android:name=".debug.ProtokollDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Debug-Knopf Änderungspfad (M2-DoD, V-M2-02/03): per adb shell am broadcast an
+             de.ble1st.vigil/.debug.AenderungDebugReceiver mit „befehl“ setzen | ruecklesen | fakten | selbsttest |
+             abgleich (siehe Klassenbeschreibung und docs/STAND.md). Ebenfalls nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.AenderungDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>
