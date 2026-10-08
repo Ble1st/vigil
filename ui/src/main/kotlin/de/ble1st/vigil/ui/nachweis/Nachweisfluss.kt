@@ -6,6 +6,7 @@ import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Urteil
+import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.sicherheit.Bestaetigungswort
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
@@ -140,6 +141,20 @@ class Nachweisfluss(
         scope.launch { pinZeigen() }
     }
 
+    /**
+     * **E-78** (Option „USB-Datenleitung kappen“): erst die Rückfrage mit [codes] und dem **Bestätigungswort**, dann
+     * die **frische PIN im selben Vorgang** wie [mitPin] – ohne Auftrag (die Option wirkt erst zur Laufzeit).
+     */
+    fun mitWortUndPin(codes: List<Pruefcode>, pruefen: suspend (CharArray) -> Pinantwort) {
+        auftrag = null
+        pruefer = pruefen
+        biometrieAktion = null
+        zuletztBestanden = false
+        benoetigt = emptySet()
+        urteil = Urteil.Bestaetigung(codes, BESTAETIGUNGSWORT, emptySet(), 0)
+        zustand.value = Dialogzustand.Wort(codes, wortNoetig = true)
+    }
+
     fun ziffer(z: Char) {
         val p = zustand.value as? Dialogzustand.Pin ?: return
         val annehmen = !p.pruefend && p.sperreRestS == 0L
@@ -204,7 +219,8 @@ class Nachweisfluss(
         // Der Pfad vergleicht exakt: nach bestandenem Vergleich das kanonische Wort übergeben.
         freigabe = freigabe.copy(bestaetigt = freigabe.bestaetigt + u.codes, wort = w)
         zustand.value = null
-        scope.launch { lauf() }
+        // E-78: ohne Auftrag folgt auf das Wort die PIN (mitWortUndPin).
+        scope.launch { if (auftrag == null && pruefer != null) pinZeigen() else lauf() }
     }
 
     /** Biometrie bestanden: der Mac aus dem `CryptoObject` muss rechnen. */

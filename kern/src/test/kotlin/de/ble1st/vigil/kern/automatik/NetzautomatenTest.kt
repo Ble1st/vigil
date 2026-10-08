@@ -384,6 +384,21 @@ class NetzautomatenTest {
         assertEquals(4207, Alarmart.OFFLINE_PRUEFUNG.code)
     }
 
+    /** M5-D3-Befund 2: erstes Bildschirm-aus nach langer Offline-Zeit, jetzt online – die alte Marke zählt nicht. */
+    @Test
+    fun `Diebstahl-Sperre prueft den Netzweg mit dem neuen Netzstand desselben Eingangs`() {
+        val alt = Netzstand(boot = 1L, offlineSeitLaufMs = 1_000_000L - 60 * 60_000L)
+        val l = lage(alt, online = true, soll = setOf(Sperrautomaten.DIEBSTAHL_ID))
+        val (_, b) = Automaten.auf(Eingang.BildschirmAus, l, Forensikstand())
+        val ziele = b.filterIsInstance<Automatikbefehl.Laufzeit>()
+            .single { it.auftrag.besitzer == Besitzer.DIEBSTAHL_SPERRE }.auftrag.ziele
+        assertTrue(ziele.containsAll(Sperrautomaten.NETZWEG_RESTRIKTIONEN)) { "$ziele" }
+        // Gegenprobe: wirklich offline seit 60 min ⇒ ohne WLAN-Schalter-Sperre.
+        val off = Automaten.auf(Eingang.BildschirmAus, l.copy(online = false), Forensikstand()).second
+            .filterIsInstance<Automatikbefehl.Laufzeit>().single { it.auftrag.besitzer == Besitzer.DIEBSTAHL_SPERRE }
+        assertTrue(off.auftrag.ziele.none { it in Sperrautomaten.NETZWEG_RESTRIKTIONEN })
+    }
+
     @Test
     fun `Termin-Selbstheilung kennt FUNK_AUS und SIM_FRIST`() {
         val werte = Einstellwerte(funkAusWlan = true)

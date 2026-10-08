@@ -11,6 +11,10 @@ import de.ble1st.vigil.kern.reaktion.Reaktion
 import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
+import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
+import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.ui.waechter.AutomatikIds
+import de.ble1st.vigil.ui.waechter.AutomatikViewModel
 import de.ble1st.vigil.ui.waechter.ReaktionenViewModel
 import de.ble1st.vigil.ui.waechter.Reaktionenlogik
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** M5 Dl. 4 ohne Oberfläche: Seite Reaktionen (E-13, E-81). */
+/** M5 Dl. 4 ohne Oberfläche: Seiten Reaktionen (E-13, E-81) und Automatik (E-78, D1-3, #43). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class M5SeitenTest {
     @Before
@@ -109,6 +113,126 @@ class M5SeitenTest {
         assertEquals(Reaktionstabelle.standard(Ereignisart.OFFLINE_SEIT), (ui.auftraege.last().first as
             Auftrag.Reaktionswahl).reaktionen)
         assertFalse(vm.stand.value.zeilen.single { it.art == Ereignisart.OFFLINE_SEIT }.eigen)
+    }
+
+    /** M5-D3-Befund 1: ein Wächter-Ausfall färbt die Startseite (Form AUSFALL, eigener Satz), Bruch geht vor. */
+    @Test
+    fun `Start - Ausfall faerbt die Aussage, Bruch geht vor`() {
+        val l = de.ble1st.vigil.ui.start.Lage(true, false, Stufe.ALLTAG, 0, 1L,
+            de.ble1st.vigil.kern.protokoll.Kettenbefund.Intakt(3))
+        assertEquals(de.ble1st.vigil.design.StatusStufe.OK, de.ble1st.vigil.ui.start.StartViewModel.aussage(l).stufe)
+        val a = de.ble1st.vigil.ui.start.StartViewModel.aussage(l.copy(ausfaelle = listOf("Uhr")))
+        assertEquals(de.ble1st.vigil.design.StatusStufe.AUSFALL, a.stufe)
+        assertEquals(R.string.start_aussage_ausfall, a.text)
+        val bruch = l.copy(
+            ausfaelle = listOf("Uhr"),
+            protokoll = de.ble1st.vigil.kern.protokoll.Kettenbefund.Bruch(1, "x"),
+        )
+        val g = de.ble1st.vigil.ui.start.StartViewModel.aussage(bruch)
+        assertEquals(de.ble1st.vigil.design.StatusStufe.GEFAHR, g.stufe)
+    }
+
+    // --- Automatik ---
+
+    @Test
+    fun `Automatik - USB-Hardware verlangt Wort und PIN, Ausschalten nur PIN`() {
+        val ui = ui()
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        vm.usbHardware(true)
+        val wort = vm.fluss.dialog.value as Dialogzustand.Wort
+        assertTrue(wort.wortNoetig)
+        assertEquals(listOf(Pruefcode.L1_ADB_BESTAETIGEN), wort.codes)
+        vm.fluss.wortBestaetigen("falsch")
+        assertTrue((vm.fluss.dialog.value as Dialogzustand.Wort).falsch)
+        assertFalse(ui.werte!!.usbHardware)
+        vm.fluss.wortBestaetigen(BESTAETIGUNGSWORT.lowercase())
+        val p = vm.fluss.dialog.value as Dialogzustand.Pin
+        assertFalse(p.codeMoeglich)
+        assertFalse(ui.werte!!.usbHardware)
+        vm.fluss.pinEingeben()
+        assertTrue(ui.werte!!.usbHardware)
+        assertEquals(R.string.au_gespeichert, vm.stand.value.meldung)
+        // Ausschalten: ohne Wort, mit PIN.
+        vm.usbHardware(false)
+        assertTrue(vm.fluss.dialog.value is Dialogzustand.Pin)
+        vm.fluss.pinEingeben()
+        assertFalse(ui.werte!!.usbHardware)
+    }
+
+    @Test
+    fun `Automatik - USB-Hardware ohne Faehigkeit des Geraets nicht einschaltbar`() {
+        val ui = ui().apply { automatik = automatik!!.copy(usbAbschaltbar = false) }
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        vm.usbHardware(true)
+        assertNull(vm.fluss.dialog.value)
+        assertEquals(R.string.au_usb_hw_nicht_moeglich, vm.stand.value.meldung)
+    }
+
+    @Test
+    fun `Automatik - Zubehoer vertrauen nur AOA mit PIN, entfernen ohne PIN`() {
+        val ui = ui()
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        val (aoa, otg) = vm.stand.value.stand!!.zubehoer.partition { it.istAoa }
+        vm.vertrauen(otg.single())
+        assertNull(vm.fluss.dialog.value)
+        vm.vertrauen(aoa.single())
+        vm.fluss.pinEingeben()
+        assertEquals(listOf("Vigil|Testradio"), ui.vertrautGesetzt)
+        vm.entfernen(otg.single())
+        assertNull(vm.fluss.dialog.value)
+        assertEquals(listOf("Vigil|Testradio"), vm.stand.value.stand!!.zubehoer.map { it.schluessel })
+    }
+
+    @Test
+    fun `Automatik - Notfall-PIN zweimal, Regeln, nie gleich der Haupt-PIN`() {
+        val ui = ui()
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        fun eingeben(p: String) {
+            p.forEach(vm::notfallZiffer)
+            vm.notfallWeiter()
+        }
+        // Regeln: zu einfach.
+        vm.notfallStarten()
+        eingeben("123456")
+        assertEquals(R.string.au_notfall_regeln, vm.stand.value.notfall?.meldung)
+        // Verschieden.
+        eingeben("739154")
+        assertTrue(vm.stand.value.notfall!!.zweite)
+        eingeben("739155")
+        assertEquals(R.string.au_notfall_ungleich, vm.stand.value.notfall?.meldung)
+        // Gleich der Haupt-PIN ⇒ eigener Fehlertext, nichts gesetzt.
+        eingeben(pin)
+        eingeben(pin)
+        vm.fluss.pinEingeben()
+        assertEquals(R.string.au_notfall_gleich, vm.stand.value.meldung)
+        assertNull(ui.ablage.stand.notfall)
+        // Richtig: gesetzt, Stand zeigt es.
+        vm.notfallStarten()
+        eingeben("739154")
+        eingeben("739154")
+        vm.fluss.pinEingeben()
+        assertEquals(R.string.au_notfall_gesetzt, vm.stand.value.meldung)
+        assertNotNull(ui.ablage.stand.notfall)
+        assertTrue(vm.stand.value.stand!!.notfallGesetzt == true)
+        // Entfernen mit Haupt-PIN.
+        vm.notfallEntfernen()
+        vm.fluss.pinEingeben()
+        assertNull(ui.ablage.stand.notfall)
+    }
+
+    @Test
+    fun `Automatik - Katalog-Schalter als Auftrag, Werte mit PIN und nur gueltige`() {
+        val ui = ui().apply { antworten = mutableListOf(Ergebnis.BrauchtFrischePin(setOf(AutomatikIds.DIEBSTAHL))) }
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        vm.richtlinie(AutomatikIds.DIEBSTAHL, false)
+        vm.fluss.pinEingeben()
+        assertEquals(Auftrag.Einzeln(AutomatikIds.DIEBSTAHL, false, Herkunft.OBERFLAECHE), ui.auftraege.last().first)
+        vm.werte(ui.werte!!.copy(inaktivitaetMinuten = 7))
+        assertEquals(R.string.au_ungueltig, vm.stand.value.meldung)
+        assertNull(vm.fluss.dialog.value)
+        vm.werte(ui.werte!!.copy(offlineSchwellen = setOf(15, 60)))
+        vm.fluss.pinEingeben()
+        assertEquals(setOf(15, 60), ui.werte!!.offlineSchwellen)
     }
 
     @Test

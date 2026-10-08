@@ -14,6 +14,9 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
  * @property adbSperreOffen E-48: die Stufe sperrt USB-Debugging, der Soll aber nicht („ADB-Sperre offen“, Zustand).
  * @property codesUebrig noch gültige Wiederherstellungscodes (`null` = nicht lesbar).
  * @property keineDisplaysperre #33: laut Displaysperre-Wächter gibt es keine Sperre (Lage-Zeile, kein Dauer-Alarm).
+ * @property netzwegAusgesetzt #40: die WLAN-Sperre ist mangels Mobilfunk-Datenweg ausgesetzt (Soll bleibt).
+ * @property offlineMinuten #39: das Gerät ist seit so vielen Minuten ohne Netz (`null` = online/unbekannt).
+ * @property ausfaelle Namen der Wächter/Automaten mit **Ausfall** (#23) – färbt die Aussage (M5-D3-Befund 1).
  */
 data class Lage(
     val deviceOwner: Boolean,
@@ -25,6 +28,9 @@ data class Lage(
     val adbSperreOffen: Boolean = false,
     val codesUebrig: Int? = null,
     val keineDisplaysperre: Boolean = false,
+    val netzwegAusgesetzt: Boolean = false,
+    val offlineMinuten: Long? = null,
+    val ausfaelle: List<String> = emptyList(),
 )
 
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */

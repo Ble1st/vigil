@@ -139,6 +139,19 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
         return if (text.isEmpty()) kopf else "$kopf ${text.joinToString()}"
     }
 
+    /**
+     * Seite Automatik (M5 Dl. 4): nach einer geänderten Frist/Uhrzeit/Schwelle die Termine von [arten] verwerfen
+     * (`PendingIntent` und gespeicherter Zeitpunkt) und über die Selbstheilung mit den neuen Werten neu planen – die
+     * Selbstheilung allein verschiebt nie.
+     */
+    fun neuPlanen(arten: Set<Alarmart>): String {
+        arten.forEach { art ->
+            u.alarme.loeschen(art)
+            u.termine.entfernen(art)
+        }
+        return selbstheilung()
+    }
+
     /** Die Lage jetzt (Debug: [lage] der Automatik ansehen). */
     fun lage(): Automatiklage {
         val q = u.lage

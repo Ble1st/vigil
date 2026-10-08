@@ -8,8 +8,6 @@
     <string name="w_geprueft">%1$d Wächter geprüft.</string>
     <string name="w_abschnitt_kb">Wächter gegen Schadsoftware</string>
     <string name="w_abschnitt_ablaeufe">Abläufe</string>
-    <string name="w_abschnitt_kommt">Kommt mit M5</string>
-    <string name="w_kommt_zeile">%1$s – kommt</string>
     <string name="w_zustand_text">Zustand: %1$s</string>
     <string name="w_zustand_ok">in Ordnung (%1$d bekannt)</string>
     <string name="w_zustand_gemeldet">%1$d gemeldet, nicht übernommen</string>
@@ -40,9 +38,6 @@
     <string name="w_uebernommen">Grundlinie übernommen.</string>
     <string name="w_letzte">Letzte Ereignisse und Zustände</string>
     <string name="w_letzte_keine">Noch nichts im Protokoll.</string>
-    <string name="w_m5_usb">USB bei gesperrtem Gerät</string>
-    <string name="w_m5_sim">SIM entnommen</string>
-    <string name="w_m5_offline">Länger offline</string>
 
     <string name="w_b_soll_abgleich">Vergleicht alle 6 Stunden und nach dem Start, ob das Gerät den Schutz noch so hat, wie du ihn eingestellt hast. Abweichungen schaltet er wieder ein – nie aus.</string>
     <string name="w_b_protokollkette">Prüft alle 6 Stunden die Kette des Protokolls. Ein Bruch heißt: jemand hat am Protokoll etwas verändert.</string>

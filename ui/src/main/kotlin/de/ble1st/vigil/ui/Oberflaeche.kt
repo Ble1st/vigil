@@ -9,6 +9,7 @@ import de.ble1st.vigil.ui.schutz.AppsAbhaengigkeiten
 import de.ble1st.vigil.ui.schutz.SchutzAbhaengigkeiten
 import de.ble1st.vigil.ui.start.EinfuehrungAbhaengigkeiten
 import de.ble1st.vigil.ui.start.StartAbhaengigkeiten
+import de.ble1st.vigil.ui.waechter.AutomatikAbhaengigkeiten
 import de.ble1st.vigil.ui.waechter.ReaktionenAbhaengigkeiten
 import de.ble1st.vigil.ui.waechter.WaechterAbhaengigkeiten
 
@@ -27,4 +28,5 @@ interface Oberflaeche :
     AppsAbhaengigkeiten,
     SicherheitsprotokollAbhaengigkeiten,
     EingabeAbhaengigkeiten,
-    ReaktionenAbhaengigkeiten
+    ReaktionenAbhaengigkeiten,
+    AutomatikAbhaengigkeiten

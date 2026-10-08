@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.waechter.AppBewerter
 import de.ble1st.vigil.kern.waechter.SicherheitslogBewerter
@@ -33,15 +34,35 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
                 if (ZERO_TRUST !in soll) add(Waechter.ZERO_TRUST)
                 if (BERECHTIGUNGEN !in soll) add(Waechter.BERECHTIGUNGEN)
                 if (SICHERHEITSPROTOKOLL !in soll) add(Waechter.SICHERHEITSPROTOKOLL)
+                addAll(automatenAus(soll))
             }
         }
         return Waechterlage(
             gesundheit = d.gesundheit.stand(),
             grundlinien = runCatching { d.daten.grundlinien.lesen() }.getOrNull(),
-            verdrahtet = d.waechter.waechter + Waechterlogik.ABLAEUFE,
+            // Seit M5 Dl. 4: die Automaten laufen im AutomatikAusfuehrer (Gesundheit je Automat).
+            verdrahtet = d.waechter.waechter + Waechterlogik.ABLAEUFE + Waechterlogik.AUTOMATEN,
             uebernehmbar = Waechter.entries.filterTo(mutableSetOf()) { d.waechter.uebernehmbar(it) },
             aus = aus,
+            netzwegAusgesetzt = d.daten.besitz.lesen().getOrNull()?.get(Besitzer.NETZWEG)?.isNotEmpty() == true,
         )
+    }
+
+    /** Automaten ohne Wirkung: Katalog-ID nicht im Soll bzw. Automatik-Einstellung aus (E-86). */
+    private fun automatenAus(soll: Set<KatalogId>): Set<Waechter> {
+        val w = runCatching { d.daten.werte.lesen() }.getOrNull()
+        return buildSet {
+            if (USB_AUTOSPERRE !in soll) add(Waechter.USB_AUTOSPERRE)
+            if (DIEBSTAHL !in soll) add(Waechter.DIEBSTAHL_SPERRE)
+            if (INAKTIVITAET !in soll) add(Waechter.INAKTIVITAET)
+            if (TAEGLICH !in soll) add(Waechter.TAEGLICHER_NEUSTART)
+            if (WLAN_SCHALTER !in soll && DIEBSTAHL !in soll) add(Waechter.NETZWEG)
+            if (w != null) {
+                if (!w.simNotschalter) add(Waechter.SIM_NOTSCHALTER)
+                if (w.offlineSchwellen.isEmpty()) add(Waechter.OFFLINE)
+                if (!w.funkAusWlan && !w.funkAusBt) add(Waechter.FUNK_AUS)
+            }
+        }
     }
 
     /** Dritt-Apps (ohne System und Vigil) mit Appstand, Pausier-Rücklesen und Befunden der App-Prüfung. */
@@ -109,5 +130,10 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
         val BERECHTIGUNGEN = KatalogId("permission_guard")
         val SICHERHEITSPROTOKOLL = KatalogId("security_logging")
         val EINGABE = KatalogId("accessibility_ime_allowlist")
+        val USB_AUTOSPERRE = KatalogId("usb_autolock_on_screen_off")
+        val DIEBSTAHL = KatalogId("lockscreen_lockdown")
+        val INAKTIVITAET = KatalogId("inactivity_reboot")
+        val TAEGLICH = KatalogId("daily_reboot")
+        val WLAN_SCHALTER = KatalogId("wifi_state")
     }
 }

@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.sicherheit
 
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.kern.ports.Pfeffer
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.ports.Zufall
@@ -258,7 +259,9 @@ class Nachweisstelle(
         val jetzt = boot()
         notfallBoot = jetzt
         runCatching { marke.schreiben(jetzt) }
-        runCatching { notfall(Ereignis(Ereignisart.NOTFALL_PIN, uhr.wandMs(), uhr.laufMs(), NOTFALL_QUELLE)) }
+        // M5-D3-Befund 4: mit Klartext (die Protokollzeile war leer).
+        val text = mapOf(TEXT to "Notfall-PIN eingegeben – stille Reaktion (keine Benachrichtigung)")
+        runCatching { notfall(Ereignis(Ereignisart.NOTFALL_PIN, uhr.wandMs(), uhr.laufMs(), NOTFALL_QUELLE, text)) }
     }
 
     /**

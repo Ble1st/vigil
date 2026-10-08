@@ -242,6 +242,16 @@ class SeitenBilderTest {
         )
     }
 
+    @Test fun automatik() = bild("automatik") {
+        val s = runBlocking { TestOberflaeche().automatikstand() }
+        de.ble1st.vigil.ui.waechter.AutomatikInhalt(
+            de.ble1st.vigil.ui.waechter.AutomatikZustand(s, gelesen = true),
+            {},
+            {},
+            de.ble1st.vigil.ui.waechter.Automatikbedienung(),
+        )
+    }
+
     @Test fun sicherheitsprotokoll() = bild("sicherheitsprotokoll") {
         SicherheitsprotokollInhalt(SicherheitsprotokollZustand(M4Beispiele.sicherheit, true), {}, {}, {}, {})
     }

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seite „Automatik“ (M5 Dl. 4) -->
+    <string name="au_einleitung">Automaten schützen das Gerät, wenn es in fremde Hände gerät. Abschalten und jede Einstellung brauchen deine PIN.</string>
+    <string name="au_unlesbar">Die Automatik-Einstellungen sind nicht lesbar – ändern geht gerade nicht.</string>
+    <string name="au_ungueltig">Dieser Wert ist nicht erlaubt.</string>
+    <string name="au_gespeichert">Gespeichert. Termine sind neu geplant.</string>
+    <string name="au_ausgefuehrt">Ausgeführt.</string>
+    <string name="au_besitz_leer">Gerade nichts gesetzt.</string>
+    <string name="au_besitz_gesetzt">Gerade gesetzt: %1$d Einschränkungen (bis zum Entsperren).</string>
+    <string name="au_besitz_unlesbar">Stand nicht lesbar.</string>
+    <string name="au_minuten">%1$d min</string>
+    <string name="au_stunden">%1$d h</string>
+    <string name="au_tage">%1$d Tage</string>
+
+    <string name="au_usb">USB</string>
+    <string name="au_usb_autosperre">USB-Datenübertragung beim Sperren abschalten</string>
+    <string name="au_usb_autosperre_text">Beim Sperren keine Dateiübertragung; beim Entsperren gibt Vigil nur zurück, was es selbst gesetzt hat.</string>
+    <string name="au_usb_hw">Zusätzlich die Datenleitung kappen (Hardware)</string>
+    <string name="au_usb_hw_text">Kappt beim Sperren alle USB-Daten – auch Laden mit Datenverbindung, Kopfhörer, Android Auto und adb. Einschalten verlangt das Bestätigungswort und deine PIN; Ausschalten deine PIN.</string>
+    <string name="au_usb_hw_nicht_moeglich">Dieses Gerät kann die USB-Datenleitung nicht abschalten.</string>
+
+    <string name="au_zubehoer">Zubehör</string>
+    <string name="au_zubehoer_text">Geräte, die bei entsperrtem Gerät angesteckt waren. Vertrauen lässt sich nur Zubehör im Zubehör-Modus (etwa ein Autoradio) – ein vertrautes Zubehör löst bei gesperrtem Gerät keinen Forensik-Neustart aus. Ein Computer ist nie vertrauenswürdig.</string>
+    <string name="au_zubehoer_leer">Noch kein Zubehör gesehen.</string>
+    <string name="au_zubehoer_aoa">Zubehör-Modus</string>
+    <string name="au_zubehoer_geraet">USB-Gerät (nicht vertrauensfähig)</string>
+    <string name="au_zubehoer_vertraut_badge">vertraut</string>
+    <string name="au_zubehoer_vertrauen">Vertrauen (mit PIN)</string>
+    <string name="au_zubehoer_entfernen">Entfernen</string>
+    <string name="au_zubehoer_vertraut">Zubehör ist jetzt vertraut.</string>
+    <string name="au_zubehoer_entfernt">Eintrag entfernt.</string>
+
+    <string name="au_diebstahl">Diebstahl-Sperre</string>
+    <string name="au_diebstahl_schalter">Funk und Standort beim Sperren festhalten</string>
+    <string name="au_diebstahl_text">Bei gesperrtem Gerät lassen sich Flugmodus, Standort, WLAN-Netze, Bluetooth-Kopplung und Hotspot nicht ändern.</string>
+
+    <string name="au_inaktivitaet">Inaktivitäts-Neustart</string>
+    <string name="au_inaktivitaet_schalter">Neustart nach langer Zeit ohne Entsperren</string>
+    <string name="au_inaktivitaet_text">Danach sind alle Daten wieder verschlüsselt, bis du die Displaysperre eingibst. Nie während eines Anrufs.</string>
+    <string name="au_frist">Frist</string>
+
+    <string name="au_taeglich">Täglicher Neustart (Experte)</string>
+    <string name="au_taeglich_schalter">Täglich neu starten, wenn gesperrt</string>
+    <string name="au_taeglich_text">Nur bei gesperrtem Gerät und ohne Anruf; sonst später versucht.</string>
+    <string name="au_uhrzeit">Uhrzeit</string>
+
+    <string name="au_fehlversuche">Fehlversuche an der Displaysperre</string>
+    <string name="au_fehlversuche_text">Ab dieser Zahl falscher Eingaben in Folge reagiert Vigil (Standard: Neustart). Vigil löscht nie.</string>
+    <string name="au_schwelle">Schwelle</string>
+    <string name="au_schwelle_wert">%1$d Fehlversuche</string>
+
+    <string name="au_notfall">Notfall-PIN</string>
+    <string name="au_notfall_text">Eine zweite PIN für den Notfall: Wer dich zwingt, Vigil zu öffnen, sieht nur „Falsche PIN“ – Vigil reagiert still (Standard: Neustart). Sie darf nie gleich deiner PIN sein.</string>
+    <string name="au_notfall_an">Notfall-PIN eingerichtet</string>
+    <string name="au_notfall_aus">Keine Notfall-PIN</string>
+    <string name="au_notfall_unlesbar">Stand nicht lesbar</string>
+    <string name="au_notfall_einrichten">Einrichten</string>
+    <string name="au_notfall_aendern">Ändern</string>
+    <string name="au_notfall_entfernen">Entfernen (mit PIN)</string>
+    <string name="au_notfall_erste">Neue Notfall-PIN eingeben</string>
+    <string name="au_notfall_zweite">Notfall-PIN wiederholen</string>
+    <string name="au_notfall_regeln_text">6 bis 16 Ziffern, keine Folge wie 123456, nicht alle gleich. Danach bestätigst du mit deiner PIN.</string>
+    <string name="au_notfall_regeln">Diese PIN ist zu einfach – bitte eine andere wählen.</string>
+    <string name="au_notfall_ungleich">Die beiden Eingaben waren verschieden – bitte neu eingeben.</string>
+    <string name="au_notfall_gleich">Die Notfall-PIN darf nicht gleich deiner PIN sein.</string>
+    <string name="au_notfall_gesetzt">Notfall-PIN gespeichert.</string>
+    <string name="au_notfall_keine_pin">Erst eine PIN einrichten.</string>
+    <string name="au_notfall_fehler">Die Notfall-PIN konnte nicht gespeichert werden.</string>
+    <string name="au_notfall_entfernt">Notfall-PIN entfernt.</string>
+
+    <string name="au_sim">SIM-Notschalter</string>
+    <string name="au_sim_schalter">Reagieren, wenn die SIM bei gesperrtem Gerät entnommen wird</string>
+    <string name="au_sim_text">Meldet sofort und sperrt nach 15 Sekunden (entsperrst du vorher, entfällt die Reaktion). Sperrt, löscht nie.</string>
+
+    <string name="au_offline">Offline-Schwellen</string>
+    <string name="au_offline_text">Meldung, wenn das Gerät so lange ohne Netz ist – je Schwelle einmal. Vigil prüft zur nächsten Schwelle auch ohne Bedienung.</string>
+    <string name="au_offline_schwelle">nach %1$s</string>
+
+    <string name="au_funk">Funk-Auto-Aus</string>
+    <string name="au_funk_text">WLAN bzw. Bluetooth ausschalten, wenn eingeschaltet, aber so lange ohne Verbindung.</string>
+    <string name="au_funk_wlan">WLAN automatisch aus</string>
+    <string name="au_funk_bt">Bluetooth automatisch aus</string>
+    <string name="au_funk_frist">ohne Verbindung seit</string>
+
+    <string name="au_forensik">Forensik-Schutz</string>
+    <string name="au_forensik_schalter">Neustart bei USB-Verbindung im gesperrten Zustand</string>
+    <string name="au_forensik_text">Einzelschalter: Steckt jemand das gesperrte Gerät an einen Computer, startet Vigil neu (höchstens einmal in 10 Minuten, nie während eines Anrufs).</string>
+    <string name="au_forensik_verweis">Auch unter Schutz → Einzelschalter</string>
+
+    <!-- Startseite: Ausfall (M5-D3-Befund 1) -->
+    <string name="start_aussage_ausfall">Achtung – Wächter ausgefallen.</string>
+    <string name="start_satz_ausfall">Mindestens ein Wächter konnte nicht prüfen. Was er sieht, ist gerade unbekannt.</string>
+    <string name="start_ausfall_weg">Zu den Wächtern</string>
+    <string name="lage_ausfall">Ausfall</string>
+
+    <!-- Startseite: Lage-Zeilen der Netz-Automaten (#39/#40) -->
+    <string name="lage_netzweg">Netzweg</string>
+    <string name="lage_netzweg_ausgesetzt">WLAN-Sperre ausgesetzt – kein Mobilfunk-Datenweg (Soll bleibt)</string>
+    <string name="lage_netz">Netz</string>
+    <string name="lage_offline_seit">offline seit %1$d min</string>
+
+    <!-- Wächter-Seite: Automaten -->
+    <string name="w_abschnitt_automaten">Automaten</string>
+    <string name="w_zustand_aus_einstellung">aus (Automatik-Einstellung)</string>
+    <string name="w_zustand_ausgesetzt">WLAN-Sperre ausgesetzt – kein Mobilfunk-Datenweg</string>
+</resources>

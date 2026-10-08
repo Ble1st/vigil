@@ -23,6 +23,17 @@ class MeldetexteTest {
         Ereignisart.UHR_VERSTELLT,
     )
 
+    /** M5-D3-Befund 4: jede der 30 Arten hat einen echten Klartext – nie leer, nie aus dem Enum-Namen gebaut. */
+    @Test
+    fun `jede Art hat einen Klartext, keiner leer, keiner aus dem Enum-Namen`() {
+        Ereignisart.entries.forEach { art ->
+            val t = Meldetexte.fuer(ereignis(art))
+            assertTrue(t.titel.isNotBlank() && t.text.isNotBlank()) { "$art leer" }
+            val ausEnum = t.titel.contains(art.name) || t.titel.startsWith("Vigil meldet")
+            assertFalse(ausEnum) { "$art: ${t.titel}" }
+        }
+    }
+
     @Test
     fun `eigene Texte ohne Rohkennung, Paket nur im Detail`() {
         kb.forEach { art ->

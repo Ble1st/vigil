@@ -197,14 +197,16 @@ object Meldetexte {
                 "Nichts – das Gerät ist nach dem Neustart wieder im Zustand vor der ersten Entsperrung.",
                 null,
             )
-            else -> Meldetext(
-                "Vigil meldet: ${e.art.name.lowercase().replace('_', ' ')}",
-                e.quelle,
-                "Vigil öffnen und die Meldung ansehen.",
-                n.entries.sortedBy { it.key }.joinToString(" · ") { "${it.key}: ${it.value}" }.ifEmpty { null },
-            )
+            // M5-D3-Befund 4: auch die nur gezählten Zustandswechsel haben einen echten Klartext (kein Enum-Name).
+            Ereignisart.BILDSCHIRM_AUS -> zustandswechsel("Bildschirm aus", e)
+            Ereignisart.ENTSPERRT -> zustandswechsel("Gerät entsperrt", e)
+            Ereignisart.GESTARTET -> zustandswechsel("Gerät gestartet", e)
         }
     }
+
+    /** Zustandswechsel (E-63, nur gezählt): Titel, Quelle als Text, nichts zu tun. */
+    private fun zustandswechsel(titel: String, e: Ereignis): Meldetext =
+        Meldetext(titel, "$titel (${e.quelle}) – nur gezählt, keine Meldung.", "Nichts zu tun.", null)
 
     /** `KONTO_GEAENDERT`: hinzu (Warnung) oder weg (Gefahr nur bei Google-Konto und FRP im Soll). */
     private fun kontotext(n: Map<String, String>): Meldetext = if (n[RICHTUNG] == "hinzu") {

@@ -20,7 +20,12 @@ import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.automatik.Automatikwerte
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.sicherheit.NotfallSetzung
+import de.ble1st.vigil.ui.waechter.Automatikstand
+import de.ble1st.vigil.ui.waechter.Notfallantwort
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
@@ -87,6 +92,11 @@ class Bedienung(
             keineDisplaysperre = runCatching {
                 d.daten.grundlinien.lesen().von(Waechter.DISPLAYSPERRE)?.bekannt?.contains(KEINE_SPERRE) == true
             }.getOrDefault(false),
+            netzwegAusgesetzt = d.daten.besitz.lesen().getOrNull()?.get(Besitzer.NETZWEG)?.isNotEmpty() == true,
+            offlineMinuten = runCatching { offlineMinuten() }.getOrNull(),
+            ausfaelle = runCatching { d.gesundheit.stand() }.getOrNull()?.let { g ->
+                Waechter.entries.filter { g.von(it).faellt }.map { it.titel }
+            }.orEmpty(),
         )
     }
 
@@ -354,12 +364,77 @@ class Bedienung(
     override suspend fun sicherheitsprotokoll(): Sicherheitsprotokolllage? =
         strang(null) { lagen.sicherheitsprotokoll() }
 
+    /** Offline-Marke dieses Boots (#39) in Minuten; `null` = online bzw. keine Marke. */
+    private fun offlineMinuten(): Long? {
+        val s = d.daten.netz.lesen()
+        val seit = s.offlineSeitLaufMs ?: return null
+        val lauf = d.uhr.laufMs()
+        return if (s.boot == d.zustand.boot() && seit <= lauf) (lauf - seit) / MINUTE_MS else null
+    }
+
+    // --- M5 Dl. 4: Automatik ---
+
+    override suspend fun automatikstand(): Automatikstand? = strang(null) {
+        Automatikstand(
+            soll = d.daten.soll.lesen().ids,
+            werte = runCatching { d.daten.werte.lesen() }.getOrNull(),
+            zubehoer = d.daten.zubehoer.lesen(),
+            usbAbschaltbar = runCatching { d.zustand.usbAbschaltbar() }.getOrNull(),
+            besitz = d.daten.besitz.lesen().getOrNull(),
+            notfallGesetzt = d.daten.pin.lesen().getOrNull()?.let { it.notfall != null },
+        )
+    }
+
+    /** Frische PIN, nur gültige Werte; geänderte Fristen/Uhrzeit/Schwellen planen ihre Termine neu (nie verschoben). */
+    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            if (neu.mangel() != null) return@strang Pinantwort.NichtPruefbar
+            d.nachweis.mitPin(pin) {
+                val alt = d.daten.werte.lesen()
+                if (d.daten.werte.schreiben(neu).isSuccess) {
+                    d.nachweis.notieren("Automatik-Einstellungen geändert: ${Automatikwerte.unterschied(alt, neu)}")
+                    val plan = d.automatik.neuPlanen(Automatikwerte.neuZuPlanen(alt, neu))
+                    Log.i(TAKT, "Automatik-Einstellungen: $plan")
+                }
+            }
+        }
+
+    /** D1-3: nur AOA-Zubehör wird vertraut; frische PIN im selben Vorgang. */
+    override suspend fun zubehoerVertrauen(pin: CharArray, schluessel: String): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) {
+            val z = d.daten.zubehoer.lesen().firstOrNull { it.schluessel == schluessel }
+                ?: return@strang Pinantwort.NichtPruefbar
+            if (!z.istAoa) return@strang Pinantwort.NichtPruefbar
+            d.nachweis.mitPin(pin) {
+                if (d.daten.zubehoer.vertrauen(schluessel, true).getOrDefault(false)) {
+                    d.nachweis.notieren("Zubehör vertraut: ${z.name}")
+                }
+            }
+        }
+
+    override suspend fun zubehoerEntfernen(schluessel: String): Boolean =
+        strang(false) { d.daten.zubehoer.entfernen(schluessel).getOrDefault(false) }
+
+    override suspend fun notfallMitPin(pin: CharArray, neu: CharArray, wiederholung: CharArray): Notfallantwort =
+        strang(Notfallantwort(Pinantwort.NichtPruefbar, null)) {
+            var setzung: NotfallSetzung? = null
+            val a = d.nachweis.mitPin(pin) { setzung = d.nachweis.notfallSetzen(neu, wiederholung) }
+            neu.fill('\u0000')
+            wiederholung.fill('\u0000')
+            Notfallantwort(a, setzung)
+        }
+
+    override suspend fun notfallEntfernen(pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.mitPin(pin) { d.nachweis.notfallEntfernen() } }
+
     // --- M5 Dl. 4: Reaktionen ---
 
     override suspend fun reaktionsbelegung(): Belegung? = strang(null) { d.daten.reaktionen.lesen() }
 
     private companion object {
         const val TAG = "Vigil"
+        const val TAKT = "VigilTakt"
+        const val MINUTE_MS = 60_000L
 
         /** Grundlinien-Schlüssel des Displaysperre-Wächters für „keine Sperre“ (`DisplaysperreBewerter`). */
         const val KEINE_SPERRE = "sicher=false"

@@ -276,4 +276,7 @@ interface Zubehoerablage {
 
     /** Vertrauen setzen/entziehen; `false` = Schlüssel unbekannt. */
     fun vertrauen(schluessel: String, vertraut: Boolean): Result<Boolean>
+
+    /** Eintrag entfernen (mit seinem Vertrauen, Seite Automatik M5 Dl. 4); `false` = Schlüssel unbekannt. */
+    fun entfernen(schluessel: String): Result<Boolean>
 }

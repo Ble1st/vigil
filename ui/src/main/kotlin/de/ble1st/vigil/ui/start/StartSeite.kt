@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +63,12 @@ fun StartInhalt(z: StartZustand, onOeffnen: (Seite) -> Unit) {
             satz = z.aussage.satz?.let { stringResource(it) },
         )
         if (lage == null) return@VigilSeite
+        if (lage.ausfaelle.isNotEmpty()) {
+            Button(
+                onClick = { onOeffnen(Seite.WAECHTER) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("start_ausfall"),
+            ) { Text(stringResource(R.string.start_ausfall_weg)) }
+        }
         if (lage.einfuehrungOffen) {
             Button(
                 onClick = { onOeffnen(Seite.EINFUEHRUNG) },
@@ -99,6 +106,13 @@ private fun LageKarte(l: Lage) {
         )
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
+        l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w) }
+        if (l.netzwegAusgesetzt) {
+            Zeile(stringResource(R.string.lage_netzweg), stringResource(R.string.lage_netzweg_ausgesetzt))
+        }
+        l.offlineMinuten?.let { m ->
+            Zeile(stringResource(R.string.lage_netz), stringResource(R.string.lage_offline_seit, m))
+        }
         if (l.keineDisplaysperre) {
             Zeile(stringResource(R.string.lage_sperre), stringResource(R.string.lage_sperre_keine))
         }

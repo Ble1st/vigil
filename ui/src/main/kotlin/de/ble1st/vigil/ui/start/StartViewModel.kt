@@ -36,12 +36,16 @@ class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
 
     companion object {
         /**
-         * Reihenfolge: Bruch (Gefahr) vor Einführung vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne
+         * Reihenfolge: Bruch (Gefahr) vor Ausfall (M5-D3-Befund 1) vor Einführung
+         * vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne
          * Device Owner zeigt die Seite „Nicht verwaltet“ statt einer Aussage.
          */
         fun aussage(l: Lage): Aussage = when {
             l.protokoll is Kettenbefund.Bruch ->
                 Aussage(R.string.start_aussage_gefahr, StatusStufe.GEFAHR, R.string.start_satz_bruch)
+            // M5-D3-Befund 1: ein Ausfall (Wächter konnte nicht prüfen) färbt die Aussage – Form AUSFALL, nie Akzent.
+            l.ausfaelle.isNotEmpty() ->
+                Aussage(R.string.start_aussage_ausfall, StatusStufe.AUSFALL, R.string.start_satz_ausfall)
             l.einfuehrungOffen ->
                 Aussage(R.string.start_aussage_einfuehrung, StatusStufe.HINWEIS, R.string.start_satz_einfuehrung)
             l.offen == null || l.offen > 0 ->

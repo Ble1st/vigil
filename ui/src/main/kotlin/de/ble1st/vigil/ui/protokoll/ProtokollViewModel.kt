@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -111,7 +112,8 @@ data class ProtokollZustand(
                     vorgang.id?.let { "${name(it)} ${if (vorgang.an == true) "an" else "aus"}" },
                     vorgang.text.ifEmpty { null },
                 ).joinToString(" · ")
-                else -> Eintraege.alsEreignis(z)?.let { "${satz(it.art.name)} (${wort(it.stufe.name)})" }
+                // M5-D3-Befund 4: der Klartext-Titel der Art (Meldetexte), nie aus dem Enum-Namen gebaut.
+                else -> Eintraege.alsEreignis(z)?.let { "${Meldetexte.fuer(it).titel} (${wort(it.stufe.name)})" }
                     ?: Eintraege.alsWaechterbefund(z)?.let { "${it.quelle}: ${wort(it.art.name)} – ${it.text}" }
                     ?: z.inhalt
             }
@@ -151,9 +153,6 @@ data class ProtokollZustand(
         )
 
         fun wort(roh: String): String = WOERTER[roh] ?: roh.lowercase().replace('_', ' ')
-
-        /** Ereignisart als Satzanfang („SOLL_ABWEICHUNG“ → „Soll abweichung“). */
-        private fun satz(roh: String): String = wort(roh).replaceFirstChar { it.uppercase() }
 
         private const val KURZ = 140
     }

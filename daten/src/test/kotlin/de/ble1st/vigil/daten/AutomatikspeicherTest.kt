@@ -55,6 +55,16 @@ class AutomatikspeicherTest {
     }
 
     @Test
+    fun `Zubehoer entfernen nimmt den Eintrag mit seinem Vertrauen (Seite Automatik)`() {
+        val z = Zubehoerliste(datei("zubehoer.json"))
+        z.merken(Zubehoer("Firma|Radio", "Radio", 1L)).getOrThrow()
+        z.vertrauen("Firma|Radio", true).getOrThrow()
+        assertTrue(z.entfernen("Firma|Radio").getOrThrow())
+        assertFalse(z.entfernen("Firma|Radio").getOrThrow())
+        assertTrue(Zubehoerliste(datei("zubehoer.json")).lesen().isEmpty())
+    }
+
+    @Test
     fun `Neustart-Merker mit Anlass, alte Datei ohne Anlass lesbar`() {
         val m = DateiNeustartMerker(datei("neustart.json"))
         m.schreiben(Neustartmarke(3L, 99L, "Inaktivität: 480 min ohne Entsperren")).getOrThrow()

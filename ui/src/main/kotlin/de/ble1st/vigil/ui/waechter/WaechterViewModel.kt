@@ -43,7 +43,11 @@ data class WaechterZustand(
         val g = l.grundlinien
         return when {
             w !in l.verdrahtet -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_kommt)
+            w in l.aus && w in Waechterlogik.AUTOMATIK_EINSTELLUNG ->
+                Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_aus_einstellung)
             w in l.aus -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_aus)
+            w == Waechter.NETZWEG && l.netzwegAusgesetzt ->
+                Waechterzustand(StatusStufe.WARNUNG, R.string.w_zustand_ausgesetzt)
             w in Waechterlogik.ABLAEUFE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ablauf)
             g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
             else -> grundlinie(w, g.von(w))

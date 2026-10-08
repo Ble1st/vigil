@@ -382,8 +382,12 @@ object Terminheilung {
 object Automaten {
     fun auf(e: Eingang, l: Automatiklage, f: Forensikstand): Pair<Forensikstand, List<Automatikbefehl>> {
         val (forensik, usb) = UsbForensik.auf(e, l, f)
-        val befehle = Sperrautomaten.USB.auf(e, l) + Sperrautomaten.DIEBSTAHL.auf(e, l) + usb +
-            Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l) + Netzautomaten.auf(e, l)
+        // M5-D3-Befund 2: die Diebstahl-Sperre prüft den Netzweg mit dem **neuen** Netzstand dieses Eingangs (sonst
+        // galt beim ersten Bildschirm-aus nach langer Offline-Zeit noch die alte Offline-Marke).
+        val netz = Netzautomaten.auf(e, l)
+        val neuerStand = netz.filterIsInstance<Automatikbefehl.Stand>().lastOrNull()?.stand ?: l.netz
+        val befehle = Sperrautomaten.USB.auf(e, l) + Sperrautomaten.DIEBSTAHL.auf(e, l.copy(netz = neuerStand)) + usb +
+            Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l) + netz
         return forensik to befehle
     }
 }

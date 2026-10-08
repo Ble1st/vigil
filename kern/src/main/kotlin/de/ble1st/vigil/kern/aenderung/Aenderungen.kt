@@ -360,7 +360,12 @@ class Aenderungen(
         val grund = when (val e = a.ergebnis) {
             is Ergebnis.Verweigert -> e.grund
             is Ergebnis.Abgebrochen -> e.grund
-            is Ergebnis.BrauchtFrischePin -> "frischer Nachweis fehlt für ${e.ids.sorted()}"
+            // M5-D3-Befund 5: keine leere Liste – die Reaktionstabelle hat keine Katalog-IDs.
+            is Ergebnis.BrauchtFrischePin -> when {
+                auftrag is Auftrag.Reaktionswahl -> "frischer Nachweis fehlt für die Reaktionstabelle"
+                e.ids.isEmpty() -> "frischer Nachweis fehlt"
+                else -> "frischer Nachweis fehlt für ${e.ids.sorted()}"
+            }
             else -> ""
         }
         val kopf = zeile(vorgang, auftrag, Zeilenart.VORGANG, a.entscheidung.name, grund)

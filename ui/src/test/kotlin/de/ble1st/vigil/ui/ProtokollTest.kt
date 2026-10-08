@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.protokoll.ProtokollViewModel
+import de.ble1st.vigil.ui.protokoll.ProtokollZustand
 import de.ble1st.vigil.ui.protokoll.Stufenfilter
 import de.ble1st.vigil.ui.protokoll.Typfilter
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,23 @@ class ProtokollTest {
         vm.typ(Typfilter.ZUSTAND)
         vm.stufe(Stufenfilter.ALLE)
         assertTrue(vm.stand.value.gefiltert.all { it.typ == "SELBSTTEST" })
+    }
+
+    /** M5-D3-Befund 4: Ereigniszeilen zeigen den Klartext der Art, nie den Enum-Namen („Notfall pin“). */
+    @Test
+    fun `Ereigniszeilen mit Klartext statt Enum-Namen`() {
+        Ereignisart.entries.forEach { art ->
+            val z = Beispielprotokoll.ereignis(1, art)
+            val k = ProtokollZustand.kurz(z)
+            val titel = de.ble1st.vigil.kern.ereignis.Meldetexte.fuer(Eintraege.alsEreignis(z)!!).titel
+            assertTrue("$art: $k", k.startsWith("$titel ("))
+        }
+        listOf("Notfall pin", "Fehlversuche schwelle", "Adb an").forEach { roh ->
+            val texte = Ereignisart.entries.map { ProtokollZustand.kurz(Beispielprotokoll.ereignis(1, it)) }
+            assertTrue(roh, texte.none { it.startsWith(roh) })
+        }
+        assertTrue(ProtokollZustand.kurz(Beispielprotokoll.ereignis(1, Ereignisart.NOTFALL_PIN))
+            .startsWith("Notfall-PIN eingegeben"))
     }
 
     @Test

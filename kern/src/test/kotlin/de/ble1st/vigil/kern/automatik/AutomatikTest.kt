@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.aenderung.PfadWelt
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Zeilenart
 import de.ble1st.vigil.kern.reaktion.Neustartentscheidung
@@ -133,6 +134,30 @@ class AutomatikTest {
         v.auf(Eingang.BildschirmAus)
         assertTrue(v.p.laufzeitgeraet.aktiv.isEmpty())
         assertEquals("ABGEBROCHEN", v.p.protokoll.zeilen.single().ergebnis)
+    }
+
+    /**
+     * **E-78** zur Laufzeit: Die Option „Datenleitung kappen“ wurde mit Wort + PIN eingeschaltet – die USB-Auto-Sperre
+     * setzt `usb_data_signaling` daher ohne Rückfrage, nur fail-closed (unlesbare Fakten ⇒ keine Wirkung). Jeder andere
+     * Besitzer bleibt bei „Rückfrage = Verweigerung“.
+     */
+    @Test
+    fun `E-78 USB-Datenleitung zur Laufzeit nur fail-closed, andere Besitzer weiter verweigert`() {
+        val ziele = setOf(usbId.wert, Sperrautomaten.USB_DATENLEITUNG.wert)
+        val w = Welt(setOf(Sperrautomaten.USB_AUTOSPERRE_ID), emptySet(), emptySet())
+        val r = w.p.ausfuehren(Auftrag.Laufzeit(Besitzer.USB_AUTOSPERRE, ziele, an = true))
+        assertTrue(r is Ergebnis.Ausgefuehrt && r.abbruch == null) { "$r" }
+        assertEquals(true, w.p.geraet.zustand[Sperrautomaten.USB_DATENLEITUNG])
+        assertEquals(ziele, w.p.besitz.je[Besitzer.USB_AUTOSPERRE])
+        val fremd = Welt(setOf(Sperrautomaten.DIEBSTAHL_ID), emptySet(), emptySet())
+        val d = fremd.p.ausfuehren(
+            Auftrag.Laufzeit(Besitzer.DIEBSTAHL_SPERRE, setOf(Sperrautomaten.USB_DATENLEITUNG.wert), an = true),
+        )
+        assertTrue(d is Ergebnis.Verweigert && Pruefcode.L1_ADB_BESTAETIGEN in d.codes) { "$d" }
+        val blind = Welt(setOf(Sperrautomaten.USB_AUTOSPERRE_ID), emptySet(), emptySet()).also { it.p.fakten = null }
+        val u = blind.p.ausfuehren(Auftrag.Laufzeit(Besitzer.USB_AUTOSPERRE, ziele, an = true))
+        assertTrue(u is Ergebnis.Verweigert && Pruefcode.FAKTEN_UNLESBAR in u.codes) { "$u" }
+        assertTrue(blind.p.geraet.zustand[Sperrautomaten.USB_DATENLEITUNG] != true)
     }
 
     @Test

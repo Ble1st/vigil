@@ -53,8 +53,8 @@ fun WaechterSeite(
 
 /**
  * Wächter (Plan §3.4 `Waechter`): je Wächter **Zustand** (Wort + Form) und **getrennt davon** die Prüfung (#23:
- * letzter Lauf, letzter Erfolg, Ausfall mit Grund) – Ausfall ≠ Zustand (Plan §4.3, M4-DoD). M5-Wächter stehen als
- * „kommt“ ausgegraut darunter. „Jetzt prüfen“ lässt alle Wächter laufen.
+ * letzter Lauf, letzter Erfolg, Ausfall mit Grund) – Ausfall ≠ Zustand (Plan §4.3, M4-DoD). Seit M5 Dl. 4 stehen
+ * auch alle Automaten mit Zustand und Gesundheit da. „Jetzt prüfen“ lässt alle Wächter laufen.
  */
 @Composable
 fun WaechterInhalt(
@@ -109,15 +109,10 @@ fun WaechterInhalt(
                 Waechterzeile(z, w) { oeffnen(w) }
             }
         }
-        ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_kommt)) {
-            KOMMT.forEachIndexed { i, t ->
+        ListenAbschnitt(titel = stringResource(R.string.w_abschnitt_automaten)) {
+            Waechterlogik.AUTOMATEN.forEachIndexed { i, w ->
                 if (i > 0) Trennlinie()
-                Text(
-                    stringResource(R.string.w_kommt_zeile, stringResource(t)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = VigilAbstand.s),
-                )
+                Waechterzeile(z, w) { oeffnen(w) }
             }
         }
     }
@@ -282,10 +277,3 @@ fun zeit(wandMs: Long?): String = if (wandMs == null || wandMs <= 0L) {
 } else {
     DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(Instant.ofEpochMilli(wandMs).atZone(ZoneId.systemDefault()))
 }
-
-/** M5-Wächter (K-C), noch nicht gebaut – ausgegraut als „kommt“. */
-private val KOMMT: List<Int> = listOf(
-    R.string.w_m5_usb,
-    R.string.w_m5_sim,
-    R.string.w_m5_offline,
-)

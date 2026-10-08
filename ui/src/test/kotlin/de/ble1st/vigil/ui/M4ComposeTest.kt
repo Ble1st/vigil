@@ -51,7 +51,9 @@ class M4ComposeTest {
         mitText("zustand_ADB", "gemeldet").assertExists()
         regel.onNodeWithTag("ausfall_ADB", useUnmergedTree = true).assertDoesNotExist()
         regel.onNodeWithTag("pruefung_ADB", useUnmergedTree = true).assertExists()
-        regel.onNodeWithText("SIM entnommen – kommt").assertExists()
+        // M5 Dl. 4: kein „kommt“ mehr – die Automaten stehen mit Zustand und Prüfung da.
+        regel.onNodeWithText("SIM entnommen – kommt").assertDoesNotExist()
+        regel.onNodeWithTag("zustand_SIM_NOTSCHALTER", useUnmergedTree = true).assertExists()
     }
 
     @Test

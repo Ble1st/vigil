@@ -80,4 +80,7 @@ class FakeZubehoerablage(val liste: MutableList<Zubehoer> = mutableListOf()) : Z
         liste[i] = liste[i].copy(vertraut = vertraut)
         return Result.success(true)
     }
+
+    override fun entfernen(schluessel: String): Result<Boolean> =
+        Result.success(liste.removeAll { it.schluessel == schluessel })
 }

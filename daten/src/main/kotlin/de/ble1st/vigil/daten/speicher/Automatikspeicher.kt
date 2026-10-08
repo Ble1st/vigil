@@ -81,6 +81,14 @@ class Zubehoerliste(datei: File) : Zubehoerablage {
         true
     }
 
+    @Synchronized
+    override fun entfernen(schluessel: String): Result<Boolean> = runCatching {
+        val alt = lesen()
+        if (alt.none { it.schluessel == schluessel }) return@runCatching false
+        schreiben(alt.filterNot { it.schluessel == schluessel })
+        true
+    }
+
     private fun schreiben(liste: List<Zubehoer>) {
         val form = Form(liste.map { Eintrag(it.schluessel, it.name, it.gesehenWandMs, it.vertraut) })
         speicher.schreiben(form).getOrThrow()

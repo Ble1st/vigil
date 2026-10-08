@@ -65,6 +65,8 @@ import de.ble1st.vigil.ui.start.Start
 import de.ble1st.vigil.ui.start.StartSeite
 import de.ble1st.vigil.ui.start.StartViewModel
 import de.ble1st.vigil.ui.waechter.Automatik
+import de.ble1st.vigil.ui.waechter.AutomatikSeite
+import de.ble1st.vigil.ui.waechter.AutomatikViewModel
 import de.ble1st.vigil.ui.waechter.Kiosk
 import de.ble1st.vigil.ui.waechter.Meldungen
 import de.ble1st.vigil.ui.waechter.MeldungenSeite
@@ -171,7 +173,9 @@ private fun Ziele(
         }
         composable<Meldungen> { MeldungenSeite(viewModel { MeldungenViewModel(abh) }, zurueck) }
         composable<Reaktionen> { ReaktionenSeite(viewModel { ReaktionenViewModel(abh) }, zurueck) }
-        composable<Automatik> { Platzhalter(Seite.AUTOMATIK) }
+        composable<Automatik> {
+            AutomatikSeite(viewModel { AutomatikViewModel(abh) }, zurueck) { nav.navigate(Schutz) }
+        }
         composable<Kiosk> { Platzhalter(Seite.KIOSK) }
         composable<Protokoll> {
             ProtokollSeite(viewModel { ProtokollViewModel(abh) }, zurueck) { nav.navigate(Sicherheitsprotokoll) }

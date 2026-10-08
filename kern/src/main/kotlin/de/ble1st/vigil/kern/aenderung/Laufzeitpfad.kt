@@ -109,7 +109,7 @@ class Laufzeitpfad(
         } else {
             sortedSetOf()
         }
-        val pruefung = if (neu.isEmpty()) null else pruefstelle(neu, fakten)
+        val pruefung = if (neu.isEmpty()) null else pruefstelle(neu, fakten, a.besitzer)
         return when {
             !bestanden -> ablehnen(vorgang, a, Ergebnis.Verweigert("Prüfstellen-Selbsttest nicht bestanden"))
             neu.isEmpty() -> Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
@@ -234,12 +234,24 @@ class Laufzeitpfad(
         return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = false, abbruch = "nicht wirksam: ${fehler.sorted()}")
     }
 
-    /** Aussperr-relevante Katalog-IDs (`usb_data_signaling`: L1-ADB) prüft die Prüfstelle wie eine Reaktion. */
-    private fun pruefstelle(neu: Set<String>, fakten: FaktenQuelle): Ergebnis? {
+    /**
+     * Aussperr-relevante Katalog-IDs (`usb_data_signaling`: L1-ADB) prüft die Prüfstelle wie eine Reaktion (ohne
+     * Dialog, Rückfrage = Verweigerung). **E-78:** Die USB-Auto-Sperre setzt `usb_data_signaling` nur mit der Option
+     * „Datenleitung kappen“, deren Einschalten Bestätigungswort **und** PIN verlangt hat (Seite Automatik) – zur
+     * Laufzeit prüft die Prüfstelle für diesen Besitzer daher nur fail-closed wie der Abgleich (unlesbare Fakten ⇒
+     * keine Wirkung).
+     */
+    private fun pruefstelle(neu: Set<String>, fakten: FaktenQuelle, besitzer: String): Ergebnis? {
         val ids = neu.mapNotNull { katalogZiel(it) }.filter { Relevanz.istRelevant(it) }.toSet()
         val f = if (ids.isEmpty()) null else runCatching { fakten.fakten() }.getOrNull()
         val urteil = f?.let {
-            Pruefstelle.bewerten(Anfrage.Reaktion(Aenderung(it.katalogAktiv, it.katalogAktiv + ids)), it)
+            val aenderung = Aenderung(it.katalogAktiv, it.katalogAktiv + ids)
+            val anfrage = if (besitzer == Besitzer.USB_AUTOSPERRE) {
+                Anfrage.Abgleich(aenderung)
+            } else {
+                Anfrage.Reaktion(aenderung)
+            }
+            Pruefstelle.bewerten(anfrage, it)
         }
         return when {
             ids.isEmpty() || urteil is Urteil.Erlaubt -> null

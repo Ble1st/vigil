@@ -20,7 +20,9 @@ import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
  * @property grundlinien `null` = Ablage nicht lesbar (Zustand „unbekannt“, nie „in Ordnung“).
  * @property verdrahtet die in dieser Version laufenden Wächter (`Waechterbereich.waechter` + Abläufe).
  * @property uebernehmbar Wächter mit „Grundlinie übernehmen“ (Mengen-Wächter #1–#6, #8, #11).
- * @property aus Wächter, deren Maßnahme nicht im Soll steht (Zero-Trust, Berechtigungs-Wächter, Sicherheitsprotokoll).
+ * @property aus Wächter, deren Maßnahme nicht im Soll steht (Zero-Trust, Berechtigungs-Wächter, Sicherheitsprotokoll;
+ *   seit M5 Dl. 4 auch Automaten ohne Katalog-ID bzw. ohne Automatik-Einstellung).
+ * @property netzwegAusgesetzt #40: die WLAN-Sperre ist gerade ausgesetzt (Besitzliste `netzweg`).
  */
 data class Waechterlage(
     val gesundheit: Gesundheitsstand,
@@ -28,6 +30,7 @@ data class Waechterlage(
     val verdrahtet: Set<Waechter>,
     val uebernehmbar: Set<Waechter>,
     val aus: Set<Waechter> = emptySet(),
+    val netzwegAusgesetzt: Boolean = false,
 )
 
 /** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */
@@ -75,12 +78,15 @@ object Waechterlogik {
     val ABLAEUFE: List<Waechter> =
         listOf(Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER)
 
-    /** Automaten (M5 Dl. 1) – eigene Seite `Automatik` in Dl. 4; bis dahin nicht unter K-B. */
+    /** Automaten (M5 Dl. 1–3): eigener Abschnitt der Wächter-Seite (Dl. 4), eingestellt auf der Seite `Automatik`. */
     val AUTOMATEN: List<Waechter> = listOf(
         Waechter.USB_AUTOSPERRE, Waechter.USB_FORENSIK, Waechter.DIEBSTAHL_SPERRE, Waechter.INAKTIVITAET,
         Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE, Waechter.SIM_NOTSCHALTER, Waechter.OFFLINE, Waechter.NETZWEG,
         Waechter.FUNK_AUS,
     )
+    /** Automaten, die über Automatik-Einstellwerte (E-86) statt Katalog-IDs eingeschaltet werden. */
+    val AUTOMATIK_EINSTELLUNG: Set<Waechter> = setOf(Waechter.SIM_NOTSCHALTER, Waechter.OFFLINE, Waechter.FUNK_AUS)
+
     /** Gerät in fremder Hand (M5 Dl. 2, #32–#37): eigener Abschnitt der Wächter-Seite. */
     val FREMDE_HAND: List<Waechter> =
         listOf(Waechter.FEHLVERSUCHE, Waechter.DISPLAYSPERRE, Waechter.BIOMETRIE, Waechter.BOOT_SPUR)
@@ -92,7 +98,7 @@ object Waechterlogik {
         setOf(
             Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE,
             Waechter.BOOT_SPUR,
-        )
+        ) + AUTOMATEN
 
     const val LETZTE: Int = 10
 

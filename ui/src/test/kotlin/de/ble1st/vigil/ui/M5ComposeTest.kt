@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.reaktion.Belegung
@@ -39,6 +40,25 @@ class M5ComposeTest {
         regel.onNodeWithTag("re_richtlinien").assertDoesNotExist()
         // Standardbelegung: kein „Standard wiederherstellen“.
         regel.onNodeWithTag("re_standard").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Automatik - vertrauen nur fuer AOA-Zubehoer, Hardware-Option mit Erklaerung`() {
+        val s = kotlinx.coroutines.runBlocking { TestOberflaeche().automatikstand() }
+        val z = de.ble1st.vigil.ui.waechter.AutomatikZustand(s, gelesen = true)
+        regel.setContent {
+            VigilTheme(dunkel = false) {
+                de.ble1st.vigil.ui.waechter.AutomatikInhalt(z, {}, {}, de.ble1st.vigil.ui.waechter.Automatikbedienung())
+            }
+        }
+        regel.onNodeWithTag("vertrauen_Vigil|Testradio").assertExists()
+        regel.onNodeWithTag("vertrauen_1234:5678").assertDoesNotExist()
+        regel.onNodeWithTag("entfernen_1234:5678").assertExists()
+        regel.onNodeWithTag("au_usb_hw").assertExists()
+        regel.onNodeWithText("adb", substring = true).assertExists()
+        regel.onNodeWithTag("au_notfall_setzen").assertExists()
+        regel.onNodeWithTag("au_notfall_entfernen").assertDoesNotExist()
+        regel.onNodeWithText("Sperrt, löscht nie", substring = true).assertExists()
     }
 
     @Test

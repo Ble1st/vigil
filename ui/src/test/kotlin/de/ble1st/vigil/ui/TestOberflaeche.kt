@@ -26,7 +26,11 @@ import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.plan.Planung
 import de.ble1st.vigil.kern.profil.Profile
+import de.ble1st.vigil.kern.automatik.Zubehoer
 import de.ble1st.vigil.kern.reaktion.Belegung
+import de.ble1st.vigil.kern.sicherheit.NotfallSetzung
+import de.ble1st.vigil.ui.waechter.Automatikstand
+import de.ble1st.vigil.ui.waechter.Notfallantwort
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.sicherheit.FrischePin
@@ -295,4 +299,45 @@ class TestOberflaeche(
     var belegung: Belegung? = Belegung.STANDARD
 
     override suspend fun reaktionsbelegung(): Belegung? = belegung
+
+    // --- M5 Dl. 4: Automatik (echte Nachweisstelle für Haupt- und Notfall-PIN) ---
+
+    var automatik: Automatikstand? = Automatikstand(
+        soll = emptySet(),
+        werte = Einstellwerte(),
+        zubehoer = listOf(
+            Zubehoer("Vigil|Testradio", "Vigil Testradio"),
+            Zubehoer("1234:5678", "USB-Stick"),
+        ),
+        usbAbschaltbar = true,
+        besitz = emptyMap(),
+        notfallGesetzt = false,
+    )
+    val vertrautGesetzt = mutableListOf<String>()
+
+    override suspend fun automatikstand(): Automatikstand? = automatik?.copy(
+        soll = sollIds,
+        werte = werte,
+        notfallGesetzt = ablage.stand.notfall != null,
+    )
+
+    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
+        nachweis.mitPin(pin) { werte = neu }
+
+    override suspend fun zubehoerVertrauen(pin: CharArray, schluessel: String): Pinantwort =
+        nachweis.mitPin(pin) { vertrautGesetzt += schluessel }
+
+    override suspend fun zubehoerEntfernen(schluessel: String): Boolean = automatik?.let { a ->
+        automatik = a.copy(zubehoer = a.zubehoer.filterNot { it.schluessel == schluessel })
+        true
+    } ?: false
+
+    override suspend fun notfallMitPin(pin: CharArray, neu: CharArray, wiederholung: CharArray): Notfallantwort {
+        var s: NotfallSetzung? = null
+        val a = nachweis.mitPin(pin) { s = nachweis.notfallSetzen(neu, wiederholung) }
+        return Notfallantwort(a, s)
+    }
+
+    override suspend fun notfallEntfernen(pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { nachweis.notfallEntfernen() }
 }
