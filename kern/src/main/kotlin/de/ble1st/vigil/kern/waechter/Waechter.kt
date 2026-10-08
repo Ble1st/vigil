@@ -105,4 +105,18 @@ enum class Waechter(val titel: String) {
 
     /** #35–#37 Boot-Spur: abgesicherter Start, unerwarteter Neustart (`ABGESICHERTER_START`, `UNERWARTETER_…`). */
     BOOT_SPUR("Boot-Spur"),
+
+    // Netz-Automaten (M5 Dl. 3, `kern/automatik/Netzautomaten`): Namen gleich `Automat`.
+
+    /** #38 SIM-Notschalter (`SIM_ENTNOMMEN_GESPERRT`, Alarm `SIM_FRIST`). */
+    SIM_NOTSCHALTER("SIM-Notschalter"),
+
+    /** #39 Offline-Wächter (`OFFLINE_SEIT`). */
+    OFFLINE("Offline-Wächter"),
+
+    /** #40 Netzweg: WLAN-Schalter-Sperre nie ohne Mobilfunk-Datenweg. */
+    NETZWEG("Netzweg"),
+
+    /** #41 Funk-Auto-Aus (Alarm `FUNK_AUS`). */
+    FUNK_AUS("Funk-Auto-Aus"),
 }

@@ -78,7 +78,8 @@ object Waechterlogik {
     /** Automaten (M5 Dl. 1) – eigene Seite `Automatik` in Dl. 4; bis dahin nicht unter K-B. */
     val AUTOMATEN: List<Waechter> = listOf(
         Waechter.USB_AUTOSPERRE, Waechter.USB_FORENSIK, Waechter.DIEBSTAHL_SPERRE, Waechter.INAKTIVITAET,
-        Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE,
+        Waechter.TAEGLICHER_NEUSTART, Waechter.TERMINE, Waechter.SIM_NOTSCHALTER, Waechter.OFFLINE, Waechter.NETZWEG,
+        Waechter.FUNK_AUS,
     )
     /** Gerät in fremder Hand (M5 Dl. 2, #32–#37): eigener Abschnitt der Wächter-Seite. */
     val FREMDE_HAND: List<Waechter> =

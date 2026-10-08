@@ -7,6 +7,8 @@
     <!-- E-67: Vigil gewährt sich BLUETOOTH_CONNECT als Device Owner selbst (Kennungen-Wächter #17: BT-Name und
          -Sichtbarkeit lesen); nie BLUETOOTH_SCAN. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- M5 Dl. 3: Standardnetz-Rückruf (registerDefaultNetworkCallback, Offline #39 / Netzweg #40). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <!-- Boot-Abgleich (M4): reiht nur die beschleunigte Boot-Arbeit ein. Nicht exportiert: BOOT_COMPLETED und

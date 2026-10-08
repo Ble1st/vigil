@@ -24,6 +24,9 @@ enum class Signal {
     DATENTRAEGER_EIN,
     DATENTRAEGER_AUS,
 
+    /** Standardnetz verfügbar/verloren (`ConnectivityManager.registerDefaultNetworkCallback`, #39/#40). */
+    NETZ,
+
     // Beobachter (ContentObserver, AppOps)
     BEDIENUNGSHILFEN,
     BENACHRICHTIGUNGSZUGRIFF,

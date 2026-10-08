@@ -57,8 +57,8 @@ object Sperrautomaten {
 
     /**
      * Diebstahl-Sperre: genau die Grundliste von Warden `LockscreenLockdownManager.sperrListe` (API ≥ 28) – Flugmodus,
-     * Standort, WLAN-Netze, Bluetooth-Kopplung, Hotspot. WLAN-Schalter und mobile Daten (P-06) kommen erst mit dem
-     * Netzweg-Wächter (M5 Dl. 3), weil sie nur mit belegtem Mobilfunk-Datenweg gesetzt werden dürfen.
+     * Standort, WLAN-Netze, Bluetooth-Kopplung, Hotspot. WLAN-Schalter und Mobilfunk-Einstellungen
+     * ([NETZWEG_RESTRIKTIONEN], P-06) kommen seit M5 Dl. 3 **nur mit belegtem Mobilfunk-Datenweg** dazu (#40).
      */
     val DIEBSTAHL_RESTRIKTIONEN: Set<String> = sortedSetOf(
         "no_airplane_mode",
@@ -67,6 +67,13 @@ object Sperrautomaten {
         "no_config_bluetooth",
         "no_config_tethering",
     )
+
+    /**
+     * #40 (P-06, Warden `LockscreenLockdownManager`): WLAN-Schalter (`DISALLOW_CHANGE_WIFI_STATE`, API 33) und
+     * Mobilfunk-Einstellungen (`DISALLOW_CONFIG_MOBILE_NETWORKS`) – nur bei belegtem Mobilfunk-Datenweg, der Netzweg
+     * gibt sie zurück, sobald er wegfällt.
+     */
+    val NETZWEG_RESTRIKTIONEN: Set<String> = sortedSetOf("no_change_wifi_state", "no_config_mobile_networks")
 
     /**
      * **#25 USB-Auto-Sperre** (Warden `UsbAutoLockManager`): `usb_file_transfer` (MTP/PTP); die Hardware-Variante
@@ -79,8 +86,11 @@ object Sperrautomaten {
     }
 
     /** **#29 Diebstahl-Sperre** (Warden `LockscreenLockdownManager`, WD-04). */
-    val DIEBSTAHL: Sperrautomat =
-        Sperrautomat(Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID) { DIEBSTAHL_RESTRIKTIONEN }
+    val DIEBSTAHL: Sperrautomat = Sperrautomat(Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID) { l ->
+        // P-06: WLAN-Schalter und Mobilfunk-Einstellungen nur mit Mobilfunk-Datenweg (gleiche Prüfung wie der Netzweg).
+        val netzweg = l.netz != null && Netzweg.grund(l, l.netz) == null
+        if (netzweg) DIEBSTAHL_RESTRIKTIONEN + NETZWEG_RESTRIKTIONEN else DIEBSTAHL_RESTRIKTIONEN
+    }
 }
 
 /**
@@ -315,8 +325,8 @@ object TaeglicherNeustart {
  * dessen `PendingIntent` fehlt ([geplant] enthält ihn nicht – nach `force-stop`, Neustart, App-Update), wird neu
  * geplant – **nie verschoben**: ein gespeicherter, noch gültiger Termin bleibt sein Zeitpunkt. Ein `PendingIntent`
  * bleibt nach dem Feuern bestehen; ist sein Termin seit mehr als [UEBERFAELLIG_MS] vorbei (der Alarm wurde nicht
- * verarbeitet), gilt er ebenfalls als fehlend. Ein inaktiver, aber geplanter Alarm wird abgesagt. Die reservierten
- * Alarme werden nie geplant.
+ * verarbeitet), gilt er ebenfalls als fehlend. Ein inaktiver, aber geplanter Alarm wird abgesagt. Seit M5 Dl. 3
+ * auch `FUNK_AUS` (aktiv mit Funk-Auto-Aus) und `SIM_FRIST` (aktiv mit offener Frist dieses Boots).
  */
 object Terminheilung {
     const val UEBERFAELLIG_MS: Long = 60 * 60_000L
@@ -343,7 +353,9 @@ object Terminheilung {
     fun aktiv(art: Alarmart, l: Automatiklage): Boolean = when (art) {
         Alarmart.INAKTIVITAET -> Inaktivitaet.ID in l.soll
         Alarmart.TAEGLICHER_NEUSTART -> TaeglicherNeustart.ID in l.soll
-        Alarmart.FUNK_AUS, Alarmart.SIM_FRIST -> false
+        Alarmart.FUNK_AUS -> FunkAutoAus.aktiv(l)
+        // Nur eine offene Frist dieses Boots; ist der Stand unlesbar, bleibt ein geplanter Alarm stehen.
+        Alarmart.SIM_FRIST -> l.netz?.simFrist?.let { it.boot == l.boot } ?: (l.netz == null)
     }
 
     private fun zeitpunkt(art: Alarmart, l: Automatiklage): Long? {
@@ -353,7 +365,10 @@ object Terminheilung {
                 t?.takeIf { it.boot == l.boot && it.zeitpunktMs > l.laufMs }?.zeitpunktMs
                     ?: (l.laufMs + Inaktivitaet.fristMs(l))
             Alarmart.TAEGLICHER_NEUSTART -> t?.takeIf { it.zeitpunktMs > l.wandMs }?.zeitpunktMs ?: l.naechsterTaeglich
-            Alarmart.FUNK_AUS, Alarmart.SIM_FRIST -> null
+            Alarmart.FUNK_AUS ->
+                t?.takeIf { it.boot == l.boot && it.zeitpunktMs > l.laufMs }?.zeitpunktMs
+                    ?: (l.laufMs + FunkAutoAus.taktMs(l))
+            Alarmart.SIM_FRIST -> l.netz?.simFrist?.let { f -> maxOf(f.seitLaufMs + SimNotschalter.FRIST_MS, l.laufMs) }
         }
     }
 }
@@ -363,7 +378,7 @@ object Automaten {
     fun auf(e: Eingang, l: Automatiklage, f: Forensikstand): Pair<Forensikstand, List<Automatikbefehl>> {
         val (forensik, usb) = UsbForensik.auf(e, l, f)
         val befehle = Sperrautomaten.USB.auf(e, l) + Sperrautomaten.DIEBSTAHL.auf(e, l) + usb +
-            Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l)
+            Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l) + Netzautomaten.auf(e, l)
         return forensik to befehle
     }
 }

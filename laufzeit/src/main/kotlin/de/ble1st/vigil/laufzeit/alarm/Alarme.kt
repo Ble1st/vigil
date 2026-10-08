@@ -29,13 +29,12 @@ interface Alarmplaner {
  * mit `setAndAllowWhileIdle` (kein `SCHEDULE_EXACT_ALARM`): `ELAPSED_REALTIME_WAKEUP` für Fristen,
  * `RTC_WAKEUP` für die Uhrzeit des täglichen Neustarts. Je Alarm ein eigener `PendingIntent` (eigene Aktion und
  * `requestCode`) an den nicht exportierten [AlarmEmpfaenger]; [geplant] prüft ihn mit `FLAG_NO_CREATE`
- * (Termin-Selbstheilung #50). Die reservierten Alarme (Funk-Auto-Aus, SIM-Frist) plant M5 Dl. 1 nie.
+ * (Termin-Selbstheilung #50). Seit M5 Dl. 3 sind alle vier gebaut (Funk-Auto-Aus, SIM-Frist).
  */
 class Alarme(context: Context) : Alarmplaner {
     private val app: Context = context.applicationContext
 
     override fun planen(art: Alarmart, zeitpunktMs: Long): Result<Unit> = runCatching {
-        require(art.gebaut) { "${art.name} ist reserviert (M5 Dl. 3)" }
         val am = checkNotNull(app.getSystemService(AlarmManager::class.java)) { "Weckdienst nicht erreichbar" }
         val typ = if (art.wanduhr) AlarmManager.RTC_WAKEUP else AlarmManager.ELAPSED_REALTIME_WAKEUP
         am.setAndAllowWhileIdle(typ, zeitpunktMs, checkNotNull(pending(art, PendingIntent.FLAG_UPDATE_CURRENT)))

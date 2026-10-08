@@ -84,6 +84,11 @@ class WerteSpeicher(datei: File) {
         val neustartMinute: Int = Einstellwerte.NEUSTART_STANDARD,
         val usbHardware: Boolean = false,
         val fehlversuchSchwelle: Int = Einstellwerte.FEHLVERSUCHE_STANDARD,
+        val simNotschalter: Boolean = false,
+        val offlineSchwellen: List<Int> = emptyList(),
+        val funkAusWlan: Boolean = false,
+        val funkAusBt: Boolean = false,
+        val funkAusMinuten: Int = Einstellwerte.FUNK_AUS_STANDARD,
     ) {
         fun wert(): Einstellwerte = Einstellwerte(
             starkeAuthStunden = starkeAuthStunden,
@@ -96,6 +101,11 @@ class WerteSpeicher(datei: File) {
             neustartMinute = neustartMinute,
             usbHardware = usbHardware,
             fehlversuchSchwelle = fehlversuchSchwelle,
+            simNotschalter = simNotschalter,
+            offlineSchwellen = offlineSchwellen.toSortedSet(),
+            funkAusWlan = funkAusWlan,
+            funkAusBt = funkAusBt,
+            funkAusMinuten = funkAusMinuten,
         ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
 
         companion object {
@@ -111,6 +121,11 @@ class WerteSpeicher(datei: File) {
                 w.neustartMinute,
                 w.usbHardware,
                 w.fehlversuchSchwelle,
+                w.simNotschalter,
+                w.offlineSchwellen.sorted(),
+                w.funkAusWlan,
+                w.funkAusBt,
+                w.funkAusMinuten,
             )
         }
     }

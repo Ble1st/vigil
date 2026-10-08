@@ -50,7 +50,8 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
             ?: "abweichend=${a.befund?.abweichend?.size ?: 0} unlesbar=${a.befund?.unlesbar?.size ?: 0}"
         val ausfall = w.count { it.ausfall != null }
         val waechter = "${w.size} gelaufen, ${w.sumOf { it.ereignisse }} Ereignisse, $ausfall Ausfall"
-        val termine = ablaeufe.automatik?.let { runCatching { it.selbstheilung() }.getOrElse { e -> "Ausfall ($e)" } }
+        // M5 Dl. 3: Netz-Automaten (SIM, Offline, Netzweg, Funk-Auto-Aus) im Takt, dann die Termin-Selbstheilung.
+        val termine = ablaeufe.automatik?.let { runCatching { it.takt() }.getOrElse { e -> "Ausfall ($e)" } }
         return "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; Wächter $waechter; ${termine ?: "Termine: –"}"
     }
 

@@ -20,15 +20,18 @@ enum class Alarmart(val wanduhr: Boolean, val code: Int, val titel: String) {
     /** #31 Täglicher Neustart um HH:MM (Experte `daily_reboot`, E-19). */
     TAEGLICHER_NEUSTART(wanduhr = true, code = 4204, titel = "Täglicher Neustart"),
 
-    /** #41 Funk-Auto-Aus (E-18, Automatik-Einstellung E-26) – reserviert, gebaut in M5 Dl. 3. */
+    /** #41 Funk-Auto-Aus (E-18, Automatik-Einstellung E-26): Prüfkette alle max(5 min, Frist/3) – seit M5 Dl. 3. */
     FUNK_AUS(wanduhr = false, code = 4205, titel = "Funk-Auto-Aus"),
 
-    /** #38 SIM-Bestätigungsfrist (`sentinel/SimKillswitch.kt:67`) – reserviert, gebaut in M5 Dl. 3. */
-    SIM_FRIST(wanduhr = false, code = 4206, titel = "SIM-Bestätigungsfrist"),
+    /**
+     * #38 SIM-Frist (`sentinel/SimKillswitch.kt:67`): 15-s-**Abbruch-Fenster** nach einer SIM-Entnahme bei Sperre –
+     * seit M5 Dl. 3 (ohne Löschen, E-8).
+     */
+    SIM_FRIST(wanduhr = false, code = 4206, titel = "SIM-Frist"),
     ;
 
-    /** In M5 Dl. 1 gebaut (die übrigen sind reserviert und werden nie geplant). */
-    val gebaut: Boolean get() = this == INAKTIVITAET || this == TAEGLICHER_NEUSTART
+    /** Seit M5 Dl. 3 sind alle vier gebaut (bis Dl. 2 waren `FUNK_AUS` und `SIM_FRIST` reserviert). */
+    val gebaut: Boolean get() = true
 }
 
 /**
@@ -83,6 +86,15 @@ sealed interface Eingang {
 
     /** Ein Neustart der Automatik wurde nicht ausgelöst (Anruf, zu früh, Fehler) – Folgeversuch prüfen. */
     data class NeustartAusgeblieben(val art: Alarmart, val grund: String) : Eingang
+
+    /** `SIM_STATE_CHANGED` (#38): die Slots neu lesen und vergleichen. */
+    data object SimWechsel : Eingang
+
+    /** Standardnetz verfügbar oder verloren (`ConnectivityManager.NetworkCallback`, #39/#40). */
+    data object Netzwechsel : Eingang
+
+    /** 6-h-Takt bzw. „jetzt prüfen“: Netz-Automaten und Funk-Auto-Aus auswerten (kein Sperren/Lösen). */
+    data object Takt : Eingang
 }
 
 /** Was ein Automat auslöst; ausgeführt nur vom `AutomatikAusfuehrer` in `:laufzeit` (Plan §2.4). */
@@ -120,6 +132,23 @@ sealed interface Automatikbefehl {
 
     /** Eine Zustandszeile ins Protokoll (keine Meldung). */
     data class Zeile(override val automat: Automat, val text: String) : Automatikbefehl
+
+    /**
+     * #38: die Reaktion auf ein **schon gemeldetes** Ereignis nach der Frist (ohne Pipeline: nicht entprellt, keine
+     * zweite Ereigniszeile) – Reaktionstabelle mit Nutzlast `frist = abgelaufen`.
+     */
+    data class Reaktion(
+        override val automat: Automat,
+        val art: Ereignisart,
+        val stufe: Meldestufe,
+        val nutzlast: Map<String, String>,
+    ) : Automatikbefehl
+
+    /** #41: einen Funk abschalten (`:geraet`, Device-Owner-Ausnahme); nur lockernd, keine Restriktion, kein Soll. */
+    data class FunkAus(override val automat: Automat, val funk: Funk, val minuten: Int) : Automatikbefehl
+
+    /** Den [Netzstand] speichern (vor allen Ereignissen desselben Eingangs). */
+    data class Stand(override val automat: Automat, val stand: Netzstand) : Automatikbefehl
 }
 
 /** Die Automaten (Gesundheit je Automat; `Waechter`-Eintrag mit gleichem Namen). */
@@ -130,6 +159,10 @@ enum class Automat {
     INAKTIVITAET,
     TAEGLICHER_NEUSTART,
     TERMINE,
+    SIM_NOTSCHALTER,
+    OFFLINE,
+    NETZWEG,
+    FUNK_AUS,
 }
 
 /**
@@ -144,6 +177,11 @@ enum class Automat {
  * @property zubehoer die Zubehör-Liste (#26); [verbunden] die Schlüssel der gerade verbundenen Geräte/Zubehöre.
  * @property usbAbschaltbar `canUsbDataSignalingBeDisabled`.
  * @property naechsterTaeglich nächster Termin des täglichen Neustarts (Wandzeit, nach jetzt; vom Ausführer gerechnet).
+ * @property netz gespeicherter [Netzstand] (#38/#39/#41); `null` = nicht lesbar ⇒ die Netz-Automaten ruhen.
+ * @property sim SIM-Zustand je Slot; `null` = nicht lesbar bzw. ohne Telefonie.
+ * @property online Standardnetz vorhanden (`activeNetwork`); `null` = nicht lesbar.
+ * @property netzweg Mobilfunk-Datenweg (L5-Fakten, #40).
+ * @property funk WLAN/Bluetooth an und verbunden (#41).
  */
 data class Automatiklage(
     val soll: Set<KatalogId>,
@@ -160,6 +198,11 @@ data class Automatiklage(
     val verbunden: List<String> = emptyList(),
     val usbAbschaltbar: Boolean? = false,
     val naechsterTaeglich: Long? = null,
+    val netz: Netzstand? = null,
+    val sim: Map<Int, Simzustand>? = null,
+    val online: Boolean? = null,
+    val netzweg: Netzweglage = Netzweglage.UNLESBAR,
+    val funk: Funklage = Funklage(),
 ) {
     fun eigene(besitzer: String): Set<String> = besitz[besitzer].orEmpty()
 
@@ -175,6 +218,15 @@ data class Automatiklage(
 object Besitzer {
     const val USB_AUTOSPERRE: String = "usb_autosperre"
     const val DIEBSTAHL_SPERRE: String = "diebstahl_sperre"
+
+    /**
+     * #40 Netzweg (Plan §2.6): Sonderfall – die Liste nennt die **Soll-IDs**, deren Laufzeitwirkung ausgesetzt ist
+     * (nur `wifi_state`); der Soll bleibt. Nur `kern/automatik/Netzautomaten` erteilt solche Aufträge (Konsist).
+     */
+    const val NETZWEG: String = "netzweg"
+
+    /** Alle Besitzer (der Ausführer liest jede Liste in die Lage). */
+    val ALLE: List<String> = listOf(USB_AUTOSPERRE, DIEBSTAHL_SPERRE, NETZWEG)
 }
 
 /** Port: die Besitzlisten (`:daten/Besitzlisten`). Unlesbar ⇒ Fehler (dann wird nichts gelockert). */

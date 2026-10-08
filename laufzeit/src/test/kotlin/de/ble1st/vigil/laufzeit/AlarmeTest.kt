@@ -55,11 +55,15 @@ class AlarmeTest {
     }
 
     @Test
-    fun `reservierte Alarme werden nie geplant`() {
+    fun `Funk-Auto-Aus und SIM-Frist sind seit M5 Dl 3 gebaut (ELAPSED, eigener PendingIntent)`() {
         val a = Alarme(app)
-        assertTrue(a.planen(Alarmart.FUNK_AUS, 1L).isFailure)
-        assertTrue(a.planen(Alarmart.SIM_FRIST, 1L).isFailure)
-        assertTrue(schatten.scheduledAlarms.isEmpty())
+        assertTrue(Alarmart.entries.all { it.gebaut })
+        assertTrue(a.planen(Alarmart.FUNK_AUS, 1_000L).isSuccess)
+        assertTrue(a.planen(Alarmart.SIM_FRIST, 2_000L).isSuccess)
+        assertEquals(2, schatten.scheduledAlarms.size)
+        assertTrue(a.geplant(Alarmart.FUNK_AUS) && a.geplant(Alarmart.SIM_FRIST))
+        assertTrue(a.loeschen(Alarmart.SIM_FRIST).isSuccess)
+        assertFalse(a.geplant(Alarmart.SIM_FRIST))
     }
 
     @Test

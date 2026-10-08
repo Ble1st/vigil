@@ -8,7 +8,8 @@ data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
 enum class Wertmangel {
-    STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT, FEHLVERSUCHE,
+    STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT, FEHLVERSUCHE, OFFLINE,
+    FUNK_AUS,
 }
 
 /**
@@ -25,6 +26,12 @@ enum class Wertmangel {
  *   wenn das Gerät es kann; trennt auch Kopfhörer und Android Auto – daher Standard aus, Warden `KEY_USB_HW_AUTOLOCK`).
  * @property fehlversuchSchwelle Fehlversuche in Folge bis `FEHLVERSUCHE_SCHWELLE` (#32, Warden
  *   `LOCKSCREEN_FAILED_THRESHOLD`: 3/4/5/7/10, Standard 5; Oberfläche M5 Dl. 4).
+ * @property simNotschalter #38 SIM-Notschalter an (Warden `SIM_KILLSWITCH`, Standard „nichts tun“ ⇒ aus; keine
+ *   Katalog-ID – Automatik-Einstellung wie E-26; die Wirkung steht in der Reaktionstabelle, Standard Sperren).
+ * @property offlineSchwellen #39 Offline-Schwellen in Minuten ⊆ [OFFLINE_MINUTEN] (Warden `OFFLINE_FOR`: je Regel
+ *   eine Schwelle, ohne Regel nichts ⇒ Standard leer = aus).
+ * @property funkAusWlan / [funkAusBt] #41 Funk-Auto-Aus je Funk (E-18 Standard aus, E-26 Automatik-Einstellung).
+ * @property funkAusMinuten #41 Frist „an, aber unverbunden“ (Warden `RADIO_OFF_DELAY` „15 Minuten (Standard)“).
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -37,6 +44,11 @@ data class Einstellwerte(
     val neustartMinute: Int = NEUSTART_STANDARD,
     val usbHardware: Boolean = false,
     val fehlversuchSchwelle: Int = FEHLVERSUCHE_STANDARD,
+    val simNotschalter: Boolean = false,
+    val offlineSchwellen: Set<Int> = emptySet(),
+    val funkAusWlan: Boolean = false,
+    val funkAusBt: Boolean = false,
+    val funkAusMinuten: Int = FUNK_AUS_STANDARD,
 ) {
     /** Erster Mangel oder `null` = gültig. */
     fun mangel(): Wertmangel? = when {
@@ -48,6 +60,8 @@ data class Einstellwerte(
         inaktivitaetMinuten !in INAKTIVITAET_MINUTEN -> Wertmangel.INAKTIVITAET
         neustartMinute !in NEUSTART_MINUTEN -> Wertmangel.NEUSTARTZEIT
         fehlversuchSchwelle !in FEHLVERSUCHE -> Wertmangel.FEHLVERSUCHE
+        !OFFLINE_MINUTEN.containsAll(offlineSchwellen) -> Wertmangel.OFFLINE
+        funkAusMinuten !in FUNK_AUS_MINUTEN -> Wertmangel.FUNK_AUS
         else -> null
     }
 
@@ -96,6 +110,13 @@ data class Einstellwerte(
         /** Warden `LOCKSCREEN_FAILED_THRESHOLD`. */
         val FEHLVERSUCHE: List<Int> = listOf(3, 4, 5, 7, 10)
         const val FEHLVERSUCHE_STANDARD: Int = 5
+
+        /** Warden `RuleEngine.Trigger.OFFLINE_FOR`: 15/30/60/120 min. */
+        val OFFLINE_MINUTEN: List<Int> = listOf(15, 30, 60, 120)
+
+        /** Warden `RADIO_OFF_DELAY` ohne die Testwerte in Sekunden (Debug: `funk_aus_jetzt`). */
+        val FUNK_AUS_MINUTEN: List<Int> = listOf(1, 5, 15, 30, 60, 120)
+        const val FUNK_AUS_STANDARD: Int = 15
 
         fun hostGueltig(h: String): Boolean = HOST.matches(h)
 

@@ -12,6 +12,11 @@ import de.ble1st.vigil.kern.automatik.Besitzablage
 import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.automatik.Eingang
 import de.ble1st.vigil.kern.automatik.Forensikstand
+import de.ble1st.vigil.kern.automatik.Funk
+import de.ble1st.vigil.kern.automatik.Funklage
+import de.ble1st.vigil.kern.automatik.Netzablage
+import de.ble1st.vigil.kern.automatik.Netzweglage
+import de.ble1st.vigil.kern.automatik.Simzustand
 import de.ble1st.vigil.kern.automatik.Terminablage
 import de.ble1st.vigil.kern.automatik.Terminheilung
 import de.ble1st.vigil.kern.automatik.Zubehoer
@@ -48,6 +53,14 @@ class Lagequelle(
     val verbunden: () -> List<String>,
     /** Nächster täglicher Termin (Minute des Tages, nach Wandzeit) – `laufzeit/alarm/Alarme.naechsterTermin`. */
     val naechsterTaeglich: (Int, Long) -> Long,
+    /** #38: SIM-Zustand je Slot (`null` = nicht lesbar/keine Telefonie). */
+    val sim: () -> Map<Int, Simzustand>? = { null },
+    /** #39: Standardnetz vorhanden. */
+    val online: () -> Boolean? = { null },
+    /** #40: Mobilfunk-Datenweg (L5-Fakten). */
+    val netzweg: () -> Netzweglage = { Netzweglage.UNLESBAR },
+    /** #41: WLAN/Bluetooth an und verbunden. */
+    val funk: () -> Funklage = { Funklage() },
 )
 
 /** Ports und Senken des Ausführers (Parameterobjekt, verdrahtet in `:app/Dienste`). */
@@ -70,6 +83,12 @@ class Automatikumgebung(
     val uhr: Uhr,
     /** Nach [Long] ms die Aufgabe auf dem Strang (USB-Wartezeit 3 s). */
     val warten: (Long, () -> Unit) -> Unit,
+    /** #38/#39/#41: der persistente Netzstand (`:daten/NetzSpeicher`). */
+    val netz: Netzablage? = null,
+    /** #38: Reaktion auf ein schon gemeldetes Ereignis nach der Frist (`Reaktionen.reagieren`, ohne Pipeline). */
+    val nachreaktion: (Ereignis) -> Unit = {},
+    /** #41: Funk abschalten (`:geraet/AndroidFunk.aus`). */
+    val funkAus: (Funk) -> Result<Unit> = { Result.failure(UnsupportedOperationException("nicht verdrahtet")) },
 )
 
 /**
@@ -103,6 +122,9 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
     /** Boot-Abgleich (#49) bzw. Dienststart: Eingang `Boot` und Termin-Selbstheilung. */
     fun boot(): String = (verarbeiten(Eingang.Boot) + selbstheilung()).joinToString("; ").ifEmpty { "nichts zu tun" }
 
+    /** 6-h-Takt (M5 Dl. 3): Eingang `Takt` (Netz-Automaten, Funk-Auto-Aus) und Termin-Selbstheilung. */
+    fun takt(): String = (verarbeiten(Eingang.Takt) + selbstheilung()).joinToString("; ").ifEmpty { "nichts zu tun" }
+
     /**
      * **Termin-Selbstheilung #50** (6-h-Lauf, Boot, Dienststart): fehlende `PendingIntent`s der aktiven Alarme neu
      * planen (nie verschieben), inaktive löschen.
@@ -131,14 +153,18 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
             wandMs = wand,
             boot = runCatching(q.boot).getOrDefault(-1L),
             werte = werte,
-            besitz = listOf(Besitzer.USB_AUTOSPERRE, Besitzer.DIEBSTAHL_SPERRE).associateWith { b ->
-                u.besitz.liste(b).getOrDefault(emptySet())
-            },
+            besitz = Besitzer.ALLE.associateWith { b -> u.besitz.liste(b).getOrDefault(emptySet()) },
             termine = runCatching { u.termine.lesen() }.getOrDefault(emptyMap()),
             zubehoer = runCatching { u.zubehoer.lesen() }.getOrDefault(emptyList()),
             verbunden = runCatching(q.verbunden).getOrDefault(emptyList()),
             usbAbschaltbar = runCatching(q.usbAbschaltbar).getOrNull(),
             naechsterTaeglich = runCatching { q.naechsterTaeglich(werte.neustartMinute, wand) }.getOrNull(),
+            // Unlesbarer Netzstand ⇒ `null`: die Netz-Automaten ruhen (nie aus einem leeren Stand auslösen).
+            netz = u.netz?.let { n -> runCatching { n.lesen() }.getOrNull() },
+            sim = runCatching(q.sim).getOrNull(),
+            online = runCatching(q.online).getOrNull(),
+            netzweg = runCatching(q.netzweg).getOrDefault(Netzweglage.UNLESBAR),
+            funk = runCatching(q.funk).getOrDefault(Funklage()),
         )
     }
 
@@ -187,7 +213,32 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
                 u.befund(Waechterbefund(w.titel, Befundart.ZUSTAND, b.text, u.uhr.wandMs(), u.uhr.laufMs()))
                 b.text
             }
+            is Automatikbefehl.Stand -> {
+                val r = u.netz?.schreiben(b.stand) ?: Result.failure(IllegalStateException("kein Netzspeicher"))
+                gesund(w, r.isSuccess, "Netzstand nicht schreibbar")
+                "Netzstand: ${ok(r)}"
+            }
+            is Automatikbefehl.Reaktion -> {
+                u.nachreaktion(Ereignis(b.art, u.uhr.wandMs(), u.uhr.laufMs(), w.titel, b.nutzlast, b.stufe))
+                "Reaktion nach Frist ${b.art}"
+            }
+            is Automatikbefehl.FunkAus -> funkAus(w, b)
         }
+    }
+
+    /** #41: abschalten; Erfolg ⇒ Zustandszeile (Hinweis, keine Meldung – Warden W2-C4), Fehler ⇒ Ausfall. */
+    private fun funkAus(w: Waechter, b: Automatikbefehl.FunkAus): String {
+        val r = runCatching { u.funkAus(b.funk) }.getOrElse { Result.failure(it) }
+        val text = if (r.isSuccess) {
+            "${b.funk.titel} nach ${b.minuten} min ohne Verbindung automatisch abgeschaltet"
+        } else {
+            "${b.funk.titel} ließ sich nicht abschalten (${r.exceptionOrNull()?.message ?: "unbekannt"})"
+        }
+        if (r.isSuccess) {
+            u.befund(Waechterbefund(w.titel, Befundart.ZUSTAND, text, u.uhr.wandMs(), u.uhr.laufMs()))
+        }
+        gesund(w, r.isSuccess, text)
+        return text
     }
 
     private fun gesund(w: Waechter, ok: Boolean, grund: String) {
@@ -224,6 +275,8 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
                 Eingang.UsbAngesteckt(Zubehoer(s, e.zusatz["name"].orEmpty()))
             }
             Signal.ZEIT_GEAENDERT, Signal.ZEITZONE_GEAENDERT -> Eingang.Zeitwechsel
+            Signal.SIM_ZUSTAND -> Eingang.SimWechsel
+            Signal.NETZ -> Eingang.Netzwechsel
             else -> null
         }
     }

@@ -11,6 +11,7 @@ import de.ble1st.vigil.daten.protokoll.Startbericht
 import de.ble1st.vigil.daten.schluessel.AndroidSchluesselquelle
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.geraet.AndroidDpmZugriff
+import de.ble1st.vigil.geraet.AndroidFunk
 import de.ble1st.vigil.geraet.AndroidGeraetezustand
 import de.ble1st.vigil.geraet.AndroidSystemlage
 import de.ble1st.vigil.geraet.DpmGeraet
@@ -44,6 +45,10 @@ import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.automatik.Besitzer
+import de.ble1st.vigil.kern.automatik.Funklage
+import de.ble1st.vigil.kern.automatik.Netzweglage
+import de.ble1st.vigil.kern.automatik.Simzustand
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
@@ -165,6 +170,9 @@ class Dienste(context: Context) {
     val system: AndroidSystemlage = AndroidSystemlage(app)
     val fakten: FaktenSammler = FaktenSammler(system, massnahmen, Eigenquelle(::eigenstand), werte, app.packageName)
 
+    /** #38–#41 (M5 Dl. 3): SIM, Netz, Mobilfunkweg, WLAN/Bluetooth – und das einzige Abschalten von WLAN/BT. */
+    val funk: AndroidFunk = AndroidFunk(app, system)
+
     /** Stand des Prüfstellen-Selbsttests: `false` bis er beim Start bestanden ist (fail-closed). */
     val selbsttest: Selbsttestlauf = Selbsttestlauf()
 
@@ -212,7 +220,7 @@ class Dienste(context: Context) {
         aenderungen,
         Reaktionsquellen(daten.reaktionen, fakten, daten.soll),
         Reaktionsports(
-            DpmReaktionsgeraet(SperrenJetzt(zugriff), Neustart(zugriff, zustand)),
+            DpmReaktionsgeraet(SperrenJetzt(zugriff), Neustart(zugriff, zustand), funk::aus),
             zustand,
             daten.neustart,
             melder,
@@ -237,6 +245,8 @@ class Dienste(context: Context) {
         { b -> ereignisse.befund(b) }, uhr,
         // M4-Dl.-2-Befund 6: DHCP liest kurz nach dem Start „aus“ – nachlesen, in der Boot-Frist ohne Meldung.
         Nachlesen(setOf(DHCP_ID), warten = { ms -> Thread.sleep(ms) }),
+        // #40: vom Netzweg ausgesetzte Soll-IDs (WLAN-Sperre ohne Mobilfunkweg) nie „reparieren“.
+        ausgesetzt = { daten.besitz.liste(Besitzer.NETZWEG).getOrThrow().mapTo(sortedSetOf()) { KatalogId(it) } },
     )
 
     /** Kettenalarm #22 (6 h). */
@@ -439,9 +449,14 @@ class Dienste(context: Context) {
      * (ohne Sperrbildschirm) einen eigenen Ausführer mit Debug-Fakt „gesperrt“ bauen kann; `src/main` nutzt immer die
      * echten Leser.
      */
+    @Suppress("LongParameterList") // je Debug-Fakt ein Parameter (src/main nutzt nur die Vorgaben)
     fun automatikumgebung(
         gesperrt: () -> Boolean? = zustand::gesperrt,
         verbunden: () -> List<String> = { Usbkennung.verbunden(app) },
+        sim: () -> Map<Int, Simzustand>? = funk::simZustaende,
+        online: () -> Boolean? = funk::online,
+        netzweg: () -> Netzweglage = funk::netzweg,
+        funklage: () -> Funklage = funk::funklage,
     ): Automatikumgebung = Automatikumgebung(
         aenderungen = aenderungen,
         fakten = fakten,
@@ -463,9 +478,17 @@ class Dienste(context: Context) {
             usbAbschaltbar = zustand::usbAbschaltbar,
             verbunden = verbunden,
             naechsterTaeglich = { minute, wand -> Alarme.naechsterTermin(minute, wand) },
+            sim = sim,
+            online = online,
+            netzweg = netzweg,
+            funk = funklage,
         ),
         uhr = uhr,
         warten = { ms, aufgabe -> Handler(Looper.getMainLooper()).postDelayed({ strang.einreihen(aufgabe) }, ms) },
+        netz = daten.netz,
+        // #38: Reaktion nach der SIM-Frist – schon gemeldet und protokolliert, daher ohne Pipeline.
+        nachreaktion = { e -> reaktionen.reagieren(e, gefaltet = false) },
+        funkAus = funk::aus,
     )
 
     /** Automaten #25–#31 (M5 Dl. 1): hört am Verteiler, bekommt Alarme und Boot. */

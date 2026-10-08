@@ -77,6 +77,8 @@ class Abgleichlauf(
     private val befund: (Waechterbefund) -> Unit,
     private val uhr: Uhr,
     private val nachlesen: Nachlesen = Nachlesen.KEINS,
+    /** #40: vom Netzweg ausgesetzte Soll-IDs (Besitzliste `netzweg`) – nie abweichend, nie repariert. */
+    private val ausgesetzt: () -> Set<KatalogId> = { emptySet() },
 ) {
     fun laufen(): Abgleichbericht {
         val roh = runCatching { bewerten() }.getOrElse { return ausfall(it.message ?: it.javaClass.simpleName) }
@@ -135,7 +137,8 @@ class Abgleichlauf(
         val s = runCatching { soll.lesen() }.getOrElse { error("Soll nicht lesbar") }
         val unterstuetzt = runCatching { geraet.unterstuetzt() }.getOrElse { error("Gerät nicht lesbar") }
         val besitz = runCatching { eigeneLaufzeit() }.getOrElse { error("Besitzlisten nicht lesbar") }
-        return SollAbgleich.bewerten(s, { id -> runCatching { geraet.ist(id) }.getOrNull() }, unterstuetzt, besitz)
+        val aus = runCatching { ausgesetzt() }.getOrElse { error("Netzweg-Liste nicht lesbar") }
+        return SollAbgleich.bewerten(s, { id -> runCatching { geraet.ist(id) }.getOrNull() }, unterstuetzt, besitz, aus)
     }
 
     private fun abweichung(b: Abgleichbefund, r: Ergebnis?): Ereignis {

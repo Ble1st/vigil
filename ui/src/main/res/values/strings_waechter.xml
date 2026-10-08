@@ -72,6 +72,10 @@
     <string name="w_b_inaktivitaet">Startet das Gerät neu, wenn es die eingestellte Zeit nicht entsperrt wurde – nie während eines Anrufs.</string>
     <string name="w_b_taeglicher_neustart">Startet das gesperrte Gerät täglich zur eingestellten Uhrzeit neu – nie während eines Anrufs.</string>
     <string name="w_b_termine">Prüft, ob die Neustart-Termine beim System hinterlegt sind, und plant fehlende neu.</string>
+    <string name="w_b_sim_notschalter">Wird bei gesperrtem Gerät eine eingelegte SIM entnommen, meldet Vigil das sofort und sperrt nach 15 Sekunden – entsperrst du vorher, entfällt die Reaktion. Nie Löschen.</string>
+    <string name="w_b_offline">Meldet, wenn das Gerät die eingestellten Minuten ohne Netz ist (je Schwelle einmal).</string>
+    <string name="w_b_netzweg">Hebt die Wirkung der WLAN-Schalter-Sperre auf, solange kein Mobilfunk-Datenweg besteht – die Einstellung selbst bleibt.</string>
+    <string name="w_b_funk_aus">Schaltet WLAN bzw. Bluetooth ab, wenn sie die eingestellte Zeit an, aber unverbunden waren.</string>
 
     <!-- Meldungen -->
     <string name="m_anzahl">%1$d Meldungen, davon %2$d ungelesen</string>

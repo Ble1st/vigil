@@ -2,6 +2,10 @@ package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
 import de.ble1st.vigil.kern.automatik.Alarmart
+import de.ble1st.vigil.kern.automatik.Netzablage
+import de.ble1st.vigil.kern.automatik.Netzstand
+import de.ble1st.vigil.kern.automatik.Simfrist
+import de.ble1st.vigil.kern.automatik.Simzustand
 import de.ble1st.vigil.kern.automatik.Termin
 import de.ble1st.vigil.kern.automatik.Terminablage
 import de.ble1st.vigil.kern.automatik.Zubehoer
@@ -96,4 +100,63 @@ class Zubehoerliste(datei: File) : Zubehoerablage {
     companion object {
         const val HOECHSTENS: Int = 50
     }
+}
+
+/**
+ * Port [Netzablage] (#38/#39/#41): `zustand/netz.json` – SIM-Grundlinie je Slot, offene SIM-Frist, BOOT_COUNT der
+ * letzten SIM-Auslösung, Offline-Marke mit gemeldeten Schwellen, Leerlauf-Marken des Funk-Auto-Aus. Fehlt die Datei ⇒
+ * leerer Stand (erste Auswertung = Grundlinie); **unlesbar ⇒ wirft** (die Netz-Automaten ruhen dann, statt aus einem
+ * leeren Stand eine Entnahme oder eine neue Offline-Phase abzuleiten). Unbekannte SIM-Zustände werden übergangen.
+ */
+class NetzSpeicher(datei: File) : Netzablage {
+    private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
+
+    override fun lesen(): Netzstand = speicher.lesen()?.let { f ->
+        Netzstand(
+            boot = f.boot,
+            sim = f.sim.mapNotNull { (slot, z) ->
+                runCatching { slot.toInt() to Simzustand.valueOf(z) }.getOrNull()
+            }.toMap(),
+            simFrist = f.fristSlot?.let { slot ->
+                Simfrist(slot, f.fristSeitLaufMs ?: 0L, f.fristBoot ?: -1L, f.fristVersuche)
+            },
+            simAusgeloest = f.simAusgeloest,
+            offlineSeitLaufMs = f.offlineSeitLaufMs,
+            offlineGefeuert = f.offlineGefeuert.toSortedSet(),
+            wlanLeerSeitLaufMs = f.wlanLeerSeitLaufMs,
+            btLeerSeitLaufMs = f.btLeerSeitLaufMs,
+        )
+    } ?: Netzstand()
+
+    @Synchronized
+    override fun schreiben(s: Netzstand): Result<Unit> = speicher.schreiben(
+        Form(
+            boot = s.boot,
+            sim = s.sim.entries.associate { (slot, z) -> slot.toString() to z.name }.toSortedMap(),
+            fristSlot = s.simFrist?.slot,
+            fristSeitLaufMs = s.simFrist?.seitLaufMs,
+            fristBoot = s.simFrist?.boot,
+            fristVersuche = s.simFrist?.versuche ?: 0,
+            simAusgeloest = s.simAusgeloest,
+            offlineSeitLaufMs = s.offlineSeitLaufMs,
+            offlineGefeuert = s.offlineGefeuert.sorted(),
+            wlanLeerSeitLaufMs = s.wlanLeerSeitLaufMs,
+            btLeerSeitLaufMs = s.btLeerSeitLaufMs,
+        ),
+    )
+
+    @Serializable
+    internal data class Form(
+        val boot: Long? = null,
+        val sim: Map<String, String> = emptyMap(),
+        val fristSlot: Int? = null,
+        val fristSeitLaufMs: Long? = null,
+        val fristBoot: Long? = null,
+        val fristVersuche: Int = 0,
+        val simAusgeloest: Long? = null,
+        val offlineSeitLaufMs: Long? = null,
+        val offlineGefeuert: List<Int> = emptyList(),
+        val wlanLeerSeitLaufMs: Long? = null,
+        val btLeerSeitLaufMs: Long? = null,
+    )
 }

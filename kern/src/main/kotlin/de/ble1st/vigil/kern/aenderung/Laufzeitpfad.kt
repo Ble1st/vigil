@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.aenderung
 
 import de.ble1st.vigil.kern.automatik.Besitzablage
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.automatik.Laufzeitgeraet
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Aenderung
@@ -66,6 +67,11 @@ data class Laufzeitumgebung(val geraet: Laufzeitgeraet, val besitz: Besitzablage
  * * **Protokoll:** Ablehnungen und Fehler schreiben eine Kopfzeile; ein erfolgreiches Setzen/Zurücknehmen nicht – es
  *   läuft bei jedem Sperren und Entsperren und würde das Protokoll verdrängen (Warden-Lehre
  *   `LockscreenLockdownManager`; die Zustandswechsel selbst werden nur gezählt, E-63).
+ * * **Sonderfall Netzweg** (#40, Plan §2.6, Besitzer [Besitzer.NETZWEG]): hier nennt die Besitzliste **Soll-IDs**,
+ *   deren Laufzeitwirkung ausgesetzt ist – nur [NETZWEG_AUSSETZBAR] (`wifi_state`). `an = false` setzt aus (Liste
+ *   **vor** der Wirkung, Soll bleibt; eine Lockerung der Wirkung braucht keine Prüfstelle – Grundregel „Lockerung ⇒
+ *   erlaubt“), `an = true` macht wieder wirksam (nur Eigenes; ist die ID noch im Soll: Selbsttest + Prüfstelle wie der
+ *   Abgleich, fail-closed – L5 ohne Mobilfunkweg ⇒ bleibt ausgesetzt). Jede tatsächliche Änderung schreibt eine Zeile.
  */
 class Laufzeitpfad(
     private val geraet: Geraet,
@@ -83,6 +89,7 @@ class Laufzeitpfad(
             besitz == null -> ablehnen(vorgang, a, Ergebnis.Abgebrochen("Besitzliste nicht lesbar"))
             sollIds == null -> ablehnen(vorgang, a, Ergebnis.Abgebrochen("Soll nicht lesbar"))
             a.ziele.isEmpty() -> Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
+            a.besitzer == Besitzer.NETZWEG -> netzweg(vorgang, a, besitz, sollIds, fakten)
             a.an -> setzen(vorgang, a, besitz, sollIds, fakten)
             else -> zuruecknehmen(vorgang, a, besitz, sollIds)
         }
@@ -130,6 +137,92 @@ class Laufzeitpfad(
         }.toSet()
         val gespeichert = u.besitz.ersetzen(a.besitzer, besitz - erledigt).isSuccess
         val fehler = (a.ziele - erledigt).toList() + if (gespeichert) emptyList() else listOf("Besitzliste")
+        return ergebnis(vorgang, a, fehler)
+    }
+
+    /** #40: Soll-IDs aussetzen bzw. wieder wirksam machen (siehe Klassenbeschreibung). */
+    private fun netzweg(
+        vorgang: Long,
+        a: Auftrag.Laufzeit,
+        besitz: Set<String>,
+        sollIds: Set<KatalogId>,
+        fakten: FaktenQuelle,
+    ): Ergebnis {
+        val fremd = a.ziele - NETZWEG_AUSSETZBAR.map { it.wert }.toSet()
+        return when {
+            fremd.isNotEmpty() ->
+                ablehnen(vorgang, a, Ergebnis.Verweigert("Netzweg setzt nur wifi_state aus: ${fremd.sorted()} nicht"))
+            !a.an -> aussetzen(vorgang, a, besitz, sollIds)
+            else -> wiederWirksam(vorgang, a, besitz, sollIds, fakten)
+        }
+    }
+
+    private fun aussetzen(vorgang: Long, a: Auftrag.Laufzeit, besitz: Set<String>, sollIds: Set<KatalogId>): Ergebnis {
+        // Nur Soll-IDs; in die Liste **vor** der Wirkung. Gelockert wird, was am Gerät noch wirkt (unlesbar ⇒
+        // versuchen: Lockerung zur Erreichbarkeit). Scheitert es, bleibt die ID in der Liste – der nächste Eingang
+        // versucht es erneut.
+        val kandidaten = a.ziele.filter { z -> KatalogId(z) in sollIds }.toSortedSet()
+        val vermerkt = besitz.containsAll(kandidaten) || u.besitz.ersetzen(a.besitzer, besitz + kandidaten).isSuccess
+        return when {
+            kandidaten.isEmpty() -> Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
+            !vermerkt -> ablehnen(vorgang, a, Ergebnis.Abgebrochen("Besitzliste nicht schreibbar – nichts ausgesetzt"))
+            else -> {
+                val wirkt = kandidaten.filter { z -> ist(z) != false }
+                val fehler = wirkt.filter { z -> wirken(z, false) != Schrittergebnis.GESETZT }
+                netzwegZeile(vorgang, a, (wirkt - fehler.toSet()).toSet(), fehler, "ausgesetzt (Soll bleibt)")
+            }
+        }
+    }
+
+    private fun wiederWirksam(
+        vorgang: Long,
+        a: Auftrag.Laufzeit,
+        besitz: Set<String>,
+        sollIds: Set<KatalogId>,
+        fakten: FaktenQuelle,
+    ): Ergebnis {
+        val fremd = a.ziele - besitz
+        val imSoll = a.ziele.filter { KatalogId(it) in sollIds }.toSortedSet()
+        val bestanden = runCatching { selbsttest.bestanden() }.getOrDefault(false)
+        val ablehnung = when {
+            fremd.isNotEmpty() -> Ergebnis.Verweigert("Netzweg: ${fremd.sorted()} nicht ausgesetzt")
+            imSoll.isEmpty() -> null
+            !bestanden -> Ergebnis.Verweigert("Prüfstellen-Selbsttest nicht bestanden")
+            else -> abgleichPruefen(imSoll, fakten)
+        }
+        if (ablehnung != null) return ablehnen(vorgang, a, ablehnung)
+        val wirksam = imSoll.filter { z -> ist(z) == true || wirken(z, true) == Schrittergebnis.GESETZT }.toSet()
+        val erledigt = (a.ziele - imSoll) + wirksam
+        val gespeichert = u.besitz.ersetzen(a.besitzer, besitz - erledigt).isSuccess
+        val fehler = (imSoll - wirksam).toList() + if (gespeichert) emptyList() else listOf("Besitzliste")
+        return netzwegZeile(vorgang, a, wirksam, fehler, "wieder wirksam")
+    }
+
+    /** Wie der Soll-Abgleich (E-24): nur fail-closed-Regeln, hier vor allem L5 mit frischen Fakten. */
+    private fun abgleichPruefen(ids: Set<String>, fakten: FaktenQuelle): Ergebnis? {
+        val f = runCatching { fakten.fakten() }.getOrNull()
+            ?: return Ergebnis.Verweigert("Fakten nicht lesbar", listOf(Pruefcode.FAKTEN_UNLESBAR))
+        val neu = ids.map(::KatalogId).toSet()
+        val urteil = Pruefstelle.bewerten(Anfrage.Abgleich(Aenderung(f.katalogAktiv, f.katalogAktiv + neu)), f)
+        return if (urteil is Urteil.Erlaubt) {
+            null
+        } else {
+            Ergebnis.Verweigert("Prüfstelle verweigert", urteil.codes, urteil)
+        }
+    }
+
+    /** Netzweg: jede tatsächliche Änderung eine Zeile (Plan §2.6), Fehler als Teilabbruch. */
+    private fun netzwegZeile(
+        vorgang: Long,
+        a: Auftrag.Laufzeit,
+        erfolg: Set<String>,
+        fehler: List<String>,
+        was: String,
+    ): Ergebnis {
+        if (erfolg.isNotEmpty()) {
+            val text = "Netzweg: ${erfolg.sorted()} $was"
+            protokollieren(zeile(vorgang, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, text))
+        }
         return ergebnis(vorgang, a, fehler)
     }
 
@@ -211,6 +304,9 @@ class Laufzeitpfad(
     }
 
     companion object {
+        /** #40: die einzigen Soll-IDs, deren Laufzeitwirkung der Netzweg aussetzen darf. */
+        val NETZWEG_AUSSETZBAR: Set<KatalogId> = setOf(KatalogId("wifi_state"))
+
         fun beschreibung(a: Auftrag.Laufzeit): String =
             "Laufzeit ${a.besitzer} ${if (a.an) "setzen" else "zurücknehmen"} ${a.ziele.sorted()}"
     }

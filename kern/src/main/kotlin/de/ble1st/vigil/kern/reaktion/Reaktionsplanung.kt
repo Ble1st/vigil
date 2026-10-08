@@ -1,9 +1,12 @@
 package de.ble1st.vigil.kern.reaktion
 
+import de.ble1st.vigil.kern.ereignis.ABGELAUFEN
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldekanal
+import de.ble1st.vigil.kern.ereignis.FRIST
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.OFFEN
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Herkunft
@@ -133,13 +136,23 @@ object Reaktionsplanung {
             // E-68: ein HINWEIS wird nie gemeldet – dafür entsteht kein Befehl und keine Reaktionszeile.
             .filterNot { it.aktion == Aktion.MELDEN && e.stufe == Meldestufe.HINWEIS && !gefaltet }
             .map { r ->
-                if (r.aktion !in erlaubt) {
-                    Befehl.Uebersprungen(r.aktion, "für ${e.art} nicht erlaubt")
-                } else {
-                    befehl(e, r, lage, marke, gefaltet)
+                val frist = e.nutzlast[FRIST]
+                when {
+                    r.aktion !in erlaubt -> Befehl.Uebersprungen(r.aktion, "für ${e.art} nicht erlaubt")
+                    // #38 SIM-Notschalter: erst melden, der Rest nach dem Abbruch-Fenster (PS-2).
+                    frist == OFFEN && r.aktion != Aktion.MELDEN ->
+                        Befehl.Uebersprungen(r.aktion, "nach der Frist (15 s), entfällt bei Entsperren")
+                    frist == ABGELAUFEN && r.aktion == Aktion.MELDEN ->
+                        Befehl.Uebersprungen(r.aktion, "schon vor der Frist gemeldet")
+                    r.aktion == Aktion.WLAN_AUS && WLAN_SCHALTER in lage.soll.ids ->
+                        Befehl.Uebersprungen(r.aktion, "WLAN-Schalter gesperrt (wifi_state) – nicht abschalten")
+                    else -> befehl(e, r, lage, marke, gefaltet)
                 }
             }
     }
+
+    /** P-06 (Warden `AUDIT_WLAN_AUS_UEBERSPRUNGEN`): mit gesperrtem WLAN-Schalter käme WLAN nicht wieder an. */
+    private val WLAN_SCHALTER = KatalogId("wifi_state")
 
     private fun befehl(
         e: Ereignis,

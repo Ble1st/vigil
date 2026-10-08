@@ -44,5 +44,9 @@ object Waechtertexte {
         Waechter.DISPLAYSPERRE -> R.string.w_b_displaysperre
         Waechter.BIOMETRIE -> R.string.w_b_biometrie
         Waechter.BOOT_SPUR -> R.string.w_b_boot_spur
+        Waechter.SIM_NOTSCHALTER -> R.string.w_b_sim_notschalter
+        Waechter.OFFLINE -> R.string.w_b_offline
+        Waechter.NETZWEG -> R.string.w_b_netzweg
+        Waechter.FUNK_AUS -> R.string.w_b_funk_aus
     }
 }

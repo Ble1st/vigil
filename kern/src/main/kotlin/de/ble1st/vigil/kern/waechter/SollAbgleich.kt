@@ -27,7 +27,9 @@ data class Abgleichbefund(
 /**
  * **Soll-Abgleich als reiner Bewerter** (Plan §2.4 „Sonderbewerter“, §5.1 #21; Warden `DriftKern`): Soll gegen den
  * rückgelesenen Ist. Nicht unterstützte IDs (keine Maßnahme auf diesem Gerät) zählen nie. Eigene Laufzeitwirkungen
- * (Besitzlisten: Diebstahl-Sperre, USB-Auto-Sperre, Kiosk – Plan §2.6, Warden N-6) sind nie „zuviel“.
+ * (Besitzlisten: Diebstahl-Sperre, USB-Auto-Sperre, Kiosk – Plan §2.6, Warden N-6) sind nie „zuviel“; vom Netzweg
+ * **ausgesetzte** Soll-IDs (#40) sind nie „abweichend“ (sonst stellte der Abgleich die WLAN-Sperre ohne Netz wieder
+ * her).
  *
  * Eigenschaft **PA1**: Der Auftrag enthält nur Soll-IDs, und der Änderungspfad plant daraus nie eine Lockerung.
  */
@@ -37,8 +39,10 @@ object SollAbgleich {
         ist: (KatalogId) -> Boolean?,
         unterstuetzt: Set<KatalogId>,
         eigeneLaufzeit: Set<KatalogId> = emptySet(),
+        ausgesetzt: Set<KatalogId> = emptySet(),
     ): Abgleichbefund {
-        val pruefbar = soll.ids intersect unterstuetzt
+        // #40 Netzweg: ausgesetzte Soll-IDs (Wirkung ohne Mobilfunkweg aufgehoben) weder melden noch reparieren.
+        val pruefbar = (soll.ids intersect unterstuetzt) - ausgesetzt
         val stand = pruefbar.associateWith(ist)
         return Abgleichbefund(
             abweichend = stand.filterValues { it == false }.keys.toSortedSet(),

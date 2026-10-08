@@ -5,7 +5,6 @@ import com.lemonappdev.konsist.api.container.KoScope
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 /**
@@ -297,15 +296,52 @@ class ArchitekturTest {
     }
 
     /**
-     * Rest von Regel 4 „Produktionserzeuger“: die Arten in [OFFEN] bekommen ihren Erzeuger mit den Wächtern
-     * (M4 Dl. 2/3) und Automaten (M5); bis dahin vorbereitet, aber abgeschaltet – nicht weggelassen.
+     * Regel 4 „Produktionserzeuger“ **vollständig** (seit M5 Dl. 3): jede der 30 Arten wird von Produktionscode
+     * erzeugt; [OFFEN] ist leer (SIM-Notschalter #38 und Offline #39 in `kern/automatik/Netzautomaten`).
      */
-    @Disabled("Rest ab M5: Erzeuger der Arten in OFFEN (K-C-Automaten) folgen (Plan §8)")
     @Test
-    fun `jede Ereignisart hat einen Produktionserzeuger`() = erwarteLeer(
-        "jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)",
-        ohneErzeuger(ereignisarten()),
-    )
+    fun `jede Ereignisart hat einen Produktionserzeuger`() {
+        assertTrue(OFFEN.isEmpty()) { "OFFEN muss leer sein: $OFFEN" }
+        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "30 Ereignisarten erwartet: ${ereignisarten().size}" }
+        erwarteLeer("jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)", ohneErzeuger(ereignisarten()))
+    }
+
+    /**
+     * M5 Dl. 3 (Plan §6.4 Regel 1): WLAN und Bluetooth **schalten** (`setWifiEnabled`, `BluetoothAdapter.disable`) nur
+     * in `:geraet` – die Device-Owner-Ausnahme ist eine Gerätewirkung wie jeder Setter.
+     */
+    @Test
+    fun `WLAN- und Bluetooth-Abschalten nur in geraet`() {
+        val treffer = produktion().filter { d -> FUNK_AUS.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        erwarteLeer("setWifiEnabled/BluetoothAdapter außerhalb von :geraet", treffer.filterNot { "/geraet/" in it })
+        assertTrue(treffer.any { it.endsWith(FUNK_DATEI) }) { "AndroidFunk nicht gefunden (Leiche?)" }
+    }
+
+    /**
+     * M5-D2-Befund 7 (ANR bei `SECURITY_LOGS_AVAILABLE` unter Last): Der Device-Admin-Empfänger **reiht nur ein** und
+     * kehrt sofort zurück – kein Warten auf den Strang, kein `runBlocking`, kein `goAsync`, kein `Thread.sleep`.
+     */
+    @Test
+    fun `Device-Admin-Empfaenger reiht nur ein`() {
+        val d = produktion().single { it.path.endsWith(ADMIN_EMPFAENGER) }
+        val code = nurCode(d.text)
+        erwarteLeer("blockierende Aufrufe im Device-Admin-Empfänger", BLOCKIERT.findAll(code).map { it.value }.toList())
+        assertTrue(code.contains("verteiler.einreihen(")) { "Empfänger reiht nicht über den Verteiler ein" }
+    }
+
+    /**
+     * M5 Dl. 3, Positivliste der Laufzeitwirkung um den **Netzweg** erweitert: Aufträge mit dem Besitzer `NETZWEG`
+     * (Soll-IDs aussetzen, Plan §2.6) erteilt nur `kern/automatik/Netzautomaten.kt`.
+     */
+    @Test
+    fun `Netzweg-Aussetzen nur aus dem Netzweg-Automaten`() {
+        val treffer = produktion().filter { d -> NETZWEG_AUFTRAG.containsMatchIn(nurCode(d.text)) }.map { it.path }
+        erwarteLeer(
+            "Auftrag.Laufzeit(Besitzer.NETZWEG …) außerhalb des Netzweg-Automaten",
+            treffer.filterNot { it.endsWith(NETZ_AUTOMATEN) },
+        )
+        assertTrue(treffer.isNotEmpty()) { "Netzweg-Automat erteilt keinen Auftrag (Leiche?)" }
+    }
 
     /**
      * Plan §4.1, Auftrag M4 Dl. 3: **Sensorrechte nie erteilen** – `PERMISSION_GRANT_STATE_GRANTED` steht in
@@ -573,6 +609,8 @@ class ArchitekturTest {
             // M5 Dl. 2: #32–#34 (kern/waechter/Fremdhand), #35–#37 (kern/waechter/Bootspur), #43 (Nachweisstelle)
             "FEHLVERSUCH", "FEHLVERSUCHE_SCHWELLE", "DISPLAYSPERRE_SCHWAECHER", "BIOMETRIE_NEU",
             "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "NOTFALL_PIN",
+            // M5 Dl. 3: #38 SIM-Notschalter, #39 Offline (kern/automatik/Netzautomaten)
+            "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -589,8 +627,22 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Noch ohne Erzeuger: nur noch SIM-Notschalter #38 und Offline #39 (M5 Dl. 3). */
-        val OFFEN = listOf("SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT")
+        /** Seit M5 Dl. 3 leer: alle 30 Arten haben einen Produktionserzeuger. */
+        val OFFEN: List<String> = emptyList()
+        const val ANZAHL_ARTEN = 30
+
+        /**
+         * WLAN/BT schalten (Device-Owner-Ausnahme): `setWifiEnabled(` und `BluetoothAdapter.enable()/disable()` nur
+         * in `:geraet/AndroidFunk`. Lesen über `BluetoothAdapter` bleibt erlaubt (Kennungen-Leser #17, E-67).
+         */
+        val FUNK_AUS = Regex("""\bsetWifiEnabled\s*\(|\.\s*(disable|enable)\s*\(\s*\)""")
+        const val FUNK_DATEI = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/AndroidFunk.kt"
+
+        /** Netzweg-Auftrag (Besitzer `NETZWEG`) – nur der Netzweg-Automat. */
+        val NETZWEG_AUFTRAG = Regex("""Auftrag\.Laufzeit\(\s*Besitzer\.NETZWEG""")
+        const val ADMIN_EMPFAENGER = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/anker/VigilAdminEmpfaenger.kt"
+        val BLOCKIERT = Regex("""\b(warten|runBlocking|goAsync|sleep|await)\s*\(""")
+        const val NETZ_AUTOMATEN = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Netzautomaten.kt"
 
         /** Sensorrechte (Plan §4.1): ein Device Owner darf sie nie erteilen (`SecurityException` ab targetSdk 35). */
         val SENSORRECHTE = listOf(

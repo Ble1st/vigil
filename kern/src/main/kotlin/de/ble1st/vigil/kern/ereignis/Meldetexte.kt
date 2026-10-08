@@ -176,6 +176,21 @@ object Meldetexte {
                 "Gehäuft und nicht erklärbar: Gerät prüfen (Absturz, Akku oder erzwungener Neustart).",
                 null,
             )
+            Ereignisart.SIM_ENTNOMMEN_GESPERRT -> Meldetext(
+                "SIM entnommen",
+                n[TEXT] ?: "Bei gesperrtem Gerät wurde eine SIM-Karte entnommen.",
+                "Warst du das nicht: Das Gerät ist vermutlich in fremder Hand. Vigil sperrt es nach 15 Sekunden " +
+                    "(eingestellte Reaktion); entsperrst du vorher, entfällt die Reaktion. Es werden keine Daten " +
+                    "gelöscht.",
+                null,
+            )
+            Ereignisart.OFFLINE_SEIT -> Meldetext(
+                "Gerät offline",
+                n[TEXT] ?: "Das Gerät ist seit ${n[MINUTEN] ?: "?"} Minuten ohne Netz.",
+                "Warst du das nicht (Flugmodus, SIM entnommen, Abschirmhülle): Das Gerät ist vermutlich in fremder " +
+                    "Hand – Ortung und Fernzugriff sind ohne Netz nicht möglich.",
+                null,
+            )
             Ereignisart.NOTFALL_PIN -> Meldetext(
                 "Notfall-PIN eingegeben",
                 "Die Notfall-PIN wurde eingegeben – Vigil hat neu gestartet (keine Benachrichtigung).",

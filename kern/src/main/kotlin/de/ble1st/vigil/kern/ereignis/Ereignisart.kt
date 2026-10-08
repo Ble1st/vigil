@@ -83,3 +83,11 @@ const val TEXT: String = "text"
 
 /** Herkunft eines Sicherheitsprotokoll-Eintrags („laufend“, „vor Neustart“). */
 const val HERKUNFT: String = "herkunft"
+
+/**
+ * #38 SIM-Notschalter: Stand des Abbruch-Fensters in der Nutzlast von `SIM_ENTNOMMEN_GESPERRT` – [OFFEN] (nur melden,
+ * die übrigen Reaktionen warten die Frist ab) bzw. [ABGELAUFEN] (die Reaktion nach der Frist, ohne erneute Meldung).
+ */
+const val FRIST: String = "frist"
+const val OFFEN: String = "offen"
+const val ABGELAUFEN: String = "abgelaufen"

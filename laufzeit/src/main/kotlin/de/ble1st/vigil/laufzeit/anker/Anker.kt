@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
 import android.hardware.usb.UsbManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Environment
 import android.os.SystemClock
@@ -28,7 +30,7 @@ import android.provider.Settings
  * (M4 Dl. 2) und AppOps „Über anderen Apps einblenden“ (`startWatchingMode`, #5; meldet laut Emulatortest M4 Dl. 2
  * auch fremde Änderungen live – verbindlich bleibt die Nachholung über Pakete, Dienststart und 6 h, E-64); seit
  * Dl. 3 die Kennungen (#17: Gerätename, Privates DNS, Captive Portal), Konten (#18, `OnAccountsUpdateListener`) und
- * Datenträger (#19, `StorageVolumeCallback`).
+ * Datenträger (#19, `StorageVolumeCallback`); seit M5 Dl. 3 das Standardnetz (#39/#40, `NetworkCallback`).
  * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
  */
 class Anker(
@@ -44,10 +46,11 @@ class Anker(
     private var appOps: AppOpsManager.OnOpChangedListener? = null
     private var konten: OnAccountsUpdateListener? = null
     private var volumes: StorageManager.StorageVolumeCallback? = null
+    private var netz: ConnectivityManager.NetworkCallback? = null
 
     val empfaengerZahl: Int get() = empfaenger.size
     val beobachterZahl: Int
-        get() = beobachter.size + listOfNotNull(appOps, konten, volumes).size
+        get() = beobachter.size + listOfNotNull(appOps, konten, volumes, netz).size
 
     fun anmelden(context: Context) {
         if (empfaenger.isNotEmpty() || beobachter.isNotEmpty() || appOps != null) return
@@ -59,6 +62,24 @@ class Anker(
         overlayBeobachten(context)
         kontenBeobachten(context)
         datentraegerBeobachten(context)
+        netzBeobachten(context)
+    }
+
+    /**
+     * #39/#40: Standardnetz (`registerDefaultNetworkCallback`; Rückruf auf einem Systemfaden, nur einreihen). Der
+     * Automat liest den Netzzustand selbst (`activeNetwork`) – das Signal ist nur der Anlass.
+     */
+    private fun netzBeobachten(context: Context) {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) =
+                ziel(Systemereignis(Signal.NETZ, wand(), lauf(), mapOf("netz" to "verfuegbar")))
+
+            override fun onLost(network: Network) =
+                ziel(Systemereignis(Signal.NETZ, wand(), lauf(), mapOf("netz" to "verloren")))
+        }
+        val ok = runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess
+        if (ok) netz = cb
     }
 
     /** #18: Konten (`addOnAccountsUpdatedListener`, API 26; Rückruf auf dem Hauptfaden, nur einreihen). */
@@ -101,6 +122,10 @@ class Anker(
             runCatching { context.getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cb) }
         }
         volumes = null
+        netz?.let { cb ->
+            runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        netz = null
     }
 
     private fun registrieren(context: Context, filter: IntentFilter) {

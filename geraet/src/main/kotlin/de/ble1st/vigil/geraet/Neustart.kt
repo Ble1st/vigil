@@ -1,5 +1,6 @@
 package de.ble1st.vigil.geraet
 
+import de.ble1st.vigil.kern.automatik.Funk
 import de.ble1st.vigil.kern.reaktion.Geraetezustand
 import de.ble1st.vigil.kern.reaktion.Reaktionsgeraet
 
@@ -24,24 +25,27 @@ class SperrenJetzt(private val z: DpmZugriff) {
 }
 
 /**
- * Laufzeitwirkungen einer Reaktion (Port `Reaktionsgeraet`): Sperren und Neustart wirken; WLAN/BT aus (M5) und Kiosk
- * (M6) melden ehrlich „noch nicht gebaut“ statt still Erfolg. Pausieren und Rechte laufen seit M4 Dl. 3 über den
- * Änderungspfad ([Pakete] als Port `Paketgeraet`).
+ * Laufzeitwirkungen einer Reaktion (Port `Reaktionsgeraet`): Sperren und Neustart wirken; WLAN/BT aus seit M5 Dl. 3
+ * über [funkAus] ([AndroidFunk.aus], Device-Owner-Ausnahme); Kiosk (M6) meldet ehrlich „noch nicht gebaut“ statt still
+ * Erfolg. Pausieren und Rechte laufen seit M4 Dl. 3 über den Änderungspfad ([Pakete] als Port `Paketgeraet`).
  */
 class DpmReaktionsgeraet(
     private val sperren: SperrenJetzt,
     private val neustartWeg: Neustart,
+    private val funkAus: (Funk) -> Result<Unit> = { fehlt("${it.titel} aus", "der Verdrahtung") },
 ) : Reaktionsgeraet {
     override fun sperrenJetzt(): Result<Unit> = sperren.ausloesen()
 
     override fun neustart(): Result<Unit> = neustartWeg.ausloesen()
 
-    override fun wlanAus(): Result<Unit> = fehlt("WLAN aus", "M5")
+    override fun wlanAus(): Result<Unit> = funkAus(Funk.WLAN)
 
-    override fun btAus(): Result<Unit> = fehlt("Bluetooth aus", "M5")
+    override fun btAus(): Result<Unit> = funkAus(Funk.BT)
 
     override fun kioskEin(): Result<Unit> = fehlt("Kiosk", "M6")
 
-    private fun fehlt(was: String, ab: String): Result<Unit> =
-        Result.failure(UnsupportedOperationException("$was kommt in $ab"))
+    private companion object {
+        fun fehlt(was: String, ab: String): Result<Unit> =
+            Result.failure(UnsupportedOperationException("$was kommt in $ab"))
+    }
 }

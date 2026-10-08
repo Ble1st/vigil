@@ -5,8 +5,10 @@
 
     <!-- Netzweg-Fakt (TelephonyManager.isDataEnabled) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- dhcp_hostname (WifiManager, API 35) -->
+    <!-- dhcp_hostname (WifiManager, API 35); Funk-Auto-Aus #41: WLAN an? -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Funk-Auto-Aus #41 / Reaktion WLAN_AUS: setWifiEnabled(false) – Device-Owner-Ausnahme (AndroidFunk) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Fakt biometrieKlasse3 (BiometricManager.canAuthenticate) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Fakt komplexitaetNeueSperre (DevicePolicyManager.getPasswordComplexity) -->
