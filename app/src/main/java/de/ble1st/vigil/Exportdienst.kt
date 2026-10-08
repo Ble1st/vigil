@@ -74,6 +74,10 @@ class Exportdienst(private val d: Dienste) {
      */
     @Suppress("ReturnCount") // unlesbar, nichts fällig, nicht merkbar, gemeldet
     fun erinnerungPruefen(): String {
+        // M6-D2 Befund 3: vor dem Abschluss der Einführung verlangt deren Schritt 3 den Export – keine zweite Meldung.
+        if (runCatching { d.daten.einfuehrung.lesen().abgeschlossen }.getOrDefault(false) != true) {
+            return EINFUEHRUNG_OFFEN
+        }
         val l = exportlage()
         val s = d.daten.export.stand() ?: return "Export-Erinnerung: Stand nicht lesbar"
         if (!Exporterinnerung.melden(l, s.erinnerung)) {
@@ -149,6 +153,7 @@ class Exportdienst(private val d: Dienste) {
         private const val TAG = "Vigil"
         private const val KURZ = 12
         const val TITEL: String = "Protokoll exportieren"
+        const val EINFUEHRUNG_OFFEN: String = "Export-Erinnerung: Einführung offen – keine Meldung"
 
         /** Kürzungsgrenze der Protokolldatei (`DatenProtokoll`: über 2 000 + 100 Zeilen wird gekürzt). */
         const val GRENZE: Int = DatenProtokoll.HOECHST_ZEILEN + DatenProtokoll.SPIELRAUM

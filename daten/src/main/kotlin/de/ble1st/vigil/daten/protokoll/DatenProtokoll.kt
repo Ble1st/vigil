@@ -33,11 +33,24 @@ class DatenProtokoll(
     Protokollbuch {
     private val schreiber = Protokollschreiber(datei, schluessel)
 
+    /**
+     * M6-D2 Befund 2: Beobachter erfahren nach jeder geschriebenen Zeile, dass sich die Lage geändert haben kann
+     * (Startseite im Vordergrund liest neu). Nur ein Zähler, kein Inhalt.
+     */
+    private val beobachter = java.util.concurrent.CopyOnWriteArrayList<(Long) -> Unit>()
+    private val stand = java.util.concurrent.atomic.AtomicLong()
+
+    fun beobachten(f: (Long) -> Unit) {
+        beobachter += f
+    }
+
     @Synchronized
     override fun eintragen(eintrag: Eintrag): Result<Unit> {
         val vorher = runCatching { datei.laenge() }.getOrDefault(-1L)
         val erst = schreiber.eintragen(eintrag)
         if (erst.isSuccess) {
+            val n = stand.incrementAndGet()
+            beobachter.forEach { runCatching { it(n) } }
             regelkuerzung()
             return erst
         }

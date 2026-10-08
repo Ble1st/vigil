@@ -31,6 +31,8 @@ import java.util.zip.ZipOutputStream
  * * `export_erinnerung --ez faellig true` – synthetische Erinnerung über den echten Melder (Kanal `bericht`); ohne
  *   `faellig` der echte Lauf (`erinnerungPruefen`).
  *
+ * Seit M6 Dl. 3 zusätzlich [BerichtDebugBefehle] (Wochenbericht, Ausweg-Bewerter, Netzprotokoll).
+ *
  * Geschützt mit `android.permission.DUMP` (nur die adb-Shell); Arbeit auf dem Strang der App.
  */
 class ExportDebugReceiver : BroadcastReceiver() {
@@ -40,9 +42,11 @@ class ExportDebugReceiver : BroadcastReceiver() {
         val d = (app as VigilApplication).dienste
         val befehl = intent.getStringExtra("befehl").orEmpty()
         val datei = intent.getStringExtra("datei") ?: STANDARD
+        val m6 = BerichtDebugBefehle(app, d)
         d.strang.einreihen {
             runCatching {
                 when (befehl) {
+                    in m6.befehle -> m6.ausfuehren(befehl, intent)
                     "export_debug" -> {
                         val ziel = File(app.filesDir, STANDARD)
                         val ok = d.exportieren { ziel.outputStream() }
@@ -72,7 +76,8 @@ class ExportDebugReceiver : BroadcastReceiver() {
                         Log.i(TAG, "export_erinnerung: ${d.export.erinnerungPruefen()} lage=${d.export.exportlage()}")
                     }
                     else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – export_debug | export_manipulieren | " +
-                        "export_pruefen | schluessel_verlust_simulieren | export_erinnerung")
+                        "export_pruefen | schluessel_verlust_simulieren | export_erinnerung | " +
+                        m6.befehle.joinToString(" | "))
                 }
             }.onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()

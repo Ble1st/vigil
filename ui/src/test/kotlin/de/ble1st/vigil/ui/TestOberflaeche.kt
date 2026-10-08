@@ -77,6 +77,10 @@ class TestOberflaeche(
     var stufe: Stufe? = null
     var abgeschlossen = false
     var deviceOwner = true
+
+    /** M6-D2 Befund 2: Änderungszähler der Lage (Startseite beobachtet ihn). */
+    val lageZaehler = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    override val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = lageZaehler
     var protokoll: Kettenbefund? = Kettenbefund.Intakt(3)
 
     override val bildschirmschutz: Boolean = true

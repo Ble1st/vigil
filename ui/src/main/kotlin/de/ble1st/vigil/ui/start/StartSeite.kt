@@ -13,7 +13,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.design.VigilAbstand
@@ -39,6 +43,11 @@ fun StartSeite(vm: StartViewModel, onOeffnen: (Seite) -> Unit) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
+    }
+    // M6-D2 Befund 2: solange die Seite sichtbar ist, liest sie nach jeder Änderung der Lage neu.
+    val lebenszyklus = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, lebenszyklus) {
+        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.beobachten() }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
     StartInhalt(z, onOeffnen)

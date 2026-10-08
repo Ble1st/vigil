@@ -7,7 +7,10 @@ import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.ui.R
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -34,7 +37,22 @@ class StartViewModel(private val abh: StartAbhaengigkeiten) : ViewModel() {
         }
     }
 
+    /**
+     * M6-D2 Befund 2: im Vordergrund jede Änderung der Lage beobachten (entprellt) statt nur beim Fortsetzen zu lesen.
+     * Läuft im Scope des Aufrufers (Seite: solange sie sichtbar ist).
+     */
+    @OptIn(FlowPreview::class)
+    suspend fun beobachten() {
+        abh.lageStand.drop(1).debounce(BEOBACHTEN_MS).collect {
+            val l = abh.lage()
+            zustand.value = StartZustand(l, aussage(l))
+        }
+    }
+
     companion object {
+        /** Ruhezeit, bevor die Startseite nach einer Änderung neu liest. */
+        const val BEOBACHTEN_MS: Long = 500
+
         /**
          * Reihenfolge: Bruch (Gefahr) vor Ausfall (M5-D3-Befund 1) vor Einführung
          * vor Abweichungen/unprüfbar (Achtung) vor „Geschützt“. Ohne

@@ -44,4 +44,12 @@ data class Lage(
 /** Was `ui.start` (Startseite) von außen braucht; `:app` implementiert es (Plan §2.2). */
 interface StartAbhaengigkeiten {
     suspend fun lage(): Lage
+
+    /**
+     * M6-D2 Befund 2: zählt jede Änderung der Lage (jede Protokollzeile); die Startseite liest neu, solange sie im
+     * Vordergrund ist. Standard: nie.
+     */
+    val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = KEIN_STAND
 }
+
+private val KEIN_STAND = kotlinx.coroutines.flow.MutableStateFlow(0L)

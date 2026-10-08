@@ -80,3 +80,21 @@ class StartOhneHauptfadenTest {
             """androidx\.work\.WorkManagerInitializer"\s+android:value="androidx\.startup"\s+tools:node="remove""""
     }
 }
+
+/** M6-D2 Befund 3: vor dem Abschluss der Einführung keine Export-Erinnerung (Schritt 3 verlangt den Export). */
+@RunWith(AndroidJUnit4::class)
+class ErinnerungNachEinfuehrungTest {
+    private val app = ApplicationProvider.getApplicationContext<VigilApplication>()
+
+    @Test
+    fun `Export-Erinnerung schweigt bis zum Abschluss der Einfuehrung`() {
+        val fertig = CountDownLatch(1)
+        var text: String? = null
+        app.strang.einreihen {
+            text = app.dienste.export.erinnerungPruefen()
+            fertig.countDown()
+        }
+        assertTrue(fertig.await(30, TimeUnit.SECONDS))
+        assertEquals(Exportdienst.EINFUEHRUNG_OFFEN, text)
+    }
+}

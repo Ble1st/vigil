@@ -13,6 +13,7 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 
@@ -22,6 +23,8 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
  *   [--ez bestaetigen true] [--es simulation NUR_PIN|KEINER] [--es fremd <paket>]` – `Auftrag.Kiosk(ein)` durch den
  *   **echten** Pfad (L2 mit echten Fakten; `simulation` nimmt Auswege nur **weg**, wie Warden `AuswegSimulation`);
  *   ausgeführt ⇒ Kiosk-Bildschirm. `--ez ein false` = `Kiosk(aus)` mit **simulierter PIN** (nur Debug).
+ * * `kiosk_test --ez ein false [--es simulation PIN|CODE|BIOMETRIE]` – Beenden mit simuliertem Nachweis der Quelle
+ *   (BIOMETRIE ⇒ E-89 `VERWEIGERT … Nachweisquelle nicht zulässig`).
  * * `kiosk_notruf_bestaetigen [--ez zuruecknehmen true]` – L2C setzen/zurücknehmen **ohne PIN** (nur Debug).
  * * `kiosk_austritt_simulieren` – derselbe Weg wie `onLockTaskModeExiting` (`Kioskbetrieb.austritt`).
  * * `wachhund_test [--ei anzahl 3]` – n Prozessanker-Bindungen jetzt (#47, `Dienste.wachhund`).
@@ -30,7 +33,7 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
 class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
     fun ausfuehren(befehl: String, i: Intent) {
         when (befehl) {
-            "kiosk_test" -> if (i.getBooleanExtra("ein", true)) ein(i) else aus()
+            "kiosk_test" -> if (i.getBooleanExtra("ein", true)) ein(i) else aus(i.getStringExtra("simulation"))
             "kiosk_notruf_bestaetigen" -> notruf(i.getBooleanExtra("zuruecknehmen", false))
             "kiosk_austritt_simulieren" -> Log.i(TAG, "kiosk_austritt_simulieren: ${d.kiosk.austritt()}")
             "wachhund_test" -> repeat(i.getIntExtra("anzahl", Wachhund.SCHWELLE).coerceIn(1, MAX)) { n ->
@@ -57,14 +60,21 @@ class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
         if (r is Ergebnis.Ausgefuehrt) d.kiosk.zeigen()
     }
 
-    private fun aus() {
+    /** M6-D2 Befund 4: `--es simulation BIOMETRIE` simuliert einen Biometrie-Nachweis (E-89 ⇒ verweigert). */
+    private fun aus(simulation: String?) {
+        val quelle = when (simulation) {
+            null, "PIN" -> Nachweisquelle.PIN
+            "BIOMETRIE" -> Nachweisquelle.BIOMETRIE
+            "CODE" -> Nachweisquelle.CODE
+            else -> error("--es simulation PIN|CODE|BIOMETRIE")
+        }
         val a = Auftrag.Kiosk.beenden()
         var r = d.aenderungen.ausfuehren(a, Freigabe.KEINE, d.fakten)
         Log.i(TAG, "kiosk_test aus versuch=1: ${text(r)}")
         if (r is Ergebnis.BrauchtFrischePin) {
-            d.frischePin.bestaetigt()
+            d.frischePin.bestaetigt(quelle)
             r = d.aenderungen.ausfuehren(a, Freigabe(nachweis = d.frischePin.nachweis(r.ids, a)), d.fakten)
-            Log.i(TAG, "kiosk_test aus versuch=2 (PIN simuliert): ${text(r)}")
+            Log.i(TAG, "kiosk_test aus versuch=2 (Nachweis $quelle simuliert): ${text(r)}")
         }
         // Der Kiosk-Bildschirm sieht „aus“ und schließt sich (und löst einen noch hängenden Lock Task).
         if (r is Ergebnis.Ausgefuehrt) d.kiosk.zeigen()

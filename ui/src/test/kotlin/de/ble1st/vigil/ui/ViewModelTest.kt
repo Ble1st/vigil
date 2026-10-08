@@ -11,6 +11,9 @@ import de.ble1st.vigil.ui.start.StartViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -54,6 +57,24 @@ class ViewModelTest {
         val vm = StartViewModel(ui)
         vm.laden()
         assertEquals(R.string.start_aussage_einfuehrung, vm.stand.value.aussage.text)
+    }
+
+    /** M6-D2 Befund 2: im Vordergrund liest die Startseite nach jeder Änderung neu (ohne Zurück-Navigation). */
+    @Test
+    fun `StartViewModel beobachtet die Lage`() = kotlinx.coroutines.test.runTest {
+        val ui = TestOberflaeche()
+        val vm = StartViewModel(ui)
+        vm.laden()
+        assertEquals(R.string.start_aussage_einfuehrung, vm.stand.value.aussage.text)
+        val job = launch { vm.beobachten() }
+        runCurrent()
+        ui.abgeschlossen = true
+        ui.stufe = de.ble1st.vigil.kern.modell.Stufe.ALLTAG
+        ui.lageZaehler.value = 1
+        advanceTimeBy(StartViewModel.BEOBACHTEN_MS + 1)
+        runCurrent()
+        org.junit.Assert.assertNotEquals(R.string.start_aussage_einfuehrung, vm.stand.value.aussage.text)
+        job.cancel()
     }
 
     @Test

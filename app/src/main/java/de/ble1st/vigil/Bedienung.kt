@@ -79,6 +79,14 @@ class Bedienung(
 ) : Oberflaeche {
     override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
 
+    /** M6-D2 Befund 2: jede Protokollzeile zählt hoch – die Startseite liest im Vordergrund neu. */
+    private val lageZaehler = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    override val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = lageZaehler
+
+    init {
+        d.daten.protokoll.beobachten { n -> lageZaehler.value = n }
+    }
+
     private suspend fun <T> strang(sonst: T, block: () -> T): T = suspendCancellableCoroutine { k ->
         d.strang.einreihen {
             val r = runCatching(block)
