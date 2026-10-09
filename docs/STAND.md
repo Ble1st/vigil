@@ -2085,6 +2085,22 @@ Ohne Schritt 1–2 bleibt Info „kein Release-Fingerabdruck hinterlegt“ und M
 Am Ende: `font_scale 1.0`, Bedienungshilfen zurückgesetzt, Debug-APK installiert, `tools/emulator.sh reset` (API 35),
 API-36-Emulator gestoppt. Bericht `docs/GERAETETEST-VIGIL-M7-2026-10-08.md`.
 
+## Android 17 (targetSdk 37) – Plattform-Checkliste
+
+Abgehakt am 09.10.2026 gegen `developer.android.com/about/versions/17/behavior-changes-17` (V-09, Bericht
+Abschnitt 5). Vigil baut mit `compileSdk`/`targetSdk 37`; die Android-17-Verhaltensänderungen betreffen Vigil
+so:
+
+| Android-17-Änderung | Stand | Begründung / Folge |
+|---|---|---|
+| Certificate Transparency default-on | **N/A** | Vigil baut keine Netzwerk-Verbindungen (kein `INTERNET`, keine HTTP-Clients; die Wächter lesen nur Zustand) – keine TLS-Verbindung, die CT beträfe |
+| Local-Network-Pflicht (LAN-Zugriff braucht Nutzerfreigabe) | **N/A** | wie oben: kein Netzwerk |
+| HID-Datastream-Gating (USB-HID braucht Freigabe) | **N/A** | Vigil nutzt selbst keine HID-Datastreams; die eigene USB-Härtung (`usb_file_transfer`, USB-Auto-Sperre bei Display aus) bleibt davon unberührt |
+| Striktes RemoteViews-Speicherlimit | **N/A** | Kacheln sind `TileService` (Quick Settings), keine RemoteViews; Widgets nutzt Vigil nicht |
+| Orientation/Resizability auf sw600dp+ vom System ignoriert | **betrifft Vigil potenziell** | Vigil deklariert weder `screenOrientation` noch `resizeableActivity`; auf sw600dp+ (Tablet/Foldable) wären solche Deklarationen wirkungslos. **Referenzbilder sw600dp** (Katalog, Start, Wächter) unter `ui/src/test/screenshots/` erzeugt ein paralleler Agent in dieser Welle (Roborazzi); danach Resizability einmalig an einem sw600dp-Emulator (Tablet/Foldable-AVD) prüfen |
+| Predictive Back default-on (ab targetSdk 36) | **erfüllt** | Nicht deaktiviert (`enableOnBackInvokedCallback` nicht gesetzt); keine Seite ersetzt die Gesten-Navigation – Back wird nur bewusst verschluckt, wo nicht navigiert werden soll (Einführung: Schritte nicht überspringbar; Kiosk: `zurueckSperre`; geöffneter Detail-Dialog) |
+| Play-Pflicht „target API 36 ab 31.08.2026“ | **N/A** | Kein Play-Vertrieb (Sideload/Device Owner, Selbstupdate aus Datei) – die Play-Pflicht betrifft Vigil nicht |
+
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
