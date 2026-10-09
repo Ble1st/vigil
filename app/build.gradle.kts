@@ -4,6 +4,8 @@ import java.util.Properties
 plugins {
     id("vigil.android.app")
     id("vigil.android.compose")
+    // V-05: Baseline-Profil – erzeugt :app:generateR8testBaselineProfile (auf einem Gerät, nie im Pflichtlauf).
+    id("vigil.baselineprofile")
 }
 
 // Kurzer Commit-Stand für „Info“ in den Einstellungen (ohne Git: „unbekannt“); „-dirty“, wenn der Arbeitsbaum beim
@@ -225,4 +227,6 @@ dependencies {
     // KachelEntschaerfenActivity: ViewModel der Seite aus :ui (viewModel { … }).
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.core)
+    // V-05: installiert das Baseline-Profil (app/src/main/baseline-prof.txt) zur Laufzeit.
+    implementation(libs.androidx.profileinstaller)
 }
