@@ -18,6 +18,7 @@ import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.betrieb.ErweiterterSchutz
 import de.ble1st.vigil.kern.betrieb.Signaturstatus
+import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.schutz.Wertzeile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,8 @@ import kotlinx.coroutines.launch
  * @property fingerabdruckKurz eigener Signatur-SHA-256, gekürzt; [releaseKurz] der hinterlegte (E-98), `null` = keiner.
  * @property backup `isBackupServiceEnabled`: `false` = aus (gut), `true` = an (prüfen), `null` = nicht lesbar.
  * @property selbstschutz (Stopp erzwingen gesperrt, Deinstallation gesperrt), `null` = nicht lesbar.
+ * @property keystoreStufe Keystore-Stufe des Protokollschlüssels (`TEE`/`STRONGBOX`/`SOFTWARE`/…); daraus wird
+ *   im Bereich Betrieb die V-02-Schlüssel-Attestierung abgeleitet (siehe [Schluesselattestierung.ausStufeText]).
  */
 data class Betriebsbild(
     val signatur: Signaturstatus,
@@ -152,6 +155,8 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
         Trennlinie()
         Wertzeile(stringResource(R.string.info_keystore), b.keystoreStufe ?: stringResource(R.string.nicht_lesbar))
         Trennlinie()
+        Wertzeile(stringResource(R.string.info_attestierung), attestierungsText(b.keystoreStufe))
+        Trennlinie()
         Wertzeile(
             stringResource(R.string.info_selbstschutz),
             when (val s = b.selbstschutz) {
@@ -165,4 +170,16 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
             },
         )
     }
+}
+
+/**
+ * V-02: Anzeige des Attestierungszustands aus der Keystore-Stufe des Protokollschlüssels – Software (Emulator,
+ * Geräte ohne TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert“ (bei der Erzeugung gegen den
+ * Google Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert).
+ */
+@Composable
+private fun attestierungsText(stufe: String?): String = when (Schluesselattestierung.ausStufeText(stufe)) {
+    Schluesselattestierung.ATTESTIERT -> stringResource(R.string.info_attest_attestiert)
+    Schluesselattestierung.NICHT_ATTESTIERBAR -> stringResource(R.string.info_attest_nicht)
+    Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
 }
