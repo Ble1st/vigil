@@ -1,6 +1,6 @@
 # Vigil-Release-Schlüssel (E-9) – Anleitung für den Nutzer
 
-**Stand:** 08.10.2026 (M7 Durchlauf 2: Signierkonfiguration, `tools/release.sh`, Schlüsselwechsel). Diese Anleitung beschreibt, was **du** (nicht ein Agent) für das erste
+**Stand:** 09.10.2026 (E-103/V-08: Selbstupdate akzeptiert die Signatur-Lineage; M7 Durchlauf 2: Signierkonfiguration, `tools/release.sh`, Schlüsselwechsel). Diese Anleitung beschreibt, was **du** (nicht ein Agent) für das erste
 signierte Vigil-Release erzeugst und einträgst. Agenten lesen und erzeugen keinen Schlüssel, öffnen keinen Keystore
 und keine `keystore.properties` und tragen keinen Fingerabdruck ein (Plan §7, E-9, E-98).
 
@@ -108,10 +108,14 @@ beide (Signer #1 alt, #2 neu); das Skript bricht ab, wenn die APK keine Lineage 
 neuester Eintrag nicht der signierende Schlüssel ist.
 
 Android installiert ein so signiertes Update über die alte Installation (der alte Schlüssel steht in der Lineage).
-**Vigils Selbstupdate** verlangt bis zur Entscheidung **E-103** (Vorschlag aus M7 Dl. 2: Rotation akzeptieren, wenn der
-installierte Signer in der Lineage der neuen APK steht) ein **identisches** Zertifikat und lehnt die rotierte APK als
-„fremd“ ab – bis dahin das erste rotierte Update per `adb install -r` einspielen. Die Signatur-Selbstprüfung (#59)
-vergleicht den aktuellen Signer mit `tools/release-fingerprint.txt` – deshalb Schritt 3 vor dem ersten rotierten Build.
+
+**Vigils Selbstupdate** akzeptiert die Rotation (**E-103**/V-08): Die neue APK muss eine v3-**Signatur-Lineage**
+tragen (`PackageInfo.signingInfo.signingCertificateHistory`), in der der **installierte** Signer als Vorgänger
+steht, und der neue (signierende) Schlüssel muss dem hinterlegten Fingerabdruck in
+`tools/release-fingerprint.txt` entsprechen (E-98 – deshalb Schritt 3 vor dem ersten rotierten Build). Ein
+**unbekannter Vorgänger** – der installierte Signer fehlt in der History der neuen APK – wird als **Gefahr**
+erkannt und das Update **verweigert** („fremdes Zertifikat“). Die Signatur-Selbstprüfung (#59) vergleicht
+weiterhin den aktuellen Signer mit `tools/release-fingerprint.txt`.
 
 Erprobt am 08.10.2026 **nur mit zwei Wegwerf-Testschlüsseln** im Scratchpad des Agenten (danach gelöscht; nie in
 `~/.vigil-keys/`, nie im Repo): `apksigner rotate` → Release-Probelauf mit `--lineage` → `verify` zeigt den neuen
