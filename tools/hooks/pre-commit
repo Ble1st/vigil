@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# pre-commit-Hook (V-13, Bericht 2026-10-09 §5): E-104 lokal verankern – vor jedem Commit läuft die
+# vollständige lokale Prüfung tools/pruefen.sh (kein CI; das Repo ist privat).
+# Installieren (einmalig im Klon):  git config core.hooksPath tools/hooks
+# Exit wie tools/pruefen.sh: 0 grün (Commit läuft) · 1 Werkzeugfehler · 2 Gradle rot (Commit bricht ab).
+set -euo pipefail
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+exec "$REPO_DIR/tools/pruefen.sh"
