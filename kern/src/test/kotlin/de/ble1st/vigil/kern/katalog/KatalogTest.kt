@@ -32,10 +32,10 @@ class KatalogTest {
     }
 
     @Test
-    fun `die Experte-Eintraege sind da (Plan 4_1, Konzept 2_2, Bericht V-04)`() {
+    fun `die Experte-Eintraege sind da (Plan 4_1, Konzept 2_2, Bericht V-04 und V-07)`() {
         val erwartet = ids(
             "wifi_state", "bluetooth", "thread_network", "install_apps", "uninstall_apps", "apps_control",
-            "config_date_time", "auto_time",
+            "config_date_time", "auto_time", "auto_time_zone",
             "permission_policy_auto_deny", "network_logging", "daily_reboot", "usb_data_signaling", "safe_boot",
             "private_dns_enforced", "location_enforce", "required_password_complexity",
         )
@@ -48,6 +48,16 @@ class KatalogTest {
         assertEquals(Zuordnung.EXPERTE, t.zuordnung)
         assertEquals(Wirkungsart.RESTRIKTION, t.wirkung)
         assertEquals(Risiko.KOMFORTVERLUST, t.risiko)
+        assertTrue(t.pruefregeln.isEmpty())
+        assertFalse(t.aussperrRelevant)
+    }
+
+    @Test
+    fun `V-07 - auto_time_zone ist Experte-DPM-Methode ohne Aussperr-Relevanz`() {
+        val t = checkNotNull(Katalog.finde(KatalogId("auto_time_zone")))
+        assertEquals(Zuordnung.EXPERTE, t.zuordnung)
+        assertEquals(Wirkungsart.DPM_METHODE, t.wirkung)
+        assertEquals(Risiko.EMPFOHLEN, t.risiko)
         assertTrue(t.pruefregeln.isEmpty())
         assertFalse(t.aussperrRelevant)
     }
@@ -105,6 +115,6 @@ class KatalogTest {
     private companion object {
         const val KERN = 26
         const val ZUSATZ = 7
-        const val EXPERTE = 16
+        const val EXPERTE = 17
     }
 }

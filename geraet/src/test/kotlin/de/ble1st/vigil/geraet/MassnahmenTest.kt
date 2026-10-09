@@ -37,11 +37,11 @@ class MassnahmenTest {
     fun `jede Katalog-ID hat genau eine Massnahme mit passender Wirkungsart`() {
         val luecken = Massnahmenluecken.pruefen(tabelle)
         assertTrue(luecken.toString(), luecken.vollstaendig)
-        assertEquals(49, tabelle.alle().size)
+        assertEquals(50, tabelle.alle().size)
         assertEquals(Katalog.ids, tabelle.alle().map { it.id }.toSet())
         val je = tabelle.alle().groupingBy { it.wirkung }.eachCount()
         assertEquals(mapOf(Wirkungsart.RESTRIKTION to 18, Wirkungsart.KEYGUARD_BIT to 4,
-            Wirkungsart.DPM_METHODE to 18, Wirkungsart.APP_LOGIK to 9), je)
+            Wirkungsart.DPM_METHODE to 19, Wirkungsart.APP_LOGIK to 9), je)
     }
 
     @Test
@@ -207,13 +207,21 @@ class MassnahmenTest {
     }
 
     @Test
-    fun `automatische Zeit und App-Logik leben im Geraetemerker`() {
+    fun `automatische Zeit und Zeitzone und App-Logik leben im Geraetemerker`() {
         val a = m("auto_time")
         a.setzen(true)
         assertEquals(setOf("auto_time"), merker.merker)
         a.setzen(false)
         assertTrue("API 35: die Zeit bleibt automatisch, Vigil erzwingt nur nicht mehr", z.autoZeit)
         assertEquals(false, a.ist())
+        val z2 = m("auto_time_zone")
+        z2.setzen(true)
+        assertEquals(setOf("auto_time_zone"), merker.merker)
+        assertTrue(z.autoZeitzone)
+        assertEquals(true, z2.ist())
+        z2.setzen(false)
+        assertTrue("API 35: die Zeitzone bleibt automatisch, Vigil erzwingt nur nicht mehr", z.autoZeitzone)
+        assertEquals(false, z2.ist())
         m("forensik_schutz").setzen(true)
         assertEquals(setOf("forensik_schutz"), merker.merker)
         merker.wirft = true
@@ -242,29 +250,32 @@ class MassnahmenTest {
     }
 
     @Test
-    fun `Soll-Abgleich mit echter Tabelle - V-04 thread_network abweichend, Reparatur nur einschaltend`() {
-        val id = KatalogId("thread_network")
-        val soll = Soll(Richtlinienwahl(stufe = null, ein = setOf(id)), setOf(id))
+    fun `Soll-Abgleich mit echter Tabelle - neue API-36-IDs abweichend, Reparatur nur einschaltend`() {
+        val ids = setOf(KatalogId("thread_network"), KatalogId("auto_time_zone"))
+        val soll = Soll(Richtlinienwahl(stufe = null, ein = ids), ids)
         val unterstuetzt = tabelle.alle().filter { it.unterstuetzt() }.map { it.id }.toSet()
         val ist: (KatalogId) -> Boolean? = { tabelle.finde(it)?.ist() }
 
         val b = SollAbgleich.bewerten(soll, ist, unterstuetzt)
-        assertEquals(setOf(id), b.abweichend)
-        assertEquals(Auftrag.Abgleich(setOf(id)), b.auftrag)
+        assertEquals(ids, b.abweichend)
+        assertEquals(Auftrag.Abgleich(ids), b.auftrag)
 
-        assertTrue(m("thread_network").setzen(true).isSuccess)
+        ids.forEach { assertTrue("${it.wert}", m(it.wert).setzen(true).isSuccess) }
         val danach = SollAbgleich.bewerten(soll, ist, unterstuetzt)
         assertTrue(danach.ruhig)
         assertNull(danach.auftrag)
 
         z.threadNetzwerkUnterstuetztWert = false
-        assertTrue("nicht unterstuetzte IDs zaehlen nie", SollAbgleich.bewerten(soll, ist, unterstuetzt - id).ruhig)
+        assertTrue("nicht unterstuetzte IDs zaehlen nie",
+            SollAbgleich.bewerten(soll, ist, unterstuetzt - KatalogId("thread_network")).ruhig)
     }
 
     @Test
     fun `Lesefehler werden null, nie eine Ausnahme`() {
         z.lesenWirft = true
-        tabelle.alle().filter { it.wirkung != Wirkungsart.APP_LOGIK && it.id.wert != "auto_time" }.forEach {
+        // Merker gefüllt: auch die Zeit-Rücklesen laufen dann ins Leere (sonst fällt der Merker vor dem Gerät aus).
+        merker.merker = setOf("auto_time", "auto_time_zone")
+        tabelle.alle().filter { it.wirkung != Wirkungsart.APP_LOGIK }.forEach {
             assertNull("${it.id}", it.ist())
         }
     }

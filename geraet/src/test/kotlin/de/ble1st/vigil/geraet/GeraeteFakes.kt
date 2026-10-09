@@ -39,6 +39,7 @@ class FakeDpmZugriff : DpmZugriff {
     var standort = true
     var nearby = false
     var autoZeit = false
+    var autoZeitzone = false
     var berechtigung = DevicePolicyManager.PERMISSION_POLICY_PROMPT
     val pausiert = sortedSetOf<String>()
     val nichtPausierbar = mutableSetOf<String>()
@@ -194,6 +195,12 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun autoZeitSetzen(an: Boolean) {
         if (an) autoZeit = true
+    }
+
+    override fun autoZeitzoneDurchgesetzt() = lies(autoZeitzone)
+
+    override fun autoZeitzoneSetzen(an: Boolean) {
+        if (an) autoZeitzone = true
     }
 
     override fun berechtigungsRichtlinie() = lies(berechtigung)

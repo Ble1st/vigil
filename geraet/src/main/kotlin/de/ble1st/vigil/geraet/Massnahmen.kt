@@ -63,8 +63,8 @@ private const val SEKUNDE_MS: Long = 1_000L
 /**
  * Port: kleine Merkliste von `:geraet` (`:daten/Merkerliste`, verdrahtet in `:app`): Katalog-IDs, deren „an“ es
  * **nur** als Vigil-Wunsch gibt – die App-Logik-IDs (Wächter, Automaten; ihr Ist ist dieser Merker, die Laufzeit
- * richtet sich ab M4/M5 danach) und `auto_time` auf API 35 (dort kennt Android kein „nicht gesteuert“).
- * [lesen] wirft, wenn die Datei unlesbar ist (dann ist das Rücklesen `null`).
+ * richtet sich ab M4/M5 danach) und `auto_time`/`auto_time_zone` auf API 35 (dort kennt Android kein
+ * „nicht gesteuert“). [lesen] wirft, wenn die Datei unlesbar ist (dann ist das Rücklesen `null`).
  */
 interface Geraetemerker {
     fun lesen(): Set<String>
@@ -78,8 +78,8 @@ interface Geraetemassnahme : Massnahme {
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 49 Einträge (18
- * Nutzerrestriktionen, 4 Keyguard-Bits, 18 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 50 Einträge (18
+ * Nutzerrestriktionen, 4 Keyguard-Bits, 19 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
@@ -164,6 +164,12 @@ class Massnahmentabelle(
             { an -> z.komplexitaetSetzen(if (an) werte().komplexitaet else KEINE_KOMPLEXITAET) },
         ),
         dpm("auto_time", { AUTO_TIME in merker.lesen() && z.autoZeitDurchgesetzt() }, { an -> autoZeitSetzen(an) }),
+        // V-07: eigene ID für die Zeitzone (schwächer als die Zeit); Merker wie auto_time auf API 35.
+        dpm(
+            "auto_time_zone",
+            { AUTO_TIME_ZONE in merker.lesen() && z.autoZeitzoneDurchgesetzt() },
+            { an -> autoZeitzoneSetzen(an) },
+        ),
         dpm(
             "permission_policy_auto_deny",
             { z.berechtigungsRichtlinie() == DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY },
@@ -244,6 +250,13 @@ class Massnahmentabelle(
         if (an) merkerSetzen(AUTO_TIME, true)
         z.autoZeitSetzen(an)
         if (!an) merkerSetzen(AUTO_TIME, false)
+    }
+
+    /** Wie [autoZeitSetzen], für die eigene Zeitzonen-Richtlinie (V-07). */
+    private fun autoZeitzoneSetzen(an: Boolean) {
+        if (an) merkerSetzen(AUTO_TIME_ZONE, true)
+        z.autoZeitzoneSetzen(an)
+        if (!an) merkerSetzen(AUTO_TIME_ZONE, false)
     }
 
     private fun merkerSetzen(id: String, an: Boolean) {
@@ -331,6 +344,7 @@ class Massnahmentabelle(
         )
 
         private const val AUTO_TIME = "auto_time"
+        private const val AUTO_TIME_ZONE = "auto_time_zone"
 
         /** `UserManager.DISALLOW_THREAD_NETWORK` – erst ab API 36 (V-04); Zugriff nur über die eine SDK-Weiche. */
         @SuppressLint("NewApi")

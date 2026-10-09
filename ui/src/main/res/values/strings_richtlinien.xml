@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Klartextnamen und Erklärungen der 49 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
+<!-- Klartextnamen und Erklärungen der 50 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
 <resources>
     <string name="rl_usb_file_transfer">USB-Dateiübertragung sperren</string>
     <string name="rl_usb_file_transfer_text">Kein Dateizugriff über USB (MTP/PTP) – auch keine USB-Sticks über die Dateiübertragung.</string>
@@ -93,6 +93,8 @@
     <string name="rl_config_date_time_text">Datum, Uhrzeit und Zeitzone lassen sich nicht ändern.</string>
     <string name="rl_auto_time">Automatische Zeit erzwingen</string>
     <string name="rl_auto_time_text">Uhrzeit kommt aus dem Netz. Aus lässt die automatische Zeit auf API 35 an (nur der Merker fällt).</string>
+    <string name="rl_auto_time_zone">Automatische Zeitzone erzwingen</string>
+    <string name="rl_auto_time_zone_text">Die Zeitzone kommt aus dem Netz, wie die Uhrzeit. Aus lässt die automatische Zeitzone auf API 35 an (nur der Merker fällt).</string>
     <string name="rl_permission_policy_auto_deny">Neue Berechtigungen automatisch ablehnen</string>
     <string name="rl_permission_policy_auto_deny_text">Apps bekommen neue Laufzeit-Berechtigungen nicht mehr – auch Notfall-Apps nicht ohne Freigabe.</string>
     <string name="rl_network_logging">Netzprotokoll</string>

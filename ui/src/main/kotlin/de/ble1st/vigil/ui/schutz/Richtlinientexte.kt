@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 49 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 50 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -243,6 +243,11 @@ object Richtlinientexte {
             R.string.rl_auto_time,
             R.string.rl_auto_time_text,
             "DevicePolicyManager.setAutoTimePolicy (API 36) bzw. setAutoTimeRequired",
+        ),
+        "auto_time_zone" to Text(
+            R.string.rl_auto_time_zone,
+            R.string.rl_auto_time_zone_text,
+            "DevicePolicyManager.setAutoTimeZonePolicy (API 36) bzw. setAutoTimeZoneEnabled",
         ),
         "permission_policy_auto_deny" to Text(
             R.string.rl_permission_policy_auto_deny,

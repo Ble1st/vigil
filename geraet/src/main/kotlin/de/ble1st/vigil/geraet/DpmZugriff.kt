@@ -139,11 +139,17 @@ interface DpmZugriff {
 
     fun nearbySetzen(gesperrt: Boolean)
 
-    /** Automatische Zeit und Zeitzone durchgesetzt (die einzige API-36-Weiche, [AndroidDpmZugriff]). */
+    /** Automatische Zeit durchgesetzt (die einzige API-36-Weiche, [AndroidDpmZugriff]). */
     fun autoZeitDurchgesetzt(): Boolean
 
     /** Setzt die automatische Zeit; auf API 35 nur einschaltend (ohne Zustand „nicht gesteuert“). */
     fun autoZeitSetzen(an: Boolean)
+
+    /** Automatische Zeitzone durchgesetzt (V-07; eigene ID, analog [autoZeitDurchgesetzt]). */
+    fun autoZeitzoneDurchgesetzt(): Boolean
+
+    /** Setzt die automatische Zeitzone; auf API 35 nur einschaltend (ohne Zustand „nicht gesteuert“). */
+    fun autoZeitzoneSetzen(an: Boolean)
 
     fun berechtigungsRichtlinie(): Int
 
