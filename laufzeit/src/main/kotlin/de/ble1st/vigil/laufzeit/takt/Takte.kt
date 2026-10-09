@@ -11,15 +11,17 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.LaufzeitWirt
 import java.util.concurrent.TimeUnit
 
 /**
  * **Die drei Worker-Takte und die Boot-Arbeit** (Plan §2.8; Warden hatte 7 Alarmketten + JobScheduler, Inventur §5):
- * 6 h ([SechsStundenLauf]), 24 h ([TagesLauf]), 7 d ([WochenLauf]) – periodisch, `KEEP` (ein Neuplanen verschiebt
- * nichts), keine Bedingungen; dazu die beschleunigte Einmal-Arbeit [BootArbeit]. Die Alarme (Neustart-Termine,
- * Funk-Auto-Aus, SIM-Frist) kommen in M5. WorkManager nur hier (Plan §6.4 Regel 5).
+ * 6 h ([SechsStundenLauf]), 24 h ([TagesLauf]), 7 d ([WochenLauf]) – periodisch, keine Bedingungen; dazu die
+ * beschleunigte Einmal-Arbeit [BootArbeit]. Die Alarme (Neustart-Termine, Funk-Auto-Aus, SIM-Frist) kommen in M5.
+ * WorkManager nur hier (Plan §6.4 Regel 5). Der 6-h-Takt wird mit `UPDATE` geplant (V-10: die beschleunigte
+ * Markierung frischt sich bei jedem Planen), 24 h und 7 d mit `KEEP` (ein Neuplanen verschiebt nichts).
  */
 object Takte {
     const val SECHS_STUNDEN: String = "vigil_6h"
@@ -28,14 +30,21 @@ object Takte {
     const val BOOT: String = "vigil_boot"
     const val ANLASS: String = "anlass"
 
-    /** Alle drei Takte planen (idempotent; Prozessstart und Boot-Abgleich). Liefert eine Kurzbeschreibung. */
-    fun planen(context: Context): String {
+    /**
+     * Alle drei Takte planen (idempotent; Prozessstart und Boot-Abgleich). Liefert eine Kurzbeschreibung.
+     *
+     * V-10: Der 6-h-Takt ist **nur beschleunigt (expedited), solange ein Wächter-Ausfall offen ist** – expedited hat
+     * ein Kontingent, dauerhaft beschleunigt würde es nur erschöpfen. [ausfallOffen] entscheidet beim Planen
+     * (Default: die Wächter-Gesundheit der Application); `UPDATE` (statt `KEEP`) frischt die Markierung bei jedem
+     * Planen auf, damit der Takt nach behobenem Ausfall wieder im normalen Doze-Rhythmus läuft.
+     */
+    fun planen(context: Context, ausfallOffen: () -> Boolean = { ausfallOffen(context) }): String {
         val wm = WorkManager.getInstance(context)
-        wm.enqueueUniquePeriodicWork(
-            SECHS_STUNDEN,
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SechsStundenLauf>(STUNDEN_6, TimeUnit.HOURS).build(),
-        )
+        val beschleunigt = runCatching(ausfallOffen).getOrDefault(false)
+        val sechsStunden = PeriodicWorkRequestBuilder<SechsStundenLauf>(STUNDEN_6, TimeUnit.HOURS)
+            .let { b -> sechsStundenPolicy(beschleunigt)?.let { b.setExpedited(it) } ?: b }
+            .build()
+        wm.enqueueUniquePeriodicWork(SECHS_STUNDEN, ExistingPeriodicWorkPolicy.UPDATE, sechsStunden)
         wm.enqueueUniquePeriodicWork(
             TAG,
             ExistingPeriodicWorkPolicy.KEEP,
@@ -46,8 +55,26 @@ object Takte {
             ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<WochenLauf>(TAGE_7, TimeUnit.DAYS).build(),
         )
-        return "Takte 6 h, 24 h, 7 d geplant (KEEP)"
+        val takt = if (beschleunigt) "6 h UPDATE, beschleunigt (Wächter-Ausfall offen)" else "6 h UPDATE"
+        return "Takte geplant: $takt; 24 h, 7 d (KEEP)"
     }
+
+    /**
+     * V-10: OutOfQuota-Policy des 6-h-Takts – **nur bei offenem Wächter-Ausfall** beschleunigt, sonst nicht
+     * (`null`); nie dauerhaft expedited (Quota-Schonung; die Doze-Verschiebung ohne Ausfall wird hingenommen und
+     * durch Boot-Abgleich, Empfänger und „Jetzt prüfen“ kompensiert).
+     */
+    internal fun sechsStundenPolicy(beschleunigt: Boolean): OutOfQuotaPolicy? =
+        if (beschleunigt) OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST else null
+
+    /**
+     * V-10: ist gerade ein Wächter-Ausfall offen? Liest die Wächter-Gesundheit über die Application
+     * ([LaufzeitWirt]); nicht verdrahtet oder nicht lesbar ⇒ `false` (nie beschleunigt – der sichere Default).
+     */
+    internal fun ausfallOffen(context: Context): Boolean = runCatching {
+        val gesundheit = (context.applicationContext as? LaufzeitWirt)?.laufzeit?.ablaeufe?.gesundheit
+        gesundheit?.hatOffenenAusfall() == true
+    }.getOrDefault(false)
 
     /** Boot-Abgleich als beschleunigte Einmal-Arbeit (ersetzt eine noch wartende). */
     fun bootAbgleich(context: Context, anlass: String) {
@@ -62,6 +89,9 @@ object Takte {
     private const val STUNDEN_24 = 24L
     private const val TAGE_7 = 7L
 }
+
+/** V-10: mindestens ein Wächter mit offenem Ausfall (ein Ausfall gilt bis zum nächsten erfolgreichen Lauf). */
+internal fun Gesundheit.hatOffenenAusfall(): Boolean = stand().je.values.any { it.faellt }
 
 /**
  * Gemeinsame Hülle der Vigil-Worker: holt die [Laufzeit] der Application und führt [lauf] **auf dem Strang** aus
