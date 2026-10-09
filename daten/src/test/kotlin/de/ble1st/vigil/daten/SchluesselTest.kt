@@ -55,7 +55,10 @@ class SchluesselTest {
         assertTrue("kein Schlüssel, nicht erzeugen ⇒ nichts geschrieben", ohne.isFailure)
         val leer = ProtokollWelt(tmp.root, KeystoreProtokollSchluessel(q) { true })
         leer.schreiben(3)
-        assertEquals(listOf(Schluesselvorgabe(KeystoreProtokollSchluessel.ALIAS, nurEntsperrt = false)), q.erzeugt)
+        assertEquals(
+            listOf(Schluesselvorgabe(KeystoreProtokollSchluessel.ALIAS, nurEntsperrt = false, mitAttestierung = true)),
+            q.erzeugt,
+        )
         assertEquals(Kettenbefund.Intakt(3), leer.protokoll.pruefen())
 
         // Schlüssel verloren bei vollem Protokoll: kein neuer Schlüssel (alte MACs blieben sonst „falsch“).
@@ -81,7 +84,10 @@ class SchluesselTest {
         val pfeffer = KeystorePfeffer(q) { pinSpeicher.leer() }
         val zufall = SicherZufall()
         val hash = checkNotNull(PinVerfahren.erzeugen("246810".toCharArray(), zufall, pfeffer, iterationen = 1_000))
-        assertEquals(listOf(Schluesselvorgabe(KeystorePfeffer.ALIAS, nurEntsperrt = true)), q.erzeugt)
+        assertEquals(
+            listOf(Schluesselvorgabe(KeystorePfeffer.ALIAS, nurEntsperrt = true, mitAttestierung = true)),
+            q.erzeugt,
+        )
         pinSpeicher.schreiben(PinStand(hash, null)).getOrThrow()
         assertEquals(Pinpruefung.PASST, PinVerfahren.pruefen("246810".toCharArray(), hash, pfeffer))
         assertEquals(Pinpruefung.PASST_NICHT, PinVerfahren.pruefen("135790".toCharArray(), hash, pfeffer))
