@@ -23,6 +23,9 @@ grün, M1 abgeschlossen, M0 grün.
   und `tools/release.sh`).
 - Agenten lesen und erzeugen keinen Release-Schlüssel, öffnen keine `keystore.properties` und tragen keinen
   Fingerabdruck in `tools/release-fingerprint.txt` ein (E-9, E-98).
+- **Kotlin-2.4-Idiome nur für neue APIs (V-14):** Context Parameters und Explicit Backing Fields (stable in
+  Kotlin 2.4) werden für **neue** Kern-APIs geprüft; bestehende APIs werden nicht rückwirkend umgestellt
+  (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
 
