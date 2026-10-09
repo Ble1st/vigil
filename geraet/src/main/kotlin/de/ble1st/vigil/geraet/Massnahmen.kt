@@ -78,8 +78,8 @@ interface Geraetemassnahme : Massnahme {
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 50 Einträge (18
- * Nutzerrestriktionen, 4 Keyguard-Bits, 19 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 51 Einträge (18
+ * Nutzerrestriktionen, 4 Keyguard-Bits, 20 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
@@ -105,7 +105,7 @@ class Massnahmentabelle(
     private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
 
     private val liste: List<Geraetemassnahme> = listOf(
-        // Nutzerrestriktionen (17)
+        // Nutzerrestriktionen (18)
         restriktion("usb_file_transfer", UserManager.DISALLOW_USB_FILE_TRANSFER),
         restriktion("unknown_sources", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES),
         restriktion("credentials", UserManager.DISALLOW_CONFIG_CREDENTIALS),
@@ -130,7 +130,7 @@ class Massnahmentabelle(
         keyguard("biometric_lockdown"),
         keyguard("keyguard_disable_secure_camera"),
         keyguard("keyguard_disable_shortcuts"),
-        // DPM-Methoden (18)
+        // DPM-Methoden (20)
         dpm("security_logging", z::sicherheitsprotokoll, z::sicherheitsprotokollSetzen),
         dpm("dhcp_hostname", { dhcpIst() }, { an -> z.dhcpSetzen(if (an) DHCP_BEIDE else 0) }, WLAN),
         dpm("nearby_streaming", z::nearbyGesperrt, z::nearbySetzen),
@@ -176,6 +176,13 @@ class Massnahmentabelle(
             { an -> z.berechtigungsRichtlinieSetzen(if (an) AUTO_DENY else NACHFRAGEN) },
         ),
         dpm("network_logging", z::netzprotokoll, z::netzprotokollSetzen),
+        // V-06: App Functions (Cross-App-Orchestrierung) erst ab API 36 steuerbar.
+        dpm(
+            "app_functions",
+            z::appFunktionenGesperrt,
+            z::appFunktionenSetzen,
+            unterstuetzt = z::appFunktionenUnterstuetzt,
+        ),
         // App-Logik (9): Ist = Gerätemerker; Wirkung durch Wächter/Automaten ab M4/M5
         appLogik("usb_autolock_on_screen_off"),
         appLogik("failed_attempts_guard"),

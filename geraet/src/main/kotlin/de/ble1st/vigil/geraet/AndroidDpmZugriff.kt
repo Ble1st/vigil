@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * (`UserManager.DISALLOW_THREAD_NETWORK`, V-04) ist erst ab API 36 wirksam – alles wählt dieselbe Weiche
  * ([plattform]). V-07: Die Zeitzone hat ab API 36 eine eigene Richtlinie (`setAutoTimeZonePolicy`); `auto_time`
  * steuert nur noch die Zeit, `auto_time_zone` nur noch die Zone (die Zone wirkt schwächer, Bericht 09.10.).
+ * V-06: App Functions (`setAppFunctionsPolicy`, Cross-App-Orchestrierung) sind erst ab API 36 steuerbar.
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context) : DpmZugriff {
@@ -49,6 +50,7 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
             ZeitZonenRichtlinie(dpmDienst),
             ErweiterterSchutzAb36(app),
             threadNetzwerk = true,
+            appFunktionen = AppFunktionenAb36(dpmDienst),
         )
     } else {
         Plattformwege(
@@ -56,6 +58,7 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
             ZeitZonenSchalter(dpmDienst, admin),
             ErweiterterSchutzLeser.OHNE,
             threadNetzwerk = false,
+            appFunktionen = AppFunktionenOhne,
         )
     }
     private val zeit: Zeitweg get() = plattform.zeit
@@ -238,6 +241,12 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun autoZeitzoneSetzen(an: Boolean) = zeitzone.schalten(an)
 
+    override fun appFunktionenUnterstuetzt(): Boolean = plattform.appFunktionen.vorhanden()
+
+    override fun appFunktionenGesperrt(): Boolean = plattform.appFunktionen.gesperrt()
+
+    override fun appFunktionenSetzen(an: Boolean) = plattform.appFunktionen.schalten(an)
+
     override fun berechtigungsRichtlinie(): Int = dpm.getPermissionPolicy(admin)
 
     override fun berechtigungsRichtlinieSetzen(richtlinie: Int) = dpm.setPermissionPolicy(admin, richtlinie)
@@ -280,12 +289,13 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private fun wlan(): WifiManager =
         app.getSystemService(WifiManager::class.java) ?: throw UnsupportedOperationException("kein WLAN-Dienst")
 
-    /** Was die SDK-Weiche wählt: Zeit- und Zeitzonenweg (L8, V-07), Erweiterter Schutz, Thread-Netzwerk (V-04). */
+    /** Was die SDK-Weiche wählt: Zeit-/Zeitzonenweg (L8, V-07), Schutz, Thread (V-04), App-Funktionen (V-06). */
     private class Plattformwege(
         val zeit: Zeitweg,
         val zeitzone: Zeitweg,
         val schutz: ErweiterterSchutzLeser,
         val threadNetzwerk: Boolean,
+        val appFunktionen: AppFunktionenWeg,
     )
 
     /** Automatische Zeit bzw. Zeitzone (L8, V-07): Teil der einen SDK-Weiche. */
@@ -355,6 +365,47 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
         override fun schalten(an: Boolean) {
             if (!an) return
             dpm.setAutoTimeZoneEnabled(admin, true)
+        }
+    }
+
+    /** App Functions (Cross-App-Orchestrierung, V-06): Teil der einen SDK-Weiche. */
+    private interface AppFunktionenWeg {
+        fun vorhanden(): Boolean
+
+        fun gesperrt(): Boolean
+
+        fun schalten(an: Boolean)
+    }
+
+    /**
+     * API 36: `setAppFunctionsPolicy` – an = APP_FUNCTIONS_DISABLED, aus = „nicht gesteuert“
+     * (APP_FUNCTIONS_DISABLED_CROSS_PROFILE braucht Vigil nicht: voll verwaltetes Gerät ohne Arbeitsprofil).
+     * Nur in der einen SDK-Weiche gebaut, deshalb NewApi unterdrückt.
+     */
+    @SuppressLint("NewApi")
+    private class AppFunktionenAb36(private val dpm: DevicePolicyManager) : AppFunktionenWeg {
+        override fun vorhanden(): Boolean = true
+
+        override fun gesperrt(): Boolean =
+            dpm.appFunctionsPolicy == DevicePolicyManager.APP_FUNCTIONS_DISABLED
+
+        override fun schalten(an: Boolean) {
+            dpm.appFunctionsPolicy = if (an) {
+                DevicePolicyManager.APP_FUNCTIONS_DISABLED
+            } else {
+                DevicePolicyManager.APP_FUNCTIONS_NOT_CONTROLLED_BY_POLICY
+            }
+        }
+    }
+
+    /** API 35: App Functions gibt es nicht – nie unterstützt, nie gesetzt. */
+    private object AppFunktionenOhne : AppFunktionenWeg {
+        override fun vorhanden(): Boolean = false
+
+        override fun gesperrt(): Boolean = false
+
+        override fun schalten(an: Boolean) {
+            throw UnsupportedOperationException("App Functions erst ab API 36")
         }
     }
 

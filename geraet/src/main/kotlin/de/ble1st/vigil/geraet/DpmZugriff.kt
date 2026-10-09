@@ -155,6 +155,15 @@ interface DpmZugriff {
 
     fun berechtigungsRichtlinieSetzen(richtlinie: Int)
 
+    /** App Functions (Cross-App-Orchestrierung) steuerbar: `setAppFunctionsPolicy` erst ab API 36 (V-06). */
+    fun appFunktionenUnterstuetzt(): Boolean
+
+    /** `getAppFunctionsPolicy() == APP_FUNCTIONS_DISABLED` (API 36; auf API 35 nicht vorhanden). */
+    fun appFunktionenGesperrt(): Boolean
+
+    /** `setAppFunctionsPolicy` (API 36): an = APP_FUNCTIONS_DISABLED, aus = nicht gesteuert. */
+    fun appFunktionenSetzen(an: Boolean)
+
     /** `setPackagesSuspended`; Rückgabe: Pakete, die Android **nicht** umgestellt hat. */
     fun pausieren(pakete: List<String>, an: Boolean): List<String>
 

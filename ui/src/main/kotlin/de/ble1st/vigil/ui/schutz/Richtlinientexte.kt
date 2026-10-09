@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 50 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 51 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -233,6 +233,11 @@ object Richtlinientexte {
             R.string.rl_apps_control,
             R.string.rl_apps_control_text,
             "UserManager.DISALLOW_APPS_CONTROL",
+        ),
+        "app_functions" to Text(
+            R.string.rl_app_functions,
+            R.string.rl_app_functions_text,
+            "DevicePolicyManager.setAppFunctionsPolicy (API 36)",
         ),
         "config_date_time" to Text(
             R.string.rl_config_date_time,

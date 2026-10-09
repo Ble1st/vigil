@@ -37,11 +37,11 @@ class MassnahmenTest {
     fun `jede Katalog-ID hat genau eine Massnahme mit passender Wirkungsart`() {
         val luecken = Massnahmenluecken.pruefen(tabelle)
         assertTrue(luecken.toString(), luecken.vollstaendig)
-        assertEquals(50, tabelle.alle().size)
+        assertEquals(51, tabelle.alle().size)
         assertEquals(Katalog.ids, tabelle.alle().map { it.id }.toSet())
         val je = tabelle.alle().groupingBy { it.wirkung }.eachCount()
         assertEquals(mapOf(Wirkungsart.RESTRIKTION to 18, Wirkungsart.KEYGUARD_BIT to 4,
-            Wirkungsart.DPM_METHODE to 19, Wirkungsart.APP_LOGIK to 9), je)
+            Wirkungsart.DPM_METHODE to 20, Wirkungsart.APP_LOGIK to 9), je)
     }
 
     @Test
@@ -101,6 +101,20 @@ class MassnahmenTest {
     }
 
     @Test
+    fun `V-06 App-Funktionen - DPM-Richtlinie erst ab API 36, sonst nicht unterstuetzt`() {
+        val a = m("app_functions")
+        assertTrue(a.unterstuetzt())
+        assertTrue(a.setzen(true).isSuccess)
+        assertTrue(z.appFunktionen)
+        assertEquals(true, a.ist())
+        assertTrue(a.setzen(false).isSuccess)
+        assertFalse(z.appFunktionen)
+        assertEquals(false, a.ist())
+        z.appFunktionenUnterstuetztWert = false
+        assertFalse("API 35: nicht vorhanden", a.unterstuetzt())
+    }
+
+    @Test
     fun `Keyguard-Bits ueberschneiden sich nicht und lassen fremde Bits stehen`() {
         val bits = Massnahmentabelle.KEYGUARD_BITS.values.toList()
         bits.forEachIndexed { i, a -> bits.drop(i + 1).forEach { b -> assertEquals(0, a and b) } }
@@ -154,6 +168,8 @@ class MassnahmenTest {
         assertFalse(m("frp_policy").unterstuetzt())
         z.threadNetzwerkUnterstuetztWert = false
         assertFalse(m("thread_network").unterstuetzt())
+        z.appFunktionenUnterstuetztWert = false
+        assertFalse(m("app_functions").unterstuetzt())
         z.funktionen.clear()
         assertFalse(m("dhcp_hostname").unterstuetzt())
         assertTrue(m("debugging").unterstuetzt())
@@ -251,7 +267,7 @@ class MassnahmenTest {
 
     @Test
     fun `Soll-Abgleich mit echter Tabelle - neue API-36-IDs abweichend, Reparatur nur einschaltend`() {
-        val ids = setOf(KatalogId("thread_network"), KatalogId("auto_time_zone"))
+        val ids = setOf(KatalogId("thread_network"), KatalogId("auto_time_zone"), KatalogId("app_functions"))
         val soll = Soll(Richtlinienwahl(stufe = null, ein = ids), ids)
         val unterstuetzt = tabelle.alle().filter { it.unterstuetzt() }.map { it.id }.toSet()
         val ist: (KatalogId) -> Boolean? = { tabelle.finde(it)?.ist() }
@@ -266,8 +282,13 @@ class MassnahmenTest {
         assertNull(danach.auftrag)
 
         z.threadNetzwerkUnterstuetztWert = false
+        z.appFunktionenUnterstuetztWert = false
         assertTrue("nicht unterstuetzte IDs zaehlen nie",
-            SollAbgleich.bewerten(soll, ist, unterstuetzt - KatalogId("thread_network")).ruhig)
+            SollAbgleich.bewerten(
+                soll,
+                ist,
+                unterstuetzt - KatalogId("thread_network") - KatalogId("app_functions"),
+            ).ruhig)
     }
 
     @Test

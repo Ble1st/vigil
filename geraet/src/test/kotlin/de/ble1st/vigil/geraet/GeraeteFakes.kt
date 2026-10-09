@@ -5,7 +5,8 @@ import android.app.admin.DevicePolicyManager
 /**
  * [DpmZugriff] im Speicher: verhält sich wie ein gehorsames System (Setzen ändert den gelesenen Wert). Schalter
  * für Fehlerbilder: [deviceOwner], [hauptfaden], [funktionen], [dhcpAntwortet], [eingabeAbgelehnt],
- * [usbAbschaltbar], [frpUnterstuetzt], [lesenWirft], [dnsCode].
+ * [usbAbschaltbar], [frpUnterstuetzt], [threadNetzwerkUnterstuetztWert], [appFunktionenUnterstuetztWert],
+ * [lesenWirft], [dnsCode].
  */
 class FakeDpmZugriff : DpmZugriff {
     var deviceOwner = true
@@ -16,6 +17,7 @@ class FakeDpmZugriff : DpmZugriff {
     var usbAbschaltbarWert = true
     var frpUnterstuetztWert = true
     var threadNetzwerkUnterstuetztWert = true
+    var appFunktionenUnterstuetztWert = true
     var lesenWirft = false
     var dnsCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
 
@@ -41,6 +43,7 @@ class FakeDpmZugriff : DpmZugriff {
     var autoZeit = false
     var autoZeitzone = false
     var berechtigung = DevicePolicyManager.PERMISSION_POLICY_PROMPT
+    var appFunktionen = false
     val pausiert = sortedSetOf<String>()
     val nichtPausierbar = mutableSetOf<String>()
     var gesperrt = 0
@@ -64,6 +67,14 @@ class FakeDpmZugriff : DpmZugriff {
     }
 
     override fun threadNetzwerkUnterstuetzt() = threadNetzwerkUnterstuetztWert
+
+    override fun appFunktionenUnterstuetzt() = appFunktionenUnterstuetztWert
+
+    override fun appFunktionenGesperrt() = lies(appFunktionen)
+
+    override fun appFunktionenSetzen(an: Boolean) {
+        appFunktionen = an
+    }
 
     override fun keyguardBits() = lies(keyguard)
 
