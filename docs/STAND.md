@@ -2101,6 +2101,27 @@ so:
 | Predictive Back default-on (ab targetSdk 36) | **erfüllt** | Nicht deaktiviert (`enableOnBackInvokedCallback` nicht gesetzt); keine Seite ersetzt die Gesten-Navigation – Back wird nur bewusst verschluckt, wo nicht navigiert werden soll (Einführung: Schritte nicht überspringbar; Kiosk: `zurueckSperre`; geöffneter Detail-Dialog) |
 | Play-Pflicht „target API 36 ab 31.08.2026“ | **N/A** | Kein Play-Vertrieb (Sideload/Device Owner, Selbstupdate aus Datei) – die Play-Pflicht betrifft Vigil nicht |
 
+## Doze und der 6-h-Takt
+
+Die Wächter laufen über WorkManager-Takte (`KEEP`, keine Bedingungen; M4 Dl. 1): `vigil_6h`
+(`SechsStundenLauf`: Soll-Abgleich, Kettenprüfung, Flutschutz abschließen, Termin-Selbstheilung), `vigil_24h`,
+`vigil_7d` – geplant beim Prozessstart und im Boot-Abgleich. Dazu beschleunigte Boot-Arbeit (expedited) nach
+`BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` und `setAndAllowWhileIdle` nur für den Inaktivitäts-Neustart.
+
+**Erwartete Drift (dokumentiertes Plattformverhalten, V-10):** In Doze werden Periodic Works in Maintenance
+Windows verschoben (`developer.android.com/develop/background-work/background-tasks/persistent`) – der
+6-h-Takt ist **kein Echtzeit-Takt**, im Doze läuft er später als alle 6 h. Bewusst so; kompensiert durch:
+
+1. **Boot-Abgleich** nach jedem Start: Selbsttest, Soll-Abgleich, Takte planen (beschleunigt, expedited).
+2. **Ereignis-Empfänger:** Ein Teil der Wächter läuft ereignisgesteuert statt taktgesteuert (Beobachter:
+   Bedienungshilfen, Pakete, ADB, AppOps; `BILDSCHIRM_AUS`/`ENTSPERRT` als eigene Ereignisarten).
+3. **„Jetzt prüfen“** (Wächter-Seite, `Dienste.gesamtlauf`): Gesamtlauf aller Wächter und immer Soll-Abgleich
+   auf Knopfdruck; bei offenem Ausfall prüfen Prozessstart, 6-h-Takt und „Jetzt prüfen“ sofort erneut
+   (Ausfall-Ablösung 0.8.1, Protokollzeile „wieder in Ordnung“).
+
+Optional, noch nicht umgesetzt (V-10): `setExpedited` für den 6-h-Lauf nach einem offenen Wächter-Ausfall –
+expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
+
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
