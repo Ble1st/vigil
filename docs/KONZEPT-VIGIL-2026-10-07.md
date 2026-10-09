@@ -32,7 +32,7 @@ wartbar sein: Jede Funktion muss den Satz „ohne sie wäre das Gerät messbar s
 
 | Größe | Warden (vc57) | Vigil (Ziel) | Beleg Warden |
 |---|---|---|---|
-| Kotlin `main` | 323 Dateien, 65 908 Zeilen | ≤ 12 000 Zeilen | Review §3.1 |
+| Kotlin `main` | 323 Dateien, 65 908 Zeilen | ≤ 12 000 Zeilen; **Ist 35 596 gesamt / 25 812 code-only – Ziel überholt**, siehe Stand | Review §3.1 |
 | Rust eigen / vendor | 16 042 / 809 674 Zeilen | 0 | Review §3.1 |
 | Änderungswege | 24 → 1 Durchgang + 13 begründete Ausnahmen | 1 Durchgang, 0 Ausnahmen für Richtlinien | Review §2.2, W1 §1.3 |
 | Katalog sichtbar | 87 → 26 offen + 38 eingeklappt | 26 Kern + ≤ 12 Experte, Rest gar nicht im Code | W2 §2 |
@@ -43,6 +43,15 @@ wartbar sein: Jede Funktion muss den Satz „ohne sie wäre das Gerät messbar s
 | Regel-Auslöser × Aktionen | 24 × 7, freier Regel-Editor | feste Reaktionstabelle (13 Ereignisarten × 3 Aktionen) | `sentinel/RuleEngine.kt:74,153` |
 | SDK-Weichen | 146 `VERSION_CODES`-Verweise, davon 134 unter API 35 | nur API 36 (heute 3 Stellen) | `grep` im Warden-Code |
 | Activities | 28 + Alias | 1 (+ PIN-Seite, Kachel-Entschärfen) | Review §1.6 |
+
+**Stand Zielgröße (09.10.2026, V-15):** Das Ziel „≤ 12 000 Zeilen Kotlin `main`“ ist mit **35 596 Zeilen
+gesamt (25 812 code-only)** etwa 3× überschritten, vor allem durch `:kern` (12 481) und `:ui` (10 057). Das
+Wachstum ist funktional begründet (M4–M7: Wächter, Berichte, Kiosk, Update, Sicherheit) bei hoher
+Doku-Dichte; die Architektur steht (ein Änderungspfad, Modulgrenzen, Konsist grün). Der geplante `:ui`-Split
+nach Bereichen (`:ui-Schutz`/`:ui-Waechter`/…) ist **zurückgestellt** – zu riskant für die parallele
+Umsetzung (gleichzeitige Agenten-Arbeit an vielen Dateien; der Split träfe Modulregeln, Importe und
+Konsist-Regeln auf einmal). Nichts an der Architektur wird geändert; das Ziel wird neu gefasst, sobald der
+Split wieder auf dem Tisch liegt (Bericht Abschnitt 5, V-15).
 
 **Bewusst weg:** Rust-Prüfkern mit JNI, Kotlin-Notbetrieb, Absturz-Riegel und Vektorspiegel; PC-Werkzeug
 `warden-kontrolle` mit Kopplung/QR-Folge; Sentinel-Kiosk und Fremd-App-Kiosk; freier Regel-Editor; Duress-PIN-Löschen und
