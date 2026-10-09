@@ -20,6 +20,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 /** Application mit Laufzeit für den Prozessanker; der Strang führt sofort aus (Test). */
 class TestWirt : Application(), LaufzeitWirt {
@@ -112,7 +113,10 @@ class AnkerTest {
         strang.einreihen { fertig.countDown() }
         assertTrue(fertig.await(10, TimeUnit.SECONDS))
         assertEquals((0 until 200).filter { it != 50 }, folge.toList())
-        assertEquals(42, strang.warten(5_000) { 42 })
-        assertTrue("nie der Hauptfaden", strang.warten(5_000) { Looper.myLooper() != Looper.getMainLooper() } == true)
+        assertEquals(42, runBlocking { strang.warten(5_000) { 42 } })
+        assertTrue(
+            "nie der Hauptfaden",
+            runBlocking { strang.warten(5_000) { Looper.myLooper() != Looper.getMainLooper() } } == true,
+        )
     }
 }

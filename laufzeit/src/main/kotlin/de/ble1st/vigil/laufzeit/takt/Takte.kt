@@ -2,13 +2,13 @@ package de.ble1st.vigil.laufzeit.takt
 
 import android.content.Context
 import android.util.Log
+import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.ble1st.vigil.laufzeit.Laufzeit
@@ -66,13 +66,15 @@ object Takte {
 /**
  * Gemeinsame Hülle der Vigil-Worker: holt die [Laufzeit] der Application und führt [lauf] **auf dem Strang** aus
  * (höchstens [FRIST_MS]; WorkManager gibt 10 min). Ohne Laufzeit (nicht verdrahtet) ⇒ `failure`.
+ * `CoroutineWorker` (V-16): `doWork` ist suspend und ruft die suspend-Variante `strang.warten` – die frühere
+ * `runBlocking`-Brücke auf dem Worker-Faden entfällt.
  */
-abstract class VigilWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+abstract class VigilWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     abstract val name: String
 
     abstract fun lauf(l: Laufzeit): String
 
-    override fun doWork(): Result {
+    override suspend fun doWork(): Result {
         val l = (applicationContext as? LaufzeitWirt)?.laufzeit ?: return Result.failure()
         val text = l.strang.warten(FRIST_MS) { lauf(l) }
         Log.i(LOG, "$name: ${text ?: "Frist überschritten oder gescheitert"}")
