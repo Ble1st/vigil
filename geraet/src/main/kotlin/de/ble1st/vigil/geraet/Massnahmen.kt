@@ -1,5 +1,6 @@
 package de.ble1st.vigil.geraet
 
+import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
 import android.app.admin.SystemUpdatePolicy
 import android.content.pm.PackageManager
@@ -77,7 +78,7 @@ interface Geraetemassnahme : Massnahme {
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 48 Einträge (17
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 49 Einträge (18
  * Nutzerrestriktionen, 4 Keyguard-Bits, 18 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
@@ -118,6 +119,8 @@ class Massnahmentabelle(
         restriktion("safe_boot", UserManager.DISALLOW_SAFE_BOOT),
         restriktion("wifi_state", UserManager.DISALLOW_CHANGE_WIFI_STATE, PackageManager.FEATURE_WIFI),
         restriktion("bluetooth", UserManager.DISALLOW_BLUETOOTH, PackageManager.FEATURE_BLUETOOTH),
+        // V-04: erst ab API 36 wirksam (Weiche in AndroidDpmZugriff), sonst wirkungslose Restriktion.
+        restriktion("thread_network", threadNetzwerkSchluessel(), unterstuetzt = z::threadNetzwerkUnterstuetzt),
         restriktion("install_apps", UserManager.DISALLOW_INSTALL_APPS),
         restriktion("uninstall_apps", UserManager.DISALLOW_UNINSTALL_APPS),
         restriktion("apps_control", UserManager.DISALLOW_APPS_CONTROL),
@@ -248,12 +251,17 @@ class Massnahmentabelle(
         merker.schreiben(if (an) alt + id else alt - id).getOrThrow()
     }
 
-    private fun restriktion(id: String, schluessel: String, funktion: String? = null) = Eintrag(
+    private fun restriktion(
+        id: String,
+        schluessel: String,
+        funktion: String? = null,
+        unterstuetzt: () -> Boolean = { true },
+    ) = Eintrag(
         KatalogId(id).also { restriktionen[schluessel] = it },
         Wirkungsart.RESTRIKTION,
         lesen = { schluessel in z.restriktionen() },
         schreiben = { an -> z.restriktionSetzen(schluessel, an) },
-        unterstuetztWenn = { funktion == null || z.hatFunktion(funktion) },
+        unterstuetztWenn = { (funktion == null || z.hatFunktion(funktion)) && unterstuetzt() },
     )
 
     private fun keyguard(id: String, bit: Int = KEYGUARD_BITS.getValue(id)) = Eintrag(
@@ -323,6 +331,10 @@ class Massnahmentabelle(
         )
 
         private const val AUTO_TIME = "auto_time"
+
+        /** `UserManager.DISALLOW_THREAD_NETWORK` – erst ab API 36 (V-04); Zugriff nur über die eine SDK-Weiche. */
+        @SuppressLint("NewApi")
+        private fun threadNetzwerkSchluessel(): String = UserManager.DISALLOW_THREAD_NETWORK
         private const val DNS_HOST = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
         private const val PERSONAL = DevicePolicyManager.WIFI_SECURITY_PERSONAL
         private const val AUTO_DENY = DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY

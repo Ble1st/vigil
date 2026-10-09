@@ -15,6 +15,7 @@ class FakeDpmZugriff : DpmZugriff {
     var eingabeAbgelehnt = false
     var usbAbschaltbarWert = true
     var frpUnterstuetztWert = true
+    var threadNetzwerkUnterstuetztWert = true
     var lesenWirft = false
     var dnsCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
 
@@ -60,6 +61,8 @@ class FakeDpmZugriff : DpmZugriff {
     override fun restriktionSetzen(schluessel: String, an: Boolean) {
         if (an) restriktionen += schluessel else restriktionen -= schluessel
     }
+
+    override fun threadNetzwerkUnterstuetzt() = threadNetzwerkUnterstuetztWert
 
     override fun keyguardBits() = lies(keyguard)
 

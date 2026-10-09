@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Pruefregel
 import de.ble1st.vigil.kern.modell.Risiko
 import de.ble1st.vigil.kern.modell.Wirkungsart
+import de.ble1st.vigil.kern.modell.Zuordnung
 import de.ble1st.vigil.kern.modell.ids
 import de.ble1st.vigil.kern.ports.Massnahmenluecken
 import de.ble1st.vigil.kern.pruefstelle.Relevanz
@@ -31,14 +32,24 @@ class KatalogTest {
     }
 
     @Test
-    fun `die Experte-Eintraege aus Plan 4_1 und Konzept 2_2 sind da`() {
+    fun `die Experte-Eintraege sind da (Plan 4_1, Konzept 2_2, Bericht V-04)`() {
         val erwartet = ids(
-            "wifi_state", "bluetooth", "install_apps", "uninstall_apps", "apps_control", "config_date_time",
-            "auto_time",
+            "wifi_state", "bluetooth", "thread_network", "install_apps", "uninstall_apps", "apps_control",
+            "config_date_time", "auto_time",
             "permission_policy_auto_deny", "network_logging", "daily_reboot", "usb_data_signaling", "safe_boot",
             "private_dns_enforced", "location_enforce", "required_password_complexity",
         )
         assertEquals(erwartet, Katalog.auf(Ebene.EXPERTE))
+    }
+
+    @Test
+    fun `V-04 - thread_network ist Experte-Restriktion ohne Aussperr-Relevanz`() {
+        val t = checkNotNull(Katalog.finde(KatalogId("thread_network")))
+        assertEquals(Zuordnung.EXPERTE, t.zuordnung)
+        assertEquals(Wirkungsart.RESTRIKTION, t.wirkung)
+        assertEquals(Risiko.KOMFORTVERLUST, t.risiko)
+        assertTrue(t.pruefregeln.isEmpty())
+        assertFalse(t.aussperrRelevant)
     }
 
     @Test
@@ -94,6 +105,6 @@ class KatalogTest {
     private companion object {
         const val KERN = 26
         const val ZUSATZ = 7
-        const val EXPERTE = 15
+        const val EXPERTE = 16
     }
 }

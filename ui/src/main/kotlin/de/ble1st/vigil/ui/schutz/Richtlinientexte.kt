@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 48 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 49 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -213,6 +213,11 @@ object Richtlinientexte {
             R.string.rl_bluetooth,
             R.string.rl_bluetooth_text,
             "UserManager.DISALLOW_BLUETOOTH",
+        ),
+        "thread_network" to Text(
+            R.string.rl_thread_network,
+            R.string.rl_thread_network_text,
+            "UserManager.DISALLOW_THREAD_NETWORK (API 36)",
         ),
         "install_apps" to Text(
             R.string.rl_install_apps,

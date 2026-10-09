@@ -33,6 +33,12 @@ interface DpmZugriff {
 
     fun restriktionSetzen(schluessel: String, an: Boolean)
 
+    /**
+     * Thread-Netzwerk (Matter/IoT-Funk) sperrbar: `UserManager.DISALLOW_THREAD_NETWORK` gibt es erst ab API 36 –
+     * auf API 35 wäre die Restriktion eine wirkungslose Leiche (V-04, Bericht 09.10.).
+     */
+    fun threadNetzwerkUnterstuetzt(): Boolean
+
     fun keyguardBits(): Int
 
     fun keyguardBitsSetzen(bits: Int)

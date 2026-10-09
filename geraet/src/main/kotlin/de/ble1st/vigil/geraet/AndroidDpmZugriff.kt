@@ -23,7 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * **Die einzige SDK-Weiche von Vigil** (Plan §6.4 Regel 7, Konzept §5a): Ab API 36 gibt es `setAutoTimePolicy` (sperrt
  * den Schalter, kennt „nicht gesteuert“), auf API 35 nur `setAutoTimeEnabled`; dazu liest Vigil ab API 36 den
- * Erweiterten Schutz (`AdvancedProtectionManager`, M7 Dl. 2) – beides wählt dieselbe Weiche ([plattform]).
+ * Erweiterten Schutz (`AdvancedProtectionManager`, M7 Dl. 2) und die Thread-Netzwerk-Restriktion
+ * (`UserManager.DISALLOW_THREAD_NETWORK`, V-04) ist erst ab API 36 wirksam – alles wählt dieselbe Weiche
+ * ([plattform]).
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context) : DpmZugriff {
@@ -41,9 +43,9 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     /** Die eine SDK-Weiche: alles, was es erst ab Android 16 gibt, entsteht nur hier. */
     private val plattform: Plattformwege = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-        Plattformwege(ZeitRichtlinie(dpmDienst, admin), ErweiterterSchutzAb36(app))
+        Plattformwege(ZeitRichtlinie(dpmDienst, admin), ErweiterterSchutzAb36(app), threadNetzwerk = true)
     } else {
-        Plattformwege(ZeitSchalter(dpmDienst, admin), ErweiterterSchutzLeser.OHNE)
+        Plattformwege(ZeitSchalter(dpmDienst, admin), ErweiterterSchutzLeser.OHNE, threadNetzwerk = false)
     }
     private val zeit: Zeitweg get() = plattform.zeit
 
@@ -69,6 +71,8 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun restriktionSetzen(schluessel: String, an: Boolean) =
         if (an) dpm.addUserRestriction(admin, schluessel) else dpm.clearUserRestriction(admin, schluessel)
+
+    override fun threadNetzwerkUnterstuetzt(): Boolean = plattform.threadNetzwerk
 
     override fun keyguardBits(): Int = dpm.getKeyguardDisabledFeatures(admin)
 
@@ -260,8 +264,12 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private fun wlan(): WifiManager =
         app.getSystemService(WifiManager::class.java) ?: throw UnsupportedOperationException("kein WLAN-Dienst")
 
-    /** Was die SDK-Weiche wählt: Zeitweg (L8) und Erweiterter Schutz (Android 16, nur lesen). */
-    private class Plattformwege(val zeit: Zeitweg, val schutz: ErweiterterSchutzLeser)
+    /** Was die SDK-Weiche wählt: Zeitweg (L8), Erweiterter Schutz (Android 16, nur lesen), Thread-Netzwerk (V-04). */
+    private class Plattformwege(
+        val zeit: Zeitweg,
+        val schutz: ErweiterterSchutzLeser,
+        val threadNetzwerk: Boolean,
+    )
 
     /** Automatische Zeit (L8): Teil der einen SDK-Weiche. */
     private interface Zeitweg {

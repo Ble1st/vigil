@@ -3,14 +3,18 @@ package de.ble1st.vigil.geraet
 import android.app.admin.DevicePolicyManager
 import android.os.UserManager
 import de.ble1st.vigil.kern.katalog.Katalog
+import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Komplexitaet
+import de.ble1st.vigil.kern.modell.Richtlinienwahl
+import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Updatefenster
 import de.ble1st.vigil.kern.modell.Wirkungsart
 import de.ble1st.vigil.kern.ports.Massnahmenluecken
 import de.ble1st.vigil.kern.selbsttest.Selbsttest
 import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
+import de.ble1st.vigil.kern.waechter.SollAbgleich
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,20 +37,21 @@ class MassnahmenTest {
     fun `jede Katalog-ID hat genau eine Massnahme mit passender Wirkungsart`() {
         val luecken = Massnahmenluecken.pruefen(tabelle)
         assertTrue(luecken.toString(), luecken.vollstaendig)
-        assertEquals(48, tabelle.alle().size)
+        assertEquals(49, tabelle.alle().size)
         assertEquals(Katalog.ids, tabelle.alle().map { it.id }.toSet())
         val je = tabelle.alle().groupingBy { it.wirkung }.eachCount()
-        assertEquals(mapOf(Wirkungsart.RESTRIKTION to 17, Wirkungsart.KEYGUARD_BIT to 4,
+        assertEquals(mapOf(Wirkungsart.RESTRIKTION to 18, Wirkungsart.KEYGUARD_BIT to 4,
             Wirkungsart.DPM_METHODE to 18, Wirkungsart.APP_LOGIK to 9), je)
     }
 
     @Test
     fun `E-65 Restriktion zu Katalog-ID fuer jede Restriktions-Massnahme`() {
         val restriktionen = tabelle.alle().filter { it.wirkung == Wirkungsart.RESTRIKTION }
-        assertEquals(17, restriktionen.size)
+        assertEquals(18, restriktionen.size)
         assertEquals(KatalogId("usb_file_transfer"), tabelle.idFuerRestriktion("no_usb_file_transfer"))
         assertEquals(KatalogId("cellular_2g"), tabelle.idFuerRestriktion("no_cellular_2g"))
         assertEquals(KatalogId("location_enforce"), tabelle.idFuerRestriktion("no_config_location"))
+        assertEquals(KatalogId("thread_network"), tabelle.idFuerRestriktion("no_thread_network"))
         assertEquals(null, tabelle.idFuerRestriktion("no_install_unknown_sources_globally"))
     }
 
@@ -80,6 +85,19 @@ class MassnahmenTest {
         m("usb_otg").setzen(false)
         val rest = setOf(UserManager.DISALLOW_USB_FILE_TRANSFER, UserManager.DISALLOW_CONFIG_DATE_TIME)
         assertEquals(rest, z.restriktionen)
+    }
+
+    @Test
+    fun `V-04 Thread-Netzwerk - Restriktion erst ab API 36, sonst nicht unterstuetzt`() {
+        val t = m("thread_network")
+        assertTrue(t.unterstuetzt())
+        assertTrue(t.setzen(true).isSuccess)
+        assertTrue(UserManager.DISALLOW_THREAD_NETWORK in z.restriktionen)
+        assertEquals(true, t.ist())
+        assertTrue(t.setzen(false).isSuccess)
+        assertEquals(false, t.ist())
+        z.threadNetzwerkUnterstuetztWert = false
+        assertFalse("API 35: wirkungslose Restriktion nicht als unterstuetzt melden", t.unterstuetzt())
     }
 
     @Test
@@ -134,6 +152,8 @@ class MassnahmenTest {
         assertTrue("trotzdem gesetzt ⇒ Fehler", m("usb_data_signaling").setzen(true).isFailure)
         z.frpUnterstuetztWert = false
         assertFalse(m("frp_policy").unterstuetzt())
+        z.threadNetzwerkUnterstuetztWert = false
+        assertFalse(m("thread_network").unterstuetzt())
         z.funktionen.clear()
         assertFalse(m("dhcp_hostname").unterstuetzt())
         assertTrue(m("debugging").unterstuetzt())
@@ -219,6 +239,26 @@ class MassnahmenTest {
         m("location_enforce").setzen(false)
         assertFalse("den Standort schaltet der Nutzer selbst wieder ein", z.standort)
         assertEquals(false, m("location_enforce").ist())
+    }
+
+    @Test
+    fun `Soll-Abgleich mit echter Tabelle - V-04 thread_network abweichend, Reparatur nur einschaltend`() {
+        val id = KatalogId("thread_network")
+        val soll = Soll(Richtlinienwahl(stufe = null, ein = setOf(id)), setOf(id))
+        val unterstuetzt = tabelle.alle().filter { it.unterstuetzt() }.map { it.id }.toSet()
+        val ist: (KatalogId) -> Boolean? = { tabelle.finde(it)?.ist() }
+
+        val b = SollAbgleich.bewerten(soll, ist, unterstuetzt)
+        assertEquals(setOf(id), b.abweichend)
+        assertEquals(Auftrag.Abgleich(setOf(id)), b.auftrag)
+
+        assertTrue(m("thread_network").setzen(true).isSuccess)
+        val danach = SollAbgleich.bewerten(soll, ist, unterstuetzt)
+        assertTrue(danach.ruhig)
+        assertNull(danach.auftrag)
+
+        z.threadNetzwerkUnterstuetztWert = false
+        assertTrue("nicht unterstuetzte IDs zaehlen nie", SollAbgleich.bewerten(soll, ist, unterstuetzt - id).ruhig)
     }
 
     @Test
