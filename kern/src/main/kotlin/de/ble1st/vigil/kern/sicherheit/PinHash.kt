@@ -54,17 +54,21 @@ class PinHash internal constructor(val iterationen: Int, private val salz: ByteA
 enum class Pinpruefung { PASST, PASST_NICHT, NICHT_PRUEFBAR }
 
 /**
- * PBKDF2-HMAC-SHA256 mit Keystore-Pfeffer (Plan §2.7). **Parameter aus Warden übernommen**
- * (`PinHashing.PBKDF2_ITERATIONS_V3 = 120 000`, Salz 16 Byte, Wert 256 Bit): Der Pfeffer ist ein nicht
- * exportierbarer Keystore-HMAC – ohne das Gerät lässt sich offline nichts durchprobieren, die Iterationen bremsen
- * nur zusätzlich. Eine Anhebung (OWASP 2023 nennt 600 000) wird am Core-M6 in M2 gemessen (Ziel ≈ 250–400 ms je
- * Prüfung inkl. HMAC; fünf Codes werden je Eingabe geprüft) und geht ohne neues Format.
+ * PBKDF2-HMAC-SHA256 mit Keystore-Pfeffer (Plan §2.7). **Iterationen nach OWASP angehoben** (V-01,
+ * 09.10.2026): Das OWASP Password Storage Cheat Sheet empfiehlt 600 000 Iterationen für PBKDF2-HMAC-SHA256.
+ * Vigil übernahm zunächst 120 000 aus Warden v3 (`PinHashing.PBKDF2_ITERATIONS_V3`); Salz (16 Byte) und Wert
+ * (256 Bit) bleiben. Der Pfeffer ist ein nicht exportierbarer Keystore-HMAC – ohne das Gerät lässt sich offline
+ * nichts durchprobieren, die Iterationen sind die zweite Linie. Die Laufzeitmessung am Core-M6 (Ziel ≈ 250–400 ms
+ * je Prüfung inkl. HMAC; fünf Codes werden je Eingabe geprüft) bleibt ein Folge-Test (Emulatortest) und ist nicht
+ * Teil dieser Änderung. Bestehende Hashes mit weniger Iterationen werden nach der nächsten richtigen Eingabe neu
+ * berechnet ([anheben]) – ohne neues Format.
  *
  * Geheimnisse kommen als `CharArray`; der Aufrufer überschreibt sie, interne Kopien werden hier überschrieben.
  * Ohne Pfeffer wird nichts gespeichert (fail-closed; Warden fiel auf ungepfeffert zurück).
  */
 object PinVerfahren {
-    const val ITERATIONEN: Int = 120_000
+    /** OWASP-Empfehlung für PBKDF2-HMAC-SHA256 (V-01); Anhebung ohne Formatwechsel ([anheben]). */
+    const val ITERATIONEN: Int = 600_000
     const val SALZ_BYTES: Int = 16
     const val WERT_BYTES: Int = 32
     private const val BITS_JE_BYTE = 8
