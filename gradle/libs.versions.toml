@@ -27,6 +27,12 @@ konsist = "0.17.3"
 robolectric = "4.17"
 robolectricAndroidAll = "17-robolectric-15733970-i7"
 roborazzi = "1.76.0"
+# V-05: Baseline-Profil – androidx.baselineprofile-Plugin (nur :app, Convention-Plugin vigil.baselineprofile)
+# und die Laufzeitbibliothek androidx.profileinstaller.
+baselineprofile = "1.5.0"
+profileinstaller = "1.4.1"
+# V-05: Macrobenchmark-Modul :benchmark (androidx.benchmark).
+benchmark = "1.5.0"
 androidxTestExt = "1.3.0"
 espressoCore = "3.7.0"
 # detekt 1.23.8 (letzte stabile; 2.0 nur Alpha) läuft als eigenständiges CLI (vigil.detekt), nicht als Gradle-Plugin.
@@ -65,6 +71,8 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 robolectric-android-all = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAll" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExt" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 detekt-cli = { group = "io.gitlab.arturbosch.detekt", name = "detekt-cli", version.ref = "detekt" }
@@ -74,6 +82,9 @@ android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", ve
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 compose-gradle-plugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
 roborazzi-gradle-plugin = { group = "io.github.takahirom.roborazzi", name = "roborazzi-gradle-plugin", version.ref = "roborazzi" }
+# V-05: androidx.baselineprofile-Plugin als Laufzeitabhängigkeit des Convention-Plugins vigil.baselineprofile
+# (build-logic/konvention) – :app wendet nur vigil.baselineprofile an, nicht das androidx-Plugin direkt.
+androidx-baselineprofile-gradle-plugin = { group = "androidx.baselineprofile", name = "androidx.baselineprofile.gradle.plugin", version.ref = "baselineprofile" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

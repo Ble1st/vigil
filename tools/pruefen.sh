@@ -23,6 +23,11 @@ if [[ "$IST" != "$ERWARTET" ]]; then
 fi
 echo "pruefen: Gradle-Wrapper ok ($IST)"
 
+# V-05: Baseline-Profil vorhanden (nur Existenz prüfen – kein Emulator/Benchmark im Pflichtlauf).
+PROFIL="app/src/main/baseline-prof.txt"
+[[ -s "$PROFIL" ]] || { echo "pruefen: $PROFIL fehlt oder ist leer (V-05 Baseline-Profil)" >&2; exit 1; }
+echo "pruefen: Baseline-Profil vorhanden ($PROFIL)"
+
 if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME:-}/bin/java" ]]; then
     JAVA_HOME="$(ls -d "$HOME"/.gradle/jdks/jdk-25* 2>/dev/null | head -1 || true)"
 fi

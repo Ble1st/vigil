@@ -10,6 +10,10 @@ dependencies {
     compileOnly(libs.android.gradle.plugin)
     compileOnly(libs.kotlin.gradle.plugin)
     compileOnly(libs.compose.gradle.plugin)
+    // V-05: Das androidx.baselineprofile-Plugin als Laufzeitabhängigkeit – das Convention-Plugin
+    // vigil.baselineprofile (nur :app) wendet es per pluginManager an. So landet es auf dem Klassenpfad des
+    // Builds, ohne dass ein Modul das androidx-Plugin selbst deklarieren muss.
+    implementation(libs.androidx.baselineprofile.gradle.plugin)
 }
 
 gradlePlugin {
@@ -29,6 +33,10 @@ gradlePlugin {
         register("vigilAndroidApp") {
             id = "vigil.android.app"
             implementationClass = "de.ble1st.vigil.buildlogic.VigilAndroidAppPlugin"
+        }
+        register("vigilBaselineprofile") {
+            id = "vigil.baselineprofile"
+            implementationClass = "de.ble1st.vigil.buildlogic.VigilBaselineprofilePlugin"
         }
         register("vigilDetekt") {
             id = "vigil.detekt"

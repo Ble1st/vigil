@@ -1,0 +1,124 @@
+# Vigil – Baseline-Profil (V-05, Bericht Abschnitt 5)
+#
+# Kuratiert für den Kaltstart nach dem Boot: Klassen und heiße Methoden entlang der Startpfade
+# (Prozesswurzel → MainActivity → Compose → Startseite; dazu Katalog, Wächter und Einführung, die der
+# Wächter-Betrieb als Nächstes lädt). Format: [H][S][P]L<klasse>;[-><methode>(<argumente>)<rueckgabe>]
+# – H = hot (sofort AOT-kompiliert), „#“ leitet einen Kommentar ein.
+#
+# Regenerierung auf einem angeschlossenen Gerät/Emulator (nie im Pflichtlauf tools/pruefen.sh):
+#   1. Generator-Test mit BaselineProfileRule in app/src/androidTest anlegen (Paket de.ble1st.vigil;
+#      Start, Einführung, Katalog, Wächter durchlaufen).
+#   2. ./gradlew :app:generateR8testBaselineProfile
+#      (R8 wie Release, debug-signiert; alternativ :app:generateReleaseBaselineProfile. Das Plugin
+#      erzeugt Generate-Tasks nur für nicht-debuggbare Buildtypen – generateDebugBaselineProfile
+#      existiert in diesem Projekt nicht.)
+#   3. Diese Datei durch das erzeugte Ergebnis ersetzen und prüfen.
+#
+# Die Regeln stammen aus der Kuratierung der Startpfade; ein Generate-Lauf auf einem Gerät liefert
+# die gemessene Fassung. AGP bettet das Profil nur in nicht-debuggbare APKs ein (release, r8test –
+# verifiziert: assets/dexopt/baseline.prof in app-r8test.apk); Debug-APKs kompilieren und prüfen die
+# Datei nur (:app:compileDebugArtProfile). tools/pruefen.sh prüft nur, dass diese Datei existiert.
+
+# --- Anwendung: Prozesswurzel, Activity, Verdrahtung ---
+Lde/ble1st/vigil/VigilApplication;
+HLde/ble1st/vigil/VigilApplication;->onCreate()V
+HLde/ble1st/vigil/VigilApplication;-><init>()V
+Lde/ble1st/vigil/MainActivity;
+HLde/ble1st/vigil/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HLde/ble1st/vigil/MainActivity;-><init>()V
+Lde/ble1st/vigil/VigilAppKt;
+Lde/ble1st/vigil/Dienste;
+HLde/ble1st/vigil/Dienste;-><init>(Landroid/content/Context;Lde/ble1st/vigil/laufzeit/VigilStrang;)V
+Lde/ble1st/vigil/Bedienung;
+Lde/ble1st/vigil/Betriebsdienst;
+Lde/ble1st/vigil/Fensterschutz;
+Lde/ble1st/vigil/VigilDeviceAdminReceiver;
+
+# --- Oberfläche: Navigation, Startseite, Katalog, Wächter ---
+Lde/ble1st/vigil/ui/navigation/VigilNavigationKt;
+Lde/ble1st/vigil/ui/navigation/Seite;
+Lde/ble1st/vigil/ui/start/StartSeiteKt;
+Lde/ble1st/vigil/ui/start/StartViewModel;
+HLde/ble1st/vigil/ui/start/StartViewModel;-><init>(Lde/ble1st/vigil/ui/start/StartAbhaengigkeiten;)V
+Lde/ble1st/vigil/ui/start/StartZustand;
+Lde/ble1st/vigil/ui/start/Start;
+Lde/ble1st/vigil/ui/start/Einfuehrung;
+Lde/ble1st/vigil/ui/start/NichtVerwaltet;
+Lde/ble1st/vigil/ui/start/EinfuehrungViewModel;
+Lde/ble1st/vigil/ui/start/EinfuehrungZustand;
+Lde/ble1st/vigil/ui/schutz/KatalogSeiteKt;
+Lde/ble1st/vigil/ui/waechter/WaechterSeiteKt;
+
+# --- Design: Theme und Grundkomponenten ---
+Lde/ble1st/vigil/design/VigilTheme;
+Lde/ble1st/vigil/design/WaldFarben;
+Lde/ble1st/vigil/design/StatusFarben;
+Lde/ble1st/vigil/design/VigilAbstand;
+Lde/ble1st/vigil/design/VigilFormen;
+Lde/ble1st/vigil/design/VigilTypo;
+Lde/ble1st/vigil/design/Kontrast;
+Lde/ble1st/vigil/design/StatusStufe;
+Lde/ble1st/vigil/design/komponenten/VigilSeiteKt;
+Lde/ble1st/vigil/design/komponenten/VigilKarteKt;
+Lde/ble1st/vigil/design/komponenten/ListenKt;
+Lde/ble1st/vigil/design/komponenten/BadgesKt;
+Lde/ble1st/vigil/design/komponenten/StatusAussageKt;
+Lde/ble1st/vigil/design/komponenten/StatusBannerKt;
+Lde/ble1st/vigil/design/komponenten/SchalterZeileKt;
+Lde/ble1st/vigil/design/komponenten/VigilDialogKt;
+Lde/ble1st/vigil/design/komponenten/PinZiffernblockKt;
+
+# --- Kern: Katalog, Prüfstelle, Selbsttest, Ereignisse, Stufen ---
+Lde/ble1st/vigil/kern/katalog/Katalog;
+Lde/ble1st/vigil/kern/pruefstelle/Pruefstelle;
+Lde/ble1st/vigil/kern/selbsttest/Selbsttest;
+Lde/ble1st/vigil/kern/aenderung/Aenderungen;
+Lde/ble1st/vigil/kern/ereignis/Ereignisse;
+Lde/ble1st/vigil/kern/ereignis/Ereignis;
+Lde/ble1st/vigil/kern/ereignis/Ereignisart;
+Lde/ble1st/vigil/kern/ereignis/Meldekanal;
+Lde/ble1st/vigil/kern/reaktion/Reaktionstabelle;
+Lde/ble1st/vigil/kern/modell/Stufe;
+Lde/ble1st/vigil/kern/modell/Pruefcode;
+Lde/ble1st/vigil/kern/modell/Soll;
+Lde/ble1st/vigil/kern/modell/Urteil;
+Lde/ble1st/vigil/kern/modell/Herkunft;
+Lde/ble1st/vigil/kern/profil/Profile;
+Lde/ble1st/vigil/kern/protokoll/Kette;
+Lde/ble1st/vigil/kern/waechter/Waechter;
+Lde/ble1st/vigil/kern/sicherheit/FrischePin;
+
+# --- Laufzeit und Daten: Strang, Anker, Protokoll, Schlüssel ---
+Lde/ble1st/vigil/laufzeit/LaufzeitAnwendung;
+Lde/ble1st/vigil/laufzeit/Laufzeit;
+Lde/ble1st/vigil/laufzeit/VigilStrang;
+Lde/ble1st/vigil/laufzeit/VigilAdminService;
+Lde/ble1st/vigil/laufzeit/Sitzungsende;
+Lde/ble1st/vigil/laufzeit/Ablaeufe;
+Lde/ble1st/vigil/laufzeit/anker/Anker;
+Lde/ble1st/vigil/laufzeit/anker/Verteiler;
+Lde/ble1st/vigil/laufzeit/takt/Takte;
+Lde/ble1st/vigil/daten/Daten;
+Lde/ble1st/vigil/daten/DatenOrte;
+Lde/ble1st/vigil/daten/protokoll/DatenStart;
+Lde/ble1st/vigil/daten/protokoll/JsonlProtokollDatei;
+Lde/ble1st/vigil/daten/protokoll/DatenProtokoll;
+Lde/ble1st/vigil/daten/schluessel/AndroidSchluesselquelle;
+Lde/ble1st/vigil/geraet/Massnahmentabelle;
+Lde/ble1st/vigil/geraet/DpmGeraet;
+Lde/ble1st/vigil/geraet/AndroidDpmZugriff;
+Lde/ble1st/vigil/geraet/FaktenSammler;
+
+# --- Compose/Activity: heißer Framework-Pfad des Kaltstarts ---
+Landroidx/activity/ComponentActivity;
+HLandroidx/activity/ComponentActivity;-><init>()V
+HLandroidx/activity/ComponentActivity;->onCreate(Landroid/os/Bundle;)V
+Landroidx/activity/compose/SetContentKt;
+Landroidx/compose/runtime/CompositionKt;
+Landroidx/compose/runtime/Recomposer;
+Landroidx/compose/runtime/collection/MutableVector;
+Landroidx/compose/ui/platform/AndroidComposeView;
+Landroidx/compose/material3/MaterialTheme;
+Landroidx/compose/material3/TextKt;
+Landroidx/navigation/compose/NavHostKt;
+Lkotlinx/serialization/json/Json;
