@@ -2,4 +2,5 @@
 # Wird NUR vom Nutzer eingetragen (E-9, Anleitung docs/RELEASE-SCHLUESSEL.md). Agenten lesen und erzeugen keinen
 # Schlüssel und tragen hier nie etwas ein. Leer ⇒ ./gradlew assembleRelease bricht ab; der Debug-Build zeigt auf der
 # Seite Info „kein Release-Fingerabdruck hinterlegt“. Der Wert ist öffentlich (kein Geheimnis).
+AE:8B:8A:A8:73:BF:A0:8A:9B:0F:4F:72:A7:B6:1B:57:C3:7E:4A:53:77:79:F3:D1:64:A6:29:DC:99:8E:70:D7
 
