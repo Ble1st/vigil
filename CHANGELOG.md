@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.8.4 – Anker-Fix: ENTSPERRT und SIM-Zustand (versionCode 12) – 10.10.2026
+
+- **Fix (Befund Core-M6):** `Anker` registriert `USER_PRESENT` und `SIM_STATE_CHANGED` jetzt **exportiert**.
+  Beide kommen nicht vom Systemprozess (uid 1000), sondern vom SystemUI (uid 10183) bzw. Telefon-Prozess
+  (uid 1001) – einem nicht exportierten Empfänger werden sie nie zugestellt. Daher blieb das Signal
+  `ENTSPERRT` aus, obwohl das System `USER_PRESENT` sendet (am Core-M6 reproduziert, per Probe-App belegt).
+  Beide sind geschützte Broadcasts – nur das System darf sie senden; alle übrigen Empfänger bleiben nicht
+  exportiert. Echt belegt am Core-M6: Sperren → Entsperren mit PIN ⇒ `Signal ENTSPERRT` + Ereignis +
+  Zählung (`gezaehlt={… ENTSPERRT=1}`); das Sticky-`SIM_STATE_CHANGED` erreicht den Anker nun als
+  Grundlinie. `SIM_STATE_CHANGED` teilt die Ursache (Telefon-Prozess); am Testgerät ohne SIM nicht live
+  auslösbar – derselbe Mechanismus, per Test abgedeckt (`AnkerTest`: „nur USER_PRESENT und
+  SIM_STATE_CHANGED sind exportiert registriert, alle anderen nicht“, Empfängerzahl 3 → 4).
+
 ## 0.8.3 – Bericht Verbesserungen V-01…V-17 (versionCode 11) – 10.10.2026
 
 - **V-02 Key-Attestierung** für Protokoll- und PIN-Schlüssel: Attestation-Challenge bei der Erzeugung,

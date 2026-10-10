@@ -1,6 +1,7 @@
 package de.ble1st.vigil.laufzeit
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
@@ -48,9 +49,10 @@ class AnkerTest {
     fun `onCreate meldet alle Empfaenger und Beobachter an, onDestroy meldet ab`() {
         val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
         val dienst = ctl.get()
+        // 4 Empfänger: System, Pakete, Datenträger sowie exportiert USER_PRESENT/SIM_STATE_CHANGED (Fix 0.8.4);
         // 5 Settings- + 4 Kennungs-Beobachter, dazu AppOps (Overlay), Konten, Datenträger und (M5 Dl. 3) der
         // Netz-Rückruf, soweit Robolectric die jeweilige Anmeldung kennt (M4 Dl. 3).
-        assertEquals("3 Empfänger", 3, dienst.angemeldet.first)
+        assertEquals("4 Empfänger", 4, dienst.angemeldet.first)
         assertTrue("9 bis 13 Beobachter: ${dienst.angemeldet.second}", dienst.angemeldet.second in 9..13)
         val geraetename = Settings.Global.getUriFor(Settings.Global.DEVICE_NAME)
         assertEquals(1, shadowOf(dienst.contentResolver).getContentObservers(geraetename).size)
@@ -66,6 +68,26 @@ class AnkerTest {
         assertTrue("abgemeldet", unsereAktionen().isEmpty())
         assertEquals(0, resolver.getContentObservers(adb).size)
         assertEquals(0, resolver.getContentObservers(bedienung).size)
+    }
+
+    @Test
+    fun `nur USER_PRESENT und SIM_STATE_CHANGED sind exportiert registriert, alle anderen nicht`() {
+        val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
+        val wrappers = shadowOf(app).registeredReceivers.filter { w ->
+            w.intentFilter.actionsIterator().asSequence().any { it in Anker.AKTIONEN }
+        }
+        assertEquals(4, wrappers.size)
+        wrappers.forEach { w ->
+            val aktionen = w.intentFilter.actionsIterator().asSequence().toSet()
+            val erwartet =
+                if (aktionen.any { it == Intent.ACTION_USER_PRESENT || it == Anker.SIM_ZUSTAND }) {
+                    Context.RECEIVER_EXPORTED
+                } else {
+                    Context.RECEIVER_NOT_EXPORTED
+                }
+            assertEquals("flags für $aktionen", erwartet, w.flags)
+        }
+        ctl.destroy()
     }
 
     @Test

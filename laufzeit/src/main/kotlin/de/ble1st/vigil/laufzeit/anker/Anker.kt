@@ -31,7 +31,11 @@ import android.provider.Settings
  * auch fremde Änderungen live – verbindlich bleibt die Nachholung über Pakete, Dienststart und 6 h, E-64); seit
  * Dl. 3 die Kennungen (#17: Gerätename, Privates DNS, Captive Portal), Konten (#18, `OnAccountsUpdateListener`) und
  * Datenträger (#19, `StorageVolumeCallback`); seit M5 Dl. 3 das Standardnetz (#39/#40, `NetworkCallback`).
- * Alle nicht exportiert: es sind System-Broadcasts, die das System auch nicht exportierten Empfängern zustellt.
+ * **Nicht exportiert** sind alle Empfänger außer [EXPORTIERTE_AKTIONEN]: `USER_PRESENT` und `SIM_STATE_CHANGED`
+ * kommen nicht vom Systemprozess (uid 1000), sondern vom SystemUI (uid 10183) bzw. Telefon-Prozess (uid 1001) –
+ * einem nicht exportierten Empfänger werden sie nie zugestellt (Befund Core-M6, 10.10.2026: `ENTSPERRT` blieb
+ * aus, obwohl das System `USER_PRESENT` sendet). Beide sind **geschützte Broadcasts** – nur das System darf
+ * sie senden; exportiert registriert ist daher sicher (Fix 0.8.4).
  */
 class Anker(
     private val ziel: (Systemereignis) -> Unit,
@@ -57,6 +61,7 @@ class Anker(
         registrieren(context, systemFilter())
         registrieren(context, paketFilter())
         registrieren(context, datentraegerFilter())
+        registrieren(context, exportiertFilter(), exportiert = true)
         BEOBACHTET.forEach { (uri, signal) -> beobachten(context.contentResolver, uri, signal) }
         KENNUNGEN.forEach { uri -> beobachten(context.contentResolver, uri, Signal.KENNUNG) }
         overlayBeobachten(context)
@@ -128,7 +133,11 @@ class Anker(
         netz = null
     }
 
-    private fun registrieren(context: Context, filter: IntentFilter) {
+    /**
+     * [exportiert] nur für [EXPORTIERTE_AKTIONEN]: geschützte Broadcasts, die nicht vom Systemprozess
+     * (uid 1000) stammen und einem nicht exportierten Empfänger nie zugestellt würden.
+     */
+    private fun registrieren(context: Context, filter: IntentFilter, exportiert: Boolean = false) {
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 // USB_STATE ist ein Sticky-Broadcast: der erste Wert bei der Registrierung ist nur Grundlinie (#27).
@@ -144,7 +153,8 @@ class Anker(
                 }
             }
         }
-        context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+        val flag = if (exportiert) Context.RECEIVER_EXPORTED else Context.RECEIVER_NOT_EXPORTED
+        context.registerReceiver(r, filter, flag)
         empfaenger += r
     }
 
@@ -185,6 +195,14 @@ class Anker(
             Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_EJECT,
         )
 
+        /**
+         * Aktionen, die einem nicht exportierten Empfänger **nie** zugestellt werden, weil sie nicht vom
+         * Systemprozess (uid 1000) stammen: `USER_PRESENT` (SystemUI, uid 10183) und `SIM_STATE_CHANGED`
+         * (Telefon-Prozess, uid 1001). Beide sind geschützte Broadcasts – nur das System darf sie senden,
+         * daher ist die exportierte Registrierung sicher (Fix 0.8.4, Befund Core-M6).
+         */
+        private val EXPORTIERTE_AKTIONEN: Set<String> = setOf(Intent.ACTION_USER_PRESENT, SIM_ZUSTAND)
+
         /** `UsbManager.ACTION_USB_STATE` ist versteckt; der Text ist seit API 12 fest. */
         private const val USB_STATE = "android.hardware.usb.action.USB_STATE"
 
@@ -201,7 +219,10 @@ class Anker(
             Settings.Global.DEVICE_NAME, "private_dns_mode", "private_dns_specifier", "captive_portal_mode",
         ).map { Settings.Global.getUriFor(it) }
 
-        private fun systemFilter() = IntentFilter().apply { SYSTEM.keys.forEach(::addAction) }
+        private fun systemFilter() = IntentFilter().apply { (SYSTEM.keys - EXPORTIERTE_AKTIONEN).forEach(::addAction) }
+
+        /** Wird exportiert registriert: [EXPORTIERTE_AKTIONEN] (nicht vom Systemprozess gesendet). */
+        private fun exportiertFilter() = IntentFilter().apply { EXPORTIERTE_AKTIONEN.forEach(::addAction) }
 
         private fun paketFilter() = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)

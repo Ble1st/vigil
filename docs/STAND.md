@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.8.3 (versionCode 11; Update-Probe 0.8.3-probe, vc 12)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.8.4 (versionCode 12; Update-Probe 0.8.4-probe, vc 13)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
@@ -318,10 +318,11 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   `SupervisorJob`, FIFO, ersetzt `EinStrang`; `warten(frist)` für Worker. Debug-Build: DPM (`:geraet/
   Hauptfadenpruefung`, jeder DPM-Zugriff in `AndroidDpmZugriff`) und Keystore (`:daten/Fadenpruefung`) **nie auf dem
   Hauptfaden** – Verstoß = harter Abbruch mit Ort (Logtag `VigilFaden`); Release prüft nicht, Robolectric nie.
-- **Prozessanker** `VigilAdminService` (E-4, kein Vordergrunddienst): `Anker` meldet in `onCreate` **3 Empfänger**
-  (System: `SCREEN_ON/OFF`, `USER_PRESENT`, `USB_STATE`, `USB_DEVICE/ACCESSORY_ATTACHED`, `TIME_CHANGED`,
-  `TIMEZONE_CHANGED`, `ACTION_SHUTDOWN`, `SIM_STATE_CHANGED`; Pakete `PACKAGE_ADDED/REPLACED/REMOVED` mit Schema
-  `package`; Datenträger `MEDIA_MOUNTED/EJECT` mit Schema `file`) und **4 Beobachter** (`ENABLED_ACCESSIBILITY_SERVICES`,
+- **Prozessanker** `VigilAdminService` (E-4, kein Vordergrunddienst): `Anker` meldet in `onCreate` **4 Empfänger**
+  (System: `SCREEN_ON/OFF`, `USB_STATE`, `USB_DEVICE/ACCESSORY_ATTACHED`, `TIME_CHANGED`,
+  `TIMEZONE_CHANGED`, `ACTION_SHUTDOWN`; Pakete `PACKAGE_ADDED/REPLACED/REMOVED` mit Schema
+  `package`; Datenträger `MEDIA_MOUNTED/EJECT` mit Schema `file`; **exportiert**: `USER_PRESENT`,
+  `SIM_STATE_CHANGED` – nicht vom Systemprozess (uid 1000) gesendet, geschützte Broadcasts, Fix 0.8.4) und **4 Beobachter** (`ENABLED_ACCESSIBILITY_SERVICES`,
   `enabled_notification_listeners`, `ADB_ENABLED`, `DEVELOPMENT_SETTINGS_ENABLED`) an, `onDestroy` meldet ab. Jeder
   Empfang wird als `Systemereignis` (eigene Klasse, **keine** Ereignisart) über den `Verteiler` auf den Strang gereicht
   (Zähler, Logtag `VigilSignal`, Leser-Schnittstelle `Signalleser` für Dl. 2/3). **`BILDSCHIRM_AUS` und `ENTSPERRT`
@@ -1843,10 +1844,16 @@ auf `vigil-do-basis` + provisionieren, Debug-APK 0.8.3 versionCode 11). `tools/e
 PIN ⇒ Signal `PASSWORT_RICHTIG` + „entsperrt, Zähler 0“ + Keyguard dismissed (`mIsShowing=false`) + systemseitiges
 `USER_PRESENT` (dreimal via NearbyDiscovery im logcat belegt).
 
-**Befund (offen, Core-M6 gegenprüfen):** Vigil-Signal `ENTSPERRT` (Anker-Empfänger für `USER_PRESENT`, dynamisch
-registriert – per `dumpsys activity broadcasts` bestätigt) lief am Emulator **nicht** ein, obwohl das System
-`USER_PRESENT` broadcastet; `PASSWORT_RICHTIG` (DeviceAdmin) lief ein. V-M5-02 „echtes Entsperren“ bleibt am Emulator
-über `PASSWORT_RICHTIG`/Debug-Fakt belegbar.
+**Befund (erledigt 10.10.2026, Fix 0.8.4):** Vigil-Signal `ENTSPERRT` lief nicht ein, obwohl das System
+`USER_PRESENT` broadcastet (zuerst am Emulator, am Core-M6 reproduziert und per Probe-App belegt: `USER_PRESENT`
+kommt vom SystemUI (uid 10183), `SIM_STATE_CHANGED` vom Telefon-Prozess (uid 1001) – einem nicht exportierten
+Empfänger werden beide nie zugestellt). Fix: beide Aktionen werden in `Anker` **exportiert** registriert
+(geschützte Broadcasts – nur das System darf senden); alle übrigen Empfänger bleiben nicht exportiert.
+**Echt belegt am Core-M6 (0.8.4, vc 12):** Gerät sperren → mit PIN entsperren ⇒ `VigilSignal: Signal ENTSPERRT`,
+`signale … ENTSPERRT=1`, `ereignisse={ENTSPERRT=1}`, `zustand gezaehlt={… ENTSPERRT=1}`; außerdem empfängt der
+Anker nun das Sticky-`SIM_STATE_CHANGED` als Grundlinie. Test `AnkerTest`: „nur USER_PRESENT und
+SIM_STATE_CHANGED sind exportiert registriert, alle anderen nicht“. V-M5-02 „echtes Entsperren“ ist damit am
+Emulator und am Core-M6 über das echte `ENTSPERRT` belegbar.
 
 ## Emulatortest M6 Dl. 1 – Anleitung für Sonnet
 
@@ -2142,7 +2149,7 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
-2. ~~**E-20** `locksettings`-Freigabe (Nutzer) – sonst bleiben die Sperr-Karten mit Debug-Fakt, echte Belege am Core-M6.~~ **erledigt (10.10.2026):** Freigabe erteilt; `tools/emulator.sh displaysperre` setzt die Test-Sperr-PIN und speichert den Snapshot `vigil-do-gesperrt` (AVD `vigil-api35`). Sperr-Karten laufen echt; Befund `ENTSPERRT` (Anker-Lieferung) am Core-M6 gegenprüfen.
+2. ~~**E-20** `locksettings`-Freigabe (Nutzer) – sonst bleiben die Sperr-Karten mit Debug-Fakt, echte Belege am Core-M6.~~ **erledigt (10.10.2026):** Freigabe erteilt; `tools/emulator.sh displaysperre` setzt die Test-Sperr-PIN und speichert den Snapshot `vigil-do-gesperrt` (AVD `vigil-api35`). Sperr-Karten laufen echt; Befund `ENTSPERRT` (Anker-Lieferung) **erledigt (0.8.4)** – am Core-M6 echt belegt (siehe Abschnitt „E-20“).
 3. USB-Hardware-Sperre (E-78) am Emulator nicht einschaltbar (E-53, meist nicht unterstützt); am Core-M6 prüfen, ob
    `canUsbDataSignalingBeDisabled` dort `true` liefert.
 4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
