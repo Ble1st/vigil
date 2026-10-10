@@ -55,11 +55,11 @@ interface DpmZugriff {
 
     fun netzprotokollSetzen(an: Boolean)
 
-    /** FRP durchsetzbar: Persistent-Data-Block vorhanden (Lesen wirft nicht) und Play-Dienste installiert. */
     /** Erweiterter Schutz (Android 16, nur lesen); Standard (Fakes, Android 15): nicht verfügbar. */
     val erweiterterSchutz: ErweiterterSchutzLeser
         get() = ErweiterterSchutzLeser.OHNE
 
+    /** FRP durchsetzbar: Persistent-Data-Block vorhanden (Lesen wirft nicht) und Play-Dienste installiert. */
     fun frpUnterstuetzt(): Boolean
 
     fun frpAn(): Boolean

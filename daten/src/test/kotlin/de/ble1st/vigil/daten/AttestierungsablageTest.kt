@@ -1,7 +1,7 @@
 package de.ble1st.vigil.daten
 
-import de.ble1st.vigil.daten.schluessel.Attestierungseintrag
 import de.ble1st.vigil.daten.schluessel.Attestierungsablage
+import de.ble1st.vigil.daten.schluessel.Attestierungseintrag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

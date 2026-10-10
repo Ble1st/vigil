@@ -57,6 +57,7 @@ class AppOpsLeser(
 
         /** Namen für Debug und Doku. */
         const val OVERLAY: String = AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW
+
         /** `AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES` ist versteckt; der Name ist seit API 26 fest [Wissen]. */
         const val INSTALLIEREN: String = "android:request_install_packages"
     }

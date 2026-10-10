@@ -12,3 +12,8 @@ plugins {
     // Task pruefeModulgraph (Plan §2.1/§2.3).
     id("vigil.modulregeln")
 }
+
+// V-12 (Bericht 2026-10-09 §5): Spotless/ktlint zentral auf Wurzelprojekt und alle Module anwenden.
+allprojects {
+    pluginManager.apply("vigil.spotless")
+}

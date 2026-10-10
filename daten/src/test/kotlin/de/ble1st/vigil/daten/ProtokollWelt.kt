@@ -31,7 +31,8 @@ internal class ProtokollWelt(
         return Eintraege.text(Eintragstyp.BERICHT, uhr.wand, uhr.lauf, text)
     }
 
-    fun schreiben(anzahl: Int) = repeat(anzahl) { protokoll.eintragen(eintrag("Zeile $it – äöü ß \"x\"")).getOrThrow() }
+    fun schreiben(anzahl: Int) =
+        repeat(anzahl) { protokoll.eintragen(eintrag("Zeile $it – äöü ß \"x\"")).getOrThrow() }
 
     /** Rohe Bytes ans Dateiende (simulierter Stromausfall), ohne Kopf. */
     fun roh(bytes: ByteArray) = FileOutputStream(datei.datei, true).use { it.write(bytes) }

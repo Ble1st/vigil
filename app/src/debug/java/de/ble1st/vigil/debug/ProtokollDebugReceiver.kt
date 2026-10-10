@@ -85,7 +85,9 @@ class ProtokollDebugReceiver : BroadcastReceiver() {
                     listOfNotNull(BiometrieSchluessel.ALIAS.takeIf { d.biometrie.vorhanden() })
                 Log.i(TAG, "schluessel: " + namen.joinToString(" ") { "$it stufe=${quelle.stufe(it)}" })
             }
-            else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – anhaengen | pruefen | start | kuerzen | schluessel")
+            else -> Log.i(
+                TAG, "unbekannter Befehl „$befehl“ – anhaengen | pruefen | start | kuerzen | schluessel",
+            )
         }
     }
 

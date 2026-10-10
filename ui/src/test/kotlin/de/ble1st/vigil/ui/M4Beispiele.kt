@@ -1,11 +1,11 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
-import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
-import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.waechter.Appbefund

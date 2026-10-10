@@ -37,6 +37,9 @@ androidxTestExt = "1.3.0"
 espressoCore = "3.7.0"
 # detekt 1.23.8 (letzte stabile; 2.0 nur Alpha) läuft als eigenständiges CLI (vigil.detekt), nicht als Gradle-Plugin.
 detekt = "1.23.8"
+# V-12: Spotless (Gradle-Plugin) mit ktlint für .kt/.kts – Formatierung; detekt prüft nur Stil.
+spotless = "8.10.4"
+ktlint = "1.8.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -76,6 +79,8 @@ androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchm
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExt" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 detekt-cli = { group = "io.gitlab.arturbosch.detekt", name = "detekt-cli", version.ref = "detekt" }
+# V-12: Spotless-Plugin als Abhängigkeit des Convention-Plugins vigil.spotless (build-logic).
+spotless-gradle-plugin = { group = "com.diffplug.spotless", name = "spotless-plugin-gradle", version.ref = "spotless" }
 
 # Nur für build-logic (Convention-Plugins kompilieren gegen die Plugin-APIs).
 android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
@@ -94,4 +99,5 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 

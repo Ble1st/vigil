@@ -1,8 +1,8 @@
 package de.ble1st.vigil.kern.reaktion
 
+import de.ble1st.vigil.kern.ereignis.Entprellung
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
-import de.ble1st.vigil.kern.ereignis.Entprellung
 import de.ble1st.vigil.kern.ereignis.Flutschutz
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.modell.Herkunft
@@ -147,5 +147,4 @@ class ReaktionsEigenschaftenTest {
             }
             assertEquals(zeiten.size, w.laufzeit.aufrufe.count { it == "neustart" })
         }
-
 }

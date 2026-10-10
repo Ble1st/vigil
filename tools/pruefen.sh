@@ -5,8 +5,9 @@
 #      gradle/wrapper/gradle-wrapper.jar.sha256 (Quelle: https://services.gradle.org/distributions/
 #      gradle-<version>-wrapper.jar.sha256; bei einem Wrapper-Update dort neu holen und mitcommitten).
 #   2. Unter dem Build-Lock (flock -w 3600 ~/.warden-build.lock, --no-daemon, nie parallel), JDK 25 aus
-#      ~/.gradle/jdks: pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug + Update-Probe + r8test +
-#      pruefeR8test – Debug-APK, Probe und r8test stammen damit immer aus demselben Lauf (M7-D1-Befund 1).
+#      ~/.gradle/jdks: pruefeModulgraph spotlessCheck testDebugUnitTest lintDebug detekt assembleDebug +
+#      Update-Probe + r8test + pruefeR8test – Debug-APK, Probe und r8test stammen damit immer aus demselben
+#      Lauf (M7-D1-Befund 1).
 # Aufruf: tools/pruefen.sh            Exit 0 = grün, 1 = Werkzeug/Wrapper, 2 = Gradle rot
 set -euo pipefail
 
@@ -34,7 +35,7 @@ fi
 [[ -n "$JAVA_HOME" && -x "$JAVA_HOME/bin/java" ]] || { echo "pruefen: kein JDK 25 unter ~/.gradle/jdks" >&2; exit 1; }
 export JAVA_HOME
 
-AUFGABEN=(pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug
+AUFGABEN=(pruefeModulgraph spotlessCheck testDebugUnitTest lintDebug detekt assembleDebug
     :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test)
 echo "pruefen: ./gradlew --no-daemon ${AUFGABEN[*]} (wartet auf ~/.warden-build.lock)"
 flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" || { echo "pruefen: ROT" >&2; exit 2; }

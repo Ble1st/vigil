@@ -133,7 +133,10 @@ internal object Modulregeln {
         val art = module.associate { it.substringBefore("|") to it.substringAfter("|") }
         (art.keys - ALLE).forEach { v += "$it steht nicht in der Regeltabelle (Plan §2.1)" }
         (ALLE - art.keys).forEach { v += "$it fehlt im Build (settings.gradle.kts)" }
-        NUR_JVM.filter { art[it] == "android" }.forEach { v += "$it muss reines Kotlin/JVM sein, wendet aber ein Android-Plugin an" }
+        NUR_JVM.filter { art[it] == "android" }.forEach {
+            v +=
+                "$it muss reines Kotlin/JVM sein, wendet aber ein Android-Plugin an"
+        }
 
         for (zeile in kanten) {
             val (von, nach, bereich) = zeile.split("|")
@@ -155,11 +158,15 @@ internal object Modulregeln {
     private fun pruefeExtern(von: String, modul: String, bereich: String): String? {
         if (von !in NUR_JVM) return null
         val gruppe = modul.substringBefore(":")
-        if (ANDROID_GRUPPEN.any { gruppe.startsWith(it) }) return "$von → $modul [$bereich]: Android-Abhängigkeit in reinem JVM-Modul"
+        if (ANDROID_GRUPPEN.any {
+                gruppe.startsWith(it)
+            }) return "$von → $modul [$bereich]: Android-Abhängigkeit in reinem JVM-Modul"
         if (von == ":kern" && bereich == "haupt") {
             val ok = gruppe == "org.jetbrains.kotlin" ||
                 (gruppe == "org.jetbrains.kotlinx" && modul.substringAfter(":").startsWith("kotlinx-serialization"))
-            if (!ok) return ":kern → $modul: im Produktionscode nur Kotlin-Stdlib und kotlinx-serialization (Plan §2.1)"
+            if (!ok) {
+                return ":kern → $modul: im Produktionscode nur Kotlin-Stdlib und kotlinx-serialization (Plan §2.1)"
+            }
         }
         return null
     }

@@ -1,10 +1,10 @@
 package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
+import de.ble1st.vigil.kern.bericht.Erinnerungsstand
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
-import de.ble1st.vigil.kern.bericht.Erinnerungsstand
 import kotlinx.serialization.Serializable
 import java.io.File
 

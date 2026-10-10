@@ -61,6 +61,7 @@ object Attestierungspruefung {
     private const val MASKE_LAENGENBYTES: Int = 0x7F
     private const val MAX_LAENGENBYTES: Int = 4
     private const val BITS_PRO_BYTE: Int = 8
+
     /** Felder der `KeyDescription` vor `attestationChallenge` (Version, SecLevel, KeyMint-Version, -SecLevel). */
     private const val FELDER_VOR_CHALLENGE: Int = 4
 

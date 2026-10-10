@@ -404,9 +404,7 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
         override fun gesperrt(): Boolean = false
 
-        override fun schalten(an: Boolean) {
-            throw UnsupportedOperationException("App Functions erst ab API 36")
-        }
+        override fun schalten(an: Boolean): Unit = throw UnsupportedOperationException("App Functions erst ab API 36")
     }
 
     companion object {

@@ -133,7 +133,10 @@ class BootspurTest {
             leser = { Bootprobe(boot, sicherJetzt = false, sicherGesperrt = false) },
             ablage = spur,
             vigilNeustart = { null },
-            vorNeustart = { gelesen++; null },
+            vorNeustart = {
+                gelesen++
+                null
+            },
             paket = "de.ble1st.vigil",
             safeBootImSoll = { false },
         )

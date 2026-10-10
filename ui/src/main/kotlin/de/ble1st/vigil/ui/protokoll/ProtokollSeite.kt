@@ -1,6 +1,5 @@
 package de.ble1st.vigil.ui.protokoll
 
-import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,16 +33,17 @@ import de.ble1st.vigil.design.komponenten.NavigationsZeile
 import de.ble1st.vigil.design.komponenten.StatusAussage
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
-import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.ui.schutz.Wertzeile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
 /** Protokoll-Seite mit ViewModel (liest beim Öffnen einmal). */
 @Composable

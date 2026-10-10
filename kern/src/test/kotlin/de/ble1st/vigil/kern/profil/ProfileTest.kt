@@ -81,11 +81,11 @@ class ProfileTest {
     @Test
     fun `PR2 Zusatz aus aendert nur Zusatz-IDs und schaltet nur ab`() =
         fuerAlle(VigilArbs.wahl, VigilArbs.fakten) { w, f ->
-        val plan = Profile.diff(w, Profile.zusatz(w, Zusatz.UNTERWEGS, an = false), f)
-        assertTrue(plan.ein.isEmpty())
-        assertTrue(Profile.UNTERWEGS.containsAll(plan.aus))
-        assertTrue(plan.aus.none { it in Profile.ids(w.stufe) || it in w.ein })
-    }
+            val plan = Profile.diff(w, Profile.zusatz(w, Zusatz.UNTERWEGS, an = false), f)
+            assertTrue(plan.ein.isEmpty())
+            assertTrue(Profile.UNTERWEGS.containsAll(plan.aus))
+            assertTrue(plan.aus.none { it in Profile.ids(w.stufe) || it in w.ein })
+        }
 
     @Test
     fun `PR3 Zusatz ein und Stufe anheben schalten nie ab`() = fuerAlle(VigilArbs.wahl, VigilArbs.fakten) { w, f ->
@@ -105,11 +105,11 @@ class ProfileTest {
     @Test
     fun `PR5 Diff angewendet ergibt die Zielmenge`() =
         fuerAlle(VigilArbs.wahl, VigilArbs.wahl, VigilArbs.fakten) { a, b, f ->
-        val vorher = Profile.wirksam(a, f)
-        val plan = Profile.diff(a, b, f)
-        assertEquals(Profile.wirksam(b, f), plan.aenderung(vorher).nachher)
-        assertEquals(Plan.LEER, Profile.diff(a, a, f))
-    }
+            val vorher = Profile.wirksam(a, f)
+            val plan = Profile.diff(a, b, f)
+            assertEquals(Profile.wirksam(b, f), plan.aenderung(vorher).nachher)
+            assertEquals(Plan.LEER, Profile.diff(a, a, f))
+        }
 
     private companion object {
         const val ALLTAG = 16

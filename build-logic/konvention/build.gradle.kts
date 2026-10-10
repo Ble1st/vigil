@@ -1,6 +1,13 @@
 plugins {
     `kotlin-dsl`
+    // V-12: Spotless direkt auf build-logic anwenden (ein Convention-Plugin kann sich nicht selbst kompilieren).
+    alias(libs.plugins.spotless)
 }
+
+// V-12: ktlint-Version gespiegelt aus dem Catalog (gradle/libs.versions.toml, `ktlint`) – im Script
+// ist `libs` der typ-sichere Accessor ohne findVersion und ein import nach dem plugins-Block parst
+// ktlint nicht.
+val ktlintVersion = "1.8.0"
 
 group = "de.ble1st.vigil.buildlogic"
 
@@ -14,6 +21,8 @@ dependencies {
     // vigil.baselineprofile (nur :app) wendet es per pluginManager an. So landet es auf dem Klassenpfad des
     // Builds, ohne dass ein Modul das androidx-Plugin selbst deklarieren muss.
     implementation(libs.androidx.baselineprofile.gradle.plugin)
+    // V-12: Das Spotless-Plugin als Laufzeitabhängigkeit – vigil.spotless wendet es per pluginManager an.
+    implementation(libs.spotless.gradle.plugin)
 }
 
 gradlePlugin {
@@ -42,9 +51,27 @@ gradlePlugin {
             id = "vigil.detekt"
             implementationClass = "de.ble1st.vigil.buildlogic.VigilDetektPlugin"
         }
+        register("vigilSpotless") {
+            id = "vigil.spotless"
+            implementationClass = "de.ble1st.vigil.buildlogic.VigilSpotlessPlugin"
+        }
         register("vigilModulregeln") {
             id = "vigil.modulregeln"
             implementationClass = "de.ble1st.vigil.buildlogic.VigilModulregelnPlugin"
         }
+    }
+}
+
+// V-12: build-logic-Quellen selbst mit ktlint formatieren.
+spotless {
+    kotlin {
+        target("src/**/*.kt")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion)
+    }
+    kotlinGradle {
+        target("*.kts")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion)
     }
 }

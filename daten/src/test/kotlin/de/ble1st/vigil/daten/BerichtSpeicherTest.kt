@@ -24,7 +24,7 @@ class BerichtSpeicherTest {
         vonHand = i % 2 == 0,
         kopfzeile = "Bericht $i",
         auffaellig = false,
-        abschnitte = listOf(Berichtsabschnitt("Hinweise der Woche", listOf("Uhr: Uhr verstellt (${i}×)"))),
+        abschnitte = listOf(Berichtsabschnitt("Hinweise der Woche", listOf("Uhr: Uhr verstellt ($i×)"))),
         kurzzeile = "7 Tage: $i",
     )
 

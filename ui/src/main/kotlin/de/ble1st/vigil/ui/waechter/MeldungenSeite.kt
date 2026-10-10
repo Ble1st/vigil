@@ -1,6 +1,5 @@
 package de.ble1st.vigil.ui.waechter
 
-import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

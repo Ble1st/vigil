@@ -1,10 +1,5 @@
 package de.ble1st.vigil.ui.waechter
 
-import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
-import de.ble1st.vigil.kern.waechter.Ausweg
-import de.ble1st.vigil.kern.waechter.AuswegBewerter
-import de.ble1st.vigil.kern.waechter.Auswegbefund
-import de.ble1st.vigil.kern.waechter.Auswegzustand
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,9 +25,14 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.AuswegBewerter
+import de.ble1st.vigil.kern.waechter.Auswegbefund
+import de.ble1st.vigil.kern.waechter.Auswegzustand
 import de.ble1st.vigil.kern.waechter.Gesundheitseintrag
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import java.time.Instant
 import java.time.ZoneId

@@ -8,8 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import de.ble1st.vigil.laufzeit.anker.Signal
-import de.ble1st.vigil.laufzeit.anker.VigilAdminEmpfaenger
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.anker.VigilAdminEmpfaenger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

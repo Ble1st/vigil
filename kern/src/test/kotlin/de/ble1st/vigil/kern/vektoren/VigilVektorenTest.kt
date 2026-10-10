@@ -176,9 +176,18 @@ class VigilVektorenTest {
         val n = when (art) {
             "KEINER" -> null
             "GUELTIG", "UNGEBUNDEN" -> w.nachweis(Katalog.ids)
-            "GEBUNDEN" -> { w.fremderDienst = fremd; w.nachweis(benoetigt, auftrag) }
-            "GEBUNDEN_ANDERER" -> { w.fremderDienst = fremd; w.nachweis(benoetigt, anderer) }
-            "GEBUNDEN_GROSS" -> { w.fremderDienst = fremd; w.nachweis(Katalog.ids, auftrag) }
+            "GEBUNDEN" -> {
+                w.fremderDienst = fremd
+                w.nachweis(benoetigt, auftrag)
+            }
+            "GEBUNDEN_ANDERER" -> {
+                w.fremderDienst = fremd
+                w.nachweis(benoetigt, anderer)
+            }
+            "GEBUNDEN_GROSS" -> {
+                w.fremderDienst = fremd
+                w.nachweis(Katalog.ids, auftrag)
+            }
             else -> error("Nachweis $art unbekannt")
         }
         w.fremderDienst = fremd

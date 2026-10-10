@@ -34,7 +34,7 @@ anderen Gradle-Builds (auch nicht Warden):
 
 ```sh
 export JAVA_HOME=$(ls -d ~/.gradle/jdks/jdk-25* | head -1)
-flock -w 3600 ~/.warden-build.lock ./gradlew --no-daemon pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug
+flock -w 3600 ~/.warden-build.lock ./gradlew --no-daemon pruefeModulgraph spotlessCheck testDebugUnitTest lintDebug detekt assembleDebug
 ```
 
 In den JVM-Modulen sind `testDebugUnitTest` und `lintDebug` Sammeltasks für `test` bzw. `lint`.
@@ -44,6 +44,8 @@ Referenzbilder des Komponentenkatalogs: `./gradlew :design:recordRoborazziDebug`
 Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test` (apkanalyzer) in einem Lauf unter dem Build-Lock.
 **Pre-commit-Hook (V-13):** Einmalig pro Klon verankert der Hook den Pflichtlauf vor jedem Commit:
 `git config core.hooksPath tools/hooks` (Hook-Skript `tools/hooks/pre-commit`).
+**Formatierung (V-12):** Spotless mit ktlint für `.kt`/`.kts` (Stilregeln im `.editorconfig`) –
+`./gradlew spotlessApply` formatiert, `spotlessCheck` läuft im Pflichtlauf `tools/pruefen.sh` mit.
 
 ## Protokoll offline prüfen (V-03)
 

@@ -334,4 +334,3 @@ private const val CODE_MAX = 32
 
 internal fun datum(wandMs: Long): String =
     Zeitformat.datumZeit(wandMs)
-

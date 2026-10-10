@@ -64,7 +64,14 @@ interface KachelAbhaengigkeiten : NachweisAbhaengigkeiten {
 
 /** Was die Seite gerade zeigt. */
 enum class KachelPhase {
-    LAEDT, GESPERRT, NICHT_VERFUEGBAR, USB, NEUSTART, ANRUF, NEUSTART_LAEUFT, NEUSTART_FEHLER,
+    LAEDT,
+    GESPERRT,
+    NICHT_VERFUEGBAR,
+    USB,
+    NEUSTART,
+    ANRUF,
+    NEUSTART_LAEUFT,
+    NEUSTART_FEHLER,
 
     /** M6: Kiosk beenden – nur PIN oder Code (keine Biometrie), Auftrag `Kiosk(aus)` als OBERFLAECHE. */
     KIOSK,

@@ -7,8 +7,8 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
-import de.ble1st.vigil.kern.protokoll.Protokollbuch
 import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
+import de.ble1st.vigil.kern.protokoll.Protokollbuch
 import de.ble1st.vigil.kern.protokoll.Protokollschreiber
 
 /**

@@ -25,7 +25,8 @@ val vigilVersionCode: Int = 10
 val vigilVersionName: String = "0.8.2"
 
 /**
- * E-98: erwarteter Release-Fingerabdruck (SHA-256 des Signaturzertifikats) – **nur** aus `tools/release-fingerprint.txt`
+ * E-98: erwarteter Release-Fingerabdruck (SHA-256 des Signaturzertifikats) – **nur** aus
+ * `tools/release-fingerprint.txt`
  * (erste Zeile, die weder leer ist noch mit `#` beginnt; vom Nutzer nach E-9 eingetragen). Leer ⇒ der Debug-Build zeigt
  * „kein Release-Fingerabdruck hinterlegt“, `assembleRelease` bricht ab (`pruefeReleaseFingerabdruck`).
  */
@@ -142,8 +143,9 @@ val pruefeReleaseFingerabdruck = tasks.register("pruefeReleaseFingerabdruck") {
         val hex = wert.replace(":", "").replace(" ", "")
         if (wert.isBlank()) {
             throw GradleException(
-                "E-98: tools/release-fingerprint.txt enthält keinen Release-Fingerabdruck – assembleRelease abgebrochen. " +
-                    "Der Nutzer trägt den SHA-256 des Vigil-Release-Zertifikats ein (docs/RELEASE-SCHLUESSEL.md, E-9).",
+                "E-98: tools/release-fingerprint.txt enthält keinen Release-Fingerabdruck – " +
+                    "assembleRelease abgebrochen. Der Nutzer trägt den SHA-256 des Vigil-Release-Zertifikats " +
+                    "ein (docs/RELEASE-SCHLUESSEL.md, E-9).",
             )
         }
         if (hex.length != 64 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
@@ -177,7 +179,8 @@ val pruefeReleaseSignatur = tasks.register("pruefeReleaseSignatur") {
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(pruefeReleaseSignatur) }
 
 // M7 Dl. 2: r8test-APK mit apkanalyzer prüfen (tools/apk-pruefen.sh, dieselbe Prüfung wie tools/release.sh):
-// debuggable=false, keine Vigil-Klasse aus einem Paket „debug“, kein Simulator – im Dex, im Manifest und laut R8-Mapping.
+// debuggable=false, keine Vigil-Klasse aus einem Paket „debug“, kein Simulator – im Dex, im Manifest und
+// laut R8-Mapping.
 val pruefeR8test = tasks.register("pruefeR8test") {
     group = "verification"
     description = "Prüft die r8test-APK mit apkanalyzer: nicht debuggable, keine Debug-/Simulator-Klassen."
@@ -196,13 +199,15 @@ val pruefeR8test = tasks.register("pruefeR8test") {
             apk.get().asFile.absolutePath,
             mapping.get().asFile.absolutePath,
         ).redirectErrorStream(true)
-        prozess.environment()["APKANALYZER"] = sdk.get().file("cmdline-tools/latest/bin/apkanalyzer").asFile.absolutePath
+        prozess.environment()["APKANALYZER"] =
+            sdk.get().file("cmdline-tools/latest/bin/apkanalyzer").asFile.absolutePath
         prozess.environment()["JAVA_HOME"] = System.getProperty("java.home")
         val p = prozess.start()
         val ausgabe = p.inputStream.bufferedReader().readText().trim()
         val code = p.waitFor()
         logger.lifecycle(ausgabe)
-        if (code != 0) throw GradleException("pruefeR8test: apk-pruefen meldet Exit $code – r8test enthält Debug-Anteile")
+        if (code !=
+            0) throw GradleException("pruefeR8test: apk-pruefen meldet Exit $code – r8test enthält Debug-Anteile")
     }
 }
 

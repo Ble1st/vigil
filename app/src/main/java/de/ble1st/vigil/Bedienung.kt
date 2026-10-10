@@ -77,9 +77,8 @@ import kotlin.coroutines.resume
 class Bedienung(
     private val d: Dienste,
     private val app: Context,
-    private val gesamtlauf: Gesamtlauf =
-        // Termine heilt seit M6 Dl. 3 der Pfad selbst nach jedem Richtlinien-Auftrag (Dienste, `nachRichtlinie`).
-        Gesamtlauf(d::gesamtlaufEinreihen),
+    // Termine heilt seit M6 Dl. 3 der Pfad selbst nach jedem Richtlinien-Auftrag (Dienste, `nachRichtlinie`).
+    private val gesamtlauf: Gesamtlauf = Gesamtlauf(d::gesamtlaufEinreihen),
 ) : Oberflaeche {
     override val bildschirmschutz: Boolean get() = Fensterregeln.bildschirmschutz(app)
 
@@ -517,7 +516,8 @@ class Bedienung(
                     s.copy(notrufSdk = null, notrufWandMs = null)
                 }
                 if (d.daten.kiosk.schreiben(neu).isSuccess) {
-                    val text = if (bestaetigt) "Notruf im Kiosk geprüft (L2C)" else "Notruf-Bestätigung zurückgenommen"
+                    val text =
+                        if (bestaetigt) "Notruf im Kiosk geprüft (L2C)" else "Notruf-Bestätigung zurückgenommen"
                     d.nachweis.notieren("Kiosk: $text")
                 }
             }

@@ -28,7 +28,8 @@ class DpmGeraet(private val z: DpmZugriff, private val tabelle: Massnahmentabell
             !istDeviceOwner() -> Result.failure(IllegalStateException("Vigil ist nicht Device Owner"))
             runCatching { z.hauptfaden() }.getOrDefault(true) ->
                 Result.failure(IllegalStateException("Setzen nie auf dem Hauptfaden (Plan §2.8)"))
-            !m.unterstuetzt() -> Result.failure(UnsupportedOperationException("$id auf diesem Gerät nicht unterstützt"))
+            !m.unterstuetzt() ->
+                Result.failure(UnsupportedOperationException("$id auf diesem Gerät nicht unterstützt"))
             else -> m.setzen(an)
         }
     }

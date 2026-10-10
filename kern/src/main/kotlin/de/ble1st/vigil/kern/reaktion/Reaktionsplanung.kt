@@ -3,8 +3,8 @@ package de.ble1st.vigil.kern.reaktion
 import de.ble1st.vigil.kern.ereignis.ABGELAUFEN
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
-import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.FRIST
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.OFFEN
 import de.ble1st.vigil.kern.ereignis.PAKET

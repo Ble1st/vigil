@@ -1,9 +1,9 @@
 package de.ble1st.vigil.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.ui.schutz.AppsInhalt
-import de.ble1st.vigil.ui.schutz.Appsaktionen
 import de.ble1st.vigil.ui.schutz.AppsZustand
+import de.ble1st.vigil.ui.schutz.Appsaktionen
 import de.ble1st.vigil.ui.schutz.EingabeInhalt
 import de.ble1st.vigil.ui.waechter.WaechterInhalt
 import de.ble1st.vigil.ui.waechter.WaechterZustand

@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.laufzeit.anker.Anker
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.runBlocking
 
 /** Application mit Laufzeit für den Prozessanker; der Strang führt sofort aus (Test). */
 class TestWirt : Application(), LaufzeitWirt {

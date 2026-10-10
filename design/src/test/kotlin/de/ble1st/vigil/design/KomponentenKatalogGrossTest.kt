@@ -62,7 +62,11 @@ private fun KatalogGross() {
     VigilSeite(titel = "Komponentenkatalog", zurueck = {}) {
         StatusAussage(aussage = "Geschützt.", stufe = StatusStufe.OK, satz = "Alle Prüfungen sind in Ordnung.")
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VigilAbstand.zwischenKarten)) {
-            StatusBanner(StatusStufe.WARNUNG, "Eine Prüfung braucht Aufmerksamkeit.", text = "Mehr dazu auf der Seite.")
+            StatusBanner(
+                StatusStufe.WARNUNG,
+                "Eine Prüfung braucht Aufmerksamkeit.",
+                text = "Mehr dazu auf der Seite.",
+            )
             StatusBanner(StatusStufe.GEFAHR, "Wiederherstellungscodes fehlen.")
         }
         ListenAbschnitt(titel = "Bereiche") {

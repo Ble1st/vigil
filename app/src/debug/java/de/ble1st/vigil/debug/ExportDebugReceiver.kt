@@ -104,7 +104,10 @@ class ExportDebugReceiver : BroadcastReceiver() {
         }
         val ziel = File(quelle.parentFile, quelle.name.removeSuffix(".zip") + "-manipuliert.zip")
         ziel.writeBytes(aus.toByteArray())
-        Log.i(TAG, "export_manipulieren: Byte $i von ${roh.size} in ${Exportformat.PROTOKOLL} geändert → ${ziel.name}")
+        Log.i(
+            TAG,
+            "export_manipulieren: Byte $i von ${roh.size} in ${Exportformat.PROTOKOLL} geändert → ${ziel.name}",
+        )
     }
 
     private companion object {

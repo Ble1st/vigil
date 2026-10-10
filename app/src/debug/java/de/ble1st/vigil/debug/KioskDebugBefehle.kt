@@ -13,8 +13,8 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
-import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.modell.Nachweisquelle
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 
 /**

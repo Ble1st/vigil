@@ -19,8 +19,8 @@ import de.ble1st.vigil.geraet.DpmReaktionsgeraet
 import de.ble1st.vigil.geraet.Eigenquelle
 import de.ble1st.vigil.geraet.Eigenstand
 import de.ble1st.vigil.geraet.FaktenSammler
-import de.ble1st.vigil.geraet.Installierer
 import de.ble1st.vigil.geraet.Geraetemerker
+import de.ble1st.vigil.geraet.Installierer
 import de.ble1st.vigil.geraet.Laufzeitrestriktionen
 import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.geraet.Massnahmentabelle
@@ -29,30 +29,31 @@ import de.ble1st.vigil.geraet.Neustart
 import de.ble1st.vigil.geraet.Pakete
 import de.ble1st.vigil.geraet.Selbstgewaehrung
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
-import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.geraet.SperrenJetzt
+import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Kachelschalter
 import de.ble1st.vigil.kern.aenderung.Kioskumgebung
 import de.ble1st.vigil.kern.aenderung.Laufzeitumgebung
 import de.ble1st.vigil.kern.aenderung.Paketumgebung
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
-import de.ble1st.vigil.kern.ereignis.BEFUND
-import de.ble1st.vigil.kern.ereignis.DETAIL
-import de.ble1st.vigil.kern.ereignis.Ereignisart
-import de.ble1st.vigil.kern.ereignis.Ereignisse
-import de.ble1st.vigil.kern.ereignis.Verarbeitung
-import de.ble1st.vigil.kern.ereignis.NAME
-import de.ble1st.vigil.kern.ereignis.ROLLE
-import de.ble1st.vigil.kern.ereignis.SHA256
-import de.ble1st.vigil.kern.modell.Auftrag
-import de.ble1st.vigil.kern.modell.Freigabe
-import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.automatik.Funklage
 import de.ble1st.vigil.kern.automatik.Netzweglage
 import de.ble1st.vigil.kern.automatik.Simzustand
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisse
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.ROLLE
+import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.Verarbeitung
+import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
+import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -66,31 +67,30 @@ import de.ble1st.vigil.kern.selbsttest.Selbsttestergebnis
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
-import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
+import de.ble1st.vigil.kern.waechter.Appquellen
+import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
+import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
 import de.ble1st.vigil.kern.waechter.BiometrieWaechter
 import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.Bootspurquellen
-import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
-import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
-import de.ble1st.vigil.kern.waechter.Sperrstufe
-import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
-import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
 import de.ble1st.vigil.kern.waechter.DatentraegerWaechter
-import de.ble1st.vigil.kern.waechter.KennungenWaechter
-import de.ble1st.vigil.kern.waechter.KontenWaechter
-import de.ble1st.vigil.kern.waechter.RestriktionLage
-import de.ble1st.vigil.kern.waechter.UhrWaechter
-import de.ble1st.vigil.kern.waechter.Appquellen
-import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
+import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
 import de.ble1st.vigil.kern.waechter.Element
+import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.KennungenWaechter
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
-import de.ble1st.vigil.kern.waechter.Verwaltung
+import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
+import de.ble1st.vigil.kern.waechter.RestriktionLage
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
+import de.ble1st.vigil.kern.waechter.Sperrstufe
+import de.ble1st.vigil.kern.waechter.UhrWaechter
+import de.ble1st.vigil.kern.waechter.Verwaltung
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.Waechter.AUTOFILL
 import de.ble1st.vigil.kern.waechter.Waechter.BEDIENUNGSHILFEN
@@ -106,8 +106,8 @@ import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Einrichtung
 import de.ble1st.vigil.laufzeit.Gesamtlaufbericht
-import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Laufzeit
+import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.alarm.Alarme
@@ -129,21 +129,21 @@ import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.waechter.AdbLeser
 import de.ble1st.vigil.waechter.AppLeser
-import de.ble1st.vigil.waechter.AutoRevokeLeser
-import de.ble1st.vigil.waechter.DatentraegerLeser
-import de.ble1st.vigil.waechter.KennungenLeser
-import de.ble1st.vigil.waechter.KontenLeser
-import de.ble1st.vigil.waechter.UhrLeser
 import de.ble1st.vigil.waechter.AppOpsLeser
+import de.ble1st.vigil.waechter.AutoRevokeLeser
 import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
 import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
 import de.ble1st.vigil.waechter.BootLeser
+import de.ble1st.vigil.waechter.DatentraegerLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
+import de.ble1st.vigil.waechter.KennungenLeser
+import de.ble1st.vigil.waechter.KontenLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
+import de.ble1st.vigil.waechter.UhrLeser
 import java.io.OutputStream
 
 /**
@@ -257,6 +257,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         daten.protokoll,
         uhr,
     )
+
     /** Kacheln (M3 Dl. 3): verschärfen ohne PIN (Herkunft KACHEL), lockern nur in der Entschärfen-Activity. */
     val kachelschalter: Kachelschalter = Kachelschalter(aenderungen, geraet, fakten, zustand::deviceOwner)
 
@@ -269,8 +270,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val gesundheit: Gesundheit =
         Gesundheit(daten.gesundheit, uhr, verwaltet = zugriff::istDeviceOwner) { b -> ereignisse.befund(b) }
 
-    /** Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang. */
     /**
+     * Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang.
+     *
      * M5-D1-Befund 1: Ein entprelltes Ereignis (gleiche Art/Sache binnen 60 s) hinterlässt eine **Logzeile**
      * (`VigilTakt`, nur Logcat – nie Protokoll, sonst verdrängte es die Kette), damit ein ausbleibender Vorgang
      * erklärbar ist.
@@ -314,21 +316,24 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     private fun waechterlaeufe(): List<Waechterlauf> =
         zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + listOf(
-        AdbWaechter(
-            AdbLeser(app),
-            waechterumgebung,
-            einfuehrungFertig = { daten.einfuehrung.lesen().abgeschlossen },
-            debuggingImSoll = { DEBUGGING in daten.soll.lesen().ids },
-            abgleich = { abgleich.laufen() },
-        ),
-        Mengenwaechter(
-            NUTZER_CA, Ereignisart.NUTZER_CA_NEU, NutzerCaLeser(app) { AndroidDpmZugriff.admin(app) }, waechterumgebung,
-        ) { e -> mapOf(SHA256 to e.schluessel, NAME to e.name) },
-        sicherheitswaechter(),
-        Mengenwaechter(
-            STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
-        ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
-    )
+            AdbWaechter(
+                AdbLeser(app),
+                waechterumgebung,
+                einfuehrungFertig = { daten.einfuehrung.lesen().abgeschlossen },
+                debuggingImSoll = { DEBUGGING in daten.soll.lesen().ids },
+                abgleich = { abgleich.laufen() },
+            ),
+            Mengenwaechter(
+                NUTZER_CA,
+                Ereignisart.NUTZER_CA_NEU,
+                NutzerCaLeser(app) { AndroidDpmZugriff.admin(app) },
+                waechterumgebung,
+            ) { e -> mapOf(SHA256 to e.schluessel, NAME to e.name) },
+            sicherheitswaechter(),
+            Mengenwaechter(
+                STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
+            ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
+        )
 
     /** #1–#6: Bedienungshilfen, Benachrichtigungszugriff, Admins, Autofill, Overlay, Install-Erlaubnis. */
     private fun zugriffswaechter(): List<Waechterlauf> {

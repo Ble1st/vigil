@@ -50,7 +50,12 @@ class HmacSchluessel(
 ) {
     fun hmac(daten: ByteArray): ByteArray? = runCatching {
         val schluessel = quelle.vorhanden(vorgabe.alias) ?: if (darfErzeugen()) quelle.erzeugen(vorgabe) else null
-        schluessel?.let { k -> Mac.getInstance(HMAC).run { init(k); doFinal(daten) } }
+        schluessel?.let { k ->
+            Mac.getInstance(HMAC).run {
+                init(k)
+                doFinal(daten)
+            }
+        }
     }.getOrNull()
 
     companion object {

@@ -6,9 +6,9 @@ import de.ble1st.vigil.ui.einstellungen.InfoAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.UpdateAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.KachelAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ExportAbhaengigkeiten
-import de.ble1st.vigil.ui.protokoll.WochenberichtAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.WochenberichtAbhaengigkeiten
 import de.ble1st.vigil.ui.schutz.AppsAbhaengigkeiten
 import de.ble1st.vigil.ui.schutz.SchutzAbhaengigkeiten
 import de.ble1st.vigil.ui.start.EinfuehrungAbhaengigkeiten

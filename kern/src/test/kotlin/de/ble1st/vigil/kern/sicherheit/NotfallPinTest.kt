@@ -4,6 +4,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.reaktion.Aktion
 import de.ble1st.vigil.kern.reaktion.Befehl
@@ -12,7 +13,6 @@ import de.ble1st.vigil.kern.reaktion.Reaktion
 import de.ble1st.vigil.kern.reaktion.Reaktionslage
 import de.ble1st.vigil.kern.reaktion.Reaktionsplanung
 import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
-import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.testing.Eigenschaft
 import de.ble1st.vigil.testing.FakeBremsAblage
 import de.ble1st.vigil.testing.FakePfeffer

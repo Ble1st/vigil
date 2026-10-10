@@ -102,8 +102,14 @@ class FrischePinTest {
             for (s in schritte) {
                 when (s) {
                     0 -> p.bestaetigt()
-                    1 -> p.nachweis(umfang)?.let { nachweise += it; epocheBei[it.nummer] = epochenwechsel }
-                    2 -> { p.verfallen(); epochenwechsel++ }
+                    1 -> p.nachweis(umfang)?.let {
+                        nachweise += it
+                        epocheBei[it.nummer] = epochenwechsel
+                    }
+                    2 -> {
+                        p.verfallen()
+                        epochenwechsel++
+                    }
                     3 -> u.lauf += 10_000L
                     else -> nachweise.lastOrNull()?.let { n ->
                         val ok = p.einloesen(n, umfang)
@@ -133,7 +139,10 @@ class FrischePinTest {
             var ausgestelltSeitEingabe = 0
             for ((i, s) in schritte.withIndex()) {
                 when (s) {
-                    0 -> { p.bestaetigt(); ausgestelltSeitEingabe = 0 }
+                    0 -> {
+                        p.bestaetigt()
+                        ausgestelltSeitEingabe = 0
+                    }
                     1, 2 -> p.nachweis(umfaenge[s - 1], auftraege[i % 2])?.let {
                         nachweise += it
                         ausgestelltSeitEingabe++

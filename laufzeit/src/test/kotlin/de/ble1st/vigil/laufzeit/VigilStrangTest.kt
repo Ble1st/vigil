@@ -2,14 +2,14 @@ package de.ble1st.vigil.laufzeit
 
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * V-16: `warten` ist **suspend** (keine `runBlocking`-Brücke mehr) und behält die `withTimeoutOrNull`-Semantik:

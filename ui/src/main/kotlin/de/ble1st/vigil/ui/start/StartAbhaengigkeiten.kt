@@ -1,9 +1,8 @@
 package de.ble1st.vigil.ui.start
 
-import de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung
-
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung
 
 /**
  * Die Lage für die Startseite (Plan §3.4 `Start`). `null` heißt jeweils **nicht lesbar** (wahrhaftig statt

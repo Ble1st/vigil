@@ -5,8 +5,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.reaktion.Aktion
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Reaktion
-import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.kern.reaktion.ReaktionsWelt
+import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.testing.Eigenschaft
 import io.kotest.property.Arb
@@ -62,8 +62,12 @@ class ZaehlregelTest {
      */
     @Test
     fun `PE-Z nur gezaehlt genau bei HINWEIS und nur MELDEN`() {
-        Eigenschaft.fuerAlle(Arb.enum<Ereignisart>(), Arb.enum<Meldestufe>(), Arb.boolean(), durchlaeufe = 500) {
-            art, stufe, mehr ->
+        Eigenschaft.fuerAlle(
+            Arb.enum<Ereignisart>(),
+            Arb.enum<Meldestufe>(),
+            Arb.boolean(),
+            durchlaeufe = 500,
+        ) { art, stufe, mehr ->
             val w = ReaktionsWelt()
             // BT_AUS gehört zur Grundmenge jeder Art außer der Ausnahmeliste (E-81: NOTFALL_PIN nur still).
             val ausnahme = art in Reaktionstabelle.AUSNAHMEN_GRUNDMENGE

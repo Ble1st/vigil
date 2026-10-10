@@ -88,7 +88,11 @@ private fun Katalog() {
         StatusAussage(aussage = "Geschützt.", stufe = StatusStufe.OK, satz = "Alle Prüfungen sind in Ordnung.")
         StatusAussage(aussage = "Hinweis.", stufe = StatusStufe.HINWEIS)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VigilAbstand.zwischenKarten)) {
-            StatusBanner(StatusStufe.WARNUNG, "Eine Prüfung braucht Aufmerksamkeit.", text = "Mehr dazu auf der Seite.")
+            StatusBanner(
+                StatusStufe.WARNUNG,
+                "Eine Prüfung braucht Aufmerksamkeit.",
+                text = "Mehr dazu auf der Seite.",
+            )
             StatusBanner(StatusStufe.AUSFALL, "Eine Prüfung ist technisch gescheitert.")
             StatusBanner(StatusStufe.GEFAHR, "Wiederherstellungscodes fehlen.")
             StatusBanner(StatusStufe.GESPERRT, "Gesperrt bis zur Eingabe der PIN.")

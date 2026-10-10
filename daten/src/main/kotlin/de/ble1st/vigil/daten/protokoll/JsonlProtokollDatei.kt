@@ -61,6 +61,7 @@ class JsonlProtokollDatei internal constructor(
     val archivVerzeichnis: File = File(verzeichnis, ARCHIV)
     private val ersatz = AtomareDatei(datei, vorUmbenennen)
     private val kopfDatei = AtomareDatei(File(verzeichnis, KOPF))
+
     @Volatile
     private var reserve = false
 

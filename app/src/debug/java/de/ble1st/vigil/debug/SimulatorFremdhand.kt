@@ -19,9 +19,9 @@ import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.Bootspurstand
 import de.ble1st.vigil.kern.waechter.DisplaysperreBewerter
 import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
+import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Fehlversuchsablage
 import de.ble1st.vigil.kern.waechter.Fehlversuchsstand
-import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Kanarienvogel

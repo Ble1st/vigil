@@ -25,9 +25,9 @@ import de.ble1st.vigil.kern.ports.Protokoll
 import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
+import de.ble1st.vigil.kern.pruefstelle.Relevanz
 import de.ble1st.vigil.kern.reaktion.ReaktionsSpeicher
 import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
-import de.ble1st.vigil.kern.pruefstelle.Relevanz
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 
 /**

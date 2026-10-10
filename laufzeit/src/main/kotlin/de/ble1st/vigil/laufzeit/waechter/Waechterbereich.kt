@@ -70,10 +70,6 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
     companion object {
         private const val TAG = "VigilWaechter"
 
-        /**
-         * Signal → Wächter (Warden: Observer, `SCREEN_ON`, Dienststart; Plan §5.1 Spalte „Auslöser“). Install-Erlaubnis
-         * und Nutzer-CA laufen zusätzlich im 6-h-Lauf, Nutzer-CA außerdem nach `TAG_CERT_AUTHORITY_INSTALLED`.
-         */
         /** Nur im 24-h-Lauf (und nach Paket-Signalen): Berechtigungs-Wächter #15, Auto-Revoke #16. */
         val TAEGLICH: List<Waechter> = listOf(Waechter.BERECHTIGUNGEN, Waechter.AUTO_REVOKE)
 
@@ -83,6 +79,10 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Waechter.INSTALL_ERLAUBNIS,
         )
 
+        /**
+         * Signal → Wächter (Warden: Observer, `SCREEN_ON`, Dienststart; Plan §5.1 Spalte „Auslöser“). Install-Erlaubnis
+         * und Nutzer-CA laufen zusätzlich im 6-h-Lauf, Nutzer-CA außerdem nach `TAG_CERT_AUTHORITY_INSTALLED`.
+         */
         val AUSLOESER: Map<Signal, List<Waechter>> = mapOf(
             Signal.BEDIENUNGSHILFEN to listOf(Waechter.BEDIENUNGSHILFEN),
             Signal.BENACHRICHTIGUNGSZUGRIFF to listOf(Waechter.BENACHRICHTIGUNGSZUGRIFF),

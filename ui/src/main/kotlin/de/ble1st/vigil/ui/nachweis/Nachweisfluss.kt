@@ -2,15 +2,15 @@ package de.ble1st.vigil.ui.nachweis
 
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Urteil
-import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.sicherheit.Bestaetigungswort
-import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.kern.sicherheit.PinVerfahren
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

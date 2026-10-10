@@ -3,7 +3,9 @@ package de.ble1st.vigil.ui
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.modell.Herkunft
+import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.reaktion.Aktion
@@ -11,8 +13,6 @@ import de.ble1st.vigil.kern.reaktion.Reaktion
 import de.ble1st.vigil.kern.reaktion.Reaktionstabelle
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
-import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
-import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.ui.waechter.AutomatikIds
 import de.ble1st.vigil.ui.waechter.AutomatikViewModel
 import de.ble1st.vigil.ui.waechter.ReaktionenViewModel

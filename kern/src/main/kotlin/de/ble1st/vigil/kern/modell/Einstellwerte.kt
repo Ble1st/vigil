@@ -8,8 +8,17 @@ data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
 enum class Wertmangel {
-    STARKE_AUTH, SPERRZEIT, UPDATEFENSTER, DNS_HOST, PAKET, INAKTIVITAET, NEUSTARTZEIT, FEHLVERSUCHE, OFFLINE,
-    FUNK_AUS, FRP_KONTO,
+    STARKE_AUTH,
+    SPERRZEIT,
+    UPDATEFENSTER,
+    DNS_HOST,
+    PAKET,
+    INAKTIVITAET,
+    NEUSTARTZEIT,
+    FEHLVERSUCHE,
+    OFFLINE,
+    FUNK_AUS,
+    FRP_KONTO,
 }
 
 /**

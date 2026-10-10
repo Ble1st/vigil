@@ -13,10 +13,10 @@ import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.testing.FakeAppablage
 import de.ble1st.vigil.testing.FakeBesitzablage
+import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakeKioskablage
 import de.ble1st.vigil.testing.FakeKioskgeraet
 import de.ble1st.vigil.testing.FakeLaufzeitgeraet
-import de.ble1st.vigil.testing.FakeGeraet
 import de.ble1st.vigil.testing.FakePaketgeraet
 import de.ble1st.vigil.testing.FakeProtokoll
 import de.ble1st.vigil.testing.FakeReaktionsSpeicher

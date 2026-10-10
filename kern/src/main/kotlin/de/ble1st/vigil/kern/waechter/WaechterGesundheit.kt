@@ -58,8 +58,12 @@ enum class Gesundheitsfolge {
  * steht nur im Protokoll. Zustände (etwa „Rücklesen nicht möglich“) sind keine Ausfälle und laufen nicht hier durch.
  */
 object WaechterGesundheit {
-    fun lauf(stand: Gesundheitsstand, w: Waechter, ergebnis: Laufergebnis, wandMs: Long):
-        Pair<Gesundheitsstand, Gesundheitsfolge> {
+    fun lauf(
+        stand: Gesundheitsstand,
+        w: Waechter,
+        ergebnis: Laufergebnis,
+        wandMs: Long,
+    ): Pair<Gesundheitsstand, Gesundheitsfolge> {
         val alt = stand.von(w)
         val (neu, folge) = when (ergebnis) {
             Laufergebnis.Erfolg -> alt.copy(

@@ -23,14 +23,14 @@ import de.ble1st.vigil.ui.einstellungen.FrpKontenSeite
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.InfoSeite
 import de.ble1st.vigil.ui.einstellungen.InfoViewModel
-import de.ble1st.vigil.ui.einstellungen.UpdateSeite
-import de.ble1st.vigil.ui.einstellungen.UpdateViewModel
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
 import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
 import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
 import de.ble1st.vigil.ui.einstellungen.PinVergessen
 import de.ble1st.vigil.ui.einstellungen.Update
+import de.ble1st.vigil.ui.einstellungen.UpdateSeite
+import de.ble1st.vigil.ui.einstellungen.UpdateViewModel
 import de.ble1st.vigil.ui.einstellungen.WerteSeite
 import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
@@ -55,8 +55,8 @@ import de.ble1st.vigil.ui.protokoll.WochenberichtViewModel
 import de.ble1st.vigil.ui.schutz.Apps
 import de.ble1st.vigil.ui.schutz.AppsSeite
 import de.ble1st.vigil.ui.schutz.AppsViewModel
-import de.ble1st.vigil.ui.schutz.EingabeSeite
 import de.ble1st.vigil.ui.schutz.Eingabe
+import de.ble1st.vigil.ui.schutz.EingabeSeite
 import de.ble1st.vigil.ui.schutz.Katalog
 import de.ble1st.vigil.ui.schutz.KatalogSeite
 import de.ble1st.vigil.ui.schutz.Richtlinie

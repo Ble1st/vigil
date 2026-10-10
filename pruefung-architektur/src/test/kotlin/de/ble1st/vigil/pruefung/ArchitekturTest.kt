@@ -618,6 +618,7 @@ class ArchitekturTest {
     private companion object {
         const val PRUEFMODUL = "pruefung-architektur"
         const val MAX_ACTIVITIES = 3
+
         // JDK-Kryptografie nur für die PIN-Hash-Logik (sicherheit/PinHash.kt, M1 Dl. 2): PBKDF2, zeitkonstanter
         // Vergleich, Base64 – Teil der JVM, kein Android, keine Fremdbibliothek. Keystore/Zufall bleiben Ports.
         val KERN_ERLAUBT = listOf(

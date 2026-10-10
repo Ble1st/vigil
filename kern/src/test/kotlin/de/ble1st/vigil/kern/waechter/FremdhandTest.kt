@@ -1,15 +1,15 @@
 package de.ble1st.vigil.kern.waechter
 
 import de.ble1st.vigil.kern.ereignis.ANZAHL
-import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.testing.Eigenschaft
 import io.kotest.property.Arb
+import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.element
-import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.orNull
 import org.junit.jupiter.api.Assertions.assertEquals
