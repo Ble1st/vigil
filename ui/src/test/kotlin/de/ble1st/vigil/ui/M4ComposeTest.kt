@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
  * Sensorrechte keinen Zurückgeben-Knopf; Eingabe: System-Tastatur nicht abschaltbar.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h4000dp-xhdpi")
+@Config(qualifiers = "de-w411dp-h4000dp-xhdpi")
 class M4ComposeTest {
     @get:Rule
     val regel = createAndroidComposeRule<ComponentActivity>()

@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
  * mit zustandsabhängigem Text in Einführung und Stufen-Seite (0.8.1-Nachtest Befund 5).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h2400dp-xhdpi")
+@Config(qualifiers = "de-w411dp-h2400dp-xhdpi")
 class SchutzComposeTest {
     @get:Rule
     val regel = createAndroidComposeRule<ComponentActivity>()

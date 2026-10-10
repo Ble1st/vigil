@@ -83,7 +83,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h1400dp-mdpi")
+@Config(qualifiers = "de-w411dp-h1400dp-mdpi")
 class SeitenBilderTest {
     @get:Rule
     val regel = createComposeRule()

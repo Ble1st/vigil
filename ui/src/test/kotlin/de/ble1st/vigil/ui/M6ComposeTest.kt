@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 
 /** Compose auf Robolectric (M6 Dl. 3): Export, ExportPruefen (D2-1), Wochenbericht, Kiosk-Weg (D1-1), Rückmeldung. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h4000dp-xhdpi")
+@Config(qualifiers = "de-w411dp-h4000dp-xhdpi")
 class M6ComposeTest {
     @get:Rule
     val regel = createAndroidComposeRule<ComponentActivity>()
