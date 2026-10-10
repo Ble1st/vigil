@@ -34,11 +34,13 @@ import org.robolectric.annotation.GraphicsMode
  * Seiten, die der Bericht nennt. Vorlage ist SeitenBilderTest (Telefon); hier mit sw600dp. Der
  * Qualifier ergänzt `w600dp-h960dp-mdpi`: Robolectric setzt die Display-Maße nur über w/h-Qualifier,
  * ein nacktes sw600dp zeichnet sonst weiterhin 320x470 (Telefonbreite) – siehe QualifierParser in
- * Robolectric. Aufnehmen: `./gradlew :ui:recordRoborazziDebug`.
+ * Robolectric. `de-` vorn: @Config-Qualifier verdrängen das globale `qualifiers=de` aus
+ * robolectric.properties (V-11) – ohne das Präfix rendern die Tests mit values-en englisch statt deutsch.
+ * Aufnehmen: `./gradlew :ui:recordRoborazziDebug`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "sw600dp-w600dp-h960dp-mdpi")
+@Config(qualifiers = "de-sw600dp-w600dp-h960dp-mdpi")
 class SeitenBilderGrossTest {
     @get:Rule
     val regel = createComposeRule()
