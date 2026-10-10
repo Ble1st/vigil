@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.bericht.Exportgrund
 import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
+import de.ble1st.vigil.ui.einstellungen.Betriebsbild
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -36,9 +37,16 @@ data class Exportbild(
 /**
  * Was die Seiten „Export“ und „ExportPruefen“ (Plan §3.4, M6 Dl. 2) von außen brauchen; `:app` implementiert es.
  * Die Prüfung **liest nur** (E-7: kein Import). Der E-38-Ausweg verlangt Bestätigungswort **und** frische PIN.
+ *
+ * **V-02:** die Seite Export zeigt die Attestierung des Protokollschlüssels (die Signatur rechnet mit ihm). Sie
+ * steht im Betriebsbild der Seite Info (Bereich Betrieb) und wird über [betriebsbild] gelesen – dieselbe
+ * Signatur wie in `ui.einstellungen.InfoAbhaengigkeiten`; `:app` implementiert beides über `Oberflaeche`.
  */
 interface ExportAbhaengigkeiten : NachweisAbhaengigkeiten, de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung {
     suspend fun exportbild(): Exportbild?
+
+    /** V-02: Betriebsbild der Seite Info – daraus die Schlüssel-Attestierung (Keystore-Stufe). */
+    suspend fun betriebsbild(): Betriebsbild?
 
     /** Signierter Export nach [ziel] (SAF `CreateDocument`); setzt bei Erfolg `letzterExportWandMs`. */
     suspend fun exportieren(ziel: Uri): Boolean

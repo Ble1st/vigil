@@ -31,6 +31,9 @@
     <string name="info_backup_aus">aus – gut</string>
     <string name="info_backup_an">an – prüfen</string>
     <string name="info_keystore">Keystore-Stufe</string>
+    <string name="info_attestierung">Schlüssel-Attestierung</string>
+    <string name="info_attest_attestiert">attestiert (Hardware, gegen Google-Root geprüft)</string>
+    <string name="info_attest_nicht">nicht attestierbar (nur Software, kein Hardware-Nachweis)</string>
     <string name="info_selbstschutz">Selbstschutz</string>
     <string name="info_selbstschutz_wert">Stopp erzwingen %1$s, Deinstallieren %2$s (%3$s)</string>
     <string name="info_gesperrt">gesperrt</string>
