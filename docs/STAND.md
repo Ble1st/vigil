@@ -2156,11 +2156,15 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     (`GERAETETEST-VIGIL-M7-2026-10-08.md`), Befunde in 0.8.1 behoben; Nachtest „Provisioning-Erststart“ (API 35 und 36) grün
     (`GERAETETEST-VIGIL-081-2026-10-08.md`), Restbefunde in 0.8.2 behoben – am Core-M6 bei der adb-Provisionierung
     beobachten.
-19. **E-103 (Vorschlag, Entscheidung offen):** Das Selbstupdate akzeptiert eine v3-Schlüsselrotation, wenn der
+19. ~~**E-103 (Vorschlag, Entscheidung offen):** Das Selbstupdate akzeptiert eine v3-Schlüsselrotation, wenn der
     **installierte** Signer in der Lineage (`SigningInfo.signingCertificateHistory`) der neuen APK steht und der neue
-    Signer dem (dann neuen) Release-Fingerabdruck entspricht; sonst bleibt „fremdes Zertifikat“. Umsetzung in M9
-    (Regel in `kern/update/Updateregeln`, Lineage-Fakt aus `:geraet/Installierer`, Unit-Test mit Wegwerf-Lineage).
-    Bis dahin: rotiertes Update nur per `adb install -r`.
+    Signer dem (dann neuen) Release-Fingerabdruck entspricht; sonst bleibt „fremdes Zertifikat“.~~ – **entschieden
+    und umgesetzt (0.8.3, V-08):** Das Selbstupdate akzeptiert eine v3-Signatur-Lineage: `kern/update/Updateregeln`
+    prüft `Paketstand.zertifikatshistorie` gegen den hinterlegten Release-Fingerabdruck (E-98), unbekannter
+    Vorgänger bleibt „fremdes Zertifikat“. Verdrahtet über `:geraet/Installierer` (History aus
+    `signingCertificateHistory`) und `Betriebsdienst.releaseFingerabdruck()` (einzige Leser-Stelle von
+    `BuildConfig.RELEASE_FINGERPRINT`, Konsist M7). Rotation im Feld: Schlüssel wechseln, `tools/release-fingerprint.txt`
+    aktualisieren, dann erst das Update ausrollen.
 20. TalkBack am Emulator (google_apis) vermutlich nicht installiert – Barrierefreiheit dort über `uiautomator`; echter
     TalkBack-Durchgang am Core-M6 (M9).
 
