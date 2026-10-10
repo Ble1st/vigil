@@ -1,5 +1,6 @@
 package de.ble1st.vigil.geraet
 
+import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
 import android.app.admin.SystemUpdatePolicy
 import android.content.pm.PackageManager
@@ -62,8 +63,8 @@ private const val SEKUNDE_MS: Long = 1_000L
 /**
  * Port: kleine Merkliste von `:geraet` (`:daten/Merkerliste`, verdrahtet in `:app`): Katalog-IDs, deren „an“ es
  * **nur** als Vigil-Wunsch gibt – die App-Logik-IDs (Wächter, Automaten; ihr Ist ist dieser Merker, die Laufzeit
- * richtet sich ab M4/M5 danach) und `auto_time` auf API 35 (dort kennt Android kein „nicht gesteuert“).
- * [lesen] wirft, wenn die Datei unlesbar ist (dann ist das Rücklesen `null`).
+ * richtet sich ab M4/M5 danach) und `auto_time`/`auto_time_zone` auf API 35 (dort kennt Android kein
+ * „nicht gesteuert“). [lesen] wirft, wenn die Datei unlesbar ist (dann ist das Rücklesen `null`).
  */
 interface Geraetemerker {
     fun lesen(): Set<String>
@@ -77,8 +78,8 @@ interface Geraetemassnahme : Massnahme {
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 48 Einträge (17
- * Nutzerrestriktionen, 4 Keyguard-Bits, 18 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 51 Einträge (18
+ * Nutzerrestriktionen, 4 Keyguard-Bits, 20 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
@@ -104,7 +105,7 @@ class Massnahmentabelle(
     private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
 
     private val liste: List<Geraetemassnahme> = listOf(
-        // Nutzerrestriktionen (17)
+        // Nutzerrestriktionen (18)
         restriktion("usb_file_transfer", UserManager.DISALLOW_USB_FILE_TRANSFER),
         restriktion("unknown_sources", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES),
         restriktion("credentials", UserManager.DISALLOW_CONFIG_CREDENTIALS),
@@ -118,6 +119,8 @@ class Massnahmentabelle(
         restriktion("safe_boot", UserManager.DISALLOW_SAFE_BOOT),
         restriktion("wifi_state", UserManager.DISALLOW_CHANGE_WIFI_STATE, PackageManager.FEATURE_WIFI),
         restriktion("bluetooth", UserManager.DISALLOW_BLUETOOTH, PackageManager.FEATURE_BLUETOOTH),
+        // V-04: erst ab API 36 wirksam (Weiche in AndroidDpmZugriff), sonst wirkungslose Restriktion.
+        restriktion("thread_network", threadNetzwerkSchluessel(), unterstuetzt = z::threadNetzwerkUnterstuetzt),
         restriktion("install_apps", UserManager.DISALLOW_INSTALL_APPS),
         restriktion("uninstall_apps", UserManager.DISALLOW_UNINSTALL_APPS),
         restriktion("apps_control", UserManager.DISALLOW_APPS_CONTROL),
@@ -127,7 +130,7 @@ class Massnahmentabelle(
         keyguard("biometric_lockdown"),
         keyguard("keyguard_disable_secure_camera"),
         keyguard("keyguard_disable_shortcuts"),
-        // DPM-Methoden (18)
+        // DPM-Methoden (20)
         dpm("security_logging", z::sicherheitsprotokoll, z::sicherheitsprotokollSetzen),
         dpm("dhcp_hostname", { dhcpIst() }, { an -> z.dhcpSetzen(if (an) DHCP_BEIDE else 0) }, WLAN),
         dpm("nearby_streaming", z::nearbyGesperrt, z::nearbySetzen),
@@ -161,12 +164,25 @@ class Massnahmentabelle(
             { an -> z.komplexitaetSetzen(if (an) werte().komplexitaet else KEINE_KOMPLEXITAET) },
         ),
         dpm("auto_time", { AUTO_TIME in merker.lesen() && z.autoZeitDurchgesetzt() }, { an -> autoZeitSetzen(an) }),
+        // V-07: eigene ID für die Zeitzone (schwächer als die Zeit); Merker wie auto_time auf API 35.
+        dpm(
+            "auto_time_zone",
+            { AUTO_TIME_ZONE in merker.lesen() && z.autoZeitzoneDurchgesetzt() },
+            { an -> autoZeitzoneSetzen(an) },
+        ),
         dpm(
             "permission_policy_auto_deny",
             { z.berechtigungsRichtlinie() == DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY },
             { an -> z.berechtigungsRichtlinieSetzen(if (an) AUTO_DENY else NACHFRAGEN) },
         ),
         dpm("network_logging", z::netzprotokoll, z::netzprotokollSetzen),
+        // V-06: App Functions (Cross-App-Orchestrierung) erst ab API 36 steuerbar.
+        dpm(
+            "app_functions",
+            z::appFunktionenGesperrt,
+            z::appFunktionenSetzen,
+            unterstuetzt = z::appFunktionenUnterstuetzt,
+        ),
         // App-Logik (9): Ist = Gerätemerker; Wirkung durch Wächter/Automaten ab M4/M5
         appLogik("usb_autolock_on_screen_off"),
         appLogik("failed_attempts_guard"),
@@ -243,17 +259,29 @@ class Massnahmentabelle(
         if (!an) merkerSetzen(AUTO_TIME, false)
     }
 
+    /** Wie [autoZeitSetzen], für die eigene Zeitzonen-Richtlinie (V-07). */
+    private fun autoZeitzoneSetzen(an: Boolean) {
+        if (an) merkerSetzen(AUTO_TIME_ZONE, true)
+        z.autoZeitzoneSetzen(an)
+        if (!an) merkerSetzen(AUTO_TIME_ZONE, false)
+    }
+
     private fun merkerSetzen(id: String, an: Boolean) {
         val alt = merker.lesen()
         merker.schreiben(if (an) alt + id else alt - id).getOrThrow()
     }
 
-    private fun restriktion(id: String, schluessel: String, funktion: String? = null) = Eintrag(
+    private fun restriktion(
+        id: String,
+        schluessel: String,
+        funktion: String? = null,
+        unterstuetzt: () -> Boolean = { true },
+    ) = Eintrag(
         KatalogId(id).also { restriktionen[schluessel] = it },
         Wirkungsart.RESTRIKTION,
         lesen = { schluessel in z.restriktionen() },
         schreiben = { an -> z.restriktionSetzen(schluessel, an) },
-        unterstuetztWenn = { funktion == null || z.hatFunktion(funktion) },
+        unterstuetztWenn = { (funktion == null || z.hatFunktion(funktion)) && unterstuetzt() },
     )
 
     private fun keyguard(id: String, bit: Int = KEYGUARD_BITS.getValue(id)) = Eintrag(
@@ -323,6 +351,11 @@ class Massnahmentabelle(
         )
 
         private const val AUTO_TIME = "auto_time"
+        private const val AUTO_TIME_ZONE = "auto_time_zone"
+
+        /** `UserManager.DISALLOW_THREAD_NETWORK` – erst ab API 36 (V-04); Zugriff nur über die eine SDK-Weiche. */
+        @SuppressLint("NewApi")
+        private fun threadNetzwerkSchluessel(): String = UserManager.DISALLOW_THREAD_NETWORK
         private const val DNS_HOST = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
         private const val PERSONAL = DevicePolicyManager.WIFI_SECURITY_PERSONAL
         private const val AUTO_DENY = DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY

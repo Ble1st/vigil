@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Klartextnamen und Erklärungen der 48 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
+<!-- Klartextnamen und Erklärungen der 51 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
 <resources>
     <string name="rl_usb_file_transfer">USB-Dateiübertragung sperren</string>
     <string name="rl_usb_file_transfer_text">Kein Dateizugriff über USB (MTP/PTP) – auch keine USB-Sticks über die Dateiübertragung.</string>
@@ -81,16 +81,22 @@
     <string name="rl_wifi_state_text">WLAN lässt sich nicht mehr ein- oder ausschalten.</string>
     <string name="rl_bluetooth">Bluetooth sperren</string>
     <string name="rl_bluetooth_text">Bluetooth ist aus und gesperrt.</string>
+    <string name="rl_thread_network">Thread-Netzwerk sperren</string>
+    <string name="rl_thread_network_text">Kein Thread-Funk (Matter/IoT): Das Gerät nimmt an keinem Thread-Netzwerk teil. Erst ab Android 16 (API 36) wirksam.</string>
     <string name="rl_install_apps">App-Installation sperren</string>
     <string name="rl_install_apps_text">Keine Installation – sperrt auch das Selbstupdate von Vigil.</string>
     <string name="rl_uninstall_apps">Deinstallation sperren</string>
     <string name="rl_uninstall_apps_text">Keine App lässt sich deinstallieren.</string>
     <string name="rl_apps_control">App-Steuerung sperren</string>
     <string name="rl_apps_control_text">Kein Beenden, Daten löschen oder Deaktivieren von Apps in den Einstellungen.</string>
+    <string name="rl_app_functions">App-Funktionen sperren</string>
+    <string name="rl_app_functions_text">Keine Cross-App-Steuerung (Android 16): Apps führen keine Funktionen anderer Apps aus – Agenten-Apps können keine Aktionen in fremden Apps auslösen.</string>
     <string name="rl_config_date_time">Datum und Uhrzeit sperren</string>
     <string name="rl_config_date_time_text">Datum, Uhrzeit und Zeitzone lassen sich nicht ändern.</string>
     <string name="rl_auto_time">Automatische Zeit erzwingen</string>
     <string name="rl_auto_time_text">Uhrzeit kommt aus dem Netz. Aus lässt die automatische Zeit auf API 35 an (nur der Merker fällt).</string>
+    <string name="rl_auto_time_zone">Automatische Zeitzone erzwingen</string>
+    <string name="rl_auto_time_zone_text">Die Zeitzone kommt aus dem Netz, wie die Uhrzeit. Aus lässt die automatische Zeitzone auf API 35 an (nur der Merker fällt).</string>
     <string name="rl_permission_policy_auto_deny">Neue Berechtigungen automatisch ablehnen</string>
     <string name="rl_permission_policy_auto_deny_text">Apps bekommen neue Laufzeit-Berechtigungen nicht mehr – auch Notfall-Apps nicht ohne Freigabe.</string>
     <string name="rl_network_logging">Netzprotokoll</string>

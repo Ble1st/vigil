@@ -5,7 +5,8 @@ import android.app.admin.DevicePolicyManager
 /**
  * [DpmZugriff] im Speicher: verhält sich wie ein gehorsames System (Setzen ändert den gelesenen Wert). Schalter
  * für Fehlerbilder: [deviceOwner], [hauptfaden], [funktionen], [dhcpAntwortet], [eingabeAbgelehnt],
- * [usbAbschaltbar], [frpUnterstuetzt], [lesenWirft], [dnsCode].
+ * [usbAbschaltbar], [frpUnterstuetzt], [threadNetzwerkUnterstuetztWert], [appFunktionenUnterstuetztWert],
+ * [lesenWirft], [dnsCode].
  */
 class FakeDpmZugriff : DpmZugriff {
     var deviceOwner = true
@@ -15,6 +16,8 @@ class FakeDpmZugriff : DpmZugriff {
     var eingabeAbgelehnt = false
     var usbAbschaltbarWert = true
     var frpUnterstuetztWert = true
+    var threadNetzwerkUnterstuetztWert = true
+    var appFunktionenUnterstuetztWert = true
     var lesenWirft = false
     var dnsCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
 
@@ -38,7 +41,9 @@ class FakeDpmZugriff : DpmZugriff {
     var standort = true
     var nearby = false
     var autoZeit = false
+    var autoZeitzone = false
     var berechtigung = DevicePolicyManager.PERMISSION_POLICY_PROMPT
+    var appFunktionen = false
     val pausiert = sortedSetOf<String>()
     val nichtPausierbar = mutableSetOf<String>()
     var gesperrt = 0
@@ -59,6 +64,16 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun restriktionSetzen(schluessel: String, an: Boolean) {
         if (an) restriktionen += schluessel else restriktionen -= schluessel
+    }
+
+    override fun threadNetzwerkUnterstuetzt() = threadNetzwerkUnterstuetztWert
+
+    override fun appFunktionenUnterstuetzt() = appFunktionenUnterstuetztWert
+
+    override fun appFunktionenGesperrt() = lies(appFunktionen)
+
+    override fun appFunktionenSetzen(an: Boolean) {
+        appFunktionen = an
     }
 
     override fun keyguardBits() = lies(keyguard)
@@ -191,6 +206,12 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun autoZeitSetzen(an: Boolean) {
         if (an) autoZeit = true
+    }
+
+    override fun autoZeitzoneDurchgesetzt() = lies(autoZeitzone)
+
+    override fun autoZeitzoneSetzen(an: Boolean) {
+        if (an) autoZeitzone = true
     }
 
     override fun berechtigungsRichtlinie() = lies(berechtigung)
