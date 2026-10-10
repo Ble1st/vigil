@@ -35,6 +35,8 @@ class Auswegdienst(private val d: Dienste, app: Context) {
         protokollSchreibbar = runCatching { dateiSchreibbar() && schluesselRechnet() }.getOrNull(),
         protokollSchluessel = runCatching { schluesselRechnet() }.getOrNull(),
         schluesselstufe = stufe(),
+        // V-02: gespeicherter Attestierungszustand (Attestierungsablage) statt nur Ableitung aus der Stufe.
+        attestierung = runCatching { quelle.attestierungszustand(KeystoreProtokollSchluessel.ALIAS) }.getOrNull(),
     )
 
     /** Bewerten ohne Seiteneffekte (Seite, wenn noch kein Lauf war). */
