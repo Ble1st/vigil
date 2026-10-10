@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.os.Bundle
 import android.os.UserManager
 import de.ble1st.vigil.kern.update.Installiersitzung
@@ -91,19 +92,25 @@ class Installierer(context: Context, private val ruecksender: (Int, Paketstand) 
 
     private fun stand(info: PackageInfo): Paketstand? {
         val paket = info.packageName ?: return null
-        val signer = info.signingInfo?.apkContentsSigners?.toList().orEmpty()
+        val signing = info.signingInfo
+        val signer = signing?.apkContentsSigners?.toList().orEmpty()
+        // E-103: v3-Lineage (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer); ohne Rotation leer.
+        val history = signing?.signingCertificateHistory?.toList().orEmpty()
         val flags = info.applicationInfo?.flags ?: 0
         return Paketstand(
             paket = paket,
             versionCode = info.longVersionCode,
             versionName = info.versionName,
-            zertifikate = signer.mapTo(sortedSetOf()) { s ->
-                MessageDigest.getInstance(SHA256).digest(s.toByteArray()).joinToString("") { "%02X".format(it) }
-            },
+            zertifikate = signer.mapTo(sortedSetOf(), ::sha256),
+            zertifikatshistorie = history.mapTo(sortedSetOf(), ::sha256),
             testOnly = flags and ApplicationInfo.FLAG_TEST_ONLY != 0,
             debuggable = flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
         )
     }
+
+    /** SHA-256 (Hex, groß) einer Signatur – gleiches Fingerabdruck-Format wie in `kern/update`. */
+    private fun sha256(s: Signature): String =
+        MessageDigest.getInstance(SHA256).digest(s.toByteArray()).joinToString("") { "%02X".format(it) }
 
     companion object {
         private val FLAGS = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())

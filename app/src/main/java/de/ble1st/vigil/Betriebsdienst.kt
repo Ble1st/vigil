@@ -79,6 +79,12 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
         return e
     }
 
+    /**
+     * Hinterlegter Release-Fingerabdruck (E-98) – **die einzige Stelle**, die `BuildConfig.RELEASE_FINGERPRINT`
+     * liest (Konsist M7); Verbraucher z. B. `Updatedienst` für die Lineage-Prüfung (E-103).
+     */
+    fun releaseFingerabdruck(): String = BuildConfig.RELEASE_FINGERPRINT
+
     fun fakten(): Integritaetsfakten = Integritaetsfakten(
         releaseBuild = BuildConfig.BUILD_TYPE == RELEASE,
         debuggable = lage.debuggable(),

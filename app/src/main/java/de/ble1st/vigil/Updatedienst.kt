@@ -38,6 +38,10 @@ class Updatedienst(private val d: Dienste, private val app: Context, private val
     private val umgebung = object : Updateumgebung {
         override val eigenesPaket: String = installierer.eigenesPaket
 
+        // E-103: hinterlegter Release-Fingerabdruck für die Lineage-Prüfung (gelesen nur in Betriebsdienst, E-98).
+        override val erwarteterFingerabdruck: String
+            get() = d.betrieb.releaseFingerabdruck()
+
         override fun installiert(): Paketstand? = installierer.installiert()
 
         override fun kandidat(): Paketstand? = installierer.archiv(ablage.datei)
