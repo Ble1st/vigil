@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Protection pages (plan §3.4 protection, catalog, policy; M3 Dl. 2). -->
+<resources>
+    <string name="schutz_laedt">Reading target and device.</string>
+    <string name="schutz_nicht_lesbar">The target is not readable. Vigil changes nothing until it is readable again.</string>
+    <string name="schutz_aussage_festung">Fortress.</string>
+    <string name="schutz_aussage_alltag">Everyday.</string>
+    <string name="schutz_aussage_keine">No level.</string>
+    <string name="schutz_satz_unterwegs">The On-the-Go add-on is on.</string>
+    <string name="schutz_satz_offen">Not confirmed: %1$s</string>
+    <string name="schutz_adb_offen_titel">ADB lock open</string>
+    <string name="schutz_adb_offen_text">The level locks USB debugging, but you left the lock out. A way back via adb remains open – and an attack surface.</string>
+    <string name="schutz_adb_setzen">Lock ADB now</string>
+    <string name="schutz_stufe_waehlen">Choose level</string>
+    <string name="schutz_alltag_text">Protects against the most common attacks and stays convenient.</string>
+    <string name="schutz_festung_text">Additionally input allowlist, Zero Trust for new apps, 2G off, updates in the window, self-protection.</string>
+    <string name="schutz_aktuell">current</string>
+    <string name="schutz_unterwegs">On-the-Go add-on</string>
+    <string name="schutz_unterwegs_text">For travel and borders: short timeouts, biometrics and camera off on the lock screen. Turning off disables only its own policies.</string>
+    <string name="schutz_adb_jetzt">Lock ADB now</string>
+    <string name="schutz_adb_jetzt_text">Off: USB debugging remains allowed for now, the rest of the level applies. The home page then shows “ADB lock open”.</string>
+    <string name="schutz_adb_jetzt_an_text">On: USB debugging is locked with the level; adb access ends and developer options turn off. Way back: under “All policies”, lift the lock “Block USB debugging (adb)” (PIN) and then turn USB debugging on yourself in the developer options – lifting alone does not turn adb back on.</string>
+    <string name="schutz_vorschau">Preview</string>
+    <string name="schutz_vorschau_zahlen">Policies on: %1$d · off: %2$d</string>
+    <string name="schutz_vorschau_leer">No change against target.</string>
+    <string name="schutz_vorschau_an">Will be turned on</string>
+    <string name="schutz_vorschau_aus">Will be turned off</string>
+    <string name="schutz_vorschau_relevant">Vigil asks before these locks because they can lock you out: %1$s</string>
+    <string name="schutz_vorschau_pin">Loosening requires your PIN.</string>
+    <string name="schutz_anwenden">Apply</string>
+    <string name="schutz_ergebnis">Applied steps: %1$d · not confirmed: %2$d</string>
+    <string name="schutz_abgebrochen">Nothing changed.</string>
+    <string name="schutz_einzelschalter">Individual switches</string>
+    <string name="schutz_alle_richtlinien">All policies</string>
+
+    <!-- Catalog -->
+    <string name="katalog_kern_alltag">Core – Everyday (in both levels)</string>
+    <string name="katalog_kern_festung">Core – Fortress additional</string>
+    <string name="katalog_kern_einzeln">Core – Individual switches</string>
+    <string name="katalog_zusatz">On-the-Go add-on</string>
+    <string name="katalog_experte">Expert (%1$d)</string>
+    <string name="katalog_experte_zeigen">Show</string>
+    <string name="katalog_experte_verbergen">Hide</string>
+    <string name="katalog_experte_band">Expert</string>
+    <string name="katalog_experte_text">These policies cost convenience or can lock you out. Default off; each goes through the rule check.</string>
+    <string name="katalog_soll_an">Target on</string>
+    <string name="katalog_soll_aus">Target off</string>
+    <string name="katalog_ist_an">Device on</string>
+    <string name="katalog_ist_aus">Device off</string>
+    <string name="katalog_ist_unlesbar">Device not readable</string>
+    <string name="katalog_ist_nicht_unterstuetzt">not supported on this device</string>
+    <string name="katalog_weicht_ab">deviates</string>
+    <string name="katalog_offen">not confirmed</string>
+
+    <!-- Policy detail -->
+    <string name="rl_unbekannt">Unknown policy: %1$s</string>
+    <string name="rl_bereich">Area</string>
+    <string name="rl_umsetzung">Implementation</string>
+    <string name="rl_risiko">Risk</string>
+    <string name="rl_pruefregeln">Rule check before enabling: %1$s</string>
+    <string name="rl_keine_pruefregel">No check rule – enabling is always allowed.</string>
+    <string name="rl_stand">State</string>
+    <string name="rl_kennung">Identifier</string>
+    <string name="rl_einschalten">Turn on</string>
+    <string name="rl_ausschalten">Turn off (with PIN)</string>
+    <string name="rl_wert_hinweis">The value of this policy is under Settings → Policy values; the device is read back against exactly this value.</string>
+    <string name="rl_wert_oeffnen">Open policy values</string>
+    <string name="risiko_empfohlen">Recommended</string>
+    <string name="risiko_komfort">Loss of convenience</string>
+    <string name="risiko_aussperr">Lockout risk</string>
+    <string name="wirkung_restriktion">User restriction</string>
+    <string name="wirkung_keyguard">Lock screen flag</string>
+    <string name="wirkung_dpm">Device policy</string>
+    <string name="wirkung_app">App logic (Vigil itself)</string>
+</resources>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings, change PIN, codes, policy values (plan §3.4; M3 Dl. 2). -->
+<resources>
+    <string name="seite_pin_aendern">Change PIN</string>
+    <string name="einst_pin_pruefen">Verify PIN</string>
+    <string name="einst_pin_pruefen_text">Test whether you still know your PIN – changes nothing.</string>
+    <string name="zweck_pin_aendern">Old PIN, then the new one twice.</string>
+    <string name="seite_werte">Policy values</string>
+    <string name="zweck_werte">Timeouts, complexity, update window, DNS provider and input allowlist.</string>
+
+    <string name="einst_grund">General</string>
+    <string name="einst_darstellung">Appearance</string>
+    <string name="einst_darstellung_wert">follows the system (light or dark)</string>
+    <string name="einst_sprache">Language</string>
+    <string name="einst_sprache_wert">German</string>
+    <string name="einst_hinweise">Show hints</string>
+    <string name="einst_hinweise_text">Explanatory texts under switches and in the catalog.</string>
+    <string name="einst_sicherheit">Security</string>
+    <string name="einst_codes_uebrig">remaining: %1$d</string>
+    <string name="einst_biometrie">Fingerprint as verification</string>
+    <string name="einst_biometrie_text">Allow and disable only with your PIN. Only strong biometrics (Class 3).</string>
+    <string name="einst_biometrie_fehlt">No strong biometrics (Class 3) enrolled – verification only with PIN or code.</string>
+    <string name="einst_protokoll">Log</string>
+    <string name="einst_export">Export and verification …</string>
+    <string name="einst_letzter_export">Last export</string>
+    <string name="einst_info">Info</string>
+    <string name="einst_version">Version</string>
+    <string name="einst_commit">Revision (commit)</string>
+    <string name="einst_lizenz">License</string>
+    <string name="einst_lizenz_text">Vigil is a private project, not for redistribution. Icons in the style of Material Symbols (Apache License 2.0).</string>
+    <string name="einst_laedt">Reading settings.</string>
+    <string name="export_ok">Export written.</string>
+    <string name="export_fehler">The export failed. Please choose a different destination.</string>
+
+    <!-- Change PIN -->
+    <string name="pin_alt">Enter old PIN</string>
+    <string name="pin_neu">Enter new PIN</string>
+    <string name="pin_wdh">Repeat new PIN</string>
+    <string name="pin_aendern_knopf">Change PIN</string>
+    <string name="pin_geaendert">PIN changed. The recovery codes remain valid.</string>
+    <string name="pin_alt_falsch">The old PIN is wrong (failed attempts: %1$d). Please start again.</string>
+    <string name="pin_alt_gesperrt">Too many failed attempts – locked for another %1$d s.</string>
+
+    <!-- Codes -->
+    <string name="codes_text">With each code you get back in once without the PIN. New codes invalidate all old ones immediately and are shown only once.</string>
+    <string name="codes_uebrig">Valid codes remaining: %1$d</string>
+    <string name="codes_neu">Generate new codes (with PIN)</string>
+    <string name="codes_notiert">I have written down all five new codes</string>
+    <string name="codes_fertig_knopf">Done</string>
+    <string name="codes_fertig">New codes are valid. The old ones are invalid.</string>
+    <string name="codes_fehler">The codes could not be saved. The old ones remain valid.</string>
+
+    <!-- Policy values -->
+    <string name="werte_text">Each value applies as soon as the corresponding policy is on; Vigil reads exactly this value back from the device. Changing requires your PIN; if the policy is on, Vigil immediately sets the new value as a protection change.</string>
+    <string name="werte_nicht_lesbar">The policy values are not readable. Vigil changes nothing.</string>
+    <string name="werte_starke_auth">Timeout for strong unlock</string>
+    <string name="werte_sperrzeit">Maximum time to lock</string>
+    <string name="werte_komplexitaet">Minimum screen lock complexity</string>
+    <string name="werte_update">Update window</string>
+    <string name="werte_dns">Private DNS provider</string>
+    <string name="werte_eingabe">Input allowlist (third-party packages)</string>
+    <string name="werte_eingabe_leer">system services only</string>
+    <string name="werte_aktiv">Policy on – change is set immediately</string>
+    <string name="werte_aendern">Change</string>
+    <string name="werte_uebernehmen">Apply (with PIN)</string>
+    <string name="werte_paket_feld">Package name, e.g. org.example.keyboard</string>
+    <string name="werte_paket_hinzu">Add</string>
+    <string name="werte_paket_weg">Remove: %1$s</string>
+    <string name="werte_ungueltig">This value is not valid.</string>
+    <string name="werte_gespeichert">Value saved.</string>
+    <string name="werte_zurueckgenommen">Nothing changed – the old value remains in effect.</string>
+    <string name="werte_stunden">%1$d h</string>
+    <string name="werte_sekunden">%1$d s</string>
+    <string name="werte_minuten">%1$d min</string>
+    <string name="werte_fenster">%1$02d:%2$02d–%3$02d:%4$02d</string>
+    <string name="komplexitaet_niedrig">low</string>
+    <string name="komplexitaet_mittel">medium</string>
+    <string name="komplexitaet_hoch">high</string>
+    <!-- E-54 (M7 Dl. 2): FRP accounts -->
+    <string name="seite_frp_konten">FRP accounts</string>
+    <string name="zweck_frp_konten">Google account IDs for factory reset protection (frp_policy).</string>
+    <string name="frp_untertitel">%1$d registered</string>
+    <string name="frp_text">Factory reset protection (FRP) requires signing in with one of the Google accounts registered here after a reset. Without an entry Vigil leaves the policy off (“not supported”). Changes require the PIN.</string>
+    <string name="frp_eingetragen">Registered account IDs</string>
+    <string name="frp_keine">None yet – factory reset protection has no effect.</string>
+    <string name="frp_entfernen">Remove account ID %1$s (with PIN)</string>
+    <string name="frp_geraet">Google accounts on this device</string>
+    <string name="frp_geraet_keine">No Google accounts on the device (always empty on the emulator without Play services).</string>
+    <string name="frp_fuer_konto">Enter account ID for %1$s:</string>
+    <string name="frp_id_titel">Add account ID</string>
+    <string name="frp_id_hinweis">FRP needs the numeric Google account ID, not the email address. One way (on a computer): in the “Google People API Explorer”, run the people.get method with resourceName “people/me” and personFields “metadata” – the number under metadata › sources › id is the account ID. Vigil cannot read it itself as device owner.</string>
+    <string name="frp_id_feld">Google account ID (digits only)</string>
+    <string name="frp_speichern">Save account ID (with PIN)</string>
+    <string name="frp_wirkt">frp_policy is in target: Vigil immediately re-applies factory reset protection with the new accounts.</string>
+    <string name="frp_wirkt_spaeter">frp_policy is not in target yet: it takes effect as soon as you apply the level again or enable the policy under Protection › Catalog.</string>
+</resources>

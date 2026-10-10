@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Log page, code entry, home page situation lines (plan §3.4; M3 Dl. 2). -->
+<resources>
+    <string name="prot_laedt">Reading and checking the log.</string>
+    <string name="prot_nicht_lesbar">The log is not readable.</string>
+    <string name="prot_intakt">Chain intact.</string>
+    <string name="prot_intakt_satz">Checked entries: %1$d – chain and signature match.</string>
+    <string name="prot_abbruch">Writing interrupted.</string>
+    <string name="prot_abbruch_satz">The last entry was not written completely (e.g. power failure). This is not tampering; the end is cleaned up at the next start.</string>
+    <string name="prot_bruch">Chain broken.</string>
+    <string name="prot_bruch_satz">An entry was changed or removed. Export the log and secure it outside the device.</string>
+    <string name="prot_unpruefbar">Not verifiable.</string>
+    <string name="prot_unpruefbar_satz">The log key does not compute; the chain cannot be checked right now.</string>
+    <string name="prot_filter_typ">Type</string>
+    <string name="prot_filter_stufe">Level</string>
+    <string name="prot_alle">All</string>
+    <string name="prot_sicherheit">Security</string>
+    <string name="prot_aenderung">Change</string>
+    <string name="prot_ereignis">Event</string>
+    <string name="prot_zustand">State</string>
+    <string name="prot_sonstige">Other</string>
+    <string name="prot_gefahr">Danger</string>
+    <string name="prot_warnung">Warning</string>
+    <string name="prot_hinweis">Notice</string>
+    <string name="prot_anzahl">Shown: %1$d / %2$d (log total: %3$d)</string>
+    <string name="prot_mehr">Load more (%1$d)</string>
+    <string name="prot_neu_laden">Read and check again</string>
+    <string name="prot_typ_vorgang">Change</string>
+    <string name="prot_typ_schritt">Change step</string>
+    <string name="prot_typ_ereignis">Event</string>
+    <string name="prot_typ_zusammenfassung">Summary</string>
+    <string name="prot_typ_waechter">Watchdog</string>
+    <string name="prot_typ_reaktion">Reaction</string>
+    <string name="prot_typ_kuerzung">Truncation</string>
+    <string name="prot_typ_bericht">Report</string>
+    <string name="prot_typ_selbsttest">Self-test</string>
+    <string name="prot_typ_sicherheit">Security</string>
+    <string name="prot_kopf">#%1$d · %2$s · %3$s</string>
+    <string name="prot_detail">Entry %1$d</string>
+    <string name="prot_feld_n">Entry number</string>
+    <string name="prot_feld_wand">Wall clock</string>
+    <string name="prot_feld_lauf">Uptime (ms since start)</string>
+    <string name="prot_feld_typ">Type</string>
+    <string name="prot_feld_inhalt">Content</string>
+    <string name="prot_feld_prev">Predecessor (SHA-256)</string>
+    <string name="prot_feld_mac">Signature (HMAC)</string>
+
+    <!-- Code entry in the verification dialog -->
+    <string name="code_umschalter">With recovery code</string>
+    <string name="code_pin_umschalter">With PIN</string>
+    <string name="code_text">Enter one of your recovery codes. It is used up in the process.</string>
+    <string name="code_feld">Recovery code</string>
+    <string name="code_pruefen">Check code</string>
+    <string name="code_falsch">The code does not match (failed attempts: %1$d).</string>
+    <string name="code_keine">There is no valid code left.</string>
+    <string name="code_hinweis_titel">Code used</string>
+    <string name="code_hinweis_rest">Valid codes remaining: %1$d.</string>
+    <string name="code_hinweis_null">No recovery codes left. Without codes the PIN is your only way back – generate new ones now.</string>
+    <string name="code_hinweis_knapp">Generate new codes soon.</string>
+    <string name="code_neu_erzeugen">Generate new codes</string>
+
+    <!-- Home page: situation lines -->
+    <string name="lage_adb">ADB lock</string>
+    <string name="lage_adb_offen">open (USB debugging allowed)</string>
+    <string name="lage_sperre">Screen lock</string>
+    <string name="lage_sperre_keine">none – theft protection ineffective</string>
+    <string name="lage_codes">Recovery codes</string>
+    <string name="lage_codes_knapp">%1$d – generate new ones</string>
+</resources>

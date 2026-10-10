@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Page “Reactions” (M5 Dl. 4, E-13) -->
+    <string name="re_einleitung">For each event you define what Vigil does – only from the selection allowed for that event. Every change requires your PIN.</string>
+    <string name="re_kein_loeschen">There is no deleting: Vigil never deletes the device, not even as a reaction.</string>
+    <string name="re_unlesbar">The reaction table is not readable – the default assignment applies, changing is not possible right now.</string>
+    <string name="re_gruppe_fremde_hand">Device in foreign hands</string>
+    <string name="re_gruppe_schadsoftware">Malware and settings</string>
+    <string name="re_gruppe_zustand">State changes (counted only)</string>
+    <string name="re_jetzt">Reaction: %1$s</string>
+    <string name="re_standard">Default</string>
+    <string name="re_eigen">custom choice</string>
+    <string name="re_auswahl_text">Choose one or more reactions. Only what is allowed for this event is offered.</string>
+    <string name="re_notfall_stumm">Emergency PIN: reporting stays silent (no notification) – whoever holds the device must see nothing. Only Notify, Lock and Restart are allowed.</string>
+    <string name="re_kiosk_hinweis">Vigil kiosk “Strict” – only with confirmed emergency call (Kiosk page), otherwise refused</string>
+    <string name="re_richtlinien_auf">Choose policy to enable</string>
+    <string name="re_richtlinien_zu">Close policy list</string>
+    <string name="re_speichern">Save with PIN</string>
+    <string name="re_standard_wiederherstellen">Restore default (with PIN)</string>
+    <string name="re_mindestens_eine">Choose at least one reaction.</string>
+    <string name="re_nicht_erlaubt">This selection is not allowed for the event.</string>
+    <string name="re_gespeichert">Reaction saved.</string>
+    <string name="re_nicht_gespeichert">The reaction was not saved.</string>
+
+    <!-- Actions -->
+    <string name="ak_melden">Notify</string>
+    <string name="ak_sperren">Lock</string>
+    <string name="ak_neustart_bfu">Restart (all data encrypted again)</string>
+    <string name="ak_richtlinie_ein">Enable policy</string>
+    <string name="ak_stufe_anheben">Raise level to Fortress</string>
+    <string name="ak_wlan_aus">Turn Wi-Fi off</string>
+    <string name="ak_bt_aus">Turn Bluetooth off</string>
+    <string name="ak_kiosk_ein">Turn kiosk on</string>
+    <string name="ak_pakete_pausieren">Suspend app</string>
+    <string name="ak_rechte_entziehen">Revoke app permissions</string>
+
+    <!-- Event types (plain text) -->
+    <string name="ea_bedienungshilfe_neu">New accessibility service</string>
+    <string name="ea_zugriff_neu">New notification access</string>
+    <string name="ea_geraeteadmin_neu">New device admin</string>
+    <string name="ea_autofill_neu">Autofill service changed</string>
+    <string name="ea_overlay_neu">New overlay permission</string>
+    <string name="ea_app_auffaellig">Conspicuous app</string>
+    <string name="ea_adb_an">USB debugging enabled</string>
+    <string name="ea_nutzer_ca_neu">New user certificate</string>
+    <string name="ea_sicherheitsprotokoll">Alarm from the security log</string>
+    <string name="ea_standard_app_geaendert">Default app changed</string>
+    <string name="ea_kennung_geaendert">Device identifier changed</string>
+    <string name="ea_konto_geaendert">Account added or removed</string>
+    <string name="ea_datentraeger_ein">Storage inserted</string>
+    <string name="ea_datentraeger_aus">Storage removed</string>
+    <string name="ea_uhr_verstellt">Clock set back</string>
+    <string name="ea_soll_abweichung">Policy deviates from target</string>
+    <string name="ea_protokoll_bruch">Log changed</string>
+    <string name="ea_usb_bei_sperre">USB connection on a locked device</string>
+    <string name="ea_fehlversuch">Failed attempt at the screen lock</string>
+    <string name="ea_fehlversuche_schwelle">Failed attempts above the threshold</string>
+    <string name="ea_displaysperre_schwaecher">Screen lock weakened</string>
+    <string name="ea_biometrie_neu">New biometrics</string>
+    <string name="ea_abgesicherter_start">Safe boot</string>
+    <string name="ea_unerwarteter_neustart">Unexpected restart</string>
+    <string name="ea_sim_entnommen_gesperrt">SIM removed from a locked device</string>
+    <string name="ea_offline_seit">Device offline</string>
+    <string name="ea_notfall_pin">Emergency PIN entered</string>
+    <string name="ea_bildschirm_aus">Screen off</string>
+    <string name="ea_entsperrt">Device unlocked</string>
+    <string name="ea_gestartet">Device started</string>
+</resources>

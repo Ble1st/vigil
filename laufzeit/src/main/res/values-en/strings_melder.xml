@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications (E-59): three channels, private content, public version without details. -->
+<resources>
+    <string name="kanal_gefahr">Danger</string>
+    <string name="kanal_gefahr_text">Acute danger to the device – with sound. On the lock screen only the title.</string>
+    <string name="kanal_warnungen">Warnings</string>
+    <string name="kanal_warnungen_text">Deviations and watchdog failures.</string>
+    <string name="kanal_bericht">Report</string>
+    <string name="kanal_bericht_text">Weekly report and export reminder.</string>
+
+    <!-- Public version (lock screen): without package names, without details. -->
+    <string name="melder_oeffentlich_gefahr">Vigil: Danger detected</string>
+    <string name="melder_oeffentlich_warnung">Vigil: Warning</string>
+    <string name="melder_oeffentlich_text">Unlock to see details.</string>
+
+    <string name="melder_ausfall">Failure: %1$s</string>
+</resources>
