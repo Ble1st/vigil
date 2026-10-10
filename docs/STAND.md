@@ -6,8 +6,9 @@ Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
 V-04/V-06/V-07, v3-Signatur-Lineage V-08 = E-103, Baseline-Profil + `:benchmark` V-05, `values-en` V-11,
 Spotless/ktlint V-12, pre-commit-Hook V-13). **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
-(Release-Schlüssel und Fingerabdruck), **Go für den Core-M6** (adb-Provisionierung), optional **E-20**
-(`locksettings`). M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
+(Release-Schlüssel und Fingerabdruck), **Go für den Core-M6** (adb-Provisionierung). **E-20 erledigt:**
+Emulator-Displaysperre freigegeben, Snapshot `vigil-do-gesperrt` angelegt (`tools/emulator.sh displaysperre`) –
+Sperr-Karten laufen echt. M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
 Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android-16-Anzeige, Seite FRP-Konten
 (E-54), E-100…E-104; M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
@@ -1668,8 +1669,8 @@ einmal öffnen; **ohne** Einführung reicht der Pfad mit PIN-Simulation (`${A} s
 oben (`A`, `L`, `W`, `U`, `S=adb -s emulator-5556 shell`). Restriktionen prüfen: `${S} dumpsys device_policy | grep -A12
 "Global Policies"` bzw. `| grep -i "no_config\|no_airplane\|no_usb_file"`. **Grenze:** Der Emulator hat keinen
 Sperrbildschirm – `USER_PRESENT` (Entsperren) und ein echtes „gesperrt“ gibt es nicht. Karten mit „gesperrt“ laufen
-über den Debug-Fakt (`--ez gesperrt true`); echte Belege brauchen `adb shell locksettings set-pin` (**E-20**,
-Nutzerfreigabe – nicht selbst ausführen) oder das Core-M6. **Neustart-Karten** (03, 05) starten den Emulator neu:
+über den Debug-Fakt (`--ez gesperrt true`); echte Belege brauchen `tools/emulator.sh displaysperre` (**E-20**,
+Freigabe erteilt) oder das Core-M6. **Neustart-Karten** (03, 05) starten den Emulator neu:
 vorher ankündigen, danach warten bis `adb -s emulator-5556 wait-for-device` + `sys.boot_completed=1`; startet er nicht
 selbst wieder, `tools/emulator.sh start` (lädt keinen Snapshot). Nie Notruf/Dialer, nichts aus „Nie am Emulator
 setzen“ (auch nicht `usb_data_signaling`), keine Uhrverstellung.
@@ -1699,7 +1700,7 @@ Vor-Neustart-Sicherheitsprotokoll – Fehlversuche, Displaysperre-Verschlechteru
 **Neustart-Karten** (06 b, Boot-Spur c/d, Notfall-PIN) starten den Emulator neu: vorher ankündigen, danach `adb -s
 emulator-5556 wait-for-device` + `sys.boot_completed=1`; startet er nicht selbst wieder, `tools/emulator.sh start`.
 Zwischen zwei Reaktionsneustarts **≥ 10 min** (Schleifenschutz). Nie Notruf/Dialer, nichts aus „Nie am Emulator
-setzen“ (auch nicht `safe_boot`, `required_password_complexity`), keine Uhrverstellung, kein `locksettings` (E-20).
+setzen“ (auch nicht `safe_boot`, `required_password_complexity`), keine Uhrverstellung, kein `locksettings` direkt (E-20: nur `tools/emulator.sh displaysperre`).
 
 | Karte | Schritte | Erwartung / Beleg |
 |---|---|---|
@@ -1734,7 +1735,7 @@ einmal öffnen. Abkürzungen wie oben (`A`, `L`, `W`, `U`, `S=adb -s emulator-55
 Protokoll, Meldungen per `dumpsys notification --noredact | grep -A6 de.ble1st.vigil`. **Synthetisch:** SIM, Offline
 und Mobilfunkweg werden nur als Debug-Fakten eingespeist (die Emulator-SIM, `gsm`-Befehle und der Telnet-Port bleiben
 unberührt); Automaten, Pfad, Besitzlisten, Alarme, Pipeline, Reaktionstabelle und Melder sind echt. **Nie** `wifi_state`
-setzen (E-53), nie Notruf/Dialer, kein `locksettings` (E-20). **Neustart nur**, wenn eine Karte `NEUSTART_BFU`
+setzen (E-53), nie Notruf/Dialer, kein `locksettings` direkt (E-20: nur `tools/emulator.sh displaysperre`). **Neustart nur**, wenn eine Karte `NEUSTART_BFU`
 einstellt (hier keine).
 
 | Karte | Schritte | Erwartung / Beleg |
@@ -1774,7 +1775,8 @@ abschließen (PIN, Codes als „Test-Code“ notieren, Export, Stufe Alltag). Ab
 am Ende an). **Neustart-Karten** vorher ankündigen, ≥ 10 min Abstand zwischen Reaktionsneustarts; sonst Reaktion
 vorher auf Melden stellen (Seite Reaktionen oder `${U} reaktion_setzen`). Nie Notruf/Dialer, nichts aus „Nie am
 Emulator setzen“ (auch nicht `usb_data_signaling` – die Hardware-Option nur bis zur Wort-Rückfrage bzw. mit
-„Gerät kann es nicht“ prüfen), keine Uhrverstellung, kein `locksettings` ohne E-20-Freigabe (Abschnitt unten).
+„Gerät kann es nicht“ prüfen), keine Uhrverstellung, kein `locksettings` direkt (E-20: nur `tools/emulator.sh
+displaysperre`, Abschnitt unten).
 
 ### Teil A – Karten V-M5-01…11 (Wiederholung Dl. 1–3)
 
@@ -1815,9 +1817,9 @@ Emulator setzen“ (auch nicht `usb_data_signaling` – die Hardware-Option nur 
 Am Ende: Reaktionen auf Standard, Automatik-Werte zurück (Seite oder `${U} automatik_werte`), Notfall-PIN entfernt,
 Bildschirmschutz an, `tools/emulator.sh reset`. Bericht `docs/GERAETETEST-VIGIL-M5-GESAMT-2026-10-08.md`.
 
-### E-20: was mit der `locksettings`-Freigabe zusätzlich echt belegt würde
+### E-20: Emulator-Displaysperre (erledigt 10.10.2026)
 
-Bis heute laufen alle „gesperrt“-Karten über den **Debug-Fakt** (der Emulator hat ohne Displaysperre keinen
+Ohne Displaysperre laufen alle „gesperrt“-Karten über den **Debug-Fakt** (der Emulator hat ohne Displaysperre keinen
 Sperrbildschirm, `USER_PRESENT` kommt nie, `isDeviceSecure=false`). Mit einer Displaysperre am Emulator wären
 zusätzlich **echt** belegbar: Keyguard „gesperrt“ für Diebstahl-/USB-Sperre (V-M5-01/02 mit echtem Entsperren und
 `USER_PRESENT`), Inaktivitäts- und täglicher Neustart mit echtem `inaktivitaet_jetzt --ez echt true` (V-M5-05),
@@ -1826,14 +1828,25 @@ Forensik-Neustart (V-M5-03) ohne Debug-Ausführer, Fehlversuche über echte fals
 Fingerabdruck einrichten (V-M5-08, `adb -e emu finger touch`), SIM-Frist mit echtem Sperrzustand (V-M5-09 e), und
 der Pfeffer-Schlüssel „nur entsperrt“ (E-36) unter echter Sperre.
 
-**Vorgehen des Testagenten, falls der Nutzer die Freigabe erteilt hat** (die Regel setzt **nur der Nutzer**; liegt
-sie nicht vor, Karten mit Debug-Fakt und „nicht belegt (E-20)“): `tools/emulator.sh reset` (Snapshot
-`vigil-do-basis`), Debug-APK installieren, Einführung abschließen; `adb -s emulator-5556 shell locksettings set-pin
-<Test-Sperr-PIN>` (im Bericht nur „Test-Sperr-PIN“); prüfen `${A} fakten` ⇒ `displaysperre=true`; Snapshot speichern
-als **`vigil-do-gesperrt`** (`tools/emulator.sh` bzw. `adb emu avd snapshot save vigil-do-gesperrt`). Danach je Karte
-`reset` auf diesen Snapshot (Variable `SNAPSHOT=vigil-do-gesperrt`), Sperren mit `input keyevent KEYCODE_SLEEP`,
-Entsperren per `input keyevent KEYCODE_WAKEUP` + `input text <Test-Sperr-PIN>` + `input keyevent 66`; Karten 01–09
-ohne `--ez gesperrt`. Am Ende `locksettings clear --old <Test-Sperr-PIN>` und `reset` auf `vigil-do-basis`.
+**Umsetzung (Freigabe erteilt durch den Nutzer am 10.10.2026):** `tools/emulator.sh displaysperre [pin]` setzt die
+Test-Sperr-PIN per `locksettings set-pin` (PIN-Default `123456`, überschreibbar per zweitem Argument oder
+`VIGIL_TEST_PIN`; im Bericht nur „Test-Sperr-PIN“), prüft `${A} fakten` ⇒ `displaysperre=true` und `deviceOwner=true`
+und speichert den Snapshot **`vigil-do-gesperrt`** (angelegt am 10.10.2026 auf AVD `vigil-api35`; Grundlage: `reset`
+auf `vigil-do-basis` + provisionieren, Debug-APK 0.8.3 versionCode 11). `tools/emulator.sh displaysperre-aufraeumen
+[pin]` räumt auf (`locksettings clear --old` + `reset` auf `vigil-do-basis`). Karten echt:
+`VIGIL_SNAPSHOT=vigil-do-gesperrt tools/emulator.sh reset`, Sperren mit `input keyevent KEYCODE_SLEEP`, Entsperren per
+`input keyevent KEYCODE_WAKEUP` + Swipe-up (`input swipe 540 2350 540 400 800`) + `input text <Test-Sperr-PIN>` +
+`input keyevent 66`; Karten 01–09 ohne `--ez gesperrt`.
+
+**Echt belegt am 10.10.2026:** `displaysperre=true`; Keyguard gesperrt (`mIsShowing=true`, `mInputRestricted=true`,
+`mTrusted=false`); falsche PIN ⇒ Signal `PASSWORT_FALSCH` + „FEHLVERSUCHE: Fehlversuch 1/5“ (V-M5-06 echt); richtige
+PIN ⇒ Signal `PASSWORT_RICHTIG` + „entsperrt, Zähler 0“ + Keyguard dismissed (`mIsShowing=false`) + systemseitiges
+`USER_PRESENT` (dreimal via NearbyDiscovery im logcat belegt).
+
+**Befund (offen, Core-M6 gegenprüfen):** Vigil-Signal `ENTSPERRT` (Anker-Empfänger für `USER_PRESENT`, dynamisch
+registriert – per `dumpsys activity broadcasts` bestätigt) lief am Emulator **nicht** ein, obwohl das System
+`USER_PRESENT` broadcastet; `PASSWORT_RICHTIG` (DeviceAdmin) lief ein. V-M5-02 „echtes Entsperren“ bleibt am Emulator
+über `PASSWORT_RICHTIG`/Debug-Fakt belegbar.
 
 ## Emulatortest M6 Dl. 1 – Anleitung für Sonnet
 
@@ -1899,7 +1912,7 @@ shell` wie oben; Bedienung per `uiautomator dump` + `input tap` (Bildschirmschut
 Knopf „Notruf“ nie antippen, keinen Dialer starten (nur Sichtbarkeit prüfen). **Neustart-Karten** (V-M6-02) vorher
 ankündigen. **Zerstörend (ankündigen):** E-38 (Teil B) löscht den Protokollschlüssel – danach `reset` und Grundlage neu.
 Keine Uhrverstellung, nichts aus „Nie am Emulator setzen“ (Ausnahme E-92: `safe_boot` nur als Kiosk-Laufzeitwirkung),
-kein `locksettings` ohne E-20-Freigabe (Abschnitt „E-20“ oben, unverändert).
+kein `locksettings` direkt (E-20: nur `tools/emulator.sh displaysperre`, Abschnitt „E-20“ oben).
 
 **Vermerke aus den Tests Dl. 1/Dl. 2 (D1-5, D2-4/5):** Die Besitzliste im Kiosk ist nur `[safe_boot]`, wenn
 `factory_reset` schon im Alltag-Soll steht (Erwartung „`kiosk=[safe_boot]` oder `[factory_reset, safe_boot]`“); Home ist
@@ -1989,7 +2002,7 @@ Fasst M7 zusammen: die Karten aus „Emulatortest M7 Dl. 1“ (oben, **gültig m
 `-dirty` tragen (sonst stammt die APK nicht aus einem Commit – Bericht gelb). Der Testagent baut nichts. Grundlage:
 `tools/emulator.sh reset`, vc-8-Debug-APK, Einführung (PIN, Codes als „Test-Code“, Export, Stufe Alltag).
 Abkürzungen `A`, `L`, `W`, `U`, `X`, `S` wie oben. Notruf nie antippen; kein `pm uninstall`, kein `pm clear`; nichts aus
-„Nie am Emulator setzen“; E-20 (`locksettings`) **unverändert** offen – Sperr-Karten weiter mit Debug-Fakt.
+„Nie am Emulator setzen“; E-20 (`locksettings`) **erledigt** – Snapshot `vigil-do-gesperrt` angelegt; Sperr-Karten laufen echt (Befund `ENTSPERRT` siehe Abschnitt „E-20“).
 
 ### Teil A – V-M7-01…04 (Wiederholung Dl. 1, Vermerke beachten)
 
@@ -2129,7 +2142,7 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 ## Offen
 
 1. Sonnet-Test **„Emulatortest M5 (Gesamt)“** (Anleitung oben); M5 Dl. 1–3 getestet, Dl. 3 ohne roten Befund.
-2. **E-20** `locksettings`-Freigabe (Nutzer) – sonst bleiben die Sperr-Karten mit Debug-Fakt, echte Belege am Core-M6.
+2. ~~**E-20** `locksettings`-Freigabe (Nutzer) – sonst bleiben die Sperr-Karten mit Debug-Fakt, echte Belege am Core-M6.~~ **erledigt (10.10.2026):** Freigabe erteilt; `tools/emulator.sh displaysperre` setzt die Test-Sperr-PIN und speichert den Snapshot `vigil-do-gesperrt` (AVD `vigil-api35`). Sperr-Karten laufen echt; Befund `ENTSPERRT` (Anker-Lieferung) am Core-M6 gegenprüfen.
 3. USB-Hardware-Sperre (E-78) am Emulator nicht einschaltbar (E-53, meist nicht unterstützt); am Core-M6 prüfen, ob
    `canUsbDataSignalingBeDisabled` dort `true` liefert.
 4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
@@ -2171,9 +2184,9 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 
 ## Nächste Schritte
 
-- **M7 am Emulator abgeschlossen** (0.8.2; 0.8.3: Bericht-Verbesserungen V-01…V-17). Nächster Schritt **M9**,
-  wartet auf den Nutzer: **E-9** (Schlüssel, Fingerabdruck – Abschnitt „E-9: was der Nutzer vor M9 liefern
-  muss“), **Go für den Core-M6** (adb-Provisionierung), optional **E-20** (`locksettings`).
+- **M7 am Emulator abgeschlossen** (0.8.2; 0.8.3: Bericht-Verbesserungen V-01…V-17; E-20: Snapshot
+  `vigil-do-gesperrt`). Nächster Schritt **M9**, wartet auf den Nutzer: **E-9** (Schlüssel, Fingerabdruck –
+  Abschnitt „E-9: was der Nutzer vor M9 liefern muss“), **Go für den Core-M6** (adb-Provisionierung).
 - Optional (Supervisor): kurzer Emulator-Blick auf 0.8.2 (Protokollzeile „wieder in Ordnung“ einmal, Text unter
   „ADB-Sperre jetzt“ an/aus) auf der zweiten AVD mit `start-neu`.
 - M9 vorbereiten: Emulator-Nachweis `transferOwnership` Warden → Vigil. Vorhanden: `<support-transfer-ownership/>`
@@ -2181,4 +2194,4 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
   `Auftrag.Uebernahme`/`Herkunft.UEBERNAHME` (E-27: Ist ⇒ Soll, nur einschalten) samt Planung. Fehlt: Verdrahtung
   Signal ⇒ `Auftrag.Uebernahme` + Protokollzeile, Warden-Seite (Übergabeknopf oder Shell-Weg, eigener Auftrag mit
   Nutzerfreigabe), Karte V-M9-01 auf `vigil-api35` (Warden als DO, dann Übergabe, Rücklesen, Neustart).
-- Rückfragen an den Nutzer nur für E-9 und E-20 (`locksettings`).
+- Rückfragen an den Nutzer nur für E-9.
