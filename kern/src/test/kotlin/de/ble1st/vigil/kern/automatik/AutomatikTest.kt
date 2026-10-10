@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.modell.Soll
 import de.ble1st.vigil.kern.modell.Zeilenart
 import de.ble1st.vigil.kern.reaktion.Neustartentscheidung
 import de.ble1st.vigil.kern.reaktion.ReaktionsWelt
+import de.ble1st.vigil.kern.waechter.pruefwert
 import de.ble1st.vigil.testing.Beispiele
 import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
 import io.kotest.property.Arb
@@ -284,6 +285,18 @@ class AutomatikTest {
         val z = Zubehoer("1:2", "Stick")
         assertEquals(1, UsbForensik.auf(Eingang.UsbAngesteckt(z), l.copy(gesperrt = false), s).second.size)
         assertTrue(UsbForensik.auf(Eingang.UsbAngesteckt(z), l, s).second.isEmpty())
+    }
+
+    @Test
+    fun `Forensik-Zeile nennt vertrautes Zubehoer nur als Pruefwert (E-107)`() {
+        val l = Automatiklage(
+            emptySet(), true, true, false, 1L, 1L, 1L,
+            zubehoer = listOf(Zubehoer("Vigil|Radio", "Vigil Testradio", vertraut = true)),
+            verbunden = listOf("Vigil|Radio"),
+        )
+        val zeile = UsbForensik.pruefen(l).filterIsInstance<Automatikbefehl.Zeile>().single().text
+        assertTrue(zeile.contains(pruefwert("Vigil Testradio")))
+        assertFalse(zeile.contains("Vigil Testradio"))
     }
 
     @Test

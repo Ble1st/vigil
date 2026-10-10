@@ -66,4 +66,10 @@
     <string name="lage_sperre_keine">none – theft protection ineffective</string>
     <string name="lage_codes">Recovery codes</string>
     <string name="lage_codes_knapp">%1$d – generate new ones</string>
+
+    <!-- Delete log (E-108) -->
+    <string name="prot_loeschen">Delete log</string>
+    <string name="prot_loeschen_titel">Delete the log?</string>
+    <string name="prot_loeschen_text">All entries are deleted permanently – including archived chains. This cannot be undone. The next entry starts a new chain.</string>
+    <string name="prot_loeschen_ja">Delete permanently</string>
 </resources>

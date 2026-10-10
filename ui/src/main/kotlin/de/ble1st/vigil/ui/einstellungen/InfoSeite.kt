@@ -97,6 +97,10 @@ fun InfoInhalt(l: Einstellungslage?, zurueck: (() -> Unit)?, b: Betriebsbild? = 
             Trennlinie()
             Wertzeile(stringResource(R.string.info_build), l.buildTyp)
         }
+        ListenAbschnitt(titel = stringResource(R.string.info_datenschutz)) {
+            Text(stringResource(R.string.info_datenschutz_text), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.info_datenschutz_loeschen), style = MaterialTheme.typography.bodyMedium)
+        }
         if (b != null) {
             SignaturAbschnitt(b)
             BetriebAbschnitt(b)

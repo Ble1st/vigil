@@ -70,6 +70,20 @@ class DatenProtokoll(
     @Synchronized
     fun kuerzen(behalten: Int): Result<Boolean> = schreiber.kuerzen(behalten, uhr.wandMs(), uhr.laufMs())
 
+    /**
+     * **E-108:** Löscht das Protokoll endgültig (Nutzerfunktion „Protokoll löschen“, DSGVO Art. 17) – Datei,
+     * Kopf und Archiv. Die nächste Zeile beginnt eine neue Kette; die Beobachter erfahren die Änderung.
+     */
+    @Synchronized
+    fun loeschen(): Result<Unit> {
+        val erg = datei.loeschen()
+        if (erg.isSuccess) {
+            val n = stand.incrementAndGet()
+            beobachter.forEach { runCatching { it(n) } }
+        }
+        return erg
+    }
+
     private fun regelkuerzung() {
         val anzahl = runCatching { datei.anzahl() }.getOrDefault(0)
         if (anzahl > hoechstZeilen + SPIELRAUM) kuerzen(hoechstZeilen)

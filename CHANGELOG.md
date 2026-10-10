@@ -1,5 +1,28 @@
 # Änderungen
 
+## 0.9.0 – Datenschutz (versionCode 13) – 10.10.2026
+
+- **P1 Datenschutzerklärung (E-109):** `PRIVACY.md` im Repo-Root (Datenarten, Speicherort, Dauer,
+  Rechte, kein Netzverkehr) und ein Abschnitt „Datenschutz“ auf der Seite Info (DSGVO Art. 13,
+  MASVS-PRIVACY-3).
+- **P2 Kontonamen minimiert (E-105):** Der Konten-Wächter speichert und meldet nur Typ + Prüfwert
+  (SHA-256, 16 Zeichen) – nie den Kontoname, auch nicht gekürzt (MASVS-PRIVACY-1). Vergleich und
+  Meldestufe laufen unverändert über den Schlüssel.
+- **P3 Protokoll löschen (E-108):** `JsonlProtokollDatei.loeschen()` löscht Protokoll, Kopf und
+  Archiv (E-38) endgültig; `DatenProtokoll.loeschen()` stößt die Beobachter an. Neuer Knopf
+  „Protokoll löschen“ mit Bestätigungsdialog auf der Protokoll-Seite, verdrahtet über
+  `ProtokollAbhaengigkeiten` → `Bedienung` (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile
+  beginnt eine neue Kette.
+- **P4 Release-Logs gestrippt (E-110):** `app/proguard-rules.pro` mit `-assumenosideeffects` für
+  `android.util.Log` – Log-Aufrufe werden in `release` und `r8test` entfernt (Android-Risk
+  „Log Info Disclosure“).
+- **P5 Namen nur als Prüfwert (E-106/E-107):** Kennungen (Gerätename, Bluetooth-Name) stehen nur
+  noch als Prüfwert in Grundlinie und Ereignis; das Altformat „kurz#prüfwert“ wird beim Vergleich
+  angeglichen – der Umstieg erzeugt kein Fehl-Ereignis (MASVS-PRIVACY-2). Die Forensik-Zeile nennt
+  vertrautes USB-Zubehör nur als Prüfwert; der Klartextname bleibt nur in der app-internen
+  Zubehör-Liste zur Wiedererkennung.
+- Update-Probe jetzt 0.9.0-probe (vc 14).
+
 ## 0.8.4 – Anker-Fix: ENTSPERRT und SIM-Zustand (versionCode 12) – 10.10.2026
 
 - **Fix (Befund Core-M6):** `Anker` registriert `USER_PRESENT` und `SIM_STATE_CHANGED` jetzt **exportiert**.

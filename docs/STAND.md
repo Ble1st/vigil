@@ -1,11 +1,13 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.8.4 (versionCode 12; Update-Probe 0.8.4-probe, vc 13)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.9.0 (versionCode 13; Update-Probe 0.9.0-probe, vc 14)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
 V-04/V-06/V-07, v3-Signatur-Lineage V-08 = E-103, Baseline-Profil + `:benchmark` V-05, `values-en` V-11,
-Spotless/ktlint V-12, pre-commit-Hook V-13). **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
+Spotless/ktlint V-12, pre-commit-Hook V-13). **0.9.0:** Datenschutz-Gap P1–P5 umgesetzt (E-105…E-110):
+Datenschutzerklärung (`PRIVACY.md`) + Info-Seite, Kontonamen nur als Prüfwert, Protokoll löschen,
+Release-Logs gestrippt (R8), Kennungs-/Zubehörnamen nur als Prüfwert. **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
 (Release-Schlüssel und Fingerabdruck), **Go für den Core-M6** (adb-Provisionierung). **E-20 erledigt:**
 Emulator-Displaysperre freigegeben, Snapshot `vigil-do-gesperrt` angelegt (`tools/emulator.sh displaysperre`) –
 Sperr-Karten laufen echt. M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
@@ -29,6 +31,29 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### M8 Durchlauf 1 (Datenschutz-Gap P1–P5, E-105…E-110) – Version 0.9.0 – 10.10.2026
+
+- **E-109 Datenschutzerklärung (P1):** `PRIVACY.md` im Repo-Root (Datenarten, Ort, Dauer, Rechte,
+  kein Netzverkehr) und Abschnitt „Datenschutz“ auf der Seite Info (DSGVO Art. 13,
+  MASVS-PRIVACY-3).
+- **E-105 Kontonamen nur als Prüfwert (P2):** `Konten.merkmal` = „typ|prüfwert“ statt
+  „typ|gekürzt“ – der Kontoname steht nie im Klartext (Protokoll, Meldung, Export); Vergleich
+  läuft unverändert über den Schlüssel (MASVS-PRIVACY-1). `Konten.kurz` entfernt.
+- **E-106 Kennungsnamen nur als Prüfwert (P5):** `Kennungen.merkmal` für Namen = Prüfwert (leer
+  bleibt leer ⇒ „nicht gesetzt“); `geaendert` vergleicht nur den Prüfwert und gleicht das
+  Altformat „kurz#prüfwert“ an – Umstieg ohne Fehl-Ereignis; `kurzname` entfernt
+  (MASVS-PRIVACY-2).
+- **E-107 USB-Zubehörname nur als Prüfwert im Protokoll (P5):** Die Forensik-Zeile nennt
+  vertrautes AOA-Zubehör nur als Prüfwert; der Klartextname bleibt nur in der app-internen
+  Zubehör-Liste zur Wiedererkennung (wie Paketnamen on-device).
+- **E-108 Protokoll löschen (P3):** `JsonlProtokollDatei.loeschen()` löscht Protokoll, Kopf und
+  Archiv endgültig; `DatenProtokoll.loeschen()` stößt die Beobachter an; Knopf mit
+  Bestätigungsdialog auf der Protokoll-Seite, verdrahtet über `ProtokollAbhaengigkeiten` →
+  `Bedienung` (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile beginnt eine neue Kette.
+- **E-110 Release-Logs gestrippt (P4):** `app/proguard-rules.pro` mit `-assumenosideeffects`
+  für `android.util.Log` – gilt für `release` und `r8test` (Android-Risk „Log Info Disclosure“).
+- Update-Probe jetzt 0.9.0-probe (vc 14).
 
 ### M0 (Gerüst)
 

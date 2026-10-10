@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.waechter.pruefwert
 
 /**
  * **Sperr-Automat** (Plan §2.4 Schablone 2, Warden WD-04): bei `BILDSCHIRM_AUS` – nur mit [sollId] im Soll – die
@@ -141,7 +142,9 @@ object UsbForensik {
     fun pruefen(l: Automatiklage): List<Automatikbefehl> {
         val vertraut = l.vertrautesAoa
         return if (vertraut != null) {
-            listOf(Automatikbefehl.Zeile(A, "Forensik-Schutz: vertrautes Zubehör ‹$vertraut› – kein Neustart"))
+            // E-107: nur der Prüfwert des Namens ins Protokoll; der Klartext bleibt in der app-internen Liste.
+            val zeile = "Forensik-Schutz: vertrautes Zubehör ‹${pruefwert(vertraut)}› – kein Neustart"
+            listOf(Automatikbefehl.Zeile(A, zeile))
         } else {
             val detail = "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)"
             listOf(Automatikbefehl.Ereignis(A, Ereignisart.USB_BEI_SPERRE, Meldestufe.GEFAHR, mapOf(DETAIL to detail)))

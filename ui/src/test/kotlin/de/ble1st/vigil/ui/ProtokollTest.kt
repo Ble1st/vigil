@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -79,6 +80,21 @@ class ProtokollTest {
         vm.typ(Typfilter.ZUSTAND)
         vm.stufe(Stufenfilter.ALLE)
         assertTrue(vm.stand.value.gefiltert.all { it.typ == "SELBSTTEST" })
+    }
+
+    @Test
+    fun `loeschen - Dialog-Zustand und Loeschen ueber die Oberflaeche, danach neu gelesen`() {
+        val ui = TestOberflaeche().apply { zeilen = Beispielprotokoll.zeilen }
+        val vm = ProtokollViewModel(ui).also { it.laden() }
+        assertEquals(120, vm.stand.value.zeilen?.size)
+        assertFalse(vm.stand.value.loeschenOffen)
+        vm.loeschenDialog(true)
+        assertTrue(vm.stand.value.loeschenOffen)
+        vm.loeschenDialog(false)
+        assertFalse(vm.stand.value.loeschenOffen)
+        vm.loeschen()
+        assertTrue(ui.protokollGeloescht)
+        assertEquals(0, vm.stand.value.zeilen?.size)
     }
 
     /** M5-D3-Befund 4: Ereigniszeilen zeigen den Klartext der Art, nie den Enum-Namen („Notfall pin“). */

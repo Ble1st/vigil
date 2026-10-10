@@ -219,6 +219,22 @@ class JsonlProtokollDatei internal constructor(
         ziel
     }
 
+    /**
+     * **E-108:** Löscht Protokoll, Kopf und archivierte Ketten (E-38) endgültig (Nutzerfunktion „Protokoll
+     * löschen“, DSGVO Art. 17). Danach ist die Datei leer – die nächste Zeile beginnt eine neue Kette.
+     */
+    @Synchronized
+    fun loeschen(): Result<Unit> = runCatching {
+        if (datei.isFile) check(datei.delete()) { "Protokoll nicht löschbar" }
+        val kopfAlt = File(verzeichnis, KOPF)
+        if (kopfAlt.isFile) check(kopfAlt.delete()) { "Kopf nicht löschbar" }
+        archivVerzeichnis.listFiles()?.forEach { check(it.delete()) { "Archiv nicht löschbar: ${it.name}" } }
+        if (archivVerzeichnis.isDirectory) Dauerhaft.verzeichnis(archivVerzeichnis)
+        Dauerhaft.verzeichnis(verzeichnis)
+        gezaehlt = 0
+        gezaehltBei = -1L
+    }
+
     /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
     @Synchronized
     fun laenge(): Long = if (datei.isFile) datei.length() else 0L

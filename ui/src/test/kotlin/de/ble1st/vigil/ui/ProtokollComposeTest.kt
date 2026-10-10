@@ -62,6 +62,21 @@ class ProtokollComposeTest {
     }
 
     @Test
+    fun `Protokoll loeschen - Knopf oeffnet den Dialog, Bestaetigung loescht endgueltig`() {
+        val ui = TestOberflaeche().apply { zeilen = Beispielprotokoll.zeilen }
+        val vm = ProtokollViewModel(ui)
+        regel.setContent { VigilTheme(dunkel = false) { ProtokollSeite(vm, {}) } }
+        regel.waitForIdle()
+        regel.onNodeWithTag("prot_loeschen").performScrollTo().performClick()
+        regel.waitForIdle()
+        regel.onNodeWithText(regel.activity.getString(R.string.prot_loeschen_titel)).assertExists()
+        regel.onNodeWithText(regel.activity.getString(R.string.prot_loeschen_ja)).performClick()
+        regel.waitForIdle()
+        assertTrue(ui.protokollGeloescht)
+        assertEquals(0, anzahl("zeile_"))
+    }
+
+    @Test
     fun `Code-Eingabe im Nachweis-Dialog verbraucht einen Code, Hinweis nennt die uebrigen`() {
         val pin = "482915"
         val ui = TestOberflaeche().apply {

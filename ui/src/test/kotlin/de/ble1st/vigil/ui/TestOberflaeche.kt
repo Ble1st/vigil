@@ -235,6 +235,13 @@ class TestOberflaeche(
 
     override suspend fun protokollBefund(): Kettenbefund? = protokoll
 
+    var protokollGeloescht = false
+
+    override suspend fun protokollLoeschen(): Boolean = true.also {
+        protokollGeloescht = true
+        zeilen = emptyList()
+    }
+
     override suspend fun codeVorpruefen(code: CharArray): Pinantwort = nachweis.codeVorpruefen(code)
 
     override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =

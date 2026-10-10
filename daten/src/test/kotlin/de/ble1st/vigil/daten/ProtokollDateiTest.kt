@@ -209,4 +209,23 @@ class ProtokollDateiTest {
         assertNull("unlesbarer Kopf gilt als leer", w.datei.kopf())
         assertTrue(w.start.pruefen().vorher is Kettenbefund.Abbruch)
     }
+
+    @Test
+    fun `loeschen entfernt Protokoll, Kopf und Archiv - die naechste Zeile startet eine neue Kette`() {
+        val w = welt()
+        w.schreiben(3)
+        w.datei.archivieren("alt").getOrThrow()
+        w.schreiben(2)
+        assertTrue(w.datei.archive().isNotEmpty())
+        w.protokoll.loeschen().getOrThrow()
+        assertTrue(w.datei.leer())
+        assertNull(w.datei.kopf())
+        assertTrue(w.datei.archive().isEmpty())
+        assertEquals(Kettenbefund.Intakt(0), w.protokoll.pruefen())
+        w.schreiben(1)
+        assertEquals(Kettenbefund.Intakt(1), w.protokoll.pruefen())
+        // auch ohne Datei: erfolgreich (idempotent)
+        w.protokoll.loeschen().getOrThrow()
+        assertTrue(w.datei.leer())
+    }
 }

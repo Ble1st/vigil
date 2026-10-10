@@ -15,6 +15,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -61,7 +62,7 @@ fun ProtokollSeite(
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
-    val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden)
+    val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden, vm::loeschenDialog, vm::loeschen)
     ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht)
 }
 
@@ -121,6 +122,30 @@ fun ProtokollInhalt(
             onClick = a.neuLaden,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
         ) { Text(stringResource(R.string.prot_neu_laden)) }
+        OutlinedButton(
+            onClick = { a.loeschenDialog(true) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("prot_loeschen"),
+        ) { Text(stringResource(R.string.prot_loeschen)) }
+    }
+    if (z.loeschenOffen) {
+        AlertDialog(
+            onDismissRequest = { a.loeschenDialog(false) },
+            properties = sichereDialogEigenschaften(),
+            shape = VigilFormen.sehrGross,
+            title = {
+                Text(stringResource(R.string.prot_loeschen_titel), style = MaterialTheme.typography.headlineSmall)
+            },
+            text = { Text(stringResource(R.string.prot_loeschen_text), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                Button(onClick = {
+                    a.loeschenDialog(false)
+                    a.loeschen()
+                }) { Text(stringResource(R.string.prot_loeschen_ja)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { a.loeschenDialog(false) }) { Text(stringResource(R.string.abbrechen)) }
+            },
+        )
     }
     z.detail?.let { Detail(it) { a.detail(null) } }
 }

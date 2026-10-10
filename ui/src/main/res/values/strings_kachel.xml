@@ -32,6 +32,9 @@
     <string name="pin_codes_knapp">Weniger als zwei Codes übrig: Erzeuge bald neue (Einstellungen → Wiederherstellungscodes).</string>
 
     <!-- Info -->
+    <string name="info_datenschutz">Datenschutz</string>
+    <string name="info_datenschutz_text">Alle Daten bleiben auf diesem Gerät: kein Backup, kein Netzverkehr. Konten-, Geräte- und Zubehörnamen stehen nur als Prüfwert im Protokoll – nie im Klartext.</string>
+    <string name="info_datenschutz_loeschen">Löschen: „Protokoll löschen“ auf der Protokoll-Seite; alle übrigen Daten löscht die Deinstallation. Details: PRIVACY.md im Quellpaket.</string>
     <string name="info_version_name">Version</string>
     <string name="info_version_code">Versionsnummer (versionCode)</string>
     <string name="info_build">Build-Typ</string>

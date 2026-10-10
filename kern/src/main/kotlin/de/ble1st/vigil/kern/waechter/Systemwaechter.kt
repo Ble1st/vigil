@@ -20,11 +20,6 @@ internal fun pruefwert(text: String): String =
 
 private const val PRUEFWERT_ZEICHEN = 16
 
-/** „Ge…“ (Kennungen) – kurze Namen ganz (Warden `IdentWatch.kurz`). */
-internal fun kurzname(name: String): String = if (name.length <= KURZ) name else name.take(2) + "…"
-
-private const val KURZ = 3
-
 // ---------------------------------------------------------------------------------------------------------------
 // #16 Auto-Revoke (E-17): nur Zustand
 // ---------------------------------------------------------------------------------------------------------------
@@ -95,9 +90,11 @@ enum class Kennung(val schluessel: String, val anzeige: String, val art: Kennung
 
 /** Reine Regeln des Kennungs-Wächters (Warden `IdentWatch`). */
 object Kennungen {
-    /** Gespeichertes Merkmal: Namen nur gekürzt + Prüfwert (nie im Klartext), alles andere roh. */
+    /** Gespeichertes Merkmal: Namen nur als Prüfwert (nie im Klartext, auch nicht gekürzt, E-106); sonst roh. */
     fun merkmal(k: Kennung, roh: String): String =
-        if (k.art == Kennungsart.NAME) kurzname(roh) + "#" + pruefwert(roh) else roh
+        if (k.art == Kennungsart.NAME) pruefwertOderLeer(roh) else roh
+
+    private fun pruefwertOderLeer(roh: String): String = if (roh.isEmpty()) "" else pruefwert(roh)
 
     /** Anzeige eines Merkmals; E-74: ein nicht gesetzter Wert (leer) heißt „nicht gesetzt“. */
     fun anzeige(k: Kennung, merkmal: String): String = when {
@@ -108,7 +105,7 @@ object Kennungen {
     private const val NICHT_GESETZT = "nicht gesetzt"
 
     private fun anzeigeGesetzt(k: Kennung, merkmal: String): String = when (k.art) {
-        Kennungsart.NAME -> "„${merkmal.substringBeforeLast('#')}“"
+        Kennungsart.NAME -> "„${merkmal.substringAfterLast('#')}“"
         Kennungsart.TEXT -> merkmal.ifEmpty { "keiner" }
         Kennungsart.SCHALTER, Kennungsart.CAPTIVE -> when (merkmal) {
             "0" -> "aus"
@@ -127,17 +124,27 @@ object Kennungen {
     /** Geänderte Kennungen: beide Stände lesbar und verschieden (unlesbar meldet nie, Warden). */
     fun geaendert(vorher: Map<String, String>, jetzt: Map<String, String>): List<Kennung> =
         Kennung.entries.filter { k ->
-            val a = vorher[k.schluessel]
-            val b = jetzt[k.schluessel]
+            val a = vorher[k.schluessel]?.let { vergleichswert(k, it) }
+            val b = jetzt[k.schluessel]?.let { vergleichswert(k, it) }
             a != null && b != null && a != b
         }
+
+    /**
+     * Vergleichswert eines Merkmals: bei Namen nur der Prüfwert – Grundlinien im Altformat („kurz#prüfwert“,
+     * vor E-106) werden angeglichen, damit der Umstieg kein Fehl-Ereignis erzeugt; „#prüfwert-leer“ gilt als leer.
+     */
+    private fun vergleichswert(k: Kennung, merkmal: String): String {
+        if (k.art != Kennungsart.NAME) return merkmal
+        val teil = merkmal.substringAfterLast('#')
+        return if (teil == pruefwert("")) "" else teil
+    }
 }
 
 /**
  * **#17 Kennungen** (`KENNUNG_GEAENDERT`, HINWEIS – nach E-63 protokolliert, nie gemeldet; Warden `IdentWatch`):
  * Gerätename, Bluetooth-Name und -Sichtbarkeit, Privates DNS (Modus, Anbieter), Captive-Portal-Prüfung. Grundlinie =
- * Merkmale je Kennung (Namen gekürzt + Prüfwert); erster Lauf ohne Ereignis; ein unlesbarer Wert behält den letzten
- * Stand. Je geänderter Kennung ein Ereignis mit Alt → Neu (Namen gekürzt).
+ * Merkmale je Kennung (Namen nur als Prüfwert, E-106); erster Lauf ohne Ereignis; ein unlesbarer Wert behält den
+ * letzten Stand. Je geänderter Kennung ein Ereignis mit Alt → Neu (Namen als Prüfwert).
  */
 class KennungenWaechter(private val leser: WaechterLeser<Map<Kennung, String?>>, private val u: Waechterumgebung) :
     Waechterlauf {
@@ -195,17 +202,10 @@ data class Kontobefund(
 object Konten {
     const val GOOGLE: String = "com.google"
 
-    /** „g…@gmail.com“ bzw. „M…“ – nie der volle Name (Warden `AccountWatch.kurz`). */
-    fun kurz(name: String): String {
-        if (name.isEmpty()) return "?"
-        val at = name.indexOf('@')
-        return if (at > 0) name.first() + "…" + name.substring(at) else name.first() + "…"
-    }
-
     fun schluessel(k: Konto): String = pruefwert("${k.typ}|${k.name}")
 
-    /** Gespeicherter Anzeigewert „typ|gekürzter Name“ (kein Klartext-Name in der Grundlinie). */
-    fun merkmal(k: Konto): String = "${k.typ}|${kurz(k.name)}"
+    /** Gespeicherter Anzeigewert „typ|prüfwert“ – der Kontoname steht nie im Klartext (E-105). */
+    fun merkmal(k: Konto): String = "${k.typ}|${pruefwert(k.name)}"
 
     fun anzeige(merkmal: String): String = "${merkmal.substringBefore('|')} (${merkmal.substringAfter('|')})"
 
@@ -224,7 +224,7 @@ object Konten {
  * **#18 Konten** (`KONTO_GEAENDERT`; Warden `AccountWatch`): `addOnAccountsUpdatedListener` im Anker, Dienststart,
  * 6 h. Hinzugekommen ⇒ WARNUNG; Google-Konto weg ⇒ **GEFAHR nur mit `frp_policy` im Soll** (der Werksreset-Schutz
  * hängt daran), sonst WARNUNG; anderes Konto weg ⇒ HINWEIS. Ein Ereignis je Richtung; im Detail nur Typ und
- * gekürzter Name. Erster Lauf = Grundlinie ohne Ereignis.
+ * Prüfwert (E-105). Erster Lauf = Grundlinie ohne Ereignis.
  */
 class KontenWaechter(
     private val leser: WaechterLeser<List<Konto>>,

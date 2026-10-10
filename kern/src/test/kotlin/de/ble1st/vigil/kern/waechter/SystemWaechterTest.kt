@@ -15,6 +15,7 @@ import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.orNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -37,7 +38,7 @@ class SystemWaechterTest {
     }
 
     @Test
-    fun `Kennungen - erster Lauf still, Aenderung je Kennung ein Hinweis, unlesbar meldet nie, Namen gekuerzt`() {
+    fun `Kennungen - erster Lauf still, Aenderung je Kennung ein Hinweis, unlesbar meldet nie, Namen nur Pruefwert`() {
         val w = WaechterWelt()
         var ist: Map<Kennung, String?> = mapOf(Kennung.GERAETENAME to "Pixel von Gerd", Kennung.DNS_MODUS to "off")
         val k = KennungenWaechter({ ist }, w.umgebung)
@@ -48,13 +49,46 @@ class SystemWaechterTest {
         val e = w.ereignisse.single()
         assertEquals(Ereignisart.KENNUNG_GEAENDERT, e.art)
         assertEquals(Meldestufe.HINWEIS, e.stufe)
-        assertEquals("Gerätename: „Pi…“ → „Ma…“", e.nutzlast[TEXT])
+        assertEquals("Gerätename: „${pruefwert("Pixel von Gerd")}“ → „${pruefwert("Mallory")}“", e.nutzlast[TEXT])
+        assertFalse(e.nutzlast[TEXT]!!.contains("Pixel"))
+        assertFalse(e.nutzlast[TEXT]!!.contains("Mallory"))
         // unlesbarer DNS-Modus behielt den alten Wert: wieder lesbar und gleich ⇒ still
         ist = mapOf(Kennung.GERAETENAME to "Mallory", Kennung.DNS_MODUS to "off")
         k.laufen()
         assertEquals(1, w.ereignisse.size)
         // kein Klartext-Name in der Grundlinie
         assertFalse(w.linien.g.von(Waechter.KENNUNGEN)!!.namen.values.any { it.contains("Mallory") })
+    }
+
+    @Test
+    fun `Kennungen - Namen nur als Pruefwert, Altformat wird angeglichen ohne Ereignis`() {
+        val w = WaechterWelt()
+        var ist: Map<Kennung, String?> = mapOf(Kennung.GERAETENAME to "Pixel von Gerd", Kennung.BT_NAME to "")
+        val k = KennungenWaechter({ ist }, w.umgebung)
+        k.laufen()
+        assertTrue(w.ereignisse.isEmpty())
+        val namen = w.linien.g.von(Waechter.KENNUNGEN)!!.namen
+        assertEquals(pruefwert("Pixel von Gerd"), namen.getValue(Kennung.GERAETENAME.schluessel))
+        assertEquals("", namen.getValue(Kennung.BT_NAME.schluessel))
+        // Altformat (vor E-106: „kurz#prüfwert“) in der Grundlinie ⇒ Umstieg ohne Fehl-Ereignis
+        val alt = w.linien.g.von(Waechter.KENNUNGEN)!!
+        val altFormat = alt.copy(
+            namen = alt.namen.mapValues {
+                if (it.key == Kennung.GERAETENAME.schluessel) "Pi…#${pruefwert("Pixel von Gerd")}" else it.value
+            },
+        )
+        w.linien.g = w.linien.g.mit(Waechter.KENNUNGEN, altFormat)
+        k.laufen()
+        assertTrue(w.ereignisse.isEmpty())
+        assertEquals(
+            pruefwert("Pixel von Gerd"),
+            w.linien.g.von(Waechter.KENNUNGEN)!!.namen.getValue(Kennung.GERAETENAME.schluessel),
+        )
+        // Anzeige: leer heißt „nicht gesetzt“ (neu und alt), sonst nur der Prüfwert
+        assertEquals("nicht gesetzt", Kennungen.anzeige(Kennung.BT_NAME, ""))
+        assertEquals("nicht gesetzt", Kennungen.anzeige(Kennung.BT_NAME, "#${pruefwert("")}"))
+        assertEquals("„${pruefwert("Audi")}“", Kennungen.anzeige(Kennung.BT_NAME, pruefwert("Audi")))
+        assertEquals("„${pruefwert("Audi")}“", Kennungen.anzeige(Kennung.BT_NAME, "Au…#${pruefwert("Audi")}"))
     }
 
     @Test
@@ -70,7 +104,8 @@ class SystemWaechterTest {
         val hinzu = w.ereignisse.single()
         assertEquals(Meldestufe.WARNUNG, hinzu.stufe)
         assertEquals(KontenWaechter.HINZU, hinzu.nutzlast[RICHTUNG])
-        assertEquals("com.google (m…@gmail.com)", hinzu.nutzlast[NAME])
+        assertEquals("com.google (${pruefwert("mallory@gmail.com")})", hinzu.nutzlast[NAME])
+        assertFalse(hinzu.nutzlast[NAME]!!.contains("mallory"))
         konten = listOf(Konto("org.mail", "gerd"))
         k.laufen()
         assertEquals(Meldestufe.GEFAHR, w.ereignisse.last().stufe)
@@ -82,6 +117,15 @@ class SystemWaechterTest {
         k.laufen()
         assertEquals(Meldestufe.WARNUNG, w.ereignisse.last().stufe)
         assertFalse(w.linien.g.von(Waechter.KONTEN)!!.namen.values.any { it.contains("gerd@") })
+    }
+
+    @Test
+    fun `Konten - Merkmal nur Typ und Pruefwert, Schluessel unterscheidet Namen`() {
+        val a = Konto("com.google", "gerd@gmail.com")
+        assertEquals("com.google|${pruefwert("gerd@gmail.com")}", Konten.merkmal(a))
+        assertFalse(Konten.merkmal(a).contains("gerd"))
+        assertEquals(Konten.schluessel(a), Konten.schluessel(Konto("com.google", "gerd@gmail.com")))
+        assertNotEquals(Konten.schluessel(a), Konten.schluessel(Konto("com.google", "x@gmail.com")))
     }
 
     @Test

@@ -244,6 +244,9 @@ class Bedienung(
 
     override suspend fun protokollBefund(): Kettenbefund? = strang(null) { d.daten.protokoll.pruefen() }
 
+    /** E-108: „Protokoll löschen“ – endgültig, auch Archiv; die nächste Zeile beginnt eine neue Kette. */
+    override suspend fun protokollLoeschen(): Boolean = strang(false) { d.daten.protokoll.loeschen().isSuccess }
+
     // --- Einstellungen ---
 
     /** Die zuletzt mit PIN ersetzten Werte – einmal zurücknehmbar, falls der Auftrag dazu nicht lief. */

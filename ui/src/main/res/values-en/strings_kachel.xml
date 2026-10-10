@@ -32,6 +32,9 @@
     <string name="pin_codes_knapp">Fewer than two codes left: generate new ones soon (Settings → Recovery codes).</string>
 
     <!-- Info -->
+    <string name="info_datenschutz">Privacy</string>
+    <string name="info_datenschutz_text">All data stays on this device: no backup, no network traffic. Account, device and accessory names appear only as a check value in the log – never in plain text.</string>
+    <string name="info_datenschutz_loeschen">Deletion: “Delete log” on the log page; uninstalling Vigil deletes all other data. Details: PRIVACY.md in the source package.</string>
     <string name="info_version_name">Version</string>
     <string name="info_version_code">Version number (versionCode)</string>
     <string name="info_build">Build type</string>

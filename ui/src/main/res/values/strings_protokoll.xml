@@ -66,4 +66,10 @@
     <string name="lage_sperre_keine">keine – Schutz bei Diebstahl wirkungslos</string>
     <string name="lage_codes">Wiederherstellungscodes</string>
     <string name="lage_codes_knapp">%1$d – neue erzeugen</string>
+
+    <!-- Protokoll löschen (E-108) -->
+    <string name="prot_loeschen">Protokoll löschen</string>
+    <string name="prot_loeschen_titel">Protokoll löschen?</string>
+    <string name="prot_loeschen_text">Alle Einträge werden endgültig gelöscht – auch archivierte Ketten. Das lässt sich nicht rückgängig machen. Die nächste Zeile beginnt eine neue Kette.</string>
+    <string name="prot_loeschen_ja">Endgültig löschen</string>
 </resources>

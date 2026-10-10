@@ -25,6 +25,9 @@ interface ProtokollAbhaengigkeiten : de.ble1st.vigil.ui.gemeinsam.Lagebeobachtun
 
     /** Kettenprüfung (INTAKT/ABBRUCH/BRUCH/nicht prüfbar); `null` = nicht lesbar. */
     suspend fun protokollBefund(): Kettenbefund?
+
+    /** E-108: löscht das Protokoll endgültig (auch Archiv); `false` = nicht gelungen. */
+    suspend fun protokollLoeschen(): Boolean
 }
 
 /** Bedienungen der Protokoll-Seite (Tests und Bilder ohne ViewModel). */
@@ -34,6 +37,8 @@ class Protokollaktionen(
     val mehr: () -> Unit = {},
     val detail: (Kettenzeile?) -> Unit = {},
     val neuLaden: () -> Unit = {},
+    val loeschenDialog: (Boolean) -> Unit = {},
+    val loeschen: () -> Unit = {},
 )
 
 /** Filter nach Eintragstyp (gruppiert); SONSTIGE fängt auch unbekannte Typen späterer Versionen. */
@@ -75,6 +80,7 @@ data class ProtokollZustand(
     val stufe: Stufenfilter = Stufenfilter.ALLE,
     val sichtbar: Int = ProtokollViewModel.SEITE,
     val detail: Kettenzeile? = null,
+    val loeschenOffen: Boolean = false,
 ) {
     /** Gefiltert, neueste zuerst. */
     val gefiltert: List<Kettenzeile>
@@ -196,6 +202,16 @@ class ProtokollViewModel(private val abh: ProtokollAbhaengigkeiten) : ViewModel(
     fun mehr() = zustand.update { it.copy(sichtbar = it.sichtbar + SEITE) }
 
     fun detail(z: Kettenzeile?) = zustand.update { it.copy(detail = z) }
+
+    fun loeschenDialog(offen: Boolean) = zustand.update { it.copy(loeschenOffen = offen) }
+
+    /** E-108: löscht über die Oberfläche und liest die Seite danach neu. */
+    fun loeschen() {
+        viewModelScope.launch {
+            abh.protokollLoeschen()
+            laden()
+        }
+    }
 
     companion object {
         const val SEITE: Int = 50
