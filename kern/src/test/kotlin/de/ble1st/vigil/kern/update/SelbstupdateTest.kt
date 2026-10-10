@@ -27,6 +27,9 @@ class SelbstupdateTest {
     private val installiert = Paketstand(eigen, 7, "0.7.0", zert)
     private val gut = Paketstand(eigen, 8, "0.7.1", zert)
     private val hash1 = "AB".repeat(32)
+    private val alt = "AA".repeat(32) // Vorgänger-Zertifikat (E-103)
+    private val neu = "BB".repeat(32) // neuer Signer nach der Rotation (E-103)
+    private val fremd = "CC".repeat(32) // unbekannter Vorgänger (E-103)
 
     /** Umgebung + Session als Fake; [schritte] protokolliert die Aufrufreihenfolge. */
     private inner class Welt(
@@ -36,11 +39,14 @@ class SelbstupdateTest {
         var deviceOwner: Boolean? = true,
         var sperre: Boolean? = false,
         var inst: Paketstand? = installiert,
+        var fingerabdruck: String = "",
     ) : Updateumgebung, Installiersitzung, Protokollbuch {
         val schritte = mutableListOf<String>()
         val zeilen = mutableListOf<Eintrag>()
         var verworfen = 0
         override val eigenesPaket: String = eigen
+
+        override val erwarteterFingerabdruck: String get() = fingerabdruck
 
         override fun installiert() = inst
 
@@ -204,6 +210,49 @@ class SelbstupdateTest {
         val keineApk = Welt(kandidat = null).pruefen()
         assertEquals(Updateregel.APK, keineApk.verletzt!!.regel)
         assertTrue(keineApk.regeln.filter { it.regel == Updateregel.ZERTIFIKAT }.all { it.stand == Regelstand.OFFEN })
+    }
+
+    @Test
+    fun `E-103 Rotation mit passender History - erlaubt, Session, erst dann commit`() {
+        val w = Welt(
+            kandidat = Paketstand(eigen, 8, "0.8.0", setOf(neu), zertifikatshistorie = setOf(alt, neu)),
+            inst = installiert.copy(zertifikate = setOf(alt)),
+            fingerabdruck = neu,
+        )
+        val p = w.pruefen()
+        assertTrue(p.erlaubt) { "${p.regeln}" }
+        val z = p.regeln.single { it.regel == Updateregel.ZERTIFIKAT }
+        assertEquals(Regelstand.ERFUELLT, z.stand)
+        assertTrue(z.text.contains("Rotation")) { z.text }
+        val s = w.update.installieren()
+        assertTrue(s is Installstart.Gestartet) { "$s" }
+        assertEquals(listOf("oeffnen", "schreiben", "commit"), w.schritte)
+    }
+
+    @Test
+    fun `E-103 Rotation mit unbekannter History - verweigert wie bisher`() {
+        val w = Welt(
+            kandidat = Paketstand(eigen, 8, "0.8.0", setOf(neu), zertifikatshistorie = setOf(fremd)),
+            inst = installiert.copy(zertifikate = setOf(alt)),
+            fingerabdruck = neu,
+        )
+        val p = w.pruefen()
+        assertFalse(p.erlaubt)
+        assertEquals(Updateregel.ZERTIFIKAT, p.verletzt?.regel)
+        assertTrue(w.update.installieren() is Installstart.Verweigert)
+        assertTrue(w.schritte.isEmpty())
+    }
+
+    @Test
+    fun `E-103 ohne Fingerabdruck (Debug) - Rotation verweigert, identischer Signer erlaubt`() {
+        val rotiert = Welt(
+            kandidat = Paketstand(eigen, 8, "0.8.0", setOf(neu), zertifikatshistorie = setOf(alt, neu)),
+            inst = installiert.copy(zertifikate = setOf(alt)),
+        )
+        val p = rotiert.pruefen()
+        assertFalse(p.erlaubt)
+        assertEquals(Updateregel.ZERTIFIKAT, p.verletzt?.regel)
+        assertTrue(Welt().pruefen().erlaubt) // identischer Signer ohne Fingerabdruck wie bisher
     }
 
     @Test

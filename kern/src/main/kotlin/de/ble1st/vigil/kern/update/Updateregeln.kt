@@ -1,10 +1,15 @@
 package de.ble1st.vigil.kern.update
 
+import de.ble1st.vigil.kern.betrieb.Integritaet
+
 /**
  * Was über ein Paket bekannt ist – aus der installierten App oder aus der APK-Datei (Warden `data/SelfUpdater.kt`
  * `PaketStand`, Plan §5.4 #63).
  *
  * @property zertifikate SHA-256 (Hex) der Signer des Inhalts (`apkContentsSigners`); leer = unbekannt (⇒ verweigert).
+ * @property zertifikatshistorie SHA-256 (Hex) der `signingCertificateHistory` (v3-Signaturschema-Lineage: ältestes
+ *   Zertifikat zuerst, das letzte ist der aktuelle Signer – so von der Plattform verifiziert); leer = keine History
+ *   (⇒ keine Rotation erkennbar, E-103).
  * @property testOnly Manifest `android:testOnly`; Android installiert so eine Datei ohne Sonderrecht nicht.
  * @property debuggable Manifest `android:debuggable`.
  */
@@ -15,6 +20,7 @@ data class Paketstand(
     val zertifikate: Set<String>,
     val testOnly: Boolean = false,
     val debuggable: Boolean = false,
+    val zertifikatshistorie: Set<String> = emptySet(),
 )
 
 /** Die Regeln des Selbstupdates in Prüfreihenfolge; [titel] steht auf der Seite `Update` (Klartext je Regel). */
@@ -66,14 +72,22 @@ data class Updatelage(
     val deviceOwner: Boolean?,
     val installSperre: Boolean?,
     val maxGroesse: Long = Updateregeln.MAX_GROESSE,
+    /**
+     * Hinterlegter Release-Fingerabdruck (E-98, `BuildConfig.RELEASE_FINGERPRINT`); leer = nicht hinterlegt
+     * (Debug-Build) ⇒ keine Lineage-Prüfung (E-103), Verhalten wie bisher.
+     */
+    val erwarteterFingerabdruck: String = "",
 )
 
 /**
  * **Prüfregeln des Selbstupdates, rein** (Plan §4.7/§4.8, #63; Warden `UpdateRegeln`): gleiches Paket, **identisches**
- * Signaturzertifikat (gleiche Signer-Menge; eine v3-Rotation gilt bewusst als fremd), **kein Downgrade**
- * (`versionCode` strikt größer), Dateigröße ≤ [MAX_GROESSE], keine Test-Version (eine `debuggable` Datei nur, wenn die
- * installierte App selbst `debuggable` ist – Debug auf Debug), Device Owner, keine Installationssperre (sperrt auch den
- * Device Owner). Jede Unklarheit verletzt die Regel (fail-closed), nie ein stiller Rückfall.
+ * Signaturzertifikat (gleiche Signer-Menge; **E-103:** eine v3-Rotation gilt als identisch, wenn die History der
+ * Datei ([Paketstand.zertifikatshistorie]) ein Zertifikat trägt, das dem hinterlegten Release-Fingerabdruck
+ * ([Updatelage.erwarteterFingerabdruck], E-98) entspricht – ohne hinterlegten Fingerabdruck (Debug) gilt eine
+ * Rotation weiter als fremd), **kein Downgrade** (`versionCode` strikt größer), Dateigröße ≤ [MAX_GROESSE], keine
+ * Test-Version (eine `debuggable` Datei nur, wenn die installierte App selbst `debuggable` ist – Debug auf Debug),
+ * Device Owner, keine Installationssperre (sperrt auch den Device Owner). Jede Unklarheit verletzt die Regel
+ * (fail-closed), nie ein stiller Rückfall.
  */
 object Updateregeln {
     /** Obergrenze der Datei (Debug-APK rund 30 MB, Release deutlich kleiner). */
@@ -113,6 +127,8 @@ object Updateregeln {
                 nein(Updateregel.ZERTIFIKAT, "Zertifikat nicht lesbar")
             zertifikateGleich(i.zertifikate, k.zertifikate) ->
                 ok(Updateregel.ZERTIFIKAT, liste(k.zertifikate))
+            historyPasst(k.zertifikatshistorie, l.erwarteterFingerabdruck) ->
+                ok(Updateregel.ZERTIFIKAT, "Rotation laut Release-Fingerabdruck: ${liste(k.zertifikatshistorie)}")
             else -> nein(Updateregel.ZERTIFIKAT, "fremdes Zertifikat ${liste(k.zertifikate)}")
         }
         r += when {
@@ -133,6 +149,19 @@ object Updateregeln {
     /** Identisch heißt: dieselbe Signer-Menge, Groß-/Kleinschreibung egal; leer ist nie identisch. */
     fun zertifikateGleich(a: Set<String>, b: Set<String>): Boolean =
         a.isNotEmpty() && b.isNotEmpty() && a.map { it.uppercase() }.toSet() == b.map { it.uppercase() }.toSet()
+
+    /**
+     * **E-103:** v3-Signaturschema-Lineage – die History ([Paketstand.zertifikatshistorie]) wird akzeptiert, wenn
+     * ein Zertifikat ihr dem hinterlegten Release-Fingerabdruck (E-98) entspricht (Format wie
+     * [Integritaet.normalisieren]: 64 Hex-Zeichen, Doppelpunkte/Leerzeichen und Groß-/Kleinschreibung egal). Die
+     * History ist plattformseitig verifiziert (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer, jede
+     * Stufe vom Vorgänger signiert) – ein fremder Signer kann den Fingerabdruck nicht in seine History einschleusen.
+     * Leer oder ungültig ⇒ keine Lineage-Prüfung (Debug-Verhalten wie bisher).
+     */
+    fun historyPasst(history: Set<String>, erwartet: String): Boolean {
+        val e = Integritaet.normalisieren(erwartet) ?: return false
+        return history.mapNotNull { Integritaet.normalisieren(it) }.contains(e)
+    }
 
     /** Zweiter Hash-Vergleich (direkt vor `commit`): beide gelesen und gleich, sonst Abbruch. */
     fun hashGleich(erst: String?, zweit: String?): Boolean =

@@ -19,10 +19,20 @@ sealed interface Kopie {
 interface Updateumgebung {
     val eigenesPaket: String
 
+    /**
+     * Hinterlegter Release-Fingerabdruck (E-98, `BuildConfig.RELEASE_FINGERPRINT`; nur `:app` liest ihn). Leer =
+     * nicht hinterlegt (Debug-Build) ⇒ die Lineage-Prüfung (E-103) entfällt, Verhalten wie bisher (so wie
+     * `Signaturstatus.KEIN_FINGERABDRUCK` der Signatur-Selbstprüfung).
+     */
+    val erwarteterFingerabdruck: String get() = ""
+
     /** Die installierte App (Manifest und Signer); `null` = nicht lesbar. */
     fun installiert(): Paketstand?
 
-    /** Manifest und Signer der **eigenen Kopie** (`getPackageArchiveInfo` + `GET_SIGNING_CERTIFICATES`). */
+    /**
+     * Manifest, Signer und Signatur-History (v3-Lineage, E-103) der **eigenen Kopie** (`getPackageArchiveInfo` +
+     * `GET_SIGNING_CERTIFICATES`).
+     */
     fun kandidat(): Paketstand?
 
     /** SHA-256 der eigenen Kopie, jetzt neu gebildet; `null` = fehlt oder unlesbar. */
@@ -74,6 +84,9 @@ sealed interface Installstart {
  *    frischen Werten, die Kopie muss denselben Hash und dasselbe Manifest haben; Session öffnen, Kopie schreiben,
  *    **Hash 2** der geschriebenen Bytes gegen Hash 1 (`hashGleich`) – erst dann `commit`. Abweichung ⇒ Session
  *    verworfen, Abbruch.
+ *
+ * Die Regel ZERTIFIKAT akzeptiert neben dem identischen Signer eine v3-Rotation, deren History den hinterlegten
+ * Release-Fingerabdruck enthält (E-103, [Updateregeln.historyPasst]).
  *
  * Nicht auf dem Hauptfaden (Datei-I/O); `:app` ruft auf dem Strang auf.
  */
@@ -157,6 +170,7 @@ class Selbstupdate(
         deviceOwner = lies { u.deviceOwner() },
         installSperre = lies { u.installSperre() },
         maxGroesse = maxGroesse,
+        erwarteterFingerabdruck = u.erwarteterFingerabdruck,
     )
 
     private fun verweigert(grund: String): Installstart {
