@@ -146,7 +146,8 @@ private fun AuswegDetail(b: Auswegbefund?) {
                 Auswegzustand.FEHLT -> R.string.w_ausweg_fehlt
                 else -> R.string.w_ausweg_unlesbar
             }
-            Text("${a.titel}: ${stringResource(wort)}", style = MaterialTheme.typography.bodyLarge)
+            val grund = b.gruende[a]?.let { " – $it" }.orEmpty()
+            Text("${a.titel}: ${stringResource(wort)}$grund", style = MaterialTheme.typography.bodyLarge)
         }
         Text(
             stringResource(R.string.w_ausweg_gezaehlt, b.pruefbar, AuswegBewerter.MINDESTENS),

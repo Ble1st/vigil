@@ -1,5 +1,27 @@
 # Änderungen
 
+## 0.9.2 – Ausweg-Gründe präzise, Permission-Sperrung live geprüft (versionCode 15) – 10.10.2026
+
+- **Anzeige (Core-M6):** Die Ausweg-Seite nannte „fehlt“ ohne Grund – täuschend, wo „fehlt“ eine
+  Geräte-Eigenschaft ist. `Auswegbefund` trägt jetzt `gruende: Map<Ausweg, String>`; der
+  Ausweg-Bewerter begründet: Biometrie „fehlt“ ⇒ „keine Klasse-3-Biometrie auf diesem Gerät“
+  (Core-M6: Sensor vorhanden, aber `biometricStrength` 15 = WEAK/Klasse 1), Displaysperre-Notweg
+  „fehlt“ ⇒ „nur bei beschädigtem PIN-Speicher“ (PIN-Speicher intakt). Die Wächter-Seite hängt den
+  Grund an die Zustandszeile. Neuer Test `Anzeige-Gruende …` in `AuswegBewerterTest`.
+- **Live-Prüfung Berechtigungs-Wächter #15 (`permission_guard`) auf dem Core-M6** (belegt, dann
+  zurückgesetzt): Wächter war aus (FESTUNG-Richtlinie, Stufe Alltag; „Soll aus · Gerät aus“),
+  keine Dritt-Apps installiert, `apps.json` nicht angelegt, keine pausierten Pakete, keine
+  DPM-Denials. Mit Test-App `de.ble1st.test.fremdverwaltung` (adb/Sideload, CAMERA +
+  READ_CONTACTS gewährt) und eingeschaltetem Wächter löste `install -r` den Lauf aus (20:56) –
+  `DevicePolicyManager.setPermissionGrantState(DENIED)` setzte beide Rechte auf `granted=false,
+  POLICY_FIXED` (dumpsys), `apps.json` führt den `entzogen`-Eintrag, Protokoll #51 VORGANG →
+  #52 SCHRITT GESETZT → #53 ZUSTAND „Rechte entzogen: Vigil Test Fremdverwaltung (CAMERA,
+  READ_CONTACTS)“, private WARNUNG-Benachrichtigung gepostet. Nach erneutem Lauf: „281 Apps,
+  0 verdächtig mit offenen gefährlichen Rechten“ (idempotent; Entzug überdauert `install -r`).
+  Danach Wächter wieder ausgeschaltet (PIN) und Test-App deinstalliert – `entzogen` bleibt
+  (nie erteilen), Gerät wieder im Ausgangszustand.
+- Update-Probe jetzt 0.9.2-probe (vc 16).
+
 ## 0.9.1 – Attestierungsanzeige ehrlich (versionCode 14) – 10.10.2026
 
 - **Fix (Befund Core-M6, „App zeigt Mängel“):** Info und Export leiteten die Schlüssel-Attestierung

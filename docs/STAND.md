@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.9.1 (versionCode 14; Update-Probe 0.9.1-probe, vc 15)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.9.2 (versionCode 15; Update-Probe 0.9.2-probe, vc 16)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
@@ -31,6 +31,21 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### M8 Durchlauf 3 (Ausweg-Gründe präzise, Permission-Sperrung live geprüft) – Version 0.9.2 – 10.10.2026
+
+- **Anzeige (Core-M6):** „fehlt“ auf der Ausweg-Seite täuschte – Biometrie fehlt, weil das Gerät
+  keine Klasse-3-Biometrie hat (`biometricStrength` 15 = WEAK), der Displaysperre-Notweg zählt
+  erst bei beschädigtem PIN-Speicher. `Auswegbefund.gruende` liefert die Begründungen, die
+  Wächter-Seite zeigt sie an (Kern-Text, keine neuen Strings nötig).
+- **Live-Prüfung #15 `permission_guard` (belegt, zurückgesetzt):** Vorher: aus (nicht im Soll),
+  keine Dritt-Apps, `apps.json` nicht angelegt, 0 suspendiert, keine Denials. Mit Test-App
+  `de.ble1st.test.fremdverwaltung` (+CAMERA/READ_CONTACTS, gewährt): Wächter an → `install -r`
+  → Lauf 20:56 → `setPermissionGrantState(DENIED)`: `granted=false, POLICY_FIXED` (dumpsys),
+  `entzogen`-Eintrag in `apps.json`, Protokoll #51→#52→#53 „Rechte entzogen: Vigil Test
+  Fremdverwaltung (CAMERA, READ_CONTACTS)“, private WARNUNG-Benachrichtigung. Re-Lauf: „281
+  Apps, 0 verdächtig mit offenen gefährlichen Rechten“. Wieder aus (PIN), App deinstalliert;
+  `entzogen` bleibt (nie erteilen).
 
 ### M8 Durchlauf 2 (Attestierungsanzeige ehrlich, Befund Core-M6) – Version 0.9.1 – 10.10.2026
 

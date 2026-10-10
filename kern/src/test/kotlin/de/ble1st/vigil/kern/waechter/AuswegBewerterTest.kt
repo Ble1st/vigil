@@ -128,6 +128,30 @@ class AuswegBewerterTest {
     }
 
     @Test
+    fun `Anzeige-Gruende – fehlende Biometrie und Notweg werden begruendet (Core-M6)`() {
+        // Default: keine Klasse-3-Biometrie, PIN-Speicher lesbar – beides „fehlt“ mit Grund.
+        val b = AuswegBewerter.bewerten(fakten())
+        assertEquals(Auswegzustand.FEHLT, b.je[Ausweg.BIOMETRIE])
+        assertEquals(Auswegzustand.FEHLT, b.je[Ausweg.DISPLAYSPERRE_NOTWEG])
+        assertEquals("keine Klasse-3-Biometrie auf diesem Gerät", b.gruende[Ausweg.BIOMETRIE])
+        assertEquals("nur bei beschädigtem PIN-Speicher", b.gruende[Ausweg.DISPLAYSPERRE_NOTWEG])
+        // Klasse-3-Biometrie vorhanden: kein Grund mehr.
+        val mitBio = AuswegBewerter.bewerten(
+            fakten(bio = true).copy(fakten = Beispiele.fakten().copy(biometrieKlasse3 = true)),
+        )
+        assertEquals(Auswegzustand.OK, mitBio.je[Ausweg.BIOMETRIE])
+        assertFalse(mitBio.gruende.containsKey(Ausweg.BIOMETRIE))
+        // Beschaedigter PIN-Speicher ohne Biometrie: Notweg zaehlt, kein Grund.
+        val notweg = AuswegBewerter.bewerten(
+            fakten().copy(fakten = Beispiele.fakten().copy(pinSpeicherLesbar = false)),
+        )
+        assertEquals(Auswegzustand.OK, notweg.je[Ausweg.DISPLAYSPERRE_NOTWEG])
+        assertFalse(notweg.gruende.containsKey(Ausweg.DISPLAYSPERRE_NOTWEG))
+        // Unlesbare Fakten: keine Gruende.
+        assertTrue(AuswegBewerter.bewerten(Auswegfakten(null, null, null, null, null)).gruende.isEmpty())
+    }
+
+    @Test
     fun `V-02 Ableitung aus der Stufe und dem Stufentext`() {
         assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, Schluesselstufe.SOFTWARE.attestierung())
         assertEquals(Schluesselattestierung.ATTESTIERT, Schluesselstufe.TEE.attestierung())

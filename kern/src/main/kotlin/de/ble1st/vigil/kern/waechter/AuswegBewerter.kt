@@ -89,6 +89,11 @@ data class Auswegbefund(
     val pruefbar: Int,
     val maengel: List<String>,
     val attestierung: Schluesselattestierung = Schluesselattestierung.UNBEKANNT,
+    /**
+     * Anzeige-Gründe je Ausweg, wo „fehlt“ allein täuscht (nur bei FEHLT): Biometrie ohne Klasse 3 ist eine
+     * Geräte-Eigenschaft, der Displaysperre-Notweg zählt erst bei beschädigtem PIN-Speicher (Core-M6, 10.10.2026).
+     */
+    val gruende: Map<Ausweg, String> = emptyMap(),
 ) {
     val stufe: Meldestufe? get() = if (maengel.isEmpty()) null else Meldestufe.WARNUNG
 
@@ -139,7 +144,13 @@ object AuswegBewerter {
             "Schlüssel nicht attestierbar – ${e45Begruendung(a.schluesselstufe)}, kein Hardware-Nachweis (E-45)"
                 .takeIf { attestierung == Schluesselattestierung.NICHT_ATTESTIERBAR },
         )
-        return Auswegbefund(je, pruefbar, maengel, attestierung)
+        // Anzeige-Gründe, wo „fehlt“ allein täuscht (Core-M6, 10.10.2026): Biometrie ohne Klasse 3 ist eine
+        // Geräte-Eigenschaft, der Displaysperre-Notweg zählt erst bei beschädigtem PIN-Speicher.
+        val gruende = buildMap {
+            if (f?.biometrieKlasse3 == false) put(Ausweg.BIOMETRIE, "keine Klasse-3-Biometrie auf diesem Gerät")
+            if (f?.pinSpeicherLesbar == true) put(Ausweg.DISPLAYSPERRE_NOTWEG, "nur bei beschädigtem PIN-Speicher")
+        }
+        return Auswegbefund(je, pruefbar, maengel, attestierung, gruende)
     }
 
     /**
