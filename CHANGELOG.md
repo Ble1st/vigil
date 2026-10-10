@@ -1,5 +1,45 @@
 # Änderungen
 
+## 0.8.3 – Bericht Verbesserungen V-01…V-17 (versionCode 11) – 10.10.2026
+
+- **V-02 Key-Attestierung** für Protokoll- und PIN-Schlüssel: Attestation-Challenge bei der Erzeugung,
+  Verifikation der Zertifikatskette gegen den Google-Root, Ablage V2; Ausweg-Bewerter um den
+  Attestierungszustand erweitert („Schlüssel attestiert / nicht attestierbar“), Anzeige auf Info und Export;
+  der Auswegdienst übergibt den gespeicherten Zustand.
+- **V-04/V-06/V-07 API-36-Katalog-IDs:** `thread_network` (Thread/Matter-Funk sperren), `app_functions`
+  (`DevicePolicyManager.setAppFunctionsPolicy`), `auto_time_zone` (eigene Zeitzonen-Richtlinie) – je Experte-ID
+  mit Maßnahme und Soll-Abgleich-Test.
+- **V-08 = E-103 v3-Signatur-Lineage im Selbstupdate:** Eine Rotation wird akzeptiert, wenn der installierte
+  Signer in der `signingCertificateHistory` der neuen APK steht und der neue Signer dem hinterlegten
+  Release-Fingerabdruck (E-98) entspricht; unbekannter Vorgänger bleibt „fremdes Zertifikat“. Die History
+  wird über `:geraet/Installierer` bis zur Update-Prüfung durchgereicht; Doku in `docs/RELEASE-SCHLUESSEL.md`.
+- **V-01 PBKDF2-HMAC-SHA256 auf 600 000 Iterationen** angehoben (OWASP); bestehende Hashes werden per
+  `PinVerfahren.anheben` nach richtiger Eingabe neu berechnet – kein Formatwechsel.
+- **V-05 Baseline-Profil + `:benchmark`:** Convention-Plugin `vigil.baselineprofile` (nur `:app`),
+  `app/src/main/baseline-prof.txt` (Start, Einführung, Katalog, Wächter), `androidx.profileinstaller` im
+  Catalog; Macrobenchmark-Modul für Kaltstart und „Jetzt prüfen“; `tools/pruefen.sh` prüft nur das
+  Vorhandensein des Profils (kein Benchmark im Pflichtlauf).
+- **V-03 `tools/protokoll-pruefen.kts`:** prüft den JSONL-Export offline ohne Schlüssel (SHA-256-Kette ab
+  n=1, Kopf, Kürzungsvermerk; INTAKT/ABBRUCH/BRUCH); README-Abschnitt „Protokoll offline prüfen (V-03)“;
+  Konsist-Test „Werkzeuge existieren und verweisen auf existente Dateien“.
+- **V-09 Android-17-Checkliste + sw600dp-Referenz:** Checkliste targetSdk 37 in STAND abgehakt; Roborazzi-
+  Referenzbilder sw600dp für Start, Katalog und Wächter (design + ui), Tests mit `de`-Qualifier gepinnt;
+  Capture-Race gemildert.
+- **V-10 Doze-Drift des 6-h-Takts dokumentiert** (STAND „Doze und der 6-h-Takt“); der 6-h-Worker setzt
+  `setExpedited` nur bei offenem Wächter-Ausfall (Kontingent).
+- **V-11 `values-en`:** englische Übersetzungen für alle 18 Strings-Dateien (inkl. Nachträge aus V-02 und
+  V-04/V-06/V-07); Robolectric-Tests per Locale-Pinning auf Deutsch gehalten.
+- **V-12 Spotless/ktlint:** Convention-Plugin `vigil.spotless` (Spotless 8.10.4, ktlint 1.8.0,
+  `ktlint_code_style = intellij_idea`, `max_line_length = 120` wie detekt), `.editorconfig` in der Wurzel,
+  `spotlessCheck` im Pflichtlauf `tools/pruefen.sh` (E-104); `spotlessApply` formatiert repo-weit.
+- **V-13 pre-commit-Hook:** `tools/hooks/pre-commit` ruft `tools/pruefen.sh` (E-104 lokal verankert);
+  Installation einmalig pro Klon mit `git config core.hooksPath tools/hooks` (README).
+- **V-16 `runBlocking`-Brücke entfernt:** `VigilStrang.warten` ist suspend; Worker rufen die suspend-Variante.
+- **V-14/V-15/V-17 Doku:** Kotlin-2.4-Idiome (Context Parameters, Explicit Backing Fields) nur für neue
+  Kern-APIs – keine rückwirkende Umstellung; Konzept §1.2 Zielgröße ehrlich gefasst (`:ui`-Split
+  zurückgestellt); `JsonSpeicher.kt`-KDoc – DataStore ohne fsync-Hook, Re-Check bei Library-Wechsel.
+- Update-Probe jetzt 0.8.3-probe (vc 12).
+
 ## 0.8.2 – Restbefunde Emulator-Nachtest 0.8.1 (versionCode 10) – 08.10.2026
 
 - **Protokoll** (Befund 4): Die Zeile am Ende eines Ausfalls lautet „Soll-Abgleich: wieder in Ordnung“ statt

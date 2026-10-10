@@ -1,15 +1,15 @@
 # Stand Vigil
 
-**Stand:** 08.10.2026 · Version **0.8.2 (versionCode 10; Update-Probe 0.8.2-probe, vc 11)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.8.3 (versionCode 11; Update-Probe 0.8.3-probe, vc 12)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
-Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.2:** Restbefunde des Nachtests behoben
-(Protokollzeile „wieder in Ordnung“ einmal, Text unter „ADB-Sperre jetzt“ folgt dem Schalter, `tools/emulator.sh
-start-neu` für frischen Zustand ohne Device Owner, Anleitung). **Nächster Schritt M9 wartet auf den Nutzer:**
-**E-9** (Release-Schlüssel und Fingerabdruck), **E-103** (Rotation im Selbstupdate), **Go für den Core-M6**
-(adb-Provisionierung), optional **E-20** (`locksettings`). M7 umfasst Release-Skript `tools/release.sh`, Build-Typ
-`r8test` + `pruefeR8test`, lokale Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme,
-Android-16-Anzeige, Seite FRP-Konten (E-54), E-100…E-104; M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2
-grün, M1 abgeschlossen, M0 grün.
+Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
+`BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
+V-04/V-06/V-07, v3-Signatur-Lineage V-08 = E-103, Baseline-Profil + `:benchmark` V-05, `values-en` V-11,
+Spotless/ktlint V-12, pre-commit-Hook V-13). **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
+(Release-Schlüssel und Fingerabdruck), **Go für den Core-M6** (adb-Provisionierung), optional **E-20**
+(`locksettings`). M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
+Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android-16-Anzeige, Seite FRP-Konten
+(E-54), E-100…E-104; M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
 
 ## Arbeitsregeln
 
@@ -2082,7 +2082,8 @@ Datenpartition und verweigert bei `vigil-api35` (Basis-Snapshot) ohne `--ja-loes
    `assembleRelease` und `tools/release.sh`.
 3. Einmal `tools/release.sh --dry-run` (Nutzer, lokal) ⇒ `release/probelauf/` mit gültiger v3-Signatur, danach
    `tools/release.sh --tag` für 0.9.0/1.0 (M9) und `git push origin v<version>`.
-4. Entscheidung **E-103** (Rotation im Selbstupdate, Vorschlag unten unter „Offen“).
+4. ~~Entscheidung **E-103** (Rotation im Selbstupdate, Vorschlag unten unter „Offen“)~~ – entschieden und
+   umgesetzt (0.8.3, V-08; „Offen“ #19).
 Ohne Schritt 1–2 bleibt Info „kein Release-Fingerabdruck hinterlegt“ und M9 (Release 1.0 signiert vom Nutzer) blockiert.
 
 Am Ende: `font_scale 1.0`, Bedienungshilfen zurückgesetzt, Debug-APK installiert, `tools/emulator.sh reset` (API 35),
@@ -2170,9 +2171,9 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 
 ## Nächste Schritte
 
-- **M7 am Emulator abgeschlossen** (0.8.2). Nächster Schritt **M9**, wartet auf den Nutzer: **E-9** (Schlüssel,
-  Fingerabdruck – Abschnitt „E-9: was der Nutzer vor M9 liefern muss“), **E-103** (Rotation), **Go für den
-  Core-M6** (adb-Provisionierung), optional **E-20** (`locksettings`).
+- **M7 am Emulator abgeschlossen** (0.8.2; 0.8.3: Bericht-Verbesserungen V-01…V-17). Nächster Schritt **M9**,
+  wartet auf den Nutzer: **E-9** (Schlüssel, Fingerabdruck – Abschnitt „E-9: was der Nutzer vor M9 liefern
+  muss“), **Go für den Core-M6** (adb-Provisionierung), optional **E-20** (`locksettings`).
 - Optional (Supervisor): kurzer Emulator-Blick auf 0.8.2 (Protokollzeile „wieder in Ordnung“ einmal, Text unter
   „ADB-Sperre jetzt“ an/aus) auf der zweiten AVD mit `start-neu`.
 - M9 vorbereiten: Emulator-Nachweis `transferOwnership` Warden → Vigil. Vorhanden: `<support-transfer-ownership/>`
@@ -2180,4 +2181,4 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
   `Auftrag.Uebernahme`/`Herkunft.UEBERNAHME` (E-27: Ist ⇒ Soll, nur einschalten) samt Planung. Fehlt: Verdrahtung
   Signal ⇒ `Auftrag.Uebernahme` + Protokollzeile, Warden-Seite (Übergabeknopf oder Shell-Weg, eigener Auftrag mit
   Nutzerfreigabe), Karte V-M9-01 auf `vigil-api35` (Warden als DO, dann Übergabe, Rücklesen, Neustart).
-- Rückfragen an den Nutzer nur für E-9, E-20 (`locksettings`) und E-103.
+- Rückfragen an den Nutzer nur für E-9 und E-20 (`locksettings`).
