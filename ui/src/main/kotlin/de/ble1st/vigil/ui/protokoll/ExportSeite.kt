@@ -53,8 +53,10 @@ data class ExportZustand(
     val befund: Exportbefund? = null,
     val geprueft: Boolean = false,
     @param:StringRes val meldung: Int? = null,
-    /** V-02: Attestierungszustand des Protokollschlüssels (aus dem Betriebsbild abgeleitet). */
+    /** V-02: Attestierungszustand des Protokollschlüssels (gespeichert, sonst aus der Stufe abgeleitet). */
     val attestierung: Schluesselattestierung = Schluesselattestierung.UNBEKANNT,
+    /** Keystore-Stufe des Protokollschlüssels – für die stufe-präzise Attestierungsanzeige. */
+    val keystoreStufe: String? = null,
 )
 
 /**
@@ -109,9 +111,14 @@ class ExportViewModel(private val abh: ExportAbhaengigkeiten) : ViewModel() {
 
     private suspend fun neuLesen() {
         val b = abh.exportbild()
-        // V-02: Attestierung des Protokollschlüssels aus dem Betriebsbild (Bereich Betrieb, Seite Info).
-        val attestierung = Schluesselattestierung.ausStufeText(abh.betriebsbild()?.keystoreStufe)
-        zustand.update { it.copy(bild = b, attestierung = attestierung, gelesen = true) }
+        // V-02: Attestierung des Protokollschlüssels aus dem Betriebsbild (Bereich Betrieb, Seite Info) –
+        // gespeicherter Datensatz zuerst, erst ohne Datensatz (V1-Schlüssel) Ableitung aus der Stufe.
+        val betrieb = abh.betriebsbild()
+        val attestierung = betrieb?.attestierung?.takeIf { it != Schluesselattestierung.UNBEKANNT }
+            ?: Schluesselattestierung.ausStufeText(betrieb?.keystoreStufe)
+        zustand.update {
+            it.copy(bild = b, attestierung = attestierung, keystoreStufe = betrieb?.keystoreStufe, gelesen = true)
+        }
     }
 }
 
@@ -151,7 +158,7 @@ fun ExportInhalt(
             b == null -> Text(stringResource(R.string.nicht_lesbar), style = MaterialTheme.typography.bodyLarge)
             else -> {
                 if (b.schluesselFehlt) AuswegAbschnitt(z.laeuft, schluesselNeu)
-                StandAbschnitt(b, z.attestierung)
+                StandAbschnitt(b, z.attestierung, z.keystoreStufe)
                 ListenAbschnitt(titel = stringResource(R.string.ex_exportieren_titel)) {
                     Text(stringResource(R.string.ex_signatur_text), style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = exportieren, enabled = !z.laeuft, modifier = knopf("ex_exportieren")) {
@@ -173,7 +180,7 @@ fun ExportInhalt(
 }
 
 @Composable
-private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung) {
+private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, keystoreStufe: String?) {
     ListenAbschnitt(titel = stringResource(R.string.ex_stand)) {
         if (b.grund != Exportgrund.KEINER) {
             StatusBadge(StatusStufe.WARNUNG, text = stringResource(R.string.ex_faellig))
@@ -190,21 +197,27 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung) 
                 ?: stringResource(R.string.nicht_lesbar),
         )
         // V-02: die Signatur rechnet mit dem Protokollschlüssel – dessen Attestierung steht hier.
-        Wertzeile(stringResource(R.string.ex_attestierung), attestierungsText(attestierung))
+        Wertzeile(stringResource(R.string.ex_attestierung), attestierungsText(attestierung, keystoreStufe))
     }
 }
 
 /**
  * V-02: Anzeige des Attestierungszustands des Protokollschlüssels – Software (Emulator, Geräte ohne
  * TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert" (bei der Erzeugung gegen den Google
- * Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert).
+ * Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert). Nicht attestierbar
+ * bei TEE/StrongBox heißt: das Gerät liefert keine Attestierungskette (Core-M6: HMAC-Schlüssel).
  */
 @Composable
-private fun attestierungsText(attestierung: Schluesselattestierung): String = when (attestierung) {
-    Schluesselattestierung.ATTESTIERT -> stringResource(R.string.ex_attest_attestiert)
-    Schluesselattestierung.NICHT_ATTESTIERBAR -> stringResource(R.string.ex_attest_nicht)
-    Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
-}
+private fun attestierungsText(attestierung: Schluesselattestierung, keystoreStufe: String?): String =
+    when (attestierung) {
+        Schluesselattestierung.ATTESTIERT -> stringResource(R.string.ex_attest_attestiert)
+        Schluesselattestierung.NICHT_ATTESTIERBAR -> if (keystoreStufe == "SOFTWARE") {
+            stringResource(R.string.ex_attest_nicht)
+        } else {
+            stringResource(R.string.ex_attest_nicht_tee, keystoreStufe ?: "–")
+        }
+        Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
+    }
 
 @Composable
 private fun AuswegAbschnitt(laeuft: Boolean, schluesselNeu: () -> Unit) {

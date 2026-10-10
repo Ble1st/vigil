@@ -27,8 +27,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * V-02 Schlüssel-Attestierung: Anzeige im Bereich Betrieb (Info) und im Stand (Export) – Software (Emulator)
- * ist „nicht attestierbar“, TEE/StrongBox „attestiert".
+ * V-02 Schlüssel-Attestierung: Anzeige im Bereich Betrieb (Info) und im Stand (Export) – gespeicherter
+ * Datensatz zuerst (Attestierungsablage), erst ohne Datensatz Ableitung aus der Keystore-Stufe: Software
+ * (Emulator) ist „nicht attestierbar“, TEE/StrongBox „attestiert". Nicht attestiert bei TEE/StrongBox
+ * (Core-M6: keine Kette für HMAC) wird stufe-präzise angezeigt.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h4000dp-xhdpi")
@@ -57,16 +59,48 @@ class V02AttestierungTest {
     }
 
     @Test
+    fun `Info - gespeicherter Datensatz nicht attestiert auf TEE zeigt Stufen-Hinweis`() {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        inhalt { InfoInhalt(l, {}, v02Betriebsbild("TEE", Schluesselattestierung.NICHT_ATTESTIERBAR)) }
+        regel.onNodeWithText(regel.activity.getString(R.string.info_attest_nicht_tee, "TEE")).assertExists()
+        regel.onNodeWithText(regel.activity.getString(R.string.info_attest_attestiert)).assertDoesNotExist()
+        regel.onNodeWithText(regel.activity.getString(R.string.info_attest_nicht)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Info - gespeicherter Datensatz attestiert schlaegt Software-Stufe`() {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        inhalt { InfoInhalt(l, {}, v02Betriebsbild("SOFTWARE", Schluesselattestierung.ATTESTIERT)) }
+        regel.onNodeWithText(regel.activity.getString(R.string.info_attest_attestiert)).assertExists()
+        regel.onNodeWithText(regel.activity.getString(R.string.info_attest_nicht)).assertDoesNotExist()
+    }
+
+    @Test
     fun `Export - Stand zeigt nicht attestierbar bei Software`() {
         val z = ExportZustand(
             bild = M6Beispiele.exportbild,
             attestierung = Schluesselattestierung.NICHT_ATTESTIERBAR,
+            keystoreStufe = "SOFTWARE",
             gelesen = true,
         )
         inhalt { ExportInhalt(z, {}, {}, {}, {}) }
         regel.onNodeWithText(regel.activity.getString(R.string.ex_attestierung)).assertExists()
         regel.onNodeWithText(regel.activity.getString(R.string.ex_attest_nicht)).assertExists()
         regel.onNodeWithText(regel.activity.getString(R.string.ex_attest_attestiert)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Export - Stand zeigt nicht attestierbar auf TEE mit Stufen-Hinweis`() {
+        val z = ExportZustand(
+            bild = M6Beispiele.exportbild,
+            attestierung = Schluesselattestierung.NICHT_ATTESTIERBAR,
+            keystoreStufe = "TEE",
+            gelesen = true,
+        )
+        inhalt { ExportInhalt(z, {}, {}, {}, {}) }
+        regel.onNodeWithText(regel.activity.getString(R.string.ex_attest_nicht_tee, "TEE")).assertExists()
+        regel.onNodeWithText(regel.activity.getString(R.string.ex_attest_attestiert)).assertDoesNotExist()
+        regel.onNodeWithText(regel.activity.getString(R.string.ex_attest_nicht)).assertDoesNotExist()
     }
 
     @Test
@@ -106,9 +140,29 @@ class V02ExportViewModelTest {
         vm.laden()
         assertEquals(Schluesselattestierung.UNBEKANNT, vm.stand.value.attestierung)
     }
+
+    @Test
+    fun `ExportViewModel - gespeicherter Datensatz schlaegt die Stufen-Ableitung`() {
+        val ui = TestOberflaeche()
+        ui.exportbildWert = M6Beispiele.exportbild
+        val vm = ExportViewModel(ui)
+        // Gespeichert „nicht attestiert“ auf TEE (Core-M6: keine Kette für HMAC) – nicht „attestiert" ableiten.
+        ui.betriebsbild = v02Betriebsbild("TEE", Schluesselattestierung.NICHT_ATTESTIERBAR)
+        vm.laden()
+        assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, vm.stand.value.attestierung)
+        assertEquals("TEE", vm.stand.value.keystoreStufe)
+        // Gespeichert „attestiert“ auf Software – der Datensatz gewinnt.
+        ui.betriebsbild = v02Betriebsbild("SOFTWARE", Schluesselattestierung.ATTESTIERT)
+        vm.laden()
+        assertEquals(Schluesselattestierung.ATTESTIERT, vm.stand.value.attestierung)
+        // UNBEKANNT (kein Datensatz): Ableitung aus der Stufe wie bisher.
+        ui.betriebsbild = v02Betriebsbild("STRONGBOX", Schluesselattestierung.UNBEKANNT)
+        vm.laden()
+        assertEquals(Schluesselattestierung.ATTESTIERT, vm.stand.value.attestierung)
+    }
 }
 
-private fun v02Betriebsbild(stufe: String?) = Betriebsbild(
+private fun v02Betriebsbild(stufe: String?, attestierung: Schluesselattestierung? = null) = Betriebsbild(
     signatur = Signaturstatus.KEIN_FINGERABDRUCK,
     integritaet = emptyList(),
     fingerabdruckKurz = "AB:AB",
@@ -118,4 +172,5 @@ private fun v02Betriebsbild(stufe: String?) = Betriebsbild(
     selbstschutz = false to false,
     selbstschutzImSoll = false,
     prozessenden = emptyList(),
+    attestierung = attestierung,
 )

@@ -135,6 +135,9 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
             releaseKurz = Integritaet.normalisieren(BuildConfig.RELEASE_FINGERPRINT)?.let(Integritaet::kurz),
             backup = runCatching { d.zugriff.backupDienst() }.getOrNull(),
             keystoreStufe = runCatching { quelle.stufe(KeystoreProtokollSchluessel.ALIAS) }.getOrNull(),
+            // V-02: gespeicherter Attestierungszustand (Attestierungsablage) – die Anzeige leitet nicht mehr
+            // nur aus der Stufe ab, sonst täuscht TEE ohne Kette (z. B. Core-M6, HMAC) „attestiert“ vor.
+            attestierung = runCatching { quelle.attestierungszustand(KeystoreProtokollSchluessel.ALIAS) }.getOrNull(),
             selbstschutz = runCatching { d.zugriff.selbstschutzTeile() }.getOrNull(),
             selbstschutzImSoll = runCatching { SELBSTSCHUTZ in d.daten.soll.lesen().ids }.getOrDefault(false),
             prozessenden = d.daten.betrieb.lesen().getOrNull()?.enden?.reversed().orEmpty(),

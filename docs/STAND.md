@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.9.0 (versionCode 13; Update-Probe 0.9.0-probe, vc 14)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.9.1 (versionCode 14; Update-Probe 0.9.1-probe, vc 15)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
@@ -31,6 +31,25 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### M8 Durchlauf 2 (Attestierungsanzeige ehrlich, Befund Core-M6) – Version 0.9.1 – 10.10.2026
+
+- **Befund:** „App zeigt Mängel“ – die Ausweg-Warnung (E-45) blieb nach frischem Export. Ursache
+  gemessen (Test-App `de.ble1st.test.attest`, Scratchpad): Der Core-M6 attestiert **asymmetrische**
+  Schlüssel (RSA/EC, Kette endet bei `CN=Key Attestation CA1`, Root-SHA-256 =
+  gepinnte Google-EC-Wurzel), liefert für **HMAC-Schlüssel** mit Challenge aber **keine**
+  Zertifikatskette (`getCertificateChain` leer) und hat keinen StrongBox. Vigils Protokollschlüssel
+  ist HMAC ⇒ `attestiert: false` ist eine echte Geräte-Limitation, kein App-Bug.
+- **Fix Anzeige:** Info und Export zeigten die Attestierung abgeleitet aus der Keystore-Stufe
+  (TEE ⇒ „attestiert“) – Täuschung. Beide zeigen jetzt den gespeicherten Datensatz
+  (`Betriebsbild.attestierung` ← `Betriebsdienst.bild()` ← Attestierungsablage); Ableitung aus der
+  Stufe nur ohne Datensatz (V1) oder unlesbar. „Nicht attestierbar“ stufe-präzise (neue Strings
+  `info_attest_nicht_tee`/`ex_attest_nicht_tee`, de/en); E-45-Mangel nennt die Stufe
+  (`AuswegBewerter.e45Begruendung`).
+- **Offen (Nutzer-Entscheidung):** E-45-Mangel auf dem Core-M6 loswerden heißt **Signaturen statt
+  HMAC** (ECDSA/RSA-Schlüsselpaar als Protokollschlüssel) – Protokoll-Migration (alte Kette ⇒
+  Archiv wie bei Schlüsselverlust E-38, Export-Signatur-Schema). Nicht ohne Nutzer-Go umgesetzt.
+- Update-Probe jetzt 0.9.1-probe (vc 15).
 
 ### M8 Durchlauf 1 (Datenschutz-Gap P1–P5, E-105…E-110) – Version 0.9.0 – 10.10.2026
 

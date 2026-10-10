@@ -34,8 +34,10 @@ import kotlinx.coroutines.launch
  * @property fingerabdruckKurz eigener Signatur-SHA-256, gekürzt; [releaseKurz] der hinterlegte (E-98), `null` = keiner.
  * @property backup `isBackupServiceEnabled`: `false` = aus (gut), `true` = an (prüfen), `null` = nicht lesbar.
  * @property selbstschutz (Stopp erzwingen gesperrt, Deinstallation gesperrt), `null` = nicht lesbar.
- * @property keystoreStufe Keystore-Stufe des Protokollschlüssels (`TEE`/`STRONGBOX`/`SOFTWARE`/…); daraus wird
- *   im Bereich Betrieb die V-02-Schlüssel-Attestierung abgeleitet (siehe [Schluesselattestierung.ausStufeText]).
+ * @property keystoreStufe Keystore-Stufe des Protokollschlüssels (`TEE`/`STRONGBOX`/`SOFTWARE`/…).
+ * @property attestierung V-02: gespeicherter Attestierungszustand aus der Attestierungsablage (schlägt die
+ *   Ableitung aus [keystoreStufe]); `null`/UNBEKANNT = kein Datensatz (V1-Schlüssel) bzw. nicht gelesen – dann
+ *   Ableitung (siehe [Schluesselattestierung.ausStufeText]).
  */
 data class Betriebsbild(
     val signatur: Signaturstatus,
@@ -49,6 +51,8 @@ data class Betriebsbild(
     val prozessenden: List<String>,
     /** Android 16: Erweiterter Schutz (nur gelesen, M7 Dl. 2). */
     val erweiterterSchutz: ErweiterterSchutz = ErweiterterSchutz.UNLESBAR,
+    /** V-02: gespeicherter Attestierungszustand (Attestierungsablage); `null` = nicht gelesen. */
+    val attestierung: Schluesselattestierung? = null,
 )
 
 /** Was die Seite `Info` braucht; `:app` implementiert es. */
@@ -159,7 +163,7 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
         Trennlinie()
         Wertzeile(stringResource(R.string.info_keystore), b.keystoreStufe ?: stringResource(R.string.nicht_lesbar))
         Trennlinie()
-        Wertzeile(stringResource(R.string.info_attestierung), attestierungsText(b.keystoreStufe))
+        Wertzeile(stringResource(R.string.info_attestierung), attestierungsText(b))
         Trennlinie()
         Wertzeile(
             stringResource(R.string.info_selbstschutz),
@@ -177,13 +181,25 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
 }
 
 /**
- * V-02: Anzeige des Attestierungszustands aus der Keystore-Stufe des Protokollschlüssels – Software (Emulator,
- * Geräte ohne TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert“ (bei der Erzeugung gegen den
- * Google Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert).
+ * V-02: Anzeige des Attestierungszustands des Protokollschlüssels. **Gespeicherter Datensatz zuerst** (bei der
+ * Erzeugung gegen den Google Hardware Attestation Root verifiziert, in der Attestierungsablage gespeichert) –
+ * erst ohne Datensatz (V1-Schlüssel) oder unlesbar die Ableitung aus der Keystore-Stufe: Software (Emulator,
+ * Geräte ohne TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert“. Nicht attestierbar bei
+ * TEE/StrongBox heißt: das Gerät liefert keine Attestierungskette (Core-M6: HMAC-Schlüssel, gemessen 10.10.2026).
  */
 @Composable
-private fun attestierungsText(stufe: String?): String = when (Schluesselattestierung.ausStufeText(stufe)) {
-    Schluesselattestierung.ATTESTIERT -> stringResource(R.string.info_attest_attestiert)
-    Schluesselattestierung.NICHT_ATTESTIERBAR -> stringResource(R.string.info_attest_nicht)
-    Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
+private fun attestierungsText(b: Betriebsbild): String {
+    val zustand = when (b.attestierung) {
+        Schluesselattestierung.ATTESTIERT, Schluesselattestierung.NICHT_ATTESTIERBAR -> b.attestierung
+        Schluesselattestierung.UNBEKANNT, null -> Schluesselattestierung.ausStufeText(b.keystoreStufe)
+    }
+    return when (zustand) {
+        Schluesselattestierung.ATTESTIERT -> stringResource(R.string.info_attest_attestiert)
+        Schluesselattestierung.NICHT_ATTESTIERBAR -> if (b.keystoreStufe == "SOFTWARE") {
+            stringResource(R.string.info_attest_nicht)
+        } else {
+            stringResource(R.string.info_attest_nicht_tee, b.keystoreStufe ?: "–")
+        }
+        Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
+    }
 }

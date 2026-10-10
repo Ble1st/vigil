@@ -10,6 +10,7 @@
     <string name="ex_attestierung">Attestierung (Protokollschlüssel)</string>
     <string name="ex_attest_attestiert">attestiert (Hardware, gegen Google-Root geprüft)</string>
     <string name="ex_attest_nicht">nicht attestierbar (nur Software, kein Hardware-Nachweis)</string>
+    <string name="ex_attest_nicht_tee">nicht attestierbar (Stufe %1$s, aber das Gerät liefert keine Attestierungskette)</string>
     <string name="ex_exportieren_titel">Exportieren</string>
     <string name="ex_signatur_text">Der Export enthält Protokoll, Kettenkopf, Lagebericht und archivierte Ketten mit einem Manifest (SHA-256 je Datei). Die Signatur rechnet Vigil mit dem Protokollschlüssel dieses Geräts: Sie beweist die Unverändertheit gegenüber diesem Gerät – geprüft wird sie hier unter „Export prüfen“, nicht auf einem anderen Gerät oder PC.</string>
     <string name="ex_exportieren">Protokoll jetzt exportieren</string>

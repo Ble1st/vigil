@@ -136,10 +136,22 @@ object AuswegBewerter {
             "nur $pruefbar von mindestens $MINDESTENS Auswegen prüfbar".takeIf { f != null && pruefbar < MINDESTENS },
             "Protokoll nicht schreibbar (E-29: keine Änderung möglich)".takeIf { a.protokollSchreibbar == false },
             "Protokollschlüssel fehlt (E-38: Ausweg auf der Seite Export)".takeIf { a.protokollSchluessel == false },
-            "Schlüssel nicht attestierbar – nur Software, kein Hardware-Nachweis (E-45)"
+            "Schlüssel nicht attestierbar – ${e45Begruendung(a.schluesselstufe)}, kein Hardware-Nachweis (E-45)"
                 .takeIf { attestierung == Schluesselattestierung.NICHT_ATTESTIERBAR },
         )
         return Auswegbefund(je, pruefbar, maengel, attestierung)
+    }
+
+    /**
+     * E-45-Begründung je Keystore-Stufe: Software-Schlüssel können nie attestieren; bei TEE/StrongBox liefert
+     * das Gerät keine Attestierungskette (Core-M6: HMAC-Schlüssel mit Challenge liefern `getCertificateChain`
+     * leer, asymmetrische Schlüssel werden gegen die Google-Wurzel attestiert – gemessen 10.10.2026).
+     */
+    private fun e45Begruendung(stufe: Schluesselstufe?): String = when (stufe) {
+        Schluesselstufe.SOFTWARE -> "nur Software"
+        Schluesselstufe.TEE -> "Stufe TEE, aber das Gerät liefert keine Attestierungskette"
+        Schluesselstufe.STRONGBOX -> "Stufe StrongBox, aber das Gerät liefert keine Attestierungskette"
+        Schluesselstufe.UNBEKANNT, null -> "Stufe unbekannt, keine Attestierungskette"
     }
 
     /** Einmal je Verschlechterung melden: ein Mangel, der im zuletzt gemeldeten Merkmal noch nicht stand. */

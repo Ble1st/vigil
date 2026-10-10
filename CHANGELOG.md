@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.9.1 – Attestierungsanzeige ehrlich (versionCode 14) – 10.10.2026
+
+- **Fix (Befund Core-M6, „App zeigt Mängel“):** Info und Export leiteten die Schlüssel-Attestierung
+  nur aus der Keystore-Stufe ab – auf dem Core-M6 täuschte TEE „attestiert“ vor, obwohl das Gerät für
+  HMAC-Schlüssel keine Attestierungskette liefert (gemessen 10.10.2026: `getCertificateChain` leer;
+  asymmetrische Schlüssel attestieren dagegen gegen die gepinnte Google-Wurzel). Beide Seiten zeigen
+  jetzt den gespeicherten Datensatz aus der Attestierungsablage (`Betriebsbild.attestierung`, gefüllt
+  von `Betriebsdienst.bild()`); erst ohne Datensatz (V1-Schlüssel) oder unlesbar gilt die Ableitung
+  aus der Stufe wie bisher.
+- **Fix:** „Nicht attestierbar“ wird stufe-präzise angezeigt: bei TEE/StrongBox „Stufe …, aber das
+  Gerät liefert keine Attestierungskette“, nur bei Software „nur Software“ (neue Strings
+  `info_attest_nicht_tee`/`ex_attest_nicht_tee`, de/en). Der Ausweg-Mangel E-45 nennt dieselbe
+  Begründung (`AuswegBewerter`).
+- Update-Probe jetzt 0.9.1-probe (vc 15).
+
 ## 0.9.0 – Datenschutz (versionCode 13) – 10.10.2026
 
 - **P1 Datenschutzerklärung (E-109):** `PRIVACY.md` im Repo-Root (Datenarten, Speicherort, Dauer,

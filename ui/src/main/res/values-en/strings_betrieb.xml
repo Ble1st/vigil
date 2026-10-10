@@ -34,6 +34,7 @@
     <string name="info_attestierung">Key attestation</string>
     <string name="info_attest_attestiert">attested (hardware, verified against the Google root)</string>
     <string name="info_attest_nicht">not attestable (software only, no hardware proof)</string>
+    <string name="info_attest_nicht_tee">not attestable (level %1$s, but the device provides no attestation chain)</string>
     <string name="info_selbstschutz">Self-protection</string>
     <string name="info_selbstschutz_wert">Force stop %1$s, uninstall %2$s (%3$s)</string>
     <string name="info_gesperrt">locked</string>

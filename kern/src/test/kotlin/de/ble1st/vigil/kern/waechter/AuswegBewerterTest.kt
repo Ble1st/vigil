@@ -88,6 +88,7 @@ class AuswegBewerterTest {
         assertEquals(Meldestufe.WARNUNG, b.stufe)
         val mangel = b.maengel.single()
         assertTrue(mangel.contains("nicht attestierbar")) { mangel }
+        assertTrue(mangel.contains("nur Software")) { mangel }
         assertTrue(mangel.contains("E-45")) { mangel }
         assertEquals(2, b.pruefbar)
         assertNull(b.lagezeile)
@@ -109,7 +110,11 @@ class AuswegBewerterTest {
         val b = AuswegBewerter.bewerten(f)
         assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, b.attestierung)
         assertEquals(Meldestufe.WARNUNG, b.stufe)
-        assertTrue(b.maengel.single().contains("nicht attestierbar"))
+        val mangel = b.maengel.single()
+        assertTrue(mangel.contains("nicht attestierbar")) { mangel }
+        // TEE ohne Kette (Core-M6, HMAC): stufe-präzise Begründung, nicht „nur Software“.
+        assertTrue(mangel.contains("Stufe TEE, aber das Gerät liefert keine Attestierungskette")) { mangel }
+        assertTrue(mangel.contains("E-45")) { mangel }
     }
 
     @Test
