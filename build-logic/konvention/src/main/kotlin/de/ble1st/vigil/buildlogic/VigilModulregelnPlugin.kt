@@ -13,7 +13,8 @@ import org.gradle.kotlin.dsl.register
 
 /**
  * `vigil.modulregeln` (nur Wurzelprojekt): Task `pruefeModulgraph` vergleicht die deklarierten
- * `project(...)`-Abhängigkeiten aller Module mit der Tabelle aus Plan §2.1 (Stand E-15: 10 Module).
+ * `project(...)`-Abhängigkeiten aller Module mit der Tabelle aus Plan §2.1 (Stand E-15: 10 Module,
+ * plus `:testapk` und seit V-05 das Macrobenchmark-Modul `:benchmark`, das nur `:app` testet).
  * Zweite Schranke neben den Konsist-Regeln in :pruefung-architektur (die prüfen Importe).
  */
 class VigilModulregelnPlugin : Plugin<Project> {
@@ -48,7 +49,9 @@ internal object Modulgraph {
     /** `pfad|android` bzw. `pfad|jvm` je Modul. */
     fun module(root: Project): List<String> = root.subprojects.map { p ->
         val android = p.pluginManager.hasPlugin("com.android.library") ||
-            p.pluginManager.hasPlugin("com.android.application")
+            p.pluginManager.hasPlugin("com.android.application") ||
+            // V-05: :benchmark (com.android.test) ist ein Android-Modul, baut aber keine Bibliothek.
+            p.pluginManager.hasPlugin("com.android.test")
         "${p.path}|${if (android) "android" else "jvm"}"
     }.sorted()
 
@@ -88,7 +91,7 @@ abstract class PruefeModulgraph : DefaultTask() {
 internal object Modulregeln {
     private val ALLE = setOf(
         ":app", ":kern", ":geraet", ":daten", ":waechter", ":laufzeit", ":design", ":ui", ":testing",
-        ":pruefung-architektur", ":testapk",
+        ":pruefung-architektur", ":testapk", ":benchmark",
     )
 
     /** Erlaubte Modulabhängigkeiten im Produktionscode. */
@@ -101,10 +104,13 @@ internal object Modulregeln {
         ":waechter" to setOf(":kern", ":daten"),
         ":laufzeit" to setOf(":kern", ":daten", ":geraet", ":waechter"),
         ":ui" to setOf(":kern", ":design"),
-        ":app" to ALLE - ":app" - ":testing" - ":pruefung-architektur" - ":testapk",
+        ":app" to ALLE - ":app" - ":testing" - ":pruefung-architektur" - ":testapk" - ":benchmark",
         ":pruefung-architektur" to emptySet(),
         // Installations-Probe für den Emulatortest (M4 Dl. 3): hängt von nichts ab, niemand hängt von ihr ab.
         ":testapk" to emptySet(),
+        // V-05: Macrobenchmark-Modul (com.android.test, targetProjectPath = ":app") – testet die App,
+        // ist selbst kein Produktionsmodul und nie Teil von tools/pruefen.sh.
+        ":benchmark" to setOf(":app"),
     )
 
     /** Ausdrückliche Verbote mit Begründung (für eine klare Meldung). */

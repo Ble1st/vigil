@@ -32,6 +32,7 @@ import de.ble1st.vigil.kern.protokoll.Exporturteil
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Praefixbefund
 import de.ble1st.vigil.kern.protokoll.Signaturbefund
+import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
@@ -52,6 +53,8 @@ data class ExportZustand(
     val befund: Exportbefund? = null,
     val geprueft: Boolean = false,
     @param:StringRes val meldung: Int? = null,
+    /** V-02: Attestierungszustand des Protokollschlüssels (aus dem Betriebsbild abgeleitet). */
+    val attestierung: Schluesselattestierung = Schluesselattestierung.UNBEKANNT,
 )
 
 /**
@@ -106,7 +109,9 @@ class ExportViewModel(private val abh: ExportAbhaengigkeiten) : ViewModel() {
 
     private suspend fun neuLesen() {
         val b = abh.exportbild()
-        zustand.update { it.copy(bild = b, gelesen = true) }
+        // V-02: Attestierung des Protokollschlüssels aus dem Betriebsbild (Bereich Betrieb, Seite Info).
+        val attestierung = Schluesselattestierung.ausStufeText(abh.betriebsbild()?.keystoreStufe)
+        zustand.update { it.copy(bild = b, attestierung = attestierung, gelesen = true) }
     }
 }
 
@@ -146,7 +151,7 @@ fun ExportInhalt(
             b == null -> Text(stringResource(R.string.nicht_lesbar), style = MaterialTheme.typography.bodyLarge)
             else -> {
                 if (b.schluesselFehlt) AuswegAbschnitt(z.laeuft, schluesselNeu)
-                StandAbschnitt(b)
+                StandAbschnitt(b, z.attestierung)
                 ListenAbschnitt(titel = stringResource(R.string.ex_exportieren_titel)) {
                     Text(stringResource(R.string.ex_signatur_text), style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = exportieren, enabled = !z.laeuft, modifier = knopf("ex_exportieren")) {
@@ -168,7 +173,7 @@ fun ExportInhalt(
 }
 
 @Composable
-private fun StandAbschnitt(b: Exportbild) {
+private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung) {
     ListenAbschnitt(titel = stringResource(R.string.ex_stand)) {
         if (b.grund != Exportgrund.KEINER) {
             StatusBadge(StatusStufe.WARNUNG, text = stringResource(R.string.ex_faellig))
@@ -184,7 +189,21 @@ private fun StandAbschnitt(b: Exportbild) {
             b.offeneZeilen?.let { n -> stringResource(R.string.ex_offen_wert, n, b.fuellstand ?: 0) }
                 ?: stringResource(R.string.nicht_lesbar),
         )
+        // V-02: die Signatur rechnet mit dem Protokollschlüssel – dessen Attestierung steht hier.
+        Wertzeile(stringResource(R.string.ex_attestierung), attestierungsText(attestierung))
     }
+}
+
+/**
+ * V-02: Anzeige des Attestierungszustands des Protokollschlüssels – Software (Emulator, Geräte ohne
+ * TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert" (bei der Erzeugung gegen den Google
+ * Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert).
+ */
+@Composable
+private fun attestierungsText(attestierung: Schluesselattestierung): String = when (attestierung) {
+    Schluesselattestierung.ATTESTIERT -> stringResource(R.string.ex_attest_attestiert)
+    Schluesselattestierung.NICHT_ATTESTIERBAR -> stringResource(R.string.ex_attest_nicht)
+    Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
 }
 
 @Composable

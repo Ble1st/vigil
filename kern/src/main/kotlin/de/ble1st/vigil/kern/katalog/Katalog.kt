@@ -22,12 +22,15 @@ import de.ble1st.vigil.kern.pruefstelle.Relevanz
 
 /**
  * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **26 Kern** (Alltag 16 = Warden „Produktiv“, Festung +8,
- * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **15 Experte** (E-10: ≤ 20,
+ * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **18 Experte** (E-10: ≤ 20,
  * Standard aus). IDs wie in Warden `data/HardeningPolicy.kt`, außer `config_date_time` (Plan §4.1; Warden
  * `date_time`). Neue IDs nur mit Nutzerentscheidung (Prozessregel).
  *
  * Abweichend von Warden-Festung: `location_enforce` ist Experte (E-6), `unknown_sources_global` gestrichen
- * (Review #52), `forensik_schutz` Einzelschalter (W1 §2.2).
+ * (Review #52), `forensik_schutz` Einzelschalter (W1 §2.2). Neu aus dem Bericht 09.10.: `thread_network` (V-04,
+ * Experte, `UserManager.DISALLOW_THREAD_NETWORK` erst ab API 36), `auto_time_zone` (V-07, Experte, eigene
+ * Zeitzonen-Richtlinie – die Zone wirkt schwächer als die Zeit und steuert deshalb eine eigene ID) und
+ * `app_functions` (V-06, Experte, `setAppFunctionsPolicy` erst ab API 36).
  */
 object Katalog {
     /** Höchstzahl der Experte-Einträge (E-10). */
@@ -71,7 +74,7 @@ object Katalog {
         eintrag("keyguard_disable_secure_camera", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("keyguard_disable_shortcuts", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("max_time_to_lock", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
-        // Experte (15)
+        // Experte (18)
         eintrag("usb_data_signaling", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("safe_boot", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("private_dns_enforced", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
@@ -79,11 +82,16 @@ object Katalog {
         eintrag("required_password_complexity", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
         eintrag("wifi_state", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
         eintrag("bluetooth", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
+        eintrag("thread_network", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
         eintrag("install_apps", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("uninstall_apps", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("apps_control", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
+        // V-06: App Functions (Cross-App-Orchestrierung) sperren, erst ab API 36 steuerbar.
+        eintrag("app_functions", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
         eintrag("config_date_time", EXPERTE, RESTRIKTION, KOMFORTVERLUST),
         eintrag("auto_time", EXPERTE, DPM_METHODE, EMPFOHLEN),
+        // V-07: eigene ID für die Zeitzone (schwächer als die Zeit, deshalb nicht in auto_time gebündelt).
+        eintrag("auto_time_zone", EXPERTE, DPM_METHODE, EMPFOHLEN),
         eintrag("permission_policy_auto_deny", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("network_logging", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
         eintrag("daily_reboot", EXPERTE, APP_LOGIK, KOMFORTVERLUST),

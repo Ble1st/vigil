@@ -33,6 +33,12 @@ interface DpmZugriff {
 
     fun restriktionSetzen(schluessel: String, an: Boolean)
 
+    /**
+     * Thread-Netzwerk (Matter/IoT-Funk) sperrbar: `UserManager.DISALLOW_THREAD_NETWORK` gibt es erst ab API 36 –
+     * auf API 35 wäre die Restriktion eine wirkungslose Leiche (V-04, Bericht 09.10.).
+     */
+    fun threadNetzwerkUnterstuetzt(): Boolean
+
     fun keyguardBits(): Int
 
     fun keyguardBitsSetzen(bits: Int)
@@ -133,15 +139,30 @@ interface DpmZugriff {
 
     fun nearbySetzen(gesperrt: Boolean)
 
-    /** Automatische Zeit und Zeitzone durchgesetzt (die einzige API-36-Weiche, [AndroidDpmZugriff]). */
+    /** Automatische Zeit durchgesetzt (die einzige API-36-Weiche, [AndroidDpmZugriff]). */
     fun autoZeitDurchgesetzt(): Boolean
 
     /** Setzt die automatische Zeit; auf API 35 nur einschaltend (ohne Zustand „nicht gesteuert“). */
     fun autoZeitSetzen(an: Boolean)
 
+    /** Automatische Zeitzone durchgesetzt (V-07; eigene ID, analog [autoZeitDurchgesetzt]). */
+    fun autoZeitzoneDurchgesetzt(): Boolean
+
+    /** Setzt die automatische Zeitzone; auf API 35 nur einschaltend (ohne Zustand „nicht gesteuert“). */
+    fun autoZeitzoneSetzen(an: Boolean)
+
     fun berechtigungsRichtlinie(): Int
 
     fun berechtigungsRichtlinieSetzen(richtlinie: Int)
+
+    /** App Functions (Cross-App-Orchestrierung) steuerbar: `setAppFunctionsPolicy` erst ab API 36 (V-06). */
+    fun appFunktionenUnterstuetzt(): Boolean
+
+    /** `getAppFunctionsPolicy() == APP_FUNCTIONS_DISABLED` (API 36; auf API 35 nicht vorhanden). */
+    fun appFunktionenGesperrt(): Boolean
+
+    /** `setAppFunctionsPolicy` (API 36): an = APP_FUNCTIONS_DISABLED, aus = nicht gesteuert. */
+    fun appFunktionenSetzen(an: Boolean)
 
     /** `setPackagesSuspended`; Rückgabe: Pakete, die Android **nicht** umgestellt hat. */
     fun pausieren(pakete: List<String>, an: Boolean): List<String>

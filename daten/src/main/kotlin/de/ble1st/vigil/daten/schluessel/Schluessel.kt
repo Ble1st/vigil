@@ -12,8 +12,12 @@ import javax.crypto.SecretKey
  *
  * @property nurEntsperrt `setUnlockedDeviceRequired(true)`, sofern eine sichere Displaysperre besteht (sonst gibt
  *   es keinen gesperrten Zustand, die Auflage brächte nichts; Muster Warden `PinManager.createPepperKeyV3`).
+ * @property mitAttestierung V-02: `setAttestationChallenge` mit frischer Zufalls-Challenge bei der Erzeugung;
+ *   die entstehende Zertifikatskette wird gegen den Google Hardware Attestation Root verifiziert und das Ergebnis
+ *   in der Attestierungsablage gespeichert (V2-Format). Scheitert die Erzeugung mit Challenge, fällt die Quelle
+ *   auf die Erzeugung ohne Challenge zurück – der Schlüssel bleibt wichtiger als der Nachweis.
  */
-data class Schluesselvorgabe(val alias: String, val nurEntsperrt: Boolean)
+data class Schluesselvorgabe(val alias: String, val nurEntsperrt: Boolean, val mitAttestierung: Boolean = false)
 
 /**
  * Zugriff auf den Schlüsselspeicher (Android: [AndroidSchluesselquelle]; Tests: JVM-Schlüssel im Speicher).
@@ -58,9 +62,16 @@ class HmacSchluessel(
  * Port [ProtokollSchluessel] über den Keystore-Schlüssel [ALIAS] (Plan §2.7): **ohne** Nutzer-Authentifizierung
  * und **ohne** „nur entsperrt“ – das Protokoll wird auch im Hintergrund und bei gesperrtem Gerät geschrieben
  * (Wächter, Reaktionen, Boot). Erzeugt wird er nur bei leerer Protokolldatei.
+ *
+ * **V-02:** mit Attestierungs-Challenge erzeugt; die Kette wird gegen den Google-Root verifiziert und in der
+ * Attestierungsablage gespeichert (Ergebnis „attestiert“/„nicht attestierbar“).
  */
 class KeystoreProtokollSchluessel(quelle: Schluesselquelle, darfErzeugen: () -> Boolean) : ProtokollSchluessel {
-    private val hmac = HmacSchluessel(quelle, Schluesselvorgabe(ALIAS, nurEntsperrt = false), darfErzeugen)
+    private val hmac = HmacSchluessel(
+        quelle,
+        Schluesselvorgabe(ALIAS, nurEntsperrt = false, mitAttestierung = true),
+        darfErzeugen,
+    )
 
     override fun mac(daten: ByteArray): ByteArray? = hmac.hmac(daten)
 
@@ -81,9 +92,16 @@ class KeystoreProtokollSchluessel(quelle: Schluesselquelle, darfErzeugen: () -> 
  *   entsperrt); eine Hintergrund-Prüfung gibt es nicht.
  * Erzeugt wird er nur, solange kein PIN- oder Code-Hash gespeichert ist; fehlt er danach, liefert der Port
  * `null` ⇒ „nicht prüfbar“, und der Kern speichert keine PIN (E-28).
+ *
+ * **V-02:** mit Attestierungs-Challenge erzeugt; die Kette wird gegen den Google-Root verifiziert und in der
+ * Attestierungsablage gespeichert (Ergebnis „attestiert“/„nicht attestierbar“).
  */
 class KeystorePfeffer(quelle: Schluesselquelle, darfErzeugen: () -> Boolean) : Pfeffer {
-    private val hmac = HmacSchluessel(quelle, Schluesselvorgabe(ALIAS, nurEntsperrt = true), darfErzeugen)
+    private val hmac = HmacSchluessel(
+        quelle,
+        Schluesselvorgabe(ALIAS, nurEntsperrt = true, mitAttestierung = true),
+        darfErzeugen,
+    )
 
     override fun hmac(wert: ByteArray): ByteArray? = hmac.hmac(wert)
 

@@ -80,4 +80,59 @@ class AuswegBewerterTest {
         assertFalse(AuswegBewerter.melden(software, schlimmer.merkmal))
         assertFalse(AuswegBewerter.melden(AuswegBewerter.bewerten(fakten()), schlimmer.merkmal))
     }
+
+    @Test
+    fun `V-02 Software ist nicht attestierbar und macht den Waelter rot (E-45, WARNUNG)`() {
+        val b = AuswegBewerter.bewerten(fakten(stufe = Schluesselstufe.SOFTWARE))
+        assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, b.attestierung)
+        assertEquals(Meldestufe.WARNUNG, b.stufe)
+        val mangel = b.maengel.single()
+        assertTrue(mangel.contains("nicht attestierbar")) { mangel }
+        assertTrue(mangel.contains("E-45")) { mangel }
+        assertEquals(2, b.pruefbar)
+        assertNull(b.lagezeile)
+    }
+
+    @Test
+    fun `V-02 TEE und StrongBox sind attestiert, ohne Mangel`() {
+        listOf(Schluesselstufe.TEE, Schluesselstufe.STRONGBOX).forEach { stufe ->
+            val b = AuswegBewerter.bewerten(fakten(stufe = stufe))
+            assertEquals(Schluesselattestierung.ATTESTIERT, b.attestierung)
+            assertTrue(b.maengel.isEmpty()) { b.maengel.toString() }
+            assertNull(b.stufe)
+        }
+    }
+
+    @Test
+    fun `V-02 gespeicherter Datensatz schlaegt die Stufe - nicht attestiert auf TEE`() {
+        val f = fakten(stufe = Schluesselstufe.TEE).copy(attestierung = Schluesselattestierung.NICHT_ATTESTIERBAR)
+        val b = AuswegBewerter.bewerten(f)
+        assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, b.attestierung)
+        assertEquals(Meldestufe.WARNUNG, b.stufe)
+        assertTrue(b.maengel.single().contains("nicht attestierbar"))
+    }
+
+    @Test
+    fun `V-02 unbekannt (V1-Schluessel ohne Datensatz) erzeugt keinen Mangel`() {
+        val b = AuswegBewerter.bewerten(fakten(stufe = Schluesselstufe.UNBEKANNT))
+        assertEquals(Schluesselattestierung.UNBEKANNT, b.attestierung)
+        assertTrue(b.maengel.isEmpty())
+        assertNull(b.stufe)
+        val unlesbar = AuswegBewerter.bewerten(Auswegfakten(null, null, null, null, null))
+        assertEquals(Schluesselattestierung.UNBEKANNT, unlesbar.attestierung)
+    }
+
+    @Test
+    fun `V-02 Ableitung aus der Stufe und dem Stufentext`() {
+        assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, Schluesselstufe.SOFTWARE.attestierung())
+        assertEquals(Schluesselattestierung.ATTESTIERT, Schluesselstufe.TEE.attestierung())
+        assertEquals(Schluesselattestierung.ATTESTIERT, Schluesselstufe.STRONGBOX.attestierung())
+        assertEquals(Schluesselattestierung.UNBEKANNT, Schluesselstufe.UNBEKANNT.attestierung())
+        assertEquals(Schluesselattestierung.UNBEKANNT, (null as Schluesselstufe?).attestierung())
+        assertEquals(Schluesselattestierung.NICHT_ATTESTIERBAR, Schluesselattestierung.ausStufeText("SOFTWARE"))
+        assertEquals(Schluesselattestierung.ATTESTIERT, Schluesselattestierung.ausStufeText("TEE"))
+        assertEquals(Schluesselattestierung.ATTESTIERT, Schluesselattestierung.ausStufeText("STRONGBOX"))
+        assertEquals(Schluesselattestierung.UNBEKANNT, Schluesselattestierung.ausStufeText("UNBEKANNT(9)"))
+        assertEquals(Schluesselattestierung.UNBEKANNT, Schluesselattestierung.ausStufeText(null))
+    }
 }

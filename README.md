@@ -42,6 +42,15 @@ Referenzbilder des Komponentenkatalogs: `./gradlew :design:recordRoborazziDebug`
 `:design:verifyRoborazziDebug` (vergleichen). Release nur lokal über `tools/release.sh` (Schlüssel E-9 außerhalb des Repos, `docs/RELEASE-SCHLUESSEL.md`).
 **Kein CI** (E-104, Repo privat): vor jedem Commit und Release lokal `tools/pruefen.sh` – Gradle-Wrapper-Prüfsumme,
 Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test` (apkanalyzer) in einem Lauf unter dem Build-Lock.
+**Pre-commit-Hook (V-13):** Einmalig pro Klon verankert der Hook den Pflichtlauf vor jedem Commit:
+`git config core.hooksPath tools/hooks` (Hook-Skript `tools/hooks/pre-commit`).
+
+## Protokoll offline prüfen (V-03)
+
+Der Export (`vigil-export-JJJJMMTT-HHMM.zip` mit `protokoll.jsonl` + `kopf.json`) lässt sich am PC **ohne
+Schlüssel** gegen Kürzung prüfen: `tools/protokoll-pruefen.kts` liest das JSONL, prüft die
+SHA-256-Vorgänger-Kette ab `n=1`, vergleicht den Kopf und erkennt den Kürzungsvermerk – Ausgabe
+INTAKT/ABBRUCH/BRUCH. Der HMAC pro Zeile bleibt geräteseitig (Konzept §5c).
 
 ## Emulator
 

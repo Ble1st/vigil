@@ -15,8 +15,8 @@ class PinHashTest {
     private fun pin(s: String = "482915") = s.toCharArray()
 
     @Test
-    fun `Parameter wie Warden v3 - 120 000 Iterationen, 16 Byte Salz, 256 Bit`() {
-        assertEquals(120_000, PinVerfahren.ITERATIONEN)
+    fun `Parameter - 600 000 Iterationen (OWASP, V-01), 16 Byte Salz, 256 Bit`() {
+        assertEquals(600_000, PinVerfahren.ITERATIONEN)
         assertEquals(16, PinVerfahren.SALZ_BYTES)
         assertEquals(32, PinVerfahren.WERT_BYTES)
     }
@@ -25,7 +25,7 @@ class PinHashTest {
     fun `richtige PIN passt, falsche nicht, Format ueberlebt Kodieren`() {
         val h = PinVerfahren.erzeugen(pin(), zufall, pfeffer)!!
         val text = h.kodieren()
-        assertTrue(text.startsWith("v1|120000|"))
+        assertTrue(text.startsWith("v1|600000|"))
         val gelesen = PinHash.lesen(text)!!
         assertEquals(Pinpruefung.PASST, PinVerfahren.pruefen(pin(), gelesen, pfeffer))
         assertEquals(Pinpruefung.PASST_NICHT, PinVerfahren.pruefen(pin("482916"), gelesen, pfeffer))

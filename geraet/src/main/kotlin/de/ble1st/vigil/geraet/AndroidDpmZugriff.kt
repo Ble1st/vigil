@@ -23,7 +23,11 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * **Die einzige SDK-Weiche von Vigil** (Plan §6.4 Regel 7, Konzept §5a): Ab API 36 gibt es `setAutoTimePolicy` (sperrt
  * den Schalter, kennt „nicht gesteuert“), auf API 35 nur `setAutoTimeEnabled`; dazu liest Vigil ab API 36 den
- * Erweiterten Schutz (`AdvancedProtectionManager`, M7 Dl. 2) – beides wählt dieselbe Weiche ([plattform]).
+ * Erweiterten Schutz (`AdvancedProtectionManager`, M7 Dl. 2) und die Thread-Netzwerk-Restriktion
+ * (`UserManager.DISALLOW_THREAD_NETWORK`, V-04) ist erst ab API 36 wirksam – alles wählt dieselbe Weiche
+ * ([plattform]). V-07: Die Zeitzone hat ab API 36 eine eigene Richtlinie (`setAutoTimeZonePolicy`); `auto_time`
+ * steuert nur noch die Zeit, `auto_time_zone` nur noch die Zone (die Zone wirkt schwächer, Bericht 09.10.).
+ * V-06: App Functions (`setAppFunctionsPolicy`, Cross-App-Orchestrierung) sind erst ab API 36 steuerbar.
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context) : DpmZugriff {
@@ -41,11 +45,24 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     /** Die eine SDK-Weiche: alles, was es erst ab Android 16 gibt, entsteht nur hier. */
     private val plattform: Plattformwege = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-        Plattformwege(ZeitRichtlinie(dpmDienst, admin), ErweiterterSchutzAb36(app))
+        Plattformwege(
+            ZeitRichtlinie(dpmDienst),
+            ZeitZonenRichtlinie(dpmDienst),
+            ErweiterterSchutzAb36(app),
+            threadNetzwerk = true,
+            appFunktionen = AppFunktionenAb36(dpmDienst),
+        )
     } else {
-        Plattformwege(ZeitSchalter(dpmDienst, admin), ErweiterterSchutzLeser.OHNE)
+        Plattformwege(
+            ZeitSchalter(dpmDienst, admin),
+            ZeitZonenSchalter(dpmDienst, admin),
+            ErweiterterSchutzLeser.OHNE,
+            threadNetzwerk = false,
+            appFunktionen = AppFunktionenOhne,
+        )
     }
     private val zeit: Zeitweg get() = plattform.zeit
+    private val zeitzone: Zeitweg get() = plattform.zeitzone
 
     /** Android 16: Erweiterter Schutz (nur lesen + Callback); Android 15: [ErweiterterSchutzLeser.OHNE]. */
     override val erweiterterSchutz: ErweiterterSchutzLeser get() = plattform.schutz
@@ -69,6 +86,8 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun restriktionSetzen(schluessel: String, an: Boolean) =
         if (an) dpm.addUserRestriction(admin, schluessel) else dpm.clearUserRestriction(admin, schluessel)
+
+    override fun threadNetzwerkUnterstuetzt(): Boolean = plattform.threadNetzwerk
 
     override fun keyguardBits(): Int = dpm.getKeyguardDisabledFeatures(admin)
 
@@ -218,6 +237,16 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun autoZeitSetzen(an: Boolean) = zeit.schalten(an)
 
+    override fun autoZeitzoneDurchgesetzt(): Boolean = zeitzone.durchgesetzt()
+
+    override fun autoZeitzoneSetzen(an: Boolean) = zeitzone.schalten(an)
+
+    override fun appFunktionenUnterstuetzt(): Boolean = plattform.appFunktionen.vorhanden()
+
+    override fun appFunktionenGesperrt(): Boolean = plattform.appFunktionen.gesperrt()
+
+    override fun appFunktionenSetzen(an: Boolean) = plattform.appFunktionen.schalten(an)
+
     override fun berechtigungsRichtlinie(): Int = dpm.getPermissionPolicy(admin)
 
     override fun berechtigungsRichtlinieSetzen(richtlinie: Int) = dpm.setPermissionPolicy(admin, richtlinie)
@@ -260,10 +289,16 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     private fun wlan(): WifiManager =
         app.getSystemService(WifiManager::class.java) ?: throw UnsupportedOperationException("kein WLAN-Dienst")
 
-    /** Was die SDK-Weiche wählt: Zeitweg (L8) und Erweiterter Schutz (Android 16, nur lesen). */
-    private class Plattformwege(val zeit: Zeitweg, val schutz: ErweiterterSchutzLeser)
+    /** Was die SDK-Weiche wählt: Zeit-/Zeitzonenweg (L8, V-07), Schutz, Thread (V-04), App-Funktionen (V-06). */
+    private class Plattformwege(
+        val zeit: Zeitweg,
+        val zeitzone: Zeitweg,
+        val schutz: ErweiterterSchutzLeser,
+        val threadNetzwerk: Boolean,
+        val appFunktionen: AppFunktionenWeg,
+    )
 
-    /** Automatische Zeit (L8): Teil der einen SDK-Weiche. */
+    /** Automatische Zeit bzw. Zeitzone (L8, V-07): Teil der einen SDK-Weiche. */
     private interface Zeitweg {
         fun durchgesetzt(): Boolean
 
@@ -273,11 +308,12 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     /**
      * API 36: echte Richtlinie, Aus = „nicht von der Richtlinie gesteuert“. Gebaut wird sie nur in der einen
      * SDK-Weiche oben (`plattform`); deshalb NewApi hier unterdrückt (androidx.annotation ist keine Abhängigkeit).
+     * V-07: nur die Zeit – die Zeitzone steuert die eigene Richtlinie [ZeitZonenRichtlinie].
      */
     @SuppressLint("NewApi")
-    private class ZeitRichtlinie(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
+    private class ZeitRichtlinie(private val dpm: DevicePolicyManager) : Zeitweg {
         override fun durchgesetzt(): Boolean =
-            dpm.autoTimePolicy == DevicePolicyManager.AUTO_TIME_ENABLED && dpm.getAutoTimeZoneEnabled(admin)
+            dpm.autoTimePolicy == DevicePolicyManager.AUTO_TIME_ENABLED
 
         override fun schalten(an: Boolean) {
             dpm.autoTimePolicy = if (an) {
@@ -285,7 +321,6 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
             } else {
                 DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY
             }
-            if (an) dpm.setAutoTimeZoneEnabled(admin, true)
         }
     }
 
@@ -294,12 +329,83 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
      * erzwingt sie nur nicht mehr, Warden `autoTimeSetzen`); ob Vigil sie erzwingt, hält der Gerätemerker fest.
      */
     private class ZeitSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
-        override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin) && dpm.getAutoTimeZoneEnabled(admin)
+        override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin)
 
         override fun schalten(an: Boolean) {
             if (!an) return
             dpm.setAutoTimeEnabled(admin, true)
+        }
+    }
+
+    /**
+     * API 36: eigene Richtlinie für die Zeitzone (V-07), Aus = „nicht von der Richtlinie gesteuert“; nur in der
+     * einen SDK-Weiche gebaut, deshalb NewApi unterdrückt.
+     */
+    @SuppressLint("NewApi")
+    private class ZeitZonenRichtlinie(private val dpm: DevicePolicyManager) : Zeitweg {
+        override fun durchgesetzt(): Boolean =
+            dpm.autoTimeZonePolicy == DevicePolicyManager.AUTO_TIME_ZONE_ENABLED
+
+        override fun schalten(an: Boolean) {
+            dpm.autoTimeZonePolicy = if (an) {
+                DevicePolicyManager.AUTO_TIME_ZONE_ENABLED
+            } else {
+                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY
+            }
+        }
+    }
+
+    /**
+     * API 35: nur ein Schalter für die Zeitzone (V-07). Abschalten lässt sie an; ob Vigil sie erzwingt, hält der
+     * Gerätemerker fest.
+     */
+    private class ZeitZonenSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
+        override fun durchgesetzt(): Boolean = dpm.getAutoTimeZoneEnabled(admin)
+
+        override fun schalten(an: Boolean) {
+            if (!an) return
             dpm.setAutoTimeZoneEnabled(admin, true)
+        }
+    }
+
+    /** App Functions (Cross-App-Orchestrierung, V-06): Teil der einen SDK-Weiche. */
+    private interface AppFunktionenWeg {
+        fun vorhanden(): Boolean
+
+        fun gesperrt(): Boolean
+
+        fun schalten(an: Boolean)
+    }
+
+    /**
+     * API 36: `setAppFunctionsPolicy` – an = APP_FUNCTIONS_DISABLED, aus = „nicht gesteuert“
+     * (APP_FUNCTIONS_DISABLED_CROSS_PROFILE braucht Vigil nicht: voll verwaltetes Gerät ohne Arbeitsprofil).
+     * Nur in der einen SDK-Weiche gebaut, deshalb NewApi unterdrückt.
+     */
+    @SuppressLint("NewApi")
+    private class AppFunktionenAb36(private val dpm: DevicePolicyManager) : AppFunktionenWeg {
+        override fun vorhanden(): Boolean = true
+
+        override fun gesperrt(): Boolean =
+            dpm.appFunctionsPolicy == DevicePolicyManager.APP_FUNCTIONS_DISABLED
+
+        override fun schalten(an: Boolean) {
+            dpm.appFunctionsPolicy = if (an) {
+                DevicePolicyManager.APP_FUNCTIONS_DISABLED
+            } else {
+                DevicePolicyManager.APP_FUNCTIONS_NOT_CONTROLLED_BY_POLICY
+            }
+        }
+    }
+
+    /** API 35: App Functions gibt es nicht – nie unterstützt, nie gesetzt. */
+    private object AppFunktionenOhne : AppFunktionenWeg {
+        override fun vorhanden(): Boolean = false
+
+        override fun gesperrt(): Boolean = false
+
+        override fun schalten(an: Boolean) {
+            throw UnsupportedOperationException("App Functions erst ab API 36")
         }
     }
 

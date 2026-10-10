@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 48 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 51 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -214,6 +214,11 @@ object Richtlinientexte {
             R.string.rl_bluetooth_text,
             "UserManager.DISALLOW_BLUETOOTH",
         ),
+        "thread_network" to Text(
+            R.string.rl_thread_network,
+            R.string.rl_thread_network_text,
+            "UserManager.DISALLOW_THREAD_NETWORK (API 36)",
+        ),
         "install_apps" to Text(
             R.string.rl_install_apps,
             R.string.rl_install_apps_text,
@@ -229,6 +234,11 @@ object Richtlinientexte {
             R.string.rl_apps_control_text,
             "UserManager.DISALLOW_APPS_CONTROL",
         ),
+        "app_functions" to Text(
+            R.string.rl_app_functions,
+            R.string.rl_app_functions_text,
+            "DevicePolicyManager.setAppFunctionsPolicy (API 36)",
+        ),
         "config_date_time" to Text(
             R.string.rl_config_date_time,
             R.string.rl_config_date_time_text,
@@ -238,6 +248,11 @@ object Richtlinientexte {
             R.string.rl_auto_time,
             R.string.rl_auto_time_text,
             "DevicePolicyManager.setAutoTimePolicy (API 36) bzw. setAutoTimeRequired",
+        ),
+        "auto_time_zone" to Text(
+            R.string.rl_auto_time_zone,
+            R.string.rl_auto_time_zone_text,
+            "DevicePolicyManager.setAutoTimeZonePolicy (API 36) bzw. setAutoTimeZoneEnabled",
         ),
         "permission_policy_auto_deny" to Text(
             R.string.rl_permission_policy_auto_deny,

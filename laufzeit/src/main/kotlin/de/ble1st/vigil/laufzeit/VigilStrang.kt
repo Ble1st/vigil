@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
@@ -40,12 +39,14 @@ class VigilStrang(basis: CoroutineDispatcher = Dispatchers.Default) : Strang, Co
     suspend fun <T> ausfuehren(aufgabe: () -> T): T = withContext(dispatcher) { aufgabe() }
 
     /**
-     * Für Worker und `goAsync`-Fäden (nie den Hauptfaden): wartet höchstens [fristMs] auf das Ergebnis von [aufgabe]
-     * auf dem Strang; `null` bei Ablauf der Frist (die Aufgabe läuft dann trotzdem zu Ende) oder Ausnahme.
+     * Für Worker (als `CoroutineWorker`, V-16) – nie den Hauptfaden: wartet höchstens [fristMs] auf das Ergebnis
+     * von [aufgabe] auf dem Strang; `null` bei Ablauf der Frist (die Aufgabe läuft dann trotzdem zu Ende) oder
+     * Ausnahme. **suspend** (V-16): ersetzt die frühere `runBlocking`-Brücke, die Worker-Fäden blockierte; der
+     * `goAsync`-Weg (#37, `VigilAdminService`) wartet stattdessen mit einer `CountDownLatch`.
      */
-    fun <T> warten(fristMs: Long, aufgabe: () -> T): T? {
+    suspend fun <T> warten(fristMs: Long, aufgabe: () -> T): T? {
         val auftrag = async { runCatching(aufgabe).getOrNull() }
-        return runBlocking { withTimeoutOrNull(fristMs) { auftrag.await() } }
+        return withTimeoutOrNull(fristMs) { auftrag.await() }
     }
 
     private companion object {
