@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Page titles and purposes per screen list (plan §3.4). M0: placeholders only. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="abschnitt_seiten">Go to</string>
+
+    <string name="seite_start">Vigil</string>
+    <string name="zweck_start">The situation at a glance.</string>
+    <string name="seite_einfuehrung">Setup</string>
+    <string name="zweck_einfuehrung">Mandatory steps after installation: PIN, recovery codes, first export, choose a level.</string>
+    <string name="seite_nicht_verwaltet">Not managed</string>
+    <string name="zweck_nicht_verwaltet">Vigil is not the device owner. The adb setup instructions will appear here later.</string>
+
+    <string name="seite_schutz">Protection</string>
+    <string name="zweck_schutz">Choose a level: Everyday or Fortress, On-the-Go add-on, individual switches.</string>
+    <string name="seite_vorschau">Preview</string>
+    <string name="zweck_vorschau">Show exactly what changes before anything is applied.</string>
+    <string name="seite_katalog">Catalog</string>
+    <string name="zweck_katalog">All individual switches, expert switches collapsed.</string>
+    <string name="seite_richtlinie">Policy</string>
+    <string name="zweck_richtlinie">One policy with consequences, platform limits and the read-back state.</string>
+    <string name="seite_apps">Apps</string>
+    <string name="zweck_apps">App review and approval of new apps.</string>
+    <string name="seite_eingabe">Input</string>
+    <string name="zweck_eingabe">Allowlist for keyboards and accessibility services.</string>
+
+    <string name="seite_waechter">Watchdogs</string>
+    <string name="zweck_waechter">State of all watchdogs.</string>
+    <string name="seite_waechter_detail">Watchdog in detail</string>
+    <string name="zweck_waechter_detail">One watchdog: state, last check, findings.</string>
+    <string name="seite_meldungen">Alerts</string>
+    <string name="zweck_meldungen">Open and acknowledged events.</string>
+    <string name="seite_reaktionen">Reactions</string>
+    <string name="zweck_reaktionen">What happens for which event, within fixed limits.</string>
+    <string name="seite_automatik">Automation</string>
+    <string name="zweck_automatik">Deadlines and automatic routines.</string>
+    <string name="seite_kiosk">Kiosk</string>
+    <string name="zweck_kiosk">Set up and start the kiosk.</string>
+
+    <string name="seite_protokoll">Log</string>
+    <string name="zweck_protokoll">The log chain and its state.</string>
+    <string name="seite_sicherheitsprotokoll">Security Log</string>
+    <string name="zweck_sicherheitsprotokoll">Events from the system’s security log.</string>
+    <string name="seite_wochenbericht">Weekly report</string>
+    <string name="zweck_wochenbericht">The week’s notices in one place.</string>
+    <string name="seite_export">Export</string>
+    <string name="zweck_export">Export the log and status report, signed.</string>
+    <string name="seite_export_pruefen">Verify export</string>
+    <string name="zweck_export_pruefen">Check an export file on the device, read-only.</string>
+
+    <string name="seite_einstellungen">Settings</string>
+    <string name="zweck_einstellungen">PIN, codes, appearance, notifications, help.</string>
+    <string name="seite_codes">Recovery codes</string>
+    <string name="zweck_codes">Codes for getting back in without the PIN.</string>
+    <string name="seite_update">Update</string>
+    <string name="zweck_update">Update Vigil from a file.</string>
+    <string name="seite_info">Info</string>
+    <string name="zweck_info">Version, integrity and device owner status.</string>
+
+    <string name="seite_nachweis">Verification</string>
+    <string name="zweck_nachweis">Confirmation with PIN, biometrics or a confirmation word.</string>
+    <!-- General -->
+    <string name="abbrechen">Cancel</string>
+    <string name="verstanden">Got it</string>
+    <string name="weiter">Next</string>
+
+    <!-- Home page (plan §3.4) -->
+    <string name="start_aussage_festung">Protected – Fortress.</string>
+    <string name="start_aussage_alltag">Protected – Everyday.</string>
+    <string name="start_aussage_einfuehrung">Setup incomplete.</string>
+    <string name="start_satz_einfuehrung">Set a PIN and recovery codes, export the log and choose a level. Only then does Vigil protect this device.</string>
+    <string name="start_aussage_achtung">Attention.</string>
+    <string name="start_aussage_auswege">Attention – check recovery options.</string>
+    <string name="start_satz_auswege">Not enough verifiable recovery options, or a problem with the log or a key. Details under Watchdogs → Recovery options and keys.</string>
+    <string name="start_satz_offen">Not every policy could be confirmed. Vigil tries again at the next reconciliation.</string>
+    <string name="start_satz_unpruefbar">The log cannot be verified.</string>
+    <string name="start_aussage_gefahr">Danger.</string>
+    <string name="start_satz_bruch">The log has been changed.</string>
+    <string name="start_aussage_keine_stufe">No level chosen.</string>
+    <string name="start_aussage_laedt">Reading the situation.</string>
+    <string name="start_einfuehrung_fortsetzen">Continue setup</string>
+    <string name="start_lage">Situation</string>
+    <string name="start_bereiche">Areas</string>
+    <string name="lage_stufe">Level</string>
+    <string name="lage_offen">Open deviations</string>
+    <string name="lage_export">Last export</string>
+    <string name="lage_protokoll">Log</string>
+    <string name="stufe_alltag">Everyday</string>
+    <string name="stufe_festung">Fortress</string>
+    <string name="stufe_keine">none</string>
+    <string name="offen_keine">none</string>
+    <string name="nicht_lesbar">not readable</string>
+    <string name="export_nie">never</string>
+    <string name="protokoll_intakt">intact (entries: %1$d)</string>
+    <string name="protokoll_abbruch">Writing interrupted</string>
+    <string name="protokoll_bruch">modified (break)</string>
+    <string name="protokoll_unpruefbar">not verifiable</string>
+
+    <!-- Not managed -->
+    <string name="nv_aussage">Not managed.</string>
+    <string name="nv_satz">Vigil is not the device owner (Device Owner) on this device and cannot enforce anything.</string>
+    <string name="nv_anleitung_titel">Setup via adb</string>
+    <string name="nv_anleitung">Setup happens once via a computer with adb, on a device without accounts (or freshly reset):</string>
+    <string name="nv_befehl">adb shell dpm set-device-owner de.ble1st.vigil/.VigilDeviceAdminReceiver</string>
+    <string name="nv_konten">If accounts are set up, Android rejects the command. Remove them first or reset the device. Vigil offers no button for this.</string>
+
+    <!-- Setup -->
+    <string name="einf_fortschritt" tools:ignore="PluralsCandidate">Step %1$d of %2$d</string>
+    <string name="einf_pin_titel">Set a PIN</string>
+    <string name="einf_pin_text">The Vigil PIN guards every loosening of protection. It is independent of the screen lock: at least 6 digits, no simple sequences like 123456 or 111111.</string>
+    <string name="einf_pin_erste">Enter new PIN</string>
+    <string name="einf_pin_zweite">Repeat PIN</string>
+    <string name="einf_pin_setzen">Save PIN</string>
+    <string name="einf_pin_ungleich">The two entries were different. Please start again.</string>
+    <string name="einf_pin_laenge">The PIN needs 6 to 16 digits.</string>
+    <string name="einf_pin_ziffern">Only digits are allowed.</string>
+    <string name="einf_pin_gleich">A single repeated digit is too easy to guess.</string>
+    <string name="einf_pin_folge">A consecutive sequence is too easy to guess.</string>
+    <string name="einf_pin_muster">A repeated pattern is too easy to guess.</string>
+    <string name="einf_pin_wie_notfall">This PIN is already the Emergency PIN – choose a different one.</string>
+    <string name="einf_pin_fehler">The PIN could not be saved (key or storage not available). Nothing was saved.</string>
+    <string name="einf_codes_titel">Recovery codes</string>
+    <string name="einf_codes_text">With each of these codes you get back in once without the PIN. Write all five down on paper and keep them separate from the device. Vigil shows them only now – never again.</string>
+    <string name="einf_codes_erzeugen">Generate codes</string>
+    <string name="einf_codes_notiert">I have written down all five codes</string>
+    <string name="einf_codes_fehler">The codes could not be saved. Please try again.</string>
+    <string name="einf_export_titel">Export log</string>
+    <string name="einf_export_text">Save the log once outside Vigil, for example on a memory card. That way a record survives even if the device is lost. The signed export comes later.</string>
+    <string name="einf_export_knopf">Choose destination and export</string>
+    <string name="einf_export_fehler">The export failed. Please choose a different destination.</string>
+    <string name="einf_stufe_titel">Choose a level</string>
+    <string name="einf_stufe_text">Everyday protects against the most common attacks and stays convenient. Fortress additionally locks accessibility services, updates and more. You can switch later.</string>
+    <string name="einf_stufe_vorschau">Policies on: %1$d · off: %2$d</string>
+    <string name="einf_stufe_anwenden">Apply %1$s</string>
+    <string name="einf_stufe_ergebnis">Applied: %1$d steps · not confirmed: %2$d</string>
+    <string name="einf_abschluss_titel">Done</string>
+    <string name="einf_abschluss_text">Vigil now protects this device. You get back in with your PIN or one of your recovery codes (remaining: %1$d).</string>
+    <string name="einf_biometrie">Allow fingerprint as verification</string>
+    <string name="einf_biometrie_text">Only strong biometrics (Class 3). If the enrolled biometrics change, Vigil disables them until you allow them again with your PIN.</string>
+    <string name="einf_abschliessen">Finish setup</string>
+    <string name="einf_laedt">One moment.</string>
+
+    <!-- Verification -->
+    <string name="nachweis_titel">Confirm with PIN</string>
+    <string name="nachweis_text">Enter your Vigil PIN.</string>
+    <string name="nachweis_pruefen">Verify</string>
+    <string name="nachweis_prueft">Verifying …</string>
+    <string name="nachweis_falsch">Wrong PIN (failed attempts: %1$d).</string>
+    <string name="nachweis_gesperrt">Locked for another %1$d s</string>
+    <string name="nachweis_nicht_pruefbar">The PIN cannot be verified right now (key or storage). No failed attempt counted.</string>
+    <string name="nachweis_keine_pin">No PIN has been set yet.</string>
+    <string name="nachweis_biometrie">With fingerprint</string>
+    <string name="nachweis_pin_statt">Use PIN</string>
+    <string name="nachweis_biometrie_ungueltig">The biometrics were changed. Vigil has disabled them as verification; please use the PIN.</string>
+    <string name="nachweis_biometrie_gescheitert">Biometrics not confirmed. Please use the PIN.</string>
+    <string name="nachweis_bestanden">Verification provided. It is valid for 30 seconds for exactly this operation.</string>
+    <string name="wort_titel">Confirm</string>
+    <string name="wort_text">To confirm, type %1$s (case does not matter).</string>
+    <string name="wort_feld">Confirmation word</string>
+    <string name="wort_falsch">The word does not match.</string>
+    <string name="wort_bestaetigen">Confirm</string>
+    <string name="urteil_titel">Not possible</string>
+    <string name="urteil_ohne_code">Vigil changed nothing: %1$s</string>
+
+    <!-- Verdict codes (19, plan §4.2): title and what to do -->
+    <string name="urteil_l1_trio_keine_codes">No recovery codes</string>
+    <string name="tun_l1_trio_keine_codes">Factory reset, safe boot and USB debugging together close every other way back. Generate recovery codes first and write them down.</string>
+    <string name="urteil_l1_trio_export_alt">Export too old</string>
+    <string name="tun_l1_trio_export_alt">Export the log first. Without a fresh export, Vigil will not enable these three locks together.</string>
+    <string name="urteil_l1_trio_bestaetigen">Three locks at once</string>
+    <string name="tun_l1_trio_bestaetigen">Factory reset, safe boot and USB debugging together can lock you out. Confirm only if PIN and codes are safe.</string>
+    <string name="urteil_l1_adb_bestaetigen">USB debugging will be locked</string>
+    <string name="tun_l1_adb_bestaetigen">After that there is no way back via a computer (adb). Confirm only if PIN and codes are safe.</string>
+    <string name="urteil_l2a_pin_speicher">PIN not verifiable</string>
+    <string name="tun_l2a_pin_speicher">The kiosk only starts if Vigil can verify the PIN. Restart Vigil; if that does not help, check the log.</string>
+    <string name="urteil_l2b_ausstiege">Too few ways back</string>
+    <string name="tun_l2b_ausstiege">At least two ways back are needed (PIN, codes, biometrics). Generate codes or set up another way.</string>
+    <string name="urteil_l2c_notruf">Emergency call not confirmed</string>
+    <string name="tun_l2c_notruf">In the strict kiosk, the emergency call must be checked and confirmed first.</string>
+    <string name="urteil_l2d_fremd_app">Foreign kiosk app</string>
+    <string name="tun_l2d_fremd_app">Vigil only locks its own kiosk. Another app cannot be pinned.</string>
+    <string name="urteil_l3_paket">Important app affected</string>
+    <string name="tun_l3_paket">Phone, emergency call and update apps must not be suspended or hidden. Remove them from the selection.</string>
+    <string name="urteil_l4_ime_fehlt">Keyboard would be missing</string>
+    <string name="tun_l4_ime_fehlt">The active keyboard is not allowed. Allow it before you restrict input.</string>
+    <string name="urteil_l4_keine_system_ime">No preinstalled keyboard</string>
+    <string name="tun_l4_keine_system_ime">Without a preinstalled keyboard you could no longer type anything. That is why Vigil does not enable the restriction.</string>
+    <string name="urteil_l5_netzweg">No connection left</string>
+    <string name="tun_l5_netzweg">Without Wi-Fi and without mobile data there would be no connection. Enable mobile data or allow Wi-Fi.</string>
+    <string name="urteil_l6_komplexitaet">Screen lock too weak</string>
+    <string name="tun_l6_komplexitaet">The required complexity would immediately enforce a new screen lock. Change the screen lock first.</string>
+    <string name="urteil_l7_update_weg">No update path</string>
+    <string name="tun_l7_update_weg">Otherwise Vigil could no longer update itself. Leave installation allowed for Vigil.</string>
+    <string name="urteil_l7_install_sperre">Installations locked</string>
+    <string name="tun_l7_install_sperre">After that no apps can be installed, not even updates from files. Confirm only if you want that.</string>
+    <string name="urteil_l8_uhr">Time not secure</string>
+    <string name="tun_l8_uhr">Date and time can only be locked if automatic time is on. Turn it on first.</string>
+    <string name="urteil_l11_notfall">Emergency app without permission</string>
+    <string name="tun_l11_notfall">An emergency app does not have all required permissions. Grant them first, otherwise new requests would be automatically denied.</string>
+    <string name="urteil_fakten_unlesbar">Device state not readable</string>
+    <string name="tun_fakten_unlesbar">Vigil could not check whether the change would lock you out, so it tightens nothing. Try again later.</string>
+    <string name="urteil_kachel_nur_in_app">Only in the app</string>
+    <string name="tun_kachel_nur_in_app">Loosening is only possible in the app with the PIN, not via the quick tile.</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Page Weekly report (#54, M6 Dl. 3) -->
+    <string name="wb_einleitung">Once a week Vigil summarizes what happened in the last 7 days. All notices that do not trigger a notification are also here.</string>
+    <string name="wb_erstellen">Create now</string>
+    <string name="wb_laeuft">Creating …</string>
+    <string name="wb_erstellt">Report created.</string>
+    <string name="wb_fehler">The report could not be created.</string>
+    <string name="wb_unlesbar">The saved reports are not readable.</string>
+    <string name="wb_keiner">No weekly report yet. The first comes after a week – or now with “Create now”.</string>
+    <string name="wb_zeitraum">%1$s to %2$s</string>
+    <string name="wb_von_hand">Created manually (without notification).</string>
+    <string name="wb_verlauf">Previous reports</string>
+    <string name="wb_verlauf_zeile">%1$s: %2$s</string>
+    <!-- Network log (#58, E-14, Expert) on the page Security Log -->
+    <string name="np_titel">Network log (Expert)</string>
+    <string name="np_an">Network log is on (policy “network_logging”).</string>
+    <string name="np_aus">Network log is off (default). Enable only under Protection → Catalog (Expert).</string>
+    <string name="np_zahl">%1$d events in %2$d entries (%3$d KiB)</string>
+    <string name="np_aufbewahrung">Only metadata (app, name or address and port, time), no content. Vigil automatically deletes entries older than %1$d days – on every retrieval and once daily.</string>
+</resources>

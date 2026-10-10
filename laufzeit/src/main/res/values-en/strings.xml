@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick Settings tiles (M3 Dl. 3). -->
+<resources>
+    <string name="kachel_usb">USB transfer</string>
+    <string name="kachel_usb_gesperrt">locked</string>
+    <string name="kachel_usb_erlaubt">allowed</string>
+    <string name="kachel_neustart">Vigil restart</string>
+    <string name="kachel_neustart_untertitel">with PIN</string>
+    <string name="kachel_nicht_verfuegbar">not available</string>
+    <string name="kachel_kiosk">Vigil Kiosk</string>
+    <string name="kachel_kiosk_an">active</string>
+    <string name="kachel_kiosk_aus">off</string>
+</resources>

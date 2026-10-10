@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Page “Automation” (M5 Dl. 4) -->
+    <string name="au_einleitung">Automations protect the device when it gets into foreign hands. Turning off and every setting require your PIN.</string>
+    <string name="au_unlesbar">The automation settings are not readable – changing is not possible right now.</string>
+    <string name="au_ungueltig">This value is not allowed.</string>
+    <string name="au_gespeichert">Saved. Schedules are replanned.</string>
+    <string name="au_ausgefuehrt">Done.</string>
+    <string name="au_besitz_leer">Nothing set right now.</string>
+    <string name="au_besitz_gesetzt">Currently set: %1$d restrictions (until unlock).</string>
+    <string name="au_besitz_unlesbar">State not readable.</string>
+    <string name="au_minuten">%1$d min</string>
+    <string name="au_stunden">%1$d h</string>
+    <plurals name="au_tage">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+
+    <string name="au_usb">USB</string>
+    <string name="au_usb_autosperre">Turn off USB data transfer when locking</string>
+    <string name="au_usb_autosperre_text">No file transfer when locking; when unlocking, Vigil restores only what it set itself.</string>
+    <string name="au_usb_hw">Additionally cut the data line (hardware)</string>
+    <string name="au_usb_hw_text">Cuts all USB data when locking – including charging with data connection, headphones, Android Auto and adb. Turning on requires the confirmation word and your PIN; turning off your PIN.</string>
+    <string name="au_usb_hw_nicht_moeglich">This device cannot disable the USB data line.</string>
+
+    <string name="au_zubehoer">Accessories</string>
+    <string name="au_zubehoer_text">Devices that were plugged in while the device was unlocked. Only accessories in accessory mode (e.g. a car radio) can be trusted – a trusted accessory does not trigger a forensic restart on a locked device. A computer is never trustworthy.</string>
+    <string name="au_zubehoer_leer">No accessories seen yet.</string>
+    <string name="au_zubehoer_aoa">Accessory mode</string>
+    <string name="au_zubehoer_geraet">USB device (not trustworthy)</string>
+    <string name="au_zubehoer_vertraut_badge">trusted</string>
+    <string name="au_zubehoer_vertrauen">Trust (with PIN)</string>
+    <string name="au_zubehoer_entfernen">Remove</string>
+    <string name="au_zubehoer_vertraut">Accessory is now trusted.</string>
+    <string name="au_zubehoer_entfernt">Entry removed.</string>
+
+    <string name="au_diebstahl">Anti-theft lock</string>
+    <string name="au_diebstahl_schalter">Keep radios and location when locking</string>
+    <string name="au_diebstahl_text">On a locked device, airplane mode, location, Wi-Fi networks, Bluetooth pairing and hotspot cannot be changed.</string>
+
+    <string name="au_inaktivitaet">Inactivity restart</string>
+    <string name="au_inaktivitaet_schalter">Restart after a long time without unlocking</string>
+    <string name="au_inaktivitaet_text">Afterwards all data is encrypted again until you enter the screen lock. Never during a call.</string>
+    <string name="au_frist">Period</string>
+
+    <string name="au_taeglich">Daily restart (Expert)</string>
+    <string name="au_taeglich_schalter">Restart daily when locked</string>
+    <string name="au_taeglich_text">Only on a locked device and without a call; otherwise tried later.</string>
+    <string name="au_uhrzeit">Time</string>
+
+    <string name="au_fehlversuche">Failed attempts at the screen lock</string>
+    <string name="au_fehlversuche_schalter">React (failed-attempt guard)</string>
+    <string name="au_fehlversuche_schalter_text">On: at the threshold Vigil reacts (default: restart). Off: failed attempts are still counted, logged and reported, but no restart. Turning off only with PIN.</string>
+    <string name="au_fehlversuche_text">From this number of consecutive wrong entries Vigil reacts (default: restart). Vigil never deletes.</string>
+    <string name="au_schwelle">Threshold</string>
+    <string name="au_schwelle_wert">%1$d failed attempts</string>
+
+    <string name="au_notfall">Emergency PIN</string>
+    <string name="au_notfall_text">A second PIN for emergencies: anyone forcing you to open Vigil only sees “Wrong PIN” – Vigil reacts silently (default: restart). It must never be the same as your PIN.</string>
+    <string name="au_notfall_an">Emergency PIN set up</string>
+    <string name="au_notfall_aus">No Emergency PIN</string>
+    <string name="au_notfall_unlesbar">State not readable</string>
+    <string name="au_notfall_einrichten">Set up</string>
+    <string name="au_notfall_aendern">Change</string>
+    <string name="au_notfall_entfernen">Remove (with PIN)</string>
+    <string name="au_notfall_erste">Enter new Emergency PIN</string>
+    <string name="au_notfall_zweite">Repeat Emergency PIN</string>
+    <string name="au_notfall_regeln_text">6 to 16 digits, no sequence like 123456, not all the same. Afterwards you confirm with your PIN.</string>
+    <string name="au_notfall_regeln">This PIN is too simple – please choose another one.</string>
+    <string name="au_notfall_ungleich">The two entries were different – please enter again.</string>
+    <string name="au_notfall_gleich">The Emergency PIN must not be the same as your PIN.</string>
+    <string name="au_notfall_gesetzt">Emergency PIN saved.</string>
+    <string name="au_notfall_keine_pin">Set up a PIN first.</string>
+    <string name="au_notfall_fehler">The Emergency PIN could not be saved.</string>
+    <string name="au_notfall_entfernt">Emergency PIN removed.</string>
+
+    <string name="au_sim">SIM emergency switch</string>
+    <string name="au_sim_schalter">React when the SIM is removed from a locked device</string>
+    <string name="au_sim_text">Reports immediately and locks after 15 seconds (unlocking beforehand cancels the reaction). Locks, never deletes.</string>
+
+    <string name="au_offline">Offline thresholds</string>
+    <string name="au_offline_text">Alert when the device is without network for that long – once per threshold. Vigil also checks at the next threshold without interaction.</string>
+    <string name="au_offline_schwelle">after %1$s</string>
+
+    <string name="au_funk">Radio auto-off</string>
+    <string name="au_funk_text">Turn Wi-Fi or Bluetooth off when switched on but unconnected for that long.</string>
+    <string name="au_funk_wlan">Wi-Fi automatically off</string>
+    <string name="au_funk_bt">Bluetooth automatically off</string>
+    <string name="au_funk_frist">unconnected for</string>
+
+    <string name="au_forensik">Forensic protection</string>
+    <string name="au_forensik_schalter">Restart on USB connection while locked</string>
+    <string name="au_forensik_text">Individual switch: if someone plugs the locked device into a computer, Vigil restarts (at most once in 10 minutes, never during a call).</string>
+    <string name="au_forensik_verweis">Also under Protection → Individual switches</string>
+
+    <!-- Home page: failure (M5-D3 finding 1) -->
+    <string name="start_aussage_ausfall">Attention – a watchdog failed.</string>
+    <string name="start_satz_ausfall">At least one watchdog could not check. What it sees is currently unknown.</string>
+    <string name="start_ausfall_weg">To the watchdogs</string>
+    <string name="start_auswege_weg">Check recovery options (watchdogs)</string>
+    <string name="lage_ausfall">Failure</string>
+    <string name="lage_ausweg">Recovery option</string>
+
+    <!-- Home page: situation lines of the network automations (#39/#40) -->
+    <string name="lage_netzweg">Network path</string>
+    <string name="lage_netzweg_ausgesetzt">Wi-Fi lock suspended – no mobile data path (target remains)</string>
+    <string name="lage_netz">Network</string>
+    <string name="lage_offline_seit">offline for %1$d min</string>
+
+    <!-- Watchdog page: automations -->
+    <string name="w_abschnitt_automaten">Automations</string>
+    <string name="w_zustand_aus_einstellung">off (automation setting)</string>
+    <string name="w_zustand_ausgesetzt">Wi-Fi lock suspended – no mobile data path</string>
+</resources>

@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** Compose auf Robolectric (M7 Dl. 1): Seite Update (Regeln im Klartext, Installieren nur bei Erlaubnis) und Info. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h4000dp-xhdpi")
+@Config(qualifiers = "de-w411dp-h4000dp-xhdpi")
 class M7ComposeTest {
     @get:Rule
     val regel = createAndroidComposeRule<ComponentActivity>()

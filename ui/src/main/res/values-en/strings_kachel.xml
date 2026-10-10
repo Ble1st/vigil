@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loosening from a tile, forgot PIN, Info (M3 Dl. 3). -->
+<resources>
+    <string name="kachel_usb_titel">Allow USB file transfer</string>
+    <string name="kachel_usb_text">Loosening from Quick Settings needs your verification: PIN, recovery code or fingerprint.</string>
+    <string name="kachel_usb_erlaubt">USB file transfer allowed.</string>
+    <string name="kachel_neustart_titel">Restart device</string>
+    <string name="kachel_kiosk_titel">Exit kiosk</string>
+    <string name="kachel_kiosk_text">Exiting the kiosk is only possible with your PIN or a recovery code (no biometrics).</string>
+    <string name="kachel_kiosk_beendet">Kiosk ended.</string>
+    <string name="kachel_neustart_text">After the restart the device is in the state before first unlock: the keys are out of memory, only your screen lock opens it again, a fingerprint is not enough. The restart requires your Vigil PIN.</string>
+    <string name="kachel_neustart_knopf">Restart now (with PIN)</string>
+    <string name="kachel_neustart_anruf">During a call Vigil does not restart – the emergency call comes first. Try again after the call.</string>
+    <string name="kachel_neustart_laeuft">Restart is being triggered …</string>
+    <string name="kachel_neustart_fehler">Android refused the restart. Details are in the log.</string>
+    <string name="kachel_laedt">One moment …</string>
+    <string name="kachel_gesperrt">Unlock the device first. Vigil asks for your verification only on an unlocked device.</string>
+    <string name="kachel_nicht_verfuegbar">Not available: Vigil is not the device owner, or the state is currently not readable. Nothing changed.</string>
+    <string name="kachel_schliessen">Close</string>
+
+    <!-- Forgot PIN (E-51) -->
+    <string name="pin_vergessen_link">Forgot PIN? With recovery code</string>
+    <string name="pin_vergessen_zurueck">Use old PIN instead</string>
+    <string name="pin_neu_setzen_knopf">Set new PIN</string>
+    <string name="seite_pin_vergessen">Forgot PIN</string>
+    <string name="zweck_pin_vergessen">Set a new PIN with a recovery code; the code is used up.</string>
+    <string name="pin_code">Enter one of your recovery codes</string>
+    <string name="pin_code_ungueltig">A code does not look like this (XXXX-XXXX).</string>
+    <string name="pin_neu_gesetzt">New PIN set. The code is used up – valid codes remaining: %1$d.</string>
+    <string name="pin_code_falsch">The code does not match (failed attempts: %1$d). Please enter again.</string>
+    <string name="pin_code_keine">There are no valid recovery codes left.</string>
+    <string name="pin_codes_knapp">Fewer than two codes left: generate new ones soon (Settings → Recovery codes).</string>
+
+    <!-- Info -->
+    <string name="info_version_name">Version</string>
+    <string name="info_version_code">Version number (versionCode)</string>
+    <string name="info_build">Build type</string>
+    <string name="info_module">Modules</string>
+    <string name="info_module_text">:app, :kern, :geraet, :daten, :waechter, :laufzeit, :design, :ui; testing only: :testing, :testapk, :pruefung-architektur</string>
+    <string name="info_lizenzen">Licenses</string>
+    <string name="info_lizenzen_text">Vigil is a private project, not for redistribution. Libraries used under the Apache License 2.0: AndroidX (Core, Activity, Fragment, Lifecycle, Navigation, Biometric, Compose with Material 3), Kotlin standard library, kotlinx.coroutines, kotlinx.serialization. Icons in the style of Material Symbols (Apache License 2.0). Testing only (not in the app): JUnit, Robolectric, Roborazzi, kotest, Konsist.</string>
+</resources>

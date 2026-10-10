@@ -37,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h3200dp-mdpi")
+@Config(qualifiers = "de-w411dp-h3200dp-mdpi")
 class KomponentenKatalogTest {
     @get:Rule
     val regel = createComposeRule()

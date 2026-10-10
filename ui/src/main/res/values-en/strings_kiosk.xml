@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Page “Kiosk” and kiosk surface (M6 Dl. 1, #46–#48). -->
+<resources>
+    <string name="ki_laedt">Reading kiosk …</string>
+    <string name="ki_unlesbar">The kiosk state is not readable. Vigil then starts no kiosk.</string>
+    <string name="ki_status">Status</string>
+    <string name="ki_aktiv">Kiosk active – %1$s</string>
+    <string name="ki_aktiv_text">Only Vigil is operable. Exiting is only possible on the kiosk screen with PIN or recovery code.</string>
+    <string name="ki_zeigen">Show kiosk screen</string>
+    <string name="ki_aus">Kiosk off.</string>
+    <string name="ki_kein_do">Vigil is not Device Owner – no kiosk possible.</string>
+    <string name="ki_notruf">Emergency call in the kiosk</string>
+    <string name="ki_notruf_text">Check the emergency call route yourself: in the kiosk the lock screen with its “Emergency call” button remains, and the kiosk screen has its own emergency call button. To do so, start a kiosk once, lock the device and open the emergency call dialer on the lock screen (without dialing). Only then confirm. “Strict” requires this confirmation, as does the kiosk as a reaction. It applies only to this Android version.</string>
+    <string name="ki_notruf_ja">Confirmed: emergency call in the kiosk checked.</string>
+    <string name="ki_notruf_nein">Not confirmed.</string>
+    <string name="ki_notruf_bestaetigen">Emergency call in the kiosk checked (with PIN)</string>
+    <string name="ki_notruf_zuruecknehmen">Withdraw confirmation (with PIN)</string>
+    <string name="ki_strenge">Strictness</string>
+    <string name="ki_streng">Strict</string>
+    <string name="ki_standard">Standard</string>
+    <string name="ki_schnell">Quick</string>
+    <string name="ki_streng_text">Only the kiosk screen and the lock screen (with emergency call). No notifications, no power menu, no home or overview button. Requires the emergency call confirmation.</string>
+    <string name="ki_standard_text">Like Strict, plus notifications, status bar, power menu and the home button (it leads only to the kiosk). No switching to other apps.</string>
+    <string name="ki_schnell_text">Like Standard, plus the overview button (shows only Vigil). For quick use, also via the tile.</string>
+    <string name="ki_urteil_erlaubt">Rule check: allowed – %1$d verifiable exits.</string>
+    <string name="ki_urteil_rueckfrage">Rule check: prompt at start –</string>
+    <string name="ki_urteil_verweigert">Rule check: refused –</string>
+    <string name="ki_urteil_unlesbar">Rule check: facts not readable – the start is refused.</string>
+    <string name="ki_starten">Start kiosk (%1$s)</string>
+    <string name="ki_vorgabe">The kiosk tile starts with: %1$s</string>
+    <string name="ki_vorgabe_knopf">Apply selection for the tile (with PIN)</string>
+    <string name="ki_hinweise">Notes</string>
+    <string name="ki_ausstieg">Exit only with PIN or recovery code – not with biometrics. After a restart the kiosk continues.</string>
+    <string name="ki_reaktion">As a reaction (SIM removed, device offline) Vigil starts the kiosk only “Strict” and only with confirmed emergency call; otherwise it is refused.</string>
+    <string name="ki_gestartet">Kiosk started.</string>
+    <string name="ki_gespeichert">Saved.</string>
+    <string name="kf_titel">Vigil Kiosk</string>
+    <string name="kf_aktiv">Kiosk active – %1$s</string>
+    <string name="kf_aktiv_unbekannt">Kiosk active</string>
+    <string name="kf_notruf">Emergency call</string>
+    <string name="kf_notruf_text">Opens the phone app with 112. Emergency call is also always possible via the lock screen (“Emergency call” button).</string>
+    <string name="kf_zurueck">Back is locked in the kiosk. Exit only with PIN or code.</string>
+    <string name="kf_fehler">Exiting not possible (%1$s).</string>
+    <string name="kf_beenden_titel">Exit kiosk</string>
+    <string name="kf_beenden_text">Only with your PIN or a recovery code.</string>
+    <string name="kf_beenden">Exit …</string>
+</resources>

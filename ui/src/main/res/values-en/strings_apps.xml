@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps (M4 Dl. 4) -->
+    <string name="apps_nicht_lesbar">The apps are not readable right now.</string>
+    <string name="apps_zt_aus">Zero Trust is off.</string>
+    <string name="apps_zt_aus_text">New apps are not suspended. Turn on under Protection → Fortress or in the catalog (“Suspend new apps”).</string>
+    <string name="apps_keine">No third-party apps installed.</string>
+    <string name="apps_dritt">Third-party apps (%1$d)</string>
+    <string name="apps_status_pausiert">suspended</string>
+    <string name="apps_status_auffaellig">conspicuous</string>
+    <string name="apps_status_vertraut">trusted</string>
+    <string name="apps_status_freigegeben">approved</string>
+    <string name="apps_status_ok">unremarkable</string>
+    <string name="apps_quelle">Source</string>
+    <string name="apps_quelle_store">App store</string>
+    <string name="apps_quelle_sideload">installed manually</string>
+    <string name="apps_quelle_andere">other installer</string>
+    <string name="apps_befunde">Findings</string>
+    <string name="apps_rechte">Dangerous permissions</string>
+    <string name="apps_rechte_keine">None.</string>
+    <string name="apps_recht_entzogen">revoked by Vigil</string>
+    <string name="apps_recht_gewaehrt">granted</string>
+    <string name="apps_recht_angefordert">requested</string>
+    <string name="apps_ausgefuehrt">Done.</string>
+    <string name="apps_nichts">Nothing changed.</string>
+    <string name="apps_freigeben">Approve (with PIN)</string>
+    <string name="apps_vertrauen">Trust (with PIN)</string>
+    <string name="apps_vertrauen_weg">Revoke trust</string>
+    <string name="apps_rechte_zurueck">Return permissions (with PIN): %1$s</string>
+    <string name="apps_sensor_selbst">Vigil never returns revoked sensor permissions (%1$s). Grant them yourself in the Android settings if needed.</string>
+
+    <!-- Input -->
+    <string name="eingabe_nicht_lesbar">The input services are not readable right now.</string>
+    <string name="eingabe_aktiv">“Restrict keyboards and accessibility services” is on: only system services and the third-party services allowed here may run. Every change requires your PIN and takes effect immediately.</string>
+    <string name="eingabe_inaktiv">“Restrict keyboards and accessibility services” is off. The list takes effect as soon as you enable the restriction (Fortress).</string>
+    <string name="eingabe_l4">Rule check L4: %1$s</string>
+    <string name="eingabe_tastaturen">Keyboards</string>
+    <string name="eingabe_bedienungshilfen">Accessibility services</string>
+    <string name="eingabe_keine">None installed.</string>
+    <string name="eingabe_immer">System – always allowed</string>
+
+    <!-- Security log -->
+    <string name="sp_ohne">No alarm</string>
+    <string name="sp_aus">Security log off (not in target).</string>
+    <string name="sp_aus_text">Android collects no security events for Vigil. Enable with the policy “Security Log”.</string>
+    <string name="sp_zur_richtlinie">To the policy “Security Log”</string>
+    <string name="sp_anzahl">%1$d of %2$d (saved: %3$d)</string>
+    <string name="sp_keine">No entries.</string>
+    <string name="sp_tag_unbekannt">Unknown entry (%1$d)</string>
+    <string name="sp_vor_neustart">before restart</string>
+</resources>

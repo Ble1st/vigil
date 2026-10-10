@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 
 /** Compose auf Robolectric (M5 Dl. 4): Reaktionen zeigen nur die erlaubte Menge, Hinweis „kein Löschen“. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h4000dp-xhdpi")
+@Config(qualifiers = "de-w411dp-h4000dp-xhdpi")
 class M5ComposeTest {
     @get:Rule
     val regel = createAndroidComposeRule<ComponentActivity>()

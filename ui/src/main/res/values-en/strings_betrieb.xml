@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M7 operational readiness: pages Update (#63) and Info (#59, #60, backup, #62). -->
+<resources>
+    <!-- Update -->
+    <string name="up_unlesbar">Update state not readable.</string>
+    <string name="up_installiert">Installed</string>
+    <string name="up_kein_do">Vigil is not Device Owner – a self-update without dialog is not possible.</string>
+    <string name="up_sitzung_offen">An installation is running (session open).</string>
+    <string name="up_datei">APK file</string>
+    <string name="up_datei_text">Choose a Vigil APK (e.g. from the microSD card). Vigil copies it to its own storage and checks: same package name, identical signing certificate, newer version, SHA-256 – once more before installing.</string>
+    <string name="up_waehlen">Choose APK</string>
+    <string name="up_pruefung">Check result</string>
+    <string name="up_erlaubt">All rules met</string>
+    <string name="up_verweigert">Refused</string>
+    <string name="up_ok">✓</string>
+    <string name="up_nein">✗</string>
+    <string name="up_offen">–</string>
+    <string name="up_pin_hinweis">Installing requires your PIN. Android restarts Vigil afterwards; the result appears as a notification and here.</string>
+    <string name="up_installieren">Install (with PIN)</string>
+    <string name="up_verwerfen">Choose a different file</string>
+    <string name="up_ergebnis">Result</string>
+
+    <!-- Info -->
+    <string name="info_signatur">Signature self-check</string>
+    <string name="info_fingerabdruck">Own fingerprint (SHA-256)</string>
+    <string name="info_release_fingerabdruck">Release fingerprint registered</string>
+    <string name="info_release_keiner">no – no release fingerprint registered</string>
+    <string name="info_betrieb">Operation</string>
+    <string name="info_backup">Backup service</string>
+    <string name="info_erweiterter_schutz">Advanced Protection (Android 16)</string>
+    <string name="info_backup_aus">off – good</string>
+    <string name="info_backup_an">on – check</string>
+    <string name="info_keystore">Keystore level</string>
+    <string name="info_attestierung">Key attestation</string>
+    <string name="info_attest_attestiert">attested (hardware, verified against the Google root)</string>
+    <string name="info_attest_nicht">not attestable (software only, no hardware proof)</string>
+    <string name="info_selbstschutz">Self-protection</string>
+    <string name="info_selbstschutz_wert">Force stop %1$s, uninstall %2$s (%3$s)</string>
+    <string name="info_gesperrt">locked</string>
+    <string name="info_frei">free</string>
+    <string name="info_im_soll">in target</string>
+    <string name="info_nicht_im_soll">not in target</string>
+    <string name="info_enden">Recent process exits</string>
+    <string name="info_enden_keine">No conspicuous process exits (crash, ANR, out of memory) recorded.</string>
+
+    <!-- Home page (E-98) -->
+    <string name="lage_signatur">Signature</string>
+    <string name="lage_signatur_fremd">Foreign signature</string>
+    <string name="start_satz_signatur">Vigil carries a foreign signature – the app was probably repackaged. Details under Settings → Info.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- General design words (domain-free). Status words: color never alone (plan §3.1). -->
+<resources>
+    <string name="vigil_status_ok">OK</string>
+    <string name="vigil_status_hinweis">Notice</string>
+    <string name="vigil_status_warnung">Warning</string>
+    <string name="vigil_status_ausfall">Failure</string>
+    <string name="vigil_status_gefahr">Danger</string>
+    <string name="vigil_status_gesperrt">Locked</string>
+    <string name="vigil_zurueck">Back</string>
+    <string name="vigil_abbrechen">Cancel</string>
+    <string name="vigil_pin_loeschen">Delete</string>
+    <string name="vigil_pin_ziffern">%1$d digits entered</string>
+</resources>

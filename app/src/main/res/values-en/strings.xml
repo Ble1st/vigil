@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vigil</string>
+    <string name="device_admin_description">Allows Vigil to enforce security policies on this device.</string>
+    <string name="kiosk_beendet">Kiosk ended.</string>
+    <string name="kiosk_notruf_sperrbildschirm">Phone app cannot be started – emergency call via the lock screen (the “Emergency call” button).</string>
+</resources>
