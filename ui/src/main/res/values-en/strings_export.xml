@@ -7,6 +7,9 @@
     <string name="ex_anzahl">Exports so far</string>
     <string name="ex_offen">Since the last export</string>
     <string name="ex_offen_wert">%1$d entries (%2$d %% until truncation)</string>
+    <string name="ex_attestierung">Attestation (log key)</string>
+    <string name="ex_attest_attestiert">attested (hardware, verified against the Google root)</string>
+    <string name="ex_attest_nicht">not attestable (software only, no hardware proof)</string>
     <string name="ex_exportieren_titel">Export</string>
     <string name="ex_signatur_text">The export contains log, chain head, status report and archived chains with a manifest (SHA-256 per file). Vigil computes the signature with this device’s log key: it proves immutability relative to this device – it is verified here under “Verify export”, not on another device or PC.</string>
     <string name="ex_exportieren">Export log now</string>
