@@ -57,6 +57,14 @@ class Migration(val aktuell: Int = AKTUELL, private val schritte: Map<Int, Migra
  * genau eine Instanz je Datei im Prozess. Eine eigene atomare Datei ist kleiner, synchron und in jedem Schritt
  * prüfbar.
  *
+ * **Ohne fsync-Hook – Re-Check bei Wechsel (V-17, Bericht Abschnitt 5, 09.10.2026):** DataStore persistiert
+ * ohne `fsync`-Hook: kein `fsync` des Verzeichnisses nach dem Umbenennen (die Dauerhaftigkeit des Rename
+ * bleibt ungesichert), kein commit-Hook. Die Begründung oben trägt deshalb nur, solange DataStore keines
+ * davon exponiert – **bei einem Wechsel der DataStore-Version** (oder einer Wiedereinführung von DataStore)
+ * ist der Vergleich gegen den Quelltext der neuen Version zu wiederholen
+ * (`FileWriteScope`/`OkioWriteScope.writeData`: `sync`/`flush` auf die Temp-Datei, `atomicMove`,
+ * Verzeichnis-`fsync`, Single-Instance-Regel) und dieser Absatz neu zu bewerten.
+ *
  * Die Speicherformen ([serializer]) gehören zu `:daten`, nicht zum Kern: Aufzählungen stehen als Namen darin,
  * damit unbekannte Werte einer späteren Version lesbar bleiben.
  */

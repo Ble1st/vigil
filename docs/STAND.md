@@ -23,6 +23,9 @@ grün, M1 abgeschlossen, M0 grün.
   und `tools/release.sh`).
 - Agenten lesen und erzeugen keinen Release-Schlüssel, öffnen keine `keystore.properties` und tragen keinen
   Fingerabdruck in `tools/release-fingerprint.txt` ein (E-9, E-98).
+- **Kotlin-2.4-Idiome nur für neue APIs (V-14):** Context Parameters und Explicit Backing Fields (stable in
+  Kotlin 2.4) werden für **neue** Kern-APIs geprüft; bestehende APIs werden nicht rückwirkend umgestellt
+  (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
 
@@ -2084,6 +2087,43 @@ Ohne Schritt 1–2 bleibt Info „kein Release-Fingerabdruck hinterlegt“ und M
 
 Am Ende: `font_scale 1.0`, Bedienungshilfen zurückgesetzt, Debug-APK installiert, `tools/emulator.sh reset` (API 35),
 API-36-Emulator gestoppt. Bericht `docs/GERAETETEST-VIGIL-M7-2026-10-08.md`.
+
+## Android 17 (targetSdk 37) – Plattform-Checkliste
+
+Abgehakt am 09.10.2026 gegen `developer.android.com/about/versions/17/behavior-changes-17` (V-09, Bericht
+Abschnitt 5). Vigil baut mit `compileSdk`/`targetSdk 37`; die Android-17-Verhaltensänderungen betreffen Vigil
+so:
+
+| Android-17-Änderung | Stand | Begründung / Folge |
+|---|---|---|
+| Certificate Transparency default-on | **N/A** | Vigil baut keine Netzwerk-Verbindungen (kein `INTERNET`, keine HTTP-Clients; die Wächter lesen nur Zustand) – keine TLS-Verbindung, die CT beträfe |
+| Local-Network-Pflicht (LAN-Zugriff braucht Nutzerfreigabe) | **N/A** | wie oben: kein Netzwerk |
+| HID-Datastream-Gating (USB-HID braucht Freigabe) | **N/A** | Vigil nutzt selbst keine HID-Datastreams; die eigene USB-Härtung (`usb_file_transfer`, USB-Auto-Sperre bei Display aus) bleibt davon unberührt |
+| Striktes RemoteViews-Speicherlimit | **N/A** | Kacheln sind `TileService` (Quick Settings), keine RemoteViews; Widgets nutzt Vigil nicht |
+| Orientation/Resizability auf sw600dp+ vom System ignoriert | **betrifft Vigil potenziell** | Vigil deklariert weder `screenOrientation` noch `resizeableActivity`; auf sw600dp+ (Tablet/Foldable) wären solche Deklarationen wirkungslos. **Referenzbilder sw600dp** (Katalog, Start, Wächter) unter `ui/src/test/screenshots/` erzeugt ein paralleler Agent in dieser Welle (Roborazzi); danach Resizability einmalig an einem sw600dp-Emulator (Tablet/Foldable-AVD) prüfen |
+| Predictive Back default-on (ab targetSdk 36) | **erfüllt** | Nicht deaktiviert (`enableOnBackInvokedCallback` nicht gesetzt); keine Seite ersetzt die Gesten-Navigation – Back wird nur bewusst verschluckt, wo nicht navigiert werden soll (Einführung: Schritte nicht überspringbar; Kiosk: `zurueckSperre`; geöffneter Detail-Dialog) |
+| Play-Pflicht „target API 36 ab 31.08.2026“ | **N/A** | Kein Play-Vertrieb (Sideload/Device Owner, Selbstupdate aus Datei) – die Play-Pflicht betrifft Vigil nicht |
+
+## Doze und der 6-h-Takt
+
+Die Wächter laufen über WorkManager-Takte (`KEEP`, keine Bedingungen; M4 Dl. 1): `vigil_6h`
+(`SechsStundenLauf`: Soll-Abgleich, Kettenprüfung, Flutschutz abschließen, Termin-Selbstheilung), `vigil_24h`,
+`vigil_7d` – geplant beim Prozessstart und im Boot-Abgleich. Dazu beschleunigte Boot-Arbeit (expedited) nach
+`BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` und `setAndAllowWhileIdle` nur für den Inaktivitäts-Neustart.
+
+**Erwartete Drift (dokumentiertes Plattformverhalten, V-10):** In Doze werden Periodic Works in Maintenance
+Windows verschoben (`developer.android.com/develop/background-work/background-tasks/persistent`) – der
+6-h-Takt ist **kein Echtzeit-Takt**, im Doze läuft er später als alle 6 h. Bewusst so; kompensiert durch:
+
+1. **Boot-Abgleich** nach jedem Start: Selbsttest, Soll-Abgleich, Takte planen (beschleunigt, expedited).
+2. **Ereignis-Empfänger:** Ein Teil der Wächter läuft ereignisgesteuert statt taktgesteuert (Beobachter:
+   Bedienungshilfen, Pakete, ADB, AppOps; `BILDSCHIRM_AUS`/`ENTSPERRT` als eigene Ereignisarten).
+3. **„Jetzt prüfen“** (Wächter-Seite, `Dienste.gesamtlauf`): Gesamtlauf aller Wächter und immer Soll-Abgleich
+   auf Knopfdruck; bei offenem Ausfall prüfen Prozessstart, 6-h-Takt und „Jetzt prüfen“ sofort erneut
+   (Ausfall-Ablösung 0.8.1, Protokollzeile „wieder in Ordnung“).
+
+Optional, noch nicht umgesetzt (V-10): `setExpedited` für den 6-h-Lauf nach einem offenen Wächter-Ausfall –
+expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 
 ## Offen
 
