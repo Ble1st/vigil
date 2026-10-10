@@ -50,7 +50,7 @@ class SeitenBilderGrossTest {
         regel.setContent { VigilTheme(dunkel = dunkel) { inhalt() } }
         listOf(false, true).forEach { d ->
             regel.runOnIdle { dunkel = d }
-            regel.waitForIdle()
+            regel.zeichneFrame()
             regel.pruefeKeinAbgeschnittenerText()
             regel.onRoot().captureRoboImage("src/test/screenshots/${name}_sw600dp_${if (d) "dunkel" else "hell"}.png")
         }

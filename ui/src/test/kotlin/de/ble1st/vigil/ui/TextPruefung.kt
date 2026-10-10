@@ -8,6 +8,23 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.robolectric.Robolectric
+
+/**
+ * Vor einem Roborazzi-Capture aufrufen: Der Pixel-Draw der Compose-Ansicht läuft über den in Robolectric
+ * pausierten Haupt-Looper – ohne Flush entsteht ein Race, bei dem das Capture ein einfarbiges (leeres)
+ * Bild liefert, obwohl die Semantik vollständig aufgebaut ist. Manueller Frame-Tick + Looper-Flush +
+ * Idle stellt den Draw sicher.
+ */
+fun ComposeContentTestRule.zeichneFrame() {
+    waitForIdle()
+    mainClock.autoAdvance = false
+    mainClock.advanceTimeByFrame()
+    mainClock.autoAdvance = true
+    waitForIdle()
+    Robolectric.flushForegroundThreadScheduler()
+    waitForIdle()
+}
 
 /**
  * Prüft für jeden Textknoten (Plan §3.1: 200 % Schrift ohne Abschneiden): keine Zeilenbegrenzung

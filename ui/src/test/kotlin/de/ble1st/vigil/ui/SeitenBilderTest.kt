@@ -93,7 +93,7 @@ class SeitenBilderTest {
         regel.setContent { VigilTheme(dunkel = dunkel) { inhalt() } }
         listOf(false, true).forEach { d ->
             regel.runOnIdle { dunkel = d }
-            regel.waitForIdle()
+            regel.zeichneFrame()
             regel.pruefeKeinAbgeschnittenerText()
             regel.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (d) "dunkel" else "hell"}.png")
         }
@@ -111,7 +111,7 @@ class SeitenBilderTest {
                 VigilTheme(dunkel = false) { inhalt() }
             }
         }
-        regel.waitForIdle()
+        regel.zeichneFrame()
         regel.pruefeKeinAbgeschnittenerText()
         regel.onRoot().captureRoboImage("src/test/screenshots/${name}_200.png")
     }
