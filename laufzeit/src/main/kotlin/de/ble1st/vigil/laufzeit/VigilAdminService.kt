@@ -6,6 +6,8 @@ import android.util.Log
 import de.ble1st.vigil.laufzeit.anker.Anker
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * **Prozessanker** (Plan §2.8, Inventur #51/#52; E-4: nur `DeviceAdminService`, kein Vordergrunddienst): Das System
@@ -29,8 +31,19 @@ class VigilAdminService : DeviceAdminService() {
             { e -> Log.w(TAG, "ohne Laufzeit: ${e.signal}") }
         }
         // #37: Herunterfahren auf dem Strang abwarten (höchstens HERUNTERFAHREN_MS), sonst fehlt die Shutdown-Marke.
+        // V-16: `strang.warten` ist suspend; der goAsync-Faden wartet mit einer Latch (kein `runBlocking`).
         val dringend: ((Systemereignis) -> Unit)? = wirt?.let { w ->
-            { e -> w.strang.warten(HERUNTERFAHREN_MS) { w.laufzeit.verteiler.verteilen(e) } }
+            { e ->
+                val fertig = CountDownLatch(1)
+                w.strang.einreihen {
+                    try {
+                        w.laufzeit.verteiler.verteilen(e)
+                    } finally {
+                        fertig.countDown()
+                    }
+                }
+                fertig.await(HERUNTERFAHREN_MS, TimeUnit.MILLISECONDS)
+            }
         }
         anker = Anker(ziel, dringend).also { it.anmelden(this) }
         // #47 Wachhund: nur die **erste** Bindung je Prozess zählt (M6-D1 Befund 2: beim Kiosk-Start/-Ende bindet das
