@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.9.4 (versionCode 17; Update-Probe 0.9.4-probe, vc 18)** · **Meilenstein M7
+**Stand:** 11.10.2026 · Version **0.9.6 (versionCode 19; Update-Probe 0.9.6-probe, vc 20)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
@@ -14,7 +14,11 @@ Rollback und Loop-Schutz). **Nächster Schritt M9 wartet auf den Nutzer:** **E-9
 Emulator-Displaysperre freigegeben, Snapshot `vigil-do-gesperrt` angelegt (`tools/emulator.sh displaysperre`) –
 Sperr-Karten laufen echt. M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
 Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android-16-Anzeige, Seite FRP-Konten
-(E-54), E-100…E-104; M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün.
+(E-54), E-100…E-104; M6 grün, M5 und M4 abgeschlossen, M3 im Kern grün, M2 grün, M1 abgeschlossen, M0 grün. **0.9.6 (vc 19):**
+API-35-Fix `auto_time` (Schalter „Automatische Einstellung“ entsperrt) live auf Core-M6 + Emulator
+grün; NTP pausiert (wartet auf Android 16 auf dem Core-M6, Offen 21 auskommentiert, kein NTP-Code);
+Organisationsname-Recherche (Offen 22); Appbewertung `BERICHT-APPBEWERTUNG-2026-10-11.md` (Alltag/
+Langzeittest GRÜN, Sicherheit GRÜN).
 
 ## Arbeitsregeln
 
@@ -33,6 +37,32 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### API-35-Fix `auto_time` + NTP pausiert + Organisationsname-Recherche – Version 0.9.6 – 11.10.2026
+
+- **Fix (Offen 21 alt, Befund mittel):** `ZeitSchalter.schalten` (API 35) war beim Abschalten eine
+  No-Op (`if (!an) return`) – `setAutoTimeEnabled(admin, true)` sperrte den Schalter „Automatische
+  Einstellung“ dauerhaft. Jetzt `if (an) dpm.setAutoTimeEnabled(admin, true) else
+  dpm.setAutoTimeRequired(admin, false)` (Sperre aufheben, automatische Zeit bleibt an; KDoc
+  dokumentiert Bug + Begründung). API 36+ unverändert (`AUTO_TIME_NOT_CONTROLLED_BY_POLICY`).
+- **Version 0.9.6 (vc 19).** Gate grün: `tools/pruefen.sh` (modulgraph, spotless, alle Unit-Tests,
+  lint, detekt, assembleDebug, assembleUpdateProbe vc 20, assembleR8test, pruefeR8test) –
+  `pruefen-api35fix.log`.
+- **Core-M6-Live-Test grün** (vc 19; `GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md`): vc 19
+  installiert (DO erhalten, Boot-Abgleich nach App-Update 9 Schritte 0 gescheitert, Protokoll
+  intakt); Fix-Zyklus an/aus AUSGEFUEHRT; **Schalter „Automatische Einstellung“ entsperrt**
+  (`enabled=true`, schaltet sichtbar um – mit vc 18 war er gesperrt); Force-Test: `settings put
+  global auto_time 0` hält (keine Rest-Policy); Soll-Abgleich 16 IDs grün; PIN 1234 bestätigt (kein
+  Fehlversuch); `screen_off_timeout` wieder 30000.
+- **Emulator-Live-Test grün** (vc 19, `emulator-5556`): install über vc 18, DO erhalten; Zyklus an
+  (`ist=true`) / aus (`ist=false`) AUSGEFUEHRT; `ruecklesen auto_time` loggt (`ist=true imSoll=true`);
+  UI: `Set time automatically` `enabled=true`, Tap schreibt `auto_time` 1→0→1 (stock AOSP – Gegensatz
+  zum M6-ROM-Quirk, Befund B1); Endzustand `auto_time=1`, Abgleich 14 IDs grün, 0 ANR, 0 Absturz.
+- **NTP auskommentiert (Nutzer):** Offen 21 pausiert bis Android 16 auf dem Core-M6; verifiziert:
+  **kein NTP-Code im Repo**, keine Aufrufstelle (grep-Beleg in Offen 21); M6 `ntp_server` leer.
+- **Recherche Organisationsname (Offen 22):** `setOrganizationName` (seit API 24, DO) änderbar +
+  systemseitig persistent; Umsetzung als wert-Richtlinie offen (wartet auf Nutzer-Go).
+- Version jetzt 0.9.6 (vc 19).
 
 ### Tiefer Bugfind (Bericht `BERICHT-BUGFIND-2026-10-10.md`: H1, M1–M7, N1–N24) – Version 0.9.5 – 11.10.2026
 
@@ -2437,7 +2467,19 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     aktualisieren, dann erst das Update ausrollen.
 20. TalkBack am Emulator (google_apis) vermutlich nicht installiert – Barrierefreiheit dort über `uiautomator`; echter
     TalkBack-Durchgang am Core-M6 (M9).
-21. **NTP (Nutzer-Frage 11.10., Recherche API 37/SDK + Doku + Live am Core-M6 API 35):** Es gibt **keine
+21. **NTP – vorerst auskommentiert (Nutzer, 11.10.2026): wartet auf Android 16 auf dem Core-M6.**
+    Verifiziert: **kein NTP-Code im Repo** – `grep -ri ntp` über alle Quellen (kt/kts/md/sh) findet nur
+    diesen Eintrag, den KDoc-Hinweis in `AndroidDpmZugriff.kt` (`ZeitSchalter`: „… schaltete NTP komplett
+    aus“ – eine Begründung des API-35-Fix, kein Aufruf) und die Datenschutz-Aussage in `PRIVACY.md`
+    („kein HTTP, kein NTP“). Es existiert **keine Aufrufstelle** – es wird nichts aufgerufen. Der Core-M6
+    läuft mit `ntp_server` leer (Test-Server war revertiert). Der in der auskommentierten Recherche
+    enthaltene API-35-Befund (`auto_time` aus = No-Op, Schalter blieb gesperrt) ist mit **0.9.6 behoben**
+    (siehe Erledigt). Wiedereinschalten, sobald Android 16 auf dem Core-M6 verfügbar ist – dann
+    API-Erstprüfung (bisher keine DPM-NTP-API bis einschließlich API 37).
+    <!--
+    Auskommentiert am 11.10.2026 (wartet auf Android 16 auf dem Core-M6). Alter Text:
+
+    **NTP (Nutzer-Frage 11.10., Recherche API 37/SDK + Doku + Live am Core-M6 API 35):** Es gibt **keine
     DPM-API für den NTP-Server** (kein `setNtpServer`, javap gegen `android.jar` API 37 bestätigt; auch
     `DevicePolicyManager.setTime` existiert im SDK nicht – Xamarin-Dokument ist ein Artefakt). Was es seit
     **Android 6 (API 23)** gibt: `DevicePolicyManager.setAutoTimeRequired(admin, boolean)` – erzwingt die
@@ -2457,9 +2499,28 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     an) statt No-Op. Auf API 36+ ist der Pfad korrekt (`AUTO_TIME_NOT_CONTROLLED_BY_POLICY`). Seiteneffekt
     des Tests: Der Core-M6 läuft derzeit mit erzwungener automatischer Zeit (Schalter gesperrt) – entspricht
     dem Soll-Zustand „an“; eine Rücknahme ist ohne Fix nicht möglich.
+    -->
+22. **Organisationsname auf dem Sperrbildschirm (Nutzer-Frage 11.10., Recherche):** Änderbar über
+    `DevicePolicyManager.setOrganizationName(admin, name)` – seit **API 24**, nur Device Owner,
+    `getOrganizationName(admin)` liest ihn zurück (javap + `api-versions.xml` API 37 bestätigt). Der Name
+    wird auf dem Sperrbildschirm angezeigt; ohne Namen zeigt AOSP den Default „Dieses Gerät gehört deiner
+    Organisation“ (am Core-M6 live gesehen; `dumpsys device_policy`: `organizationColor` Default, kein Name
+    gesetzt). **Persistenz:** der DPM-Service persistiert den Namen geräteseitig (überlebt Neustarts) –
+    Vigil müsste nur den **Soll-Wert** selbst speichern (Muster wie `private_dns` `dnsHost`). Der Satz
+    selbst ist system-gerendert – nur der Name ist änderbar, nicht der ganze Text. `cmd device_policy`
+    bietet **keinen** Shell-Setter (Kommandoliste geprüft) – Live-Test erst bei Umsetzung. **Umsetzung
+    (offen, wartet auf Nutzer-Go):** Katalog-ID `organization_name` (EXPERTE) als wert-Richtlinie:
+    `dpm("organization_name", ist={ getOrganizationName(admin)?.toString() == sollWert }, setzen={
+    setOrganizationName(admin, sollWert) })` + UI-Feld + Wächter-Abgleich; optional `setOrganizationColor`.
 
 ## Nächste Schritte
 
+- **NTP wieder einschalten, sobald Android 16 auf dem Core-M6 ist** (API-Erstprüfung; Offen 21 ist
+  auskommentiert, es gibt keinen NTP-Code und keine Aufrufstelle).
+- **Organisationsname umsetzen** (Offen 22: `setOrganizationName`, seit API 24, DO) – wartet auf
+  Nutzer-Go.
+- Debug-Befund beobachten: `ruecklesen auto_time` lieferte am Core-M6 **keine Logzeile** (andere IDs
+  schon) – siehe `GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md` Befund B2.
 - **M7 am Emulator abgeschlossen** (0.8.2; 0.8.3: Bericht-Verbesserungen V-01…V-17; E-20: Snapshot
   `vigil-do-gesperrt`). Nächster Schritt **M9**, wartet auf den Nutzer: **E-9** (Schlüssel, Fingerabdruck –
   Abschnitt „E-9: was der Nutzer vor M9 liefern muss“), **Go für den Core-M6** (adb-Provisionierung).

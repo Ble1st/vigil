@@ -343,15 +343,18 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     }
 
     /**
-     * API 35: nur ein Schalter, kein Zustand „nicht gesteuert“. Abschalten lässt die automatische Zeit an (Vigil
-     * erzwingt sie nur nicht mehr, Warden `autoTimeSetzen`); ob Vigil sie erzwingt, hält der Gerätemerker fest.
+     * API 35: nur ein Schalter, kein Zustand „nicht gesteuert“. **An** erzwingt die automatische Zeit
+     * (`setAutoTimeEnabled(admin, true)` sperrt die manuelle Einstellung – AOSP erzwingt dabei intern die
+     * „required“-Sperre); **aus** hebt genau diese Sperre wieder auf (`setAutoTimeRequired(admin, false)`)
+     * und lässt die automatische Zeit an – `setAutoTimeEnabled(admin, false)` ginge nicht, das schaltete
+     * NTP komplett aus. Ob Vigil sie erzwingt, hält der Gerätemerker fest. Bugfind 11.10.: Die No-Op beim
+     * Abschalten ließ die Sperre stehen, „aus“ war wirkungslos (Schalter blieb gesperrt, `auto_time`=1).
      */
     private class ZeitSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
         override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin)
 
         override fun schalten(an: Boolean) {
-            if (!an) return
-            dpm.setAutoTimeEnabled(admin, true)
+            if (an) dpm.setAutoTimeEnabled(admin, true) else dpm.setAutoTimeRequired(admin, false)
         }
     }
 
