@@ -58,6 +58,8 @@
     <string name="werte_komplexitaet">Minimum screen lock complexity</string>
     <string name="werte_update">Update window</string>
     <string name="werte_dns">Private DNS provider</string>
+    <string name="werte_dns_eigene">Custom address</string>
+    <string name="werte_dns_hinweis">After applying, Vigil checks whether the network works with this provider and restores the previous state if necessary.</string>
     <string name="werte_eingabe">Input allowlist (third-party packages)</string>
     <string name="werte_eingabe_leer">system services only</string>
     <string name="werte_aktiv">Policy on – change is set immediately</string>

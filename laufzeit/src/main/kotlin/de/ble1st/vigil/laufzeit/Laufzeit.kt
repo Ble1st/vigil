@@ -12,11 +12,18 @@ import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Schrittausgang
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Dnswaechter
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 
 /** Die Wächter und Abläufe der Takte, gebündelt (gebaut von `:app/Dienste`). */
-class Taktwaechter(val abgleich: Abgleichlauf, val kette: Kettenwaechter, val flutAbschliessen: () -> Unit)
+class Taktwaechter(
+    val abgleich: Abgleichlauf,
+    val kette: Kettenwaechter,
+    /** #68 DNS-Wächter (Prüfmechanismus strenges Private DNS): Netz-Gesundheit im Takt prüfen. */
+    val dns: Dnswaechter,
+    val flutAbschliessen: () -> Unit,
+)
 
 /** Gesundheit, Takt-Wächter, Boot-Abgleich, die Wächter K-B und die Automaten (gebaut von `:app/Dienste`). */
 class Ablaeufe(
@@ -59,8 +66,8 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         private set
 
     /**
-     * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), Nachholung aller Wächter K-B gegen ihre
-     * Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
+     * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), DNS-Wächter (#68), Nachholung aller Wächter
+     * K-B gegen ihre Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
      */
     fun sechsStunden(): String {
         ablaeufe.einrichtung?.let { e ->
@@ -70,6 +77,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         val t = ablaeufe.takt
         val a = t.abgleich.laufen()
         val k = t.kette.laufen()
+        val d = runCatching { t.dns.pruefen() }.getOrElse { "Ausfall (${it.javaClass.simpleName})" }
         val melder = melderNachpruefen()
         val w = ablaeufe.waechter.alle()
         runCatching(t.flutAbschliessen)
@@ -80,7 +88,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         // M5 Dl. 3: Netz-Automaten (SIM, Offline, Netzweg, Funk-Auto-Aus) im Takt, dann die Termin-Selbstheilung.
         val termine = ablaeufe.automatik?.let { runCatching { it.takt() }.getOrElse { e -> "Ausfall ($e)" } }
         val vorn = "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; " + (melder?.let { "$it; " } ?: "")
-        return vorn + "Wächter $waechter; ${termine ?: "Termine: –"}"
+        return vorn + "Wächter $waechter; DNS $d; ${termine ?: "Termine: –"}"
     }
 
     /**

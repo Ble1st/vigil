@@ -51,5 +51,6 @@ object Waechtertexte {
         Waechter.KIOSK -> R.string.w_b_kiosk
         Waechter.AUSWEGE -> R.string.w_b_auswege
         Waechter.SELBSTUPDATE -> R.string.w_b_selbstupdate
+        Waechter.DNS_GESUNDHEIT -> R.string.w_b_dns_gesundheit
     }
 }

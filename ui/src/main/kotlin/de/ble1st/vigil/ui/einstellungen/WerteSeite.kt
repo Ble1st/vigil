@@ -170,9 +170,7 @@ private fun WertDialog(a: Wertart, w: Einstellwerte, onSchliessen: () -> Unit, u
                     Wertart.UPDATE -> Einstellwerte.UPDATEFENSTER.forEach { f ->
                         Wahl(fensterText(f), neu.updatefenster == f) { neu = neu.copy(updatefenster = f) }
                     }
-                    Wertart.DNS -> Feld(neu.dnsHost, Einstellwerte.hostGueltig(neu.dnsHost)) {
-                        neu = neu.copy(dnsHost = it.trim().lowercase())
-                    }
+                    Wertart.DNS -> DnsListe(neu) { neu = it }
                     Wertart.EINGABE -> Pakete(neu.eingabeFreigabe) { neu = neu.copy(eingabeFreigabe = it) }
                 }
             }
@@ -189,9 +187,9 @@ private fun WertDialog(a: Wertart, w: Einstellwerte, onSchliessen: () -> Unit, u
 }
 
 @Composable
-private fun Wahl(text: String, gewaehlt: Boolean, onClick: () -> Unit) {
+private fun Wahl(text: String, gewaehlt: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = VigilAbstand.trefferMin)
             .selectable(selected = gewaehlt, role = Role.RadioButton, onClick = onClick),
@@ -203,8 +201,40 @@ private fun Wahl(text: String, gewaehlt: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Auswahl des DoT-Anbieters (E-43 `dnsHost`, #68 Prüfmechanismus): bekannte Anbieter als Radio-Liste, „Eigene
+ * Adresse“ mit Eingabefeld (aktiv, sobald der Host kein bekannter Anbieter ist). Ein ungültiger Host sperrt
+ * „Übernehmen“ (über `mangel` wie gehabt). `internal` für direkte Tests – Textfelder in Dialogen erreichen unter
+ * Robolectric nie den Idle-Zustand, daher ohne `AlertDialog` getestet.
+ */
 @Composable
-private fun Feld(wert: String, gueltig: Boolean, onWert: (String) -> Unit) {
+internal fun DnsListe(w: Einstellwerte, onWert: (Einstellwerte) -> Unit) {
+    var eigene by remember(w.dnsHost) { mutableStateOf(!Einstellwerte.istBekannterDnsHost(w.dnsHost)) }
+    Einstellwerte.DNS_ANBIETER.forEachIndexed { i, a ->
+        Wahl(
+            "${a.name} (${a.host})",
+            !eigene && w.dnsHost == a.host,
+            modifier = Modifier.testTag("wert_dns_anbieter_$i"),
+        ) {
+            eigene = false
+            onWert(w.copy(dnsHost = a.host))
+        }
+    }
+    Wahl(
+        stringResource(R.string.werte_dns_eigene),
+        eigene,
+        modifier = Modifier.testTag("wert_dns_eigene"),
+    ) { eigene = true }
+    if (eigene) {
+        Feld(w.dnsHost, Einstellwerte.hostGueltig(w.dnsHost), Modifier.testTag("wert_dns_feld")) {
+            onWert(w.copy(dnsHost = it.trim().lowercase()))
+        }
+    }
+    Text(stringResource(R.string.werte_dns_hinweis), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun Feld(wert: String, gueltig: Boolean, modifier: Modifier = Modifier, onWert: (String) -> Unit) {
     OutlinedTextField(
         value = wert,
         onValueChange = onWert,
@@ -212,6 +242,7 @@ private fun Feld(wert: String, gueltig: Boolean, onWert: (String) -> Unit) {
         isError = !gueltig,
         supportingText = if (gueltig) null else ({ Text(stringResource(R.string.werte_ungueltig)) }),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        modifier = modifier,
     )
 }
 

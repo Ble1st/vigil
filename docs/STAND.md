@@ -1,13 +1,15 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.9.3 (versionCode 16; Update-Probe 0.9.3-probe, vc 17)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.9.4 (versionCode 17; Update-Probe 0.9.4-probe, vc 18)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
 V-04/V-06/V-07, v3-Signatur-Lineage V-08 = E-103, Baseline-Profil + `:benchmark` V-05, `values-en` V-11,
 Spotless/ktlint V-12, pre-commit-Hook V-13). **0.9.0:** Datenschutz-Gap P1–P5 umgesetzt (E-105…E-110):
 Datenschutzerklärung (`PRIVACY.md`) + Info-Seite, Kontonamen nur als Prüfwert, Protokoll löschen,
-Release-Logs gestrippt (R8), Kennungs-/Zubehörnamen nur als Prüfwert. **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
+Release-Logs gestrippt (R8), Kennungs-/Zubehörnamen nur als Prüfwert. **0.9.4:** E-111 – Prüfmechanismus für
+wertabhängige Richtlinien (Privates DNS: Anbieterliste in der Oberfläche + DNS-Wächter #68 mit automatischem
+Rollback und Loop-Schutz). **Nächster Schritt M9 wartet auf den Nutzer:** **E-9**
 (Release-Schlüssel und Fingerabdruck), **Go für den Core-M6** (adb-Provisionierung). **E-20 erledigt:**
 Emulator-Displaysperre freigegeben, Snapshot `vigil-do-gesperrt` angelegt (`tools/emulator.sh displaysperre`) –
 Sperr-Karten laufen echt. M7 umfasst Release-Skript `tools/release.sh`, Build-Typ `r8test` + `pruefeR8test`, lokale
@@ -71,6 +73,60 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   E-45“ (`ExportpruefungTest`), „E-45 Migration“ (`SchluesselauswegTest`: HMAC-Kette archiviert,
   HMAC-Schlüssel gelöscht, neue Kette signiert). `tools/pruefen.sh` grün.
 - Update-Probe jetzt 0.9.3-probe (vc 17).
+
+### M8 Durchlauf 5 (E-111: Prüfmechanismus für wertabhängige Richtlinien – Privates DNS) – Version 0.9.4 – 10.10.2026
+
+- **E-111 umgesetzt (Nutzer-Go „setze um + Emulator test“):** Wertabhängige Richtlinien bekamen einen
+  **Prüfmechanismus**, zuerst für `private_dns_enforced` (E-43 Wert `dnsHost`): Strenges Private DNS sperrt ein
+  Gerät aus dem Netz, wenn der Anbieter das Netz nicht validieren lässt – die DPM-API prüft den Anbieter beim
+  Setzen selbst (`setGlobalPrivateDnsModeSpecifiedHost` macht einen **TLS-Handshake auf 853 im App-Prozess**,
+  `PrivateDnsConnectivityChecker`, blockierend; Code ≠ NO_ERROR ⇒ nichts gesetzt; am Emulator belegt: auch ein
+  auflösender Host ohne DoT-Dienst wird abgelehnt), aber ein Anbieter, der erst später nicht mehr antwortet,
+  blieb stehen. Drei Stufen:
+  1. **Setzzeit-Prüfung** (vorhanden): `Massnahmen.dnsSetzen` verlangt `PRIVATE_DNS_SET_NO_ERROR` – nie auf dem
+     Hauptfaden. Die Prüfung braucht `INTERNET` (Befund unten).
+  2. **Watchdog #68** (`laufzeit/takt/Dnswaechter`, Wächter `DNS_GESUNDHEIT`): nach erfolgreichem Setzen armiert
+     (`dnsBeobachten` mit dem Zustand davor, Gnadenfrist 60 s), dann Prüfung des aktiven Netzes über
+     `NET_CAPABILITY_VALIDATED` (`AndroidDpmZugriff.netzZustand`, lesend): validiert ⇒ gesund (Rollback-Merker
+     weg); Captive Portal ⇒ gesund, einmalig je Anbieter gemeldet; kein Internet/unlesbar ⇒ gesund, nie
+     zurückgesetzt; DNS kaputt ⇒ Nachmessung nach 30 s, dann **automatisches Zurücksetzen** auf den vorherigen
+     Zustand (ohne Armung „opportunistisch“ – die DPM-API kennt kein `setGlobalPrivateDnsModeOff`) mit
+     Protokollzeile (ZUSTAND) und WARNUNG (`dns_rollback:<host>`, Deep-Link `Waechter/DNS_GESUNDHEIT`). Läuft
+     außerdem im 6-h-Takt und per Debug `dns_jetzt`.
+  3. **Loop-Schutz**: Der Rollback schreibt einen Merker `dns_rollback:<host>:<wandMs>` (24 h frisch,
+     `Massnahmentabelle.DNS_ROLLBACK_FRIST_MS`); `dnsSetzen` verweigert ein fristnahes erneutes Setzen
+     desselben Hosts – sonst kämpften Soll-Abgleich (repariert jede Abweichung) und Wächter gegeneinander. Nur
+     der eigene Anbieter wird beobachtet (`verantwortlich`: Wert eingestellt und ID im Soll); ein fremder strenger
+     Anbieter bleibt unangetastet.
+- **Oberfläche:** Der DNS-Dialog ist jetzt eine **Anbieterliste** (`DnsListe`): bekannte DoT-Anbieter
+  (`Einstellwerte.DNS_ANBIETER`: Quad9, Cloudflare, Google, AdGuard, Mullvad, NextDNS) als Radio-Auswahl plus
+  „Eigene Adresse“ mit Eingabefeld (aktiv, sobald der Host kein bekannter Anbieter ist); `hostGueltig` bleibt
+  das Gate, `mangel()` ebenso. Hinweistext erklärt den Prüfmechanismus (de/en). Wächter-Seite:
+  `DNS_GESUNDHEIT` unter „Abläufe“, ohne Grundlinie, Beschreibung `w_b_dns_gesundheit`.
+- **Robolectric-Limitation (Test):** Textfelder **in einem Dialog** erreichen nie den Idle-Zustand
+  (`AppNotIdleException`; Varianten-Matrix: AlertDialog/`ui.window.Dialog` × readOnly/keyboardOptions/
+  autoAdvance – nur außerhalb von Dialogen idle). Daher testet `WerteDnsTest` die Liste direkt (`DnsListe`
+  `internal`) und den Dialog nur ohne Feld; die Ungültig-Sperre ist über `EinstellungenTest` (ViewModel) belegt.
+- **Am Emulator live belegt** (`GERAETETEST-VIGIL-111-2026-10-10.md`): Setzzeit-Prüfung (bogus-Host `dns.invalid`
+  wird per TLS-Handshake-Prüfung von der DPM-API abgelehnt), Anbieterliste + eigene Adresse in der UI, Quad9
+  gesetzt und validiert, Watchdog-Rollback nach iptables-Sperre des DoT-Ports im Emulator-Gast (root, nach dem
+  Test entfernt: Nachmessung ⇒ opportunistisch, Merker, Protokollzeile, WARNUNG mit Deep-Link), Loop-Schutz
+  (fristnahes erneutes Setzen verweigert – der Guard greift vor der DPM-Probe; nach Merker-Ablauf wieder erlaubt,
+  Merker nach erneuter Validierung entfernt).
+- **Befund Emulator (E-111, wichtig):** Der erste Setzversuch schlug fehl – `setGlobalPrivateDnsModeSpecifiedHost`
+  prüft den Anbieter **im App-Prozess** (`PrivateDnsConnectivityChecker`, TLS-Handshake auf 853;
+  `NetworkUtils: TLS handshake to dns.quad9.net failed … SocketException: socket failed: EPERM`), und Vigil
+  deklarierte kein `INTERNET` (die Wächter brauchen nur `ACCESS_NETWORK_STATE`). Ohne das Recht kann die
+  DPM-API einen strengen Anbieter **nie** setzen – `private_dns_enforced` war damit faktisch unwirksam (in 0.9.3
+  derselbe `check(code == NO_ERROR)`, also dort ebenso). **Fix:** `INTERNET` in `:geraet/AndroidManifest.xml`
+  deklariert (Vigil-eigener Code baut weiterhin keine Verbindung auf; das Recht dient ausschließlich der
+  DPM-Prüfung). Privacy-Folge: Android-17-Checkliste (CT/LAN-Zeilen) aktualisiert.
+- **Tests:** kern `ModellTest` (Anbieter-Hosts gültig, Default dabei); geraet `MassnahmenTest` (Arm nach dem
+  Setzen mit vorherigem Modus; Guard verweigert fristnahen Host, lässt abgelaufenen und fremden);
+  laufzeit `DnswaechterTest` (9 Fälle: validiert, Rollback opportunistisch und auf früheren Host, Captive Portal
+  einmalig, kein Internet/unlesbar, fremder Anbieter unangetastet, Ausfall bei Lese-/Setzfehler, Merker weg und
+  andere bleiben); ui `WerteDnsTest` (4 Fälle). `tools/pruefen.sh` grün.
+- Update-Probe jetzt 0.9.4-probe (vc 18).
 
 ### M8 Durchlauf 3 (Ausweg-Gründe präzise, Permission-Sperrung live geprüft) – Version 0.9.2 – 10.10.2026
 
@@ -1465,6 +1521,7 @@ Mobilfunkweg (eigener Ausführer mit Debug-Fakten); Automaten, Pfad, Besitzliste
 | `${U} automatik_werte` | `--ez sim`, `--es schwellen`, `--ez wlan`, `--ez bt`, `--ei funk_minuten` | Automatik-Einstellungen **ohne PIN** (Debug), danach Termin-Selbstheilung |
 | `${U} reaktion_setzen` | `--es art <ART> --es aktionen "MELDEN,SPERREN"` [`--es id <katalogId>`] bzw. `--ez standard true` | E-13 über den echten Pfad (OBERFLAECHE, simulierte PIN: `versuch=1 BRAUCHT_FRISCHE_PIN`, `versuch=2 …`), danach `jetzt=… eigen=… erlaubt=…` |
 | `${W} ausfall_test` | `--es id <WAECHTER>` | E-84: Ausfall über die echte Gesundheit ⇒ Meldung `warnungen`, Deep-Link `Waechter/{id}` (einmal je Ausfall; `lauf --es id` meldet die Rückkehr) |
+| `${W} dns_jetzt` | – | E-111/#68: DNS-Wächter jetzt prüfen (sonst Gnadenfrist 60 s nach dem Setzen bzw. 6-h-Takt): `dns_jetzt: Netz validiert (Privates DNS …)` bzw. `… nicht validiert – Nachmessung läuft` / `… zurückgesetzt (früherer Zustand)` |
 
 **Seit M6 Dl. 1** – Kiosk über `U` (`AutomatikDebugReceiver`), Ausgabe `logcat -d -s VigilDebug:I Vigil:I
 VigilSignal:I`; jede Ausgabe endet mit `kiosk_stand: Kioskstand(aktiv=…, strenge=…) lage=Kiosklage(erlaubt=…,
@@ -1524,7 +1581,10 @@ de.ble1st.vigil sh -c 'cat > files/probe.apk'"`.
 
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
-`private_dns_enforced`, `location_enforce`, `required_password_complexity`.
+`location_enforce`, `required_password_complexity`.
+**Erlaubt seit E-111:** `private_dns_enforced` (strenges Privates DNS) – der Prüfmechanismus (#68) setzt einen
+Anbieter, der das Netz nicht validieren lässt, automatisch zurück (Rollback + 24-h-Loop-Schutz); am Emulator mit
+echtem WLAN und iptables-Sperre des DoT-Ports live belegt (`GERAETETEST-VIGIL-111-2026-10-10`).
 **Erlaubt seit E-53:** `factory_reset` (sperrt nur „Zurücksetzen“ in den Einstellungen; der Snapshot-`reset` bleibt).
 **Vermerk E-92:** `safe_boot` als **Kiosk-Laufzeitrestriktion** (Besitzer `kiosk`, nur während des Kiosks, beim Beenden
 zurückgenommen) ist am Emulator zulässig; hängt der Kiosk, `tools/emulator.sh reset`. Als Soll-ID bleibt `safe_boot` verboten.
@@ -2217,8 +2277,8 @@ so:
 
 | Android-17-Änderung | Stand | Begründung / Folge |
 |---|---|---|
-| Certificate Transparency default-on | **N/A** | Vigil baut keine Netzwerk-Verbindungen (kein `INTERNET`, keine HTTP-Clients; die Wächter lesen nur Zustand) – keine TLS-Verbindung, die CT beträfe |
-| Local-Network-Pflicht (LAN-Zugriff braucht Nutzerfreigabe) | **N/A** | wie oben: kein Netzwerk |
+| Certificate Transparency default-on | **betrifft Vigil potenziell** | `INTERNET` seit E-111 deklariert (`:geraet`) – ausschließlich für die DPM-Setzzeit-Prüfung von `private_dns_enforced` (`setGlobalPrivateDnsModeSpecifiedHost` macht einen TLS-Handshake auf 853 **im App-Prozess**, ohne das Recht EPERM); Vigil-eigener Code baut keine Verbindung auf (keine HTTP-Clients, die Wächter lesen nur Zustand). Die eine TLS-Verbindung, die CT beträfe, ist die DPM-Prüfung selbst |
+| Local-Network-Pflicht (LAN-Zugriff braucht Nutzerfreigabe) | **betrifft Vigil potenziell** | wie oben: `INTERNET` nur für die DPM-DoT-Prüfung (Unicast zu einem externen DoT-Server, kein LAN-Zugriff) |
 | HID-Datastream-Gating (USB-HID braucht Freigabe) | **N/A** | Vigil nutzt selbst keine HID-Datastreams; die eigene USB-Härtung (`usb_file_transfer`, USB-Auto-Sperre bei Display aus) bleibt davon unberührt |
 | Striktes RemoteViews-Speicherlimit | **N/A** | Kacheln sind `TileService` (Quick Settings), keine RemoteViews; Widgets nutzt Vigil nicht |
 | Orientation/Resizability auf sw600dp+ vom System ignoriert | **betrifft Vigil potenziell** | Vigil deklariert weder `screenOrientation` noch `resizeableActivity`; auf sw600dp+ (Tablet/Foldable) wären solche Deklarationen wirkungslos. **Referenzbilder sw600dp** (Katalog, Start, Wächter) unter `ui/src/test/screenshots/` erzeugt ein paralleler Agent in dieser Welle (Roborazzi); danach Resizability einmalig an einem sw600dp-Emulator (Tablet/Foldable-AVD) prüfen |

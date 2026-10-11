@@ -3,6 +3,12 @@
      Alles Rechte der Schutzstufe „normal“; DPM-Aufrufe brauchen keine, Vigil ist Device Owner. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- E-111 `private_dns_enforced`: `DevicePolicyManager.setGlobalPrivateDnsModeSpecifiedHost` prüft den
+         Anbieter IN DIESEM PROZESS (PrivateDnsConnectivityChecker, TLS-Handshake auf 853) – ohne INTERNET
+         scheitert das Socket mit EPERM und das Setzen ist nie erfolgreich (Emulator belegt, Bericht
+         GERAETETEST-VIGIL-111). Vigil selbst baut keine Verbindung auf; das Recht dient ausschließlich
+         dieser DPM-Prüfung. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Netzweg-Fakt (TelephonyManager.isDataEnabled) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- dhcp_hostname (WifiManager, API 35); Funk-Auto-Aus #41: WLAN an? -->

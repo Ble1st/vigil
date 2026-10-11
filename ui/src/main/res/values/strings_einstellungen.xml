@@ -58,6 +58,8 @@
     <string name="werte_komplexitaet">Mindest-Komplexität der Displaysperre</string>
     <string name="werte_update">Update-Fenster</string>
     <string name="werte_dns">Privates-DNS-Anbieter</string>
+    <string name="werte_dns_eigene">Eigene Adresse</string>
+    <string name="werte_dns_hinweis">Nach dem Übernehmen prüft Vigil, ob das Netz mit dem Anbieter funktioniert, und stellt nötigenfalls den früheren Zustand wieder her.</string>
     <string name="werte_eingabe">Eingabe-Freigabe (Dritt-Pakete)</string>
     <string name="werte_eingabe_leer">nur System-Dienste</string>
     <string name="werte_aktiv">Richtlinie an – Änderung wird sofort gesetzt</string>

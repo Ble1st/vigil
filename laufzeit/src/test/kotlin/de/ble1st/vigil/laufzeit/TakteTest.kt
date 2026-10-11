@@ -59,6 +59,7 @@ class TakteWirt : Application(), LaufzeitWirt {
                 Taktwaechter(
                     abgleich(gesundheit),
                     Kettenwaechter({ Kettenbefund.Intakt(0) }, gesundheit, {}, {}, uhr),
+                    ruhigerDnswaechter(gesundheit, uhr),
                     {},
                 ),
                 Bootabgleich(emptyList(), gesundheit, {}, uhr),

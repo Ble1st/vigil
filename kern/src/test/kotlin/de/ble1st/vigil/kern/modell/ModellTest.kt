@@ -71,4 +71,15 @@ class ModellTest {
             Pruefcode.entries.filter { it.verlangtWort }.toSet(),
         )
     }
+
+    @Test
+    fun `Bekannte DNS-Anbieter sind gueltige Hosts, der Standard ist dabei`() {
+        assertTrue(Einstellwerte.DNS_ANBIETER.isNotEmpty())
+        assertTrue(Einstellwerte.DNS_ANBIETER.all { Einstellwerte.hostGueltig(it.host) })
+        assertEquals(Einstellwerte.DNS_ANBIETER.map { it.host }.toSet().size, Einstellwerte.DNS_ANBIETER.size)
+        assertTrue(Einstellwerte.istBekannterDnsHost(Einstellwerte().dnsHost))
+        assertTrue(Einstellwerte.istBekannterDnsHost("dns.google"))
+        assertFalse(Einstellwerte.istBekannterDnsHost("dns.example.org"))
+        assertFalse(Einstellwerte.istBekannterDnsHost("DNS.QUAD9.NET"))
+    }
 }

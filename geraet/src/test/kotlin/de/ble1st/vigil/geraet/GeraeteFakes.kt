@@ -20,6 +20,7 @@ class FakeDpmZugriff : DpmZugriff {
     var appFunktionenUnterstuetztWert = true
     var lesenWirft = false
     var dnsCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
+    var netz = NetzZustand.VALIDIERT
 
     val restriktionen = sortedSetOf<String>()
     var keyguard = 0
@@ -189,6 +190,8 @@ class FakeDpmZugriff : DpmZugriff {
         dns = DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC
         return DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
     }
+
+    override fun netzZustand(): NetzZustand = netz
 
     override fun standortAn() = lies(standort)
 

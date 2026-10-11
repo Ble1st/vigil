@@ -32,6 +32,9 @@ import java.time.Instant
  *
  * Seit M5 Dl. 3: `ausfall_test --es id <WAECHTER>` (E-84) – Ausfall-Meldung WARNUNG mit Deep-Link.
  *
+ * #68 (Prüfmechanismus strenges Private DNS): `dns_jetzt` – Netz-Gesundheit unter dem gesetzten strengen Anbieter
+ * jetzt prüfen (sonst erst nach der Gnadenfrist bzw. im 6-h-Takt); loggt die Zeile des Wächters.
+ *
  * Seit M5 Dl. 2 ([FremdhandDebugBefehle]): `fehlversuch --ei anzahl n [--ez richtig true]`, `displaysperre_test
  * [--ez sicher false] [--ei stufe <DPM>] [--ez soll true]`, `biometrie_test`, `boot_spur [--ez shutdown false]
  * [--ez safe true] [--ei luecke n] [--ez vigil true]`, `notfall_pin_setzen --es pin <Ziffern> [--ez entfernen true]`.
@@ -78,6 +81,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             "zustand" -> zustand(d)
             "seclog_test" -> seclog(d, requireNotNull(id) { "--es tag <TAG_…> fehlt" }, daten)
             "ausfall_test" -> ausfall(d, id)
+            "dns_jetzt" -> Log.i(TAG, "dns_jetzt: ${d.dnswaechter.pruefen()}")
             else -> Log.w(TAG, "unbekannter Befehl „$befehl“ – lauf | grundlinie_uebernehmen | zustand | $NEU")
         }
     }
@@ -171,7 +175,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         const val NS_JE_MS = 1_000_000L
         const val FREMD = "com.fremd.verwaltung"
         const val SPRUNG_STANDARD = 7_200_000L
-        const val NEU = "seclog_test | ausfall_test | app_pruefen | zero_trust_abgleich | freigeben | " +
+        const val NEU = "seclog_test | ausfall_test | dns_jetzt | app_pruefen | zero_trust_abgleich | freigeben | " +
             "rechte_entziehen | uhr_test | datentraeger_test | konto_test | fehlversuch | displaysperre_test | " +
             "biometrie_test | boot_spur | " +
             "notfall_pin_setzen"

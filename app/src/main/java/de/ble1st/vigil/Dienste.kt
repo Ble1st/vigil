@@ -50,6 +50,7 @@ import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.ereignis.Verarbeitung
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
@@ -122,6 +123,7 @@ import de.ble1st.vigil.laufzeit.boot.Bootumgebung
 import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Dnswaechter
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Nachlesen
 import de.ble1st.vigil.laufzeit.takt.Takte
@@ -170,7 +172,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      * `null`, nie still die Vorgabe).
      */
     val werte: () -> Massnahmenwerte = { Massnahmenwerte.aus(daten.werte.lesen()) }
-    val massnahmen: Massnahmentabelle = Massnahmentabelle(zugriff, werte, DateiMerker(daten.geraetemerker))
+    val massnahmen: Massnahmentabelle = Massnahmentabelle(
+        zugriff, werte, DateiMerker(daten.geraetemerker),
+        // #68: nach erfolgreichem Setzen eines strengen DNS-Anbieters den Wächter armen (erst nach dnswaechter).
+        dnsBeobachten = { b -> dnswaechter.beobachten(b) },
+    )
     val geraet: DpmGeraet = DpmGeraet(zugriff, massnahmen)
     val system: AndroidSystemlage = AndroidSystemlage(app)
     val fakten: FaktenSammler = FaktenSammler(system, massnahmen, Eigenquelle(::eigenstand), werte, app.packageName)
@@ -269,6 +275,28 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     val gesundheit: Gesundheit =
         Gesundheit(daten.gesundheit, uhr, verwaltet = zugriff::istDeviceOwner) { b -> ereignisse.befund(b) }
+
+    /**
+     * #68 DNS-Wächter (Prüfmechanismus E-43 `private_dns_enforced`): beobachtet das Netz nach dem Setzen eines
+     * strengen Anbieters (Gnadenfrist, dann `NET_CAPABILITY_VALIDATED`) und setzt bei dauerhaftem Ausfall
+     * automatisch auf den vorherigen Zustand zurück – mit Rollback-Merker, damit der Soll-Abgleich nicht gegen
+     * den Wächter kämpft. Läuft außerdem im 6-h-Takt und per Debug-Befehl `dns_jetzt`.
+     */
+    val dnswaechter: Dnswaechter = Dnswaechter(
+        dnsStand = { zugriff.dnsModus() to zugriff.dnsHost() },
+        netz = zugriff::netzZustand,
+        hostSetzen = zugriff::dnsHostSetzen,
+        opportunistischSetzen = zugriff::dnsOpportunistisch,
+        merker = DateiMerker(daten.geraetemerker),
+        gesundheit = gesundheit,
+        befund = { b -> ereignisse.befund(b) },
+        mitteilen = melder::mitteilen,
+        uhr = uhr,
+        warten = { ms, a -> Handler(Looper.getMainLooper()).postDelayed({ strang.einreihen(a) }, ms) },
+        verantwortlich = { host ->
+            Einstellwerte.DNS in daten.soll.lesen().ids && daten.werte.lesen().dnsHost == host
+        },
+    )
 
     /**
      * Verteiler der System-Signale (Prozessanker, Device-Admin-Rückrufe) – erzeugt Ereignisse auf dem Strang.
@@ -554,7 +582,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val laufzeit: Laufzeit = Laufzeit(strang, verteiler) {
         Ablaeufe(
             gesundheit,
-            Taktwaechter(abgleich, kette) {
+            Taktwaechter(abgleich, kette, dnswaechter) {
                 ereignisse.abschliessen()
                 // #55 (M6 Dl. 2): Export-Erinnerung im 6-h-Takt (einmal je Fälligkeit, Kanal `bericht`).
                 Log.i(TAG, export.erinnerungPruefen())

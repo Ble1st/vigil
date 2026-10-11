@@ -81,11 +81,11 @@ object Waechterlogik {
             }
         }.take(hoechstens).toList()
 
-    /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot). */
+    /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot, #68 DNS-Wächter). */
     val ABLAEUFE: List<Waechter> =
         listOf(
             Waechter.SOLL_ABGLEICH, Waechter.PROTOKOLLKETTE, Waechter.BOOT_ABGLEICH, Waechter.MELDER, Waechter.AUSWEGE,
-            Waechter.SELBSTUPDATE,
+            Waechter.SELBSTUPDATE, Waechter.DNS_GESUNDHEIT,
         )
 
     /** Automaten (M5 Dl. 1–3): eigener Abschnitt der Wächter-Seite (Dl. 4), eingestellt auf der Seite `Automatik`. */
@@ -108,7 +108,7 @@ object Waechterlogik {
     val OHNE_GRUNDLINIE: Set<Waechter> =
         setOf(
             Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE,
-            Waechter.BOOT_SPUR,
+            Waechter.BOOT_SPUR, Waechter.DNS_GESUNDHEIT,
         ) + AUTOMATEN
 
     const val LETZTE: Int = 10

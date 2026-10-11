@@ -256,6 +256,48 @@ class MassnahmenTest {
     }
 
     @Test
+    fun `Privates DNS armiert nach dem Setzen den Wächter mit dem vorherigen Modus (68)`() {
+        var arm: DnsBeobachtung? = null
+        val t = Massnahmentabelle(z, { werte }, merker, dnsBeobachten = { arm = it })
+        val dns = checkNotNull(t.finde(KatalogId("private_dns_enforced")))
+        assertTrue(dns.setzen(true).isSuccess)
+        val a = checkNotNull(arm)
+        assertEquals("dns.quad9.net", a.host)
+        assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, a.vorherModus)
+        assertNull(a.vorherHost)
+        arm = null
+        assertTrue(dns.setzen(false).isSuccess)
+        assertNull(arm)
+        z.dnsCode = DevicePolicyManager.PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING
+        assertTrue(dns.setzen(true).isFailure)
+        assertNull(arm)
+    }
+
+    @Test
+    fun `Rollback-Guard verweigert fristnahen Host, laesst abgelaufenen und fremden Host (68)`() {
+        var zeit = 1_000_000L
+        val t = Massnahmentabelle(z, { werte }, merker, wandMs = { zeit })
+        val dns = checkNotNull(t.finde(KatalogId("private_dns_enforced")))
+        merker.merker = setOf(
+            "dns_rollback:dns.example.org:${zeit - 1_000L}",
+            "dns_rollback:dns.alt.org:${zeit - Massnahmentabelle.DNS_ROLLBACK_FRIST_MS - 1}",
+            "app_allowlist_suspension",
+        )
+        werte = werte.copy(dnsHost = "dns.example.org")
+        val verweigert = dns.setzen(true)
+        assertTrue(verweigert.isFailure)
+        assertTrue(verweigert.exceptionOrNull()?.message.orEmpty().contains("zurückgesetzt"))
+        werte = werte.copy(dnsHost = "dns.alt.org")
+        assertTrue(dns.setzen(true).isSuccess)
+        werte = werte.copy(dnsHost = "dns.quad9.net")
+        assertTrue(dns.setzen(true).isSuccess)
+        // abgelaufener Merker nach Fristablauf
+        zeit += Massnahmentabelle.DNS_ROLLBACK_FRIST_MS + 1
+        werte = werte.copy(dnsHost = "dns.example.org")
+        assertTrue(dns.setzen(true).isSuccess)
+    }
+
+    @Test
     fun `Standort erzwingen schaltet aus und sperrt, aus nimmt nur die Sperre`() {
         m("location_enforce").setzen(true)
         assertFalse(z.standort)

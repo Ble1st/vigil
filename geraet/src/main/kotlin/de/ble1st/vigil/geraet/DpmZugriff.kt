@@ -10,6 +10,29 @@ data class Updatevorgabe(val typ: Int, val startMinute: Int = 0, val endeMinute:
 data class Eingabelisten(val bedienungshilfen: List<String>?, val tastaturen: List<String>?)
 
 /**
+ * Gesundheit des aktiven Netzes für den DNS-Wächter #68 (`ConnectivityManager`, lesend). Entscheidend ist
+ * `NET_CAPABILITY_VALIDATED`: Android setzt es erst, wenn die Namensauflösung (auch über strengen Private DNS)
+ * wirklich funktioniert hat – ein Netz ohne funktionierendes DNS bekommt es nicht (Captive Portal ebenso nicht,
+ * dafür `NET_CAPABILITY_CAPTIVE_PORTAL`).
+ */
+enum class NetzZustand {
+    /** Netz hat Internet und ist validiert – Namensauflösung funktioniert. */
+    VALIDIERT,
+
+    /** Netz hat Internet, aber die Anmeldung an einem Captive Portal steht aus (kein VALIDATED). */
+    CAPTIVE_PORTAL,
+
+    /** Kein aktives Netz oder ohne `NET_CAPABILITY_INTERNET` – nicht beurteilbar, nie zurücksetzen. */
+    KEIN_INTERNET,
+
+    /** Netz hat Internet, aber weder VALIDATED noch Captive Portal – Namensauflösung (z. B. strenger DNS) kaputt. */
+    DNS_KAPUTT,
+
+    /** Nicht lesbar – nicht beurteilbar, nie zurücksetzen. */
+    UNLESBAR,
+}
+
+/**
  * **Dünne Hülle um DevicePolicyManager, UserManager, WifiManager und LocationManager** (Plan §2.2: `:geraet` ist
  * die einzige Stelle mit Systemsettern). Keine Logik: jede Methode ist genau ein Systemaufruf (oder ein festes
  * Paar), damit die [Massnahmentabelle] ohne Gerät gegen eine Fälschung testbar bleibt. Jede Methode darf werfen
@@ -127,6 +150,12 @@ interface DpmZugriff {
     fun dnsHostSetzen(host: String): Int
 
     fun dnsOpportunistisch(): Int
+
+    /**
+     * Gesundheit des aktiven Netzes für den DNS-Wächter #68 (`ConnectivityManager`, `ACCESS_NETWORK_STATE`).
+     * Nie werfend: Lesefehler ⇒ [NetzZustand.UNLESBAR].
+     */
+    fun netzZustand(): NetzZustand
 
     /** `LocationManager.isLocationEnabled`. */
     fun standortAn(): Boolean

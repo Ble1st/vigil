@@ -137,4 +137,12 @@ enum class Waechter(val titel: String) {
      * Fehlschlag ⇒ Ausfall (Mitteilung WARNUNG über die Gesundheit).
      */
     SELBSTUPDATE("Selbstupdate"),
+
+    /**
+     * #68 Private DNS (Prüfmechanismus für `private_dns_enforced`): strengen Anbieter nach dem Setzen auf
+     * Netz-Gesundheit beobachten (`NET_CAPABILITY_VALIDATED`); bei dauerhaftem Ausfall automatisch auf den
+     * vorherigen Modus zurücksetzen, damit ein falscher Anbieter das Netz nicht sperrt. Nach Gnadenfrist und im
+     * 6-h-Takt.
+     */
+    DNS_GESUNDHEIT("Private DNS"),
 }

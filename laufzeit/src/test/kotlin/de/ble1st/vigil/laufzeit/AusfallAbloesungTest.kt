@@ -67,7 +67,7 @@ class AusfallAbloesungTest {
         return Laufzeit(strang, Verteiler(strang) {}) {
             Ablaeufe(
                 gesundheit,
-                Taktwaechter(abgleich, kette) {},
+                Taktwaechter(abgleich, kette, ruhigerDnswaechter(gesundheit, uhr)) {},
                 Bootabgleich(emptyList(), gesundheit, { befunde += it }, uhr),
                 Waechterbereich(emptyList()),
                 melderBereit = melderBereit,

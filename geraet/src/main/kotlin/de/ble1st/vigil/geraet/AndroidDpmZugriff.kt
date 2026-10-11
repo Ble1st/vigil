@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Looper
@@ -214,6 +216,22 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     override fun dnsHostSetzen(host: String): Int = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)
 
     override fun dnsOpportunistisch(): Int = dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+
+    /**
+     * Aktives Netz gegen `ConnectivityManager` (lesend, `ACCESS_NETWORK_STATE` aus dem Manifest von `:geraet`).
+     * Nie werfend: kein Netz/Fähigkeiten nicht lesbar ⇒ [NetzZustand.KEIN_INTERNET], Ausnahme ⇒ [NetzZustand.UNLESBAR].
+     */
+    override fun netzZustand(): NetzZustand = runCatching {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val faehigkeiten = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        when {
+            faehigkeiten == null -> NetzZustand.KEIN_INTERNET
+            !faehigkeiten.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> NetzZustand.KEIN_INTERNET
+            faehigkeiten.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> NetzZustand.VALIDIERT
+            faehigkeiten.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) -> NetzZustand.CAPTIVE_PORTAL
+            else -> NetzZustand.DNS_KAPUTT
+        }
+    }.getOrDefault(NetzZustand.UNLESBAR)
 
     override fun standortAn(): Boolean = app.getSystemService(LocationManager::class.java).isLocationEnabled
 

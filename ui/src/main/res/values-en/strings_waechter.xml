@@ -73,6 +73,7 @@
     <string name="w_b_funk_aus">Turns Wi-Fi or Bluetooth off when they were on but unconnected for the configured time.</string>
     <string name="w_b_auswege">Checks every 6 hours whether you can get back in at any time: Vigil PIN, recovery codes, biometrics, screen lock emergency route – counted like in the kiosk (at least two) –, plus the export of the last 7 days, whether the log is writable and where the log key is. Red is a state, not a failure.</string>
     <string name="w_b_selbstupdate">Result of the last self-update from an APK file (Settings → Update): green after a successful installation, failure if Android rejected the installation. Checked beforehand: package name, identical signing certificate, newer version and the SHA-256 of the file (twice).</string>
+    <string name="w_b_dns_gesundheit">Checks after setting a strict private DNS provider and every 6 hours whether the network still works (validated). If the network does not validate, Vigil automatically restores the previous state and reports it; re-applying the same provider is then blocked for 24 hours. A captive portal (sign-in required) is reported once but does not count as a failure.</string>
     <string name="w_zustand_auswege_ok">%1$d recovery options verifiable</string>
     <string name="w_zustand_auswege_rot">Attention – %1$d recovery options verifiable, see detail for defects</string>
     <string name="w_zustand_ar_aktiv">System feature active</string>

@@ -72,6 +72,13 @@ interface Geraetemerker {
     fun schreiben(merker: Set<String>): Result<Unit>
 }
 
+/**
+ * Beobachtung eines erfolgreichen Strict-DNS-Setzens (DNS-Wächter #68): [host] ist der gesetzte Anbieter,
+ * [vorherModus]/[vorherHost] der Zustand davor (exaktes Zurücksetzen; `PRIVATE_DNS_MODE_OFF` kann die DPM-API
+ * nicht setzen – dafür gilt „opportunistisch“ als früherer Zustand, wie beim Ausschalten der Richtlinie).
+ */
+data class DnsBeobachtung(val host: String, val vorherModus: Int, val vorherHost: String?)
+
 /** Eine Maßnahme mit Geräteprüfung: [unterstuetzt] = auf diesem Gerät wirksam (Hardware, Plattform). */
 interface Geraetemassnahme : Massnahme {
     fun unterstuetzt(): Boolean
@@ -100,6 +107,10 @@ class Massnahmentabelle(
     private val z: DpmZugriff,
     private val werte: () -> Massnahmenwerte,
     private val merker: Geraetemerker,
+    /** Arm des DNS-Wächters #68 nach erfolgreichem Setzen (verdrahtet in `:app/Dienste`). */
+    private val dnsBeobachten: (DnsBeobachtung) -> Unit = {},
+    /** Wanduhr für die Frische des Rollback-Merkers (Tests ohne Uhr: Standard `System.currentTimeMillis`). */
+    private val wandMs: () -> Long = { System.currentTimeMillis() },
 ) : Massnahmen {
     /** Restriktionsschlüssel → Katalog-ID (E-65), gefüllt beim Aufbau der [liste]. */
     private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
@@ -236,10 +247,40 @@ class Massnahmentabelle(
         z.usbDatenSetzen(!an)
     }
 
+    /**
+     * #68 Prüfmechanismus: Beim Einschalten erst der Rollback-Guard – ein Anbieter, den der DNS-Wächter fristnah
+     * automatisch zurückgesetzt hat, wird nicht erneut gesetzt, sonst kämpften Soll-Abgleich und Wächter
+     * gegeneinander. Dann der blockierende Verbindungstest der DPM-API selbst (`setGlobalPrivateDnsModeSpecifiedHost`
+     * prüft den Resolver; Code ≠ NO_ERROR ⇒ nichts gesetzt). Nach erfolgreichem Setzen armiert der DNS-Wächter
+     * die Beobachtung ([dnsBeobachten]).
+     */
     private fun dnsSetzen(an: Boolean) {
         check(!z.hauptfaden()) { "Privates DNS nie auf dem Hauptfaden (@WorkerThread)" }
-        val code = if (an) z.dnsHostSetzen(werte().dnsHost) else z.dnsOpportunistisch()
+        if (!an) {
+            val code = z.dnsOpportunistisch()
+            check(code == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) { "Privates DNS nicht übernommen (Code $code)" }
+            return
+        }
+        val host = werte().dnsHost
+        check(!dnsZuletztZurueckgesetzt(host)) {
+            "Privates DNS $host zuletzt automatisch zurückgesetzt (Netz nicht validiert) – anderer Anbieter oder später"
+        }
+        val vorherModus = z.dnsModus()
+        val vorherHost = z.dnsHost()
+        val code = z.dnsHostSetzen(host)
         check(code == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) { "Privates DNS nicht übernommen (Code $code)" }
+        dnsBeobachten(DnsBeobachtung(host, vorherModus, vorherHost))
+    }
+
+    /** Frischer Rollback-Merker (`dns_rollback:<host>:<wandMs>`) für [host]; unlesbarer Merker zählt nicht. */
+    private fun dnsZuletztZurueckgesetzt(host: String): Boolean {
+        val eintraege = runCatching { merker.lesen() }.getOrDefault(emptySet())
+        val jetzt = wandMs()
+        return eintraege.any { e ->
+            val rest = e.removePrefix(DNS_ROLLBACK_PREFIX)
+            e.startsWith(DNS_ROLLBACK_PREFIX) && rest.substringBefore(':') == host &&
+                rest.substringAfterLast(':').toLongOrNull()?.let { jetzt - it < DNS_ROLLBACK_FRIST_MS } == true
+        }
     }
 
     /** Durchgesetzt = Standort aus **und** Standort-Einstellungen gesperrt. */
@@ -336,6 +377,12 @@ class Massnahmentabelle(
     companion object {
         /** Höchste Wartezeit auf den DHCP-Rückruf (Warden O-05: 2 s). */
         const val DHCP_WARTEN_MS: Long = 2_000L
+
+        /** Merker-Präfix für automatische DNS-Rollbacks des Wächters #68 (`dns_rollback:<host>:<wandMs>`). */
+        const val DNS_ROLLBACK_PREFIX: String = "dns_rollback:"
+
+        /** Frische eines Rollback-Merkers: innerhalb dieser Frist setzt die Maßnahme den Host nicht erneut. */
+        const val DNS_ROLLBACK_FRIST_MS: Long = 24 * 60 * 60 * 1_000L
 
         /** Hostname weder an offene noch an gesicherte Netze. */
         const val DHCP_BEIDE: Int =

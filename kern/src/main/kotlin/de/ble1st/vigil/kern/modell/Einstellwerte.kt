@@ -6,6 +6,14 @@ enum class Komplexitaet { NIEDRIG, MITTEL, HOCH }
 /** Wartungsfenster für Systemupdates in Minuten nach Mitternacht (Ende vor Start = über Mitternacht). */
 data class Updatefenster(val startMinute: Int, val endeMinute: Int)
 
+/**
+ * Bekannter Anbieter für „Privates DNS (streng)“ (E-43 Wert `dnsHost`): Auswahl in der Oberfläche mit dem
+ * offiziellen DNS-over-TLS-Hostnamen (RFC 7858, Android „Private DNS provider hostname“). Eigene Adressen bleiben
+ * zusätzlich möglich – die Liste ist nur eine Komfortauswahl, kein Filter ([Einstellwerte.hostGueltig] bleibt das
+ * Gate).
+ */
+data class DnsAnbieter(val name: String, val host: String)
+
 /** Was an einem Wert nicht stimmt (Text in der Oberfläche). */
 enum class Wertmangel {
     STARKE_AUTH,
@@ -143,7 +151,23 @@ data class Einstellwerte(
         val FUNK_AUS_MINUTEN: List<Int> = listOf(1, 5, 15, 30, 60, 120)
         const val FUNK_AUS_STANDARD: Int = 15
 
+        /**
+         * Bekannte DoT-Anbieter für die Auswahl in der Oberfläche (offizielle Hostnamen; eigene Adressen bleiben
+         * möglich). Alle Hosts müssen [hostGueltig] sein (Test `EinstellwerteTest`).
+         */
+        val DNS_ANBIETER: List<DnsAnbieter> = listOf(
+            DnsAnbieter("Quad9", "dns.quad9.net"),
+            DnsAnbieter("Cloudflare", "1dot1dot1dot1.cloudflare-dns.com"),
+            DnsAnbieter("Google", "dns.google"),
+            DnsAnbieter("AdGuard", "dns.adguard-dns.com"),
+            DnsAnbieter("Mullvad", "dns.mullvad.net"),
+            DnsAnbieter("NextDNS", "dns.nextdns.io"),
+        )
+
         fun hostGueltig(h: String): Boolean = HOST.matches(h)
+
+        /** Ist [host] einer der bekannten Anbieter ([DNS_ANBIETER])? */
+        fun istBekannterDnsHost(host: String): Boolean = DNS_ANBIETER.any { it.host == host }
 
         /** Google-Konto-ID: nur Ziffern, 1…[FRP_ID_MAX] Stellen [Wissen: die Gaia-ID hat meist 21 Stellen]. */
         fun frpKontoGueltig(id: String): Boolean = id.length in 1..FRP_ID_MAX && id.all { it in '0'..'9' }
