@@ -46,9 +46,22 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   nicht (HMAC-Kette voll) ⇒ Ausweg-Bewerter „Protokollschlüssel fehlt oder ist veraltet
   (E-38/E-45)“, Seite Export bietet den Ausweg (Bestätigungswort + frische PIN). Der Ausweg
   löscht `vigil_protokoll_mac` **und** `vigil_protokoll_sig`, archiviert die alte Kette
-  unprüfbar, die neue beginnt mit dem verketteten Vermerk (Text unverändert). Am Core-M6
-  attestiert das neue Paar gegen die Google-Wurzel ⇒ E-45-Mangel behoben (live belegt, siehe
-  GERAETETEST-Bericht); am Emulator bleibt SOFTWARE ⇒ „nicht attestierbar“ (erwartet).
+  unprüfbar, die neue beginnt mit dem verketteten Vermerk (Text unverändert). **Am Emulator
+  live belegt** (GERAETETEST-VIGIL-R8TEST-093-2026-10-11, r8test, echte HMAC-Kette mit 28
+  Zeilen aus dem Snapshot): Migration per UI (Wort `AUSSPERREN` + PIN), neue Kette trägt
+  `sig` (24/24 Zeilen, 0 `mac`), HMAC-Schlüssel gelöscht, Export ECDSA-signiert
+  (`signatur.json` mit `signatur`, Verfahren `ECDSA-P256-SHA256`), „Export prüfen“ **INTAKT**
+  (Signatur gültig via öffentlichem Schlüssel, Archiv-Kette verkettet intakt 28/28),
+  Legacy-Export (unsigniert) ⇒ „nicht prüfbar“ (fail-closed). Der EC-Schlüssel ist dort
+  SOFTWARE ⇒ „nicht attestierbar“, der E-45-Mangel bleibt (fail-closed, erwartet). Am Core-M6
+  attestiert das neue Paar gegen die Google-Wurzel ⇒ E-45-Mangel nach der Migration behoben
+  (**Live-Nachweis steht aus**: Gerät am 11.10. nicht angeschlossen – kein USB, kein adb
+  über WLAN).
+- **Befund Emulator (E-29 fail-closed, kein Deadlock):** Hat ein Gerät eine HMAC-Kette und ist
+  die Einführung noch offen, verweigert Einführungsschritt 4 (Stufe) mit „Protokoll nicht
+  schreibbar“, bis der Ausweg die Migration läuft. Nach einem Prozess-Neustart landet die App
+  auf der Startseite („Zu der Seite Export“ erreichbar, Ausweg möglich); ohne Neustart ist die
+  Einführung nicht überspringbar und der Ausweg nicht erreichbar.
 - **Export-Signatur-Schema:** `signatur.json` = `signatur` (ECDSA) + Verfahren
   `ECDSA-P256-SHA256` + Schlüssel `vigil_protokoll_sig`; ZIP-Format bleibt `vigil-export/1`.
   Alte HMAC-Exporte ⇒ „Signatur passt nicht (alter Schlüssel)“, alte unsignierte ⇒ „nicht
