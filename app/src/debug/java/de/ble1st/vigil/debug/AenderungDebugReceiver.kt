@@ -252,11 +252,12 @@ class AenderungDebugReceiver : BroadcastReceiver() {
 
         /**
          * Wie `docs/STAND.md` „Nie am Emulator setzen“: sperren adb, Installation, Netz oder den abgesicherten Start.
-         * `factory_reset` ist seit E-53 erlaubt (sperrt nur das Zurücksetzen in den Einstellungen).
+         * `factory_reset` ist seit E-53 erlaubt (sperrt nur das Zurücksetzen in den Einstellungen);
+         * `private_dns_enforced` ist seit E-111 erlaubt (Prüfmechanismus #68 rollt ungültiges DNS zurück).
          */
         val NIE_AM_EMULATOR: Set<KatalogId> = listOf(
             "debugging", "usb_data_signaling", "install_apps", "uninstall_apps", "apps_control", "self_protection",
-            "wifi_state", "private_dns_enforced", "location_enforce", "required_password_complexity", "safe_boot",
+            "wifi_state", "location_enforce", "required_password_complexity", "safe_boot",
         ).mapTo(sortedSetOf(), ::KatalogId)
     }
 }

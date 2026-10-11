@@ -34,6 +34,32 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
 
 ## Erledigt
 
+### M8 Durchlauf 6 (Emulator-Live-Test: alle „Nie am Emulator setzen“-Richtlinien; Konsistenz-Fix `NIE_AM_EMULATOR`) – Version 0.9.4 – 11.10.2026
+
+- **Alle 10 „Nie am Emulator setzen“-Richtlinien live am Emulator getestet** (Nutzer-Go „core m6 verbunden,
+  teste alle richtlinien, die die adb und verbindung abbrechen – test am emulator“; Core-M6 dabei **nicht**
+  berührt): jede ID einmal an- und ausgeschaltet über `AenderungDebugReceiver setzen … ziel true/false
+  bestaetigen true`, mit Geräte-Prüfung (dumpsys/EnforcingAdmin-Probe, Gegenproben), adb-Check, Soll-Grep
+  und App-Gesundheit. **Ergebnis: 10/10 grün, keine Code-Fehler** – die Loop „Fehler beheben“ war nicht
+  nötig. Details und Kurzbelege: `GERAETETEST-VIGIL-M8-D6-2026-10-11.md`.
+- **Live-Befunde (keine Code-Änderung nötig):** `debugging` ist am Emulator tatsächlich zerstörend (adb
+  nach dem Setzen sofort `device offline`, adbd vom System beendet) – Erholung **ohne** guestseitigen adbd
+  über die Emulator-Console (`telnet localhost:5556` → `avd snapshot load vigil-test-matrix`, Snapshot vor
+  dem Test angelegt) belegt; `self_protection` tötet den App-Prozess **nicht** (PID stabil,
+  `setUserControlDisabledPackages` sperrt nur die Nutzer-Kontrolle; `pm disable`/`pm uninstall` abgewiesen);
+  `usb_data_signaling` trennt am Emulator **kein** adb (Emulator-adb läuft nicht über die guestseitige
+  USB-Datensignalisierung; auf echter Hardware schon – bleibt Produktiv-only); `wifi_state` reißt die
+  bestehende WLAN-Verbindung nicht ab (bleibt CONNECTED/VALIDATED, Ping ok – sperrt nur Änderungen);
+  `apps_control` ist per adb-Shell nicht gegenprüfbar (`pm clear`/`pm disable` scheitern mit
+  Shell-Permission unabhängig von der Restriction). L1-Gate (`L1_ADB_BESTAETIGEN`) und PIN-Frische greifen
+  bei den verbindungsbrechenden Karten wie verdrahtet.
+- **Konsistenz-Fix:** `NIE_AM_EMULATOR` (`AenderungDebugReceiver`) enthielt noch `private_dns_enforced`,
+  obwohl diese ID seit E-111 „Erlaubt“ ist – der `stufe`-Befehl hätte sie fälschlich in die `aus`-Liste
+  aufgenommen. Aus der Liste entfernt (KDoc aktualisiert). Betrifft nur den Debug-Befehl `stufe`.
+- **Tests:** `tools/pruefen.sh` nach der Änderung grün (spotlessCheck, testDebugUnitTest, lintDebug,
+  detekt, assembleDebug, assembleUpdateProbe, assembleR8test, pruefeR8test). Keine neuen Unit-Tests –
+  die Debug-Receiver sind nicht unit-getestet; die Änderung ist eine Konstanten-Liste.
+
 ### M8 Durchlauf 4 (E-45: Signaturen statt HMAC) – Version 0.9.3 – 10.10.2026
 
 - **E-45 umgesetzt (Nutzer-Go erteilt):** Der Protokollschlüssel ist ein ECDSA-P-256-Schlüsselpaar
@@ -1582,9 +1608,14 @@ de.ble1st.vigil sh -c 'cat > files/probe.apk'"`.
 **Nie am Emulator setzen** (sperren adb, Installation, Netz oder den abgesicherten Start): `debugging`, `safe_boot`,
 `usb_data_signaling`, `install_apps`, `uninstall_apps`, `apps_control`, `self_protection`, `wifi_state`,
 `location_enforce`, `required_password_complexity`.
+**Am Emulator live getestet (M8 Dl. 6, alle 10 an/aus, grün, `GERAETETEST-VIGIL-M8-D6-2026-10-11`):** die Liste
+bleibt – der Test belegt, dass die Richtlinien wirken (u. a. `debugging` trennt adb sofort, Wiederherstellung
+per Console-Snapshot), nicht dass sie bedenkenlos eingeschaltet bleiben dürfen. Am Produktivgerät (Core M6)
+weiterhin nur gezielt und mit Ausweg.
 **Erlaubt seit E-111:** `private_dns_enforced` (strenges Privates DNS) – der Prüfmechanismus (#68) setzt einen
 Anbieter, der das Netz nicht validieren lässt, automatisch zurück (Rollback + 24-h-Loop-Schutz); am Emulator mit
-echtem WLAN und iptables-Sperre des DoT-Ports live belegt (`GERAETETEST-VIGIL-111-2026-10-10`).
+echtem WLAN und iptables-Sperre des DoT-Ports live belegt (`GERAETETEST-VIGIL-111-2026-10-10`). Seit M8 Dl. 6
+auch aus `NIE_AM_EMULATOR` im Code entfernt (war dort noch eingetragen).
 **Erlaubt seit E-53:** `factory_reset` (sperrt nur „Zurücksetzen“ in den Einstellungen; der Snapshot-`reset` bleibt).
 **Vermerk E-92:** `safe_boot` als **Kiosk-Laufzeitrestriktion** (Besitzer `kiosk`, nur während des Kiosks, beim Beenden
 zurückgenommen) ist am Emulator zulässig; hängt der Kiosk, `tools/emulator.sh reset`. Als Soll-ID bleibt `safe_boot` verboten.
