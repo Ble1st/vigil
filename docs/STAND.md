@@ -2437,6 +2437,26 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     aktualisieren, dann erst das Update ausrollen.
 20. TalkBack am Emulator (google_apis) vermutlich nicht installiert – Barrierefreiheit dort über `uiautomator`; echter
     TalkBack-Durchgang am Core-M6 (M9).
+21. **NTP (Nutzer-Frage 11.10., Recherche API 37/SDK + Doku + Live am Core-M6 API 35):** Es gibt **keine
+    DPM-API für den NTP-Server** (kein `setNtpServer`, javap gegen `android.jar` API 37 bestätigt; auch
+    `DevicePolicyManager.setTime` existiert im SDK nicht – Xamarin-Dokument ist ein Artefakt). Was es seit
+    **Android 6 (API 23)** gibt: `DevicePolicyManager.setAutoTimeRequired(admin, boolean)` – erzwingt die
+    automatische Zeitsynchronisation (NTP) und sperrt die manuelle Zeiteinstellung. **Vigil hat das bereits
+    als `auto_time` (EXPERTE, EMPFOHLEN)** – SDK-Weiche: ab API 36 `setAutoTimePolicy`, auf API 35
+    `setAutoTimeEnabled`; dazu `auto_time_zone` (V-07). Server-Auswahl nur über das versteckte
+    `Settings.Global.NTP_SERVER` (String „ntp_server“; im API-37-SDK nicht mehr als public Konstante) –
+    Schreiben braucht `WRITE_SECURE_SETTINGS`, seit **Android 6 (API 23)** als AppOp ohne root per
+    `adb shell pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS` vergebbar (bis Deinstallation, nicht
+    verwaltet). `android.permission.SET_TIME` (seit API 1) ist signature|privileged – für DO-Apps nicht
+    nutzbar. Live am Core-M6: `auto_time` an ⇒ `settings get global auto_time`=1 (NTP erzwungen).
+    **Befund (mittel):** Auf API 35 ist `auto_time` **aus** wirkungslos – `setAutoTimeEnabled(admin, true)`
+    sperrt den Schalter „Automatische Einstellung“ (Tap wirkungslos, Kontroll-Tap am 24h-Schalter derselben
+    Seite funktionierte), und der Abschalt-Pfad ist eine No-Op (`ZeitSchalter.schalten`: `if (!an) return`) ⇒
+    `auto_time` bleibt 1, der Schalter bleibt gesperrt, obwohl Vigil `ist=false` meldet (Merker). Fix-Vorschlag
+    API 35: beim Abschalten `setAutoTimeRequired(admin, false)` (Sperre aufheben, automatische Zeit bleibt
+    an) statt No-Op. Auf API 36+ ist der Pfad korrekt (`AUTO_TIME_NOT_CONTROLLED_BY_POLICY`). Seiteneffekt
+    des Tests: Der Core-M6 läuft derzeit mit erzwungener automatischer Zeit (Schalter gesperrt) – entspricht
+    dem Soll-Zustand „an“; eine Rücknahme ist ohne Fix nicht möglich.
 
 ## Nächste Schritte
 
