@@ -19,8 +19,8 @@ import de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung
  * @property offlineMinuten #39: das Gerät ist seit so vielen Minuten ohne Netz (`null` = online/unbekannt).
  * @property ausfaelle Namen der Wächter/Automaten mit **Ausfall** (#23) – färbt die Aussage (M5-D3-Befund 1).
  * @property exportFaellig #55: Export älter als 30 Tage/nie oder Füllstand > 80 % ([exportHinweis] = Klartext).
- * @property schluesselFehlt E-38: Protokollschlüssel fehlt bei nicht leerem Protokoll ⇒ „Achtung“, Weg zur Seite
- *   Export.
+ * @property schluesselFehlt E-38/E-45: Protokollschlüssel fehlt oder ist veraltet bei nicht leerem Protokoll ⇒
+ *   „Achtung“, Weg zur Seite Export.
  */
 data class Lage(
     val deviceOwner: Boolean,

@@ -119,18 +119,69 @@ class FakeProtokollbuch(var fehlerAb: Int? = null) : Protokollbuch {
     }
 }
 
-/** Protokollschlüssel mit festem Testschlüssel (HMAC-SHA256); [fehlt] simuliert einen verlorenen Schlüssel. */
-class FakeProtokollSchluessel(var fehlt: Boolean = false, private val schluessel: ByteArray = TESTSCHLUESSEL) :
-    ProtokollSchluessel {
-    override fun mac(daten: ByteArray): ByteArray? {
+/**
+ * Protokollschlüssel mit einem echten EC-P-256-Schlüsselpaar (E-45: Signaturen statt HMAC – wie der Keystore-Port
+ * verify-basiert, nie byte-verglichen); [fehlt] simuliert einen verlorenen/unbrauchbaren Schlüssel.
+ *
+ * Das Standard-Paar ist **deterministisch** (fest eingebettetes Test-Paar, wie der frühere feste
+ * HMAC-Testschlüssel): Tests, die mehrere Instanzen über demselben Verzeichnis anlegen („Neustart“),
+ * brauchen denselben Schlüssel. [fremd] liefert ein frisches, zufälliges Paar – einen anderen „Geräteschlüssel“.
+ */
+class FakeProtokollSchluessel(
+    var fehlt: Boolean = false,
+    private val paar: java.security.KeyPair = TESTPAAR,
+) : ProtokollSchluessel {
+    override fun signieren(daten: ByteArray): ByteArray? {
         if (fehlt) return null
-        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-        mac.init(javax.crypto.spec.SecretKeySpec(schluessel, "HmacSHA256"))
-        return mac.doFinal(daten)
+        return java.security.Signature.getInstance(VERFAHREN).run {
+            initSign(paar.private)
+            update(daten)
+            sign()
+        }
     }
 
-    private companion object {
-        val TESTSCHLUESSEL = ByteArray(32) { (it * 7).toByte() }
+    override fun verifizieren(daten: ByteArray, signatur: ByteArray): Boolean? {
+        if (fehlt) return null
+        return runCatching {
+            java.security.Signature.getInstance(VERFAHREN).run {
+                initVerify(paar.public)
+                update(daten)
+                verify(signatur)
+            }
+        }.getOrDefault(false)
+    }
+
+    companion object {
+        const val VERFAHREN = "SHA256withECDSA"
+        const val EC_BITS = 256
+
+        // Festes Test-Schlüsselpaar (EC P-256, DER/Base64) – nur für Tests, nie produktiv. Fest
+        // eingebettet statt per festem Seed erzeugt: deterministisch ohne SecureRandom (Lint
+        // `SecureRandom` ist im Projekt ein Fehler, config/lint/lint.xml).
+        private const val TEST_PRIVAT_B64 =
+            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgWEa7RBxo9ymUI0fYudd9OrBNPlZP" +
+                "FV6Z1uLxqzB+vWKhRANCAASCIfcOmhz/eJDRVxcpmMucoa3MWu+vfCOEvflVxMrCNF+yzrMBPk8L" +
+                "ufDI6H1KbteB/z0NQf2vDaGB/ju3wC+D"
+        private const val TEST_OEFFENTLICH_B64 =
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEgiH3Dpoc/3iQ0VcXKZjLnKGtzFrvr3wjhL35VcTK" +
+                "wjRfss6zAT5PC7nwyOh9Sm7Xgf89DUH9rw2hgf47t8Avgw=="
+
+        /** Deterministisches Test-Paar (fest eingebettet, siehe oben). */
+        val TESTPAAR: java.security.KeyPair by lazy {
+            val fabrik = java.security.KeyFactory.getInstance("EC")
+            val privat = fabrik.generatePrivate(
+                java.security.spec.PKCS8EncodedKeySpec(java.util.Base64.getDecoder().decode(TEST_PRIVAT_B64)),
+            )
+            val oeffentlich = fabrik.generatePublic(
+                java.security.spec.X509EncodedKeySpec(java.util.Base64.getDecoder().decode(TEST_OEFFENTLICH_B64)),
+            )
+            java.security.KeyPair(oeffentlich, privat)
+        }
+
+        /** Ein fremder Schlüssel (zufälliges frisches Paar) – zum Testen „anderes Gerät/alter Schlüssel“. */
+        fun fremd(): FakeProtokollSchluessel = FakeProtokollSchluessel(
+            paar = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(EC_BITS) }.generateKeyPair(),
+        )
     }
 }
 

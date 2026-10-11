@@ -13,9 +13,11 @@ data class Manifesteintrag(val name: String, val sha256: String, val bytes: Long
 data class Manifest(val format: String, val erstelltWandMs: Long, val dateien: List<Manifesteintrag>)
 
 /**
- * `signatur.json`: HMAC-SHA256 über [Exportformat.eingabe] (Format-Kennung + Manifest) mit dem Protokollschlüssel
- * `vigil_protokoll_mac`. [manifestSha256] ist der Export-eigene Prüfwert ohne Keystore – er belegt nur, dass das
- * Manifest heil angekommen ist, **nicht** seine Echtheit. [mac] `null` = beim Export rechnete der Schlüssel nicht
+ * `signatur.json`: **E-45** Signatur (ECDSA P-256, Base64) über [Exportformat.eingabe] (Format-Kennung +
+ * Manifest) mit dem Protokollschlüsselpaar `vigil_protokoll_sig` (vor 0.9.3: HMAC-SHA256 mit
+ * `vigil_protokoll_mac` – alte Exporte werden in [Exportpruefung] als „alter Schlüssel“ erkannt).
+ * [manifestSha256] ist der Export-eigene Prüfwert ohne Keystore – er belegt nur, dass das Manifest heil
+ * angekommen ist, **nicht** seine Echtheit. [signatur] `null` = beim Export rechnete der Schlüssel nicht
  * (E-38-Lage); [grund] sagt dann warum.
  */
 @Serializable
@@ -24,7 +26,7 @@ data class Exportsignatur(
     val verfahren: String,
     val schluessel: String,
     val manifestSha256: String,
-    val mac: String?,
+    val signatur: String? = null,
     val grund: String? = null,
 )
 
@@ -34,13 +36,18 @@ data class Exportkopf(val v: Int, val n: Long, val hash: String)
 
 /**
  * **Signierter Export** (M6 Dl. 2, Plan §4.6, Inventur #65 Kotlin-Rest): ZIP mit [PROTOKOLL], [KOPF], [LAGE], den
- * archivierten Ketten unter [ARCHIV] (E-38), [MANIFEST] (SHA-256 je Datei) und [SIGNATUR].
+ * archivierten Ketten unter [ARCHIV] (E-38/E-45), [MANIFEST] (SHA-256 je Datei) und [SIGNATUR].
  *
- * **Was die Signatur beweist:** Sie ist ein HMAC mit dem nicht exportierbaren Protokollschlüssel dieses Geräts. Prüfen
- * kann sie also nur **dasselbe Gerät** (`ExportPruefen`) – sie belegt „unverändert seit dem Export, gegenüber diesem
- * Gerät“. Eine Prüfung auf einem anderen Gerät oder PC ist kein Ziel (V1, E-7). Die Eingabe trägt eine eigene
- * Format-Kennung ([eingabe]), damit eine Export-Signatur nie mit einer Zeilen-MAC (`vigil-protokoll/1`)
- * verwechselt werden kann.
+ * **Was die Signatur beweist:** Sie ist eine Signatur (E-45: ECDSA, vor 0.9.3 HMAC) mit dem nicht exportierbaren
+ * Protokollschlüsselpaar dieses Geräts. Prüfen kann sie also nur **dasselbe Gerät** (`ExportPruefen`) – sie belegt
+ * „unverändert seit dem Export, gegenüber diesem Gerät“. Eine Prüfung auf einem anderen Gerät oder PC ist kein
+ * Ziel (V1, E-7). Die Eingabe trägt eine eigene Format-Kennung ([eingabe]), damit eine Export-Signatur nie mit
+ * einer Zeilen-Signatur (`vigil-protokoll/1`) verwechselt werden kann.
+ *
+ * **Format-Kennung bleibt `vigil-export/1`:** Das ZIP-Layout änderte sich nicht – nur das Signatur-Schema
+ * ([Exportsignatur]: `signatur` + [VERFAHREN] statt `mac` + „HMAC-SHA256“). Alte Exporte bleiben so als solche
+ * erkennbar und werden in [Exportpruefung] als „Signatur passt nicht (alter Schlüssel)“ statt als „kein Export“
+ * bewertet.
  */
 object Exportformat {
     const val FORMAT: String = "vigil-export/1"
@@ -50,8 +57,8 @@ object Exportformat {
     const val MANIFEST: String = "manifest.json"
     const val SIGNATUR: String = "signatur.json"
     const val ARCHIV: String = "archiv/"
-    const val VERFAHREN: String = "HMAC-SHA256"
-    const val SCHLUESSEL: String = "vigil_protokoll_mac"
+    const val VERFAHREN: String = "ECDSA-P256-SHA256"
+    const val SCHLUESSEL: String = "vigil_protokoll_sig"
 
     val json: Json = Json {
         encodeDefaults = true
@@ -69,25 +76,25 @@ object Exportformat {
 
     fun text(m: Manifest): ByteArray = json.encodeToString(Manifest.serializer(), m).toByteArray(Charsets.UTF_8)
 
-    /** Eingabe des HMAC: Format-Kennung, Zweck, dann die Manifest-Bytes genau wie im ZIP. */
+    /** Eingabe der Signatur: Format-Kennung, Zweck, dann die Manifest-Bytes genau wie im ZIP. */
     fun eingabe(manifest: ByteArray): ByteArray = "$FORMAT\nmanifest\n".toByteArray(Charsets.UTF_8) + manifest
 
     fun signieren(manifest: ByteArray, schluessel: ProtokollSchluessel): Exportsignatur {
-        val mac = Kette.mac(schluessel, eingabe(manifest))
+        val sig = Kette.signatur(schluessel, eingabe(manifest))
         return Exportsignatur(
             FORMAT,
             VERFAHREN,
             SCHLUESSEL,
             sha256(manifest),
-            mac,
-            grund = if (mac == null) "Protokollschlüssel rechnet nicht" else null,
+            sig,
+            grund = if (sig == null) "Protokollschlüssel rechnet nicht" else null,
         )
     }
 
     /**
      * Alle Dateien des ZIP: [inhalt] (Protokoll, Kopf, Lagebericht, Archive) + Manifest + Signatur. Auch ohne
-     * rechnenden Schlüssel entsteht ein Export (die alte Kette soll sich vor dem E-38-Ausweg sichern lassen); die
-     * Signatur trägt dann `mac = null`.
+     * rechnenden Schlüssel entsteht ein Export (die alte Kette soll sich vor dem E-38/E-45-Ausweg sichern
+     * lassen); die Signatur trägt dann `signatur = null`.
      */
     fun zusammenstellen(
         inhalt: Map<String, ByteArray>,

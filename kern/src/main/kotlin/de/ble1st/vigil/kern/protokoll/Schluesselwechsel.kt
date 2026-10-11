@@ -8,9 +8,12 @@ data class Altkette(val archiv: String, val zeilen: Int, val letzteN: Long, val 
 
 /**
  * **E-38 – Ausweg bei verlorenem Protokollschlüssel** (Plan §10, M6 Dl. 2), reiner Teil: der verkettete Vermerk, mit
- * dem die neue Kette beginnt (Typ [Eintragstyp.SICHERHEIT], Laufnummer 1, MAC mit dem **neuen** Schlüssel), und
- * sein Rücklesen. Die alte Kette wird nicht geprüft und nicht verändert, nur „unprüfbar archiviert“
+ * dem die neue Kette beginnt (Typ [Eintragstyp.SICHERHEIT], Laufnummer 1, Signatur mit dem **neuen** Schlüssel),
+ * und sein Rücklesen. Die alte Kette wird nicht geprüft und nicht verändert, nur „unprüfbar archiviert“
  * (`:daten/Schluesselausweg`).
+ *
+ * **E-45 (0.9.3):** derselbe Ausweg migriert eine HMAC-Kette (vor 0.9.3) auf Signaturen – der Vermerktext
+ * bleibt (Rücklesen!), die neue Kette trägt `sig` statt `mac`.
  */
 object Schluesselwechsel {
     private const val PRAEFIX = "Protokollschlüssel neu angelegt (E-38, mit PIN und Bestätigungswort)"

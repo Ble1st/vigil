@@ -18,8 +18,8 @@ data class Archivzeile(val name: String, val bytes: Long)
  *
  * @property offeneZeilen Zeilen seit dem letzten Export; [fuellstand] ihr Anteil an der Kürzungsgrenze in %.
  * @property hinweis Klartext der Export-Erinnerung (#55).
- * @property schluesselFehlt E-38-Lage: Protokollschlüssel rechnet nicht bei nicht leerem Protokoll.
- * @property ausweg Ergebnis des letzten E-38-Auswegs in diesem Prozess (`null` = keiner).
+ * @property schluesselFehlt E-38/E-45-Lage: Protokollschlüssel signiert nicht bei nicht leerem Protokoll.
+ * @property ausweg Ergebnis des letzten E-38/E-45-Auswegs in diesem Prozess (`null` = keiner).
  */
 data class Exportbild(
     val letzterExportWandMs: Long?,

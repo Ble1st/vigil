@@ -20,6 +20,9 @@ import de.ble1st.vigil.kern.waechter.Waechter
  * **einmal je Verschlechterung** eine Mitteilung WARNUNG (Kanal `warnungen`, Antippen ⇒ Wächter „Auswege“). Der
  * Befund ist ein **Zustand** (Protokollzeile ZUSTAND bei jeder Änderung), nie ein Ausfall; keine Ereignisart. Läuft im
  * 6-h-Takt, beim Dienststart und auf „Jetzt prüfen“. Auf dem Strang aufrufen.
+ *
+ * **E-45:** Stufe und Attestierung werden am Signaturschlüssel (`vigil_protokoll_sig`) gelesen – nach dem Update
+ * auf 0.9.3 vor der Migration fehlt der, dann meldet der Bewerter „Protokollschlüssel fehlt oder ist veraltet“.
  */
 class Auswegdienst(private val d: Dienste, app: Context) {
     private val quelle = AndroidSchluesselquelle(app)
@@ -74,7 +77,7 @@ class Auswegdienst(private val d: Dienste, app: Context) {
         return if (f.exists()) f.canWrite() else f.parentFile?.canWrite() != false
     }
 
-    private fun schluesselRechnet(): Boolean = d.daten.protokoll.schluessel.mac(PROBE) != null
+    private fun schluesselRechnet(): Boolean = d.daten.protokoll.schluessel.signieren(PROBE) != null
 
     private fun stufe(): Schluesselstufe? = when (quelle.stufe(KeystoreProtokollSchluessel.ALIAS)) {
         null -> null

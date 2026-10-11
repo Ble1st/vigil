@@ -26,8 +26,9 @@ import java.util.zip.ZipOutputStream
  * * `export_manipulieren --es datei <name>` – Kopie `files/<name>-manipuliert.zip` mit **einem** veränderten Byte
  *   in einer Protokollzeile (Mitte der Datei; Manifest und Signatur bleiben) – V-M6-05.
  * * `export_pruefen --es datei <name>` – Prüfung wie die Seite ExportPruefen (nur lesen), Ergebnis ins Log.
- * * `schluessel_verlust_simulieren` – löscht `vigil_protokoll_mac` (**nur Debug**): danach ist das Protokoll nicht
- *   prüfbar und nicht schreibbar, bis zum E-38-Ausweg auf der Seite Export (Wort + PIN).
+ * * `schluessel_verlust_simulieren` – löscht `vigil_protokoll_sig` und den alten `vigil_protokoll_mac`
+ *   (**nur Debug**): danach ist das Protokoll nicht prüfbar und nicht schreibbar, bis zum E-38/E-45-Ausweg
+ *   auf der Seite Export (Wort + PIN).
  * * `export_erinnerung --ez faellig true` – synthetische Erinnerung über den echten Melder (Kanal `bericht`); ohne
  *   `faellig` der echte Lauf (`erinnerungPruefen`).
  *
@@ -60,14 +61,17 @@ class ExportDebugReceiver : BroadcastReceiver() {
                     "export_pruefen" -> {
                         val b = d.export.pruefen { File(app.filesDir, datei).inputStream() }
                         Log.i(TAG, "export_pruefen $datei: " + (b?.let {
-                            "urteil=${it.urteil} signatur=${it.signatur} kette=${it.kette} mitMac=${it.mitMac} " +
+                            "urteil=${it.urteil} signatur=${it.signatur} kette=${it.kette} " +
+                                "mitSignatur=${it.mitSignatur} " +
                                 "praefix=${it.praefix} zeilen=${it.zeilen} dateifehler=${it.dateifehler} " +
                                 "archive=${it.archive}"
                         } ?: "nicht lesbar"))
                     }
                     "schluessel_verlust_simulieren" -> {
-                        AndroidSchluesselquelle(app).loeschen(KeystoreProtokollSchluessel.ALIAS)
-                        Log.i(TAG, "schluessel_verlust_simulieren: vigil_protokoll_mac gelöscht; " +
+                        val quelle = AndroidSchluesselquelle(app)
+                        quelle.loeschen(KeystoreProtokollSchluessel.ALIAS)
+                        quelle.loeschen(KeystoreProtokollSchluessel.ALIAS_ALT)
+                        Log.i(TAG, "schluessel_verlust_simulieren: Signatur- und HMAC-Schlüssel gelöscht; " +
                             "noetig=${d.export.schluesselFehlt()} kette=${d.daten.protokoll.pruefen()}")
                     }
                     "export_erinnerung" -> if (intent.getBooleanExtra("faellig", false)) {

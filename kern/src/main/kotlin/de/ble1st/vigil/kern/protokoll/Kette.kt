@@ -12,7 +12,10 @@ import java.util.Base64
  * @property typ Name eines [Eintragstyp] (unbekannte Namen späterer Versionen bleiben lesbar).
  * @property inhalt serialisierter Inhalt ([Eintraege]).
  * @property prev SHA-256 (hex) der Vorgängerzeile ([Kette.hash]); [Kette.ANFANG] bei `n = 1`.
- * @property mac HMAC-SHA256 (Base64) über [Kette.rumpf] mit dem Keystore-Schlüssel ([ProtokollSchluessel]).
+ * @property sig **E-45:** Signatur (Base64, ECDSA) über [Kette.rumpf] mit dem Keystore-Schlüsselpaar
+ *   ([ProtokollSchluessel]) – seit 0.9.3 statt HMAC.
+ * @property mac **Alt (vor E-45):** HMAC-SHA256 (Base64) – nur in archivierten Ketten (E-38/E-45-Migration)
+ *   lesbar; neue Zeilen schreiben das Feld nie (Default ⇒ nicht serialisiert).
  */
 @Serializable
 data class Kettenzeile(
@@ -22,7 +25,8 @@ data class Kettenzeile(
     val typ: String,
     val inhalt: String,
     val prev: String,
-    val mac: String,
+    val sig: String? = null,
+    val mac: String? = null,
 )
 
 /**
@@ -38,11 +42,19 @@ data class Kettenkopf(val n: Long, val hash: String) {
 }
 
 /**
- * Port: HMAC-SHA256 mit dem nicht exportierbaren Keystore-Schlüssel `vigil_protokoll_mac` (`:daten`, M2).
- * `null` = Schlüssel fehlt oder ist unbrauchbar.
+ * Port: Signatur mit dem nicht exportierbaren Keystore-Schlüsselpaar `vigil_protokoll_sig` (ECDSA P-256,
+ * `:daten`, M2; **E-45:** Signaturen statt HMAC – das Schlüsselpaar attestiert auf Geräten mit TEE gegen
+ * die Google-Wurzel, ein HMAC-Schlüssel tat das nicht). `null` = Schlüssel fehlt oder ist unbrauchbar.
  */
-fun interface ProtokollSchluessel {
-    fun mac(daten: ByteArray): ByteArray?
+interface ProtokollSchluessel {
+    /** Signatur über [daten]; `null`, wenn der Schlüssel fehlt oder nicht rechnet. */
+    fun signieren(daten: ByteArray): ByteArray?
+
+    /**
+     * Prüft [signatur] über [daten]: `null` = Schlüssel fehlt oder ist unbrauchbar (nicht prüfbar), `false` =
+     * Signatur ungültig (Bruch), `true` = gültig. ECDSA-Signaturen sind nicht byte-stabil – prüfen, nie vergleichen.
+     */
+    fun verifizieren(daten: ByteArray, signatur: ByteArray): Boolean?
 }
 
 /**
@@ -72,46 +84,69 @@ interface ProtokollDatei {
     fun ersetzen(zeilen: List<String>): Result<Unit>
 }
 
-/** Verkettung: Rumpf, Hash, MAC und die neue Zeile – rein, ohne Datei. */
+/** Verkettung: Rumpf, Hash, Signatur und die neue Zeile – rein, ohne Datei. */
 object Kette {
     /** Vorgänger der ersten Zeile: 64 Nullen. */
     val ANFANG: String = "0".repeat(HEX_LAENGE)
 
+    /**
+     * Kennung des Rumpfes. **Unverändert seit V1** (auch für E-45): Das Rumpf-Layout (Felder bis `inhalt`)
+     * änderte sich nicht – das Auth-Feld (`sig` bzw. alt `mac`) liegt außerhalb des Rumpfes und wird beim
+     * Hash angehängt. So bleibt die SHA-256-Verkettung archivierter Alt-Ketten (E-38/E-45) prüfbar.
+     */
     private const val FORMAT = "vigil-protokoll/1"
 
     val json: Json = Json { ignoreUnknownKeys = false }
 
-    /** Eingabe des MAC (alles außer [Kettenzeile.mac]); Felder durch `\n`, Inhalt zuletzt. */
+    /** Eingabe der Signatur (alles außer dem Auth-Feld); Felder durch `\n`, Inhalt zuletzt. */
     fun rumpf(z: Kettenzeile): ByteArray =
         "$FORMAT\n${z.n}\n${z.wandMs}\n${z.laufMs}\n${z.typ}\n${z.prev}\n${z.inhalt}".toByteArray(Charsets.UTF_8)
 
-    /** SHA-256 (hex) über Rumpf und MAC – der `prev`-Wert der Folgezeile und der Kopf-Hash. */
+    /** Das Auth-Feld der Zeile: die Signatur (E-45) oder der alte HMAC (archivierte Ketten). */
+    fun auth(z: Kettenzeile): String? = z.sig ?: z.mac
+
+    /** SHA-256 (hex) über Rumpf und Auth-Feld – der `prev`-Wert der Folgezeile und der Kopf-Hash. */
     fun hash(z: Kettenzeile): String {
         val d = MessageDigest.getInstance("SHA-256")
         d.update(rumpf(z))
-        d.update("\n${z.mac}".toByteArray(Charsets.UTF_8))
+        d.update("\n${auth(z) ?: ""}".toByteArray(Charsets.UTF_8))
         return d.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** MAC als Base64; `null` ohne Schlüssel. */
-    fun mac(schluessel: ProtokollSchluessel, rumpf: ByteArray): String? =
-        runCatching { schluessel.mac(rumpf) }.getOrNull()?.let { Base64.getEncoder().encodeToString(it) }
+    /** Signatur als Base64; `null` ohne Schlüssel. */
+    fun signatur(schluessel: ProtokollSchluessel, rumpf: ByteArray): String? =
+        runCatching { schluessel.signieren(rumpf) }.getOrNull()?.let { Base64.getEncoder().encodeToString(it) }
+
+    /**
+     * Prüft die Base64-Signatur [sig] über [rumpf]: `null` = Schlüssel unbrauchbar (nicht prüfbar), `false` =
+     * ungültig oder unlesbar (Bruch), `true` = gültig.
+     */
+    fun signaturPruefen(schluessel: ProtokollSchluessel, rumpf: ByteArray, sig: String): Boolean? {
+        val bytes = runCatching { Base64.getDecoder().decode(sig) }.getOrNull() ?: return false
+        return runCatching { schluessel.verifizieren(rumpf, bytes) }.getOrNull()
+    }
 
     /** Die nächste Zeile nach [kopf]; `null`, wenn der Schlüssel nicht rechnet (dann wird nichts geschrieben). */
     fun anhaengen(kopf: Kettenkopf, e: Eintrag, schluessel: ProtokollSchluessel): Kettenzeile? {
-        val ohneMac = Kettenzeile(kopf.n + 1, e.wandMs, e.laufMs, e.typ.name, e.inhalt, kopf.hash, mac = "")
-        return mac(schluessel, rumpf(ohneMac))?.let { ohneMac.copy(mac = it) }
+        val ohneSig = Kettenzeile(kopf.n + 1, e.wandMs, e.laufMs, e.typ.name, e.inhalt, kopf.hash, sig = "")
+        return signatur(schluessel, rumpf(ohneSig))?.let { ohneSig.copy(sig = it) }
     }
 
     fun kopf(z: Kettenzeile): Kettenkopf = Kettenkopf(z.n, hash(z))
 
     fun text(z: Kettenzeile): String = json.encodeToString(Kettenzeile.serializer(), z)
 
-    /** Liest eine Zeile streng; `null` bei Null-Bytes, abgeschnittenem oder fremdem JSON. */
+    /**
+     * Liest eine Zeile streng; `null` bei Null-Bytes, abgeschnittenem oder fremdem JSON. Genau eines der
+     * Auth-Felder muss gefüllt sein: `sig` (E-45) oder `mac` (Alt-Kette vor E-45).
+     */
     fun lesen(zeile: String): Kettenzeile? {
         if ('\u0000' in zeile) return null
         val z = runCatching { json.decodeFromString(Kettenzeile.serializer(), zeile) }.getOrNull()
-        return z?.takeIf { it.n >= 1 && HEX.matches(it.prev) && it.mac.isNotEmpty() }
+        return z?.takeIf {
+            it.n >= 1 && HEX.matches(it.prev) && (it.sig == null) != (it.mac == null) &&
+                auth(it)?.isNotEmpty() == true
+        }
     }
 
     private const val HEX_LAENGE = 64

@@ -61,7 +61,8 @@ data class ExportZustand(
 
 /**
  * Seiten „Export“ und „ExportPruefen“ (M6 Dl. 2): signierter Export per SAF, Prüfung einer Exportdatei (nur lesen),
- * E-38-Ausweg mit Bestätigungswort und frischer PIN (Nachweisfluss `mitWortUndPin`).
+ * E-38/E-45-Ausweg mit Bestätigungswort und frischer PIN (Nachweisfluss `mitWortUndPin`; E-45 migriert eine
+ * HMAC-Kette auf Signaturen).
  */
 class ExportViewModel(private val abh: ExportAbhaengigkeiten) : ViewModel() {
     /** E-97: Änderungszähler der Lage (Protokollzeilen). */
@@ -96,7 +97,7 @@ class ExportViewModel(private val abh: ExportAbhaengigkeiten) : ViewModel() {
         }
     }
 
-    /** E-38: erst das Bestätigungswort, dann die frische PIN im selben Vorgang. */
+    /** E-38/E-45: erst das Bestätigungswort, dann die frische PIN im selben Vorgang. */
     fun schluesselNeu() {
         if (zustand.value.laeuft) return
         zustand.update { it.copy(laeuft = true, meldung = null) }
@@ -196,7 +197,7 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
             b.offeneZeilen?.let { n -> stringResource(R.string.ex_offen_wert, n, b.fuellstand ?: 0) }
                 ?: stringResource(R.string.nicht_lesbar),
         )
-        // V-02: die Signatur rechnet mit dem Protokollschlüssel – dessen Attestierung steht hier.
+        // V-02: die Signatur rechnet mit dem Protokollschlüssel (E-45: ECDSA-Paar) – dessen Attestierung steht hier.
         Wertzeile(stringResource(R.string.ex_attestierung), attestierungsText(attestierung, keystoreStufe))
     }
 }
@@ -205,7 +206,8 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
  * V-02: Anzeige des Attestierungszustands des Protokollschlüssels – Software (Emulator, Geräte ohne
  * TEE/StrongBox) ist „nicht attestierbar“, TEE/StrongBox „attestiert" (bei der Erzeugung gegen den Google
  * Hardware Attestation Root verifiziert, Ergebnis in der Attestierungsablage gespeichert). Nicht attestierbar
- * bei TEE/StrongBox heißt: das Gerät liefert keine Attestierungskette (Core-M6: HMAC-Schlüssel).
+ * bei TEE/StrongBox heißt: das Gerät liefert keine Attestierungskette (Messung 10.10.2026, damals HMAC-Schlüssel;
+ * seit 0.9.3 ist der Protokollschlüssel (E-45) ein ECDSA-Paar).
  */
 @Composable
 private fun attestierungsText(attestierung: Schluesselattestierung, keystoreStufe: String?): String =
@@ -319,7 +321,7 @@ private fun signaturText(s: Signaturbefund): Int = when (s) {
 @Composable
 private fun ketteText(b: Exportbefund): String {
     val k = b.kette ?: return stringResource(R.string.nicht_lesbar)
-    val zusatz = if (b.mitMac) "" else " " + stringResource(R.string.ex_ohne_mac)
+    val zusatz = if (b.mitSignatur) "" else " " + stringResource(R.string.ex_ohne_signatur)
     return kette(k) + zusatz
 }
 

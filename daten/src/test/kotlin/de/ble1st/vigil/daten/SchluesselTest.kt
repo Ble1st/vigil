@@ -13,12 +13,17 @@ import de.ble1st.vigil.kern.sicherheit.Pinpruefung
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.security.Key
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.PublicKey
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
@@ -31,24 +36,33 @@ class SchluesselTest {
     val tmp = TemporaryFolder()
 
     private class Quelle(var gestoert: Boolean = false) : Schluesselquelle {
-        val schluessel = mutableMapOf<String, SecretKey>()
+        val paare = mutableMapOf<String, KeyPair>()
+        val hmac = mutableMapOf<String, SecretKey>()
         val erzeugt = mutableListOf<Schluesselvorgabe>()
 
-        override fun vorhanden(alias: String): SecretKey? =
-            if (gestoert) error("Keystore gestört") else schluessel[alias]
+        override fun vorhanden(alias: String): Key? =
+            if (gestoert) error("Keystore gestört") else paare[alias]?.private ?: hmac[alias]
 
-        override fun erzeugen(vorgabe: Schluesselvorgabe): SecretKey {
+        override fun oeffentlich(alias: String): PublicKey? = paare[alias]?.public
+
+        override fun erzeugen(vorgabe: Schluesselvorgabe): Key {
             erzeugt += vorgabe
-            return KeyGenerator.getInstance("HmacSHA256").generateKey().also { schluessel[vorgabe.alias] = it }
+            return if (vorgabe.paar) {
+                KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+                    .also { paare[vorgabe.alias] = it }.private
+            } else {
+                KeyGenerator.getInstance("HmacSHA256").generateKey().also { hmac[vorgabe.alias] = it }
+            }
         }
 
         override fun loeschen(alias: String) {
-            schluessel.remove(alias)
+            paare.remove(alias)
+            hmac.remove(alias)
         }
     }
 
     @Test
-    fun `Protokollschluessel - ohne Nutzerauflagen, nur bei leerem Protokoll erzeugt`() {
+    fun `Protokollschluessel - ECDSA-Paar ohne Nutzerauflagen, nur bei leerem Protokoll erzeugt`() {
         val q = Quelle()
         val w = ProtokollWelt(tmp.root, KeystoreProtokollSchluessel(q) { false })
         val ohne = w.protokoll.eintragen(w.eintrag("x"))
@@ -56,15 +70,28 @@ class SchluesselTest {
         val leer = ProtokollWelt(tmp.root, KeystoreProtokollSchluessel(q) { true })
         leer.schreiben(3)
         assertEquals(
-            listOf(Schluesselvorgabe(KeystoreProtokollSchluessel.ALIAS, nurEntsperrt = false, mitAttestierung = true)),
+            listOf(
+                Schluesselvorgabe(
+                    KeystoreProtokollSchluessel.ALIAS,
+                    nurEntsperrt = false,
+                    mitAttestierung = true,
+                    paar = true,
+                ),
+            ),
             q.erzeugt,
         )
         assertEquals(Kettenbefund.Intakt(3), leer.protokoll.pruefen())
+        // Signieren und Verifizieren über das Paar (E-45: verify-basiert).
+        val port = KeystoreProtokollSchluessel(q) { false }
+        val sig = checkNotNull(port.signieren(byteArrayOf(1, 2, 3)))
+        assertEquals(true, port.verifizieren(byteArrayOf(1, 2, 3), sig))
+        assertEquals(false, port.verifizieren(byteArrayOf(1, 2, 4), sig))
 
-        // Schlüssel verloren bei vollem Protokoll: kein neuer Schlüssel (alte MACs blieben sonst „falsch“).
-        q.schluessel.clear()
+        // Schlüssel verloren bei vollem Protokoll: kein neuer Schlüssel (alte Signaturen blieben sonst „falsch“).
+        q.loeschen(KeystoreProtokollSchluessel.ALIAS)
         val danach = ProtokollWelt(tmp.root, KeystoreProtokollSchluessel(q) { danachLeer(tmp.root) })
         assertTrue(danach.protokoll.pruefen() is Kettenbefund.Unpruefbar)
+        assertNull(danach.protokoll.schluessel.verifizieren(byteArrayOf(1), sig))
         assertEquals(1, q.erzeugt.size)
     }
 
@@ -73,7 +100,9 @@ class SchluesselTest {
     @Test
     fun `gestoerter Keystore liefert null statt einer Ausnahme`() {
         val q = Quelle(gestoert = true)
-        assertNull(KeystoreProtokollSchluessel(q) { true }.mac(byteArrayOf(1)))
+        val port = KeystoreProtokollSchluessel(q) { true }
+        assertNull(port.signieren(byteArrayOf(1)))
+        assertNull(port.verifizieren(byteArrayOf(1), byteArrayOf(1)))
         assertNull(KeystorePfeffer(q) { true }.hmac(byteArrayOf(1)))
     }
 
@@ -93,7 +122,7 @@ class SchluesselTest {
         assertEquals(Pinpruefung.PASST_NICHT, PinVerfahren.pruefen("135790".toCharArray(), hash, pfeffer))
 
         // Schlüssel weg, PIN gespeichert: kein neuer Pfeffer ⇒ „nicht prüfbar“ (kein Fehlversuch), keine neue PIN.
-        q.schluessel.clear()
+        q.loeschen(KeystorePfeffer.ALIAS)
         assertEquals(Pinpruefung.NICHT_PRUEFBAR, PinVerfahren.pruefen("246810".toCharArray(), hash, pfeffer))
         assertNull(PinVerfahren.erzeugen("111111".toCharArray(), zufall, pfeffer, iterationen = 1_000))
         assertEquals(1, q.erzeugt.size)

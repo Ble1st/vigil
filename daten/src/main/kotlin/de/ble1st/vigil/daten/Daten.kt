@@ -69,14 +69,25 @@ data class DatenOrte(val ce: File, val de: File) {
 class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Long) {
     val protokollDatei: JsonlProtokollDatei = JsonlProtokollDatei(orte.protokoll)
 
-    /** `vigil_protokoll_mac`: erzeugt nur bei leerer Protokolldatei (nach dem E-38-Ausweg ist sie leer). */
+    /** `vigil_protokoll_sig` (E-45, ECDSA statt HMAC): erzeugen nur bei leerer Protokolldatei (nach dem Ausweg). */
     val protokollSchluessel: KeystoreProtokollSchluessel = KeystoreProtokollSchluessel(quelle) { protokollDatei.leer() }
     val protokoll: DatenProtokoll = DatenProtokoll(protokollDatei, protokollSchluessel, uhr)
     val start: DatenStart = DatenStart(protokoll, uhr)
 
-    /** E-38: Ausweg bei verlorenem Protokollschlüssel (nur nach PIN und Bestätigungswort, `:app/Exportdienst`). */
+    /**
+     * E-38/E-45: Ausweg bei verlorenem oder veraltetem Protokollschlüssel (nur nach PIN und
+     * Bestätigungswort, `:app/Exportdienst`). Löscht den alten HMAC-Schlüssel (vor E-45) **und** einen etwaigen
+     * Signaturschlüssel – die neue Kette beginnt mit einem frischen Paar.
+     */
     val ausweg: Schluesselausweg =
-        Schluesselausweg(protokoll, { quelle.loeschen(KeystoreProtokollSchluessel.ALIAS) }, uhr)
+        Schluesselausweg(
+            protokoll,
+            {
+                quelle.loeschen(KeystoreProtokollSchluessel.ALIAS_ALT)
+                quelle.loeschen(KeystoreProtokollSchluessel.ALIAS)
+            },
+            uhr,
+        )
 
     val soll: DateiSollSpeicher = DateiSollSpeicher(File(orte.zustand, "soll.json"))
     val reaktionen: DateiReaktionsSpeicher = DateiReaktionsSpeicher(File(orte.zustand, "reaktionen.json"))

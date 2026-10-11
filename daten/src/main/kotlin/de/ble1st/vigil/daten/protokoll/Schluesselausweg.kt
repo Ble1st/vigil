@@ -21,7 +21,7 @@ sealed interface Auswegergebnis {
 
 /**
  * **E-38 – Ausweg bei verlorenem Protokollschlüssel** (Plan §10, M6 Dl. 2): nur wenn das Protokoll **nicht leer** ist
- * und der Protokollschlüssel **nicht rechnet** ([noetig]). Der Aufrufer (`:app/Exportdienst`) verlangt vorher frische
+ * und der Protokollschlüssel **nicht signiert** ([noetig]). Der Aufrufer (`:app/Exportdienst`) verlangt vorher frische
  * PIN **und** Bestätigungswort (Konsist). Ablauf unter der Sperre des Protokolls:
  * 1. den (verlorenen oder unbrauchbaren) Schlüssel-Eintrag löschen – [loeschen];
  * 2. Protokoll und Kopf unverändert nach `archiv/kette-‹Zeit›.jsonl` + `.kopf.json` verschieben (schreibgeschützt,
@@ -30,15 +30,20 @@ sealed interface Auswegergebnis {
  *    Laufnummer und letztem Hash der alten Kette – die leere Datei erlaubt dabei das Erzeugen des neuen Schlüssels.
  * Danach ist das Protokoll wieder schreibbar, Änderungen sind wieder möglich (E-29). Scheitert Schritt 1, bleibt alles
  * wie es war; scheitert Schritt 3, ist die alte Kette sicher archiviert und der nächste Eintrag beginnt die neue.
+ *
+ * **E-45 (0.9.3):** derselbe Ausweg migriert eine HMAC-Kette auf Signaturen: Nach dem Update rechnet der neue
+ * Signaturschlüssel nicht (er existiert noch nicht, die Datei ist voll), die alte Kette trägt `mac` – [noetig]
+ * feuert, und der Ablauf archiviert sie wie bei einem Schlüsselverlust. Die Lösch-Lambda in `:daten/Daten` entfernt
+ * dabei den alten HMAC-Schlüssel (`vigil_protokoll_mac`) **und** einen etwaigen Signaturschlüssel.
  */
 class Schluesselausweg(
     private val protokoll: DatenProtokoll,
     private val loeschen: () -> Unit,
     private val uhr: Uhr,
 ) {
-    /** Protokoll nicht leer und Schlüssel rechnet nicht. */
+    /** Protokoll nicht leer und Schlüssel signiert nicht. */
     fun noetig(): Boolean = synchronized(protokoll) {
-        runCatching { !protokoll.datei.leer() && protokoll.schluessel.mac(PROBE) == null }.getOrDefault(false)
+        runCatching { !protokoll.datei.leer() && protokoll.schluessel.signieren(PROBE) == null }.getOrDefault(false)
     }
 
     @Suppress("ReturnCount") // je gescheitertem Schritt ein früher Ausstieg

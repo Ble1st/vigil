@@ -43,7 +43,7 @@
     <string name="prot_feld_typ">Type</string>
     <string name="prot_feld_inhalt">Content</string>
     <string name="prot_feld_prev">Predecessor (SHA-256)</string>
-    <string name="prot_feld_mac">Signature (HMAC)</string>
+    <string name="prot_feld_sig">Signature (E-45: ECDSA; legacy chain: HMAC)</string>
 
     <!-- Code entry in the verification dialog -->
     <string name="code_umschalter">With recovery code</string>

@@ -19,9 +19,9 @@
     <string name="ex_archiv">Archivierte Ketten</string>
     <string name="ex_archiv_text">Nach einem neuen Protokollschlüssel (E-38) bleibt die alte Kette unprüfbar archiviert: unverändert, schreibgeschützt und in jedem Export enthalten.</string>
     <string name="ex_bytes">%1$d Byte</string>
-    <string name="ex_e38_titel">Protokollschlüssel fehlt</string>
+    <string name="ex_e38_titel">Protokollschlüssel fehlt oder veraltet</string>
     <string name="ex_e38_badge">Protokoll nicht prüfbar</string>
-    <string name="ex_e38_text">Der Schlüssel, mit dem Vigil das Protokoll signiert, ist verloren oder unbrauchbar. Solange er fehlt, schreibt Vigil keine Zeilen und verweigert Änderungen. Exportiere zuerst das alte Protokoll. Dann kannst du mit Bestätigungswort und PIN einen neuen Schlüssel anlegen: Die alte Kette wird unprüfbar archiviert, die neue beginnt mit einem Vermerk, der auf ihr Ende verweist.</string>
+    <string name="ex_e38_text">Der Schlüssel, mit dem Vigil das Protokoll signiert, ist verloren, unbrauchbar oder veraltet (vor Version 0.9.3: HMAC – seit 0.9.3 signiert Vigil mit einem ECDSA-Schlüsselpaar, E-45). Solange kein aktueller Schlüssel rechnet, schreibt Vigil keine Zeilen und verweigert Änderungen. Exportiere zuerst das alte Protokoll. Dann kannst du mit Bestätigungswort und PIN einen neuen Schlüssel anlegen: Die alte Kette wird unprüfbar archiviert, die neue beginnt mit einem Vermerk, der auf ihr Ende verweist.</string>
     <string name="ex_e38_knopf">Neuen Schlüssel anlegen (Wort und PIN)</string>
     <string name="ex_e38_fertig">Bestätigt. Ergebnis siehe Stand – das Protokoll ist wieder schreibbar, wenn kein Hinweis mehr erscheint.</string>
     <string name="ex_pruefen_titel">Exportdatei prüfen</string>
@@ -44,7 +44,7 @@
     <string name="ex_s_nicht_pruefbar">nicht prüfbar (Schlüssel fehlt oder Export unsigniert)</string>
     <string name="ex_s_fehlt">fehlt</string>
     <string name="ex_kette">Kette</string>
-    <string name="ex_ohne_mac">(nur Verkettung, ohne Schlüssel)</string>
+    <string name="ex_ohne_signatur">(nur Verkettung, ohne Signaturprüfung)</string>
     <string name="ex_k_intakt">intakt (%1$d Zeilen)</string>
     <string name="ex_k_abbruch">Abbruch an Zeile %1$d: %2$s</string>
     <string name="ex_k_bruch">BRUCH an Zeile %1$d: %2$s</string>
@@ -59,8 +59,8 @@
     <string name="ex_beweis">Die Signatur beweist nur die Unverändertheit gegenüber diesem Gerät (Protokollschlüssel im Keystore).</string>
     <string name="lage_export_faellig">fällig</string>
     <string name="lage_schluessel">Protokollschlüssel</string>
-    <string name="lage_schluessel_fehlt">fehlt – Ausweg auf der Seite Export</string>
-    <string name="start_satz_schluessel">Der Protokollschlüssel fehlt – das Protokoll ist nicht prüfbar. Der Ausweg steht auf der Seite Export.</string>
+    <string name="lage_schluessel_fehlt">fehlt oder veraltet – Ausweg auf der Seite Export</string>
+    <string name="start_satz_schluessel">Der Protokollschlüssel fehlt oder ist veraltet – das Protokoll ist nicht prüfbar. Der Ausweg steht auf der Seite Export.</string>
     <string name="start_schluessel_weg">Zur Seite Export</string>
     <string name="prot_export">Export</string>
     <string name="prot_export_pruefen">Export prüfen</string>

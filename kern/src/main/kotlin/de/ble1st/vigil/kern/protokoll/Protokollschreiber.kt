@@ -10,9 +10,9 @@ fun interface Protokollbuch {
 
 /**
  * Schreibt verkettete Zeilen in die [ProtokollDatei] (Plan §2.7): Kopf lesen und – nach einem Abbruch zwischen
- * Zeile und Kopf – nachziehen, Zeile bilden (Laufnummer, Vorgänger-Hash, MAC), **Zeile mit fsync, dann Kopf mit
- * fsync**. Scheitert ein Schritt, ist das Ergebnis ein Fehler; der Änderungspfad verweigert dann jede Änderung
- * (E-29). Ohne Schlüssel wird nichts geschrieben (keine unsignierten Zeilen).
+ * Zeile und Kopf – nachziehen, Zeile bilden (Laufnummer, Vorgänger-Hash, Signatur), **Zeile mit fsync, dann
+ * Kopf mit fsync**. Scheitert ein Schritt, ist das Ergebnis ein Fehler; der Änderungspfad verweigert dann jede
+ * Änderung (E-29). Ohne Schlüssel wird nichts geschrieben (keine unsignierten Zeilen).
  *
  * Implementiert beide Ports: [Protokoll] (Änderungspfad) und [Protokollbuch].
  */

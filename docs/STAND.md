@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Stand:** 10.10.2026 · Version **0.9.2 (versionCode 15; Update-Probe 0.9.2-probe, vc 16)** · **Meilenstein M7
+**Stand:** 10.10.2026 · Version **0.9.3 (versionCode 16; Update-Probe 0.9.3-probe, vc 17)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
 `BERICHT-VERBESSERUNGEN-2026-10-09` – V-01…V-17 umgesetzt (u. a. Key-Attestierung V-02, API-36-Katalog-IDs
@@ -32,6 +32,33 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
 
 ## Erledigt
 
+### M8 Durchlauf 4 (E-45: Signaturen statt HMAC) – Version 0.9.3 – 10.10.2026
+
+- **E-45 umgesetzt (Nutzer-Go erteilt):** Der Protokollschlüssel ist ein ECDSA-P-256-Schlüsselpaar
+  `vigil_protokoll_sig` (Keystore, SIGN|VERIFY, ohne Nutzer-Authentifizierung, mit
+  Attestierungs-Challenge wie V-02). **Port:** `ProtokollSchluessel` = `signieren` +
+  `verifizieren` (verify-basiert, nie byte-verglichen – ECDSA ist nicht deterministisch).
+  `Kettenzeile` trägt `sig`; das alte `mac`-Feld bleibt nur lesbar für archivierte Ketten,
+  `Kette.hash` deckt `sig ?: mac` ab, Rumpf-Format `vigil-protokoll/1` bleibt (Verkettung der
+  Alt-Ketten prüfbar). Eine Alt-Zeile (HMAC) ist mit dem Signaturschlüssel „nicht prüfbar“,
+  kein Bruch.
+- **Migration wie bei E-38 (Nutzer-getriggert):** Nach dem Update rechnet der Signaturschlüssel
+  nicht (HMAC-Kette voll) ⇒ Ausweg-Bewerter „Protokollschlüssel fehlt oder ist veraltet
+  (E-38/E-45)“, Seite Export bietet den Ausweg (Bestätigungswort + frische PIN). Der Ausweg
+  löscht `vigil_protokoll_mac` **und** `vigil_protokoll_sig`, archiviert die alte Kette
+  unprüfbar, die neue beginnt mit dem verketteten Vermerk (Text unverändert). Am Core-M6
+  attestiert das neue Paar gegen die Google-Wurzel ⇒ E-45-Mangel behoben (live belegt, siehe
+  GERAETETEST-Bericht); am Emulator bleibt SOFTWARE ⇒ „nicht attestierbar“ (erwartet).
+- **Export-Signatur-Schema:** `signatur.json` = `signatur` (ECDSA) + Verfahren
+  `ECDSA-P256-SHA256` + Schlüssel `vigil_protokoll_sig`; ZIP-Format bleibt `vigil-export/1`.
+  Alte HMAC-Exporte ⇒ „Signatur passt nicht (alter Schlüssel)“, alte unsignierte ⇒ „nicht
+  prüfbar“. `Exportbefund.mitMac` → `mitSignatur`; String `ex_ohne_mac` → `ex_ohne_signatur`.
+- **Tests:** `FakeProtokollSchluessel` mit echtem EC-Paar; neu: „Signatur ist verify-basiert“,
+  „Legacy-Zeilen bleiben lesbar und verkettet prüfbar“ (`ProtokollTest`), „alter HMAC-Export vor
+  E-45“ (`ExportpruefungTest`), „E-45 Migration“ (`SchluesselauswegTest`: HMAC-Kette archiviert,
+  HMAC-Schlüssel gelöscht, neue Kette signiert). `tools/pruefen.sh` grün.
+- Update-Probe jetzt 0.9.3-probe (vc 17).
+
 ### M8 Durchlauf 3 (Ausweg-Gründe präzise, Permission-Sperrung live geprüft) – Version 0.9.2 – 10.10.2026
 
 - **Anzeige (Core-M6):** „fehlt“ auf der Ausweg-Seite täuschte – Biometrie fehlt, weil das Gerät
@@ -61,9 +88,10 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   Stufe nur ohne Datensatz (V1) oder unlesbar. „Nicht attestierbar“ stufe-präzise (neue Strings
   `info_attest_nicht_tee`/`ex_attest_nicht_tee`, de/en); E-45-Mangel nennt die Stufe
   (`AuswegBewerter.e45Begruendung`).
-- **Offen (Nutzer-Entscheidung):** E-45-Mangel auf dem Core-M6 loswerden heißt **Signaturen statt
-  HMAC** (ECDSA/RSA-Schlüsselpaar als Protokollschlüssel) – Protokoll-Migration (alte Kette ⇒
-  Archiv wie bei Schlüsselverlust E-38, Export-Signatur-Schema). Nicht ohne Nutzer-Go umgesetzt.
+- **~~Offen (Nutzer-Entscheidung):~~ Umgesetzt (0.9.3, M8 Durchlauf 4, Nutzer-Go erteilt):** E-45-Mangel
+  auf dem Core-M6 loswerden heißt **Signaturen statt HMAC** (ECDSA-P-256-Schlüsselpaar als
+  Protokollschlüssel) – Protokoll-Migration (alte Kette ⇒ Archiv wie bei Schlüsselverlust E-38,
+  Export-Signatur-Schema). Details siehe M8 Durchlauf 4.
 - Update-Probe jetzt 0.9.1-probe (vc 15).
 
 ### M8 Durchlauf 1 (Datenschutz-Gap P1–P5, E-105…E-110) – Version 0.9.0 – 10.10.2026
@@ -2213,7 +2241,9 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
    `canUsbDataSignalingBeDisabled` dort `true` liefert.
 4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
    SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter.
-5. PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.
+5. ~~PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.~~ E-45 **umgesetzt (0.9.3)**: der
+   Protokollschlüssel ist ECDSA (`vigil_protokoll_sig`); PBKDF2-Iterationen und die Keystore-Stufe (TEE)
+   am Core-M6 bleiben als Gerätekarte (M9).
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
    Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
 7. ~~FRP-Konten-Einstellung (E-54)~~ – erledigt (M7 Dl. 2); Wirkung am Core-M6 mit echtem Google-Konto prüfen
@@ -2228,8 +2258,8 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 14. ~~Laufzeitwirkungen ohne schreibbares Protokoll~~ – entschieden mit **E-94** (zweite Ausnahme zu E-29).
 15. Netzprotokoll am Emulator: Android liefert Stapel erst nach ~1200 Ereignissen bzw. periodisch – Abruf am Emulator
     evtl. nicht in Testzeit belegbar (Löschung > 7 Tage ist synthetisch belegt); am Core-M6 echt prüfen.
-16. ~~L2 zählt Biometrie aus dem System-Fakt~~ – entschieden mit **E-96** (M7 Dl. 1); Keystore-Stufe TEE am Core-M6
-    belegen (E-45).
+16. ~~L2 zählt Biometrie aus dem System-Fakt~~ – entschieden mit **E-96** (M7 Dl. 1); E-45 umgesetzt (0.9.3),
+    Keystore-Stufe TEE des Signaturschlüssels am Core-M6 belegen bleibt als Gerätekarte (M9).
 17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
     und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
 18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ grün mit Befunden

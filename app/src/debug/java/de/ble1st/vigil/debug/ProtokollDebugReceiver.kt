@@ -33,8 +33,9 @@ import kotlin.concurrent.thread
  * * `start` – die Startroutine `DatenStart.pruefen()`: prüfen, bei Abbruch Ende bereinigen, Kopf nachziehen,
  *   Abbruch vermerken.
  * * `kuerzen` – `--ei behalten K` (Standard 10): Kürzung mit verkettetem Vermerk.
- * * `schluessel` – Sicherheitsstufe (TEE/STRONGBOX/SOFTWARE) von `vigil_protokoll_mac` und `vigil_pin_pfeffer`,
- *   dazu `vigil_biometrie`, falls vorhanden (E-45: SOFTWARE ist am Emulator erwartet, am Core-M6 muss TEE stehen).
+ * * `schluessel` – Sicherheitsstufe (TEE/STRONGBOX/SOFTWARE) von `vigil_protokoll_sig` (E-45), des alten
+ *   `vigil_protokoll_mac` (vor E-45) und `vigil_pin_pfeffer`, dazu `vigil_biometrie`, falls vorhanden
+ *   (E-45: SOFTWARE ist am Emulator erwartet, am Core-M6 muss TEE stehen).
  *
  * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Die `Daten`-Instanz ist die der App
  * (`VigilApplication.dienste`), damit die Sperren der Dateien gelten; die Arbeit läuft mit `goAsync` auf einem
@@ -78,11 +79,14 @@ class ProtokollDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "kuerzen($behalten): $r befund=${d.protokoll.pruefen()} ${lage(d)}")
             }
             "schluessel" -> {
-                d.protokoll.schluessel.mac(byteArrayOf(0))
+                d.protokoll.schluessel.signieren(byteArrayOf(0))
                 d.pfeffer.hmac(byteArrayOf(0))?.fill(0)
                 val quelle = AndroidSchluesselquelle(context)
-                val namen = listOf(KeystoreProtokollSchluessel.ALIAS, KeystorePfeffer.ALIAS) +
-                    listOfNotNull(BiometrieSchluessel.ALIAS.takeIf { d.biometrie.vorhanden() })
+                val namen = listOf(
+                    KeystoreProtokollSchluessel.ALIAS,
+                    KeystoreProtokollSchluessel.ALIAS_ALT,
+                    KeystorePfeffer.ALIAS,
+                ) + listOfNotNull(BiometrieSchluessel.ALIAS.takeIf { d.biometrie.vorhanden() })
                 Log.i(TAG, "schluessel: " + namen.joinToString(" ") { "$it stufe=${quelle.stufe(it)}" })
             }
             else -> Log.i(

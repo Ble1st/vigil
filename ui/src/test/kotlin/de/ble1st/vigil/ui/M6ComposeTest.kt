@@ -180,7 +180,7 @@ object M6Beispiele {
         signatur = Signaturbefund.GUELTIG,
         dateifehler = emptyList(),
         kette = Kettenbefund.Intakt(48),
-        mitMac = true,
+        mitSignatur = true,
         praefix = Praefixbefund.Teil(48),
         zeilen = 48,
         ersteN = 1,

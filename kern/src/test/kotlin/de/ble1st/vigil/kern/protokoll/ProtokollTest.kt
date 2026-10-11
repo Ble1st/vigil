@@ -16,7 +16,9 @@ import de.ble1st.vigil.testing.FakeReaktionsSpeicher
 import de.ble1st.vigil.testing.FakeSollSpeicher
 import de.ble1st.vigil.testing.FakeUhr
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -56,13 +58,54 @@ class ProtokollTest {
             assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen(), "Zeile $i mit Schlüssel")
             assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen(mitSchluessel = false), "Zeile $i ohne Schlüssel")
         }
-        // Neu verkettet ohne Schlüssel (SHA stimmt, MAC nicht): nur die MAC-Prüfung findet es.
+        // Neu verkettet ohne Schlüssel (SHA stimmt, Signatur nicht): nur die Signatur-Prüfung findet es.
         datei.ersetzen(original)
         val letzte = Kette.lesen(original.last())!!
         val gefaelscht = letzte.copy(inhalt = "gefälscht")
         datei.inhalt[datei.inhalt.lastIndex] = Kette.text(gefaelscht)
         datei.kopfSetzen(Kette.kopf(gefaelscht))
-        assertEquals(Kettenbefund.Bruch(5, "MAC passt nicht"), pruefen())
+        assertEquals(Kettenbefund.Bruch(5, "Signatur passt nicht"), pruefen())
+    }
+
+    @Test
+    fun `Signatur ist verify-basiert und nicht byte-stabil (E-45 ECDSA)`() {
+        val a = checkNotNull(schluessel.signieren("probe".toByteArray()))
+        val b = checkNotNull(schluessel.signieren("probe".toByteArray()))
+        assertFalse(a.contentEquals(b)) // ECDSA signiert randomisiert – Vergleich wäre falsch.
+        assertEquals(true, schluessel.verifizieren("probe".toByteArray(), a))
+        assertEquals(true, schluessel.verifizieren("probe".toByteArray(), b))
+        assertEquals(false, schluessel.verifizieren("anderes".toByteArray(), a))
+        assertEquals(false, schluessel.verifizieren("probe".toByteArray(), a.copyOf(a.size - 1)))
+        schluessel.fehlt = true
+        assertNull(schluessel.verifizieren("probe".toByteArray(), a))
+        schluessel.fehlt = false
+    }
+
+    @Test
+    fun `Legacy-Zeilen (mac statt sig, vor E-45) bleiben lesbar und verkettet pruefbar`() {
+        // Eine Alt-Kette wie in archiv/ (E-38/E-45): HMAC-Feld, kein sig – Hash deckt mac ab.
+        var prev = Kette.ANFANG
+        val zeilen = (1..3).map { n ->
+            val z = Kettenzeile(
+                n.toLong(), 1_000L + n, 10L + n, Eintragstyp.REAKTION.name, "alt $n", prev,
+                mac = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { n.toByte() }),
+            )
+            prev = Kette.hash(z)
+            Kette.text(z)
+        }
+        val gelesen = zeilen.mapNotNull(Kette::lesen)
+        assertEquals(3, gelesen.size)
+        assertTrue(gelesen.all { it.sig == null && it.mac != null })
+        // Ohne Schlüssel (Archiv-Prüfung): Verkettung intakt.
+        assertEquals(Kettenbefund.Intakt(3), Kettenpruefung.pruefen(zeilen, Kettenkopf(3, prev)))
+        // Mit dem Signaturschlüssel: nicht prüfbar (alter HMAC), kein Bruch.
+        val mit = Kettenpruefung.pruefen(zeilen, Kettenkopf(3, prev), schluessel)
+        assertEquals(Kettenbefund.Unpruefbar("Zeile 1 trägt einen alten HMAC (vor E-45)"), mit)
+        // Zeile mit beiden Auth-Feldern oder keinem ist unlesbar.
+        val beide = Kette.lesen(zeilen.first())!!.copy(sig = "AAAA")
+        assertNull(Kette.lesen(Kette.text(beide)))
+        val keins = Kette.lesen(zeilen.first())!!.copy(mac = null)
+        assertNull(Kette.lesen(Kette.text(keins)))
     }
 
     @Test

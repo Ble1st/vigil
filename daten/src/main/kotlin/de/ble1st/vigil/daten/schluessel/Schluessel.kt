@@ -3,12 +3,16 @@ package de.ble1st.vigil.daten.schluessel
 import de.ble1st.vigil.kern.ports.Pfeffer
 import de.ble1st.vigil.kern.ports.Zufall
 import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
+import java.security.Key
+import java.security.PrivateKey
+import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.Signature
 import javax.crypto.Mac
 import javax.crypto.SecretKey
 
 /**
- * Wie ein HMAC-Schlüssel angelegt wird.
+ * Wie ein Schlüssel angelegt wird.
  *
  * @property nurEntsperrt `setUnlockedDeviceRequired(true)`, sofern eine sichere Displaysperre besteht (sonst gibt
  *   es keinen gesperrten Zustand, die Auflage brächte nichts; Muster Warden `PinManager.createPepperKeyV3`).
@@ -16,22 +20,32 @@ import javax.crypto.SecretKey
  *   die entstehende Zertifikatskette wird gegen den Google Hardware Attestation Root verifiziert und das Ergebnis
  *   in der Attestierungsablage gespeichert (V2-Format). Scheitert die Erzeugung mit Challenge, fällt die Quelle
  *   auf die Erzeugung ohne Challenge zurück – der Schlüssel bleibt wichtiger als der Nachweis.
+ * @property paar **E-45:** `true` = asymmetrisches Schlüsselpaar (EC P-256, SIGN|VERIFY) statt HMAC-SHA256 –
+ *   nur der Protokollschlüssel nutzt das; Pfeffer und Kanarie bleiben HMAC.
  */
-data class Schluesselvorgabe(val alias: String, val nurEntsperrt: Boolean, val mitAttestierung: Boolean = false)
+data class Schluesselvorgabe(
+    val alias: String,
+    val nurEntsperrt: Boolean,
+    val mitAttestierung: Boolean = false,
+    val paar: Boolean = false,
+)
 
 /**
  * Zugriff auf den Schlüsselspeicher (Android: [AndroidSchluesselquelle]; Tests: JVM-Schlüssel im Speicher).
  * Beide Methoden dürfen werfen – [HmacSchluessel] fängt das ab.
  */
 interface Schluesselquelle {
-    /** Der vorhandene Schlüssel oder `null`, wenn es ihn nicht gibt. */
-    fun vorhanden(alias: String): SecretKey?
+    /** Der vorhandene Schlüssel (HMAC: `SecretKey`, Paar: `PrivateKey`) oder `null`, wenn es ihn nicht gibt. */
+    fun vorhanden(alias: String): Key?
+
+    /** Der öffentliche Schlüssel des Paares [alias] (aus dem Zertifikat); `null` = keiner oder nicht lesbar. */
+    fun oeffentlich(alias: String): PublicKey?
 
     /** Erzeugt den Schlüssel neu und prüft ihn mit einer Probe-Rechnung; wirft, wenn keiner nutzbar ist. */
-    fun erzeugen(vorgabe: Schluesselvorgabe): SecretKey
+    fun erzeugen(vorgabe: Schluesselvorgabe): Key
 
     /**
-     * Löscht den Schlüssel [alias] (fehlt er, geschieht nichts). In `src/main` nur der E-38-Ausweg
+     * Löscht den Schlüssel [alias] (fehlt er, geschieht nichts). In `src/main` nur der E-38/E-45-Ausweg
      * (`Schluesselausweg`, nach PIN und Bestätigungswort); sonst nur der Debug-Build (Konsist).
      */
     fun loeschen(alias: String)
@@ -49,7 +63,8 @@ class HmacSchluessel(
     private val darfErzeugen: () -> Boolean,
 ) {
     fun hmac(daten: ByteArray): ByteArray? = runCatching {
-        val schluessel = quelle.vorhanden(vorgabe.alias) ?: if (darfErzeugen()) quelle.erzeugen(vorgabe) else null
+        val schluessel = quelle.vorhanden(vorgabe.alias) as? SecretKey
+            ?: if (darfErzeugen()) quelle.erzeugen(vorgabe) as? SecretKey else null
         schluessel?.let { k ->
             Mac.getInstance(HMAC).run {
                 init(k)
@@ -64,24 +79,54 @@ class HmacSchluessel(
 }
 
 /**
- * Port [ProtokollSchluessel] über den Keystore-Schlüssel [ALIAS] (Plan §2.7): **ohne** Nutzer-Authentifizierung
- * und **ohne** „nur entsperrt“ – das Protokoll wird auch im Hintergrund und bei gesperrtem Gerät geschrieben
- * (Wächter, Reaktionen, Boot). Erzeugt wird er nur bei leerer Protokolldatei.
+ * Port [ProtokollSchluessel] über das Keystore-Schlüsselpaar [ALIAS] (Plan §2.7; **E-45:** ECDSA P-256 statt
+ * HMAC – ein HMAC-Schlüssel lieferte auf dem Core-M6 keine Attestierungskette, das Paar attestiert gegen die
+ * Google-Wurzel): **ohne** Nutzer-Authentifizierung und **ohne** „nur entsperrt“ – das Protokoll wird auch im
+ * Hintergrund und bei gesperrtem Gerät geschrieben (Wächter, Reaktionen, Boot). Erzeugt wird es nur bei leerer
+ * Protokolldatei (nach dem E-38/E-45-Ausweg ist sie leer).
  *
  * **V-02:** mit Attestierungs-Challenge erzeugt; die Kette wird gegen den Google-Root verifiziert und in der
  * Attestierungsablage gespeichert (Ergebnis „attestiert“/„nicht attestierbar“).
  */
-class KeystoreProtokollSchluessel(quelle: Schluesselquelle, darfErzeugen: () -> Boolean) : ProtokollSchluessel {
-    private val hmac = HmacSchluessel(
-        quelle,
-        Schluesselvorgabe(ALIAS, nurEntsperrt = false, mitAttestierung = true),
-        darfErzeugen,
-    )
+class KeystoreProtokollSchluessel(
+    private val quelle: Schluesselquelle,
+    private val darfErzeugen: () -> Boolean,
+) : ProtokollSchluessel {
+    override fun signieren(daten: ByteArray): ByteArray? = runCatching {
+        val privat = quelle.vorhanden(ALIAS) as? PrivateKey
+            ?: if (darfErzeugen()) quelle.erzeugen(VORGABE) as? PrivateKey else null
+        privat?.let { k ->
+            Signature.getInstance(VERFAHREN).run {
+                initSign(k)
+                update(daten)
+                sign()
+            }
+        }
+    }.getOrNull()
 
-    override fun mac(daten: ByteArray): ByteArray? = hmac.hmac(daten)
+    override fun verifizieren(daten: ByteArray, signatur: ByteArray): Boolean? {
+        // Schlüssel fehlt ⇒ null (nicht prüfbar); eine ungültige/kaputte Signatur ⇒ false (Bruch).
+        val oeffentlich = runCatching { quelle.oeffentlich(ALIAS) }.getOrNull() ?: return null
+        return runCatching {
+            Signature.getInstance(VERFAHREN).run {
+                initVerify(oeffentlich)
+                update(daten)
+                verify(signatur)
+            }
+        }.getOrDefault(false)
+    }
 
     companion object {
-        const val ALIAS: String = "vigil_protokoll_mac"
+        /** E-45: ECDSA-Schlüsselpaar (Signaturen statt HMAC). */
+        const val ALIAS: String = "vigil_protokoll_sig"
+
+        /** Alt (vor E-45): HMAC-Schlüssel – wird beim Ausweg (E-38/E-45) mit gelöscht. */
+        const val ALIAS_ALT: String = "vigil_protokoll_mac"
+
+        /** JCA-Name des Signaturverfahrens (EC P-256 mit SHA-256). */
+        const val VERFAHREN: String = "SHA256withECDSA"
+
+        private val VORGABE = Schluesselvorgabe(ALIAS, nurEntsperrt = false, mitAttestierung = true, paar = true)
     }
 }
 

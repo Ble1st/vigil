@@ -94,13 +94,14 @@ class Exportdienst(private val d: Dienste) {
     var letzterAusweg: Auswegergebnis? = null
         private set
 
-    /** E-38-Lage: Protokollschlüssel rechnet nicht bei nicht leerem Protokoll (Startseite „Achtung“, Seite Export). */
+    /** E-38/E-45-Lage: Schlüssel signiert nicht bei nicht leerem Protokoll (Startseite „Achtung“, Seite Export). */
     fun schluesselFehlt(): Boolean = d.daten.ausweg.noetig()
 
     /**
-     * **E-38:** neuer Protokollschlüssel – nur mit dem **Bestätigungswort** und **frischer PIN im selben Vorgang**
-     * (`Nachweisstelle.mitPin`): alte Kette unprüfbar archiviert, die neue beginnt mit dem verketteten Vermerk
-     * (Zeile SICHERHEIT). Danach ist das Protokoll wieder schreibbar (E-29). Falsches Wort ⇒ keine PIN-Prüfung.
+     * **E-38/E-45:** neuer Protokollschlüssel – nur mit dem **Bestätigungswort** und **frischer PIN im selben
+     * Vorgang** (`Nachweisstelle.mitPin`): alte Kette unprüfbar archiviert, die neue beginnt mit dem verketteten
+     * Vermerk (Zeile SICHERHEIT). Danach ist das Protokoll wieder schreibbar (E-29). Falsches Wort ⇒ keine
+     * PIN-Prüfung. Nach dem Update auf 0.9.3 (E-45) migriert derselbe Vorgang eine HMAC-Kette auf Signaturen.
      */
     fun schluesselNeu(pin: CharArray, wort: String): Pinantwort {
         if (!Bestaetigungswort.passt(wort)) {

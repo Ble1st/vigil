@@ -2,7 +2,7 @@ package de.ble1st.vigil.kern.protokoll
 
 /** Ergebnis der Kettenprüfung (Plan §4.4: „Abbruch“ ≠ „Manipulation“). Positionen sind Dateizeilen ab 1. */
 sealed interface Kettenbefund {
-    /** Lückenlos, jede MAC stimmt (wenn geprüft), Kopf passt. */
+    /** Lückenlos, jede Signatur stimmt (wenn geprüft), Kopf passt. */
     data class Intakt(val zeilen: Int) : Kettenbefund
 
     /**
@@ -14,19 +14,22 @@ sealed interface Kettenbefund {
     /** Manipulation oder Verlust: geänderte, vertauschte, fehlende oder eingeschobene Zeile, Kopf ohne Zeile. */
     data class Bruch(val position: Int, val grund: String) : Kettenbefund
 
-    /** Der Protokollschlüssel rechnet nicht – die MACs sind nicht prüfbar (Ausfall, kein Bruch). */
+    /** Der Protokollschlüssel rechnet nicht – die Signaturen sind nicht prüfbar (Ausfall, kein Bruch). */
     data class Unpruefbar(val grund: String) : Kettenbefund
 }
 
 /**
  * Kettenprüfung ohne Gerät (Warden `data/AuditChain.kt`, `JsonLinesStore.kt`; Plan §4.4, §5.1 #22): rein über
- * die rohen Dateizeilen, den getrennt gespeicherten [Kettenkopf] und – wenn vorhanden – den MAC-Schlüssel.
- * Ohne Schlüssel (Export-Prüfung am Gerät, M6) prüft sie nur Laufnummern und SHA-256-Verkettung.
+ * die rohen Dateizeilen, den getrennt gespeicherten [Kettenkopf] und – wenn vorhanden – den Signatur-Schlüssel
+ * ([ProtokollSchluessel]). Ohne Schlüssel (Export-Prüfung am Gerät, M6; archivierte Ketten E-38/E-45) prüft
+ * sie nur Laufnummern und SHA-256-Verkettung.
  *
  * Regeln:
  * * Nur die **letzte** Zeile darf unlesbar sein (Abbruch); weiter vorn ist eine unlesbare Zeile ein Bruch, denn
  *   der Schreiber schneidet ein unvollständiges Ende vor dem nächsten Anhängen ab ([ProtokollDatei]).
- * * Laufnummern lückenlos aufsteigend, `prev` = SHA-256 der Vorgängerzeile, MAC über den Rumpf.
+ * * Laufnummern lückenlos aufsteigend, `prev` = SHA-256 der Vorgängerzeile, Signatur über den Rumpf (E-45;
+ *   **verify-basiert**, nie byte-verglichen – ECDSA-Signaturen sind nicht deterministisch). Eine Zeile mit
+ *   einem alten HMAC statt einer Signatur (vor E-45) ist mit dem Signaturschlüssel nicht prüfbar, kein Bruch.
  * * Anfang: `n = 1` mit `prev` = [Kette.ANFANG], oder ein gekürzter Anfang, den ein verketteter
  *   [Kuerzungsvermerk] genau belegt (`bis = n − 1`, `letzterHash = prev`; Warden `AuditKuerzung`).
  * * Ende: Kopf = letzte Zeile (intakt) oder genau eine Zeile zurück (Abbruch zwischen Zeile und Kopf);
@@ -45,19 +48,21 @@ object Kettenpruefung {
             unlesbar >= 0 -> bruch(unlesbar + 1, "unlesbare Zeile mitten in der Kette")
             gueltig.isEmpty() && k.n == 0L -> Kettenbefund.Abbruch(1, "erste Zeile unvollständig")
             gueltig.isEmpty() -> bruch(1, "einzige Zeile unlesbar")
-            else -> anfang(gueltig) ?: verkettung(gueltig) ?: macs(gueltig, schluessel)
+            else -> anfang(gueltig) ?: verkettung(gueltig) ?: signaturen(gueltig, schluessel)
                 ?: ende(gueltig, k, letzteUnlesbar)
         }
     }
 
     /**
      * Kopf nach einem Abbruch zwischen Zeile und Kopf nachziehen (Warden `AuditLog.kopfNachziehen`): Ist die
-     * letzte Zeile genau die Nachfolgerin des Kopfes (Laufnummer, Hash, gültige MAC), rückt der Kopf auf sie vor;
-     * sonst bleibt er. Ein fremd angehängter Eintrag besteht die MAC-Prüfung nicht.
+     * letzte Zeile genau die Nachfolgerin des Kopfes (Laufnummer, Hash, gültige Signatur), rückt der Kopf auf
+     * sie vor; sonst bleibt er. Ein fremd angehängter Eintrag besteht die Signatur-Prüfung nicht.
      */
     fun kopfNachziehen(letzteZeile: String?, kopf: Kettenkopf, schluessel: ProtokollSchluessel): Kettenkopf {
         val z = letzteZeile?.let(Kette::lesen) ?: return kopf
-        val folgt = z.n == kopf.n + 1 && z.prev == kopf.hash && Kette.mac(schluessel, Kette.rumpf(z)) == z.mac
+        val sig = Kette.auth(z)
+        val folgt = sig != null && z.n == kopf.n + 1 && z.prev == kopf.hash &&
+            Kette.signaturPruefen(schluessel, Kette.rumpf(z), sig) == true
         return if (folgt) Kette.kopf(z) else kopf
     }
 
@@ -77,16 +82,20 @@ object Kettenpruefung {
         }
     }
 
-    private fun macs(z: List<Kettenzeile>, schluessel: ProtokollSchluessel?): Kettenbefund? =
+    private fun signaturen(z: List<Kettenzeile>, schluessel: ProtokollSchluessel?): Kettenbefund? =
         if (schluessel == null) {
             null
         } else {
             z.withIndex().firstNotNullOfOrNull { (i, zeile) ->
-                val soll = Kette.mac(schluessel, Kette.rumpf(zeile))
+                val sig = zeile.sig
                 when {
-                    soll == null -> Kettenbefund.Unpruefbar("Schlüssel rechnet nicht")
-                    soll != zeile.mac -> bruch(i + 1, "MAC passt nicht")
-                    else -> null
+                    // Alt-Kette (vor E-45): HMAC statt Signatur – mit dem Signaturschlüssel nicht prüfbar.
+                    sig == null -> Kettenbefund.Unpruefbar("Zeile ${zeile.n} trägt einen alten HMAC (vor E-45)")
+                    else -> when (Kette.signaturPruefen(schluessel, Kette.rumpf(zeile), sig)) {
+                        null -> Kettenbefund.Unpruefbar("Schlüssel rechnet nicht")
+                        false -> bruch(i + 1, "Signatur passt nicht")
+                        true -> null
+                    }
                 }
             }
         }

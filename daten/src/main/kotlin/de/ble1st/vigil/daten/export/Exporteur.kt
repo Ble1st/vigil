@@ -15,8 +15,8 @@ import java.util.zip.ZipOutputStream
  * Ergebnis eines Exports.
  *
  * @property zeilen Protokollzeilen im Export; [bisN] Laufnummer der letzten lesbaren (`null` = keine).
- * @property archive archivierte Ketten (E-38) im Export.
- * @property signiert die Signatur rechnete (sonst `mac = null`, E-38-Lage).
+ * @property archive archivierte Ketten (E-38/E-45) im Export.
+ * @property signiert die Signatur rechnete (sonst `signatur = null`, E-38-Lage).
  */
 data class Exportbericht(
     val zeilen: Int,
@@ -29,9 +29,9 @@ data class Exportbericht(
 
 /**
  * **Signierter Export** (M6 Dl. 2, Plan §4.6; ersetzt den einfachen Export aus M3, E-46): Protokoll, Kopf,
- * Lagebericht und die archivierten Ketten (E-38) mit Manifest und HMAC-Signatur ([Exportformat]) als ZIP in ein
- * vom Nutzer gewähltes SAF-Ziel. Protokoll und Kopf werden unter der Sperre der Protokolldatei gelesen, damit Zeile
- * und Kopf zueinander passen. Die Einführung nutzt denselben Exporteur.
+ * Lagebericht und die archivierten Ketten (E-38/E-45) mit Manifest und Signatur (E-45: ECDSA statt HMAC,
+ * [Exportformat]) als ZIP in ein vom Nutzer gewähltes SAF-Ziel. Protokoll und Kopf werden unter der Sperre der
+ * Protokolldatei gelesen, damit Zeile und Kopf zueinander passen. Die Einführung nutzt denselben Exporteur.
  */
 class Exporteur(private val datei: JsonlProtokollDatei, private val schluessel: ProtokollSchluessel) {
     fun schreiben(ziel: OutputStream, lagebericht: ByteArray?, wandMs: Long): Result<Exportbericht> = runCatching {
@@ -58,7 +58,7 @@ class Exporteur(private val datei: JsonlProtokollDatei, private val schluessel: 
             bytes = zeilen.size.toLong(),
             bisN = text.asReversed().firstNotNullOfOrNull(Kette::lesen)?.n,
             archive = inhalt.keys.count { it.startsWith(Exportformat.ARCHIV) && it.endsWith(".jsonl") },
-            signiert = signatur.mac != null,
+            signiert = signatur.signatur != null,
             manifestSha256 = signatur.manifestSha256,
         )
     }

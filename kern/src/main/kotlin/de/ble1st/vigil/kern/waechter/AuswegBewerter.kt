@@ -66,7 +66,8 @@ fun Schluesselstufe?.attestierung(): Schluesselattestierung = when (this) {
  * @property biometrieSchluessel Vigils Biometrie-Schlüssel gültig (Nachweis eingerichtet und nicht durch eine neue
  *   Biometrie entwertet); `false` nimmt den Biometrie-Ausweg weg, `null` = keine Aussage (zählt wie L2).
  * @property protokollSchreibbar E-29: ohne schreibbares Protokoll keine Änderung.
- * @property protokollSchluessel E-38: `vigil_protokoll_mac` rechnet.
+ * @property protokollSchluessel E-38/E-45: `vigil_protokoll_sig` signiert (vor 0.9.3 HMAC ⇒ nach dem Update
+ *   „veraltet“, bis der Ausweg die Kette migriert).
  * @property attestierung V-02: gespeicherter Attestierungszustand (aus der Attestierungsablage); `null` = nicht
  *   gelesen, dann leitet der Bewerter den Zustand aus [schluesselstufe] ab.
  */
@@ -114,8 +115,9 @@ data class Auswegbefund(
  * Biometrie-Ausweg, dieselbe Zählung mit dem angepassten Fakt). Der Export ≤ 7 Tage wird gezeigt, nicht gezählt.
  *
  * Befund ab **WARNUNG** (Zustand, nie Ausfall, keine Ereignisart), wenn weniger als [MINDESTENS] Auswege prüfbar sind,
- * das Protokoll nicht schreibbar ist (E-29), der Protokollschlüssel fehlt (E-38) oder der Schlüssel nur in Software
- * liegt bzw. nicht attestierbar ist (E-45, V-02 – am Emulator erwartet).
+ * das Protokoll nicht schreibbar ist (E-29), der Protokollschlüssel fehlt oder veraltet ist (E-38/E-45 – nach dem
+ * Update auf 0.9.3 steht die HMAC-Kette bis zur Migration) oder der Schlüssel nur in Software liegt bzw. nicht
+ * attestierbar ist (E-45, V-02 – am Emulator erwartet).
  *
  * **V-02 Attestierung:** der Zustand [Schluesselattestierung] kommt als Fakt aus der Attestierungsablage (`:daten`);
  * fehlt er, leitet der Bewerter ihn aus der Keystore-Stufe ab. `NICHT_ATTESTIERBAR` (Software, Emulator, Geräte ohne
@@ -140,7 +142,8 @@ object AuswegBewerter {
             "Fakten nicht lesbar".takeIf { f == null },
             "nur $pruefbar von mindestens $MINDESTENS Auswegen prüfbar".takeIf { f != null && pruefbar < MINDESTENS },
             "Protokoll nicht schreibbar (E-29: keine Änderung möglich)".takeIf { a.protokollSchreibbar == false },
-            "Protokollschlüssel fehlt (E-38: Ausweg auf der Seite Export)".takeIf { a.protokollSchluessel == false },
+            "Protokollschlüssel fehlt oder ist veraltet (E-38/E-45: Ausweg auf der Seite Export)"
+                .takeIf { a.protokollSchluessel == false },
             "Schlüssel nicht attestierbar – ${e45Begruendung(a.schluesselstufe)}, kein Hardware-Nachweis (E-45)"
                 .takeIf { attestierung == Schluesselattestierung.NICHT_ATTESTIERBAR },
         )
@@ -155,8 +158,9 @@ object AuswegBewerter {
 
     /**
      * E-45-Begründung je Keystore-Stufe: Software-Schlüssel können nie attestieren; bei TEE/StrongBox liefert
-     * das Gerät keine Attestierungskette (Core-M6: HMAC-Schlüssel mit Challenge liefern `getCertificateChain`
-     * leer, asymmetrische Schlüssel werden gegen die Google-Wurzel attestiert – gemessen 10.10.2026).
+     * das Gerät keine Attestierungskette (Messung 10.10.2026, damals HMAC-Schlüssel: `getCertificateChain` leer;
+     * asymmetrische Schlüssel attestieren dagegen gegen die Google-Wurzel – seit 0.9.3 ist der
+     * Protokollschlüssel ECDSA, auf dem Core-M6 attestiert).
      */
     private fun e45Begruendung(stufe: Schluesselstufe?): String = when (stufe) {
         Schluesselstufe.SOFTWARE -> "nur Software"

@@ -1,11 +1,13 @@
 package de.ble1st.vigil.kern.protokoll
 
+import kotlinx.serialization.Serializable
+
 /** Ergebnis der Signaturprüfung eines Exports. */
 enum class Signaturbefund {
-    /** HMAC mit dem Protokollschlüssel dieses Geräts stimmt: das Manifest ist seit dem Export unverändert. */
+    /** Signatur (E-45: ECDSA) mit dem Protokollschlüssel stimmt: das Manifest ist seit dem Export unverändert. */
     GUELTIG,
 
-    /** HMAC stimmt nicht: fremdes Gerät, alter Schlüssel (E-38) oder Manifest/Signatur verändert. */
+    /** Signatur stimmt nicht: fremdes Gerät, alter Schlüssel (HMAC vor E-45/E-38), Manifest/Signatur verändert. */
     PASST_NICHT,
 
     /** Der Schlüssel rechnet jetzt nicht (E-38-Lage) oder der Export wurde ohne Signatur geschrieben. */
@@ -14,6 +16,14 @@ enum class Signaturbefund {
     /** `signatur.json` fehlt oder ist unlesbar. */
     FEHLT,
 }
+
+/**
+ * **Alt (vor E-45):** das `signatur.json` der HMAC-Ära (`mac` statt `signatur`, Verfahren „HMAC-SHA256“) – nur
+ * gelesen, um alte Exporte als „alter Schlüssel“ ([Signaturbefund.PASST_NICHT]) statt als „nicht prüfbar“
+ * zu erkennen. Nie geschrieben.
+ */
+@Serializable
+internal data class AlteSignatur(val mac: String? = null)
 
 /** Verhältnis des Exports zur heutigen Kette (Laufnummern und Zeilen-Hashes). */
 sealed interface Praefixbefund {
@@ -54,21 +64,21 @@ enum class Exporturteil {
 /** Eine Datei, die nicht zum Manifest passt. */
 data class Dateifehler(val name: String, val grund: String)
 
-/** Eine archivierte Kette im Export (E-38): nur Verkettung geprüft (ihr Schlüssel ist verloren). */
+/** Eine archivierte Kette im Export (E-38/E-45): nur Verkettung geprüft (ihr Schlüssel ist verloren/archiviert). */
 data class Archivbefund(val name: String, val zeilen: Int, val verkettung: Kettenbefund)
 
 /**
  * Befund einer Exportprüfung (M6 Dl. 2, Seite `ExportPruefen`).
  *
- * @property mitMac die Kette wurde mit dem Schlüssel dieses Geräts (MAC je Zeile) geprüft; `false` = nur Laufnummern
- *   und SHA-256-Verkettung (Signatur passt nicht oder Schlüssel fehlt).
+ * @property mitSignatur die Kette wurde mit dem Schlüssel dieses Geräts (Signatur je Zeile, E-45) geprüft;
+ *   `false` = nur Laufnummern und SHA-256-Verkettung (Signatur passt nicht oder Schlüssel fehlt).
  */
 data class Exportbefund(
     val urteil: Exporturteil,
     val signatur: Signaturbefund,
     val dateifehler: List<Dateifehler>,
     val kette: Kettenbefund?,
-    val mitMac: Boolean,
+    val mitSignatur: Boolean,
     val praefix: Praefixbefund,
     val zeilen: Int,
     val ersteN: Long?,
@@ -83,12 +93,14 @@ data class Exportbefund(
  * **Prüfung eines Exports am selben Gerät** (Plan §4.6, Inventur #65): rein, ohne Datei und ohne Zustand – sie liest
  * nur (E-7: kein Import). Schritte:
  * 1. Manifest lesen; je Datei SHA-256 vergleichen (fehlt, verändert, nicht im Manifest).
- * 2. Signatur: HMAC über das Manifest mit dem Protokollschlüssel ([Exportformat.eingabe]).
- * 3. Kette der enthaltenen Zeilen mit dem Kopf aus dem Export ([Kettenpruefung]) – mit MAC, wenn der Schlüssel
- *    rechnet und zu diesem Export passt; passt schon die MAC der ersten Zeile nicht (fremder/alter Schlüssel), nur
- *    Verkettung, und das Urteil bleibt „Signatur passt nicht“ – nie „intakt“.
+ * 2. Signatur: Signatur (E-45: ECDSA, vor 0.9.3 HMAC) über das Manifest mit dem Protokollschlüssel
+ *    ([Exportformat.eingabe]). Ein Export der HMAC-Ära gilt als „alter Schlüssel“ (passt nicht), ein unsignierter
+ *    als „nicht prüfbar“.
+ * 3. Kette der enthaltenen Zeilen mit dem Kopf aus dem Export ([Kettenpruefung]) – mit Signatur, wenn der
+ *    Schlüssel rechnet und zu diesem Export passt; passt schon die Signatur der ersten Zeile nicht
+ *    (fremder/alter Schlüssel), nur Verkettung, und das Urteil bleibt „Signatur passt nicht“ – nie „intakt“.
  * 4. Präfix: jede Exportzeile mit Laufnummer in der heutigen Kette muss dort byte-gleich (gleicher Hash) stehen.
- * 5. Archive (E-38): nur Verkettung.
+ * 5. Archive (E-38/E-45): nur Verkettung (ihr Schlüssel ist verloren bzw. archiviert).
  */
 object Exportpruefung {
     fun pruefen(dateien: Map<String, ByteArray>, schluessel: ProtokollSchluessel?, heute: List<String>): Exportbefund {
@@ -104,14 +116,14 @@ object Exportpruefung {
         val signatur = signatur(dateien, schluessel)
         val zeilen = text(protokoll)
         val kopf = dateien[Exportformat.KOPF]?.let(::kopf)
-        val (kette, mitMac) = kette(zeilen, kopf, schluessel, signatur)
+        val (kette, mitSignatur) = kette(zeilen, kopf, schluessel, signatur)
         val gelesen = zeilen.mapNotNull(Kette::lesen)
         return Exportbefund(
             urteil = urteil(fehler, signatur, kette),
             signatur = signatur,
             dateifehler = fehler,
             kette = kette,
-            mitMac = mitMac,
+            mitSignatur = mitSignatur,
             praefix = praefix(gelesen, heute.filter { it.isNotEmpty() }.mapNotNull(Kette::lesen)),
             zeilen = zeilen.size,
             ersteN = gelesen.firstOrNull()?.n,
@@ -166,22 +178,30 @@ object Exportpruefung {
         return ausManifest + fremd
     }
 
-    @Suppress("ReturnCount") // fehlt, unlesbar, Urteil
+    @Suppress("ReturnCount") // fehlt, unlesbar, alt/unsigniert, Verfahren, Schlüssel, Ergebnis
     private fun signatur(dateien: Map<String, ByteArray>, schluessel: ProtokollSchluessel?): Signaturbefund {
         val manifest = dateien[Exportformat.MANIFEST] ?: return Signaturbefund.FEHLT
-        val s = dateien[Exportformat.SIGNATUR]?.let { b ->
-            runCatching { Exportformat.json.decodeFromString(Exportsignatur.serializer(), String(b, Charsets.UTF_8)) }
-                .getOrNull()
-        } ?: return Signaturbefund.FEHLT
-        val soll = schluessel?.let { Kette.mac(it, Exportformat.eingabe(manifest)) }
+        val roh = dateien[Exportformat.SIGNATUR] ?: return Signaturbefund.FEHLT
+        val s = runCatching {
+            Exportformat.json.decodeFromString(Exportsignatur.serializer(), String(roh, Charsets.UTF_8))
+        }.getOrNull() ?: return Signaturbefund.FEHLT
+        if (s.signatur == null) {
+            // Unsigned (E-38-Lage) oder alt (HMAC vor E-45): ein alter HMAC-Schlüssel ⇒ passt nicht.
+            val alt = runCatching {
+                Exportformat.json.decodeFromString(AlteSignatur.serializer(), String(roh, Charsets.UTF_8))
+            }.getOrNull()
+            return if (alt?.mac != null) Signaturbefund.PASST_NICHT else Signaturbefund.NICHT_PRUEFBAR
+        }
+        if (s.verfahren != Exportformat.VERFAHREN) return Signaturbefund.PASST_NICHT
+        val ok = schluessel?.let { Kette.signaturPruefen(it, Exportformat.eingabe(manifest), s.signatur) }
         return when {
-            s.mac == null || soll == null -> Signaturbefund.NICHT_PRUEFBAR
-            s.verfahren != Exportformat.VERFAHREN || !gleich(soll, s.mac) -> Signaturbefund.PASST_NICHT
+            ok == null -> Signaturbefund.NICHT_PRUEFBAR
+            !ok -> Signaturbefund.PASST_NICHT
             else -> Signaturbefund.GUELTIG
         }
     }
 
-    /** Mit MAC, solange der Schlüssel zu diesem Export passt; sonst nur Verkettung (siehe Klassenbeschreibung). */
+    /** Mit Signatur, solange der Schlüssel zu diesem Export passt; sonst nur Verkettung (siehe Klasse). */
     @Suppress("ReturnCount") // ohne Schlüssel, fremder Schlüssel, Ergebnis
     private fun kette(
         zeilen: List<String>,
@@ -193,7 +213,7 @@ object Exportpruefung {
         if (schluessel == null || signatur == Signaturbefund.NICHT_PRUEFBAR) return ohne()
         val erste = zeilen.firstOrNull()?.let(Kette::lesen)
         val fremd = signatur != Signaturbefund.GUELTIG && erste != null &&
-            Kette.mac(schluessel, Kette.rumpf(erste)) != erste.mac
+            Kette.signaturPruefen(schluessel, Kette.rumpf(erste), Kette.auth(erste) ?: "") != true
         if (fremd) return ohne()
         val mit = Kettenpruefung.pruefen(zeilen, kopf, schluessel)
         return if (mit is Kettenbefund.Unpruefbar) ohne() else mit to true
@@ -221,16 +241,12 @@ object Exportpruefung {
     private fun text(b: ByteArray): List<String> =
         String(b, Charsets.UTF_8).split('\n').dropLastWhile { it.isEmpty() }
 
-    /** Zeitkonstanter Vergleich der Base64-Texte. */
-    private fun gleich(a: String, b: String): Boolean =
-        java.security.MessageDigest.isEqual(a.toByteArray(Charsets.UTF_8), b.toByteArray(Charsets.UTF_8))
-
     private fun leer(grund: String) = Exportbefund(
         urteil = Exporturteil.KEIN_EXPORT,
         signatur = Signaturbefund.FEHLT,
         dateifehler = emptyList(),
         kette = null,
-        mitMac = false,
+        mitSignatur = false,
         praefix = Praefixbefund.Unbekannt(grund),
         zeilen = 0,
         ersteN = null,

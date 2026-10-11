@@ -55,7 +55,7 @@ class ExportpruefungTest {
         assertEquals(Exporturteil.INTAKT, b.urteil)
         assertEquals(Signaturbefund.GUELTIG, b.signatur)
         assertEquals(Kettenbefund.Intakt(7), b.kette)
-        assertTrue(b.mitMac)
+        assertTrue(b.mitSignatur)
         assertEquals(Praefixbefund.Teil(7), b.praefix)
         assertTrue(b.lagebericht)
         assertEquals(1L to 7L, b.ersteN to b.letzteN)
@@ -65,11 +65,11 @@ class ExportpruefungTest {
     fun `fremder oder alter Schluessel - Signatur passt nicht, Kette nur verkettet geprueft`() {
         val w = Welt(schluessel)
         w.schreiben(4)
-        val fremd = FakeProtokollSchluessel(schluessel = ByteArray(32) { 9 })
+        val fremd = FakeProtokollSchluessel.fremd()
         val b = pruefen(w.export(), w, fremd)
         assertEquals(Exporturteil.SIGNATUR_PASST_NICHT, b.urteil)
         assertEquals(Kettenbefund.Intakt(4), b.kette)
-        assertFalse(b.mitMac)
+        assertFalse(b.mitSignatur)
     }
 
     @Test
@@ -122,7 +122,7 @@ class ExportpruefungTest {
         roh[i] = (roh[i] + delta).toByte()
         val inhalt = export - Exportformat.MANIFEST - Exportformat.SIGNATUR + (Exportformat.PROTOKOLL to roh)
         val manipuliert = if (neuSigniert) {
-            Exportformat.zusammenstellen(inhalt, WAND, FakeProtokollSchluessel(schluessel = ByteArray(32) { 3 }))
+            Exportformat.zusammenstellen(inhalt, WAND, FakeProtokollSchluessel.fremd())
         } else {
             export + (Exportformat.PROTOKOLL to roh)
         }
@@ -164,11 +164,76 @@ class ExportpruefungTest {
         }
     }
 
+    /**
+     * **E-45:** Ein Export der HMAC-Ära (vor 0.9.3: `mac` + Verfahren „HMAC-SHA256“, HMAC-Zeilen) ist am selben
+     * Gerät **„Signatur passt nicht“** (alter Schlüssel) – nie „nicht prüfbar“ und nie „intakt“; seine Kette
+     * wird nur verkettet geprüft. Derselbe alte Export **ohne** Signatur (E-38-Lage damals) ist „nicht prüfbar“.
+     */
+    @Test
+    fun `alter HMAC-Export vor E-45 - Signatur passt nicht, Kette nur verkettet, unsigniert unpruefbar`() {
+        val (zeilen, kopf) = legacyZeilen(4)
+        val roh = zeilen.joinToString("") { it + "\n" }.toByteArray(Charsets.UTF_8)
+        val kopfBytes = Exportformat.json.encodeToString(
+            Exportkopf.serializer(),
+            Exportkopf(1, kopf.n, kopf.hash),
+        ).toByteArray(Charsets.UTF_8)
+        val inhalt = mapOf(
+            Exportformat.PROTOKOLL to roh,
+            Exportformat.KOPF to kopfBytes,
+            Exportformat.LAGE to LAGE,
+        )
+        val manifest = Exportformat.text(Exportformat.manifest(inhalt, WAND))
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").run {
+            init(javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "HmacSHA256"))
+            doFinal(Exportformat.eingabe(manifest))
+        }
+        fun signaturJson(macWert: String?): String {
+            val macFeld = if (macWert == null) "null" else "\"$macWert\""
+            return """{"format":"${Exportformat.FORMAT}",""" +
+                """"verfahren":"HMAC-SHA256","schluessel":"vigil_protokoll_mac",""" +
+                """"manifestSha256":"${Exportformat.sha256(manifest)}",""" +
+                "\"mac\":$macFeld}"
+        }
+        val w = Welt(schluessel)
+        w.schreiben(2)
+        val macB64 = java.util.Base64.getEncoder().encodeToString(mac)
+        val alt = pruefen(
+            inhalt + (Exportformat.MANIFEST to manifest) +
+                (Exportformat.SIGNATUR to signaturJson(macB64).toByteArray()),
+            w,
+        )
+        assertEquals(Signaturbefund.PASST_NICHT, alt.signatur)
+        assertEquals(Exporturteil.SIGNATUR_PASST_NICHT, alt.urteil)
+        assertFalse(alt.mitSignatur)
+        assertEquals(Kettenbefund.Intakt(4), alt.kette)
+        val ohne = pruefen(
+            inhalt + (Exportformat.MANIFEST to manifest) +
+                (Exportformat.SIGNATUR to signaturJson(null).toByteArray()),
+            w,
+        )
+        assertEquals(Signaturbefund.NICHT_PRUEFBAR, ohne.signatur)
+        assertEquals(Exporturteil.UNPRUEFBAR, ohne.urteil)
+    }
+
+    /** Eine Alt-Kette (vor E-45): Zeilen mit `mac` statt `sig`, verkettet über [Kette.hash]. */
+    private fun legacyZeilen(anzahl: Int): Pair<List<String>, Kettenkopf> {
+        var prev = Kette.ANFANG
+        val zeilen = (1..anzahl).map { n ->
+            val z = Kettenzeile(
+                n.toLong(), 1_000L + n, 10L + n, Eintragstyp.REAKTION.name, "alt $n", prev,
+                mac = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { n.toByte() }),
+            )
+            prev = Kette.hash(z)
+            Kette.text(z)
+        }
+        return zeilen to Kettenkopf(anzahl.toLong(), prev)
+    }
+
     @Test
     fun `nach einem Schluesselwechsel beginnt die heutige Kette neu - Export weicht ab 1 ab, Archiv verkettet`() {
         val alt = Welt(schluessel)
         alt.schreiben(5)
-        val neu = Welt(FakeProtokollSchluessel(schluessel = ByteArray(32) { 5 }))
+        val neu = Welt(FakeProtokollSchluessel.fremd())
         neu.schreiben(2)
         val export = alt.export()
         val b = Exportpruefung.pruefen(export, neu.schluessel, neu.datei.zeilen())

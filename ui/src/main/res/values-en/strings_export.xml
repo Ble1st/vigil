@@ -19,9 +19,9 @@
     <string name="ex_archiv">Archived chains</string>
     <string name="ex_archiv_text">After a new log key (E-38) the old chain remains archived unverifiable: unchanged, write-protected and included in every export.</string>
     <string name="ex_bytes">%1$d bytes</string>
-    <string name="ex_e38_titel">Log key missing</string>
+    <string name="ex_e38_titel">Log key missing or outdated</string>
     <string name="ex_e38_badge">Log not verifiable</string>
-    <string name="ex_e38_text">The key Vigil signs the log with is lost or unusable. As long as it is missing, Vigil writes no entries and refuses changes. Export the old log first. Then you can create a new key with the confirmation word and PIN: the old chain is archived unverifiable, the new one begins with a note pointing to its end.</string>
+    <string name="ex_e38_text">The key Vigil signs the log with is lost, unusable or outdated (before version 0.9.3: HMAC – since 0.9.3 Vigil signs with an ECDSA key pair, E-45). As long as no current key works, Vigil writes no entries and refuses changes. Export the old log first. Then you can create a new key with the confirmation word and PIN: the old chain is archived unverifiable, the new one begins with a note pointing to its end.</string>
     <string name="ex_e38_knopf">Create new key (word and PIN)</string>
     <string name="ex_e38_fertig">Confirmed. See state for the result – the log is writable again when no more hint appears.</string>
     <string name="ex_pruefen_titel">Check export file</string>
@@ -44,7 +44,7 @@
     <string name="ex_s_nicht_pruefbar">not verifiable (key missing or export unsigned)</string>
     <string name="ex_s_fehlt">missing</string>
     <string name="ex_kette">Chain</string>
-    <string name="ex_ohne_mac">(only chaining, without key)</string>
+    <string name="ex_ohne_signatur">(only chaining, without signature check)</string>
     <string name="ex_k_intakt">intact (%1$d entries)</string>
     <string name="ex_k_abbruch">Interruption at entry %1$d: %2$s</string>
     <string name="ex_k_bruch">BREAK at entry %1$d: %2$s</string>
@@ -59,8 +59,8 @@
     <string name="ex_beweis">The signature proves only immutability relative to this device (log key in the keystore).</string>
     <string name="lage_export_faellig">due</string>
     <string name="lage_schluessel">Log key</string>
-    <string name="lage_schluessel_fehlt">missing – recovery option on the Export page</string>
-    <string name="start_satz_schluessel">The log key is missing – the log is not verifiable. The recovery option is on the Export page.</string>
+    <string name="lage_schluessel_fehlt">missing or outdated – recovery option on the Export page</string>
+    <string name="start_satz_schluessel">The log key is missing or outdated – the log is not verifiable. The recovery option is on the Export page.</string>
     <string name="start_schluessel_weg">To the Export page</string>
     <string name="prot_export">Export</string>
     <string name="prot_export_pruefen">Verify export</string>

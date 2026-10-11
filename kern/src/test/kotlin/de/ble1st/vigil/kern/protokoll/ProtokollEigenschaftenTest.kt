@@ -26,7 +26,7 @@ class ProtokollEigenschaftenTest {
     }
 
     /** Feld-Mutationen einer gelesenen Zeile (jede ändert den Wert sicher). */
-    private enum class Feld { N, WAND, LAUF, TYP, INHALT, PREV, MAC, ZEICHEN }
+    private enum class Feld { N, WAND, LAUF, TYP, INHALT, PREV, SIG, ZEICHEN }
 
     private fun mutieren(zeile: String, feld: Feld, wahl: Int, zeichen: Char): String {
         val z = Kette.lesen(zeile)!!
@@ -37,7 +37,10 @@ class ProtokollEigenschaftenTest {
             Feld.TYP -> Kette.text(z.copy(typ = z.typ + "_"))
             Feld.INHALT -> Kette.text(z.copy(inhalt = z.inhalt + zeichen))
             Feld.PREV -> Kette.text(z.copy(prev = (if (z.prev[0] == 'f') "e" else "f") + z.prev.drop(1)))
-            Feld.MAC -> Kette.text(z.copy(mac = z.mac.dropLast(2) + if (z.mac.endsWith("AA")) "AB" else "AA"))
+            Feld.SIG -> {
+                val sig = checkNotNull(z.sig)
+                Kette.text(z.copy(sig = sig.dropLast(2) + if (sig.endsWith("AA")) "AB" else "AA"))
+            }
             Feld.ZEICHEN -> {
                 val i = wahl % zeile.length
                 val neu = if (zeile[i] == zeichen) (zeichen + 1) else zeichen

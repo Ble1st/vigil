@@ -35,6 +35,7 @@ import de.ble1st.vigil.design.komponenten.StatusAussage
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.R
@@ -234,8 +235,8 @@ private fun Detail(k: Kettenzeile, onSchliessen: () -> Unit) {
                 Text(k.inhalt, style = VigilTypo.code)
                 Text(stringResource(R.string.prot_feld_prev), style = MaterialTheme.typography.titleSmall)
                 Text(k.prev, style = VigilTypo.code)
-                Text(stringResource(R.string.prot_feld_mac), style = MaterialTheme.typography.titleSmall)
-                Text(k.mac, style = VigilTypo.code)
+                Text(stringResource(R.string.prot_feld_sig), style = MaterialTheme.typography.titleSmall)
+                Text(Kette.auth(k) ?: "–", style = VigilTypo.code)
             }
         },
         confirmButton = { Button(onClick = onSchliessen) { Text(stringResource(R.string.verstanden)) } },

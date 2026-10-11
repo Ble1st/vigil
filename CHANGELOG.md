@@ -1,5 +1,35 @@
 # Änderungen
 
+## 0.9.3 – E-45: Signaturen statt HMAC (versionCode 16) – 10.10.2026
+
+- **E-45 umgesetzt (Nutzer-Go): Signaturen statt HMAC.** Der Protokollschlüssel ist jetzt ein
+  ECDSA-P-256-Schlüsselpaar `vigil_protokoll_sig` (Keystore, SIGN|VERIFY, ohne Nutzer-Authentifizierung,
+  mit Attestierungs-Challenge wie V-02). Auf dem Core-M6 attestiert das Paar gegen die gepinnte
+  Google-Wurzel – der E-45-Mangel („nicht attestierbar“, damals: HMAC-Schlüssel ohne Kette) ist nach
+  der Migration behoben. Am Emulator bleibt der Schlüssel SOFTWARE ⇒ „nicht attestierbar“ (erwartet).
+- **Port:** `ProtokollSchluessel` ist `signieren(daten)` + `verifizieren(daten, sig)` – verify-basiert,
+  nie byte-verglichen (ECDSA ist nicht deterministisch). `Kettenzeile` trägt `sig` (Base64); das alte
+  `mac`-Feld bleibt **nur lesbar** für archivierte Ketten (E-38/E-45), `Kette.hash` deckt
+  `sig ?: mac` ab, das Rumpf-Format `vigil-protokoll/1` bleibt (Verkettung der Alt-Ketten prüfbar).
+  Eine Zeile mit altem HMAC ist mit dem Signaturschlüssel „nicht prüfbar“, kein Bruch.
+- **Migration:** Der bestehende E-38-Ausweg (Bestätigungswort + frische PIN, Seite Export) migriert
+  eine HMAC-Kette: alter HMAC-Schlüssel (`vigil_protokoll_mac`) und Signaturschlüssel werden
+  gelöscht, die alte Kette unprüfbar archiviert, die neue beginnt mit dem verketteten Vermerk
+  (Text unverändert, Rücklesen bleibt kompatibel). Vor der Migration meldet der Ausweg-Bewerter
+  „Protokollschlüssel fehlt oder ist veraltet (E-38/E-45)“.
+- **Export-Signatur-Schema:** `signatur.json` trägt `signatur` (ECDSA, Base64) statt `mac`,
+  Verfahren `ECDSA-P256-SHA256`, Schlüssel `vigil_protokoll_sig`; ZIP-Format bleibt
+  `vigil-export/1`. Alte HMAC-Exporte werden als „Signatur passt nicht (alter Schlüssel)“
+  erkannt, alte unsignierte als „nicht prüfbar“. `Exportbefund.mitMac` heißt `mitSignatur`.
+- **Strings:** Ausweg-Abschnitt, Lage/Start („fehlt oder veraltet“), de/en; `ex_ohne_mac` →
+  `ex_ohne_signatur`.
+- **Tests:** `FakeProtokollSchluessel` mit echte EC-Paar (signieren/verifizieren);
+  `ProtokollTest` „Signatur ist verify-basiert“ + „Legacy-Zeilen bleiben lesbar und verkettet
+  prüfbar“; `ExportpruefungTest` „alter HMAC-Export vor E-45“; `SchluesselauswegTest` „E-45
+  Migration“ (HMAC-Kette archiviert, HMAC-Schlüssel gelöscht, neue Kette signiert);
+  `SchluesselTest` ECDSA-Paar; `ProtokollEigenschaftenTest` Feld SIG.
+- Update-Probe jetzt 0.9.3-probe (vc 17).
+
 ## 0.9.2 – Ausweg-Gründe präzise, Permission-Sperrung live geprüft (versionCode 15) – 10.10.2026
 
 - **Anzeige (Core-M6):** Die Ausweg-Seite nannte „fehlt“ ohne Grund – täuschend, wo „fehlt“ eine
