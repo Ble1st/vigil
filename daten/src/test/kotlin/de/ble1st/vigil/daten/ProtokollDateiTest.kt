@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
 import de.ble1st.vigil.kern.protokoll.ProtokollDatei
+import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollschreiber
 import de.ble1st.vigil.testing.FakeProtokollSchluessel
 import org.junit.Assert.assertArrayEquals
@@ -29,7 +30,7 @@ class ProtokollDateiTest {
     val tmp = TemporaryFolder()
 
     private fun welt(
-        schluessel: FakeProtokollSchluessel = FakeProtokollSchluessel(),
+        schluessel: ProtokollSchluessel = FakeProtokollSchluessel(),
         hoechstBytes: Long = JsonlProtokollDatei.HOECHST_BYTES,
         hoechstZeilen: Int = 2000,
         vorUmbenennen: () -> Unit = {},
@@ -208,6 +209,83 @@ class ProtokollDateiTest {
         File(tmp.root, JsonlProtokollDatei.KOPF).writeText("kaputt")
         assertNull("unlesbarer Kopf gilt als leer", w.datei.kopf())
         assertTrue(w.start.pruefen().vorher is Kettenbefund.Abbruch)
+    }
+
+    @Test
+    fun `zeilenUndKopf liest Zeilen und Kopf in einem Schritt (Bugfind N22)`() {
+        val w = welt()
+        w.schreiben(3)
+        val (zeilen, kopf) = w.datei.zeilenUndKopf()
+        assertEquals(w.datei.zeilen(), zeilen)
+        assertEquals(w.datei.kopf(), kopf)
+        assertEquals(Kettenbefund.Intakt(3), w.protokoll.pruefen())
+    }
+
+    @Test
+    fun `E-29-Retry landet trotz endeBereinigen-Reparatur (Bugfind N20)`() {
+        // Datei endet mit einer vollständigen Zeile ohne Zeilenende (Stromausfall) und ist voll.
+        val w0 = welt(hoechstBytes = 10_000_000)
+        w0.schreiben(10)
+        val z = checkNotNull(Kette.anhaengen(checkNotNull(w0.datei.kopf()), w0.eintrag("elfte"), w0.schluessel))
+        w0.roh(Kette.text(z).toByteArray())
+        // Neue Instanz mit knapper Obergrenze: die nächste Zeile passt nicht mehr. Genug Zeilen, damit
+        // die E-29-Notkürzung (Halbierung plus Vermerk) danach noch Platz für den Retry lässt.
+        val voll = welt(w0.schluessel, hoechstBytes = w0.datei.laenge() + 1)
+        val r = voll.protokoll.eintragen(voll.eintrag("zwölfte"))
+        assertTrue("$r", r.isSuccess)
+        // Der Eintrag landet (die Reparatur allein zählt nicht als „gelandet“), nach Kürzung.
+        assertTrue(voll.datei.zeilen().any { it.contains("zwölfte") })
+        assertEquals(Kettenbefund.Intakt(voll.datei.zeilen().size), voll.protokoll.pruefen())
+    }
+
+    @Test
+    fun `unterbrochene Archivierung wird abgeschlossen - Marker allein, nichts verschoben (Bugfind M4)`() {
+        val w = welt()
+        w.schreiben(3)
+        // Stromausfall direkt nach dem Marker: nichts verschoben, Kette noch da.
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText(JsonlProtokollDatei.MARKER_ARCHIVIEREN + ":halb")
+        val b = welt(w.schluessel).start.pruefen()
+        assertEquals("unterbrochene Archivierung (halb) abgeschlossen", b.uebergang)
+        val neu = welt(w.schluessel)
+        assertTrue(neu.datei.leer())
+        assertNull(neu.datei.kopf())
+        assertEquals(2, neu.datei.archive().size) // kette-….jsonl + kette-….kopf.json
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
+        neu.schreiben(1)
+        assertEquals(Kettenbefund.Intakt(1), neu.protokoll.pruefen())
+    }
+
+    @Test
+    fun `halb archivierte Kette - Datei verschoben, Kopf nicht - wird beim Start geheilt (Bugfind M4)`() {
+        val w = welt()
+        w.schreiben(3)
+        // Stromausfall mitten im Übergang: Marker + Datei schon verschoben, Kopf noch da.
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText(JsonlProtokollDatei.MARKER_ARCHIVIEREN + ":halb")
+        val archiv = File(tmp.root, JsonlProtokollDatei.ARCHIV).apply { mkdirs() }
+        assertTrue(File(tmp.root, JsonlProtokollDatei.DATEI).renameTo(File(archiv, "halb.jsonl")))
+        val b = welt(w.schluessel).start.pruefen()
+        assertEquals("unterbrochene Archivierung (halb) abgeschlossen", b.uebergang)
+        val neu = welt(w.schluessel)
+        assertTrue(neu.datei.leer())
+        assertNull(neu.datei.kopf())
+        assertEquals(2, neu.datei.archive().size)
+        neu.schreiben(1)
+        assertEquals(Kettenbefund.Intakt(1), neu.protokoll.pruefen())
+    }
+
+    @Test
+    fun `unterbrochene Loeschung wird beim Start abgeschlossen (Bugfind M4)`() {
+        val w = welt()
+        w.schreiben(3)
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText(JsonlProtokollDatei.MARKER_LOESCHEN)
+        val b = welt(w.schluessel).start.pruefen()
+        assertEquals("unterbrochene Löschung abgeschlossen", b.uebergang)
+        val neu = welt(w.schluessel)
+        assertTrue(neu.datei.leer())
+        assertNull(neu.datei.kopf())
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
+        neu.schreiben(1)
+        assertEquals(Kettenbefund.Intakt(1), neu.protokoll.pruefen())
     }
 
     @Test

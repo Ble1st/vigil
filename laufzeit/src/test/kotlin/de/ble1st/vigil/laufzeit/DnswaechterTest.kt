@@ -69,7 +69,8 @@ class DnswaechterTest {
     private val hostSetzungen = mutableListOf<String>()
     private var opportunistischGesetzt = 0
 
-    private val w = Dnswaechter(
+    /** Neue Instanz über dieselben geteilten Zustände – auch für den simulierten Prozesstod (M3). */
+    private fun neuerWaechter() = Dnswaechter(
         dnsStand = {
             check(!standWirft) { "lesen gestört" }
             modus to host
@@ -99,6 +100,8 @@ class DnswaechterTest {
         warten = { _, a -> a() },
         verantwortlich = { verantwortlich },
     )
+
+    private val w = neuerWaechter()
 
     private val stand: Gesundheitseintrag get() = gesundheit.stand().von(Waechter.DNS_GESUNDHEIT)
 
@@ -141,7 +144,8 @@ class DnswaechterTest {
         assertEquals("Netz nicht validiert – Nachmessung läuft", w.pruefen())
         assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, modus)
         assertEquals(1, opportunistischGesetzt)
-        assertEquals(setOf("${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$HOST:${uhr.wand}"), merker.eintraege)
+        // N3: der Rollback-Merker trägt die Laufuhr (uhr.lauf), nicht die verstellbare Wanduhr.
+        assertEquals(setOf("${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$HOST:${uhr.lauf}"), merker.eintraege)
         assertEquals(1, befunde.size)
         assertEquals(Waechter.DNS_GESUNDHEIT.titel, befunde[0].quelle)
         assertEquals(Befundart.ZUSTAND, befunde[0].art)
@@ -160,6 +164,26 @@ class DnswaechterTest {
         assertEquals(0, opportunistischGesetzt)
         assertEquals("dns.alt.example", host)
         assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME, modus)
+    }
+
+    @Test
+    fun `Armung ueberlebt einen Prozesstod - Rollback nutzt den gespeicherten Vor-Zustand (Bugfind M3)`() {
+        // Grace-Prüfung beurteilt nicht (KEIN_INTERNET), die Armung bleibt im Merker.
+        netz = NetzZustand.KEIN_INTERNET
+        arm(vorherModus = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME, vorherHost = "dns.alt.example")
+        val armEintrag = "${Massnahmentabelle.DNS_ARM_PREFIX}$HOST:" +
+            "${DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME}:dns.alt.example"
+        assertEquals(setOf(armEintrag), merker.eintraege)
+        // Prozesstod: neue Instanz, die Armung ist nur noch im Merker.
+        val nachTod = neuerWaechter()
+        netz = NetzZustand.DNS_KAPUTT
+        nachTod.pruefen()
+        // Rollback stellt den früheren strengen Anbieter wieder her, nicht „opportunistisch“.
+        assertEquals(listOf("dns.alt.example"), hostSetzungen)
+        assertEquals(0, opportunistischGesetzt)
+        assertEquals("dns.alt.example", host)
+        // Armung und Rollback-Merker (N3: Laufuhr) sind danach sauber.
+        assertEquals(setOf("${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$HOST:${uhr.lauf}"), merker.eintraege)
     }
 
     @Test

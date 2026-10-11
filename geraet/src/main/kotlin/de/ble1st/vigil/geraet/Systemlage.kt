@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityManager
+import android.view.autofill.AutofillManager
 import android.view.inputmethod.InputMethodManager
 
 /**
@@ -59,6 +60,12 @@ interface Systemlage {
 
     /** Bedienungshilfe einer Dritt-App aktiv (nicht `FLAG_SYSTEM`) – FrischePin: Einmal-Token (E-31). */
     fun fremdeBedienungshilfe(): Boolean
+
+    /** Benachrichtigungszugriff einer Dritt-App eingetragen – FrischePin: Einmal-Token (E-31, Bugfind N9). */
+    fun fremderBenachrichtigungszugriff(): Boolean
+
+    /** Autofill-Dienst einer Dritt-App aktiv – FrischePin: Einmal-Token (E-31, Bugfind N9). */
+    fun fremderAutofill(): Boolean
 }
 
 /**
@@ -148,6 +155,25 @@ class AndroidSystemlage(context: Context) : Systemlage {
         .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         .any { (it.resolveInfo.serviceInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
 
+    override fun fremderBenachrichtigungszugriff(): Boolean =
+        Settings.Secure.getString(app.contentResolver, BENACHRICHTIGUNGSZUGRIFF)
+            ?.split(':')?.map { it.substringBefore('/').trim() }
+            ?.any(::fremdInstalliert) == true
+
+    override fun fremderAutofill(): Boolean {
+        val flach = runCatching { app.getSystemService(AutofillManager::class.java)?.autofillServiceComponentName }
+            .getOrNull()?.flattenToString()
+            ?: Settings.Secure.getString(app.contentResolver, AUTOFILL_DIENST)?.takeIf { it.isNotBlank() }
+        return fremdInstalliert(flach?.substringBefore('/')?.trim())
+    }
+
+    /** Installiert (ein getragener, aber deinstallierter Dienst zählt nicht) und keine System-App. */
+    private fun fremdInstalliert(paket: String?): Boolean {
+        val info = paket?.takeIf { it.isNotEmpty() }
+            ?.let { runCatching { pm.getApplicationInfo(it, 0) }.getOrNull() }
+        return info != null && (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
+    }
+
     private fun telefon(): TelephonyManager =
         app.getSystemService(TelephonyManager::class.java) ?: throw UnsupportedOperationException("keine Telefonie")
 
@@ -159,6 +185,12 @@ class AndroidSystemlage(context: Context) : Systemlage {
     private companion object {
         const val APK_URI = "content://de.ble1st.vigil/x.apk"
         const val APK_TYP = "application/vnd.android.package-archive"
+
+        /** `Settings.Secure.ENABLED_NOTIFICATION_LISTENERS` (im SDK versteckt). */
+        const val BENACHRICHTIGUNGSZUGRIFF: String = "enabled_notification_listeners"
+
+        /** `Settings.Secure.AUTOFILL_SERVICE` (im SDK versteckt). */
+        const val AUTOFILL_DIENST: String = "autofill_service"
         val AUCH_VERSTECKT: PackageManager.ApplicationInfoFlags =
             PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_UNINSTALLED_PACKAGES.toLong())
         val MIT_RECHTEN: PackageManager.PackageInfoFlags =

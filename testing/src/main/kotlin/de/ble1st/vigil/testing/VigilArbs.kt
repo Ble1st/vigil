@@ -95,6 +95,9 @@ object VigilArbs {
             simBereit = Arb.boolean().orNull(0.2).bind(),
             notfallRechteFehlen = teilmenge(NOTFALL, 2).orNull(0.2).bind(),
             frpKonten = Arb.int(0..2).orNull(0.2).bind(),
+            // N1: nur der lesbare Bereich (true/false); `null` (unlesbar ⇒ fail-closed) ist in
+            // M7PruefstelleTest einzeln gepinnt und würde die meisten Eigenschaften verletzen.
+            selbstupdateOffen = Arb.boolean().bind(),
         )
     }
 

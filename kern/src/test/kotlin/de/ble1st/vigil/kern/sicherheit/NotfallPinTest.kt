@@ -122,6 +122,37 @@ class NotfallPinTest {
         assertEquals(Pinantwort.Bestanden, dritte.pinPruefen(pin(HAUPT)))
     }
 
+    /**
+     * **Bugfind H1:** Die Notfall-Sperre (#43/E-83) gilt auch für den Code-Pfad – `codeVorpruefen` und
+     * `pinMitCode` dürfen während der Sperre weder prüfen noch eine neue PIN setzen; sonst wäre die Sperre
+     * „jede Eingabe falsch bis zum Neustart“ über „PIN vergessen“ aufgehoben, ohne dass der Notfall-PIN-Inhaber
+     * etwas merkt.
+     */
+    @Test
+    fun `H1 Notfall-Sperre blockiert auch codeVorpruefen und pinMitCode`() {
+        einrichten()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        // Ohne Sperre funktioniert der Code-Pfad normal.
+        assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(codes[0].toCharArray()))
+        val neu = pin("693825")
+        assertEquals(PinNeuMitCode.Gesetzt(4), stelle.pinMitCode(codes[0].toCharArray(), neu, neu.copyOf()))
+        // Frische Codes für die Sperr-Phase.
+        val frische = requireNotNull(stelle.codesErzeugen(ersetzen = true))
+        // Notfall-PIN auslösen ⇒ Sperre bis zum Neustart.
+        assertTrue(stelle.pinPruefen(pin(NOTFALL)) is Pinantwort.Falsch)
+        // H1: der Code-Pfad antwortet wie „falsch“ (zählt als Fehlversuch) und setzt keine PIN.
+        assertTrue(stelle.codeVorpruefen(frische[0].toCharArray()) is Pinantwort.Falsch)
+        val r = stelle.pinMitCode(frische[0].toCharArray(), pin("271840"), pin("271840"))
+        assertTrue(r is PinNeuMitCode.CodeAbgelehnt) { "$r" }
+        assertTrue((r as PinNeuMitCode.CodeAbgelehnt).antwort is Pinantwort.Falsch)
+        // Neuer Boot hebt die Sperre auf: die alte PIN gilt, die PIN wurde nicht heimlich geändert,
+        // der Code ist nicht verbraucht.
+        boot = 2L
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(pin("693825")))
+        assertTrue(stelle.pinPruefen(pin("271840")) is Pinantwort.Falsch)
+        assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(frische[0].toCharArray()))
+    }
+
     @Test
     fun `PIN-Wechsel und PIN vergessen behalten die Notfall-PIN`() {
         einrichten()

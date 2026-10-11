@@ -47,4 +47,23 @@ class PinBremseTest {
         val etwasSpaeter = nachNeustart.copy(laufMs = 30_000, wandMs = nachNeustart.wandMs + 29_000)
         assertTrue(PinBremse.pruefen(a.stand, etwasSpaeter).gesperrt)
     }
+
+    @Test
+    fun `abgelaufene Sperre lebt nach einem Neustart nicht wieder auf (Bugfind M6)`() {
+        val s = nach(5) // 30 s Sperre bei t0
+        // Beide Uhren abgelaufen.
+        val abgelaufen = Zeitpunkt(wandMs = t0.wandMs + 31_000, laufMs = t0.laufMs + 31_000, boot = 3)
+        val a = PinBremse.pruefen(s, abgelaufen)
+        assertFalse(a.gesperrt)
+        assertEquals(s, a.stand)
+        // Neustart nach dem Ablauf: keine Erneuerung in voller Länge (sonst Sperre nach jedem Boot).
+        val nachNeustart = abgelaufen.copy(laufMs = 1_000, boot = 4)
+        val b = PinBremse.pruefen(a.stand, nachNeustart)
+        assertFalse(b.gesperrt) { "abgelaufene Sperre darf nicht re-armed werden: $b" }
+        assertEquals(a.stand, b.stand)
+        // Eine noch laufende Sperre wird dagegen erneuert (siehe Test oben).
+        val laufend = PinBremse.pruefen(s, t0.copy(boot = 4, laufMs = 1_000))
+        assertTrue(laufend.gesperrt)
+        assertEquals(30_000L, laufend.restMs)
+    }
 }

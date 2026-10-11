@@ -41,6 +41,15 @@ sealed interface Endebefund {
  * Null-Bytes aus einem Stromausfall, Warden `JsonLinesStore`) wird abgeschnitten. So können unlesbare Zeilen nur
  * am Ende stehen.
  *
+ * **Übergänge (Bugfind M4):** [archivieren] und [loeschen] sind zwei Schritte und damit nicht crash-atomar. Ein
+ * Marker (`.uebergang`) wird **vor** dem ersten Schritt geschrieben und nach dem letzten gelöscht;
+ * [uebergangAbschliessen] schließt einen unterbrochenen Übergang beim Start ab – sonst entstünde aus dem halb
+ * vollzogenen Schritt ein dauerhafter falscher Bruch („Datei leer, Kopf n=…“).
+ *
+ * **Bekanntes Limit (K9):** Der Kopf ist nicht selbst signiert. Eine Manipulation des Kopfes ohne Datei-Rollback
+ * bricht die Kettenprüfung (Bruch); Kopf und Datei gemeinsam zu manipulieren, erfordert Schreibzugriff auf den
+ * App-privaten Speicher (root) – außerhalb des Bedrohungsmodells.
+ *
  * [ersetzen] (nur für die Kürzung) tauscht die Datei atomar. Alle Methoden sind über die Instanz synchronisiert;
  * je Verzeichnis darf es nur eine Instanz im Prozess geben.
  *
@@ -61,6 +70,7 @@ class JsonlProtokollDatei internal constructor(
     val archivVerzeichnis: File = File(verzeichnis, ARCHIV)
     private val ersatz = AtomareDatei(datei, vorUmbenennen)
     private val kopfDatei = AtomareDatei(File(verzeichnis, KOPF))
+    private val markerDatei = AtomareDatei(File(verzeichnis, MARKER))
 
     @Volatile
     private var reserve = false
@@ -127,6 +137,10 @@ class JsonlProtokollDatei internal constructor(
     override fun kopf(): Kettenkopf? = runCatching {
         kopfDatei.lesen()?.let { json.decodeFromString(KopfForm.serializer(), String(it, Charsets.UTF_8)) }
     }.getOrNull()?.takeIf { it.v == KOPF_VERSION }?.let { Kettenkopf(it.n, it.hash) }
+
+    /** Zeilen und Kopf in einem Schritt (ein Lock) – für die Kettenprüfung (Bugfind N22, sonst TOCTOU). */
+    @Synchronized
+    fun zeilenUndKopf(): Pair<List<String>, Kettenkopf?> = zeilen() to kopf()
 
     @Synchronized
     override fun anhaengen(zeile: String): Result<Unit> = runCatching<Unit> {
@@ -196,6 +210,9 @@ class JsonlProtokollDatei internal constructor(
      * **E-38:** Protokoll und Kopf unverändert nach `archiv/<name>.jsonl` bzw. `archiv/<name>.kopf.json` verschieben
      * (Umbenennen im selben Dateisystem, dann `fsync` beider Verzeichnisse), schreibgeschützt. Danach ist die Datei
      * leer – die nächste Zeile beginnt eine neue Kette. Nur der Schlüsselverlust-Ausweg ruft das auf.
+     *
+     * Crash-atomar über einen Marker (Bugfind M4): vor dem ersten Schritt steht `.uebergang`, nach dem letzten
+     * ist er weg; [uebergangAbschliessen] schließt einen unterbrochenen Übergang beim Start ab.
      */
     @Synchronized
     fun archivieren(name: String): Result<File> = runCatching {
@@ -204,17 +221,11 @@ class JsonlProtokollDatei internal constructor(
         val ziel = File(archivVerzeichnis, "$name.jsonl")
         val kopfZiel = File(archivVerzeichnis, name + KOPF_ENDUNG)
         require(!ziel.exists() && !kopfZiel.exists()) { "Archiv $name gibt es schon" }
-        if (datei.isFile) {
-            check(datei.renameTo(ziel)) { "Protokoll nicht archivierbar" }
-            ziel.setReadOnly()
-        }
-        val kopfAlt = File(verzeichnis, KOPF)
-        if (kopfAlt.isFile) {
-            check(kopfAlt.renameTo(kopfZiel)) { "Kopf nicht archivierbar" }
-            kopfZiel.setReadOnly()
-        }
+        markerDatei.schreiben(markerText(MARKER_ARCHIVIEREN, name)).getOrThrow()
+        dateienArchivieren(name)
         Dauerhaft.verzeichnis(archivVerzeichnis)
         Dauerhaft.verzeichnis(verzeichnis)
+        markerLoeschen()
         gezaehltBei = -1L
         ziel
     }
@@ -222,18 +233,85 @@ class JsonlProtokollDatei internal constructor(
     /**
      * **E-108:** Löscht Protokoll, Kopf und archivierte Ketten (E-38) endgültig (Nutzerfunktion „Protokoll
      * löschen“, DSGVO Art. 17). Danach ist die Datei leer – die nächste Zeile beginnt eine neue Kette.
+     * Crash-atomar über einen Marker (Bugfind M4), siehe [archivieren].
      */
     @Synchronized
     fun loeschen(): Result<Unit> = runCatching {
+        markerDatei.schreiben(markerText(MARKER_LOESCHEN)).getOrThrow()
+        dateienLoeschen()
+        markerLoeschen()
+        gezaehlt = 0
+        gezaehltBei = -1L
+    }
+
+    /**
+     * Schließt einen durch Stromausfall unterbrochenen Übergang ab (Bugfind M4): Marker `archivieren:<name>`
+     * oder `loeschen`. Liefert eine Beschreibung des Abschlusses oder `null`, wenn kein Marker vorliegt.
+     * Wirft bei Ein-/Ausgabefehlern; ein unlesbarer Marker wird entfernt (vor dem ersten Schritt geschrieben ⇒
+     * nichts verschoben oder gelöscht).
+     */
+    @Synchronized
+    fun uebergangAbschliessen(): String? {
+        val text = markerDatei.lesen()?.let { String(it, Charsets.UTF_8) } ?: return null
+        return when {
+            text.startsWith(MARKER_ARCHIVIEREN + ":") -> {
+                val name = text.removePrefix(MARKER_ARCHIVIEREN + ":")
+                require(NAME.matches(name)) { "ungültiger Archivname im Marker" }
+                Dauerhaft.anlegen(archivVerzeichnis)
+                dateienArchivieren(name)
+                Dauerhaft.verzeichnis(archivVerzeichnis)
+                Dauerhaft.verzeichnis(verzeichnis)
+                markerLoeschen()
+                gezaehltBei = -1L
+                "unterbrochene Archivierung ($name) abgeschlossen"
+            }
+            text == MARKER_LOESCHEN -> {
+                dateienLoeschen()
+                markerLoeschen()
+                gezaehlt = 0
+                gezaehltBei = -1L
+                "unterbrochene Löschung abgeschlossen"
+            }
+            else -> {
+                markerLoeschen()
+                "unlesbarer Übergangs-Marker entfernt (nichts zu tun)"
+            }
+        }
+    }
+
+    /** Verschiebt Protokoll und Kopf ins Archiv (sofern noch nicht geschehen), schreibgeschützt. */
+    private fun dateienArchivieren(name: String) {
+        val ziel = File(archivVerzeichnis, "$name.jsonl")
+        val kopfZiel = File(archivVerzeichnis, name + KOPF_ENDUNG)
+        if (datei.isFile && !ziel.exists()) {
+            check(datei.renameTo(ziel)) { "Protokoll nicht archivierbar" }
+            ziel.setReadOnly()
+        }
+        val kopfAlt = File(verzeichnis, KOPF)
+        if (kopfAlt.isFile && !kopfZiel.exists()) {
+            check(kopfAlt.renameTo(kopfZiel)) { "Kopf nicht archivierbar" }
+            kopfZiel.setReadOnly()
+        }
+    }
+
+    /** Löscht Protokoll, Kopf und archivierte Ketten endgültig. */
+    private fun dateienLoeschen() {
         if (datei.isFile) check(datei.delete()) { "Protokoll nicht löschbar" }
         val kopfAlt = File(verzeichnis, KOPF)
         if (kopfAlt.isFile) check(kopfAlt.delete()) { "Kopf nicht löschbar" }
         archivVerzeichnis.listFiles()?.forEach { check(it.delete()) { "Archiv nicht löschbar: ${it.name}" } }
         if (archivVerzeichnis.isDirectory) Dauerhaft.verzeichnis(archivVerzeichnis)
         Dauerhaft.verzeichnis(verzeichnis)
-        gezaehlt = 0
-        gezaehltBei = -1L
     }
+
+    private fun markerLoeschen() {
+        val m = File(verzeichnis, MARKER)
+        if (m.isFile) check(m.delete()) { "Marker nicht löschbar" }
+        Dauerhaft.verzeichnis(verzeichnis)
+    }
+
+    private fun markerText(art: String, name: String? = null): ByteArray =
+        (if (name == null) art else "$art:$name").toByteArray(Charsets.UTF_8)
 
     /** Dateilänge in Byte (0, wenn es sie nicht gibt). */
     @Synchronized
@@ -271,6 +349,12 @@ class JsonlProtokollDatei internal constructor(
         const val KOPF: String = "kopf.json"
         const val ARCHIV: String = "archiv"
         const val KOPF_ENDUNG: String = ".kopf.json"
+
+        /** Marker für crash-atomare Übergänge (Bugfind M4): vor dem ersten Schritt geschrieben. */
+        const val MARKER: String = ".uebergang"
+        const val MARKER_ARCHIVIEREN: String = "archivieren"
+        const val MARKER_LOESCHEN: String = "loeschen"
+
         private val NAME = Regex("[A-Za-z0-9_-]{1,64}")
 
         /** Obergrenze 4 MiB (≈ 2000 Zeilen wie Warden `AuditLog.MAX_ENTRIES` mit viel Luft). */

@@ -30,11 +30,14 @@ class Kettenwaechter(
         val k = runCatching(pruefen)
             .getOrElse { Kettenbefund.Unpruefbar("Prüfung gescheitert: ${it.javaClass.simpleName}") }
         when (k) {
-            is Kettenbefund.Intakt -> merken(null)
-            is Kettenbefund.Abbruch -> if (merken(Kettenmerkmal.von(k))) {
+            is Kettenbefund.Intakt -> if (neu(null)) merkenSetzen(null)
+            is Kettenbefund.Abbruch -> if (neu(Kettenmerkmal.von(k))) {
                 befund(zeile(Befundart.ZUSTAND, "Protokoll: Schreiben unterbrochen (Zeile ${k.position}: ${k.grund})"))
+                // Bugfind N21: Marke erst nach der Zustellung setzen – sonst wiederholt eine fehlgeschlagene
+                // Meldung sich nie.
+                merkenSetzen(Kettenmerkmal.von(k))
             }
-            is Kettenbefund.Bruch -> if (merken(Kettenmerkmal.von(k))) {
+            is Kettenbefund.Bruch -> if (neu(Kettenmerkmal.von(k))) {
                 ereignis(
                     Ereignis(
                         Ereignisart.PROTOKOLL_BRUCH,
@@ -44,6 +47,8 @@ class Kettenwaechter(
                         mapOf(BEFUND to "Zeile ${k.position}: ${k.grund}"),
                     ),
                 )
+                // Bugfind N21: Marke erst nach der Zustellung setzen (s. o.).
+                merkenSetzen(Kettenmerkmal.von(k))
             }
             is Kettenbefund.Unpruefbar -> {
                 gesundheit.ausfall(Waechter.PROTOKOLLKETTE, "Protokoll nicht prüfbar: ${k.grund}")
@@ -54,11 +59,12 @@ class Kettenwaechter(
         return k
     }
 
-    /** Merkmal setzen; `true`, wenn es neu ist (dann melden bzw. vermerken). */
-    private fun merken(merkmal: String?): Boolean {
-        if (gesundheit.gemeldet(Waechter.PROTOKOLLKETTE) == merkmal) return false
-        gesundheit.gemeldetSetzen(Waechter.PROTOKOLLKETTE, merkmal)
-        return merkmal != null
+    /** `true`, wenn [merkmal] noch nicht gemeldet ist (nur prüfen, nicht setzen). */
+    private fun neu(merkmal: String?): Boolean = gesundheit.gemeldet(Waechter.PROTOKOLLKETTE) != merkmal
+
+    /** Merkmal setzen – erst nach erfolgreicher Zustellung (Bugfind N21); Schreibfehler nicht werfen (N14). */
+    private fun merkenSetzen(merkmal: String?) {
+        runCatching { gesundheit.gemeldetSetzen(Waechter.PROTOKOLLKETTE, merkmal) }
     }
 
     private fun zeile(art: Befundart, text: String) =

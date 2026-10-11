@@ -246,7 +246,8 @@ class Nachweisstelle(
 
     /**
      * E-83: aktiv, wenn der Speicher **oder** die gespeicherte Marke den jetzigen Boot nennt. Eine unlesbare Marke
-     * zählt nicht (nur der Speicher) – nie eine Dauersperre aus einer beschädigten Datei.
+     * zählt nicht (nur der Speicher) – nie eine Dauersperre aus einer beschädigten Datei. `BOOT_COUNT` unlesbar
+     * (−1): −1 == −1 ⇒ die Sperre hebt nie (fail-closed, Bugfind N24).
      */
     private fun notfallAktiv(): Boolean {
         val jetzt = boot()
@@ -387,10 +388,10 @@ class Nachweisstelle(
 
     /**
      * **„PIN vergessen“, Schritt 1** (E-56, M3-Befund 7): prüft den Code **zuerst**, ohne ihn zu verbrauchen –
-     * gesperrt ⇒ nicht geprüft, falsch ⇒ Fehlversuch in derselben Bremse (sofort gemeldet), passt ⇒
-     * [Pinantwort.Bestanden] **ohne** Frische und ohne Bremsen-Rücksetzung. Der Treffer wird kurz (≤ [VORPRUEFUNG_MS],
-     * gleicher Boot) mit Platz und Prüfsumme gemerkt, damit [pinMitCode] ihn ohne zweite PBKDF2-Runde einlöst. [code]
-     * wird überschrieben.
+     * gesperrt ⇒ nicht geprüft, falsch ⇒ Fehlversuch in derselben Bremse (sofort gemeldet), Notfall-Sperre (#43)
+     * ⇒ wie falsch (Fehlversuch, Bugfind H1), passt ⇒ [Pinantwort.Bestanden] **ohne** Frische und ohne
+     * Bremsen-Rücksetzung. Der Treffer wird kurz (≤ [VORPRUEFUNG_MS], gleicher Boot) mit Platz und Prüfsumme
+     * gemerkt, damit [pinMitCode] ihn ohne zweite PBKDF2-Runde einlöst. [code] wird überschrieben.
      */
     @Synchronized
     fun codeVorpruefen(code: CharArray): Pinantwort {
@@ -403,6 +404,8 @@ class Nachweisstelle(
             gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs).also { code.fill('\u0000') }
             stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
+            // #43/E-83 (Bugfind H1): während der Notfall-Sperre zählt auch ein Code wie ein Fehlversuch.
+            notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 when (p.ergebnis) {
@@ -451,12 +454,14 @@ class Nachweisstelle(
         val stand = ablage.lesen().getOrNull()
         val satz = stand?.codes
         // Hash der neuen PIN vor der Code-Prüfung: ohne Pfeffer wird kein Code verbraucht (E-28).
-        val offen = !gesperrt.gesperrt && satz != null && satz.uebrig > 0
+        val offen = !gesperrt.gesperrt && !notfallAktiv() && satz != null && satz.uebrig > 0
         val hash = if (offen) PinVerfahren.erzeugen(neu, zufall, pfeffer) else null
         return when {
             gesperrt.gesperrt -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.Gesperrt(gesperrt.restMs))
             stand == null -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
             satz == null || satz.uebrig == 0 -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.KeinePin)
+            // #43/E-83 (Bugfind H1): während der Notfall-Sperre wird keine PIN über einen Code neu gesetzt.
+            notfallAktiv() -> PinNeuMitCode.CodeAbgelehnt(auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {})
             hash == null -> PinNeuMitCode.NichtSpeicherbar
             else -> {
                 val p = vorgeprueft(code, satz) ?: Wiederherstellungscodes.pruefen(code, satz, pfeffer)

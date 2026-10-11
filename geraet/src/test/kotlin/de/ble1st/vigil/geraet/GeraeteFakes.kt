@@ -327,6 +327,12 @@ class FakeSystemlage : Systemlage {
 
     override fun fremdeBedienungshilfe() = w("fremdeBedienungshilfe", false)
 
+    var fremderZugriff = false
+
+    override fun fremderBenachrichtigungszugriff() = w("fremderBenachrichtigungszugriff", fremderZugriff)
+
+    override fun fremderAutofill() = w("fremderAutofill", fremderZugriff)
+
     companion object {
         const val GBOARD = "com.google.android.inputmethod.latin"
     }

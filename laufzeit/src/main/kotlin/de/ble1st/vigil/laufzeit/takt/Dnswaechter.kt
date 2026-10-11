@@ -24,9 +24,12 @@ import de.ble1st.vigil.kern.waechter.Waechter
  * * **Captive Portal** ⇒ gesund, einmalig je Anbieter gemeldet (die Anmeldung steht aus, das DNS ist in Ordnung);
  * * **kein Internet / nicht lesbar** ⇒ gesund, nicht beurteilbar – nie zurücksetzen;
  * * **DNS kaputt** (Internet da, aber weder validiert noch Portal) ⇒ eine Nachmessung ([NACHMESSUNG_MS]), dann
- *   automatisches **Zurücksetzen** auf den Zustand vor dem Setzen (bei der Maßnahme gemerkt, [DnsBeobachtung]; ohne
- *   Armung „opportunistisch“ – die DPM-API kennt kein „aus“) mit Protokollzeile und WARNUNG. Der Rollback-Merker
- *   (`dns_rollback:<host>:<wandMs>`, [Massnahmentabelle.DNS_ROLLBACK_PREFIX]) sperrt ein erneutes Setzen für 24 h –
+ *   automatisches **Zurücksetzen** auf den Zustand vor dem Setzen (bei der Maßnahme gemerkt, [DnsBeobachtung];
+ *   M3: die Armung ist persistiert (`dns_arm:…`, [Massnahmentabelle.DNS_ARM_PREFIX]) und überdauert den Prozess –
+ *   sonst fiele ein Rollback nach einem Prozesstod auf „opportunistisch“, auch wenn der Nutzer zuvor einen anderen
+ *   strengen Anbieter eingestellt hatte; ohne Armung „opportunistisch“ – die DPM-API kennt kein „aus“) mit
+ *   Protokollzeile und WARNUNG. Der Rollback-Merker (`dns_rollback:<host>:<laufMs>` auf der **Laufuhr**, N3 –
+ *   die Wanduhr ist verstellbar; [Massnahmentabelle.DNS_ROLLBACK_PREFIX]) sperrt ein erneutes Setzen für 24 h –
  *   sonst kämpften Soll-Abgleich und Wächter gegeneinander.
  *
  * Nur der **eigene** Anbieter wird beobachtet ([verantwortlich]): ein anderer strenger Anbieter (von Hand gesetzt)
@@ -56,9 +59,13 @@ class Dnswaechter(
     @Volatile
     private var arm: DnsBeobachtung? = null
 
-    /** #68: nach erfolgreichem Setzen die Beobachtung armen – die erste Prüfung läuft nach [GRACE_MS]. */
+    /**
+     * #68: nach erfolgreichem Setzen die Beobachtung armen – die erste Prüfung läuft nach [GRACE_MS].
+     * M3: persistiert.
+     */
     fun beobachten(a: DnsBeobachtung) {
         arm = a
+        armMerken(a)
         warten(GRACE_MS) { pruefen() }
     }
 
@@ -80,10 +87,12 @@ class Dnswaechter(
         val (modus, host) = stand
         return when {
             modus != STRENG || host == null -> {
+                armWeg()
                 gesundheit.erfolg(Waechter.DNS_GESUNDHEIT)
                 "kein strenger Anbieter gesetzt"
             }
             !runCatching { verantwortlich(host) }.getOrDefault(false) -> {
+                armWeg(host)
                 gesundheit.erfolg(Waechter.DNS_GESUNDHEIT)
                 "Anbieter $host nicht von Vigil gesetzt – nicht beobachtet"
             }
@@ -107,6 +116,7 @@ class Dnswaechter(
     /** Netz validiert: gesund; ein Rollback-Merker des Anbieters (Netz wieder da) wird entfernt. */
     private fun validiert(host: String): String {
         rollbackMerkerWeg(host)
+        armWeg(host)
         gesundheit.gemeldetSetzen(Waechter.DNS_GESUNDHEIT, null)
         gesundheit.erfolg(Waechter.DNS_GESUNDHEIT)
         return "Netz validiert (Privates DNS $host)"
@@ -134,11 +144,12 @@ class Dnswaechter(
     }
 
     /**
-     * Automatisches Zurücksetzen: auf den Zustand vor dem Setzen ([arm]; ohne Armung „opportunistisch“ – die
-     * DPM-API kennt kein `setGlobalPrivateDnsModeOff`). Mit Protokollzeile (ZUSTAND), WARNUNG und Rollback-Merker.
+     * Automatisches Zurücksetzen: auf den Zustand vor dem Setzen ([arm]; M3: nach einem Prozesstod aus dem
+     * Merker geladen; ohne Armung „opportunistisch“ – die DPM-API kennt kein `setGlobalPrivateDnsModeOff`).
+     * Mit Protokollzeile (ZUSTAND), WARNUNG und Rollback-Merker.
      */
     private fun zuruecksetzen(host: String): String {
-        val vorher = arm?.takeIf { it.host == host }
+        val vorher = (arm ?: armLaden(host))?.takeIf { it.host == host }
         val code = when (vorher?.vorherModus) {
             STRENG -> vorher.vorherHost?.let(hostSetzen) ?: opportunistischSetzen()
             else -> opportunistischSetzen()
@@ -151,6 +162,7 @@ class Dnswaechter(
             return "Zurücksetzen fehlgeschlagen (Code $code)"
         }
         arm = null
+        armWeg(host)
         rollbackMerkerSetzen(host)
         befund(
             Waechterbefund(
@@ -178,12 +190,50 @@ class Dnswaechter(
         return "zurückgesetzt (früherer Zustand)"
     }
 
-    /** Rollback-Merker für [host] schreiben (Einträge anderer Anbieter bleiben; Format siehe [Massnahmentabelle]). */
+    /**
+     * Rollback-Merker für [host] schreiben (Einträge anderer Anbieter bleiben; Format siehe [Massnahmentabelle]).
+     * N3: Zeitstempel auf der **Laufuhr** – die Wanduhr ist verstellbar (der Guard würde sonst umgehbar).
+     */
     private fun rollbackMerkerSetzen(host: String) {
         val alt = runCatching { merker.lesen() }.getOrDefault(emptySet())
         val neu = alt.filterNot { istRollbackVon(it, host) } +
-            "${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$host:${uhr.wandMs()}"
+            "${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$host:${uhr.laufMs()}"
         merker.schreiben(neu.toSortedSet())
+    }
+
+    /** M3: die Armung persistieren (`dns_arm:<host>:<vorherModus>:<vorherHost>`); andere Einträge bleiben. */
+    private fun armMerken(a: DnsBeobachtung) {
+        val alt = runCatching { merker.lesen() }.getOrDefault(emptySet())
+        val eintrag = "${Massnahmentabelle.DNS_ARM_PREFIX}${a.host}:${a.vorherModus}:${a.vorherHost.orEmpty()}"
+        merker.schreiben((alt.filterNot { istArmVon(it, a.host) } + eintrag).toSortedSet())
+    }
+
+    /** M3: die persistierte Armung für [host] lesen; fehlt oder unlesbar ⇒ `null`. */
+    private fun armLaden(host: String): DnsBeobachtung? {
+        val rest = runCatching { merker.lesen() }.getOrDefault(emptySet())
+            .firstOrNull { istArmVon(it, host) }
+            ?.removePrefix(Massnahmentabelle.DNS_ARM_PREFIX)
+            ?: return null
+        val modus = rest.substringAfter(':').substringBefore(':').toIntOrNull()
+        return modus?.let { m ->
+            DnsBeobachtung(rest.substringBefore(':'), m, rest.substringAfterLast(':').takeIf { it.isNotEmpty() })
+        }
+    }
+
+    /** Die Armung für [host] (ohne [host]: alle Armungen) aus dem Merker entfernen. */
+    private fun armWeg(host: String? = null) {
+        val alt = runCatching { merker.lesen() }.getOrDefault(emptySet())
+        val neu = if (host == null) {
+            alt.filterNot { it.startsWith(Massnahmentabelle.DNS_ARM_PREFIX) }
+        } else {
+            alt.filterNot { istArmVon(it, host) }
+        }
+        if (neu.size != alt.size) merker.schreiben(neu.toSortedSet())
+    }
+
+    private fun istArmVon(eintrag: String, host: String): Boolean {
+        val rest = eintrag.removePrefix(Massnahmentabelle.DNS_ARM_PREFIX)
+        return eintrag.startsWith(Massnahmentabelle.DNS_ARM_PREFIX) && rest.substringBefore(':') == host
     }
 
     /** Rollback-Merker für [host] entfernen (Netz wieder validiert); Einträge anderer Anbieter bleiben. */

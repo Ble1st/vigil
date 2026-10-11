@@ -61,7 +61,26 @@ class UpdateablageTest {
         val neu = Updatemarken(datei).lesen().getOrThrow()
         assertNull(neu.offen)
         assertEquals(8L, neu.zielVersionCode)
-        assertEquals(e, neu.letztes)
+        // N2: die gespeicherte Marke trägt den Session-Start (Dedup-Kennung), nicht den Aufrufer-Wert.
+        assertEquals(e.copy(startWandMs = 1_000), neu.letztes)
+    }
+
+    @Test
+    fun `Ergebnis-Dedup nutzt Session-ID + Status + Session-Start (Bugfind N2)`() {
+        val datei = File(tmp.root, "zustand/update2.json")
+        val m = Updatemarken(datei)
+        // Erste Session (ID 7, Start 1.000): FEHLGESCHLAGEN wird abgelegt, Wiederholung ist Duplikat.
+        m.gestartet(7, 9, 1_000).getOrThrow()
+        val e1 = Updatemarken.Ergebnisform(7, "FEHLGESCHLAGEN", 9, "kaputt", 2_000)
+        assertTrue(m.ergebnis(e1).getOrThrow())
+        assertFalse("gleiches Ergebnis ist ein Duplikat", m.ergebnis(e1).getOrThrow())
+        // Neustart: Session-IDs beginnen wieder niedrig – ein neues FEHLGESCHLAGEN mit recycelter ID,
+        // aber anderem Session-Start darf nicht unterschlagen werden.
+        m.gestartet(7, 9, 5_000).getOrThrow()
+        val e2 = Updatemarken.Ergebnisform(7, "FEHLGESCHLAGEN", 9, "immer noch kaputt", 6_000)
+        assertTrue("neue Session mit recycelter ID ist kein Duplikat", m.ergebnis(e2).getOrThrow())
+        assertEquals(e2.copy(startWandMs = 5_000), Updatemarken(datei).lesen().getOrThrow().letztes)
+        assertFalse("in derselben Session bleibt es ein Duplikat", m.ergebnis(e2).getOrThrow())
     }
 
     @Test

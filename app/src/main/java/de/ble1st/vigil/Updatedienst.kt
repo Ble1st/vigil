@@ -104,13 +104,20 @@ class Updatedienst(private val d: Dienste, private val app: Context, private val
                 de.ble1st.vigil.kern.protokoll.Eintragstyp.SICHERHEIT, d.uhr.wandMs(), d.uhr.laufMs(), text,
             ),
         )
-        if (e.erfolg) {
+        // N17: nur grün, wenn der laufende Prozess die gemeldete Version ist – ein Versions-Mismatch
+        // (Protokoll: „laufende Version X statt Y“) ist ein Ausfall, keine Erfolgsmeldung.
+        if (e.installiert(laufenderVersionCode)) {
             d.gesundheit.erfolg(Waechter.SELBSTUPDATE)
             val version = "${e.zielVersionName ?: "?"} (vc ${e.zielVersionCode})"
             d.melder.berichten(TITEL, "Update installiert: Version $version", Meldeziel.UPDATE)
         } else {
             // Ausfall ⇒ Mitteilung WARNUNG (Kanal `warnungen`) einmal je Ausfall, Antippen ⇒ Wächter-Detail.
-            d.gesundheit.ausfall(Waechter.SELBSTUPDATE, "Installation fehlgeschlagen: ${e.grund()}")
+            val grund = if (e.erfolg) {
+                "Update gemeldet, aber laufende Version $laufenderVersionCode statt ${e.zielVersionCode}"
+            } else {
+                "Installation fehlgeschlagen: ${e.grund()}"
+            }
+            d.gesundheit.ausfall(Waechter.SELBSTUPDATE, grund)
         }
         return text
     }

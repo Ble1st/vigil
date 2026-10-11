@@ -17,6 +17,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenpruefung
  * @property vorher Befund der Kette, wie sie beim Start vorlag (vor jeder Bereinigung).
  * @property nachher Befund nach Bereinigung des Endes und Nachziehen des Kopfes (bei `Abbruch`), sonst [vorher].
  * @property ende was am Dateiende bereinigt wurde (`null` = nichts angefasst).
+ * @property uebergang Beschreibung eines abgeschlossenen unterbrochenen Übergangs (archivieren/loeschen,
+ *   Bugfind M4) oder `null`.
  * @property ereignis `PROTOKOLL_BRUCH` bei einem Bruch – der Aufrufer reiht es in die Pipeline ein.
  * @property ausfall Ausfall-Meldung (WARNUNG), wenn die Kette nicht prüfbar ist (E-35) – an den Meldungsport.
  * @property vermerk Zustandszeile zum Abbruch, die schon ins Protokoll geschrieben wurde (oder `null`).
@@ -29,23 +31,27 @@ data class Startbericht(
     val ereignis: Ereignis?,
     val ausfall: Waechterbefund?,
     val vermerk: Waechterbefund?,
+    val uebergang: String? = null,
 )
 
 /**
  * Startroutine des Protokolls (Plan §2.7, §4.4; E-35), einmal beim Prozessstart vor dem ersten Eintrag:
  *
- * 1. Kette prüfen, **bevor** etwas angefasst wird (sonst verschwände der Abbruch spurlos).
- * 2. Bei `Abbruch`: unvollständiges Ende bereinigen, Kopf nachziehen (Zeile ohne Kopf), neu prüfen und den
+ * 1. Unterbrochenen Übergang abschließen (archivieren/loeschen, Bugfind M4) – **bevor** die Kette geprüft wird,
+ *    sonst entstünde aus dem halb vollzogenen Schritt ein dauerhafter falscher Bruch.
+ * 2. Kette prüfen, **bevor** etwas angefasst wird (sonst verschwände der Abbruch spurlos).
+ * 3. Bei `Abbruch`: unvollständiges Ende bereinigen, Kopf nachziehen (Zeile ohne Kopf), neu prüfen und den
  *    Abbruch als Wächterzustand ins Protokoll schreiben („als ABBRUCH vermerkt“) – Warnung, keine Manipulation.
- * 3. Bei `Bruch`: nichts ändern (Beweis bleibt), Ereignis `PROTOKOLL_BRUCH` liefern.
- * 4. Bei `Unpruefbar` (Schlüssel rechnet nicht): Ausfall-Meldung WARNUNG, **kein** `PROTOKOLL_BRUCH` (E-35).
+ * 4. Bei `Bruch`: nichts ändern (Beweis bleibt), Ereignis `PROTOKOLL_BRUCH` liefern.
+ * 5. Bei `Unpruefbar` (Schlüssel rechnet nicht): Ausfall-Meldung WARNUNG, **kein** `PROTOKOLL_BRUCH` (E-35).
  */
 class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
     private val datei get() = protokoll.datei
 
     fun pruefen(): Startbericht {
+        val uebergang = runCatching { datei.uebergangAbschliessen() }.getOrNull()
         val vorher = protokoll.pruefen()
-        if (vorher !is Kettenbefund.Abbruch) return bericht(vorher, vorher, null, false)
+        if (vorher !is Kettenbefund.Abbruch) return bericht(vorher, vorher, null, false).copy(uebergang = uebergang)
         val ende = runCatching { datei.endeBereinigen() }.getOrNull()
         val nachgezogen = runCatching { kopfNachziehen() }.getOrDefault(false)
         val nachher = protokoll.pruefen()
@@ -55,7 +61,8 @@ class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
                 "Ende ${endetext(ende)}, Kopf ${if (nachgezogen) "nachgezogen" else "unverändert"}",
         )
         val vermerkt = protokoll.eintragen(Eintraege.waechter(zustand)).isSuccess
-        return bericht(vorher, nachher, ende, nachgezogen).copy(vermerk = zustand.takeIf { vermerkt })
+        return bericht(vorher, nachher, ende, nachgezogen)
+            .copy(vermerk = zustand.takeIf { vermerkt }, uebergang = uebergang)
     }
 
     private fun kopfNachziehen(): Boolean {

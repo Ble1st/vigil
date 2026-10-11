@@ -262,7 +262,15 @@ object TaeglicherNeustart {
             e is Eingang.NeustartAusgeblieben && e.art == Alarmart.TAEGLICHER_NEUSTART ->
                 if (an) verschieben(l, e.grund) else emptyList()
             e == Eingang.Boot || e == Eingang.Zeitwechsel ->
-                if (an && naechster != null) listOf(planen(l, naechster)) else if (an) emptyList() else absagen(l)
+                // N11: der Verschiebungs-Zähler überdauert Boot/Zeitwechsel (ein dazwischenliegender Boot
+                // umgeht sonst die 8er-Obergrenze); der Termin ist persistiert ([Terminablage]).
+                if (an && naechster != null) {
+                    listOf(planen(l, naechster, l.termine[Alarmart.TAEGLICHER_NEUSTART]?.versuche ?: 0))
+                } else if (an) {
+                    emptyList()
+                } else {
+                    absagen(l)
+                }
             else -> emptyList()
         }
     }

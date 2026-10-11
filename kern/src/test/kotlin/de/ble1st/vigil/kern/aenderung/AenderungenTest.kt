@@ -178,6 +178,28 @@ class AenderungenTest {
     }
 
     @Test
+    fun `Bugfind N5 - unberuehrte offene IDs bleiben bei einem fremden Vorgang offen`() {
+        val w = PfadWelt(fakten = gut)
+        w.geraet.ignoriertStill = setOf(credentials)
+        val e1 = w.ausfuehren(Auftrag.Einzeln(credentials, true, Herkunft.OBERFLAECHE)) as Ergebnis.Ausgefuehrt
+        assertFalse(e1.sollBestaetigt)
+        assertEquals(ids("credentials"), w.speicher.soll.offen)
+        // Fremder Vorgang, der credentials nicht berührt (ADB braucht die bestätigte Freigabe).
+        val e2 = w.ausfuehren(
+            Auftrag.Einzeln(debugging, true, Herkunft.OBERFLAECHE),
+            PfadWelt.allesBestaetigt(w.nachweis()),
+        ) as Ergebnis.Ausgefuehrt
+        // debugging selbst ist gesetzt und rückgelesen; der Soll bleibt wegen credentials unbestätigt.
+        assertEquals(listOf(credentials to true, debugging to true), w.geraet.aufrufe)
+        assertTrue(e2.abweichungen.isEmpty())
+        assertFalse(e2.sollBestaetigt)
+        // Der Soll behält die offene credentials-ID; debugging ist bestätigt und aus `offen` raus.
+        assertEquals(ids("credentials"), w.speicher.soll.offen)
+        assertEquals(ids("credentials", "debugging"), w.speicher.soll.ids)
+        assertEquals(ids("credentials"), w.speicher.geschrieben.last().offen)
+    }
+
+    @Test
     fun `Fehler beim Setzen bricht ab, Rest nicht ausgefuehrt, alles offen und protokolliert`() {
         val w = PfadWelt(fakten = gut)
         val ziel = Richtlinienwahl(stufe = null, ein = ids("credentials", "bluetooth_sharing", "camera_dpm"))

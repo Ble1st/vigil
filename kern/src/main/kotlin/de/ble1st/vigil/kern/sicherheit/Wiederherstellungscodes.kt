@@ -91,11 +91,14 @@ object Wiederherstellungscodes {
         }
         try {
             if (!wohlgeformt(n)) return Codepruefung(Pinpruefung.PASST_NICHT, satz)
+            // Zeitkonstant (Bugfind M7): leere Plätze rechnen mit der höchsten Iterationszahl belegter Plätze –
+            // sonst verrät die Laufzeit eines Fehlversuchs die Zahl übriger Codes.
+            val blind = satz.plaetze.mapNotNull { it?.iterationen }.maxOrNull() ?: PinVerfahren.ITERATIONEN
             var treffer = -1
             var unpruefbar = false
             satz.plaetze.forEachIndexed { i, h ->
                 if (h == null) {
-                    PinVerfahren.pbkdf2(n, BLINDSALZ, PinVerfahren.ITERATIONEN_BEREICH.first).fill(0)
+                    PinVerfahren.pbkdf2(n, BLINDSALZ, blind).fill(0)
                 } else {
                     when (PinVerfahren.pruefen(n, h, pfeffer)) {
                         Pinpruefung.PASST -> if (treffer < 0) treffer = i

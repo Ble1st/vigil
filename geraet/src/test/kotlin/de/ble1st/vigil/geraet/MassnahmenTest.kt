@@ -29,7 +29,9 @@ class MassnahmenTest {
     private val z = FakeDpmZugriff()
     private val merker = FakeGeraetemerker()
     private var werte = Massnahmenwerte(eingabeFreigabe = setOf("com.touchtype.swiftkey"), frpKonten = listOf("123456"))
-    private val tabelle = Massnahmentabelle(z, { werte }, merker)
+
+    // N3: Laufuhr injizieren – der Default (SystemClock.elapsedRealtime) ist im JVM-Test nicht aufrufbar.
+    private val tabelle = Massnahmentabelle(z, { werte }, merker, laufMs = { 1_000_000 })
 
     private fun m(id: String) = checkNotNull(tabelle.finde(KatalogId(id))) { id }
 
@@ -258,7 +260,7 @@ class MassnahmenTest {
     @Test
     fun `Privates DNS armiert nach dem Setzen den Wächter mit dem vorherigen Modus (68)`() {
         var arm: DnsBeobachtung? = null
-        val t = Massnahmentabelle(z, { werte }, merker, dnsBeobachten = { arm = it })
+        val t = Massnahmentabelle(z, { werte }, merker, dnsBeobachten = { arm = it }, laufMs = { 1_000_000 })
         val dns = checkNotNull(t.finde(KatalogId("private_dns_enforced")))
         assertTrue(dns.setzen(true).isSuccess)
         val a = checkNotNull(arm)
@@ -276,7 +278,7 @@ class MassnahmenTest {
     @Test
     fun `Rollback-Guard verweigert fristnahen Host, laesst abgelaufenen und fremden Host (68)`() {
         var zeit = 1_000_000L
-        val t = Massnahmentabelle(z, { werte }, merker, wandMs = { zeit })
+        val t = Massnahmentabelle(z, { werte }, merker, laufMs = { zeit })
         val dns = checkNotNull(t.finde(KatalogId("private_dns_enforced")))
         merker.merker = setOf(
             "dns_rollback:dns.example.org:${zeit - 1_000L}",
@@ -295,6 +297,29 @@ class MassnahmenTest {
         zeit += Massnahmentabelle.DNS_ROLLBACK_FRIST_MS + 1
         werte = werte.copy(dnsHost = "dns.example.org")
         assertTrue(dns.setzen(true).isSuccess)
+    }
+
+    @Test
+    fun `Rollback-Guard wertet Merker auf der Laufuhr aus - Altformat (Wanduhr) und Zukunft laufen ab (Bugfind N3)`() {
+        var zeit = 1_000_000L
+        val t = Massnahmentabelle(z, { werte }, merker, laufMs = { zeit })
+        val dns = checkNotNull(t.finde(KatalogId("private_dns_enforced")))
+        merker.merker = setOf(
+            // Altformat: Wanduhr-Wert (1,8 Bio.), auf der Laufuhr (1 Mio.) längst abgelaufen.
+            "dns_rollback:dns.legacy.org:1800000000000",
+            // Zukunft auf der Laufuhr ist kein fristnaher Merker.
+            "dns_rollback:dns.zukunft.org:${zeit + 1_000L}",
+        )
+        werte = werte.copy(dnsHost = "dns.legacy.org")
+        assertTrue("Wanduhr-Wert gilt auf der Laufuhr als abgelaufen", dns.setzen(true).isSuccess)
+        werte = werte.copy(dnsHost = "dns.zukunft.org")
+        assertTrue("Zukunftswert auf der Laufuhr gilt nicht als fristnah", dns.setzen(true).isSuccess)
+        // Ein fristnaher Merker auf der Laufuhr sperrt dagegen weiter.
+        merker.merker = setOf("dns_rollback:dns.frisch.org:${zeit - 1_000L}")
+        werte = werte.copy(dnsHost = "dns.frisch.org")
+        val verweigert = dns.setzen(true)
+        assertTrue(verweigert.isFailure)
+        assertTrue(verweigert.exceptionOrNull()?.message.orEmpty().contains("zurückgesetzt"))
     }
 
     @Test

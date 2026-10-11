@@ -156,7 +156,8 @@ object Updateregeln {
      * [Integritaet.normalisieren]: 64 Hex-Zeichen, Doppelpunkte/Leerzeichen und Groß-/Kleinschreibung egal). Die
      * History ist plattformseitig verifiziert (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer, jede
      * Stufe vom Vorgänger signiert) – ein fremder Signer kann den Fingerabdruck nicht in seine History einschleusen.
-     * Leer oder ungültig ⇒ keine Lineage-Prüfung (Debug-Verhalten wie bisher).
+     * Leer oder ungültig ⇒ keine Lineage-Prüfung (N16: Verhalten wie bisher bei einem Fremd-Build ohne
+     * hinterlegten Fingerabdruck – „leer“ ist kein Debug-Build, `defaultConfig` setzt den Wert für alle Typen).
      */
     fun historyPasst(history: Set<String>, erwartet: String): Boolean {
         val e = Integritaet.normalisieren(erwartet) ?: return false

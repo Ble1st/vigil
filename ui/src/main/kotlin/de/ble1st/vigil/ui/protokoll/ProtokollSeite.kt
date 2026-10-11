@@ -40,6 +40,7 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -65,6 +66,8 @@ fun ProtokollSeite(
     val z by vm.stand.collectAsStateWithLifecycle()
     val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden, vm::loeschenDialog, vm::loeschen)
     ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht)
+    // E-108/M1: nach der Bestätigung folgt die frische PIN im selben Vorgang.
+    NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
 /** Protokoll (Plan §3.4): Kettenstatus als Textstatus, Filter, Liste neueste zuerst, Detail-Dialog. */

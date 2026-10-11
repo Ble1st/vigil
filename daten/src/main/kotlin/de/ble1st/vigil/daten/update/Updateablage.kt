@@ -102,12 +102,20 @@ class Updatemarken(datei: File) {
             .getOrThrow()
     }
 
-    /** Ergebnis ablegen; `false`, wenn genau dieses Ergebnis schon abgelegt war (Session-ID + Status). */
+    /**
+     * Ergebnis ablegen; `false`, wenn genau dieses Ergebnis schon abgelegt war. N2: die Kennung ist
+     * Session-ID + Status + **Start der Session** – Session-IDs beginnen nach einem Neustart wieder niedrig,
+     * eine reine (Session-ID, Status)-Kennung würde ein neues Ergebnis mit recycelter ID unterschlagen.
+     */
     @Synchronized
     fun ergebnis(e: Ergebnisform): Result<Boolean> = runCatching {
         val alt = lesen().getOrThrow()
-        if (alt.letztes?.sessionId == e.sessionId && alt.letztes.status == e.status) return@runCatching false
-        speicher.schreiben(alt.copy(offen = null, letztes = e)).getOrThrow()
+        val start = alt.startWandMs
+        val schon = alt.letztes?.let {
+            it.sessionId == e.sessionId && it.status == e.status && it.startWandMs == start
+        } == true
+        if (schon) return@runCatching false
+        speicher.schreiben(alt.copy(offen = null, letztes = e.copy(startWandMs = start))).getOrThrow()
         true
     }
 
@@ -126,5 +134,7 @@ class Updatemarken(datei: File) {
         val zielVersionCode: Long,
         val text: String,
         val wandMs: Long,
+        /** Start der Session (`gestartet`), zur Dedup-Kennung (N2); `null` = ältere Datei. */
+        val startWandMs: Long? = null,
     )
 }

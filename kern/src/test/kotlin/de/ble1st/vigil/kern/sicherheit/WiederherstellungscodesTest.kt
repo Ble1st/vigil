@@ -37,6 +37,52 @@ class WiederherstellungscodesTest {
         assertEquals(4, nochmal.satz.uebrig)
     }
 
+    /**
+     * **Bugfind M7:** Leere Plätze rechnen mit der **höchsten Iterationszahl belegter Plätze** (bzw. dem
+     * Standard, wenn keiner belegt ist) – sonst verrät die Laufzeit eines Fehlversuchs die Zahl übriger
+     * Codes. Konservativer Laufzeitvergleich mit großen Margen (kein exaktes Timing nötig).
+     */
+    @Test
+    fun `Blindplaetze rechnen mit der hoechsten Iterationszahl (Bugfind M7)`() {
+        val falsch = "ZZZZ-ZZZZ".toCharArray()
+        fun dauer(s: Codesatz): Long {
+            val t = System.nanoTime()
+            val r = Wiederherstellungscodes.pruefen(falsch.copyOf(), s, pfeffer)
+            assertEquals(Pinpruefung.PASST_NICHT, r.ergebnis)
+            return (System.nanoTime() - t) / 1_000_000
+        }
+        // Referenz: fünf belegte Plätze mit je 1.000 Iterationen (Aufwärmen + Basislinie).
+        val niedrig = dauer(satz)
+        // Ein belegter Platz mit 100.000 Iterationen, vier leer: die Blinden rechnen mit 100.000.
+        val codesNiedrig = Wiederherstellungscodes.erzeugen(zufall)
+        val hoch = PinVerfahren.erzeugen(codesNiedrig[0].toCharArray(), zufall, pfeffer, iterationen = 100_000)!!
+        val einHochVierLeer = Codesatz(listOf(hoch, null, null, null, null))
+        // Zum Vergleich: derselbe belegte Platz, vier belegte mit 1.000 (kein Blinder).
+        val vierNiedrig = Codesatz(
+            (0 until Wiederherstellungscodes.ANZAHL).map { i ->
+                if (i == 0) {
+                    hoch
+                } else {
+                    PinVerfahren.erzeugen(codesNiedrig[i].toCharArray(), zufall, pfeffer, iterationen = 1_000)!!
+                }
+            },
+        )
+        val mitBlinden = dauer(einHochVierLeer)
+        val ohneBlinden = dauer(vierNiedrig)
+        assertTrue(
+            mitBlinden >= ohneBlinden * 2,
+            "4 Blinden à 100.000 dauern laenger als 4 Belegte à 1.000 (mitBlinden=$mitBlinden, ohne=$ohneBlinden)",
+        )
+        // Alle Plätze leer: Blinder mit dem Standard (600.000), nicht mit 1.000.
+        val alleLeer = Codesatz(List(Wiederherstellungscodes.ANZAHL) { null })
+        val blindStandard = dauer(alleLeer)
+        assertTrue(
+            blindStandard >= niedrig * 10 && blindStandard >= 100,
+            "5 Blinden à 600.000 brauchen deutlich laenger als 5 Belegte à 1.000 " +
+                "(blind=$blindStandard, niedrig=$niedrig)",
+        )
+    }
+
     @Test
     fun `falsches Format, falscher Code und fehlender Pfeffer`() {
         fun pruefe(c: String, p: FakePfeffer = pfeffer) =

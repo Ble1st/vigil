@@ -47,7 +47,8 @@ class AutoRevokeWaechter(private val leser: WaechterLeser<Autorevoke>, private v
         val s = runCatching { leser.lesen() }.getOrNull() ?: Autorevoke(null, null)
         val text = text(s)
         if (runCatching { u.gesundheit.gemeldet(waechter) }.getOrNull() != text) {
-            u.gesundheit.gemeldetSetzen(waechter, text)
+            // Bugfind N14: Schreibfehler nicht in den Wächterlauf werfen (sonst crash statt Befund).
+            runCatching { u.gesundheit.gemeldetSetzen(waechter, text) }
             u.zustand(waechter, text)
         }
         u.gesundheit.erfolg(waechter)

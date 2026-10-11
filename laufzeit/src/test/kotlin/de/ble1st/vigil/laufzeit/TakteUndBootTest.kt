@@ -177,4 +177,26 @@ class TakteUndBootTest {
         assertEquals(Befundart.AUSFALL, befunde.last().art)
         assertTrue(ablage.stand.von(Waechter.PROTOKOLLKETTE).faellt)
     }
+
+    @Test
+    fun `Kettenalarm - Marke erst nach Zustellung, fehlgeschlagenes Ereignis wird wiederholt (Bugfind N21)`() {
+        val befund = Kettenbefund.Bruch(2, "MAC passt nicht")
+        var wirft = true
+        val k = Kettenwaechter(
+            { befund }, gesundheit,
+            { e -> if (wirft) error("Zustellung gescheitert") else ereignisse += e },
+            { befunde += it }, uhr,
+        )
+        // Erste Zustellung scheitert ⇒ keine Marke, das Ereignis wirft aus dem Lauf.
+        assertTrue(runCatching { k.laufen() }.isFailure)
+        assertTrue(ereignisse.isEmpty())
+        assertNull(ablage.stand.von(Waechter.PROTOKOLLKETTE).gemeldet)
+        // Zweiter Lauf: Zustellung klappt ⇒ Ereignis da, Marke gesetzt, danach nicht wiederholt.
+        wirft = false
+        k.laufen()
+        assertEquals(1, ereignisse.size)
+        assertEquals("bruch:2:MAC passt nicht", ablage.stand.von(Waechter.PROTOKOLLKETTE).gemeldet)
+        k.laufen()
+        assertEquals(1, ereignisse.size)
+    }
 }

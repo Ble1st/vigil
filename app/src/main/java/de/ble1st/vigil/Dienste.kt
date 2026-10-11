@@ -196,7 +196,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     val frischePin: FrischePin = FrischePin(
         uhr,
-        Fremddienststand(daten.grundlinien) { runCatching { system.fremdeBedienungshilfe() }.getOrDefault(true) },
+        // Bugfind N9: der Fallback (keine Grundlinie) prüft alle drei Fremddienste, nicht nur Bedienungshilfen.
+        Fremddienststand(daten.grundlinien) {
+            listOf(
+                { system.fremdeBedienungshilfe() },
+                { system.fremderBenachrichtigungszugriff() },
+                { system.fremderAutofill() },
+            ).any { abfrage -> runCatching(abfrage).getOrDefault(true) }
+        },
     )
 
     /** PIN, Codes, Biometrie: die eine Stelle, die eine bestandene Abfrage bestätigt (M3, `kern/sicherheit`). */
@@ -738,21 +745,28 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         startbericht = bericht
         bericht?.let { b ->
             Log.i(TAG, "Protokoll beim Start: ${b.vorher} → ${b.nachher}")
-            b.ereignis?.takeIf { bruchErstmals(b.nachher) }?.let(ereignisse::verarbeiten)
+            b.uebergang?.let { Log.i(TAG, "Protokoll beim Start: $it") }
+            b.ereignis?.let { e ->
+                if (bruchNeu(b.nachher)) {
+                    ereignisse.verarbeiten(e)
+                    // Bugfind N21: Marke erst nach der Zustellung setzen – sonst wiederholt eine
+                    // fehlgeschlagene GEFAHR-Meldung sich nie.
+                    runCatching { gesundheit.gemeldetSetzen(Waechter.PROTOKOLLKETTE, Kettenmerkmal.von(b.nachher)) }
+                }
+            }
             b.ausfall?.let(ereignisse::befund)
         }
         return bericht to selbsttestAusfuehren()
     }
 
     /**
-     * E-61: Der Prozessstart setzt dieselbe Bruch-Marke wie der 6-h-Lauf (`Kettenwaechter`) – `true`, wenn dieser
-     * Bruch noch nicht gemeldet ist (dann ist die Marke jetzt gesetzt). Eine unlesbare Marke meldet lieber doppelt.
+     * E-61: Der Prozessstart nutzt dieselbe Bruch-Marke wie der 6-h-Lauf (`Kettenwaechter`) – `true`, wenn
+     * dieser Bruch noch nicht gemeldet ist. Die Marke selbst setzt der Aufrufer **nach** der Zustellung
+     * (Bugfind N21). Eine unlesbare Marke meldet lieber doppelt.
      */
-    private fun bruchErstmals(k: Kettenbefund): Boolean {
+    private fun bruchNeu(k: Kettenbefund): Boolean {
         val gemeldet = runCatching { gesundheit.gemeldet(Waechter.PROTOKOLLKETTE) }.getOrNull()
-        if (!Kettenmerkmal.bruchMelden(k, gemeldet)) return false
-        runCatching { gesundheit.gemeldetSetzen(Waechter.PROTOKOLLKETTE, Kettenmerkmal.von(k)) }
-        return true
+        return Kettenmerkmal.bruchMelden(k, gemeldet)
     }
 
     /** Selbsttest ausführen, Stand setzen, Ergebnis ins Protokoll (Eintragstyp SELBSTTEST). */

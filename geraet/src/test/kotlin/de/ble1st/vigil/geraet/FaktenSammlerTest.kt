@@ -31,6 +31,9 @@ class FaktenSammlerTest {
         assertEquals(true, sammler.fakten().biometrieKlasse3)
         system.biometrie = false
         assertEquals(false, sammler.fakten().biometrieKlasse3)
+        // Bugfind N1: Default ist null (fail-closed) – „nicht gesetzt“ zählt wie „nicht lesbar“.
+        assertEquals(null, sammler.fakten().selbstupdateOffen)
+        eigen = eigen.copy(selbstupdateOffen = false)
         assertEquals(false, sammler.fakten().selbstupdateOffen)
         eigen = eigen.copy(selbstupdateOffen = true)
         assertEquals(true, sammler.fakten().selbstupdateOffen)

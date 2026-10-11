@@ -8,6 +8,9 @@ fun interface Protokollbuch {
     fun eintragen(eintrag: Eintrag): Result<Unit>
 }
 
+/** Nicht-leere Datei ohne lesbaren Kopf (Bugfind N18): Der Schreiber hängt nie `n=1` an eine volle Datei an. */
+class ProtokollKopfFehlt(text: String) : IllegalStateException(text)
+
 /**
  * Schreibt verkettete Zeilen in die [ProtokollDatei] (Plan §2.7): Kopf lesen und – nach einem Abbruch zwischen
  * Zeile und Kopf – nachziehen, Zeile bilden (Laufnummer, Vorgänger-Hash, Signatur), **Zeile mit fsync, dann
@@ -22,7 +25,13 @@ class Protokollschreiber(private val datei: ProtokollDatei, private val schluess
     @Synchronized
     override fun eintragen(eintrag: Eintrag): Result<Unit> = runCatching {
         val letzte = datei.letzte()
-        val kopf = Kettenpruefung.kopfNachziehen(letzte, aktuellerKopf(), schluessel)
+        val kopfGelesen = datei.kopf()
+        // Bugfind N18: nicht-leere Datei ohne lesbaren Kopf ⇒ verweigern. Der Schreiber selbst erzeugt den
+        // Zustand nie (Kopf nach jeder Zeile); ein fehlender Kopf bei Inhalt ist ein Bruch, kein Neuanfang.
+        if (letzte != null && kopfGelesen == null) {
+            throw ProtokollKopfFehlt("Protokoll nicht leer, aber der Kopf fehlt oder ist unlesbar")
+        }
+        val kopf = Kettenpruefung.kopfNachziehen(letzte, kopfGelesen ?: Kettenkopf.LEER, schluessel)
         val z = checkNotNull(Kette.anhaengen(kopf, eintrag, schluessel)) { "Protokollschlüssel unbrauchbar" }
         datei.anhaengen(Kette.text(z)).getOrThrow()
         datei.kopfSetzen(Kette.kopf(z)).getOrThrow()
@@ -38,10 +47,16 @@ class Protokollschreiber(private val datei: ProtokollDatei, private val schluess
     fun kuerzen(behalten: Int, wandMs: Long, laufMs: Long): Result<Boolean> = runCatching {
         val zeilen = datei.zeilen().filter { it.isNotEmpty() }.mapNotNull(Kette::lesen)
         val plan = Kuerzung.planen(zeilen, behalten) ?: return@runCatching false
+        // Bugfind M5: erst die Kette prüfen – eine Kürzung darf keinen Manipulationsbeweis entfernen,
+        // bevor der Kettenwächter ihn gemeldet hat.
+        when (val b = Kettenpruefung.pruefen(datei.zeilen(), datei.kopf(), schluessel)) {
+            is Kettenbefund.Bruch ->
+                error("Kürzung verweigert: Kettenbruch an Zeile ${b.position} (${b.grund})")
+            is Kettenbefund.Unpruefbar -> error("Kürzung verweigert: ${b.grund}")
+            else -> Unit
+        }
         eintragen(Kuerzung.eintrag(plan.vermerk, wandMs, laufMs)).getOrThrow()
         datei.ersetzen(datei.zeilen().filter { it.isNotEmpty() }.drop(plan.entfernen)).getOrThrow()
         true
     }
-
-    private fun aktuellerKopf(): Kettenkopf = datei.kopf() ?: Kettenkopf.LEER
 }

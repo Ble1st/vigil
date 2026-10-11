@@ -93,10 +93,14 @@ object Neustartregel {
     /**
      * Im selben Boot zählt die Laufzeit seit der Marke; nach einem Neustart ist die Laufzeit des neuen Boots die
      * Untergrenze der vergangenen Zeit (Warden: in den ersten 10 min nach einem Reaktionsneustart keiner mehr).
+     *
+     * Bugfind N4: Auch bei unlesbarem Boot (−1) gilt die Boot-Heuristik – die Laufuhr-Grenze deckt den Neustart
+     * dazwischen ab. Ohne sie fiele der Schleifenschutz auf die reine Laufzeit zurück, und ein fehlgeschlagener
+     * Neustart (kein Reboot) ließe sich im selben Boot sofort wiederholen.
      */
     fun zuFrueh(lage: Reaktionslage, marke: Neustartmarke?): Boolean = when {
         marke == null -> false
-        marke.boot == lage.boot && lage.boot >= 0 && lage.laufMs >= marke.laufMs ->
+        marke.boot == lage.boot && lage.laufMs >= marke.laufMs ->
             lage.laufMs - marke.laufMs < SPERRFRIST_MS
         else -> lage.laufMs < SPERRFRIST_MS
     }

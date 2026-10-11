@@ -93,13 +93,18 @@ class Sicherheitslogwaechter(
 
     private fun bewerten(eintraege: List<Sicherheitslogeintrag>, herkunft: String): Laufbericht {
         val gesichert = ablage.anhaengen(eintraege, u.uhr.wandMs())
-        val boot = (if (herkunft == VOR_NEUSTART) "vor:" else "") + runCatching(q.boot).getOrDefault(-1L)
+        val bootId = runCatching(q.boot).getOrDefault(-1L)
+        val boot = (if (herkunft == VOR_NEUSTART) "vor:" else "") + bootId
         val bekannt = runCatching { ablage.bekannt() }.getOrDefault(emptySet())
         val alarme = SicherheitslogBewerter.alarme(eintraege, q.eigenesPaket, bekannt, boot, q.lage, q.richtlinie)
         // E-72 (M4-D3-Befund 5): ein Einmal-Schlüssel gilt erst als verbraucht, wenn die Pipeline das Ereignis nicht
         // entprellt hat – sonst meldet der nächste Lauf es noch einmal.
         val neuBekannt = alarme.filter { a -> melden(a, herkunft) }.mapNotNull { it.einmalig }
-        if (neuBekannt.isNotEmpty()) ablage.bekanntSetzen(SicherheitslogBewerter.behalten(bekannt, boot) + neuBekannt)
+        // Bugfind N6: Retention mit dem echten Boot (als Schlüssel-String) – sonst verwirft der „vor:“-Lauf
+        // die Schlüssel des aktuellen Boots und meldet adb-Alarme nach einem ausgebliebenen Neustart doppelt.
+        if (neuBekannt.isNotEmpty()) {
+            ablage.bekanntSetzen(SicherheitslogBewerter.behalten(bekannt, bootId.toString()) + neuBekannt)
+        }
         if (alarme.any { it.tag == Sicherheitstag.CERT_AUTHORITY_INSTALLED.nummer }) runCatching(q.caPruefen)
         if (gesichert.isFailure) return u.ausfall(waechter, "Sicherheitsprotokoll nicht speicherbar")
         u.gesundheit.erfolg(waechter)
@@ -122,7 +127,8 @@ class Sicherheitslogwaechter(
     /** Zustandszeile nur bei Wechsel des Merkmals (Gesundheit „gemeldet“), etwa „aus“ einmal statt je Takt. */
     private fun merkenEinmal(merkmal: String?, text: String) {
         if (runCatching { u.gesundheit.gemeldet(waechter) }.getOrNull() == merkmal) return
-        u.gesundheit.gemeldetSetzen(waechter, merkmal)
+        // Bugfind N14: Schreibfehler nicht in den Wächterlauf werfen (sonst crash statt Befund).
+        runCatching { u.gesundheit.gemeldetSetzen(waechter, merkmal) }
         if (merkmal != null) u.zustand(waechter, text)
     }
 

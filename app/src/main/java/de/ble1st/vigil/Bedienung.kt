@@ -244,8 +244,17 @@ class Bedienung(
 
     override suspend fun protokollBefund(): Kettenbefund? = strang(null) { d.daten.protokoll.pruefen() }
 
-    /** E-108: „Protokoll löschen“ – endgültig, auch Archiv; die nächste Zeile beginnt eine neue Kette. */
-    override suspend fun protokollLoeschen(): Boolean = strang(false) { d.daten.protokoll.loeschen().isSuccess }
+    /**
+     * E-108/M1: „Protokoll löschen“ – endgültig, auch Archiv; nur mit frischer PIN im selben Vorgang
+     * (`Nachweisstelle.mitPin`). Die nächste Zeile beginnt eine neue Kette.
+     */
+    override suspend fun protokollLoeschenMitPin(pin: CharArray): Pinantwort =
+        strang(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                d.daten.protokoll.loeschen()
+                    .onFailure { Log.w(TAG, "Protokoll nicht löschbar: ${it.message.orEmpty()}") }
+            }
+        }
 
     // --- Einstellungen ---
 

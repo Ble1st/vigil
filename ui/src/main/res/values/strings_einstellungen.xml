@@ -82,7 +82,7 @@
     <string name="seite_frp_konten">FRP-Konten</string>
     <string name="zweck_frp_konten">Google-Konto-IDs für den Werksreset-Schutz (frp_policy).</string>
     <string name="frp_untertitel">%1$d eingetragen</string>
-    <string name="frp_text">Der Werksreset-Schutz (FRP) verlangt nach einem Zurücksetzen die Anmeldung mit einem der hier eingetragenen Google-Konten. Ohne Eintrag lässt Vigil die Richtlinie aus („nicht unterstützt“). Ändern geht nur mit PIN.</string>
+    <string name="frp_text">Der Werksreset-Schutz (FRP) verlangt nach einem Zurücksetzen die Anmeldung mit einem der hier eingetragenen Google-Konten. Ohne Eintrag lässt Vigil die Richtlinie aus („nicht unterstützt“) – auch wenn du sie einzeln einschaltest, bleibt sie dann aus. Ändern geht nur mit PIN.</string>
     <string name="frp_eingetragen">Eingetragene Konto-IDs</string>
     <string name="frp_keine">Noch keine – der Werksreset-Schutz wirkt nicht.</string>
     <string name="frp_entfernen">Konto-ID %1$s entfernen (mit PIN)</string>

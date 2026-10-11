@@ -82,6 +82,47 @@ class MelderTest {
     }
 
     @Test
+    fun `stummgeschalteter GEFAHR-Kanal postet nichts und meldet einen Ausfall (Bugfind M2)`() {
+        // Nutzer hat den Kanal „gefahr“ stummgeschaltet (IMPORTANCE_NONE). Die Importance ist nach dem
+        // Anlegen nicht mehr änderbar (so auch der Robolectric-Shadow) – ein Wiederaktivieren durch den
+        // Nutzer simuliert der Test nicht; stattdessen die positive Kontrolle über einen anderen Kanal.
+        nm.createNotificationChannel(
+            android.app.NotificationChannel("gefahr", "Gefahr", NotificationManager.IMPORTANCE_NONE),
+        )
+        Kanaele.anlegen(app) // legt nur warnungen/bericht an; gefahr bleibt stumm
+        melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
+        assertTrue(shadowOf(nm).allNotifications.isEmpty())
+        assertEquals(listOf("Kanal gefahr stummgeschaltet"), fehler)
+        assertTrue("kein Zaehler-Eintrag bei Stummschaltung", melder.zaehler().isEmpty())
+        // Andere Kanäle sind nicht betroffen: eine Warnung postet normal.
+        melder.melden(ereignis(Ereignisart.SOLL_ABWEICHUNG), Meldestufe.WARNUNG)
+        assertEquals(1, shadowOf(nm).allNotifications.size)
+        assertEquals(1, fehler.size) // kein weiterer Fehler
+    }
+
+    @Test
+    fun `Nummer je Sache - gleiche Sache ersetzt, verschiedene kollidieren nicht (Bugfind N7)`() {
+        Kanaele.anlegen(app)
+        val a = ereignis(Ereignisart.PROTOKOLL_BRUCH)
+        melder.melden(a, Meldestufe.GEFAHR)
+        melder.melden(a, Meldestufe.GEFAHR) // gleiche Sache: ersetzt die ältere Meldung
+        assertEquals(1, shadowOf(nm).allNotifications.size)
+        assertEquals(mapOf(Meldekanal.GEFAHR to 2), melder.zaehler()) // zwei Posts, eine Notification
+        // Andere Sache: PROTOKOLL_BRUCH identifiziert die Sache über BEFUND – anderer Befund, eigene Nummer.
+        val b = Ereignis(
+            Ereignisart.PROTOKOLL_BRUCH, 1L, 2L, "Soll-Abgleich",
+            mapOf(IDS to "usb_debugging", BEFUND to "Zeile 5"), Meldestufe.GEFAHR,
+        )
+        melder.melden(b, Meldestufe.GEFAHR)
+        assertEquals(2, shadowOf(nm).allNotifications.size)
+        assertEquals(mapOf(Meldekanal.GEFAHR to 3), melder.zaehler())
+        // Gleiche Sache, andere Stufe: eigene Nummer (eine Warnung ersetzt keine Gefahr-Meldung).
+        melder.melden(a, Meldestufe.WARNUNG)
+        assertEquals(3, shadowOf(nm).allNotifications.size)
+        assertEquals(mapOf(Meldekanal.GEFAHR to 3, Meldekanal.WARNUNGEN to 1), melder.zaehler())
+    }
+
+    @Test
     fun `ohne Benachrichtigungsrecht kein Posten, sondern Ausfall-Grund`() {
         shadowOf(nm).setNotificationsEnabled(false)
         melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)

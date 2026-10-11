@@ -17,7 +17,8 @@ class SicherheitsprotokollSpeicher(datei: File) : Sicherheitslogablage {
 
     private fun form(): Form = runCatching { speicher.lesen() }.getOrNull() ?: Form()
 
-    /** Gesicherte Einträge, neueste zuerst (Seite „Sicherheitsprotokoll“ in Dl. 4). */
+    /** Gesicherte Einträge, neueste zuerst (Seite „Sicherheitsprotokoll“ in Dl. 4). N23: wie die Schreiber synchron. */
+    @Synchronized
     fun eintraege(): List<Sicherheitslogeintrag> = form().eintraege.map { it.alsKern() }
 
     @Synchronized
@@ -28,8 +29,10 @@ class SicherheitsprotokollSpeicher(datei: File) : Sicherheitslogablage {
         alle.size
     }
 
+    @Synchronized
     override fun schluessel(): Set<String> = form().eintraege.mapTo(HashSet()) { it.alsKern().schluessel }
 
+    @Synchronized
     override fun bekannt(): Set<String> = form().bekannt.toSet()
 
     @Synchronized

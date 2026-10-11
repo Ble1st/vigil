@@ -185,13 +185,7 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
     private fun ausfuehren(b: Automatikbefehl): String {
         val w = waechter(b.automat)
         return when (b) {
-            is Automatikbefehl.Laufzeit -> {
-                val r = u.aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, u.fakten)
-                val ok = r is Ergebnis.Ausgefuehrt && r.abbruch == null
-                gesund(w, ok, "Laufzeitwirkung: ${text(r)}")
-                "${b.auftrag.besitzer} ${if (b.auftrag.an) "setzen" else "zurücknehmen"} " +
-                    "${b.auftrag.ziele.sorted()}: ${text(r)} besitz=${u.besitz.liste(b.auftrag.besitzer).getOrNull()}"
-            }
+            is Automatikbefehl.Laufzeit -> laufzeit(b, w)
             is Automatikbefehl.Neustart -> {
                 val n = u.automatikNeustart(b.anlass)
                 val folge = b.folge
@@ -237,6 +231,22 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
             }
             is Automatikbefehl.FunkAus -> funkAus(w, b)
         }
+    }
+
+    /**
+     * N10: eine Verweigerung ist ein geplanter Schutz (z. B. L7 während des Selbstupdates oder die
+     * Notfall-Sperre) – sie zählt nicht als Wächter-Ausfall.
+     */
+    private fun laufzeit(b: Automatikbefehl.Laufzeit, w: Waechter): String {
+        val r = u.aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, u.fakten)
+        val ok = when (r) {
+            is Ergebnis.Ausgefuehrt -> r.abbruch == null
+            is Ergebnis.Verweigert -> true
+            else -> false
+        }
+        gesund(w, ok, "Laufzeitwirkung: ${text(r)}")
+        return "${b.auftrag.besitzer} ${if (b.auftrag.an) "setzen" else "zurücknehmen"} " +
+            "${b.auftrag.ziele.sorted()}: ${text(r)} besitz=${u.besitz.liste(b.auftrag.besitzer).getOrNull()}"
     }
 
     /** #41: abschalten; Erfolg ⇒ Zustandszeile (Hinweis, keine Meldung – Warden W2-C4), Fehler ⇒ Ausfall. */

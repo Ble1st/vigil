@@ -2,6 +2,7 @@ package de.ble1st.vigil.laufzeit.melder
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -41,19 +42,25 @@ class Melder(
     private val app: Context = context.applicationContext
     private val gepostet = ConcurrentHashMap<Meldekanal, AtomicInteger>()
 
+    /** N7: stabile, kollisionsfreie Nummer je Sache (gleiche Sache ⇒ gleiche Nummer ⇒ ersetzt die ältere). */
+    private val nummern = ConcurrentHashMap<String, Int>()
+    private val naechsteNummer = AtomicInteger(1)
+
+    private fun nummerFuer(sache: String): Int = nummern.getOrPut(sache) { naechsteNummer.getAndIncrement() }
+
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
         // #43: stumme Arten (Notfall-PIN) posten nie – auch wenn die Reaktionstabelle sie meldet.
         val kanal = Meldekanal.fuerEreignis(ereignis.art, stufe) ?: return
         val t = Meldetexte.fuer(ereignis)
         // Nummer je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1).
-        posten(kanal, (ereignis.schluessel + "|" + stufe).hashCode(), t.titel, t.lang, Meldeziel.MELDUNGEN, t.text)
+        posten(kanal, nummerFuer(ereignis.schluessel + "|" + stufe), t.titel, t.lang, Meldeziel.MELDUNGEN, t.text)
     }
 
     override fun ausfall(befund: Waechterbefund) {
         val ziel = Waechter.entries.firstOrNull { it.titel == befund.quelle }?.let { Meldeziel.waechter(it.name) }
             ?: Meldeziel.MELDUNGEN
         val titel = app.getString(R.string.melder_ausfall, befund.quelle)
-        posten(Meldekanal.AUSFALL, ("ausfall:" + befund.quelle).hashCode(), titel, befund.text, ziel)
+        posten(Meldekanal.AUSFALL, nummerFuer("ausfall:" + befund.quelle), titel, befund.text, ziel)
     }
 
     /**
@@ -62,8 +69,7 @@ class Melder(
      */
     override fun mitteilen(m: Mitteilung) {
         val kanal = Meldekanal.fuer(m.stufe) ?: return
-        val nummer = ("mitteilung:" + m.schluessel).hashCode()
-        posten(kanal, nummer, m.titel, m.lang, m.ziel, m.text, m.aktion)
+        posten(kanal, nummerFuer("mitteilung:" + m.schluessel), m.titel, m.lang, m.ziel, m.text, m.aktion)
     }
 
     /**
@@ -71,7 +77,7 @@ class Melder(
      * jede Meldung; Antippen öffnet [ziel]. Entprellt ist vorher (`Exporterinnerung`).
      */
     fun berichten(titel: String, text: String, ziel: String) {
-        posten(Meldekanal.BERICHT, ("bericht:" + titel).hashCode(), titel, text, ziel)
+        posten(Meldekanal.BERICHT, nummerFuer("bericht:" + titel), titel, text, ziel)
     }
 
     /**
@@ -104,6 +110,15 @@ class Melder(
         if (!bereit()) {
             Log.w(TAG, "Benachrichtigungen nicht erlaubt – $kanal nicht gepostet")
             fehler("Benachrichtigungen nicht erlaubt")
+            return
+        }
+        // M2: ein stummgeschalteter Kanal (IMPORTANCE_NONE) verwirft notify() lautlos – das zählt als Ausfall,
+        // sonst schweigt ein blockierter „gefahr“-Kanal sämtliche Alarme, ohne den Melder zu melden.
+        val stumm = runCatching { nm.getNotificationChannel(kanal.id)?.importance }
+            .getOrNull() == NotificationManager.IMPORTANCE_NONE
+        if (stumm) {
+            Log.w(TAG, "Kanal ${kanal.id} stummgeschaltet – $kanal nicht gepostet")
+            fehler("Kanal ${kanal.id} stummgeschaltet")
             return
         }
         val oeffentlich = NotificationCompat.Builder(app, kanal.id)

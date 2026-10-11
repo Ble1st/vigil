@@ -21,8 +21,9 @@ interface Updateumgebung {
 
     /**
      * Hinterlegter Release-Fingerabdruck (E-98, `BuildConfig.RELEASE_FINGERPRINT`; nur `:app` liest ihn). Leer =
-     * nicht hinterlegt (Debug-Build) ⇒ die Lineage-Prüfung (E-103) entfällt, Verhalten wie bisher (so wie
-     * `Signaturstatus.KEIN_FINGERABDRUCK` der Signatur-Selbstprüfung).
+     * nicht hinterlegt (N16: Fremd-Build ohne `tools/release.sh` – `app/build.gradle.kts` setzt den Wert in
+     * `defaultConfig` für **alle** Build-Typen, „leer“ ist also kein Debug-Build) ⇒ die Lineage-Prüfung (E-103)
+     * entfällt, Verhalten wie bisher (so wie `Signaturstatus.KEIN_FINGERABDRUCK` der Signatur-Selbstprüfung).
      */
     val erwarteterFingerabdruck: String get() = ""
 

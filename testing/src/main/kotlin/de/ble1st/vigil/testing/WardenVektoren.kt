@@ -183,6 +183,9 @@ object WardenVektoren {
         simBereit = o.oder("simBereit") { it.jsonPrimitive.boolean },
         notfallRechteFehlen = o.paketeOder("notfallRechteFehlen"),
         frpKonten = null,
+        // N1: Das Feld kam erst mit M7 hinzu; die gefrorenen Warden-Vektoren kennen es nicht.
+        // Dort heißt Fehlen eindeutig „keine offene Session“ (false) – nicht „unlesbar“ (null).
+        selbstupdateOffen = o.oder("selbstupdateOffen") { it.jsonPrimitive.boolean } ?: false,
     )
 
     /** Erwartetes Urteil im Vektorformat. */

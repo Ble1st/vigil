@@ -1,5 +1,6 @@
 package de.ble1st.vigil.daten.speicher
 
+import de.ble1st.vigil.daten.datei.Dauerhaft
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import de.ble1st.vigil.kern.protokoll.Netzprotokoll
 import kotlinx.serialization.json.Json
@@ -55,5 +56,7 @@ class NetzprotokollSpeicher(private val datei: File) {
             aus.fd.sync()
         }
         check(temp.renameTo(datei)) { "Netzprotokoll nicht umbenennbar" }
+        // N23: Verzeichnis-Eintrag fsyncen, damit der Rename einen Stromausfall übersteht.
+        Dauerhaft.verzeichnis(checkNotNull(datei.parentFile) { "Datei ohne Verzeichnis" })
     }
 }

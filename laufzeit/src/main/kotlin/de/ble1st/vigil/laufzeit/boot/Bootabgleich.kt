@@ -81,11 +81,16 @@ class BootEmpfaenger : BroadcastReceiver() {
         }
         // WorkManager nie auf dem Hauptfaden starten (M5-Gesamttest Befund 2): auf dem Strang einreihen.
         val app = context.applicationContext
-        val wirt = app as? LaufzeitWirt ?: return Takte.bootAbgleich(app, anlass)
         val ende = goAsync()
-        wirt.strang.einreihen {
-            runCatching { Takte.bootAbgleich(app, anlass) }
-            ende.finish()
+        val wirt = app as? LaufzeitWirt
+        if (wirt != null) {
+            wirt.strang.einreihen {
+                runCatching { Takte.bootAbgleich(app, anlass) }
+                ende.finish()
+            }
+        } else {
+            // N12: auch der Fallback (Application ohne LaufzeitWirt) läuft nicht auf dem Hauptfaden.
+            Thread({ runCatching { Takte.bootAbgleich(app, anlass) }.also { ende.finish() } }, "vigil-boot").start()
         }
     }
 

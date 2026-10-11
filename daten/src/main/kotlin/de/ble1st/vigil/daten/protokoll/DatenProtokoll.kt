@@ -47,6 +47,7 @@ class DatenProtokoll(
     @Synchronized
     override fun eintragen(eintrag: Eintrag): Result<Unit> {
         val vorher = runCatching { datei.laenge() }.getOrDefault(-1L)
+        val letzteVorher = runCatching { datei.letzte() }.getOrNull()
         val erst = schreiber.eintragen(eintrag)
         if (erst.isSuccess) {
             val n = stand.incrementAndGet()
@@ -54,7 +55,10 @@ class DatenProtokoll(
             regelkuerzung()
             return erst
         }
-        val gelandet = runCatching { datei.laenge() != vorher && datei.endetMitZeilenende() }.getOrDefault(true)
+        // Gelandet = die Zeile kam an (letzte Zeile neu UND Datei länger). Nicht nur die Länge vergleichen:
+        // endeBereinigen kürzt oder ergänzt das Dateiende, ohne dass die Zeile landet (Bugfind N20).
+        val gelandet =
+            runCatching { datei.letzte() != letzteVorher && datei.laenge() > vorher }.getOrDefault(true)
         val gekuerzt = notkuerzung()
         return if (gekuerzt && !gelandet) schreiber.eintragen(eintrag) else erst
     }
@@ -63,8 +67,11 @@ class DatenProtokoll(
 
     /** Kettenprüfung der Datei mit dem Schlüssel (6-h-Takt ab M4, Debug-Empfänger, Start). */
     @Synchronized
-    fun pruefen(): Kettenbefund = runCatching { Kettenpruefung.pruefen(datei.zeilen(), datei.kopf(), schluessel) }
-        .getOrElse { Kettenbefund.Unpruefbar("Protokoll nicht lesbar: ${it.javaClass.simpleName}") }
+    fun pruefen(): Kettenbefund = runCatching {
+        // Bugfind N22: Zeilen und Kopf in einem Schritt lesen (sonst TOCTOU zwischen zwei Sperren).
+        val (zeilen, kopf) = datei.zeilenUndKopf()
+        Kettenpruefung.pruefen(zeilen, kopf, schluessel)
+    }.getOrElse { Kettenbefund.Unpruefbar("Protokoll nicht lesbar: ${it.javaClass.simpleName}") }
 
     /** Kürzt auf höchstens [behalten] alte Zeilen plus Vermerk; `true` = gekürzt. */
     @Synchronized

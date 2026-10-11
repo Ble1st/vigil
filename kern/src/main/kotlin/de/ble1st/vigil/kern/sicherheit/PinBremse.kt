@@ -32,7 +32,8 @@ data class Bremsauskunft(val restMs: Long, val stand: Bremsstand) {
  *   Erfolg setzt ihn zurück.
  * * Zwei Uhren: Wanduhr (verstellbar, überlebt Neustarts) und Laufuhr (nicht verstellbar, beginnt nach dem
  *   Neustart bei null). Die Sperre gilt, solange **eine** noch läuft.
- * * Ein Neustart (anderer `BOOT_COUNT`) startet eine verhängte Sperre in voller Länge neu.
+ * * Ein Neustart (anderer `BOOT_COUNT`) startet eine **noch laufende** Sperre in voller Länge neu – eine bereits
+ *   abgelaufene Sperre darf nicht nach jedem Boot wieder aufleben (Bugfind M6).
  * * **Vigil zusätzlich:** Der Wanduhr-Rest ist auf die Sperrdauer gedeckelt – eine zurückgestellte Uhr kann
  *   nicht länger sperren als die Bremse selbst (in Warden konnte sie es; Aussperrgefahr).
  */
@@ -66,9 +67,15 @@ object PinBremse {
     /** Erfolgreiche PIN, Code oder Biometrie: alles zurück. */
     fun erfolg(): Bremsstand = Bremsstand()
 
-    /** Verbleibende Sperre zu [jetzt]; nach einem Neustart beginnt die Sperre neu (der neue Stand ist zu speichern). */
+    /**
+     * Verbleibende Sperre zu [jetzt]; nach einem Neustart beginnt eine noch laufende Sperre neu
+     * (der neue Stand ist zu speichern).
+     */
     fun pruefen(stand: Bremsstand, jetzt: Zeitpunkt): Bremsauskunft {
-        val neustart = stand.dauerMs > 0 && stand.boot >= 0 && jetzt.boot >= 0 && stand.boot != jetzt.boot
+        // Nur eine noch laufende Sperre wird erneuert (Wanduhr; die Laufuhr endet mit dem Boot). Eine abgelaufene
+        // Sperre darf nach einem Neustart nicht in voller Länge wieder aufleben (Bugfind M6).
+        val laeuft = stand.dauerMs > 0 && stand.bisWandMs > jetzt.wandMs
+        val neustart = laeuft && stand.boot >= 0 && jetzt.boot >= 0 && stand.boot != jetzt.boot
         val s = if (neustart) {
             stand.copy(
                 bisWandMs = jetzt.wandMs + stand.dauerMs,

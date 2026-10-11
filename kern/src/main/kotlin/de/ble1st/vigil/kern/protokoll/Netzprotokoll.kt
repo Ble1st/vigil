@@ -37,14 +37,17 @@ object Netzprotokoll {
     const val HOECHST_EINTRAEGE: Int = 5_000
     const val HOECHST_BYTES: Long = 2L * 1024 * 1024
 
+    /** N19: Zukunfts-Obergrenze – nichts jenseits von [jetztMs] + [TAG_MS] (eine vorgestellte Uhr …). */
+    const val TAG_MS: Long = 24L * 60 * 60 * 1000
+
     /** Gleiche DNS-Anfrage bzw. Verbindung (App + Ziel + Port) binnen 10 min wird ein Eintrag (Warden S9-1). */
     const val FALTEN_MS: Long = 10 * 60_000L
 
     /**
-     * Bereinigen: nichts älter als [AUFBEWAHRUNG_MS] vor [jetztMs] (auch nichts aus der Zukunft jenseits von
-     * [jetztMs] + 1 Tag – eine zurückgestellte Uhr hält alte Einträge nicht am Leben, eine vorgestellte nicht neue),
-     * höchstens [HOECHST_EINTRAEGE] und [HOECHST_BYTES] (gemessen mit [groesse]), neueste bleiben. Ergebnis zeitlich
-     * aufsteigend.
+     * Bereinigen: nichts älter als [AUFBEWAHRUNG_MS] vor [jetztMs] und nichts aus der Zukunft jenseits von
+     * [jetztMs] + [TAG_MS] (N19 – eine zurückgestellte Uhr hält alte Einträge nicht am Leben, eine vorgestellte
+     * nicht neue), höchstens [HOECHST_EINTRAEGE] und [HOECHST_BYTES] (gemessen mit [groesse]), neueste bleiben.
+     * Ergebnis zeitlich aufsteigend.
      */
     fun bereinigen(
         eintraege: List<Netzeintrag>,
@@ -52,7 +55,7 @@ object Netzprotokoll {
         groesse: (Netzeintrag) -> Int = { it.toString().length + 1 },
     ): List<Netzeintrag> {
         val grenze = jetztMs - AUFBEWAHRUNG_MS
-        val frisch = eintraege.filter { e -> (e.bisMs ?: e.t) >= grenze && e.t >= grenze }
+        val frisch = eintraege.filter { e -> (e.bisMs ?: e.t) >= grenze && e.t >= grenze && e.t <= jetztMs + TAG_MS }
             .sortedBy { it.t }
             .takeLast(HOECHST_EINTRAEGE)
         var bytes = 0L

@@ -173,6 +173,54 @@ class ProtokollTest {
     }
 
     @Test
+    fun `Kuerzung verweigert sich bei Kettenbruch - der Manipulationsbeweis bleibt (Bugfind M5)`() {
+        schreiben(10)
+        val original = datei.inhalt.toList()
+        // Manipulation: eine Zeile mitten in der Kette verändern.
+        val z = Kette.lesen(original[3])!!
+        datei.inhalt[3] = Kette.text(z.copy(inhalt = z.inhalt + "!"))
+        val manipuliert = datei.inhalt.toList()
+        assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
+        val r = schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50)
+        assertTrue(r.isFailure)
+        assertInstanceOf(IllegalStateException::class.java, r.exceptionOrNull())
+        assertTrue(r.exceptionOrNull()!!.message.orEmpty().contains("verweigert"))
+        // Nichts entfernt, kein Vermerk angehängt: der Beweis bleibt liegen.
+        assertEquals(manipuliert, datei.inhalt)
+        // Nach der Reparatur klappt die Kürzung wieder.
+        datei.ersetzen(original)
+        assertEquals(true, schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50).getOrThrow())
+        assertEquals(5, datei.inhalt.size)
+        assertEquals(Kettenbefund.Intakt(5), pruefen())
+    }
+
+    @Test
+    fun `Kuerzung verweigert sich ohne Schluessel (Unpruefbar, Bugfind M5)`() {
+        schreiben(10)
+        schluessel.fehlt = true
+        val r = schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50)
+        assertTrue(r.isFailure)
+        assertEquals(10, datei.inhalt.size)
+        schluessel.fehlt = false
+        assertEquals(true, schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50).getOrThrow())
+        assertEquals(5, datei.inhalt.size)
+    }
+
+    @Test
+    fun `nicht-leere Datei ohne lesbaren Kopf wird nicht mit n=1 angehaengt (Bugfind N18)`() {
+        schreiben(3)
+        assertEquals(Kettenbefund.Intakt(3), pruefen())
+        datei.gespeicherterKopf = null // Kopf fehlt/ist unlesbar, Datei aber voll
+        val r = schreiber.eintragen(Eintrag(Eintragstyp.REAKTION, 2_000, 20, "x"))
+        assertTrue(r.isFailure)
+        assertInstanceOf(ProtokollKopfFehlt::class.java, r.exceptionOrNull())
+        assertEquals(3, datei.inhalt.size) // nichts angehängt
+        // Leerer Kopf bei leerer Datei ist dagegen in Ordnung (Neuanfang).
+        val leer = Protokollschreiber(FakeProtokollDatei(), schluessel)
+        assertTrue(leer.eintragen(Eintrag(Eintragstyp.REAKTION, 1, 1, "erste")).isSuccess)
+    }
+
+    @Test
     fun `ohne Schluessel wird nichts geschrieben (E-29) und die Pruefung ist nicht moeglich`() {
         schreiben(2)
         schluessel.fehlt = true

@@ -295,6 +295,8 @@ class Aenderungen(
         if (protokollieren(kopf).isFailure) return Ergebnis.Abgebrochen("Protokoll nicht schreibbar")
 
         val beruehrt = plan.schritte.mapTo(sortedSetOf()) { it.id }
+        // N5: unberührte offene IDs bleiben offen – ein fremder Vorgang darf sie nicht als bestätigt speichern.
+        // Nur die berührten werden neu bewertet: virkend vorgemerkt, bei OFFEN-Ergebnis wieder offen.
         val altOffen = lage.soll.offen - beruehrt
         val sollAendert = plan.sollNeu != lage.soll || !plan.istLeer
         val wirkend = plan.schritte.filter { it.wirkt }.map { it.id }

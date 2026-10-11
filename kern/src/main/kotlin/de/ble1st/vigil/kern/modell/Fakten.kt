@@ -63,7 +63,8 @@ data class Fakten(
     val simBereit: Boolean?,
     val notfallRechteFehlen: Set<String>?,
     val frpKonten: Int?,
-    val selbstupdateOffen: Boolean? = false,
+    // Bugfind N1: Default null (fail-closed) – „nicht gesetzt“ zählt wie „nicht lesbar“, nie wie „keine Session“.
+    val selbstupdateOffen: Boolean? = null,
 ) {
     init {
         require(codesUebrig == null || codesUebrig >= 0) { "codesUebrig negativ" }

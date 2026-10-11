@@ -41,5 +41,7 @@ object Beispiele {
         simBereit = true,
         notfallRechteFehlen = emptySet(),
         frpKonten = 1,
+        // keine Selbstupdate-Session offen (sonst verweigert L7 jede Installationssperre)
+        selbstupdateOffen = false,
     )
 }

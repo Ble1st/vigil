@@ -65,7 +65,9 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
         val stand = d.daten.kiosk.lesen().getOrNull() ?: return "Kiosk-Zustand nicht lesbar"
         val boot = d.zustand.boot()
         val z = Wachhund.zaehlen(stand, boot, d.uhr.laufMs())
+        // N15: ein Schreibfehler der Wachhund-Marke wird gemeldet (sonst läuft die 3-in-60-s-Erkennung ungesehen).
         d.daten.kiosk.schreiben(stand.copy(wachhundBoot = boot, wachhundLaufMs = z.marken))
+            .onFailure { Log.w(TAG, "Wachhund-Marke nicht schreibbar: ${it.message.orEmpty()}") }
         val text = "Wachhund: ${Wachhund.SCHWELLE} Prozessstarts in 60 s"
         return when {
             !z.ausgeloest -> "Wachhund: ${z.marken.size} Prozessstart(s) in 60 s"

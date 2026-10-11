@@ -177,6 +177,25 @@ class SicherheitsprotokollTest {
     }
 
     @Test
+    fun `Bugfind N6 - Vor-Neustart-Lauf behaelt die adb-Schluessel des aktuellen Boots`() {
+        val w = WaechterWelt()
+        val ablage = Ablage()
+        var roh: List<Sicherheitslogeintrag>? = listOf(e(Sicherheitstag.ADB_SHELL_CMD))
+        val q = Sicherheitslogquellen({ roh }, eigen, { 7L }, { true })
+        val s = Sicherheitslogwaechter(q, ablage, w.umgebung)
+        s.laufen() // Boot 7: adb einmal gemeldet, Schlüssel adb:7 gemerkt.
+        assertEquals(setOf("adb:7"), ablage.merker)
+        assertEquals(1, w.ereignisse.size)
+        // Geplanter Neustart: Vor-Neustart-Lauf mit neuem Eintrag – Retention mit dem echten Boot.
+        s.vorNeustart(listOf(Sicherheitslogeintrag(9, Sicherheitstag.ADB_SHELL_CMD.nummer, 9, emptyList())))
+        assertTrue("adb:7" in ablage.merker, "adb:7 bleibt erhalten: ${ablage.merker}")
+        // Neustart bleibt aus: ein neuer adb-Eintrag im selben Boot meldet nicht doppelt.
+        roh = listOf(Sicherheitslogeintrag(11, Sicherheitstag.ADB_SHELL_CMD.nummer, 11, emptyList()))
+        s.laufen()
+        assertEquals(2, w.ereignisse.size)
+    }
+
+    @Test
     fun `E-72 Einmal-Schluessel erst nach nicht entprellter Verarbeitung verbraucht`() {
         val w = WaechterWelt()
         val ablage = Ablage()

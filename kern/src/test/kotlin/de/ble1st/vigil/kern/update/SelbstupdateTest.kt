@@ -244,7 +244,7 @@ class SelbstupdateTest {
     }
 
     @Test
-    fun `E-103 ohne Fingerabdruck (Debug) - Rotation verweigert, identischer Signer erlaubt`() {
+    fun `E-103 ohne hinterlegten Fingerabdruck - Rotation verweigert, identischer Signer erlaubt`() {
         val rotiert = Welt(
             kandidat = Paketstand(eigen, 8, "0.8.0", setOf(neu), zertifikatshistorie = setOf(alt, neu)),
             inst = installiert.copy(zertifikate = setOf(alt)),
@@ -260,6 +260,12 @@ class SelbstupdateTest {
         val ok = Sitzungsergebnis(5, Sitzungsstatus.ERFOLG, 0, 8, "0.7.1", null)
         assertTrue(ok.text(8).startsWith("Selbstupdate installiert: jetzt Version 0.7.1 (8)"))
         assertTrue(ok.text(7).contains("laufende Version 7"))
+        // N17: installiert() nur bei passender laufender Version (oder unbekanntem Ziel, -1).
+        assertTrue(ok.installiert(8))
+        assertFalse(ok.installiert(7), "Versions-Mismatch ist kein gruener Wächter")
+        assertTrue(ok.copy(zielVersionCode = -1).installiert(7), "unbekanntes Ziel (-1) zaehlt als installiert")
+        val f0 = Sitzungsergebnis(5, Sitzungsstatus.FEHLGESCHLAGEN, 1, 8, "0.7.1", null)
+        assertFalse(f0.installiert(8), "kein Erfolg ist nie installiert")
         val f = Sitzungsergebnis(5, Sitzungsstatus.INKOMPATIBEL, 7, 8, "0.7.1",
             "INSTALL_FAILED_UPDATE_INCOMPATIBLE: /data/app/vmdl1.tmp")
         assertEquals("Signatur passt nicht zur installierten App", f.grund())

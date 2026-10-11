@@ -343,6 +343,26 @@ class AutomatikTest {
     }
 
     @Test
+    fun `Bugfind N11 - Boot und Zeitwechsel setzen den Verschiebungszaehler nicht zurueck`() {
+        val a = Alarmart.TAEGLICHER_NEUSTART
+        val l = Automatiklage(
+            setOf(TaeglicherNeustart.ID), true, true, false, 1L, 100_000L, 1L,
+            termine = mapOf(a to Termin(a, 99_000L, 1L, versuche = 5)), naechsterTaeglich = 86_400_000L,
+        )
+        // Boot mit bestehendem Termin: der Zähler (5) bleibt, statt auf 0 zurückzufallen.
+        val boot = TaeglicherNeustart.auf(Eingang.Boot, l)
+        val p = boot.filterIsInstance<Automatikbefehl.Planen>().single().termin
+        assertEquals(86_400_000L, p.zeitpunktMs)
+        assertEquals(5, p.versuche)
+        // Zeitwechsel ebenso.
+        val zeit = TaeglicherNeustart.auf(Eingang.Zeitwechsel, l)
+        assertEquals(5, zeit.filterIsInstance<Automatikbefehl.Planen>().single().termin.versuche)
+        // Ohne gespeicherten Termin startet der Zähler bei 0.
+        val ohne = TaeglicherNeustart.auf(Eingang.Boot, l.copy(termine = emptyMap()))
+        assertEquals(0, ohne.filterIsInstance<Automatikbefehl.Planen>().single().termin.versuche)
+    }
+
+    @Test
     fun `Selbstheilung plant nur fehlende aktive Alarme, nie verschoben, reservierte nie`() {
         val t = Termin(Alarmart.INAKTIVITAET, 9_000_000L, 1L, versuche = 2)
         val l = Automatiklage(

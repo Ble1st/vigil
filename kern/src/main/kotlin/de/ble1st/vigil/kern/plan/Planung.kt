@@ -109,6 +109,9 @@ object Planung {
         is Auftrag.Einzeln -> {
             // Nur diese eine ID ändert ihre Soll-Zugehörigkeit (und nur, wenn sie wirkt).
             val wahl = einzeln(soll.wahl, auftrag.id, auftrag.an)
+            // N13 (transparenz): eine frp-gated ID ohne FRP-Konto wird auch bei `an=true` als AUS geführt
+            // (`wirksam(wahl, frp=0)` lässt sie aus) – der Nutzer-Intent landet nicht im Soll. Dokumentiert in
+            // der Richtlinien-Erklärung (`rl_frp_policy_text`) und auf der FRP-Konten-Seite (`frp_text`).
             val an = auftrag.an && auftrag.id in Profile.wirksam(wahl, frp)
             val ids = if (an) soll.ids + auftrag.id else soll.ids - auftrag.id
             soll.copy(wahl = wahl, ids = ids.toSortedSet())

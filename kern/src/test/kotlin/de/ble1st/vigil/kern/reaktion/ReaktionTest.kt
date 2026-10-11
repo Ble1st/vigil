@@ -102,6 +102,19 @@ class ReaktionTest {
     }
 
     @Test
+    fun `Bugfind N4 - unlesbares Boot (-1), Marke im selben Boot gilt trotzdem`() {
+        fun pin(l: Reaktionslage, m: Neustartmarke? = null) = Neustartregel.entscheiden(Ereignisart.NOTFALL_PIN, l, m)
+        val lage = Reaktionslage(afu = true, anrufAktiv = false, boot = -1, laufMs = 700_000L, soll = Soll.LEER)
+        // Gleicher (unlesbarer) Boot, 200 s seit der Marke: zu früh – trotz Laufuhr ≥ 10 min seit Start.
+        assertEquals(Neustartentscheidung.ZU_FRUEH, pin(lage, Neustartmarke(boot = -1, laufMs = 500_000L)))
+        // Mehr als 10 min seit der Marke im selben Boot: erlaubt.
+        assertEquals(Neustartentscheidung.NEUSTART, pin(lage, Neustartmarke(boot = -1, laufMs = 50_000L)))
+        // Neustart dazwischen (Laufuhr gefallen): die Laufuhr des neuen Boots ist die Untergrenze.
+        assertEquals(Neustartentscheidung.ZU_FRUEH, pin(lage.copy(laufMs = 60_000L), Neustartmarke(-1, 500_000L)))
+        assertEquals(Neustartentscheidung.NEUSTART, pin(lage, Neustartmarke(-1, 900_000L)))
+    }
+
+    @Test
     fun `Fehlversuchs-Schwelle - melden und Neustart, Merker vor dem Neustart`() {
         // E-87: der Neustart ab der Schwelle braucht failed_attempts_guard im Soll.
         val w = ReaktionsWelt(soll = mitIds("failed_attempts_guard"))

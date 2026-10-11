@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.app.admin.SystemUpdatePolicy
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
+import android.os.SystemClock
 import android.os.UserManager
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
@@ -109,8 +110,11 @@ class Massnahmentabelle(
     private val merker: Geraetemerker,
     /** Arm des DNS-Wächters #68 nach erfolgreichem Setzen (verdrahtet in `:app/Dienste`). */
     private val dnsBeobachten: (DnsBeobachtung) -> Unit = {},
-    /** Wanduhr für die Frische des Rollback-Merkers (Tests ohne Uhr: Standard `System.currentTimeMillis`). */
-    private val wandMs: () -> Long = { System.currentTimeMillis() },
+    /**
+     * Laufuhr (`elapsedRealtime`) für die Frische des Rollback-Merkers. N3: die Wanduhr ist verstellbar –
+     * vorwärts gestellt umgeht sie den 24-h-Schleifenschutz. Tests ohne Uhr: Standard `SystemClock`.
+     */
+    private val laufMs: () -> Long = { SystemClock.elapsedRealtime() },
 ) : Massnahmen {
     /** Restriktionsschlüssel → Katalog-ID (E-65), gefüllt beim Aufbau der [liste]. */
     private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
@@ -272,14 +276,18 @@ class Massnahmentabelle(
         dnsBeobachten(DnsBeobachtung(host, vorherModus, vorherHost))
     }
 
-    /** Frischer Rollback-Merker (`dns_rollback:<host>:<wandMs>`) für [host]; unlesbarer Merker zählt nicht. */
+    /**
+     * Frischer Rollback-Merker (`dns_rollback:<host>:<laufMs>`) für [host]; unlesbarer Merker zählt nicht.
+     * N3: auf der **Laufuhr** (monoton, nicht verstellbar) – eine verstellte Wanduhr umginge den 24-h-Guard.
+     * Ältere Merker (Wanduhr-Werte) gelten als abgelaufen.
+     */
     private fun dnsZuletztZurueckgesetzt(host: String): Boolean {
         val eintraege = runCatching { merker.lesen() }.getOrDefault(emptySet())
-        val jetzt = wandMs()
+        val jetzt = laufMs()
         return eintraege.any { e ->
             val rest = e.removePrefix(DNS_ROLLBACK_PREFIX)
             e.startsWith(DNS_ROLLBACK_PREFIX) && rest.substringBefore(':') == host &&
-                rest.substringAfterLast(':').toLongOrNull()?.let { jetzt - it < DNS_ROLLBACK_FRIST_MS } == true
+                rest.substringAfterLast(':').toLongOrNull()?.let { jetzt - it in 0 until DNS_ROLLBACK_FRIST_MS } == true
         }
     }
 
@@ -378,8 +386,15 @@ class Massnahmentabelle(
         /** Höchste Wartezeit auf den DHCP-Rückruf (Warden O-05: 2 s). */
         const val DHCP_WARTEN_MS: Long = 2_000L
 
-        /** Merker-Präfix für automatische DNS-Rollbacks des Wächters #68 (`dns_rollback:<host>:<wandMs>`). */
+        /** Merker-Präfix für automatische DNS-Rollbacks des Wächters #68 (`dns_rollback:<host>:<laufMs>`, N3). */
         const val DNS_ROLLBACK_PREFIX: String = "dns_rollback:"
+
+        /**
+         * Merker-Präfix für die persistierte Armung des DNS-Wächters #68 (M3: `dns_arm:<host>:<vorherModus>:
+         * <vorherHost>` – überdauert den Prozess, damit ein Rollback nach einem Prozesstod den Zustand vor
+         * dem Setzen wiederherstellt statt auf „opportunistisch“ zu fallen).
+         */
+        const val DNS_ARM_PREFIX: String = "dns_arm:"
 
         /** Frische eines Rollback-Merkers: innerhalb dieser Frist setzt die Maßnahme den Host nicht erneut. */
         const val DNS_ROLLBACK_FRIST_MS: Long = 24 * 60 * 60 * 1_000L

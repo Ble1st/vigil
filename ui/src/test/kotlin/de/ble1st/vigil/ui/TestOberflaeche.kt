@@ -237,7 +237,8 @@ class TestOberflaeche(
 
     var protokollGeloescht = false
 
-    override suspend fun protokollLoeschen(): Boolean = true.also {
+    /** E-108/M1: nur mit frischer PIN im selben Vorgang (wie `:app`). */
+    override suspend fun protokollLoeschenMitPin(pin: CharArray): Pinantwort = nachweis.mitPin(pin) {
         protokollGeloescht = true
         zeilen = emptyList()
     }

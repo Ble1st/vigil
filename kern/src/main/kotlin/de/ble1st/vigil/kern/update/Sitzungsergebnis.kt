@@ -32,11 +32,18 @@ data class Sitzungsergebnis(
 ) {
     val erfolg: Boolean get() = status == Sitzungsstatus.ERFOLG
 
+    /**
+     * Erfolg **und** der laufende Prozess ist die gemeldete Version. N17: bei einem Versions-Mismatch
+     * (gemeldet installiert, aber eine andere Version läuft) ist das kein grüner Wächter.
+     */
+    fun installiert(laufenderVersionCode: Long): Boolean =
+        erfolg && (zielVersionCode < 0 || zielVersionCode == laufenderVersionCode)
+
     /** Protokolltext (SICHERHEIT); bei Erfolg wird geprüft, ob der laufende Prozess die erwartete Version ist. */
     fun text(laufenderVersionCode: Long): String {
         val ziel = "${zielVersionName ?: "?"} ($zielVersionCode)"
         return when {
-            erfolg && (zielVersionCode < 0 || zielVersionCode == laufenderVersionCode) ->
+            installiert(laufenderVersionCode) ->
                 "Selbstupdate installiert: jetzt Version $ziel (Session $sessionId)"
             erfolg -> "Selbstupdate als installiert gemeldet, laufende Version $laufenderVersionCode statt $ziel"
             else -> "Selbstupdate fehlgeschlagen: ${status.text} (Status $roh), Ziel $ziel" +

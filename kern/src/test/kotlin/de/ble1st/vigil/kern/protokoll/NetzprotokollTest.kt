@@ -47,6 +47,17 @@ class NetzprotokollTest {
     }
 
     @Test
+    fun `Zukunfts-Obergrenze - nichts jenseits jetzt + ein Tag (Bugfind N19)`() {
+        val grenze = jetzt + Netzprotokoll.TAG_MS
+        val drin = Netzeintrag(grenze, "a", Netzeintrag.DNS, "x")
+        val draussen = Netzeintrag(grenze + 1, "a", Netzeintrag.DNS, "x")
+        assertEquals(listOf(drin), Netzprotokoll.bereinigen(listOf(drin, draussen), jetzt))
+        // Eine vorgestellte Uhr hält alte Einträge nicht über die Aufbewahrung hinaus am Leben.
+        val acht = Netzeintrag(jetzt - 8 * tag, "a", Netzeintrag.DNS, "x")
+        assertTrue(Netzprotokoll.bereinigen(listOf(acht), jetzt + 30 * tag).isEmpty())
+    }
+
+    @Test
     fun `gleiche Anfragen binnen 10 min werden gefaltet`() {
         val e = Netzeintrag(jetzt, "a", Netzeintrag.DNS, "x.de")
         val f = Netzprotokoll.falten(listOf(e, e.copy(t = jetzt + 60_000), e.copy(t = jetzt + 11 * 60_000)))

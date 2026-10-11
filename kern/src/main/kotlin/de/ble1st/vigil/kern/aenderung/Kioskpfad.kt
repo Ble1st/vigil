@@ -92,8 +92,9 @@ sealed interface Kioskfortsetzung {
  *
  * **Ausschalten**: nur OBERFLAECHE mit **frischem Nachweis** aus PIN oder Wiederherstellungscode – PK-1. **E-89:** Ein
  * Nachweis der Quelle [Nachweisquelle.BIOMETRIE] wird verweigert („Nachweisquelle nicht zulässig“, kein Prüfcode) und
- * nicht verbraucht; die Oberfläche bietet im Kiosk ohnehin keine Biometrie an. Dann [beendetMitNachweis] (vor allem
- * anderen, damit der folgende `onLockTaskModeExiting` nicht wieder anheftet), Zustand „aus“, Startbildschirm-Alias aus,
+ * nicht verbraucht; die Oberfläche bietet im Kiosk ohnehin keine Biometrie an. Dann Zustand „aus“ (bei Schreibfehler
+ * bleibt der Kiosk aktiv), danach [beendetMitNachweis] (damit der folgende `onLockTaskModeExiting` nicht wieder
+ * anheftet), Startbildschirm-Alias aus,
  * eigene Restriktionen zurück (nur die Besitzliste, PK-3), Freigabeliste leer (beendet den Lock Task). **Ausnahme zu
  * E-29 (E-91, eine von genau zwei; die andere sind die Laufzeitwirkungen):** Ist das Protokoll nicht schreibbar,
  * endet der Kiosk trotzdem – ein Ausweg darf nie am Protokoll hängen (sonst Aussperrung); das Ergebnis nennt den
@@ -182,14 +183,19 @@ class Kioskpfad(
         if (n == null || !frischePin.einloesen(n, emptySet(), a)) {
             return ablehnen(vorgang, a, Ergebnis.BrauchtFrischePin(emptySet()))
         }
-        // Zuerst merken: der folgende onLockTaskModeExiting darf nicht wieder anheften.
-        beendetMitNachweis = true
         val fehler = mutableListOf<String>()
         // E-91: Ausnahme zu E-29 (neben den Laufzeitwirkungen) – ohne schreibbares Protokoll endet der Kiosk
         // trotzdem (Aussperrschutz).
         if (zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure) fehler += "Protokoll"
         val stand = u.ablage.lesen().getOrNull()
-        if (u.ablage.schreiben((stand ?: Kioskstand()).copy(aktiv = false)).isFailure) fehler += "Kiosk-Zustand"
+        // N8: die Marke erst nach erfolgreichem Zustands-Schreiben setzen – bei einem Schreibfehler gilt der
+        // Kiosk weiter als aktiv, und der folgende onLockTaskModeExiting (über aufraeumen) heftet wieder an.
+        if (u.ablage.schreiben((stand ?: Kioskstand()).copy(aktiv = false)).isFailure) {
+            fehler += "Kiosk-Zustand"
+        } else {
+            // Der folgende onLockTaskModeExiting darf nicht wieder anheften.
+            beendetMitNachweis = true
+        }
         fehler += aufraeumen(fakten)
         if (fehler.isNotEmpty()) zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, "Kiosk beendet, offen: $fehler")
         return Ergebnis.Ausgefuehrt(emptyList(), fehler.isEmpty(), fehler.takeIf { it.isNotEmpty() }?.toString())

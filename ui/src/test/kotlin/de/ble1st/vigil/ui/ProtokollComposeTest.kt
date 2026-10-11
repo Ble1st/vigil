@@ -62,15 +62,51 @@ class ProtokollComposeTest {
     }
 
     @Test
-    fun `Protokoll loeschen - Knopf oeffnet den Dialog, Bestaetigung loescht endgueltig`() {
-        val ui = TestOberflaeche().apply { zeilen = Beispielprotokoll.zeilen }
+    fun `Protokoll loeschen - erst Bestaetigung, dann frische PIN, Loeschen endgueltig (E-108 M1)`() {
+        val pin = "482915"
+        val ui = TestOberflaeche().apply {
+            zeilen = Beispielprotokoll.zeilen
+            nachweis.pinSetzen(pin.toCharArray(), pin.toCharArray())
+        }
         val vm = ProtokollViewModel(ui)
         regel.setContent { VigilTheme(dunkel = false) { ProtokollSeite(vm, {}) } }
         regel.waitForIdle()
         regel.onNodeWithTag("prot_loeschen").performScrollTo().performClick()
         regel.waitForIdle()
         regel.onNodeWithText(regel.activity.getString(R.string.prot_loeschen_titel)).assertExists()
+        // M1: ohne PIN im folgenden Nachweis-Dialog passiert nichts.
         regel.onNodeWithText(regel.activity.getString(R.string.prot_loeschen_ja)).performClick()
+        regel.waitForIdle()
+        regel.onNodeWithText(regel.activity.getString(R.string.nachweis_titel)).assertExists()
+        assertTrue(!ui.protokollGeloescht)
+        pin.forEach { z -> regel.onNodeWithText(z.toString()).performClick() }
+        regel.onNodeWithText(regel.activity.getString(R.string.nachweis_pruefen)).performClick()
+        regel.waitForIdle()
+        assertTrue(ui.protokollGeloescht)
+        assertEquals(0, anzahl("zeile_"))
+    }
+
+    @Test
+    fun `Protokoll loeschen - falsche PIN loescht nicht, richtige danach schon (E-108 M1)`() {
+        val pin = "482915"
+        val ui = TestOberflaeche().apply {
+            zeilen = Beispielprotokoll.zeilen
+            nachweis.pinSetzen(pin.toCharArray(), pin.toCharArray())
+        }
+        val vm = ProtokollViewModel(ui)
+        regel.setContent { VigilTheme(dunkel = false) { ProtokollSeite(vm, {}) } }
+        regel.waitForIdle()
+        regel.onNodeWithTag("prot_loeschen").performScrollTo().performClick()
+        regel.waitForIdle()
+        regel.onNodeWithText(regel.activity.getString(R.string.prot_loeschen_ja)).performClick()
+        regel.waitForIdle()
+        "000000".forEach { z -> regel.onNodeWithText(z.toString()).performClick() }
+        regel.onNodeWithText(regel.activity.getString(R.string.nachweis_pruefen)).performClick()
+        regel.waitForIdle()
+        assertTrue(!ui.protokollGeloescht)
+        assertEquals(ProtokollViewModel.SEITE, anzahl("zeile_"))
+        pin.forEach { z -> regel.onNodeWithText(z.toString()).performClick() }
+        regel.onNodeWithText(regel.activity.getString(R.string.nachweis_pruefen)).performClick()
         regel.waitForIdle()
         assertTrue(ui.protokollGeloescht)
         assertEquals(0, anzahl("zeile_"))

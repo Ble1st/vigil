@@ -58,6 +58,8 @@ object Selbsttest {
         notrufBestaetigt = false, apm = null, komplexitaetNeueSperre = null, notfallPakete = emptySet(),
         systemImes = setOf(GBOARD), mobileDatenAn = true, flugmodusAn = false, simBereit = true,
         notfallRechteFehlen = emptySet(), frpKonten = null,
+        // keine Selbstupdate-Session offen (sonst verweigert L7 jede Installationssperre)
+        selbstupdateOffen = false,
     )
 
     private fun neu(vararg werte: String) = Aenderung(emptySet(), ids(*werte))

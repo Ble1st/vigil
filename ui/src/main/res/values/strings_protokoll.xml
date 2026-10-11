@@ -70,6 +70,6 @@
     <!-- Protokoll löschen (E-108) -->
     <string name="prot_loeschen">Protokoll löschen</string>
     <string name="prot_loeschen_titel">Protokoll löschen?</string>
-    <string name="prot_loeschen_text">Alle Einträge werden endgültig gelöscht – auch archivierte Ketten. Das lässt sich nicht rückgängig machen. Die nächste Zeile beginnt eine neue Kette.</string>
+    <string name="prot_loeschen_text">Alle Einträge werden endgültig gelöscht – auch archivierte Ketten. Das lässt sich nicht rückgängig machen. Die nächste Zeile beginnt eine neue Kette. Danach wirst du nach deiner PIN gefragt.</string>
     <string name="prot_loeschen_ja">Endgültig löschen</string>
 </resources>

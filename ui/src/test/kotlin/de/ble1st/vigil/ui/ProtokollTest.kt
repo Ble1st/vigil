@@ -83,8 +83,12 @@ class ProtokollTest {
     }
 
     @Test
-    fun `loeschen - Dialog-Zustand und Loeschen ueber die Oberflaeche, danach neu gelesen`() {
-        val ui = TestOberflaeche().apply { zeilen = Beispielprotokoll.zeilen }
+    fun `loeschen - Dialog-Zustand, frische PIN im selben Vorgang, danach neu gelesen (E-108 M1)`() {
+        val pin = "482915"
+        val ui = TestOberflaeche().apply {
+            zeilen = Beispielprotokoll.zeilen
+            nachweis.pinSetzen(pin.toCharArray(), pin.toCharArray())
+        }
         val vm = ProtokollViewModel(ui).also { it.laden() }
         assertEquals(120, vm.stand.value.zeilen?.size)
         assertFalse(vm.stand.value.loeschenOffen)
@@ -92,7 +96,11 @@ class ProtokollTest {
         assertTrue(vm.stand.value.loeschenOffen)
         vm.loeschenDialog(false)
         assertFalse(vm.stand.value.loeschenOffen)
+        // M1: ohne PIN-Eingabe im Nachweis passiert nichts.
         vm.loeschen()
+        assertFalse(ui.protokollGeloescht)
+        pin.forEach(vm.fluss::ziffer)
+        vm.fluss.pinBestaetigen()
         assertTrue(ui.protokollGeloescht)
         assertEquals(0, vm.stand.value.zeilen?.size)
     }

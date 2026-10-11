@@ -34,6 +34,58 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
 
 ## Erledigt
 
+### Tiefer Bugfind (Bericht `BERICHT-BUGFIND-2026-10-10.md`: H1, M1–M7, N1–N24) – Version 0.9.5 – 11.10.2026
+
+- **Alle 32 Befunde umgesetzt** (Nutzer-Go „alle punkte umsetzen danach emulator und core m6 tests,
+  danach r8 test“): **H1** Notfall-Sperre nicht mehr über den Wiederherstellungscode-Pfad umgehbar;
+  **M1** Protokoll-Löschen braucht eine frische PIN im selben Vorgang (`Nachweisfluss.mitPin` →
+  `protokollLoeschenMitPin`, nicht mehr selbstverwischend ohne Nachweis); **M2** Melder meldet einen
+  stummgeschalteten GEFAHR-Kanal als Fehler; **M3** Dnswaechter persistiert den Vor-Zustand (kein
+  Privacy-Downgrade nach Prozesstod); **M4** Protokoll-Archivierung/Löschung crash-atomar
+  (`.uebergang`-Marker, Heilung beim Start); **M5** Regelkürzung löscht den Manipulationsbeweis
+  nicht mehr (Kürzung wird bei Kettenbruch verweigert); **M6** PinBremse setzt abgelaufene Sperren
+  nach Neustart nicht in voller Länge neu; **M7** Wiederherstellungscodes verraten die Zahl der
+  übrigen Codes nicht mehr (Blindberechnung entfernt). **N1** `selbstupdateOffen` fail-closed
+  (`null` statt `false`); **N2** Update-Dedup vergleicht `wandMs` mit; **N3** DNS-Loop-Guard über
+  `laufMs`/Boot statt `wandMs`; **N4** Boot-Fallback fail-closed; **N5** offen-Menge beim Soll-Save
+  erhalten; **N6** adb-Einmal-Schlüssel nur mit echten Boot-Werten filtern; **N7** Notification-IDs
+  sequentiell (keine `String.hashCode()`-Kollision); **N8** Kiosk-Marke bei Schreibfehler
+  zurücknehmen; **N9** Fremddienst-Fallback prüft alle drei Dienste (nicht nur Bedienungshilfe);
+  **N10** `Verweigert` zählt nicht als Wächter-Ausfall; **N11** Neustart-`versuche` boot-übergreifend
+  persistiert; **N12** Boot-Fallback startet WorkManager nicht auf dem Hauptfaden; **N13** UI-Hinweis
+  bei frp-gated AUS im Soll; **N14** `gemeldetSetzen` überall mit `runCatching`; **N15**
+  Kiosk-Schreibfehler werden geloggt; **N16** Doku-Drift „Leer = Debug-Build“ korrigiert; **N17**
+  Update-Erfolgszweig an Versions-Mismatch gekoppelt; **N18** `kopf()` unterscheidet `null` von
+  leer (kein dauerhafter Bruch; Fehler `ProtokollKopfFehlt`); **N19** Netzprotokoll mit
+  Zukunfts-Obergrenze; **N20** nur eine echte Schreibbestätigung zählt als „gelandet“ (E-29-Retry
+  entfällt nicht mehr einmalig); **N21** Bruch-Marke erst nach erfolgreicher Zustellung persistiert;
+  **N22** `pruefen()` liest Zeilen + Kopf in einem Lock; **N23** dir-fsync + `@Synchronized` für
+  Netz- und Sicherheitsprotokoll-Speicher; **N24** `notfallAktiv()` bei unlesbarem BOOT_COUNT
+  fail-closed.
+- **Regressionstests:** je Befund mindestens ein Unit-Test (kern/daten/geraet/laufzeit/ui), inkl.
+  neuer Datei `laufzeit/.../AutomatikAusfuehrerTest.kt` und erweiterter `MelderTest`,
+  `ProtokollDateiTest`, `NotfallPinTest`, `PinBremseTest`, `ProtokollTest`, `ReaktionTest` u. a.;
+  gefrorene Warden-Vektoren (`WardenVektoren.kt`) und Arbitraries (`VigilArbs.kt`) an die neue
+  `selbstupdateOffen`-Domain (`null`) angepasst.
+- **Gate grün:** `tools/pruefen.sh` (modulgraph, spotless, alle `testDebugUnitTest`, lint, detekt,
+  assembleDebug, assembleUpdateProbe, assembleR8test, pruefeR8test) – letzter Lauf vollständig grün;
+  r8test-APK sauber (debuggable=false, 4354 Klassen im Dex, keine Debug-/Simulator-Klasse von Vigil,
+  Mapping 5139 Klassen geprüft).
+- **Emulator-Live-Test grün** (vc 18; `GERAETETEST-VIGIL-BUGFIND-2026-10-11.md`): M5 Kürzung
+  verweigert live (Kettenbruch erkannt, Datei unverändert), N18 `ProtokollKopfFehlt` live (nichts
+  angehängt), M4 Heilung eines `.uebergang`-Markers live (Archiv + neue Kette), N7 zwei GEFAHR-Alarme
+  → genau eine Notification live, M6 FEHLVERSUCHE_SCHWELLE → NEUSTART_BFU (echter Reboot beobachtet,
+  Gerät erholt, DO intakt), H1 Notfall-PIN (6-stellig gesetzt/entfernt, 4-stellig → Mangel),
+  Soll-Abgleich 14 IDs bestätigt, Seclog-Alarm positiv (LOGGING_STOPPED → GEFAHR), 0 ANR, 0 Absturz.
+- **Core-M6-Live-Test grün** (vc 18; gleiches Dokument): **E-45-Live-Nachweis erbracht** – Ausweg-
+  Migration live vollzogen (Bestätigungswort + PIN), `vigil_protokoll_sig` stufe=**TEE**,
+  `attestierung=ATTESTIERT`, AUSWEGE-Mangel behoben; signierter Export `INTAKT` mit
+  `signatur=GUELTIG`, alte HMAC-Kette (72 Zeilen) archiviert und verkettet intakt; E-29 fail-closed
+  vor der Migration live beobachtet („Protokoll nicht schreibbar“); Richtlinien-Zyklus
+  (`camera_dpm` an/aus) live, Protokoll anhängen/kürzen live, N7/H1/Seclog live, Soll 16 IDs
+  bestätigt, 0 ANR, 0 Absturz.
+- Version jetzt 0.9.5 (vc 18).
+
 ### M8 Durchlauf 6 (Emulator-Live-Test: alle „Nie am Emulator setzen“-Richtlinien; Konsistenz-Fix `NIE_AM_EMULATOR`) – Version 0.9.4 – 11.10.2026
 
 - **Alle 10 „Nie am Emulator setzen“-Richtlinien live am Emulator getestet** (Nutzer-Go „core m6 verbunden,
@@ -206,8 +258,10 @@ Prüfung `tools/pruefen.sh` (E-104, kein CI), Barrierefreiheits-Abnahme, Android
   Zubehör-Liste zur Wiedererkennung (wie Paketnamen on-device).
 - **E-108 Protokoll löschen (P3):** `JsonlProtokollDatei.loeschen()` löscht Protokoll, Kopf und
   Archiv endgültig; `DatenProtokoll.loeschen()` stößt die Beobachter an; Knopf mit
-  Bestätigungsdialog auf der Protokoll-Seite, verdrahtet über `ProtokollAbhaengigkeiten` →
-  `Bedienung` (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile beginnt eine neue Kette.
+  Bestätigungsdialog auf der Protokoll-Seite, danach **frische PIN im selben Vorgang**
+  (`Nachweisfluss.mitPin` → `ProtokollAbhaengigkeiten.protokollLoeschenMitPin` →
+  `Bedienung` → `Nachweisstelle.mitPin`; Bugfind M1) – wie jede andere zerstörerische Aktion
+  (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile beginnt eine neue Kette.
 - **E-110 Release-Logs gestrippt (P4):** `app/proguard-rules.pro` mit `-assumenosideeffects`
   für `android.util.Log` – gilt für `release` und `r8test` (Android-Risk „Log Info Disclosure“).
 - Update-Probe jetzt 0.9.0-probe (vc 14).
@@ -2346,8 +2400,9 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 4. Netzweg/WLAN-Sperre am Emulator nur synthetisch (`wifi_state` nie setzen, E-53); echte Aussetzung, Flugmodus und
    SIM-Entnahme am Core-M6 (M9). `BT_AUS` am Emulator meist ohne Adapter.
 5. ~~PBKDF2-Iterationen und Keystore-Stufe (E-45, TEE) am Core-M6.~~ E-45 **umgesetzt (0.9.3)**: der
-   Protokollschlüssel ist ECDSA (`vigil_protokoll_sig`); PBKDF2-Iterationen und die Keystore-Stufe (TEE)
-   am Core-M6 bleiben als Gerätekarte (M9).
+   Protokollschlüssel ist ECDSA (`vigil_protokoll_sig`); **Keystore-Stufe TEE + Attestierung am Core-M6
+   live belegt (11.10.2026)** (`GERAETETEST-VIGIL-BUGFIND-2026-10-11.md`: `vigil_protokoll_sig stufe=TEE`,
+   `attestierung=ATTESTIERT` nach der Ausweg-Migration); PBKDF2-Iterationen bleiben als Gerätekarte (M9).
 6. Kiosk (M6 Dl. 1) gebaut; **Notruf-Weg im Kiosk am Core-M6 vom Nutzer prüfen** (Sperrbildschirm-Notruf und
    Telefon-App aus dem Lock Task, L2C) – am Emulator nie. Signierter Export + `ExportPruefen` seit M6 Dl. 2.
 7. ~~FRP-Konten-Einstellung (E-54)~~ – erledigt (M7 Dl. 2); Wirkung am Core-M6 mit echtem Google-Konto prüfen
@@ -2363,7 +2418,8 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
 15. Netzprotokoll am Emulator: Android liefert Stapel erst nach ~1200 Ereignissen bzw. periodisch – Abruf am Emulator
     evtl. nicht in Testzeit belegbar (Löschung > 7 Tage ist synthetisch belegt); am Core-M6 echt prüfen.
 16. ~~L2 zählt Biometrie aus dem System-Fakt~~ – entschieden mit **E-96** (M7 Dl. 1); E-45 umgesetzt (0.9.3),
-    Keystore-Stufe TEE des Signaturschlüssels am Core-M6 belegen bleibt als Gerätekarte (M9).
+    Keystore-Stufe TEE + Attestierung des Signaturschlüssels am Core-M6 **live belegt (11.10.2026)**
+    (`GERAETETEST-VIGIL-BUGFIND-2026-10-11.md`).
 17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
     und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
 18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ grün mit Befunden

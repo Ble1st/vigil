@@ -91,6 +91,28 @@ class KioskTest {
     }
 
     @Test
+    fun `Bugfind N8 - Zustands-Schreibfehler beim Beenden setzt die Austrittsmarke nicht`() {
+        val w = welt(geraetAn = setOf(KatalogId("factory_reset")))
+        w.ausfuehren(ein(KioskStrenge.SCHNELL))
+        assertTrue(w.kioskablage.stand.aktiv)
+        w.kioskablage.schreibenScheitert = true
+        val a = Auftrag.Kiosk.beenden()
+        val r = w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a))) as Ergebnis.Ausgefuehrt
+        assertFalse(r.abbruch == null, "Teilabbruch: Kiosk-Zustand offen")
+        // N8: ohne geschriebenen Zustand gilt der Kiosk weiter als aktiv – kein Austritt quittiert.
+        assertFalse(w.pfad.kiosk.beendetMitNachweis)
+        assertFalse(w.pfad.kiosk.austrittQuittieren())
+        assertTrue(w.kioskablage.stand.aktiv)
+        // Schreibbar: der nächste Versuch quittiert den Austritt.
+        w.kioskablage.schreibenScheitert = false
+        val r2 = w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a)))
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, r2)
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertTrue(w.pfad.kiosk.beendetMitNachweis)
+        assertTrue(w.pfad.kiosk.austrittQuittieren())
+    }
+
+    @Test
     fun `Lock Task nicht freigegeben - alles zurueckgenommen, Zustand aus`() {
         val w = welt()
         w.kioskgeraet.vorbereitenScheitert = true

@@ -11,23 +11,32 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
+import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Was `ui.protokoll` von außen braucht; `:app` implementiert es (Plan §2.2). */
-interface ProtokollAbhaengigkeiten : de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung {
+/**
+ * Was `ui.protokoll` von außen braucht; `:app` implementiert es (Plan §2.2). E-108/M1: das Löschen verlangt
+ * einen frischen PIN-Nachweis im selben Vorgang – dafür erbt die Seite die [NachweisAbhaengigkeiten].
+ */
+interface ProtokollAbhaengigkeiten : NachweisAbhaengigkeiten, de.ble1st.vigil.ui.gemeinsam.Lagebeobachtung {
     /** Alle Zeilen der Kette in Schreibreihenfolge, **einmal je Ansicht** gelesen; `null` = nicht lesbar. */
     suspend fun protokollZeilen(): List<Kettenzeile>?
 
     /** Kettenprüfung (INTAKT/ABBRUCH/BRUCH/nicht prüfbar); `null` = nicht lesbar. */
     suspend fun protokollBefund(): Kettenbefund?
 
-    /** E-108: löscht das Protokoll endgültig (auch Archiv); `false` = nicht gelungen. */
-    suspend fun protokollLoeschen(): Boolean
+    /**
+     * E-108/M1: löscht das Protokoll endgültig (auch Archiv) – nur mit frischer PIN im selben Vorgang
+     * (`Nachweisstelle.mitPin` in `:app`); die nächste Zeile beginnt eine neue Kette.
+     */
+    suspend fun protokollLoeschenMitPin(pin: CharArray): Pinantwort
 }
 
 /** Bedienungen der Protokoll-Seite (Tests und Bilder ohne ViewModel). */
@@ -187,6 +196,11 @@ class ProtokollViewModel(private val abh: ProtokollAbhaengigkeiten) : ViewModel(
     private val zustand = MutableStateFlow(ProtokollZustand())
     val stand: StateFlow<ProtokollZustand> = zustand.asStateFlow()
 
+    val bildschirmschutz: Boolean get() = abh.bildschirmschutz
+
+    /** E-108/M1: der Nachweis-Fluss für das Löschen (frische PIN im selben Vorgang). */
+    val fluss = Nachweisfluss(abh, viewModelScope) { fertig() }
+
     fun laden() {
         viewModelScope.launch {
             val z = abh.protokollZeilen()
@@ -205,12 +219,16 @@ class ProtokollViewModel(private val abh: ProtokollAbhaengigkeiten) : ViewModel(
 
     fun loeschenDialog(offen: Boolean) = zustand.update { it.copy(loeschenOffen = offen) }
 
-    /** E-108: löscht über die Oberfläche und liest die Seite danach neu. */
+    /**
+     * E-108/M1: erst die Bestätigung (Dialog), dann die frische PIN im selben Vorgang – ohne PIN kein Löschen.
+     * Nach bestandenem Nachweis liest die Seite neu.
+     */
     fun loeschen() {
-        viewModelScope.launch {
-            abh.protokollLoeschen()
-            laden()
-        }
+        fluss.mitPin { pin -> abh.protokollLoeschenMitPin(pin) }
+    }
+
+    private fun fertig() {
+        if (fluss.zuletztBestanden) laden()
     }
 
     companion object {

@@ -23,7 +23,8 @@ data class Eigenstand(
     val kioskEigene: Set<KatalogId>,
     val notrufBestaetigt: Boolean,
     val biometrieSchluessel: Boolean? = null,
-    val selbstupdateOffen: Boolean? = false,
+    // Bugfind N1: Default null (fail-closed) – „nicht gesetzt“ zählt wie „nicht lesbar“.
+    val selbstupdateOffen: Boolean? = null,
 ) {
     companion object {
         /** Gar nichts lesbar: keine PIN, Speicher und Codes unlesbar ⇒ L1 fail-closed. */
