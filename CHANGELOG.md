@@ -1,5 +1,34 @@
 # Änderungen
 
+## 0.9.6 – API-35-Fix `auto_time`, NTP pausiert, Organisationsname-Recherche (versionCode 19) – 11.10.2026
+
+- **API-35-Fix `auto_time` (Befund mittel, M8-D6):** `ZeitSchalter.schalten` war beim Abschalten eine
+  No-Op – `setAutoTimeEnabled(admin, true)` sperrte den Schalter „Automatische Einstellung“ in den
+  Datumseinstellungen dauerhaft (ab API 35). Jetzt: aus = `setAutoTimeRequired(admin, false)`
+  (Sperre aufheben, automatische Zeit bleibt an). API 36+ unverändert.
+- **Gerätetests grün (docs/GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md):** Core-M6 (API 35,
+  Crosscall-ROM): vc 19 installiert (DO erhalten, Boot-Abgleich 9/0), Fix-Zyklus an/aus AUSGEFUEHRT,
+  Schalter entsperrt, Force-Test `settings put global auto_time 0` hält, Abgleich 16 IDs grün.
+  Emulator (stock AOSP API 35): Zyklus an/aus AUSGEFUEHRT, UI schreibt `auto_time` 1→0→1,
+  `ruecklesen auto_time` loggt, Abgleich 14 IDs grün, 0 ANR/0 Absturz. Befunde dokumentiert:
+  B1 (M6-ROM: UI-Toggle schreibt den Global-Wert nicht), B2 (M6: `ruecklesen auto_time` schweigt),
+  B3 (M6: 10-s-Bildschirm-Timeout, `svc power stayon` wirkungslos) – alle ROM-seitig, nicht Vigil.
+- **NTP pausiert (Nutzer-Entscheidung):** Offen 21 ruht bis Android 16 auf dem Core-M6. Verifiziert:
+  kein NTP-Code im Repo, keine Aufrufstelle; `ntp_server` auf dem M6 leer. In STAND.md auskommentiert.
+- **Organisationsname-Recherche (Offen 22):** `DevicePolicyManager.setOrganizationName` (API 24, nur
+  Device-Owner) kann den Organisationsnamen ändern, den der Sperrbildschirm anzeigt (ohne Namen:
+  AOSP-Default „Dieses Gerät gehört deiner Organisation“). Systemseitig persistent; Umsetzung als
+  Wert-Richtlinie + UI-Feld + Wächter offen.
+- **Appbewertung (docs/BERICHT-APPBEWERTUNG-2026-10-11.md):** Alltag/Langzeittest GRÜN,
+  Sicherheit GRÜN (0 ANR/0 Absturz, Boot-Abgleich nach Update 9/0, E-34 persistent, E-77, NEUSTART_BFU
+  live, E-29 fail-closed, Selbstupdate, r8-Test, API-35-Fix; gelb: TalkBack echt, Kiosk-Notruf,
+  Boot-Spur M6).
+- **E-9 Release-Signatur erstmals genutzt:** Release-Key außerhalb des Repos
+  (`~/.vigil-keys/keystore.properties` + `vigil-release.p12`), Fingerabdruck-SHA-256 in
+  `tools/release-fingerprint.txt` hinterlegt (E-98). Erster Bau: `tools/release.sh` – Gate grün,
+  assembleRelease, apksigner Schema v3 (+v2), Verify gegen den Fingerprint, apkanalyzer-Prüfung.
+- Update-Probe jetzt 0.9.6-probe (vc 20).
+
 ## 0.9.3 – E-45: Signaturen statt HMAC (versionCode 16) – 10.10.2026
 
 - **E-45 umgesetzt (Nutzer-Go): Signaturen statt HMAC.** Der Protokollschlüssel ist jetzt ein
