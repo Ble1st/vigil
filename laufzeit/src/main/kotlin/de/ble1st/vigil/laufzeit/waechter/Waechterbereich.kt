@@ -18,7 +18,11 @@ import de.ble1st.vigil.laufzeit.anker.Systemereignis
  *
  * Alle Aufrufe auf dem Strang. Ein Wächter, der wirft, fällt aus (Gesundheit), die anderen laufen weiter.
  */
-class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
+class Waechterbereich(
+    laeufe: List<Waechterlauf>,
+    /** BF-07: ein Paket wurde samt Daten deinstalliert – gespeicherte App-Regeln und -Merker vergessen. */
+    private val paketEntfernt: (paket: String) -> Unit = {},
+) : Signalleser {
     private val je: Map<Waechter, Waechterlauf> = laeufe.associateBy { it.waechter }
 
     /** Die verdrahteten Wächter (Debug `zustand`, Konsist „jeder Leser in der Wächterliste“). */
@@ -79,6 +83,9 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Signal.HERUNTERFAHREN -> if (je[Waechter.BOOT_SPUR] is BootspurWaechter) {
                 val ok = herunterfahren()
                 Log.i(TAG, "BOOT_SPUR: Shutdown-Marke ${if (ok) "gesetzt" else "nicht schreibbar"}")
+            }
+            Signal.PAKET_ENTFERNT -> e.zusatz["paket"]?.takeIf { e.zusatz["datenWeg"] != "false" }?.let { p ->
+                runCatching { paketEntfernt(p) }.onFailure { Log.w(TAG, "Paket vergessen: ${it.javaClass.simpleName}") }
             }
             else -> Unit
         }

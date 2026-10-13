@@ -13,9 +13,12 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Gesundheitsablage
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
+import de.ble1st.vigil.kern.waechter.Verwaltung
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
+import de.ble1st.vigil.laufzeit.boot.Bootschritt
+import de.ble1st.vigil.laufzeit.boot.Schrittausfall
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
@@ -56,7 +59,13 @@ class AusfallAbloesungTest {
     /** W-05: Kanalprobe des Melders (`null` = nicht verdrahtet). */
     private var kanalprobe: (() -> String?)? = null
 
-    private fun laufzeit(geraet: FakeGeraet, melderBereit: () -> Boolean): Laufzeit {
+    private var bootschritte: List<Bootschritt> = emptyList()
+
+    private fun laufzeit(
+        geraet: FakeGeraet,
+        einrichtung: Einrichtung? = null,
+        melderBereit: () -> Boolean,
+    ): Laufzeit {
         val soll = FakeSollSpeicher(Soll(Richtlinienwahl(stufe = null, ein = setOf(usb)), setOf(usb)))
         val pfad = Aenderungen(
             geraet, soll, FakeProtokoll(), uhr, FrischePin(uhr) { false },
@@ -71,10 +80,11 @@ class AusfallAbloesungTest {
             Ablaeufe(
                 gesundheit,
                 Taktwaechter(abgleich, kette, ruhigerDnswaechter(gesundheit, uhr)) {},
-                Bootabgleich(emptyList(), gesundheit, { befunde += it }, uhr),
+                Bootabgleich(bootschritte, gesundheit, { befunde += it }, uhr),
                 Waechterbereich(emptyList()),
                 melderBereit = melderBereit,
                 kanalprobe = kanalprobe,
+                einrichtung = einrichtung,
             )
         }
     }
@@ -83,7 +93,7 @@ class AusfallAbloesungTest {
     fun `(iii) stehender Ausfall aus dem ersten Start endet mit dem naechsten erfolgreichen Lauf (Dienststart)`() {
         val geraet = FakeGeraet(zustand = mutableMapOf(usb to true))
         var darfPosten = false
-        val l = laufzeit(geraet, { darfPosten })
+        val l = laufzeit(geraet) { darfPosten }
         // Wie am API-36-AVD: Soll-Abgleich und Benachrichtigungen fielen im ersten Start aus.
         gesundheit.ausfall(Waechter.SOLL_ABGLEICH, "Gerät nicht lesbar")
         gesundheit.ausfall(Waechter.MELDER, "Benachrichtigungen nicht erlaubt")
@@ -128,5 +138,63 @@ class AusfallAbloesungTest {
         problem = null
         l.sechsStunden()
         assertFalse(ablage.stand.von(Waechter.MELDER).faellt)
+    }
+
+    @Test
+    fun `BF-04 Boot-Abgleich ohne Device Owner wartet statt Ausfall und laeuft nach, sobald er Owner ist`() {
+        var owner = false
+        val einrichtung = Einrichtung({ Verwaltung(owner, owner) }, gesundheit, emptyList(), { _, _ -> })
+        var gelaufen = 0
+        bootschritte = listOf(
+            Bootschritt("Soll-Abgleich") {
+                gelaufen++
+                if (!owner) throw Schrittausfall("Gerät nicht lesbar")
+                "ok"
+            },
+        )
+        val l = laufzeit(FakeGeraet(zustand = mutableMapOf(usb to true)), einrichtung) { true }
+        val text = l.boot("Neustart")
+        assertTrue(text, text.contains("übersprungen"))
+        assertEquals("kein Schritt ohne Owner", 0, gelaufen)
+        assertFalse(ablage.stand.von(Waechter.BOOT_ABGLEICH).faellt)
+        // Owner gesetzt: die nächste Nachprüfung holt den Boot-Abgleich nach.
+        owner = true
+        val nach = l.ausfaelleNachpruefen()
+        assertEquals(1, gelaufen)
+        assertTrue(nach.toString(), nach.any { it.startsWith("nach Neustart") })
+        assertFalse(ablage.stand.von(Waechter.BOOT_ABGLEICH).faellt)
+        assertTrue("nichts mehr ausstehend", l.ausfaelleNachpruefen().isEmpty())
+        assertEquals(1, gelaufen)
+    }
+
+    @Test
+    fun `BF-04 stehender Boot-Ausfall wird von Jetzt pruefen abgeraeumt`() {
+        var ok = false
+        bootschritte = listOf(Bootschritt("Soll-Abgleich") { if (ok) "ok" else error("kaputt") })
+        val l = laufzeit(FakeGeraet(zustand = mutableMapOf(usb to true))) { true }
+        l.boot("Neustart")
+        assertTrue(ablage.stand.von(Waechter.BOOT_ABGLEICH).faellt)
+        ok = true
+        l.gesamtlauf()
+        assertFalse(ablage.stand.von(Waechter.BOOT_ABGLEICH).faellt)
+    }
+
+    @Test
+    fun `BF-01 Soll-Abgleich bestaetigt eine offene ID, die das Geraet inzwischen an hat`() {
+        val geraet = FakeGeraet(zustand = mutableMapOf(usb to true))
+        val ids = setOf(usb)
+        val soll = FakeSollSpeicher(Soll(Richtlinienwahl(stufe = null, ein = ids), ids, offen = ids))
+        val pfad = Aenderungen(
+            geraet, soll, FakeProtokoll(), uhr, FrischePin(uhr) { false },
+            Pfadumgebung(FakeReaktionsSpeicher()) { true },
+        )
+        val abgleich = Abgleichlauf(
+            soll, geraet, pfad, FakeFaktenQuelle(), { emptySet() }, gesundheit, {}, { befunde += it }, uhr,
+        )
+        val bericht = abgleich.laufen()
+        assertEquals(null, bericht.ausfall)
+        assertTrue("offen bereinigt", soll.soll.offen.isEmpty())
+        assertTrue(soll.soll.bestaetigt)
+        assertEquals("keine Gerätewirkung", emptyList<Any>(), geraet.aufrufe)
     }
 }

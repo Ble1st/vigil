@@ -86,4 +86,19 @@ class WaechterbereichTest {
         b.empfangen(Systemereignis(Signal.HERUNTERFAHREN, uhr.wand, uhr.lauf))
         assertEquals(9L, spur.stand?.sauber)
     }
+
+    @Test
+    fun `BF-07 Paket-entfernt-Signal vergisst das Paket, ausser die Daten blieben erhalten`() {
+        val vergessen = mutableListOf<String>()
+        val b = Waechterbereich(emptyList()) { vergessen += it }
+        fun entfernt(zusatz: Map<String, String>) =
+            b.empfangen(Systemereignis(Signal.PAKET_ENTFERNT, uhr.wand, uhr.lauf, zusatz))
+        entfernt(mapOf("paket" to "org.a", "datenWeg" to "true"))
+        entfernt(mapOf("paket" to "org.b", "datenWeg" to "false"))
+        entfernt(emptyMap())
+        assertEquals(listOf("org.a"), vergessen)
+        // Ein Fehler beim Vergessen wirft nicht aus dem Signalweg heraus.
+        val kaputt = Waechterbereich(emptyList()) { error("nicht schreibbar") }
+        kaputt.empfangen(Systemereignis(Signal.PAKET_ENTFERNT, uhr.wand, uhr.lauf, mapOf("paket" to "org.c")))
+    }
 }

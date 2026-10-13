@@ -156,7 +156,15 @@ class TestOberflaeche(
     val istAbweichend = mutableMapOf<KatalogId, Boolean?>()
     val sollIds: Set<KatalogId> get() = Profile.wirksam(wahl, 0)
 
-    override suspend fun schutzlage(): Schutzlage? = if (!schutzLesbar) {
+    /** BF-03: Anzahl der Schutzlage-Lesungen (die Richtlinienseite liest nach einer Fristaktion neu). */
+    var schutzlageLesungen = 0
+
+    override suspend fun schutzlage(): Schutzlage? {
+        schutzlageLesungen++
+        return schutzlageBauen()
+    }
+
+    private fun schutzlageBauen(): Schutzlage? = if (!schutzLesbar) {
         null
     } else {
         Schutzlage(

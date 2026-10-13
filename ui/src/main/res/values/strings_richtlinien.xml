@@ -12,7 +12,7 @@
     <string name="rl_keyguard_hide_notifications">Benachrichtigungsinhalte am Sperrbildschirm verbergen</string>
     <string name="rl_keyguard_hide_notifications_text">Am Sperrbildschirm erscheinen nur neutrale Benachrichtigungen ohne Inhalt.</string>
     <string name="rl_security_logging">Sicherheitsprotokoll des Systems</string>
-    <string name="rl_security_logging_text">Android schreibt sicherheitsrelevante Ereignisse mit – die Quelle für Alarme ab M4.</string>
+    <string name="rl_security_logging_text">Android schreibt sicherheitsrelevante Ereignisse mit – die Quelle für die Alarme.</string>
     <string name="rl_credentials">Anmeldedaten-Einstellungen sperren</string>
     <string name="rl_credentials_text">Keine Nutzer-Zertifikate und keine VPN-Anmeldedaten installieren.</string>
     <string name="rl_bluetooth_sharing">Bluetooth-Teilen sperren</string>
@@ -36,13 +36,13 @@
     <string name="rl_accessibility_ime_allowlist">Tastaturen und Bedienungshilfen begrenzen</string>
     <string name="rl_accessibility_ime_allowlist_text">Nur System-Dienste und die freigegebenen Pakete (Einstellungen → Maßnahmenwerte) dürfen Tastatur oder Bedienungshilfe sein.</string>
     <string name="rl_app_allowlist_suspension">Neue Apps pausieren (Zero-Trust)</string>
-    <string name="rl_app_allowlist_suspension_text">Neu installierte Apps bleiben pausiert, bis du sie mit PIN freigibst (ab M4).</string>
+    <string name="rl_app_allowlist_suspension_text">Neu installierte Apps bleiben pausiert, bis du sie mit PIN freigibst.</string>
     <string name="rl_cellular_2g">2G sperren</string>
     <string name="rl_cellular_2g_text">Das Gerät verbindet sich nicht mehr über 2G. Notrufe bleiben möglich.</string>
     <string name="rl_user_ca_watch">Wächter für Nutzer-Zertifikate</string>
-    <string name="rl_user_ca_watch_text">Meldet neu installierte Nutzer-Zertifikate (ab M4).</string>
+    <string name="rl_user_ca_watch_text">Meldet neu installierte Nutzer-Zertifikate.</string>
     <string name="rl_permission_guard">Berechtigungs-Wächter</string>
-    <string name="rl_permission_guard_text">Entzieht verdächtigen Apps gefährliche Rechte (ab M4).</string>
+    <string name="rl_permission_guard_text">Entzieht verdächtigen Apps gefährliche Rechte.</string>
     <string name="rl_inactivity_reboot">Neustart nach Inaktivität</string>
     <string name="rl_inactivity_reboot_text">Nach langer Inaktivität startet das Gerät neu in den gesperrten Zustand.</string>
     <string name="rl_system_updates">Systemupdates im Wartungsfenster</string>
@@ -100,7 +100,7 @@
     <string name="rl_permission_policy_auto_deny">Neue Berechtigungen automatisch ablehnen</string>
     <string name="rl_permission_policy_auto_deny_text">Apps bekommen neue Laufzeit-Berechtigungen nicht mehr – auch Notfall-Apps nicht ohne Freigabe.</string>
     <string name="rl_network_logging">Netzprotokoll</string>
-    <string name="rl_network_logging_text">Android protokolliert Netzverbindungen (Aufbewahrung höchstens 7 Tage, ab M6).</string>
+    <string name="rl_network_logging_text">Android protokolliert Netzverbindungen (Aufbewahrung höchstens 7 Tage).</string>
     <string name="rl_daily_reboot">Täglicher Neustart</string>
     <string name="rl_daily_reboot_text">Das Gerät startet einmal täglich neu.</string>
     <string name="rl_organization_name">Organisationsname auf dem Sperrbildschirm</string>

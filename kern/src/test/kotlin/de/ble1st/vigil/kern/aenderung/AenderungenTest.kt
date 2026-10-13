@@ -200,6 +200,35 @@ class AenderungenTest {
     }
 
     @Test
+    fun `BF-01 - eine zuvor gescheiterte offene ID, die spaeter stimmt, wird beim naechsten Vorgang bestaetigt`() {
+        val w = PfadWelt(fakten = gut)
+        w.geraet.ignoriertStill = setOf(credentials)
+        w.ausfuehren(Auftrag.Einzeln(credentials, true, Herkunft.OBERFLAECHE))
+        assertEquals(ids("credentials"), w.speicher.soll.offen)
+        // Das Gerät stimmt inzwischen (etwa gültiger Anbieter nachgetragen), ohne dass Vigil credentials berührt.
+        w.geraet.zustand[credentials] = true
+        val e = w.ausfuehren(
+            Auftrag.Einzeln(debugging, true, Herkunft.OBERFLAECHE),
+            PfadWelt.allesBestaetigt(w.nachweis()),
+        ) as Ergebnis.Ausgefuehrt
+        assertTrue(e.sollBestaetigt)
+        assertTrue(w.speicher.soll.offen.isEmpty())
+    }
+
+    @Test
+    fun `BF-01 - ein leerer Abgleich-Auftrag bestaetigt nur den Soll, ohne etwas zu setzen`() {
+        val w = PfadWelt(fakten = gut)
+        w.geraet.ignoriertStill = setOf(credentials)
+        w.ausfuehren(Auftrag.Einzeln(credentials, true, Herkunft.OBERFLAECHE))
+        w.geraet.zustand[credentials] = true
+        val vorher = w.geraet.aufrufe.size
+        val e = w.ausfuehren(Auftrag.Abgleich(ids("credentials"))) as Ergebnis.Ausgefuehrt
+        assertTrue(e.sollBestaetigt)
+        assertEquals(vorher, w.geraet.aufrufe.size)
+        assertTrue(w.speicher.soll.offen.isEmpty())
+    }
+
+    @Test
     fun `Fehler beim Setzen bricht ab, Rest nicht ausgefuehrt, alles offen und protokolliert`() {
         val w = PfadWelt(fakten = gut)
         val ziel = Richtlinienwahl(stufe = null, ein = ids("credentials", "bluetooth_sharing", "camera_dpm"))

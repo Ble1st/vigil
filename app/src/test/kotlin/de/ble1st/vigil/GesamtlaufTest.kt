@@ -36,5 +36,15 @@ class GesamtlaufTest {
         assertEquals(2, termine)
     }
 
+    @Test
+    fun `BF-08 Zero-Trust einzeln eingeschaltet legt die Grundlinie sofort an, Ausschalten nicht`() {
+        val zt = KatalogId("app_allowlist_suspension")
+        g.nachAuftrag(Auftrag.Einzeln(zt, false, Herkunft.OBERFLAECHE), ausgefuehrt())
+        g.nachAuftrag(Auftrag.Einzeln(zt, true, Herkunft.OBERFLAECHE), Ergebnis.Abgebrochen("x"))
+        assertEquals(emptyList<String>(), anlaesse)
+        g.nachAuftrag(Auftrag.Einzeln(zt, true, Herkunft.OBERFLAECHE), ausgefuehrt())
+        assertEquals(listOf(Gesamtlauf.ZERO_TRUST_AN), anlaesse)
+    }
+
     private fun ausgefuehrt() = Ergebnis.Ausgefuehrt(emptyList(), true)
 }

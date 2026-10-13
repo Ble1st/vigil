@@ -206,7 +206,13 @@ class FakeDpmZugriff : DpmZugriff {
     var sperrText: String? = null
 
     /** Der Fake gibt zurück, was gesetzt wurde (`null` = Systemstandard); Fehlerbild: [lesenWirft]. */
-    override fun organisationsname() = lies(orgName)
+    override fun organisationsname(): String? {
+        if (orgNameVerweigert) throw SecurityException("Device Owner darf den Namen nicht lesen")
+        return lies(orgName)
+    }
+
+    /** BF-02: Android verweigert dem Device Owner das Rücklesen des Organisationsnamens. */
+    var orgNameVerweigert = false
 
     override fun organisationsnameSetzen(name: String?) {
         orgName = name

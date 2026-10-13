@@ -12,7 +12,7 @@
     <string name="rl_keyguard_hide_notifications">Hide notification content on the lock screen</string>
     <string name="rl_keyguard_hide_notifications_text">Only neutral notifications without content appear on the lock screen.</string>
     <string name="rl_security_logging">System security log</string>
-    <string name="rl_security_logging_text">Android records security-relevant events – the source for alarms from M4.</string>
+    <string name="rl_security_logging_text">Android records security-relevant events – the source for the alarms.</string>
     <string name="rl_credentials">Block credential settings</string>
     <string name="rl_credentials_text">No user certificates and no VPN credentials can be installed.</string>
     <string name="rl_bluetooth_sharing">Block Bluetooth sharing</string>
@@ -36,13 +36,13 @@
     <string name="rl_accessibility_ime_allowlist">Restrict keyboards and accessibility services</string>
     <string name="rl_accessibility_ime_allowlist_text">Only system services and the allowed packages (Settings → Policy values) may be a keyboard or accessibility service.</string>
     <string name="rl_app_allowlist_suspension">Suspend new apps (Zero Trust)</string>
-    <string name="rl_app_allowlist_suspension_text">Newly installed apps stay suspended until you approve them with your PIN (from M4).</string>
+    <string name="rl_app_allowlist_suspension_text">Newly installed apps stay suspended until you approve them with your PIN.</string>
     <string name="rl_cellular_2g">Block 2G</string>
     <string name="rl_cellular_2g_text">The device no longer connects over 2G. Emergency calls remain possible.</string>
     <string name="rl_user_ca_watch">Watchdog for user certificates</string>
-    <string name="rl_user_ca_watch_text">Reports newly installed user certificates (from M4).</string>
+    <string name="rl_user_ca_watch_text">Reports newly installed user certificates.</string>
     <string name="rl_permission_guard">Permission watchdog</string>
-    <string name="rl_permission_guard_text">Revokes dangerous permissions from suspicious apps (from M4).</string>
+    <string name="rl_permission_guard_text">Revokes dangerous permissions from suspicious apps.</string>
     <string name="rl_inactivity_reboot">Restart after inactivity</string>
     <string name="rl_inactivity_reboot_text">After long inactivity the device restarts into the locked state.</string>
     <string name="rl_system_updates">System updates in the maintenance window</string>
@@ -100,7 +100,7 @@
     <string name="rl_permission_policy_auto_deny">Automatically deny new permissions</string>
     <string name="rl_permission_policy_auto_deny_text">Apps no longer get new runtime permissions – emergency apps only with approval.</string>
     <string name="rl_network_logging">Network log</string>
-    <string name="rl_network_logging_text">Android logs network connections (retention at most 7 days, from M6).</string>
+    <string name="rl_network_logging_text">Android logs network connections (retention at most 7 days).</string>
     <string name="rl_daily_reboot">Daily restart</string>
     <string name="rl_daily_reboot_text">The device restarts once a day.</string>
     <string name="rl_organization_name">Organization name on the lock screen</string>

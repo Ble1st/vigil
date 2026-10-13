@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Vigil
 
-**Stand:** 13.10.2026 · Version 0.9.7
+**Stand:** 13.10.2026 · Version 0.9.8
 
 Vigil ist ein privates Sicherheitsprojekt für ein einzelnes Android-Gerät (Device Owner). Diese
 Erklärung beschreibt, welche Daten die App verarbeitet, wo sie liegen und welche Rechte du hast.

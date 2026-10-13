@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,15 @@ fun RichtlinieSeite(
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
+    // BF-03: nach einer Fristaktion („Jetzt wieder einschalten“ …) Soll und Ist der Seite neu lesen.
+    val fristAktionen = fristen?.stand?.collectAsStateWithLifecycle()?.value?.abgeschlossen ?: 0
+    var gesehen by remember { mutableStateOf(fristAktionen) }
+    LaunchedEffect(fristAktionen) {
+        if (fristAktionen != gesehen) {
+            gesehen = fristAktionen
+            vm.laden()
+        }
+    }
     val kid = runCatching { KatalogId(id) }.getOrNull()
     RichtlinieInhalt(
         z,

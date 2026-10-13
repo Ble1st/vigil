@@ -48,6 +48,16 @@ class SollAbgleichTest {
     }
 
     @Test
+    fun `BF-01 - offene Soll-ID, die das Geraet inzwischen an hat, wird als bestaetigt gemeldet`() {
+        val offen = soll("usb_file_transfer", "camera_dpm").copy(offen = setOf(usb, kamera))
+        val b = SollAbgleich.bewerten(offen, { it == usb }, unterstuetzt = setOf(usb, kamera))
+        assertEquals(setOf(usb), b.offenBestaetigt)
+        assertEquals(setOf(kamera), b.abweichend)
+        val ruhig = SollAbgleich.bewerten(soll("usb_file_transfer"), { true }, unterstuetzt = setOf(usb))
+        assertTrue(ruhig.offenBestaetigt.isEmpty())
+    }
+
+    @Test
     fun `eigene Laufzeitwirkung ist nie zuviel, alles am Soll ergibt keinen Auftrag`() {
         val b = SollAbgleich.bewerten(soll("usb_file_transfer"), { true }, setOf(usb, bt), eigeneLaufzeit = setOf(bt))
         assertTrue(b.ruhig)

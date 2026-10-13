@@ -162,7 +162,8 @@ interface DpmZugriff {
     /**
      * `getOrganizationName` (0.9.7, Offen 22): der Name im System-Satz „Dieses Gerät wird von <Name> verwaltet“ auf dem
      * Sperrbildschirm; `null` = keiner gesetzt (Systemstandard „Dieses Gerät gehört deiner Organisation“). Nutzerdaten:
-     * nie ins Protokoll oder Log.
+     * nie ins Protokoll oder Log. Wirft eine `SecurityException`, wenn Android den Namen dem Device Owner nicht
+     * herausgibt (BF-02) – die Maßnahmentabelle wertet das als „über Schreiberfolg und Merker bestätigt“.
      */
     fun organisationsname(): String?
 

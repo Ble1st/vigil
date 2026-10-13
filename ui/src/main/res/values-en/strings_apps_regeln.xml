@@ -13,7 +13,7 @@
     <string name="apps_regel_ausfuehren_hinweis">Forbidden means suspended: the app does not start. Suspending needs no PIN, approving needs the PIN.</string>
     <string name="apps_regel_vertrauen">Trust</string>
     <string name="apps_regel_vertrauen_hinweis">The app check leaves trusted apps alone. Granting trust needs the PIN, withdrawing it does not.</string>
-    <string name="apps_regel_recht_hinweis">Per permission: denying needs no PIN, giving back needs the PIN. Vigil can only deny sensor permissions (camera, microphone, location).</string>
+    <string name="apps_regel_recht_hinweis">Per permission: denying needs no PIN. Vigil never returns revoked sensor permissions (camera, microphone, location) – that is only possible in the Android settings. Other revoked permissions are given back only with the PIN.</string>
     <string name="apps_zustand_erlaubt">Allowed</string>
     <string name="apps_zustand_verboten">Forbidden</string>
     <string name="apps_zustand_standard">Default</string>

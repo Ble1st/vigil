@@ -445,8 +445,12 @@ class Aenderungen(
         val beruehrt = (plan.schritte + plan.zurueckgestellt).mapTo(sortedSetOf()) { it.id }
         // N5: unberührte offene IDs bleiben offen – ein fremder Vorgang darf sie nicht als bestätigt speichern.
         // Nur die berührten werden neu bewertet: virkend vorgemerkt, bei OFFEN-Ergebnis wieder offen.
-        val altOffen = lage.soll.offen - beruehrt
-        val sollAendert = plan.sollNeu != lage.soll || !plan.istLeer
+        // BF-01: eine unberührte offene ID, die das Gerät inzwischen rückgelesen wie gewollt hat, ist bestätigt.
+        val inzwischen = lage.soll.offen.filterTo(sortedSetOf()) { id ->
+            id !in beruehrt && id in lage.unterstuetzt && lage.ist(id) == (id in plan.sollNeu.ids)
+        }
+        val altOffen = lage.soll.offen - beruehrt - inzwischen
+        val sollAendert = plan.sollNeu != lage.soll || !plan.istLeer || inzwischen.isNotEmpty()
         val wirkend = plan.schritte.filter { it.wirkt }.map { it.id }
         val vorgemerkt = !sollAendert || speichern(plan.sollNeu.copy(offen = (altOffen + wirkend).toSortedSet()))
         val berichte = (if (vorgemerkt) schritteAusfuehren(plan.schritte) else plan.schritte.map(::nichtAusgefuehrt)) +

@@ -1,6 +1,25 @@
 # Änderungen
 
-## Unveröffentlicht – Bericht-Umsetzung Policies, Funk/Sperre (P-01…P-15, W-01, W-15, V-1/V-2/V-6, F-03/F-06)
+## 0.9.8 – Bericht-Umsetzung (Policies, Wächter, Funk/Sperre), Kiosk K-01…K-06, Pro-App-Menü, Richtliniensuche, F1–F3, Emulator-Befunde BF-01…BF-11 (versionCode 21) – 13.10.2026
+
+- **Emulator-Gerätetest 2026-10-13 (BF-01…BF-11):**
+  - **BF-02:** `organization_name` ist am Device Owner nicht mehr dauerhaft „offen“: verweigert Android das Rücklesen
+    (`getOrganizationName` ⇒ `SecurityException`), gilt die Maßnahme über Schreiberfolg und Merker als bestätigt;
+    die Meldung „Gespeichert, aber noch nicht wirksam“ entfällt.
+  - **BF-04:** Der Boot-Abgleich ohne Device Owner (frische Provisionierung) ist „wartet“ statt Ausfall und läuft
+    nach, sobald die Geräteverwaltung bereit ist; ein stehender Boot-Ausfall wird bei „Jetzt prüfen“ nachgeprüft
+    und räumt sich beim Erfolg ab.
+  - **BF-01:** Eine offene Soll-ID, die das Gerät inzwischen rückgelesen wie gewollt hat, wird vom Änderungspfad und
+    vom Soll-Abgleich bestätigt (`soll.offen` wird bereinigt).
+  - **BF-03:** Die Richtlinien-Detailseite liest nach „Jetzt wieder einschalten“ (Fristaktion) Soll und Ist neu.
+  - **BF-05:** Stichwörter werden nur am Wortanfang gefunden („adb“ trifft nicht mehr „adblock“).
+  - **BF-06:** Hilfetext der Rechte-Zeile korrigiert (entzogene Sensorrechte gibt Vigil nie zurück).
+  - **BF-07:** Deinstallation vergisst Freigabe, Vertrauen, Pausierung, entzogene Rechte und Merker der App sofort
+    (`Appbindung.vergessen`, Signal `PAKET_ENTFERNT`).
+  - **BF-08:** Zero-Trust einzeln eingeschaltet stößt sofort einen Gesamtlauf an (Grundlinie ohne Zeitfenster).
+  - **BF-09:** Leerer Navigationsstapel führt zurück auf die Startseite statt auf eine leere Oberfläche.
+  - **BF-10:** „ab M4“/„from M6“ aus den Richtlinientexten entfernt (de/en), Test gegen Meilenstein-Reste.
+  - **BF-11:** Kein Codefehler (Selbstschutz); Absturzschleife über Kern-Tests K-06 und Debug-Befehl `wachhund_test`.
 
 - **F3: Patchstand-Wächter (`PATCHSTAND`).** Liest `Build.VERSION.SECURITY_PATCH` (Leser `:waechter`, Bewerter in
   `:kern`) beim Dienststart und im 6-h-Lauf: älter als 120 Tage ⇒ HINWEIS, älter als 240 Tage ⇒ WARNUNG (nur mit

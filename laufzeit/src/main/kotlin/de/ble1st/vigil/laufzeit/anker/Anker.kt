@@ -248,7 +248,8 @@ class Anker(
                     if (ersetzt(intent)) null else Signal.PAKET_NEU to paket(paket)
                 }
                 Intent.ACTION_PACKAGE_REPLACED -> Signal.PAKET_ERSETZT to paket(paket)
-                Intent.ACTION_PACKAGE_REMOVED -> if (ersetzt(intent)) null else Signal.PAKET_ENTFERNT to paket(paket)
+                Intent.ACTION_PACKAGE_REMOVED -> if (ersetzt(intent)) null else Signal.PAKET_ENTFERNT to
+                    entfernt(intent, paket)
                 Intent.ACTION_MEDIA_MOUNTED -> Signal.DATENTRAEGER_EIN to emptyMap()
                 Intent.ACTION_MEDIA_EJECT -> Signal.DATENTRAEGER_AUS to emptyMap()
                 USB_STATE -> Signal.USB_ZUSTAND to usb(intent)
@@ -271,6 +272,10 @@ class Anker(
             "zubehoer" to intent.getBooleanExtra("accessory", false).toString(),
             "daten" to (intent.getBooleanExtra("mtp", false) || intent.getBooleanExtra("ptp", false)).toString(),
         )
+
+        /** BF-07: `datenWeg=false` = mit behaltenen Daten deinstalliert (Merker der App bleiben dann stehen). */
+        private fun entfernt(intent: Intent, name: String?): Map<String, String> =
+            paket(name) + ("datenWeg" to intent.getBooleanExtra(Intent.EXTRA_DATA_REMOVED, true).toString())
 
         private fun paket(name: String?): Map<String, String> = name?.let { mapOf("paket" to it) } ?: emptyMap()
 

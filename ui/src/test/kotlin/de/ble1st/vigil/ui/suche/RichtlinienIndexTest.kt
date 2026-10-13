@@ -64,6 +64,16 @@ class RichtlinienIndexTest {
     }
 
     @Test
+    fun `BF-05 - adb findet nicht das Stichwort adblock, adblock selbst aber schon`() {
+        val dns = e("private_dns_enforced", "Privates DNS erzwingen", stichwoerter = listOf("dns", "adblock"))
+        val eigener = RichtlinienIndex(listOf(dns, e("debugging", "USB-Debugging (adb) sperren")))
+        fun finde(text: String) = eigener.suche(Suchzustand(text = text)) { stand }.map { it.id.wert }
+        assertEquals(listOf("debugging"), finde("adb"))
+        assertEquals(listOf("private_dns_enforced"), finde("adblock"))
+        assertEquals(listOf("private_dns_enforced"), finde("adbl"))
+    }
+
+    @Test
     fun `Fuzzy ab fuenf Zeichen mit Abstand eins, kuerzer nur Praefix`() {
         assertEquals("bluetooth", ids("bluetoth").first())
         assertEquals("camera_dpm", ids("kammera").first())

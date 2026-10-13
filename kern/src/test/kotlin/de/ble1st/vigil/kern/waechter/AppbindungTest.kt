@@ -25,6 +25,23 @@ class AppbindungTest {
     }
 
     @Test
+    fun `BF-07 - vergessen entfernt alle Regeln und Merker genau dieses Pakets`() {
+        val stand = Appstand(
+            freigegeben = setOf("org.weg", "org.bleibt"),
+            vertraut = setOf("org.weg"),
+            pausiert = setOf("org.weg", "org.bleibt"),
+            entzogen = mapOf("org.weg" to setOf("android.permission.CAMERA"), "org.bleibt" to setOf("x")),
+            signaturen = mapOf("org.weg" to "aa", "org.bleibt" to "bb"),
+        )
+        val neu = Appbindung.vergessen(stand, "org.weg")
+        assertEquals(setOf("org.bleibt"), neu.freigegeben)
+        assertTrue(neu.vertraut.isEmpty())
+        assertEquals(setOf("org.bleibt"), neu.pausiert)
+        assertEquals(mapOf("org.bleibt" to setOf("x")), neu.entzogen)
+        assertEquals(mapOf("org.bleibt" to "bb"), neu.signaturen)
+    }
+
+    @Test
     fun `leere App-Liste aendert nichts, ein vorhandener Digest wird nicht ueberschrieben`() {
         val stand = Appstand(vertraut = setOf("org.v"), signaturen = mapOf("org.v" to "aa"))
         assertEquals(stand, Appbindung.pflegen(stand, emptyList()))

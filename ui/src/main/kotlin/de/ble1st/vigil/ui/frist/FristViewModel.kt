@@ -18,12 +18,15 @@ import kotlinx.coroutines.launch
  *
  * @property offene die offenen Merker; `null` = noch nicht gelesen oder nicht lesbar ([gelesen]).
  * @property fehler die letzte Aktion ist nicht gelungen (Nachweis fehlt, Merker weg, Ausfall).
+ * @property abgeschlossen Zähler beendeter Aktionen (BF-03: die Seite liest danach neu; ein Zähler geht anders als
+ *   `laeuft` bei schneller Ausführung nicht in der Zusammenfassung des StateFlow verloren).
  */
 data class FristZustand(
     val offene: List<Fristanzeige>? = null,
     val gelesen: Boolean = false,
     val laeuft: Boolean = false,
     val fehler: Boolean = false,
+    val abgeschlossen: Int = 0,
 )
 
 /**
@@ -97,7 +100,7 @@ class FristViewModel(private val abh: FristAbhaengigkeiten) : ViewModel() {
     }
 
     private suspend fun ende(fehler: Boolean) {
-        zustand.update { it.copy(laeuft = false, fehler = fehler) }
+        zustand.update { it.copy(laeuft = false, fehler = fehler, abgeschlossen = it.abgeschlossen + 1) }
         neuLesen()
     }
 

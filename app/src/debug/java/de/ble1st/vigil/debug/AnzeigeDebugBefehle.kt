@@ -77,7 +77,7 @@ class AnzeigeDebugBefehle(private val d: Dienste) {
         val w = d.daten.werte.lesen()
         val soll = d.daten.soll.lesen().ids
         val z = d.zugriff
-        val name = runCatching { z.organisationsname() }
+        val name = runCatching { z.organisationsname() } // SecurityException = BF-02
         val text = runCatching { z.sperrbildschirmText() }
         Log.i(
             TAG,

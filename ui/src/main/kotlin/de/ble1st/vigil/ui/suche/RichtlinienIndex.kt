@@ -3,11 +3,21 @@ package de.ble1st.vigil.ui.suche
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Zuordnung
 
-/** Durchsuchte Felder mit Gewicht; [unscharf] erlaubt Tippfehler-Treffer (nur Titel und Stichwörter). */
-enum class Suchfeld(val gewicht: Int, val unscharf: Boolean) {
+/**
+ * Durchsuchte Felder mit Gewicht; [unscharf] erlaubt Tippfehler-Treffer (nur Titel und Stichwörter). [teilstring]:
+ * Treffer mitten im Wort (Komposita). [praefixAb]: kürzeste Anfrage, die ein Wort nur am Anfang treffen darf.
+ * Stichwörter sind bewusst gewählte Begriffe: kurze Kürzel wie „adb“ treffen dort nur das ganze Wort, nicht das
+ * Stichwort „adblock“ (BF-05); ab 4 Zeichen („adbl“) genügt der Wortanfang.
+ */
+enum class Suchfeld(
+    val gewicht: Int,
+    val unscharf: Boolean,
+    val teilstring: Boolean = true,
+    val praefixAb: Int = 1,
+) {
     TITEL(10, true),
     KENNUNG(8, false),
-    STICHWORT(7, true),
+    STICHWORT(7, true, teilstring = false, praefixAb = 4),
     RESTRIKTION(6, false),
     API(4, false),
     BESCHREIBUNG(3, false),
@@ -104,7 +114,7 @@ class RichtlinienIndex(eintraege: List<SuchEintrag>) {
             var beste = 0
             var feld: Suchfeld? = null
             for (f in Suchfeld.entries) {
-                val p = f.gewicht * passung(w, z.felder[f].orEmpty(), f.unscharf)
+                val p = f.gewicht * passung(w, z.felder[f].orEmpty(), f)
                 if (p > beste) {
                     beste = p
                     feld = f
@@ -128,20 +138,21 @@ class RichtlinienIndex(eintraege: List<SuchEintrag>) {
     private fun treffer(z: Zeile, punkte: Int, grund: Suchfeld?) =
         Treffer(z.eintrag.id, z.eintrag.zuordnung, punkte, grund)
 
-    private fun passung(wort: String, feld: List<String>, unscharf: Boolean): Int {
+    private fun passung(wort: String, feld: List<String>, art: Suchfeld): Int {
         var beste = 0
         for (w in feld) {
-            val p = when {
-                w == wort -> EXAKT
-                w.startsWith(wort) -> PRAEFIX
-                wort.length >= MIN_TEILSTRING && w.contains(wort) -> TEILSTRING
-                unscharf && wort.length >= MIN_FUZZY && fuzzy(wort, w) -> FUZZY
-                else -> 0
-            }
-            if (p > beste) beste = p
+            beste = maxOf(beste, wortpunkte(wort, w, art))
             if (beste == EXAKT) break
         }
         return beste
+    }
+
+    private fun wortpunkte(wort: String, w: String, art: Suchfeld): Int = when {
+        w == wort -> EXAKT
+        wort.length >= art.praefixAb && w.startsWith(wort) -> PRAEFIX
+        art.teilstring && wort.length >= MIN_TEILSTRING && w.contains(wort) -> TEILSTRING
+        art.unscharf && wort.length >= MIN_FUZZY && fuzzy(wort, w) -> FUZZY
+        else -> 0
     }
 
     private fun fuzzy(a: String, b: String): Boolean =

@@ -39,6 +39,20 @@ object Appbindung {
         )
     }
 
+    /**
+     * BF-07: eine **deinstallierte** App (Daten entfernt) sofort vergessen – Freigabe, Vertrauen, Pausierung,
+     * entzogene Rechte, Merker und Signaturdigest –, ohne auf die nächste Paketliste zu warten. Eine Neuinstallation
+     * beginnt so ohne Altlast (kein stilles Wiederentziehen eines Rechts).
+     */
+    fun vergessen(stand: Appstand, paket: String): Appstand = stand.copy(
+        freigegeben = stand.freigegeben - paket,
+        vertraut = stand.vertraut - paket,
+        pausiert = stand.pausiert - paket,
+        entzogen = stand.entzogen - paket,
+        offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket != paket },
+        signaturen = (stand.signaturen - paket).toSortedMap(),
+    )
+
     /** Der wirksame Stand: Vertrauen und Freigabe nur bei passendem Digest (kein Eintrag ⇒ Altbestand, gilt). */
     fun gebunden(stand: Appstand, apps: List<App>): Appstand {
         val je = apps.associateBy { it.paket }

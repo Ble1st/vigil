@@ -73,4 +73,17 @@ class SeitenTest {
             regel.waitForIdle()
         }
     }
+
+    @Test
+    fun `BF-09 - ein leerer Navigationsstapel zeigt wieder die Startseite statt einer leeren Oberflaeche`() {
+        lateinit var nav: NavHostController
+        regel.setContent {
+            nav = rememberNavController()
+            VigilTheme(dunkel = false) { VigilNavigation(TestOberflaeche(), nav = nav) }
+        }
+        regel.waitForIdle()
+        regel.runOnIdle { nav.popBackStack() }
+        regel.waitForIdle()
+        assertTrue(regel.onAllNodesWithText(titel(Seite.START)).fetchSemanticsNodes().isNotEmpty())
+    }
 }

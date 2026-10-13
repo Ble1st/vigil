@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Kurzstatus (13.10.2026):** Version **0.9.7** (versionCode 20; Update-Probe 0.9.7-probe, vc 21), Meilenstein **M7
+**Kurzstatus (13.10.2026):** Version **0.9.8** (versionCode 21; Update-Probe 0.9.8-probe, vc 22), Meilenstein **M7
 Betriebsreife am Emulator abgeschlossen**; letzte Arbeit: 0.9.4–0.9.7 (E-111 Privates DNS, Bugfind H1/M1–M7/N1–N24,
 API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Verhalten am echten Gerät noch ungeprüft). Nächster Schritt **M9** (Release 1.0, Core-M6-Provisionierung) – Details je Stand unter
 „Offen“ und „Nächste Schritte“ am Ende, ausführliche Chronik direkt darunter, Erledigtes unter „Erledigt“.
@@ -12,14 +12,14 @@ API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Ve
 > der dieser Stand zuletzt bearbeitet wurde (13.10.2026), **nicht vorhanden** – der Schlüssel ist von hier aus nicht
 > prüfbar (und wird von Agenten nie gelesen). Welche Aussage gilt, kann nur der Nutzer klären.
 
-**Bericht-Umsetzung Policies/Funk-Sperre (nach 0.9.7, Details `CHANGELOG.md` „Unveröffentlicht“):** P-01 (Marke nach
+**Bericht-Umsetzung Policies/Funk-Sperre (0.9.8, Details `CHANGELOG.md` „0.9.8“):** P-01 (Marke nach
 Neustart begrenzt), P-02/P-03 (Reaktion: Trio nur beim Vervollständigen, Teilplan je ID, `Aenderungsplan.zurueckgestellt`),
 P-09/P-10 (PinBremse selber Boot = Laufuhr, Biometrie hebt keine Sperre auf), P-12 (Hinweis), P-13 (Absicherung
 `ABSICHERUNG`), P-15 (`VANDALISMUS_IDS` brauchen Nachweis), W-01 (`USB_BEI_SPERRE` immer, vertrautes AOA nur HINWEIS),
 W-15 (`Netzweg.NETZVERLUST_FREIGABE_MIN` = 60), V-1/V-2/V-6/F-03/F-06 (Diebstahl-Sperre: Hotspot-Texte,
 `Einstellwerte.hotspotBeiSperre`, `Eingang.SperrePruefen` nach 10 s, Boot fail-closed). **Nicht** am Gerät geprüft.
 
-**Funktionen F1/F3 (nach 0.9.7, Details `CHANGELOG.md` „Unveröffentlicht“):** F3 Patchstand-Wächter
+**Funktionen F1/F3 (0.9.8, Details `CHANGELOG.md` „0.9.8“):** F3 Patchstand-Wächter
 (`Waechter.PATCHSTAND`, 120/240 Tage, Befund ZUSTAND, WARNUNG zusätzlich Mitteilung; verdrahtet in
 `Dienste.systemwaechter()`), F1 befristete Lockerung (`kern/frist`, `Fristspeicher`, `Fristlauf`/`Fristtakte`,
 Auswahl und Liste auf der Richtlinienseite). **Nicht** am Gerät geprüft.

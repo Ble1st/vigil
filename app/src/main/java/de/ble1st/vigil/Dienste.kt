@@ -72,6 +72,7 @@ import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.AdbWaechter
 import de.ble1st.vigil.kern.waechter.AppAbgleich
 import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
+import de.ble1st.vigil.kern.waechter.Appbindung
 import de.ble1st.vigil.kern.waechter.Appquellen
 import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
 import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
@@ -381,7 +382,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         }
 
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
-    val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) }
+    val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) { paket -> paketVergessen(paket) } }
 
     private fun waechterlaeufe(): List<Waechterlauf> =
         zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + listOf(
@@ -420,6 +421,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 Mengenwaechter.standardNutzlast(e) + (BEFUND to BEFUND_INSTALLIEREN)
             },
         )
+    }
+
+    /** BF-07: Regeln und Merker einer deinstallierten App sofort aus `apps.json` entfernen (auf dem Strang). */
+    private fun paketVergessen(paket: String) {
+        daten.apps.schreiben(Appbindung.vergessen(daten.apps.lesen(), paket)).getOrThrow()
     }
 
     /** Leser und Listen der App-Wächter #12–#15 (ein Leser für alle drei). */

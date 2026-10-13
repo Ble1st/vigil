@@ -92,10 +92,12 @@ class Abgleichlauf(
     private fun reparierenUndMelden(roh: Abgleichbefund): Abgleichbericht {
         val (b, nachStart) = nachgelesen(roh)
         val reparieren = b.abweichend + nachStart
-        val versuch: Result<Ergebnis?> = if (reparieren.isEmpty()) {
+        // BF-01: offene IDs, die inzwischen stimmen, bestätigt derselbe Pfad (leerer Plan, nur der Soll).
+        val auftrag = (reparieren + b.offenBestaetigt).takeIf { it.isNotEmpty() }?.toSortedSet()
+        val versuch: Result<Ergebnis?> = if (auftrag == null) {
             Result.success(null)
         } else {
-            runCatching { aenderungen.ausfuehren(Auftrag.Abgleich(reparieren.toSortedSet()), Freigabe.KEINE, fakten) }
+            runCatching { aenderungen.ausfuehren(Auftrag.Abgleich(auftrag), Freigabe.KEINE, fakten) }
         }
         return versuch.fold(
             onSuccess = { abschliessen(b, nachStart, it) },

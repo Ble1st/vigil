@@ -67,6 +67,10 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
     var letzterBoot: List<Schrittausgang> = emptyList()
         private set
 
+    /** BF-04: Anlass eines übersprungenen Boot-Abgleichs (Geräteverwaltung fehlte); `null` = nichts ausstehend. */
+    @Volatile
+    private var bootAusstehend: String? = null
+
     /**
      * 6-h-Lauf (Plan §2.8): Soll-Abgleich (#21), Kettenprüfung (#22), DNS-Wächter (#68), Nachholung aller Wächter
      * K-B gegen ihre Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
@@ -139,7 +143,19 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
             },
             if (g.von(Waechter.PROTOKOLLKETTE).faellt) "Kette ${t.kette.laufen().javaClass.simpleName}" else null,
             if (g.von(Waechter.MELDER).faellt) melderNachpruefen() else null,
+            bootNachholen(g.von(Waechter.BOOT_ABGLEICH).faellt),
         )
+    }
+
+    /**
+     * BF-04: ein Boot-Abgleich, der wegen fehlender Geräteverwaltung übersprungen wurde ([bootAusstehend]), läuft
+     * nach, sobald Vigil Device Owner ist; ein offener Ausfall des Boot-Abgleichs wird sofort neu geprüft. Ein
+     * erfolgreicher Lauf beendet den Ausfall („Check now“ räumt ihn ab). Ohne Geräteverwaltung passiert nichts.
+     */
+    private fun bootNachholen(ausfallOffen: Boolean): String? {
+        val anlass = bootAusstehend ?: NACHPRUEFUNG.takeIf { ausfallOffen }
+        val bereit = ablaeufe.einrichtung?.bereit() != false
+        return if (anlass != null && bereit) boot(anlass) else null
     }
 
     /** Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). */
@@ -179,6 +195,14 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     /** Boot-Abgleich (#49) mit Anlass „Neustart“ oder „App-Update“. */
     fun boot(anlass: String): String {
+        // BF-04: vor der Owner-Setzung gibt es nichts abzugleichen – „wartet“ (kein Ausfall), Nachholen s. unten.
+        ablaeufe.einrichtung?.let { e ->
+            if (!e.bereit()) {
+                bootAusstehend = bootAusstehend ?: anlass
+                return hook("Boot-Abgleich ($anlass): Einrichtung läuft – übersprungen (kein Ausfall)")
+            }
+        }
+        bootAusstehend = null
         letzterBoot = ablaeufe.bootabgleich.laufen(anlass)
         val gescheitert = letzterBoot.count { it.ergebnis.isFailure }
         return "nach $anlass: ${letzterBoot.size} Schritte, $gescheitert gescheitert"
@@ -192,6 +216,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
     private companion object {
         const val TAG = "VigilTakt"
         const val WOCHENLAUF = "Wochenbericht: nicht verdrahtet"
+        const val NACHPRUEFUNG = "Nachprüfung"
     }
 }
 

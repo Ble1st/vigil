@@ -3,11 +3,16 @@ package de.ble1st.vigil.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.ble1st.vigil.kern.ereignis.Meldeziel
@@ -119,6 +124,7 @@ fun VigilNavigation(
 ) {
     val oeffnen: (Seite) -> Unit = { nav.navigate(it.route) }
     val zurueck: () -> Unit = { nav.popBackStack() }
+    StartWiederherstellen(nav)
     // Antippen einer Benachrichtigung (E-59): `Meldungen` oder `Waechter/{id}`, je Antippen einmal.
     LaunchedEffect(ziel) {
         val z = ziel?.ziel ?: return@LaunchedEffect
@@ -139,6 +145,24 @@ fun VigilNavigation(
     ) {
         BildschirmschutzBereitstellen({ abh.bildschirmschutz }) {
             Ziele(abh, nav, modifier, oeffnen, zurueck, zusatz)
+        }
+    }
+}
+
+/**
+ * BF-09: Ein NavHost ohne Ziel zeichnet nichts (leere Oberfläche). Bleibt der Stapel einmal ohne Seite (letzte Seite
+ * abgeräumt, wiederhergestellter Zustand ohne gültiges Ziel), geht es zurück auf die Startseite – nie ein leerer
+ * Bildschirm. Vor dem ersten Ziel (Graph noch nicht gesetzt) wird nichts angefasst.
+ */
+@Composable
+internal fun StartWiederherstellen(nav: NavHostController) {
+    val aktuell by nav.currentBackStackEntryAsState()
+    var gesehen by remember(nav) { mutableStateOf(false) }
+    LaunchedEffect(aktuell) {
+        if (aktuell != null) {
+            gesehen = true
+        } else if (gesehen) {
+            nav.navigate(Start) { launchSingleTop = true }
         }
     }
 }

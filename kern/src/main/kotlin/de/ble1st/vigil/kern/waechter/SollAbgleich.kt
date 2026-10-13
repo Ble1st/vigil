@@ -17,6 +17,11 @@ data class Abgleichbefund(
     val abweichend: Set<KatalogId>,
     val unlesbar: Set<KatalogId>,
     val zuviel: Set<KatalogId>,
+    /**
+     * BF-01: Soll-IDs, die noch als „offen“ (nicht bestätigt) im Soll stehen, das Gerät aber inzwischen rückgelesen
+     * an hat – der Änderungspfad bestätigt sie (`soll.offen` bereinigen), ohne etwas am Gerät zu ändern.
+     */
+    val offenBestaetigt: Set<KatalogId> = emptySet(),
 ) {
     /** Reparaturauftrag (Herkunft ABGLEICH, E-24) oder `null`, wenn nichts abweicht. */
     val auftrag: Auftrag.Abgleich? get() = if (abweichend.isEmpty()) null else Auftrag.Abgleich(abweichend)
@@ -48,6 +53,7 @@ object SollAbgleich {
             abweichend = stand.filterValues { it == false }.keys.toSortedSet(),
             unlesbar = stand.filterValues { it == null }.keys.toSortedSet(),
             zuviel = (unterstuetzt - soll.ids - eigeneLaufzeit).filterTo(sortedSetOf()) { ist(it) == true },
+            offenBestaetigt = stand.filter { (id, wert) -> wert == true && id in soll.offen }.keys.toSortedSet(),
         )
     }
 }

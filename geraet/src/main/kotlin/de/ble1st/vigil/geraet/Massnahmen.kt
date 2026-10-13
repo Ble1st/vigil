@@ -311,7 +311,7 @@ class Massnahmentabelle(
         // 0.9.7 (Offen 22): Anzeige auf dem Sperrbildschirm – Wunsch im Merker + genau der Soll-Wert am Gerät.
         dpm(
             "organization_name",
-            { ORGANISATIONSNAME in merker.lesen() && z.organisationsname().orEmpty() == werte().organisationsname },
+            ::organisationsnameIst,
             { an -> anzeigeSetzen(ORGANISATIONSNAME, an, werte().organisationsname, z::organisationsnameSetzen) },
         ),
         dpm(
@@ -522,6 +522,20 @@ class Massnahmentabelle(
         if (an) merkerSetzen(id, true)
         setzen(if (an) wert.ifEmpty { null } else null)
         if (!an) merkerSetzen(id, false)
+    }
+
+    /**
+     * Ist von `organization_name`: Wunsch gemerkt und das Gerät hat genau den Soll-Wert. BF-02: Android gibt den Namen
+     * dem Device Owner teils nicht zurück (`getOrganizationName` wirft `SecurityException`, nur Profile Owner). Dann
+     * gilt die Maßnahme als bestätigt über den Schreiberfolg und den Merker – sonst bliebe der Soll dauerhaft offen.
+     */
+    private fun organisationsnameIst(): Boolean {
+        if (ORGANISATIONSNAME !in merker.lesen()) return false
+        return try {
+            z.organisationsname().orEmpty() == werte().organisationsname
+        } catch (_: SecurityException) {
+            true
+        }
     }
 
     private fun merkerSetzen(id: String, an: Boolean) {

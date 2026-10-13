@@ -9,11 +9,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.kern.frist.Fristanzeige
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Ebene
+import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.ui.frist.FristViewModel
 import de.ble1st.vigil.ui.schutz.KatalogSeite
+import de.ble1st.vigil.ui.schutz.RichtlinieSeite
 import de.ble1st.vigil.ui.schutz.SchutzSeite
 import de.ble1st.vigil.ui.schutz.SchutzViewModel
 import de.ble1st.vigil.ui.start.EinfuehrungSeite
@@ -57,6 +61,27 @@ class SchutzComposeTest {
         regel.onNodeWithTag("experte_kopf").performScrollTo().performClick()
         regel.waitForIdle()
         experte.forEach { assertTrue("Experte fehlt nach Aufklappen: $it", vorhanden("rl_${it.wert}")) }
+    }
+
+    @Test
+    fun `BF-03 - Richtlinienseite liest nach Jetzt wieder einschalten Soll und Ist neu`() {
+        val ui = TestOberflaeche().apply {
+            wahl = Richtlinienwahl(Stufe.ALLTAG)
+            offeneFristen = listOf(
+                Fristanzeige(nr = 3L, ids = setOf(KatalogId("camera_dpm")), restMs = 600_000L, versuche = 0),
+            )
+        }
+        val vm = SchutzViewModel(ui, ui)
+        val fristen = FristViewModel(ui)
+        regel.setContent {
+            VigilTheme(dunkel = false) { RichtlinieSeite(vm, "camera_dpm", {}, null, fristen = fristen) }
+        }
+        regel.waitForIdle()
+        val vorher = ui.schutzlageLesungen
+        regel.onNodeWithTag("frist_jetzt_3").performScrollTo().performClick()
+        regel.waitForIdle()
+        assertEquals(listOf("jetzt 3"), ui.fristAktionen)
+        assertTrue("Seite hat neu gelesen", ui.schutzlageLesungen > vorher)
     }
 
     private fun text(id: Int) = regel.activity.getString(id)
