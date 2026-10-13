@@ -42,11 +42,27 @@ class Melder(
     private val app: Context = context.applicationContext
     private val gepostet = ConcurrentHashMap<Meldekanal, AtomicInteger>()
 
-    /** N7: stabile, kollisionsfreie Nummer je Sache (gleiche Sache ⇒ gleiche Nummer ⇒ ersetzt die ältere). */
-    private val nummern = ConcurrentHashMap<String, Int>()
-    private val naechsteNummer = AtomicInteger(1)
+    /**
+     * N7: Nummer je Sache (gleiche Sache ⇒ gleiche Nummer ⇒ ersetzt die ältere). Befund 8: die Nummer ist aus
+     * dem Schlüssel **abgeleitet** (stabil über Prozessneustarts – sonst erschiene dieselbe Sache nach einem
+     * Neustart doppelt, und ein Zähler ab 1 träfe fremde Meldungen) und die Tabelle der in diesem Prozess
+     * vergebenen Nummern ist **begrenzt** (LRU, [MAX_NUMMERN]); Kollisionen zweier Sachen im Prozess löst lineares
+     * Weiterzählen auf.
+     */
+    private val nummern = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>): Boolean =
+            size > MAX_NUMMERN
+    }
 
-    private fun nummerFuer(sache: String): Int = nummern.getOrPut(sache) { naechsteNummer.getAndIncrement() }
+    @Synchronized
+    internal fun nummerFuer(sache: String): Int {
+        nummern[sache]?.let { return it }
+        val belegt = nummern.values.toHashSet()
+        var n = ID_MIN + Math.floorMod(sache.hashCode(), ID_RAUM)
+        while (n in belegt) n = if (n + 1 >= ID_MIN + ID_RAUM) ID_MIN else n + 1
+        nummern[sache] = n
+        return n
+    }
 
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
         // #43: stumme Arten (Notfall-PIN) posten nie – auch wenn die Reaktionstabelle sie meldet.
@@ -91,6 +107,25 @@ class Melder(
         return recht == PackageManager.PERMISSION_GRANTED && an
     }
 
+    /**
+     * W-05: Zustand der Kanäle `gefahr` und `warnungen`: `null` = in Ordnung, sonst ein kurzer Grund (Kanal fehlt,
+     * stummgeschaltet oder unter der von Vigil gesetzten Wichtigkeit herabgestuft). Wird im 6-h-Lauf geprüft und
+     * als Ausfall des Melders wiederholt gemeldet, nicht erst beim nächsten Posten.
+     */
+    fun kanalproblem(): String? {
+        val nm = NotificationManagerCompat.from(app)
+        val probleme = listOf(Meldekanal.GEFAHR, Meldekanal.WARNUNGEN).mapNotNull { k ->
+            val ist = runCatching { nm.getNotificationChannel(k.id)?.importance }.getOrNull()
+            when {
+                ist == null -> "Kanal ${k.id} fehlt"
+                ist == NotificationManager.IMPORTANCE_NONE -> "Kanal ${k.id} stummgeschaltet"
+                ist < Kanaele.wichtigkeit(k) -> "Kanal ${k.id} herabgestuft"
+                else -> null
+            }
+        }
+        return probleme.joinToString().ifEmpty { null }
+    }
+
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 
@@ -114,13 +149,17 @@ class Melder(
         }
         // M2: ein stummgeschalteter Kanal (IMPORTANCE_NONE) verwirft notify() lautlos – das zählt als Ausfall,
         // sonst schweigt ein blockierter „gefahr“-Kanal sämtliche Alarme, ohne den Melder zu melden.
-        val stumm = runCatching { nm.getNotificationChannel(kanal.id)?.importance }
-            .getOrNull() == NotificationManager.IMPORTANCE_NONE
-        if (stumm) {
+        val wichtigkeit = runCatching { nm.getNotificationChannel(kanal.id)?.importance }.getOrNull()
+        if (wichtigkeit == NotificationManager.IMPORTANCE_NONE) {
             Log.w(TAG, "Kanal ${kanal.id} stummgeschaltet – $kanal nicht gepostet")
             fehler("Kanal ${kanal.id} stummgeschaltet")
             return
         }
+        // W-05: auch eine Herabstufung (Kanal auf LOW/MIN: kein Ton, kein Aufpoppen) ist ein Ausfall – gepostet
+        // wird trotzdem, die Gesundheit sagt es (und der 6-h-Lauf wiederholt es, [kanalproblem]).
+        val herabgestuft = wichtigkeit != null && wichtigkeit < Kanaele.wichtigkeit(kanal) &&
+            kanal != Meldekanal.BERICHT
+        if (herabgestuft) fehler("Kanal ${kanal.id} herabgestuft")
         val oeffentlich = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
             .setContentTitle(app.getString(oeffentlichTitel(kanal)))
@@ -143,7 +182,8 @@ class Melder(
         runCatching { nm.notify(nummer, n) }
             .onSuccess {
                 gepostet.getOrPut(kanal) { AtomicInteger() }.incrementAndGet()
-                erfolg()
+                // W-05: ein Post in einen herabgestuften Kanal hebt den Ausfall nicht auf.
+                if (!herabgestuft) erfolg()
             }
             .onFailure {
                 Log.w(TAG, "Posten gescheitert: ${it.javaClass.simpleName}")
@@ -167,6 +207,13 @@ class Melder(
 
     private companion object {
         const val TAG = "VigilMelder"
+
+        /** Wie viele Sachen der Prozess gleichzeitig merkt (Android zeigt ohnehin höchstens 50 je App). */
+        const val MAX_NUMMERN = 512
+
+        /** Nummernraum [ID_MIN, ID_MIN + ID_RAUM): deutlich größer als [MAX_NUMMERN], damit Kollisionen selten sind. */
+        const val ID_MIN = 1_000
+        const val ID_RAUM = 1 shl 16
         const val GRUPPE = "vigil_"
         const val OEFFNEN =
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

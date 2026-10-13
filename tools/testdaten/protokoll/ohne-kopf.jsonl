@@ -1,0 +1,5 @@
+{"n":1,"wandMs":1800000001000,"laufMs":1000,"typ":"BERICHT","inhalt":"Testeintrag 1 – äöü","prev":"0000000000000000000000000000000000000000000000000000000000000000","sig":"c/CWBhCyOQdDDslCkQ2lxjerQ0jZ6ZzrFuBCM8ufgV0="}
+{"n":2,"wandMs":1800000002000,"laufMs":2000,"typ":"BERICHT","inhalt":"Testeintrag 2 – äöü","prev":"1df5df57242833d0ec0e77d9cf0224678984bff6893c8900a3f752f7c1873773","sig":"4J1cWEDxv/OlhOEdgnKUocq+idkWjoVo1tIwi4tvAhU="}
+{"n":3,"wandMs":1800000003000,"laufMs":3000,"typ":"BERICHT","inhalt":"Testeintrag 3 – äöü","prev":"6273fcfef520bb964adf0b0eefac2befa8510d6aa6a1de281fcb9ecdc641fa07","sig":"PoArKDpi0G+7VW1VfZwMvWOKMvrQJQXdUI88qEgqWGc="}
+{"n":4,"wandMs":1800000004000,"laufMs":4000,"typ":"BERICHT","inhalt":"Testeintrag 4 – äöü","prev":"7b3cebb66d2b966e5d4fd28bd08f59be9c917704ffffa3c96d5ebb6dee13402e","sig":"jwepV0k0ddAB3WV19HGUtXEtUOBt6WGJr5eaNBbSaqg="}
+{"n":5,"wandMs":1800000005000,"laufMs":5000,"typ":"BERICHT","inhalt":"Testeintrag 5 – äöü","prev":"f4372ae5b9243bec824fd9136df586fb12965c7763b2a0e6b1a11d1a37d4b236","sig":"55bpZG7hzLBusr14c8C7e4wQK05nHctaCDm/nFQ5QoE="}

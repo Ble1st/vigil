@@ -16,7 +16,7 @@ class VigilAndroidAppPlugin : Plugin<Project> {
         pluginManager.apply("vigil.detekt")
         extensions.configure<ApplicationExtension> {
             vigilAndroid(target)
-            defaultConfig.targetSdk = Vigil.TARGET_SDK
+            defaultConfig.targetSdk = target.sdkStufe("androidTargetSdk")
             buildTypes.getByName("release") {
                 isMinifyEnabled = true
                 isShrinkResources = true

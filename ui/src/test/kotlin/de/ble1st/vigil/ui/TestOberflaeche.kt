@@ -5,6 +5,10 @@ import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Kachelart
 import de.ble1st.vigil.kern.aenderung.Kachelstand
 import de.ble1st.vigil.kern.automatik.Zubehoer
+import de.ble1st.vigil.kern.frist.Frist
+import de.ble1st.vigil.kern.frist.Fristantwort
+import de.ble1st.vigil.kern.frist.Fristanzeige
+import de.ble1st.vigil.kern.frist.Fristbericht
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Einstellwerte
@@ -213,10 +217,11 @@ class TestOberflaeche(
 
     override suspend fun biometrieMitPin(pin: CharArray, an: Boolean): Pinantwort = nachweis.mitPin(pin) {}
 
-    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort = nachweis.mitPin(pin) {
-        vorherige = werte
-        werte = neu
-    }
+    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte?): Pinantwort =
+        nachweis.mitPin(pin) {
+            vorherige = werte
+            werte = basis?.let { b -> werte?.mitAenderungen(b, neu) } ?: neu
+        }
 
     override suspend fun werteZuruecknehmen(): Boolean {
         val v = vorherige ?: return false
@@ -334,8 +339,8 @@ class TestOberflaeche(
         notfallGesetzt = ablage.stand.notfall != null,
     )
 
-    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
-        nachweis.mitPin(pin) { werte = neu }
+    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte?): Pinantwort =
+        nachweis.mitPin(pin) { werte = basis?.let { b -> werte?.mitAenderungen(b, neu) } ?: neu }
 
     override suspend fun zubehoerVertrauen(pin: CharArray, schluessel: String): Pinantwort =
         nachweis.mitPin(pin) { vertrautGesetzt += schluessel }
@@ -413,6 +418,41 @@ class TestOberflaeche(
     )
     var updatepruefung: de.ble1st.vigil.kern.update.Updatepruefung? = null
     var installiert = 0
+
+    // --- F1: befristete Lockerung ---
+
+    /** Befristete Aufträge (Auftrag, Freigabe, Frist) wie sie beim Pfad ankamen. */
+    val befristete = mutableListOf<Triple<Auftrag, Freigabe, Frist>>()
+    var offeneFristen: List<Fristanzeige>? = emptyList()
+    val fristAktionen = mutableListOf<String>()
+    var fristAntwort: Fristantwort = Fristantwort.Erledigt
+
+    override suspend fun befristetLockern(auftrag: Auftrag, freigabe: Freigabe, frist: Frist): Ergebnis {
+        befristete += Triple(auftrag, freigabe, frist)
+        return ausfuehren(auftrag, freigabe)
+    }
+
+    override suspend fun offeneFristen(): List<Fristanzeige>? = offeneFristen
+
+    override suspend fun fristNachweisbedarf(nr: Long): Pair<Set<KatalogId>, Auftrag>? =
+        offeneFristen?.firstOrNull { it.nr == nr }?.let { f ->
+            f.ids to Auftrag.Einzeln(f.ids.first(), an = false, herkunft = Herkunft.OBERFLAECHE)
+        }
+
+    override suspend fun fristAbbrechen(nr: Long, freigabe: Freigabe): Fristantwort {
+        fristAktionen += "abbrechen $nr nachweis=${freigabe.nachweis != null}"
+        return fristAntwort
+    }
+
+    override suspend fun fristVerlaengern(nr: Long, frist: Frist, freigabe: Freigabe): Fristantwort {
+        fristAktionen += "verlaengern $nr ${frist.name} nachweis=${freigabe.nachweis != null}"
+        return fristAntwort
+    }
+
+    override suspend fun fristJetztZuruecknehmen(nr: Long): Fristbericht {
+        fristAktionen += "jetzt $nr"
+        return Fristbericht(zurueckgenommen = listOf(nr))
+    }
 
     override suspend fun updatebild(): de.ble1st.vigil.ui.einstellungen.Updatebild? =
         updatebild?.copy(pruefung = updatepruefung)

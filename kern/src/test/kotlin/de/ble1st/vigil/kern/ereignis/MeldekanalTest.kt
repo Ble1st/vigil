@@ -27,5 +27,7 @@ class MeldekanalTest {
         assertEquals("SOLL_ABGLEICH", Meldeziel.waechterId("Waechter/SOLL_ABGLEICH"))
         assertNull(Meldeziel.waechterId(Meldeziel.MELDUNGEN))
         assertNull(Meldeziel.waechterId("Waechter/"))
+        assertNull(Meldeziel.waechterId("Waechter/GIBT_ES_NICHT"))
+        assertNull(Meldeziel.waechterId("Waechter/<b>Fälschung</b>"))
     }
 }

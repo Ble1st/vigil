@@ -42,6 +42,8 @@ class Anker(
     /**
      * #37: `ACTION_SHUTDOWN` muss **vor** dem Prozessende verarbeitet sein (Shutdown-Marke). Der Empfänger hält den
      * Broadcast mit `goAsync` offen und ruft dies auf einem eigenen Faden (wartet höchstens kurz auf den Strang).
+     * Der Aufgerufene setzt die Marke **zuerst und direkt** (nicht hinter einer belegten Warteschlange im Strang,
+     * Befund 5, `VigilAdminService`) und wartet erst danach auf die übrige Verarbeitung.
      */
     private val dringend: ((Systemereignis) -> Unit)? = null,
 ) {

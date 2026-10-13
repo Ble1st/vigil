@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -250,10 +252,14 @@ private fun Liste(z: SicherheitsprotokollZustand, filter: (Sicherheitsfilter) ->
 private fun Zeile(s: Sicherheitszeile) {
     var offen by remember { mutableStateOf(false) }
     val tag = Sicherheitstag.entries.firstOrNull { it.nummer == s.eintrag.tag }
+    val zustand = stringResource(if (offen) R.string.zustand_ausgeklappt else R.string.zustand_eingeklappt)
+    val hatDetails = s.eintrag.daten.isNotEmpty()
     Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = VigilAbstand.zeileZweizeilig)
+            // Nur Zeilen mit Einzelheiten klappen auf: nur dort einen Zustand ansagen.
+            .semantics { if (hatDetails) stateDescription = zustand }
             .clickable(role = Role.Button) { offen = !offen }
             .padding(vertical = VigilAbstand.s)
             .testTag("sp_${s.eintrag.id}_${s.eintrag.zeitNs}"),

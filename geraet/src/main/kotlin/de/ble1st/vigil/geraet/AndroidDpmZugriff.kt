@@ -15,6 +15,8 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Looper
+import android.os.UserManager
+import android.provider.Settings
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -77,6 +79,9 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
      */
     fun adminAktiv(): Boolean = dpm.isAdminActive(admin)
 
+    /** W-11: Zahl der Nutzer des Geräts (Hauptnutzer + Sekundärnutzer, als Device Owner); `null` = nicht lesbar. */
+    fun nutzerAnzahl(): Int? = runCatching { dpm.getSecondaryUsers(admin).size + 1 }.getOrNull()
+
     override fun hauptfaden(): Boolean = Looper.myLooper() == Looper.getMainLooper()
 
     override fun hatFunktion(funktion: String): Boolean = app.packageManager.hasSystemFeature(funktion)
@@ -118,6 +123,9 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun frpAn(): Boolean = dpm.getFactoryResetProtectionPolicy(admin)?.isFactoryResetProtectionEnabled == true
 
+    override fun frpKonten(): List<String> =
+        dpm.getFactoryResetProtectionPolicy(admin)?.factoryResetProtectionAccounts.orEmpty()
+
     override fun frpSetzen(an: Boolean, konten: List<String>) {
         val p = if (an) {
             FactoryResetProtectionPolicy.Builder().setFactoryResetProtectionEnabled(true)
@@ -139,9 +147,9 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     override fun eingabelisten(): Eingabelisten =
         Eingabelisten(dpm.getPermittedAccessibilityServices(admin), dpm.getPermittedInputMethods(admin))
 
-    override fun eingabelistenSetzen(pakete: List<String>?): Boolean {
-        val a = dpm.setPermittedAccessibilityServices(admin, pakete)
-        val t = dpm.setPermittedInputMethods(admin, pakete)
+    override fun eingabelistenSetzen(bedienungshilfen: List<String>?, tastaturen: List<String>?): Boolean {
+        val a = dpm.setPermittedAccessibilityServices(admin, bedienungshilfen)
+        val t = dpm.setPermittedInputMethods(admin, tastaturen)
         return a && t
     }
 
@@ -204,9 +212,24 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun backupDienst(): Boolean = dpm.isBackupServiceEnabled(admin)
 
+    /**
+     * Zwei DPM-Aufrufe, nicht atomar (Befund 7). Scheitert der zweite, wird der erste **best effort** auf den
+     * vorherigen Stand zurückgesetzt, damit kein Halbzustand bleibt (der Ist-Wert [selbstschutz] verlangt beide
+     * Teile; ein Halbzustand ließe „aus“ stehen, während ein Teil wirkt). Scheitert auch das Zurücksetzen, bleibt
+     * der Halbzustand – der Soll-Abgleich liest ihn als „aus“ und versucht es erneut. Die ursprüngliche Ausnahme
+     * wird immer weitergereicht.
+     */
+    @Suppress("TooGenericExceptionCaught") // Rollback best effort, die Ausnahme wird unverändert weitergeworfen
     override fun selbstschutzSetzen(an: Boolean) {
+        val vorherListe = runCatching { dpm.getUserControlDisabledPackages(admin) }.getOrNull()
         dpm.setUserControlDisabledPackages(admin, if (an) listOf(paket) else emptyList())
-        dpm.setUninstallBlocked(admin, paket, an)
+        try {
+            dpm.setUninstallBlocked(admin, paket, an)
+        } catch (e: Exception) {
+            val zurueck = vorherListe ?: if (an) emptyList() else listOf(paket)
+            runCatching { dpm.setUserControlDisabledPackages(admin, zurueck) }
+            throw e
+        }
     }
 
     override fun dnsModus(): Int = dpm.getGlobalPrivateDnsMode(admin)
@@ -215,7 +238,18 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun dnsHostSetzen(host: String): Int = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)
 
+    /** P-05: die Sperre der Private-DNS-Einstellung lösen (nach dem automatischen Zurücksetzen des DNS-Wächters). */
+    fun dnsSperreLoesen() = dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
+
     override fun dnsOpportunistisch(): Int = dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+
+    override fun organisationsname(): String? = dpm.getOrganizationName(admin)?.toString()
+
+    override fun organisationsnameSetzen(name: String?) = dpm.setOrganizationName(admin, name)
+
+    override fun sperrbildschirmText(): String? = dpm.deviceOwnerLockScreenInfo?.toString()
+
+    override fun sperrbildschirmTextSetzen(text: String?) = dpm.setDeviceOwnerLockScreenInfo(admin, text)
 
     /**
      * Aktives Netz gegen `ConnectivityManager` (lesend, `ACCESS_NETWORK_STATE` aus dem Manifest von `:geraet`).
@@ -232,6 +266,19 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
             else -> NetzZustand.DNS_KAPUTT
         }
     }.getOrDefault(NetzZustand.UNLESBAR)
+
+    override fun netzKennung(): String? = runCatching {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val netz = cm.activeNetwork ?: return@runCatching null
+        val c = cm.getNetworkCapabilities(netz)
+        val art = when {
+            c == null -> "netz"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wlan"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobil"
+            else -> "netz"
+        }
+        "$art-${netz.networkHandle}"
+    }.getOrNull()
 
     override fun standortAn(): Boolean = app.getSystemService(LocationManager::class.java).isLocationEnabled
 
@@ -299,6 +346,10 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
         }
         return dpm.setPermissionGrantState(admin, paket, recht, zustand)
     }
+
+    override fun bootZaehler(): Long = runCatching {
+        Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, -1).toLong()
+    }.getOrDefault(-1L)
 
     override fun sperren() = dpm.lockNow()
 
@@ -379,6 +430,14 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
     /**
      * API 35: nur ein Schalter für die Zeitzone (V-07). Abschalten lässt sie an; ob Vigil sie erzwingt, hält der
      * Gerätemerker fest.
+     *
+     * Bewusst **anders als [ZeitSchalter]** (Befund 6): die Zeit hat mit `setAutoTimeRequired(admin, false)` ein
+     * eigenes Pendant, das genau die von Vigil gesetzte Sperre aufhebt, ohne die Automatik abzuschalten. Für die
+     * Zeitzone gibt es auf API 35 keinen solchen „required“-Schalter – `setAutoTimeZoneEnabled(admin, true)` schaltet
+     * nur die Einstellung ein, eine eigene Sperre entsteht dabei nicht (die manuelle Änderung sperrt allein
+     * `config_date_time`, eigene Katalog-ID). `setAutoTimeZoneEnabled(admin, false)` wäre dagegen falsch: es
+     * schaltete die automatische Zeitzone ab. Es gibt also nichts aufzuheben; „aus“ nimmt nur den Merker zurück.
+     * (Nicht gegen das AOSP-Framework verifiziert – ohne Gerät/Quelle hier nicht prüfbar.)
      */
     private class ZeitZonenSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
         override fun durchgesetzt(): Boolean = dpm.getAutoTimeZoneEnabled(admin)

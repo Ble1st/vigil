@@ -28,7 +28,7 @@ Debug-Befund B2 (`ruecklesen auto_time` am M6 ohne Logzeile).
 | Selbstupdate (Signatur + v3-Lineage) | grün | E-103/V-08 umgesetzt (History gegen Release-Fingerabdruck); Update-Probe im Gate (vc 20); N1/N2/N17 umgesetzt; unbekannter Vorgänger bleibt „fremdes Zertifikat“ |
 | r8test (Release-Nähe) | grün | `pruefeR8test` grün (vc 19); frühere r8test-Berichte grün; `debuggable=false`, keine Debug-/Simulator-Klassen, Mapping geprüft |
 | API-35-Fix `auto_time` (0.9.6) | grün | Core-M6 + Emulator live grün (`GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md`) |
-| Einführung & Bedienung (Alltag) | grün | Einführung abgeschlossen (Vigil-PIN 085213, Stufe ALLTAG); Karten/Schalter/Seiten (M7 Betriebsreife); E-111 Anbieterliste + Prüfmechanismus (Privates DNS) |
+| Einführung & Bedienung (Alltag) | grün | Einführung abgeschlossen (Vigil-PIN [Test-PIN], Stufe ALLTAG); Karten/Schalter/Seiten (M7 Betriebsreife); E-111 Anbieterliste + Prüfmechanismus (Privates DNS) |
 | Datenschutz im Alltag | grün | E-105…E-110: `PRIVACY.md` + Info-Seite; kein Netzverkehr (kein HTTP, kein NTP – `PRIVACY.md`); Kontonamen/Kennungen nur Prüfwert; Protokoll löschen nur mit frischer PIN (M1); Release-Logs gestrippt |
 | Barrierefreiheit | gelb | M7-Abnahme bestanden; TalkBack am Emulator nicht installiert – echter Durchgang am Core-M6 offen (Offen 20, M9) |
 | Kiosk | gelb | Kiosk gebaut (M6 Dl. 1) und geschaltet getestet; **Notruf-Weg im Kiosk am Core-M6 noch vom Nutzer zu prüfen** (Offen 6) |

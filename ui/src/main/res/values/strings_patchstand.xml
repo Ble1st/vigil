@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_patchstand">Sicherheitspatch</string>
+    <string name="w_b_patchstand">Liest den Sicherheitspatch-Stand des Systems (kein Netz, keine Rechte) und meldet nur Hinweise: ein Patchstand, der älter als 120 Tage ist (Warnung ab 240 Tagen, nur wenn die Netzzeit die Uhr bestätigt – die Uhr ist nicht vertrauenswürdig), sowie jede Änderung des Stands. Ein eingespieltes Update steht im Protokoll; ein auf einen älteren Stand zurückgesetzter Patch wird als verdächtig gewarnt. Ist der Stand nicht lesbar, gilt das als Ausfall, nie als in Ordnung. Vigil kann den Patch nicht einspielen.</string>
+</resources>

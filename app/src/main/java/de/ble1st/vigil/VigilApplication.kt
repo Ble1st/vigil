@@ -6,6 +6,9 @@ import de.ble1st.vigil.laufzeit.LaufzeitAnwendung
 import de.ble1st.vigil.laufzeit.Sitzungsende
 import de.ble1st.vigil.laufzeit.kachel.KachelWirt
 import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
+import de.ble1st.vigil.laufzeit.takt.FristWirt
+import de.ble1st.vigil.laufzeit.takt.Fristlauf
+import de.ble1st.vigil.laufzeit.takt.Fristtakte
 
 /**
  * Prozesswurzel. **`onCreate` verdrahtet nur** (M5-Gesamttest Befund 2, M6-D1 Befund 3): Die [Dienste] (Dateien,
@@ -15,7 +18,7 @@ import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
  * sie das Sitzungsende an (`FrischePin.verfallen`), seit M4 stellt sie die `Laufzeit` bereit. WorkManager startet
  * erst auf dem Strang (`LaufzeitAnwendung`, kein Default-Initializer).
  */
-class VigilApplication : LaufzeitAnwendung(), KachelWirt {
+class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
     private val bau: Lazy<Dienste> = lazy {
         bauImHauptfaden = Looper.myLooper() == Looper.getMainLooper()
         Dienste(this, strang)
@@ -35,11 +38,18 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt {
     /** Prozessanker, Device-Admin-Empfänger, Boot-Empfänger und Worker erreichen die Laufzeit hierüber (M4). */
     override val laufzeit: Laufzeit get() = dienste.laufzeit
 
+    /** F1: Rücknahme befristeter Lockerungen für den `FristArbeit`-Worker (erst nach dem Bau der Dienste). */
+    override val fristlauf: Fristlauf get() = dienste.fristlauf
+
     override fun onCreate() {
         super.onCreate()
         // V-M3-06: Display aus oder Hintergrund beendet jede Frische – eine Sitzung ist nie Nachweis. Ohne gebaute
         // Dienste gibt es noch keinen Nachweis, der verfallen könnte.
         Sitzungsende { if (bau.isInitialized()) dienste.frischePin.verfallen() }.anmelden(this)
-        strang.einreihen { dienste.startenAufStrang() }
+        strang.einreihen {
+            dienste.startenAufStrang()
+            // F1: offene Fristen überleben den Prozess – die verzögerte Arbeit auf den nächsten Termin setzen.
+            dienste.fristlauf.naechsterTerminMs()?.let { Fristtakte.planen(this, it) }
+        }
     }
 }

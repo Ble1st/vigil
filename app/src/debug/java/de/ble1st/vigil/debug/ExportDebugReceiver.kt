@@ -33,7 +33,8 @@ import java.util.zip.ZipOutputStream
  *   `faellig` der echte Lauf (`erinnerungPruefen`).
  *
  * Seit M6 Dl. 3 zusätzlich [BerichtDebugBefehle] (Wochenbericht, Ausweg-Bewerter, Netzprotokoll), seit M7 Dl. 1
- * [BetriebDebugBefehle] (Selbstupdate, Selbstprüfung, Prozessenden, Backup, Selbstschutz).
+ * [BetriebDebugBefehle] (Selbstupdate, Selbstprüfung, Prozessenden, Backup, Selbstschutz), seit 0.9.7
+ * [AnzeigeDebugBefehle] (`anzeige_setzen`, `anzeige_lesen`: Organisationsname und Sperrbildschirm-Text).
  *
  * Geschützt mit `android.permission.DUMP` (nur die adb-Shell); Arbeit auf dem Strang der App.
  */
@@ -46,11 +47,13 @@ class ExportDebugReceiver : BroadcastReceiver() {
         val datei = intent.getStringExtra("datei") ?: STANDARD
         val m6 = BerichtDebugBefehle(app, d)
         val m7 = BetriebDebugBefehle(app, d)
+        val m8 = AnzeigeDebugBefehle(d)
         d.strang.einreihen {
             runCatching {
                 when (befehl) {
                     in m6.befehle -> m6.ausfuehren(befehl, intent)
                     in m7.befehle -> m7.ausfuehren(befehl, intent)
+                    in m8.befehle -> m8.ausfuehren(befehl, intent)
                     "export_debug" -> {
                         val ziel = File(app.filesDir, STANDARD)
                         val ok = d.exportieren { ziel.outputStream() }
@@ -84,7 +87,7 @@ class ExportDebugReceiver : BroadcastReceiver() {
                     }
                     else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – export_debug | export_manipulieren | " +
                         "export_pruefen | schluessel_verlust_simulieren | export_erinnerung | " +
-                        (m6.befehle + m7.befehle).joinToString(" | "))
+                        (m6.befehle + m7.befehle + m8.befehle).joinToString(" | "))
                 }
             }.onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()

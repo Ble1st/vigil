@@ -32,7 +32,9 @@ import de.ble1st.vigil.kern.waechter.Auswegzustand
 import de.ble1st.vigil.kern.waechter.Gesundheitseintrag
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.gemeinsam.anzeigename
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import java.time.Instant
 import java.time.ZoneId
@@ -147,7 +149,10 @@ private fun AuswegDetail(b: Auswegbefund?) {
                 else -> R.string.w_ausweg_unlesbar
             }
             val grund = b.gruende[a]?.let { " – $it" }.orEmpty()
-            Text("${a.titel}: ${stringResource(wort)}$grund", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "${stringResource(Kerntexte.ausweg(a))}: ${stringResource(wort)}$grund",
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
         Text(
             stringResource(R.string.w_ausweg_gezaehlt, b.pruefbar, AuswegBewerter.MINDESTENS),
@@ -183,7 +188,7 @@ private fun Waechterzeile(z: WaechterZustand, w: Waechter, onClick: () -> Unit) 
             .testTag("waechter_${w.name}"),
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
     ) {
-        Text(w.titel, style = MaterialTheme.typography.titleMedium)
+        Text(w.anzeigename(), style = MaterialTheme.typography.titleMedium)
         Zustandszeile(z, w)
         Pruefzeile(z.ausfall(w), w)
     }
@@ -255,7 +260,7 @@ fun WaechterDetailInhalt(
 ) {
     val w = Waechter.entries.firstOrNull { it.name == id }
     VigilSeite(
-        titel = w?.titel ?: stringResource(R.string.seite_waechter_detail),
+        titel = w?.anzeigename() ?: stringResource(R.string.seite_waechter_detail),
         zurueck = zurueck,
         rueckmeldung = z.meldung?.let { stringResource(it) },
     ) {

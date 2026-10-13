@@ -15,28 +15,17 @@ import de.ble1st.vigil.laufzeit.LaufzeitWirt
  * den Strang; ausgewertet wird ab Dl. 2 (Sicherheitsprotokoll) bzw. M5 (Fehlversuche, Displaysperre, Kiosk, Übernahme).
  * Keine Logik, kein Binder-Aufruf auf dem Hauptfaden.
  */
-abstract class VigilAdminEmpfaenger : DeviceAdminReceiver() {
-    private fun einreihen(context: Context, signal: Signal, zusatz: Map<String, String> = emptyMap()) {
-        val e = Systemereignis(signal, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
-        // Nur einreihen: die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang (ANR-Schutz).
-        val wirt = context.applicationContext as? LaufzeitWirt
-        if (wirt == null) {
-            Log.w(TAG, "ohne Laufzeit: $signal")
-            return
-        }
-        wirt.strang.einreihen { wirt.laufzeit.verteiler.verteilen(e) }
-    }
-
+abstract class VigilAdminEmpfaenger : AdminNutzerEmpfaenger() {
     override fun onEnabled(context: Context, intent: Intent) = einreihen(context, Signal.ADMIN_AKTIV)
 
-    override fun onPasswordFailed(context: Context, intent: Intent, user: UserHandle) =
-        einreihen(context, Signal.PASSWORT_FALSCH)
+    /** W-02: Rollenverlust (`dpm remove-active-admin`, Werkseinstellung-Teilpfade) ist ein GEFAHR-Ereignis. */
+    override fun onDisabled(context: Context, intent: Intent) = einreihen(context, Signal.ADMIN_DEAKTIVIERT)
 
-    override fun onPasswordSucceeded(context: Context, intent: Intent, user: UserHandle) =
-        einreihen(context, Signal.PASSWORT_RICHTIG)
-
-    override fun onPasswordChanged(context: Context, intent: Intent, user: UserHandle) =
-        einreihen(context, Signal.PASSWORT_GEAENDERT)
+    /** W-02: Der Versuch, die Verwaltung zu deaktivieren, wird gemeldet; die Rückfrage selbst bleibt ohne Text. */
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence? {
+        einreihen(context, Signal.ADMIN_DEAKTIVIERUNG_ANGEFRAGT)
+        return null
+    }
 
     override fun onSecurityLogsAvailable(context: Context, intent: Intent) =
         einreihen(context, Signal.SICHERHEITSPROTOKOLL)
@@ -57,10 +46,40 @@ abstract class VigilAdminEmpfaenger : DeviceAdminReceiver() {
         einreihen(context, Signal.UEBERTRAGUNG_FERTIG)
 
     companion object {
-        private const val TAG = "VigilAdmin"
-
         /** Zusatz des Signals `NETZPROTOKOLL` (#58): Anzahl und Batch-Token für `retrieveNetworkLogs`. */
         const val NETZ_ANZAHL: String = "anzahl"
         const val NETZ_TOKEN: String = "token"
     }
 }
+
+/**
+ * Basis von [VigilAdminEmpfaenger] (hält dessen Rückrufe unter der Funktionsgrenze): das gemeinsame Einreihen und die
+ * Rückrufe zu Nutzern und Passwort. Gleiche Regeln – nur einreihen, keine Logik, kein Binder-Aufruf.
+ */
+abstract class AdminNutzerEmpfaenger : DeviceAdminReceiver() {
+    protected fun einreihen(context: Context, signal: Signal, zusatz: Map<String, String> = emptyMap()) {
+        val e = Systemereignis(signal, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
+        // Nur einreihen: die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang (ANR-Schutz).
+        val wirt = context.applicationContext as? LaufzeitWirt
+        if (wirt == null) {
+            Log.w(TAG, "ohne Laufzeit: $signal")
+            return
+        }
+        wirt.strang.einreihen { wirt.laufzeit.verteiler.verteilen(e) }
+    }
+
+    /** W-11: Ein neuer Nutzer oder ein neues Profil (auch Arbeits- oder Privatprofil) ist ein Fakt, kein Rauschen. */
+    override fun onUserAdded(context: Context, intent: Intent, addedUser: UserHandle) =
+        einreihen(context, Signal.NUTZER_NEU)
+
+    override fun onPasswordFailed(context: Context, intent: Intent, user: UserHandle) =
+        einreihen(context, Signal.PASSWORT_FALSCH)
+
+    override fun onPasswordSucceeded(context: Context, intent: Intent, user: UserHandle) =
+        einreihen(context, Signal.PASSWORT_RICHTIG)
+
+    override fun onPasswordChanged(context: Context, intent: Intent, user: UserHandle) =
+        einreihen(context, Signal.PASSWORT_GEAENDERT)
+}
+
+private const val TAG = "VigilAdmin"

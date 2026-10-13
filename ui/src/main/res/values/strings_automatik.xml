@@ -24,7 +24,7 @@
     <string name="au_usb_hw_nicht_moeglich">Dieses Gerät kann die USB-Datenleitung nicht abschalten.</string>
 
     <string name="au_zubehoer">Zubehör</string>
-    <string name="au_zubehoer_text">Geräte, die bei entsperrtem Gerät angesteckt waren. Vertrauen lässt sich nur Zubehör im Zubehör-Modus (etwa ein Autoradio) – ein vertrautes Zubehör löst bei gesperrtem Gerät keinen Forensik-Neustart aus. Ein Computer ist nie vertrauenswürdig.</string>
+    <string name="au_zubehoer_text">Geräte, die bei entsperrtem Gerät angesteckt waren. Vertrauen lässt sich nur Zubehör im Zubehör-Modus (etwa ein Autoradio) – bei gesperrtem Gerät meldet es dennoch nur als Hinweis, löst aber den Forensik-Neustart weiterhin aus (Hersteller und Modell sendet der Host selbst und lassen sich fälschen). Ein Computer ist nie vertrauenswürdig.</string>
     <string name="au_zubehoer_leer">Noch kein Zubehör gesehen.</string>
     <string name="au_zubehoer_aoa">Zubehör-Modus</string>
     <string name="au_zubehoer_geraet">USB-Gerät (nicht vertrauensfähig)</string>
@@ -36,7 +36,10 @@
 
     <string name="au_diebstahl">Diebstahl-Sperre</string>
     <string name="au_diebstahl_schalter">Funk und Standort beim Sperren festhalten</string>
-    <string name="au_diebstahl_text">Bei gesperrtem Gerät lassen sich Flugmodus, Standort, WLAN-Netze, Bluetooth-Kopplung und Hotspot nicht ändern.</string>
+    <string name="au_diebstahl_text">Sobald das Display ausgeht (und der Sperrbildschirm greift), lassen sich Flugmodus, Standort, WLAN-Netze, Bluetooth-Kopplung und Hotspot nicht ändern. Ein laufender Hotspot wird dabei beendet und nach dem Entsperren nicht wieder gestartet. Die Ein/Aus-Schalter für WLAN und Bluetooth (Schnellkacheln) lassen sich je nach Gerät weiter bedienen; bestehende Verbindungen bleiben.</string>
+
+    <string name="au_diebstahl_hotspot">Hotspot bei Sperre nicht beenden</string>
+    <string name="au_diebstahl_hotspot_text">Ein laufender Hotspot läuft beim Ausschalten des Displays weiter. Er bleibt dann ein möglicher Zugriffsweg auf das gesperrte Gerät, und sein Ein/Aus lässt sich dann auch bei Sperre ändern. Ändern verlangt deine PIN.</string>
 
     <string name="au_inaktivitaet">Inaktivitäts-Neustart</string>
     <string name="au_inaktivitaet_schalter">Neustart nach langer Zeit ohne Entsperren</string>

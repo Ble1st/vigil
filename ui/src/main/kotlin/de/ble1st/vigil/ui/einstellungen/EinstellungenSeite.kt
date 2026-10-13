@@ -124,6 +124,18 @@ fun EinstellungenInhalt(
                 onClick = wege.frpKonten,
                 untertitel = stringResource(R.string.frp_untertitel, l.werte?.frpKonten?.size ?: 0),
             )
+            Trennlinie()
+            NavigationsZeile(
+                stringResource(R.string.seite_anzeige),
+                onClick = wege.anzeige,
+                untertitel = stringResource(
+                    if (l.werte?.organisationsname.isNullOrEmpty() && l.werte?.sperrbildschirmText.isNullOrEmpty()) {
+                        R.string.anzeige_standard
+                    } else {
+                        R.string.anzeige_angepasst
+                    },
+                ),
+            )
         }
         ListenAbschnitt(titel = stringResource(R.string.einst_protokoll)) {
             Wertzeile(

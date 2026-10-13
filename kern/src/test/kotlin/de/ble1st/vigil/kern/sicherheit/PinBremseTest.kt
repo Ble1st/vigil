@@ -33,8 +33,21 @@ class PinBremseTest {
     @Test
     fun `zurueckgestellte Wanduhr sperrt nie laenger als die Sperrdauer`() {
         val s = nach(5)
-        val zurueck = t0.copy(wandMs = t0.wandMs - 365L * 24 * 3_600_000, laufMs = t0.laufMs + 40_000)
+        // Neustart (anderer Boot): die Laufuhr sagt nichts, die zurückgestellte Wanduhr deckelt auf die Dauer.
+        val zurueck = t0.copy(wandMs = t0.wandMs - 365L * 24 * 3_600_000, laufMs = t0.laufMs + 40_000, boot = 4)
         assertEquals(30_000L, PinBremse.pruefen(s, zurueck).restMs)
+    }
+
+    @Test
+    fun `P-09 im selben Boot entscheidet die Laufuhr - Zurueckstellen laesst die Sperre nicht aufleben`() {
+        val s = nach(5) // 30 s
+        val abgelaufen = t0.copy(laufMs = t0.laufMs + 31_000, wandMs = t0.wandMs + 31_000)
+        assertFalse(PinBremse.pruefen(s, abgelaufen).gesperrt)
+        val zurueck = abgelaufen.copy(wandMs = t0.wandMs - 3_600_000)
+        assertFalse(PinBremse.pruefen(s, zurueck).gesperrt)
+        // Vorstellen verkürzt sie ebenfalls nicht.
+        val vor = t0.copy(laufMs = t0.laufMs + 10_000, wandMs = t0.wandMs + 3_600_000)
+        assertEquals(20_000L, PinBremse.pruefen(s, vor).restMs)
     }
 
     @Test

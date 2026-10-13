@@ -29,6 +29,12 @@ class DatenProtokoll(
     val schluessel: ProtokollSchluessel,
     private val uhr: Uhr,
     private val hoechstZeilen: Int = HOECHST_ZEILEN,
+    /**
+     * Weitere Ablagen, die „Protokoll löschen“ (E-108) mit entfernt – in der App das Netzprotokoll
+     * (`NetzprotokollSpeicher.loeschen`). Läuft **vor** dem Löschen der Kette (idempotent; scheitert es, bleibt
+     * die Kette, und der Nutzer kann es erneut versuchen – nie ein halb gelöschter Stand ohne Meldung).
+     */
+    private val beimLoeschen: () -> Result<Unit> = { Result.success(Unit) },
 ) : Protokoll,
     Protokollbuch {
     private val schreiber = Protokollschreiber(datei, schluessel)
@@ -79,10 +85,13 @@ class DatenProtokoll(
 
     /**
      * **E-108:** Löscht das Protokoll endgültig (Nutzerfunktion „Protokoll löschen“, DSGVO Art. 17) – Datei,
-     * Kopf und Archiv. Die nächste Zeile beginnt eine neue Kette; die Beobachter erfahren die Änderung.
+     * Kopf und Archiv, dazu über [beimLoeschen] das Netzprotokoll. Die nächste Zeile beginnt eine neue Kette; die
+     * Beobachter erfahren die Änderung.
      */
     @Synchronized
     fun loeschen(): Result<Unit> {
+        val weitere = runCatching { beimLoeschen() }.getOrElse { Result.failure(it) }
+        if (weitere.isFailure) return weitere
         val erg = datei.loeschen()
         if (erg.isSuccess) {
             val n = stand.incrementAndGet()

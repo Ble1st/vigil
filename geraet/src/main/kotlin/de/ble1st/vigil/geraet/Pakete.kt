@@ -26,6 +26,10 @@ class Pakete(private val z: DpmZugriff) : Paketgeraet {
 
     override fun pausiert(paket: String): Boolean? = runCatching { z.pausiert(paket) }.getOrNull()
 
+    /** Rücklesen je Recht (`getPermissionGrantState == DENIED`) für den App-Abgleich; `null` = nicht lesbar. */
+    override fun rechtVerweigert(paket: String, recht: String): Boolean? =
+        runCatching { z.rechtVerweigert(paket, recht) }.getOrNull()
+
     override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean): Result<Set<String>> = runCatching {
         pruefen()
         val gefaehrlich = z.gefaehrlicheRechte(paket)
@@ -39,13 +43,23 @@ class Pakete(private val z: DpmZugriff) : Paketgeraet {
                 runCatching { z.rechtVerweigert(paket, r) }.getOrDefault(false)
             }
         }
-        val umgestellt = ziel.filterTo(sortedSetOf()) { r ->
+        val angenommen = ziel.filterTo(sortedSetOf()) { r ->
             runCatching { z.rechtSetzen(paket, r, verweigern = entziehen) }.getOrDefault(false)
         }
-        check(ziel.isEmpty() || umgestellt.isNotEmpty()) {
+        check(ziel.isEmpty() || angenommen.isNotEmpty()) {
             "Android lehnt jede Rechte-Änderung für $paket ab"
         }
-        umgestellt
+        // C-07: „angenommen“ ist kein Beweis – je Recht zurücklesen. Ein Recht, das Android annahm, aber nicht
+        // (mehr) im Zielzustand steht, macht den Schritt zum Fehler (nie „GESETZT“ ohne Beleg); was Android
+        // ausdrücklich ablehnte, bleibt wie bisher ein tolerierter Teilerfolg.
+        val unbestaetigt = angenommen.filterNot { r ->
+            runCatching { z.rechtVerweigert(paket, r) }.getOrNull() == entziehen
+        }
+        check(unbestaetigt.isEmpty()) {
+            "Rücklesen widerspricht dem Setzen für $paket: ${unbestaetigt.size} Recht(e) nicht " +
+                if (entziehen) "verweigert" else "zurückgegeben"
+        }
+        angenommen
     }
 
     companion object {

@@ -9,12 +9,10 @@ import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
-import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Schrittergebnis
 import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.kern.modell.Vorgangsentscheidung
-import de.ble1st.vigil.kern.modell.Zeilenart
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.Geraet
 import de.ble1st.vigil.kern.ports.Protokoll
@@ -77,8 +75,9 @@ data class Laufzeitumgebung(
  *   **gezählt** (E-77, [Laufzeitumgebung.gezaehlt] → Wochenbericht).
  * * **Ausnahme zu E-29 (E-94, die zweite neben dem Kiosk-Ausstieg):** Laufzeitwirkungen hängen **nicht** an einem
  *   schreibbaren Protokoll – Verschärfen und Zurücknehmen laufen auch dann, sonst bliebe z. B. die WLAN-Konfiguration
- *   nach dem Entsperren gesperrt. Die Fehler-/Ablehnungszeile wird versucht und scheitert still; der Soll ändert sich
- *   nie, die Besitzliste bleibt konsistent.
+ *   nach dem Entsperren gesperrt. Die Fehler-/Ablehnungszeile wird versucht und scheitert still (nur im Ergebnis als
+ *   [Ergebnis.protokollAusfall] vermerkt, nie als Abbruch); der Soll ändert sich nie, die Besitzliste bleibt
+ *   konsistent.
  * * **Sonderfall Netzweg** (#40, Plan §2.6, Besitzer [Besitzer.NETZWEG]): hier nennt die Besitzliste **Soll-IDs**,
  *   deren Laufzeitwirkung ausgesetzt ist – nur [NETZWEG_AUSSETZBAR] (`wifi_state`). `an = false` setzt aus (Liste
  *   **vor** der Wirkung, Soll bleibt; eine Lockerung der Wirkung braucht keine Prüfstelle – Grundregel „Lockerung ⇒
@@ -88,13 +87,16 @@ data class Laufzeitumgebung(
 class Laufzeitpfad(
     private val geraet: Geraet,
     private val soll: SollSpeicher,
-    private val protokoll: Protokoll,
-    private val uhr: Uhr,
+    protokoll: Protokoll,
+    uhr: Uhr,
     private val selbsttest: SelbsttestStand,
     private val u: Laufzeitumgebung,
+    private val kennung: Vorgangskennung = Vorgangskennung(uhr),
 ) {
+    private val log = Pfadprotokoll(protokoll, uhr)
+
     fun ausfuehren(a: Auftrag.Laufzeit, fakten: FaktenQuelle): Ergebnis {
-        val vorgang = uhr.laufMs()
+        val vorgang = kennung.naechste()
         val besitz = runCatching { u.besitz.liste(a.besitzer).getOrThrow() }.getOrNull()
         val sollIds = runCatching { soll.lesen().ids }.getOrNull()
         return when {
@@ -231,11 +233,9 @@ class Laufzeitpfad(
         fehler: List<String>,
         was: String,
     ): Ergebnis {
-        if (erfolg.isNotEmpty()) {
-            val text = "Netzweg: ${erfolg.sorted()} $was"
-            protokollieren(zeile(vorgang, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, text))
-        }
-        return ergebnis(vorgang, a, fehler)
+        val geschrieben = erfolg.isEmpty() ||
+            vorgangszeile(vorgang, Vorgangsentscheidung.AUSFUEHREN.name, "Netzweg: ${erfolg.sorted()} $was")
+        return ergebnis(vorgang, a, fehler).mitProtokollausfall(!geschrieben)
     }
 
     /** Fehler ⇒ eine Zeile (Teilabbruch); Erfolg ⇒ keine (siehe Klassenbeschreibung). */
@@ -246,8 +246,13 @@ class Laufzeitpfad(
             return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
         }
         val text = "${beschreibung(a)}: nicht wirksam ${fehler.sorted()}"
-        protokollieren(zeile(vorgang, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, text))
-        return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = false, abbruch = "nicht wirksam: ${fehler.sorted()}")
+        val geschrieben = vorgangszeile(vorgang, Vorgangsentscheidung.AUSFUEHREN.name, text)
+        return Ergebnis.Ausgefuehrt(
+            emptyList(),
+            sollBestaetigt = false,
+            abbruch = "nicht wirksam: ${fehler.sorted()}",
+            protokollAusfall = !geschrieben,
+        )
     }
 
     /**
@@ -306,32 +311,20 @@ class Laufzeitpfad(
      */
     private fun id(z: String): KatalogId? = katalogZiel(z) ?: runCatching { u.geraet.katalogId(z) }.getOrNull()
 
+    /** Ablehnung: eine Kopfzeile, versucht (E-94: scheitert sie, ändert das die Ablehnung nie – nur vermerkt). */
     private fun ablehnen(vorgang: Long, a: Auftrag.Laufzeit, e: Ergebnis): Ergebnis {
         val (entscheidung, grund, codes) = when (e) {
             is Ergebnis.Verweigert -> Triple(Vorgangsentscheidung.VERWEIGERT, e.grund, e.codes)
             is Ergebnis.Abgebrochen -> Triple(Vorgangsentscheidung.ABGEBROCHEN, e.grund, emptyList())
             else -> Triple(Vorgangsentscheidung.ABGEBROCHEN, e.toString(), emptyList())
         }
-        protokollieren(
-            zeile(vorgang, Zeilenart.VORGANG, entscheidung.name, "${beschreibung(a)}: $grund")
-                .copy(codes = codes.map { it.name }),
-        )
-        return e
+        val geschrieben = log.kopf(vorgang, Herkunft.REAKTION, entscheidung.name, "${beschreibung(a)}: $grund", codes)
+        return e.mitProtokollausfall(geschrieben.isFailure)
     }
 
-    private fun zeile(vorgang: Long, art: Zeilenart, ergebnis: String, text: String) = Protokollzeile(
-        art = art,
-        vorgang = vorgang,
-        wandMs = uhr.wandMs(),
-        laufMs = uhr.laufMs(),
-        herkunft = Herkunft.REAKTION,
-        ergebnis = ergebnis,
-        text = text,
-    )
-
-    private fun protokollieren(z: Protokollzeile) {
-        runCatching { protokoll.schreiben(z) }
-    }
+    /** Kopfzeile dieses Pfads (Herkunft immer REAKTION); `true` = geschrieben. */
+    private fun vorgangszeile(vorgang: Long, ergebnis: String, text: String): Boolean =
+        log.kopf(vorgang, Herkunft.REAKTION, ergebnis, text).isSuccess
 
     companion object {
         /** #40: die einzigen Soll-IDs, deren Laufzeitwirkung der Netzweg aussetzen darf. */

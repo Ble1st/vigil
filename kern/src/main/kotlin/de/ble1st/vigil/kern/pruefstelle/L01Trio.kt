@@ -15,18 +15,24 @@ internal object L01Trio {
 
     fun enthaeltTrio(ids: Set<KatalogId>): Boolean = ids.containsAll(Relevanz.TRIO)
 
-    /** Zukunftswerte (Uhr zurückgestellt) und Überlauf gelten als nicht frisch. */
+    /**
+     * Der Export ist jung genug **und plausibel**: Zukunftswerte (`letzter` nach `jetztWandMs`, also Uhr
+     * zurückgestellt oder Export unter vorgestellter Uhr), nicht positive Werte (Epoche 0 / beschädigte Ablage) und
+     * Überlauf gelten als nicht frisch. `jetztWandMs` ist schon `max(Wanduhr, Hochwassermarke)` – eine
+     * zurückgestellte Uhr macht keinen alten Export frisch, eine vorgestellte höchstens einen jungen älter.
+     */
     fun exportFrisch(f: Fakten): Boolean {
-        val alter = f.letzterExportWandMs?.let { letzter ->
+        val alter = f.letzterExportWandMs?.takeIf { it > 0 }?.let { letzter ->
             runCatching { Math.subtractExact(f.jetztWandMs, letzter) }.getOrNull()
         }
         return alter != null && alter in 0 until EXPORT_HOECHSTALTER_MS
     }
 
     /**
-     * Übergang `vorher → nachher` (wirksame Mengen inkl. Kiosk-Restriktionen). `zielmenge`: Profil und Reaktion –
+     * Übergang `vorher → nachher` (wirksame Mengen inkl. Kiosk-Restriktionen). `zielmenge`: Profil –
      * fehlende Rückwege verweigern auch bei schon vollständigem Trio; das Wort verlangt nur ein Übergang, der
-     * das Trio vervollständigt.
+     * das Trio vervollständigt. Die Reaktion prüft nur das Vervollständigen (P-02): ein alter Export oder 0 Codes
+     * darf eine Schutzverschärfung bei schon vollständigem Trio nicht blockieren.
      */
     fun pruefen(s: Sammler, vorher: Set<KatalogId>, nachher: Set<KatalogId>, f: Fakten, zielmenge: Boolean) {
         if (!enthaeltTrio(nachher)) return

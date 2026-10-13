@@ -12,25 +12,42 @@ import de.ble1st.vigil.kern.waechter.pruefwert
  * [ziele] als Laufzeitwirkung setzen (der Pfad setzt nur, was weder im Soll steht noch schon gesetzt ist, und trägt
  * es **vor** der Wirkung in die Besitzliste ein); bei `ENTSPERRT` – und bei `BILDSCHIRM_AN` ohne Sperrbildschirm
  * (Sperrverzögerung, Smart Lock: dann kommt nie ein `USER_PRESENT`) – **nur das Gemerkte** zurücknehmen, auch wenn
- * die Richtlinie inzwischen aus ist. Beim Boot: gesperrt ⇒ setzen, sonst Gemerktes zurück. Der Soll ändert sich nie.
+ * die Richtlinie inzwischen aus ist. Beim Boot: gesperrt (oder unlesbar, F-06) ⇒ setzen, sonst Gemerktes zurück.
+ * Der Soll ändert sich nie.
+ *
+ * **V-6 ([keyguardPruefen]):** Bei „Display aus“ **ohne** bestätigte Displaysperre (`gesperrt == false`, etwa
+ * Sperrverzögerung oder gar keine Sperre) wird nicht sofort gesetzt, sondern nach [KEYGUARD_WARTEN_MS] erneut
+ * geprüft ([Eingang.SperrePruefen]) und nur bei dann gesperrtem Gerät gesetzt. `null` (unlesbar) bleibt
+ * fail-closed: sofort setzen. Eine Sperrverzögerung über [KEYGUARD_WARTEN_MS] wirkt damit erst beim nächsten
+ * Display-aus (dokumentierte Grenze).
  */
 class Sperrautomat(
     val automat: Automat,
     val besitzer: String,
     val sollId: KatalogId,
+    private val keyguardPruefen: Boolean = false,
     private val ziele: (Automatiklage) -> Set<String>,
 ) {
     fun auf(e: Eingang, l: Automatiklage): List<Automatikbefehl> = when (e) {
-        Eingang.BildschirmAus -> setzen(l)
+        Eingang.BildschirmAus -> bildschirmAus(l)
+        Eingang.SperrePruefen -> if (keyguardPruefen && l.gesperrt == true) setzen(l) else emptyList()
         Eingang.Entsperrt -> zuruecknehmen(l)
         Eingang.BildschirmAn -> if (l.gesperrt == false) zuruecknehmen(l) else emptyList()
+        // F-06: Beim Boot ist ein nicht lesbarer Sperrzustand fail-closed ein „gesperrt“ (das Gerät ist nach dem Start
+        // gesperrt); das Gesetzte nimmt das nächste Entsperren bzw. Display-an ohne Sperre wieder zurück.
         Eingang.Boot -> when (l.gesperrt) {
-            true -> setzen(l)
             false -> zuruecknehmen(l)
-            null -> emptyList()
+            else -> setzen(l)
         }
         else -> emptyList()
     }
+
+    private fun bildschirmAus(l: Automatiklage): List<Automatikbefehl> =
+        if (keyguardPruefen && l.gesperrt == false && sollId in l.soll) {
+            listOf(Automatikbefehl.Warten(automat, KEYGUARD_WARTEN_MS, Eingang.SperrePruefen))
+        } else {
+            setzen(l)
+        }
 
     private fun setzen(l: Automatiklage): List<Automatikbefehl> {
         val z = ziele(l)
@@ -39,6 +56,11 @@ class Sperrautomat(
         } else {
             emptyList()
         }
+    }
+
+    companion object {
+        /** V-6: Wartezeit bis zur zweiten Keyguard-Prüfung nach „Display aus“ (Standard-Sperrverzögerung 5 s). */
+        const val KEYGUARD_WARTEN_MS: Long = 10_000L
     }
 
     /** PA-U1/PA-D1: zurückgenommen wird genau die eigene Besitzliste – nie etwas anderes. */
@@ -57,6 +79,13 @@ object Sperrautomaten {
     val DIEBSTAHL_ID: KatalogId = KatalogId("lockscreen_lockdown")
 
     /**
+     * V-2: `no_config_tethering` beendet in AOSP (`Tethering.UserRestrictionActionListener`) einen laufenden
+     * Hotspot und verhindert den Start bis zum Entsperren; mit
+     * [de.ble1st.vigil.kern.modell.Einstellwerte.hotspotBeiSperre] entfällt sie aus der Sperrliste.
+     */
+    const val TETHERING: String = "no_config_tethering"
+
+    /**
      * Diebstahl-Sperre: genau die Grundliste von Warden `LockscreenLockdownManager.sperrListe` (API ≥ 28) – Flugmodus,
      * Standort, WLAN-Netze, Bluetooth-Kopplung, Hotspot. WLAN-Schalter und Mobilfunk-Einstellungen
      * ([NETZWEG_RESTRIKTIONEN], P-06) kommen seit M5 Dl. 3 **nur mit belegtem Mobilfunk-Datenweg** dazu (#40).
@@ -66,7 +95,7 @@ object Sperrautomaten {
         "no_config_location",
         "no_config_wifi",
         "no_config_bluetooth",
-        "no_config_tethering",
+        TETHERING,
     )
 
     /**
@@ -87,10 +116,13 @@ object Sperrautomaten {
     }
 
     /** **#29 Diebstahl-Sperre** (Warden `LockscreenLockdownManager`, WD-04). */
-    val DIEBSTAHL: Sperrautomat = Sperrautomat(Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID) { l ->
+    val DIEBSTAHL: Sperrautomat = Sperrautomat(
+        Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID, keyguardPruefen = true,
+    ) { l ->
         // P-06: WLAN-Schalter und Mobilfunk-Einstellungen nur mit Mobilfunk-Datenweg (gleiche Prüfung wie der Netzweg).
-        val netzweg = l.netz != null && Netzweg.grund(l, l.netz) == null
-        if (netzweg) DIEBSTAHL_RESTRIKTIONEN + NETZWEG_RESTRIKTIONEN else DIEBSTAHL_RESTRIKTIONEN
+        val netzweg = l.netz != null && Netzweg.freigabeGrund(l, l.netz) == null
+        val basis = DIEBSTAHL_RESTRIKTIONEN.filterNot { l.werte.hotspotBeiSperre && it == TETHERING }.toSet()
+        if (netzweg) basis + NETZWEG_RESTRIKTIONEN else basis
     }
 }
 
@@ -104,7 +136,8 @@ data class Forensikstand(val daten: Boolean? = null, val letzterAlarmLaufMs: Lon
  * **#27 USB-Wächter / Forensik** und **#26 Zubehör-Liste** (Warden `WardenGuardService.onUsbState`,
  * `ForensikZubehoer`, `UsbAccessoryAllowlist`): Eine **neue** USB-Datenverbindung (Flanke aus → an, nicht der
  * Sticky-Anfangswert) bei **gesperrtem** Gerät ⇒ 3 s warten (ein Autoradio meldet sich erst nach dem AOA-Wechsel als
- * Zubehör), dann: vertrautes AOA-Zubehör verbunden ⇒ nur eine Zeile; sonst `USB_BEI_SPERRE` (GEFAHR) – die
+ * Zubehör), dann `USB_BEI_SPERRE` – GEFAHR, bei verbundenem vertrautem AOA-Zubehör nur HINWEIS (W-01: die Kennung
+ * ist host-gesendet und spoofbar, die Allowlist nimmt also nur die Meldestufe zurück, nicht die Reaktion). Die
  * Reaktionstabelle startet mit `forensik_schutz` neu (`NEUSTART_BFU`). Angesteckte Geräte werden nur bei
  * **entsperrtem** Gerät gemerkt; ein PC taucht nie in der Liste auf und ist damit nie vertraut.
  */
@@ -138,17 +171,23 @@ object UsbForensik {
         }
     }
 
-    /** Nach der Wartezeit: vertrautes AOA ⇒ nur Zeile; sonst Ereignis `USB_BEI_SPERRE` (PA-F1). */
+    /**
+     * Nach der Wartezeit: immer das Ereignis `USB_BEI_SPERRE` (PA-F1, W-01). Ein vertrautes AOA-Zubehör senkt nur
+     * die Meldestufe auf HINWEIS – es hebelt die Reaktion (`NEUSTART_BFU` mit `forensik_schutz`) **nicht** aus:
+     * Hersteller und Modell sendet der USB-Host selbst, ein Forensik-Host kann sich als vertrautes Zubehör
+     * melden.
+     */
     fun pruefen(l: Automatiklage): List<Automatikbefehl> {
         val vertraut = l.vertrautesAoa
-        return if (vertraut != null) {
-            // E-107: nur der Prüfwert des Namens ins Protokoll; der Klartext bleibt in der app-internen Liste.
-            val zeile = "Forensik-Schutz: vertrautes Zubehör ‹${pruefwert(vertraut)}› – kein Neustart"
-            listOf(Automatikbefehl.Zeile(A, zeile))
+        // E-107: nur der Prüfwert des Namens ins Protokoll; der Klartext bleibt in der app-internen Liste.
+        val detail = if (vertraut != null) {
+            "USB-Datenverbindung bei gesperrtem Gerät, vertrautes Zubehör ‹${pruefwert(vertraut)}› verbunden " +
+                "(Kennung vom Host gesendet, nicht beweisend) – Neustart-Schutz bleibt wirksam"
         } else {
-            val detail = "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)"
-            listOf(Automatikbefehl.Ereignis(A, Ereignisart.USB_BEI_SPERRE, Meldestufe.GEFAHR, mapOf(DETAIL to detail)))
+            "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)"
         }
+        val stufe = if (vertraut != null) Meldestufe.HINWEIS else Meldestufe.GEFAHR
+        return listOf(Automatikbefehl.Ereignis(A, Ereignisart.USB_BEI_SPERRE, stufe, mapOf(DETAIL to detail)))
     }
 }
 

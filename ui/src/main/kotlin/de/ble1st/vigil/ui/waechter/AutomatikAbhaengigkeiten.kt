@@ -42,9 +42,10 @@ interface AutomatikAbhaengigkeiten : NachweisAbhaengigkeiten {
 
     /**
      * Automatik-Einstellwerte speichern (nur gültige), Protokollzeile, danach die betroffenen Termine neu planen
-     * (Inaktivitätsfrist, Uhrzeit, Funk-Takt, Offline-Prüfung).
+     * (Inaktivitätsfrist, Uhrzeit, Funk-Takt, Offline-Prüfung). [basis]: wie bei `werteMitPin` – nur das gegenüber
+     * [basis] geänderte Feld wird geschrieben (B-07); `null` = ganzes [neu].
      */
-    suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort
+    suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte? = null): Pinantwort
 
     /** D1-3: Vertrauen nur für **AOA**-Zubehör – sonst ohne Wirkung (`false` im Ergebnis). */
     suspend fun zubehoerVertrauen(pin: CharArray, schluessel: String): Pinantwort

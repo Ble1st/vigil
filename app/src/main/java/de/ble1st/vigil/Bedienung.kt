@@ -15,6 +15,10 @@ import de.ble1st.vigil.kern.automatik.Kiosk
 import de.ble1st.vigil.kern.bericht.Berichtsform
 import de.ble1st.vigil.kern.bericht.Exporterinnerung
 import de.ble1st.vigil.kern.bericht.Exportgrund
+import de.ble1st.vigil.kern.frist.Frist
+import de.ble1st.vigil.kern.frist.Fristantwort
+import de.ble1st.vigil.kern.frist.Fristanzeige
+import de.ble1st.vigil.kern.frist.Fristbericht
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -41,6 +45,7 @@ import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.update.Updatepruefung
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.takt.Fristtakte
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.einstellungen.Betriebsbild
 import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
@@ -174,6 +179,47 @@ class Bedienung(
             d.aenderungen.ausfuehren(auftrag, freigabe, d.fakten)
         }.also { gesamtlauf.nachAuftrag(auftrag, it) }
 
+    // --- F1: befristete Lockerung ---
+
+    /** Wie [ausfuehren], aber vorgemerkt mit [frist]; danach plant der Takt die Rücknahme (`Fristtakte`). */
+    override suspend fun befristetLockern(auftrag: Auftrag, freigabe: Freigabe, frist: Frist): Ergebnis =
+        strang<Ergebnis>(Ergebnis.Abgebrochen("Oberfläche: Ausnahme")) {
+            d.aenderungen.fristen.lockern(auftrag, freigabe, d.fakten, frist)
+        }.also {
+            gesamtlauf.nachAuftrag(auftrag, it)
+            if (it is Ergebnis.Ausgefuehrt) fristTerminPlanen()
+        }
+
+    override suspend fun offeneFristen(): List<Fristanzeige>? =
+        strang(null) { d.aenderungen.fristen.offene().getOrNull() }
+
+    override suspend fun fristNachweisbedarf(nr: Long): Pair<Set<KatalogId>, Auftrag>? = strang(null) {
+        val umfang = d.aenderungen.fristen.umfang(nr)
+        val bindung = d.aenderungen.fristen.bindung(nr)
+        if (umfang.isEmpty() || bindung == null) null else umfang to bindung
+    }
+
+    override suspend fun fristAbbrechen(nr: Long, freigabe: Freigabe): Fristantwort =
+        strang<Fristantwort>(Fristantwort.Fehler("Oberfläche: Ausnahme")) {
+            d.aenderungen.fristen.abbrechen(nr, freigabe)
+        }
+
+    override suspend fun fristVerlaengern(nr: Long, frist: Frist, freigabe: Freigabe): Fristantwort =
+        strang<Fristantwort>(Fristantwort.Fehler("Oberfläche: Ausnahme")) {
+            d.aenderungen.fristen.verlaengern(nr, frist, freigabe)
+        }.also { if (it == Fristantwort.Erledigt) fristTerminPlanen() }
+
+    override suspend fun fristJetztZuruecknehmen(nr: Long): Fristbericht =
+        strang(Fristbericht(ausfall = "Oberfläche: Ausnahme")) {
+            d.aenderungen.fristen.jetztZuruecknehmen(nr, d.fakten)
+        }
+
+    /** Nach einer neuen oder verlängerten Frist die verzögerte Einmal-Arbeit auf den nächsten Termin setzen. */
+    private suspend fun fristTerminPlanen() {
+        val ms = strang<Long?>(null) { d.fristlauf.naechsterTerminMs() } ?: return
+        Fristtakte.planen(app, ms)
+    }
+
     // --- Einführung ---
 
     override suspend fun einfuehrungslage(): Einfuehrungslage = strang(LAGE_EINF_UNLESBAR) {
@@ -208,7 +254,14 @@ class Bedienung(
     }
 
     override suspend fun exportieren(ziel: Uri): Boolean =
-        strang(false) { d.exportieren { app.contentResolver.openOutputStream(ziel) } }
+        strang(false) {
+            // S-11: „wt“ kürzt eine bestehende Zieldatei sicher (mit „w“ blieben bei manchen Providern alte Bytes
+            // hinter dem neuen Inhalt stehen); lehnt ein Provider den Modus ab, bleibt der Rückfall auf „w“.
+            d.exportieren {
+                runCatching { app.contentResolver.openOutputStream(ziel, "wt") }.getOrNull()
+                    ?: app.contentResolver.openOutputStream(ziel)
+            }
+        }
 
     override suspend fun vorschau(stufe: Stufe, adbSperre: Boolean): Stufenvorschau? = strang(null) {
         val soll = d.daten.soll.lesen()
@@ -281,6 +334,11 @@ class Bedienung(
             googleKonten = runCatching {
                 KontenLeser(app).lesen().filter { it.typ == GOOGLE_KONTO }.map { it.name }.sorted()
             }.getOrDefault(emptyList()),
+            // 0.9.7: Seite „Anzeige auf dem Sperrbildschirm“ – Device Owner? und Rücklesen beider Anzeige-IDs.
+            deviceOwner = d.zustand.deviceOwner(),
+            anzeigeIst = Einstellwerte.ANZEIGE_IDS.associateWith { id -> runCatching { d.geraet.ist(id) }.getOrNull() },
+            // B-01: nach dem Lesen der Werte (oben) – ein ungültiger Anzeigetext gilt als leer, die Seite sagt es.
+            anzeigeVerworfen = d.daten.werte.anzeigeVerworfen,
         )
     }
 
@@ -344,13 +402,17 @@ class Bedienung(
             }
         }
 
-    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
+    override suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte?): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) {
             d.nachweis.mitPin(pin) {
                 val alt = d.daten.werte.lesen()
-                if (d.daten.werte.schreiben(neu).isSuccess) {
+                // B-07: nur das von der Seite geänderte Feld auf den frisch gelesenen Stand anwenden.
+                val ziel = basis?.let { alt.mitAenderungen(it, neu) } ?: neu
+                if (d.daten.werte.schreiben(ziel).isSuccess) {
                     vorherigeWerte = alt
-                    d.nachweis.notieren("Maßnahmenwerte geändert: ${alt.betroffen(neu).sorted()}")
+                    d.nachweis.notieren(
+                        "Maßnahmenwerte geändert: ${alt.betroffen(ziel).sorted()}${alt.anzeigevermerk(ziel)}",
+                    )
                 }
             }
         }
@@ -440,14 +502,19 @@ class Bedienung(
     }
 
     /** Frische PIN, nur gültige Werte; geänderte Fristen/Uhrzeit/Schwellen planen ihre Termine neu (nie verschoben). */
-    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort =
+    override suspend fun automatikMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte?): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) {
             if (neu.mangel() != null) return@strang Pinantwort.NichtPruefbar
             d.nachweis.mitPin(pin) {
                 val alt = d.daten.werte.lesen()
-                if (d.daten.werte.schreiben(neu).isSuccess) {
-                    d.nachweis.notieren("Automatik-Einstellungen geändert: ${Automatikwerte.unterschied(alt, neu)}")
-                    val plan = d.automatik.neuPlanen(Automatikwerte.neuZuPlanen(alt, neu))
+                // B-07: nur das geänderte Feld; ein mitgeänderter Anzeigetext bleibt im Protokoll sichtbar.
+                val ziel = basis?.let { alt.mitAenderungen(it, neu) } ?: neu
+                if (d.daten.werte.schreiben(ziel).isSuccess) {
+                    d.nachweis.notieren(
+                        "Automatik-Einstellungen geändert: ${Automatikwerte.unterschied(alt, ziel)}" +
+                            alt.anzeigevermerk(ziel),
+                    )
+                    val plan = d.automatik.neuPlanen(Automatikwerte.neuZuPlanen(alt, ziel))
                     Log.i(TAKT, "Automatik-Einstellungen: $plan")
                 }
             }

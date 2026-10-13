@@ -107,7 +107,29 @@ class EinstellungenViewModel(
             neu.mangel() != null -> zustand.update { it.copy(meldung = R.string.werte_ungueltig) }
             else -> {
                 wertId = alt.betroffen(neu).firstOrNull { it in l.soll }
-                geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu) }
+                geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu, alt) }
+            }
+        }
+    }
+
+    /**
+     * Anzeige auf dem Sperrbildschirm (0.9.7): wie [wert] – frische PIN, speichern, dann `Auftrag.Einzeln(id, true)`
+     * über den einen Pfad. Unterschied: Wird der Text **neu gesetzt** (nicht leer) und die ID steht noch nicht im Soll,
+     * schaltet der Auftrag sie ein (eine Verschärfung, ohne eigenen Nachweis) – wer hier einen Text eingibt, will ihn
+     * sehen. Ein leerer Wert bei ID außerhalb des Soll wird nur gespeichert. Das Zurücksetzen auf Systemstandard ist
+     * **keine** Lockerung: die ID bleibt im Soll und setzt dann `null` (Systemstandard) – sie gilt wie jede
+     * Wertänderung nur mit der PIN, aber ohne zweiten Nachweis. Ausschalten der Richtlinie bleibt im Katalog.
+     */
+    fun anzeige(neu: Einstellwerte) {
+        val l = zustand.value.lage
+        val alt = l?.werte
+        when {
+            l == null || alt == null || neu == alt -> Unit
+            neu.mangel() != null -> zustand.update { it.copy(meldung = R.string.werte_ungueltig) }
+            else -> {
+                wertId = alt.betroffen(neu).firstOrNull { it in Einstellwerte.ANZEIGE_IDS }
+                    ?.takeIf { it in l.soll || !neu.anzeigeLeer(it) }
+                geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu, alt) }
             }
         }
     }
@@ -141,19 +163,25 @@ class EinstellungenViewModel(
         phase = null
         wertId = null
         viewModelScope.launch {
-            val meldung = when {
-                p == Phase.WERT_AUFTRAG && e == null -> {
-                    abh.werteZuruecknehmen()
-                    R.string.werte_zurueckgenommen
-                }
-                p == Phase.WERT_AUFTRAG || p == Phase.WERT && bestanden -> R.string.werte_gespeichert
-                p == Phase.CODES && bestanden && zustand.value.codes == null -> R.string.codes_fehler
-                else -> zustand.value.meldung
-            }
-            zustand.update { it.copy(laeuft = false, meldung = meldung, ergebnis = e as? Ergebnis.Ausgefuehrt) }
+            // B-06: „gespeichert“ nur bei einem ausgeführten Auftrag; sonst Rücknahme bzw. ehrlicher Hinweis.
+            val ausgefuehrt = e as? Ergebnis.Ausgefuehrt
+            val meldung = abschlussmeldung(p, bestanden, ausgefuehrt)
+            zustand.update { it.copy(laeuft = false, meldung = meldung, ergebnis = ausgefuehrt) }
             neuLesen()
         }
     }
+
+    private suspend fun abschlussmeldung(p: Phase?, bestanden: Boolean, ausgefuehrt: Ergebnis.Ausgefuehrt?): Int? =
+        when {
+            p == Phase.WERT_AUFTRAG && ausgefuehrt == null -> {
+                abh.werteZuruecknehmen()
+                R.string.werte_zurueckgenommen
+            }
+            p == Phase.WERT_AUFTRAG && ausgefuehrt?.sollBestaetigt == false -> R.string.werte_nicht_uebernommen
+            p == Phase.WERT_AUFTRAG || p == Phase.WERT && bestanden -> R.string.werte_gespeichert
+            p == Phase.CODES && bestanden && zustand.value.codes == null -> R.string.codes_fehler
+            else -> zustand.value.meldung
+        }
 
     private suspend fun neuLesen() {
         val l = abh.einstellungslage()

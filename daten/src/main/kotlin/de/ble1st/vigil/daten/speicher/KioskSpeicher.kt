@@ -10,7 +10,8 @@ import java.io.File
 
 /**
  * Port [Kioskablage] (M6, #46–#48): `zustand/kiosk.json` – aktiv, Strenge, Anlass, Vorgabe der Kachel, die
- * Notruf-Bestätigung (L2C, mit Android-Version) und die Wachhund-Marken (#47). Fehlt die Datei ⇒ Kiosk aus;
+ * Notruf-Bestätigung (L2C, mit Android-Version) und die Wachhund-Marken und -Auslösungen (#47, K-06). Fehlt die
+ * Datei ⇒ Kiosk aus;
  * unlesbar ⇒ Fehler (der Pfad schaltet dann nicht ein, der Austritt heftet nicht wieder an). Unbekannte Namen einer
  * späteren Version ⇒ unlesbar (fail-closed, nie „aus“ geraten).
  */
@@ -30,6 +31,7 @@ class KioskSpeicher(datei: File) : Kioskablage {
             notrufWandMs = f.notrufWandMs,
             wachhundBoot = f.wachhundBoot,
             wachhundLaufMs = f.wachhundLaufMs,
+            wachhundAusloesungen = f.wachhundAusloesungen,
         )
     }
 
@@ -46,6 +48,7 @@ class KioskSpeicher(datei: File) : Kioskablage {
             notrufWandMs = stand.notrufWandMs,
             wachhundBoot = stand.wachhundBoot,
             wachhundLaufMs = stand.wachhundLaufMs,
+            wachhundAusloesungen = stand.wachhundAusloesungen,
         ),
     )
 
@@ -61,5 +64,6 @@ class KioskSpeicher(datei: File) : Kioskablage {
         val notrufWandMs: Long? = null,
         val wachhundBoot: Long? = null,
         val wachhundLaufMs: List<Long> = emptyList(),
+        val wachhundAusloesungen: Int = 0,
     )
 }

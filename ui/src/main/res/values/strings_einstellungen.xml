@@ -70,6 +70,7 @@
     <string name="werte_paket_weg">Entfernen: %1$s</string>
     <string name="werte_ungueltig">Dieser Wert ist nicht gültig.</string>
     <string name="werte_gespeichert">Wert gespeichert.</string>
+    <string name="werte_nicht_uebernommen">Gespeichert, aber noch nicht in Kraft – das Gerät hat den Wert nicht (ganz) übernommen.</string>
     <string name="werte_zurueckgenommen">Nichts geändert – der alte Wert gilt weiter.</string>
     <string name="werte_stunden">%1$d h</string>
     <string name="werte_sekunden">%1$d s</string>
@@ -95,4 +96,44 @@
     <string name="frp_speichern">Konto-ID speichern (mit PIN)</string>
     <string name="frp_wirkt">frp_policy steht im Soll: Vigil setzt den Werksreset-Schutz mit den neuen Konten sofort neu.</string>
     <string name="frp_wirkt_spaeter">frp_policy steht noch nicht im Soll: Sie wirkt, sobald du die Stufe erneut anwendest oder die Richtlinie unter Schutz › Katalog einschaltest.</string>
+    <!-- 0.9.7 (Offen 22): Anzeige auf dem Sperrbildschirm -->
+    <string name="seite_anzeige">Anzeige auf dem Sperrbildschirm</string>
+    <string name="zweck_anzeige">Organisationsname und eigener Text, wie sie auf dem gesperrten Gerät erscheinen.</string>
+    <string name="anzeige_standard">Systemstandard</string>
+    <string name="anzeige_angepasst">angepasst</string>
+    <string name="anzeige_text">Hier bestimmst du, was auf dem Sperrbildschirm als Hinweis zur Verwaltung steht: den Namen im Systemsatz „Dieses Gerät wird von … verwaltet“ und einen eigenen Text, zum Beispiel einen Ansprechpartner für Finder. Leer lassen heißt Systemstandard.</string>
+    <string name="anzeige_oeffentlich">Achtung: Beides ist auf dem gesperrten Gerät für jeden sichtbar. Trage keine Geheimnisse und nichts ein, was Fremde nicht sehen sollen.</string>
+    <string name="anzeige_systemsatz">Der Satz „Dieses Gerät wird von … verwaltet“ wird von Android erzeugt und lässt sich nicht ändern – nur der Name darin kommt von dir. Wortlaut und Sprache bestimmt Android; je nach Gerät und Version erscheint er nur in manchen Ansichten.</string>
+    <string name="anzeige_pin">Speichern und Zurücksetzen verlangen deine PIN. Nichts davon verlässt das Gerät; im Protokoll steht nur, dass sich etwas geändert hat, samt Länge und Prüfwert – nie der Text.</string>
+    <string name="anzeige_kein_do">Vigil ist nicht Geräteeigentümer (Device Owner). Android erlaubt diese Anzeige nur dem Geräteeigentümer – hier lässt sich nichts ändern.</string>
+    <string name="anzeige_name_titel">Organisationsname</string>
+    <string name="anzeige_name_feld">Organisationsname</string>
+    <string name="anzeige_text_titel">Eigener Text</string>
+    <string name="anzeige_text_feld">Sperrbildschirm-Text</string>
+    <string name="anzeige_zaehler">%1$d von %2$d Zeichen</string>
+    <string name="anzeige_zaehler_zeilen">%1$d von %2$d Zeichen · %3$d von %4$d Zeilen</string>
+    <string name="anzeige_fehler_lang">Zu lang.</string>
+    <string name="anzeige_fehler_zeichen_name">Nur druckbare Zeichen, keine Zeilenumbrüche.</string>
+    <string name="anzeige_fehler_zeichen_text">Nur druckbare Zeichen und Zeilenumbrüche.</string>
+    <plurals name="anzeige_fehler_zeilen">
+        <item quantity="one">Höchstens %1$d Zeile.</item>
+        <item quantity="other">Höchstens %1$d Zeilen.</item>
+    </plurals>
+    <string name="anzeige_speichern">Speichern (mit PIN)</string>
+    <string name="anzeige_zuruecksetzen">Auf Systemstandard zurücksetzen (mit PIN)</string>
+    <string name="anzeige_vorschau">Vorschau</string>
+    <string name="anzeige_vorschau_system">Systemsatz von Android – nur der Name darin ist von dir:</string>
+    <string name="anzeige_vorschau_name">Dieses Gerät wird von %1$s verwaltet</string>
+    <string name="anzeige_vorschau_name_leer">Systemstandard: Android zeigt seinen eigenen Satz („Dieses Gerät gehört deiner Organisation“).</string>
+    <string name="anzeige_vorschau_text">Dein Text auf dem Sperrbildschirm:</string>
+    <string name="anzeige_vorschau_text_leer">Systemstandard: Android zeigt den Besitzer-Text aus den Einstellungen, falls vorhanden.</string>
+    <string name="anzeige_stand_titel">Zustand auf dem Gerät</string>
+    <string name="anzeige_stand_ok">Stimmt mit deiner Einstellung überein.</string>
+    <string name="anzeige_stand_abweichend">Weicht ab – Vigil stellt es beim nächsten Abgleich wieder her.</string>
+    <string name="anzeige_stand_nicht_aktiv">Noch nicht aktiv: Die Richtlinie steht nicht im Soll (Schutz › Katalog).</string>
+    <string name="anzeige_stand_unlesbar">Nicht lesbar – Vigil ändert nichts.</string>
+    <string name="anzeige_verworfen_titel">Gespeicherter Text war ungültig</string>
+    <string name="anzeige_verworfen_text">Mindestens einer der gespeicherten Texte entsprach nicht den Regeln und wird als leer (Systemstandard) behandelt. Trage ihn neu ein; alle anderen Einstellungen sind davon nicht betroffen.</string>
+    <string name="anzeige_lehnt_ab_titel">Das Gerät hat die Änderung nicht übernommen</string>
+    <string name="anzeige_lehnt_ab_text">Deine Einstellung ist gespeichert, am Gerät steht aber ein anderer Wert. Vigil versucht es beim nächsten Abgleich erneut.</string>
 </resources>

@@ -57,6 +57,8 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
         val ersteWandMs: Long,
         val letzteWandMs: Long,
         val letzteStufe: String,
+        val gefahr: Int = 0,
+        val gefahrGefaltet: Int = 0,
     ) {
         fun alsFenster() = Flutschutz.Fenster(
             beginnLaufMs,
@@ -65,11 +67,16 @@ class FlutschutzSpeicher(datei: File, private val boot: () -> Long) : Ereignisst
             ersteWandMs,
             letzteWandMs,
             Meldestufe.valueOf(letzteStufe),
+            gefahr,
+            gefahrGefaltet,
         )
 
         companion object {
             fun aus(f: Flutschutz.Fenster) =
-                FensterForm(f.beginnLaufMs, f.einzeln, f.gefaltet, f.ersteWandMs, f.letzteWandMs, f.letzteStufe.name)
+                FensterForm(
+                    f.beginnLaufMs, f.einzeln, f.gefaltet, f.ersteWandMs, f.letzteWandMs, f.letzteStufe.name, f.gefahr,
+                    f.gefahrGefaltet,
+                )
         }
     }
 

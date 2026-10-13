@@ -51,4 +51,26 @@ class VigilStrangTest {
         assertEquals("ok", ergebnis)
         assertEquals(listOf("vorher", "nachher", "während"), reihenfolge)
     }
+
+    @Test
+    fun `wartenMitStatus unterscheidet Fertig, Frist und Fehler (Befund 5)`() = runBlocking {
+        val fertig = strang.wartenMitStatus(5_000) { 42 }
+        assertEquals(Wartergebnis.Fertig(42), fertig)
+        // Auch ein null-Ergebnis ist Fertig – nicht mit Frist/Fehler zu verwechseln.
+        assertEquals(Wartergebnis.Fertig(null), strang.wartenMitStatus<String?>(5_000) { null })
+
+        val zuEnde = CountDownLatch(1)
+        val frist = strang.wartenMitStatus(50) {
+            Thread.sleep(300)
+            zuEnde.countDown()
+        }
+        assertEquals(Wartergebnis.Frist, frist)
+        assertTrue(zuEnde.await(5, TimeUnit.SECONDS))
+
+        val fehler = strang.wartenMitStatus<String>(5_000) { error("absichtlich") }
+        val ursache = (fehler as Wartergebnis.Fehler).ursache
+        assertEquals("absichtlich", ursache.message)
+        // Der Strang lebt weiter.
+        assertEquals(Wartergebnis.Fertig("ok"), strang.wartenMitStatus(5_000) { "ok" })
+    }
 }

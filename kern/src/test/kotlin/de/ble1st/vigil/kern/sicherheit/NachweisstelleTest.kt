@@ -128,6 +128,20 @@ class NachweisstelleTest {
     }
 
     @Test
+    fun `Biometrie hebt eine laufende PIN-Sperre nicht auf, setzt sonst den Zaehler zurueck (P-10)`() {
+        pinSetzen()
+        repeat(2) { stelle.pinPruefen(c("111112")) }
+        assertEquals(2, bremse.stand.fehlversuche)
+        assertTrue(stelle.biometrieBestanden { })
+        assertEquals(0, bremse.stand.fehlversuche)
+        repeat(5) { stelle.pinPruefen(c("111112")) }
+        val vorher = bremse.stand
+        assertTrue(PinBremse.pruefen(vorher, Zeitpunkt(uhr.wandMs(), uhr.laufMs(), 1L)).gesperrt)
+        assertTrue(stelle.biometrieBestanden { })
+        assertEquals(vorher, bremse.stand)
+    }
+
+    @Test
     fun `Bestaetigungswort - Gross und Klein egal, Rand egal, sonst exakt`() {
         assertTrue(Bestaetigungswort.passt("aussperren"))
         assertTrue(Bestaetigungswort.passt("  AusSperren "))

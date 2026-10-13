@@ -53,6 +53,9 @@ class AusfallAbloesungTest {
 
     private val usb = KatalogId("usb_file_transfer")
 
+    /** W-05: Kanalprobe des Melders (`null` = nicht verdrahtet). */
+    private var kanalprobe: (() -> String?)? = null
+
     private fun laufzeit(geraet: FakeGeraet, melderBereit: () -> Boolean): Laufzeit {
         val soll = FakeSollSpeicher(Soll(Richtlinienwahl(stufe = null, ein = setOf(usb)), setOf(usb)))
         val pfad = Aenderungen(
@@ -71,6 +74,7 @@ class AusfallAbloesungTest {
                 Bootabgleich(emptyList(), gesundheit, { befunde += it }, uhr),
                 Waechterbereich(emptyList()),
                 melderBereit = melderBereit,
+                kanalprobe = kanalprobe,
             )
         }
     }
@@ -108,5 +112,21 @@ class AusfallAbloesungTest {
         val g = l.gesamtlauf()
         assertEquals(1, g.ablaufAusfaelle)
         assertEquals("Gerät nicht lesbar", ablage.stand.von(Waechter.SOLL_ABGLEICH).ausfall)
+    }
+
+    @Test
+    fun `W-05 herabgestufter Kanal wird bei jedem Lauf erneut gemeldet, bis er wieder in Ordnung ist`() {
+        var problem: String? = "Kanal gefahr herabgestuft"
+        kanalprobe = { problem }
+        val l = laufzeit(FakeGeraet(zustand = mutableMapOf(usb to true))) { true }
+        fun ausfaelle() = befunde.count { it.art == Befundart.AUSFALL && it.quelle == Waechter.MELDER.titel }
+        l.sechsStunden()
+        assertTrue(ablage.stand.von(Waechter.MELDER).faellt)
+        assertEquals(1, ausfaelle())
+        l.sechsStunden()
+        assertEquals("derselbe Ausfall wird wiederholt gemeldet", 2, ausfaelle())
+        problem = null
+        l.sechsStunden()
+        assertFalse(ablage.stand.von(Waechter.MELDER).faellt)
     }
 }

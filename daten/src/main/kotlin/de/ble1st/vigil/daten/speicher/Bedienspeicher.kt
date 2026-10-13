@@ -2,6 +2,7 @@ package de.ble1st.vigil.daten.speicher
 
 import de.ble1st.vigil.daten.datei.AtomareDatei
 import de.ble1st.vigil.kern.bericht.Erinnerungsstand
+import de.ble1st.vigil.kern.modell.Anzeigetexte
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
@@ -89,6 +90,13 @@ data class Exportstand(
  * `zustand/werte.json`: die Maßnahmenwerte (E-43, [Einstellwerte]). Fehlt die Datei, gelten die Vorgaben; eine
  * **unlesbare** Datei wirft – die Maßnahmen lesen dann `null` (nicht lesbar), nie still die Vorgabe. Je Prozess
  * eine Instanz; der letzte gelesene oder geschriebene Wert wird gehalten (die Tabelle liest je Rücklesen).
+ *
+ * **B-01:** Die zwei Anzeigetexte (Organisationsname, Sperrbildschirm-Text) sind kosmetisch und werden beim Lesen
+ * **tolerant** behandelt: Ein ungültiger Text (nach einer verschärften Regel, durch Dateischaden) wird bereinigt und,
+ * wenn er danach immer noch ungültig ist, durch „leer“ (Systemstandard) ersetzt – er macht die Datei mit den
+ * Sicherheitswerten (Fehlversuchs-Schwelle, Komplexität, DNS-Host …) nicht unlesbar. [anzeigeVerworfen] macht das
+ * sichtbar (Zustandsanzeige auf der Seite „Anzeige auf dem Sperrbildschirm“). Die Sicherheitswerte bleiben
+ * fail-closed.
  */
 class WerteSpeicher(datei: File) {
     private val speicher = JsonSpeicher(AtomareDatei(datei), Form.serializer())
@@ -96,15 +104,28 @@ class WerteSpeicher(datei: File) {
     @Volatile
     private var zuletzt: Einstellwerte? = null
 
+    /** B-01: Beim letzten Lesen aus der Datei musste mindestens ein Anzeigetext durch „leer“ ersetzt werden. */
+    @Volatile
+    var anzeigeVerworfen: Boolean = false
+        private set
+
     @Synchronized
-    fun lesen(): Einstellwerte = zuletzt ?: (speicher.lesen()?.wert() ?: Einstellwerte()).also { zuletzt = it }
+    fun lesen(): Einstellwerte = zuletzt ?: laden().also { zuletzt = it }
+
+    private fun laden(): Einstellwerte {
+        val form = speicher.lesen() ?: return Einstellwerte().also { anzeigeVerworfen = false }
+        return form.wert().also { anzeigeVerworfen = form.anzeigeUngueltig() }
+    }
 
     /** Nur gültige Werte ([Einstellwerte.mangel] `null`); sonst Fehler, nichts gespeichert. */
     @Synchronized
     fun schreiben(w: Einstellwerte): Result<Unit> {
         val mangel = w.mangel()
         if (mangel != null) return Result.failure(IllegalArgumentException("Maßnahmenwert ungültig: $mangel"))
-        return speicher.schreiben(Form.von(w)).onSuccess { zuletzt = w }
+        return speicher.schreiben(Form.von(w)).onSuccess {
+            zuletzt = w
+            anzeigeVerworfen = false
+        }
     }
 
     @Serializable
@@ -125,9 +146,22 @@ class WerteSpeicher(datei: File) {
         val funkAusWlan: Boolean = false,
         val funkAusBt: Boolean = false,
         val funkAusMinuten: Int = Einstellwerte.FUNK_AUS_STANDARD,
+        /** V-2: Hotspot bei Sperre nicht beenden; fehlt in älteren Dateien ⇒ aus. */
+        val hotspotBeiSperre: Boolean = false,
         /** E-54 (M7 Dl. 2); fehlt in älteren Dateien ⇒ leer. */
         val frpKonten: List<String> = emptyList(),
+        /**
+         * 0.9.7 (Offen 22): Anzeigetexte – **Nutzerdaten im Klartext**, nur hier (interner Speicher, nicht im Backup,
+         * nicht im Export, nie im Protokoll); fehlen in älteren Dateien ⇒ leer (Systemstandard).
+         */
+        val organisationsname: String = "",
+        val sperrbildschirmText: String = "",
     ) {
+        /** B-01: Ist mindestens einer der Anzeigetexte in der Datei (auch nach Bereinigung) ungültig? */
+        fun anzeigeUngueltig(): Boolean =
+            Anzeigetexte.gelesenerName(organisationsname) == null ||
+                Anzeigetexte.gelesenerText(sperrbildschirmText) == null
+
         fun wert(): Einstellwerte = Einstellwerte(
             starkeAuthStunden = starkeAuthStunden,
             sperrzeitSekunden = sperrzeitSekunden,
@@ -144,7 +178,10 @@ class WerteSpeicher(datei: File) {
             funkAusWlan = funkAusWlan,
             funkAusBt = funkAusBt,
             funkAusMinuten = funkAusMinuten,
+            hotspotBeiSperre = hotspotBeiSperre,
             frpKonten = frpKonten,
+            organisationsname = Anzeigetexte.gelesenerName(organisationsname).orEmpty(),
+            sperrbildschirmText = Anzeigetexte.gelesenerText(sperrbildschirmText).orEmpty(),
         ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
 
         companion object {
@@ -165,7 +202,10 @@ class WerteSpeicher(datei: File) {
                 w.funkAusWlan,
                 w.funkAusBt,
                 w.funkAusMinuten,
+                w.hotspotBeiSperre,
                 w.frpKonten,
+                w.organisationsname,
+                w.sperrbildschirmText,
             )
         }
     }

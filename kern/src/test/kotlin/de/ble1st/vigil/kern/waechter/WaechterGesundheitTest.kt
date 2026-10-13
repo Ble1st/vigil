@@ -1,6 +1,8 @@
 package de.ble1st.vigil.kern.waechter
 
 import de.ble1st.vigil.kern.ereignis.Befundart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.testing.Eigenschaft
 import de.ble1st.vigil.testing.FakeUhr
@@ -106,6 +108,57 @@ class WaechterGesundheitTest {
         // Nicht lesbare Verwaltung zählt als verwaltet (ein Ausfall eher doppelt als gar nicht).
         val unlesbar = Gesundheit(ablage, uhr, verwaltet = { error("Binder") }) { befunde += it }
         assertEquals(Gesundheitsfolge.AUSFALL_MELDEN, unlesbar.ausfall(Waechter.KONTEN, "Konten nicht lesbar"))
+    }
+
+    @Test
+    fun `W-02 Rollenverlust nach zwei Messungen ist GEFAHR, Ausfaelle zaehlen dann wieder, Rueckkehr als Zeile`() {
+        var deviceOwner = true
+        val gefahren = mutableListOf<Mitteilung>()
+        val ges = Gesundheit(ablage, uhr, verwaltet = { deviceOwner }, gefahr = { gefahren += it }) { befunde += it }
+        assertEquals(Rollenfolge.UNVERAENDERT, ges.rolleMessen())
+        deviceOwner = false
+        // erste Messung „nicht verwaltet“: noch kein Verlust, der Ausfall wartet (kein einzelner Lesefehler)
+        assertEquals(Gesundheitsfolge.WARTET, ges.ausfall(Waechter.SOLL_ABGLEICH, "Gerät nicht lesbar"))
+        assertTrue(gefahren.isEmpty())
+        // zu früh: dieselbe Gelegenheit zählt nicht doppelt
+        assertEquals(Rollenfolge.UNVERAENDERT, ges.rolleMessen())
+        uhr.weiter(Gesundheit.MESSABSTAND_MS)
+        assertEquals(Rollenfolge.VERLOREN, ges.rolleMessen())
+        val m = gefahren.single()
+        assertEquals(Meldestufe.GEFAHR, m.stufe)
+        assertTrue(befunde.any { it.art == Befundart.ZUSTAND && it.quelle == "Geräteverwaltung" })
+        // weiter nicht verwaltet: nur einmal gemeldet, der Ausfall eines Wächters zählt (still, ohne eigene Meldung)
+        assertEquals(Rollenfolge.UNVERAENDERT, ges.rolleMessen())
+        val davor = befunde.size
+        assertEquals(Gesundheitsfolge.AUSFALL_MELDEN, ges.ausfall(Waechter.MELDER, "nicht erlaubt"))
+        assertTrue(ablage.stand.von(Waechter.MELDER).faellt)
+        assertEquals(davor, befunde.size)
+        assertEquals(1, gefahren.size)
+        deviceOwner = true
+        assertEquals(Rollenfolge.WIEDER, ges.rolleMessen())
+        assertEquals(Befundart.IN_ORDNUNG, befunde.last().art)
+    }
+
+    @Test
+    fun `W-02 Erststart ohne je verwaltet zu sein bleibt WARTET, onDisabled und onDisableRequested melden GEFAHR`() {
+        val deviceOwner = false
+        val gefahren = mutableListOf<Mitteilung>()
+        val ges = Gesundheit(ablage, uhr, verwaltet = { deviceOwner }, gefahr = { gefahren += it }) { befunde += it }
+        repeat(3) {
+            uhr.weiter(Gesundheit.MESSABSTAND_MS)
+            assertEquals(Gesundheitsfolge.WARTET, ges.ausfall(Waechter.SOLL_ABGLEICH, "Gerät nicht lesbar"))
+        }
+        assertTrue(gefahren.isEmpty())
+        // Anfrage: Meldung, Rolle bleibt wie sie ist
+        assertEquals(Rollenfolge.UNVERAENDERT, ges.rolleEntzogen(angefragt = true))
+        assertEquals(1, gefahren.size)
+        // onDisabled: sofort verloren, nur einmal
+        assertEquals(Rollenfolge.VERLOREN, ges.rolleEntzogen())
+        assertEquals(Rollenfolge.UNVERAENDERT, ges.rolleEntzogen())
+        assertEquals(2, gefahren.size)
+        assertTrue(gefahren.all { it.stufe == Meldestufe.GEFAHR })
+        // nach dem Verlust zählt auch hier der Ausfall eines Wächters
+        assertEquals(Gesundheitsfolge.AUSFALL_MELDEN, ges.ausfall(Waechter.MELDER, "x"))
     }
 
     @Test

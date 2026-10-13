@@ -8,24 +8,30 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.7.1, AGP 9.4.0 (Kotlin eingebaut), Kotlin 2.4.20, Version Catalog `gradle/libs.versions.toml`
 
-## Module (10, Plan §2.1 / E-15)
+## Module (12, Plan §2.1 / E-15)
+
+10 Fachmodule (E-15) plus `:testapk` und `:benchmark` – so in `settings.gradle.kts`.
 
 | Modul | Art | Inhalt | darf abhängen von |
 |---|---|---|---|
-| `:kern` | Kotlin/JVM | Modell, Katalog, Profile, Prüfstelle L1–L11 (M1); Änderungspfad, Pipeline folgen | nichts (Stdlib, kotlinx-serialization) |
+| `:kern` | Kotlin/JVM | Modell, Katalog, Profile, Prüfstelle L1–L11, Änderungspfad, Protokollkette (Kette, Kürzung, Export-Format), Ereignisse, Reaktionen, Automatik, Berichte, Update-Regeln, Ports | nichts (Stdlib, kotlinx-serialization) |
 | `:testing` | Kotlin/JVM | Fakes, Generatoren, Warden-Vektor-Adapter | `:kern` |
-| `:daten` | Android | DataStore, Protokolldatei, Keystore (ab M2) | `:kern` |
-| `:geraet` | Android | einzige DPM-Setter (ab M2) | `:kern` |
-| `:waechter` | Android | Leser der Wächter (ab M4) | `:kern`, `:daten` – **nie** `:geraet` |
-| `:laufzeit` | Android | `VigilAdminService`, Empfänger, Worker (ab M4) | `:kern`, `:daten`, `:geraet`, `:waechter` |
+| `:daten` | Android | Speicher (JSON), Protokolldatei (JSON Lines), Keystore-Schlüssel und Attestierung, signierter Export, Netzprotokoll, Update-Ablage | `:kern` |
+| `:geraet` | Android | einzige DPM-Setter (Geräteverwaltung), Installierer | `:kern` |
+| `:waechter` | Android | Leser der Wächter | `:kern`, `:daten` – **nie** `:geraet` |
+| `:laufzeit` | Android | `VigilAdminService`, Empfänger, Alarme, Takt, Automatik, Selbstupdate, Worker | `:kern`, `:daten`, `:geraet`, `:waechter` |
 | `:design` | Android/Compose | Wald-Tokens, `VigilTheme`, 8 Grundkomponenten | nichts |
 | `:ui` | Android/Compose | NavHost, Seiten als Pakete `ui.<bereich>` | `:kern`, `:design` |
-| `:app` | Anwendung | `MainActivity`, `VigilDeviceAdminReceiver`, Manifest | alle |
+| `:app` | Anwendung | `MainActivity`, `VigilDeviceAdminReceiver`, Manifest, Verdrahtung | alle Fachmodule |
 | `:pruefung-architektur` | JVM, nur Tests | Konsist-Regeln | – |
+| `:testapk` | Android-App (Testhilfe) | leere Probe-App mit genau einem gefährlichen Recht für den Emulatortest; nie ausgeliefert | nichts |
+| `:benchmark` | Android (`com.android.test`) | Macrobenchmark (Kaltstart, Baseline-Profil V-05) gegen `:app`; nicht Teil von `tools/pruefen.sh` | `:app` (`targetProjectPath`) |
 
 `build-logic/` (includeBuild) liefert die Convention-Plugins `vigil.jvm`, `vigil.android.lib`,
-`vigil.android.compose`, `vigil.android.app`, `vigil.detekt`, `vigil.modulregeln`.
-Die erlaubten Richtungen prüft `./gradlew pruefeModulgraph`, die Importgrenzen Konsist.
+`vigil.android.compose`, `vigil.android.app`, `vigil.baselineprofile`, `vigil.detekt`, `vigil.spotless`,
+`vigil.modulregeln`. SDK-Stufen (`compileSdk`, `minSdk`, `targetSdk`) und die ktlint-Version stehen nur im Version
+Catalog `gradle/libs.versions.toml`. Die erlaubten Richtungen prüft `./gradlew pruefeModulgraph`, die
+Importgrenzen Konsist. Lieferkette: `docs/LIEFERKETTE-VERIFIZIERUNG.md`.
 
 ## Bauen
 
@@ -50,9 +56,20 @@ Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test` (apkanalyzer) in einem La
 ## Protokoll offline prüfen (V-03)
 
 Der Export (`vigil-export-JJJJMMTT-HHMM.zip` mit `protokoll.jsonl` + `kopf.json`) lässt sich am PC **ohne
-Schlüssel** gegen Kürzung prüfen: `tools/protokoll-pruefen.kts` liest das JSONL, prüft die
-SHA-256-Vorgänger-Kette ab `n=1`, vergleicht den Kopf und erkennt den Kürzungsvermerk – Ausgabe
-INTAKT/ABBRUCH/BRUCH. Der HMAC pro Zeile bleibt geräteseitig (Konzept §5c).
+Schlüssel** gegen Kürzung und Veränderung prüfen: `tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>`
+(Kotlin-Script `tools/protokoll-pruefen.kts`, läuft über die gecachten Kotlin-Compiler-Jars, **ohne Gradle**).
+Es prüft die SHA-256-Vorgänger-Kette ab `n=1` (Hash über Rumpf + Auth-Feld `sig` bzw. bei Alt-Ketten `mac`),
+vergleicht den Kopf, erkennt den Kürzungsvermerk und – bei einem Schlüsselwechsel – das mitgelieferte Archiv.
+Ausgabe INTAKT/ABBRUCH/BRUCH (Exit 0/3/4). Die **ECDSA-Signatur** (E-45) jeder Zeile bleibt geräteseitig
+(Konzept §5c): der PC-Befund belegt die Verkettung, nicht die Echtheit.
+
+Selbsttest mit synthetischen, korrekt verketteten und manipulierten Fixtures (`tools/testdaten/protokoll/`,
+Erklärung dort in `README.md`):
+
+```sh
+tools/protokoll-pruefen-selbsttest.sh                                      # alle Fixtures gegen erwartet.txt
+tools/protokoll-pruefen.sh tools/testdaten/protokoll/manipuliert-zeile.zip   # ⇒ BRUCH – Zeile 4, Exit 4
+```
 
 ## Emulator
 

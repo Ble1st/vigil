@@ -2,6 +2,11 @@
 # (Plan §2.3). Abgefragt bei Maven Central bzw. Google Maven am 07.10.2026.
 [versions]
 agp = "9.4.0"
+# Android-SDK-Stufen: eine Quelle für alle Module (Convention-Plugins in build-logic/…/Gemeinsam.kt) sowie die
+# eigenständigen :testapk und :benchmark (`libs.versions.androidCompileSdk.get().toInt()`).
+androidCompileSdk = "37"
+androidMinSdk = "35"
+androidTargetSdk = "37"
 # Kotlin-Version des Compose-Compiler-Plugins; AGP 9 kompiliert Android-Module damit (kein kotlin-android-Plugin).
 # :kern, :testing, :pruefung-architektur nutzen org.jetbrains.kotlin.jvm in derselben Version.
 kotlin = "2.4.20"

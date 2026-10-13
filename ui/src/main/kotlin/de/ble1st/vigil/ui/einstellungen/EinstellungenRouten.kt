@@ -27,6 +27,10 @@ data object PinVergessen
 @Serializable
 data object FrpKonten
 
+/** Anzeige auf dem Sperrbildschirm (0.9.7, Offen 22): Organisationsname und eigener Text. */
+@Serializable
+data object Anzeige
+
 /** Maßnahmenwerte (E-43). */
 @Serializable
 data object Massnahmenwerte
@@ -39,6 +43,8 @@ class Einstellungswege(
     val info: () -> Unit = {},
     /** M7 Dl. 2: FRP-Konten (E-54). */
     val frpKonten: () -> Unit = {},
+    /** 0.9.7: Anzeige auf dem Sperrbildschirm (Organisationsname, eigener Text). */
+    val anzeige: () -> Unit = {},
     /** M7: Selbstupdate aus Datei (#63). */
     val update: () -> Unit = {},
     /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */

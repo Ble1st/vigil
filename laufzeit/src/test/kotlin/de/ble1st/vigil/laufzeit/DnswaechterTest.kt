@@ -2,6 +2,7 @@ package de.ble1st.vigil.laufzeit
 
 import android.app.admin.DevicePolicyManager
 import de.ble1st.vigil.geraet.DnsBeobachtung
+import de.ble1st.vigil.geraet.DnsRollbackMerker
 import de.ble1st.vigil.geraet.Geraetemerker
 import de.ble1st.vigil.geraet.Massnahmentabelle
 import de.ble1st.vigil.geraet.NetzZustand
@@ -22,9 +23,17 @@ import org.junit.Test
 
 /** Merker im Speicher (für die DNS-Wächter-Tests; das Pendant `FakeGeraetemerker` liegt in den `:geraet`-Tests). */
 class FakeMerker(var eintraege: Set<String> = emptySet()) : Geraetemerker {
-    override fun lesen(): Set<String> = eintraege
+    /** Fehlerbilder: Schreiben liefert `failure` bzw. Lesen wirft. */
+    var schreibenScheitert = false
+    var lesenScheitert = false
+
+    override fun lesen(): Set<String> {
+        check(!lesenScheitert) { "Merker unlesbar" }
+        return eintraege
+    }
 
     override fun schreiben(merker: Set<String>): Result<Unit> {
+        if (schreibenScheitert) return Result.failure(java.io.IOException("Platte voll"))
         eintraege = merker
         return Result.success(Unit)
     }
@@ -66,6 +75,10 @@ class DnswaechterTest {
     private var hostCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
     private var opportunistischCode = DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
     private var verantwortlich = true
+    private var kennung: String? = null
+    private var sperreGeloest = 0
+    private var wartend: (() -> Unit)? = null
+    private var verzoegert = false
     private val hostSetzungen = mutableListOf<String>()
     private var opportunistischGesetzt = 0
 
@@ -97,8 +110,10 @@ class DnswaechterTest {
         befund = { befunde += it },
         mitteilen = { mitteilungen += it },
         uhr = uhr,
-        warten = { _, a -> a() },
+        warten = { _, a -> if (verzoegert) wartend = a else a() },
         verantwortlich = { verantwortlich },
+        netzKennung = { kennung },
+        sperreLoesen = { sperreGeloest++ },
     )
 
     private val w = neuerWaechter()
@@ -145,7 +160,7 @@ class DnswaechterTest {
         assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, modus)
         assertEquals(1, opportunistischGesetzt)
         // N3: der Rollback-Merker trägt die Laufuhr (uhr.lauf), nicht die verstellbare Wanduhr.
-        assertEquals(setOf("${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$HOST:${uhr.lauf}"), merker.eintraege)
+        assertEquals(setOf(rollbackEintrag()), merker.eintraege)
         assertEquals(1, befunde.size)
         assertEquals(Waechter.DNS_GESUNDHEIT.titel, befunde[0].quelle)
         assertEquals(Befundart.ZUSTAND, befunde[0].art)
@@ -183,7 +198,7 @@ class DnswaechterTest {
         assertEquals(0, opportunistischGesetzt)
         assertEquals("dns.alt.example", host)
         // Armung und Rollback-Merker (N3: Laufuhr) sind danach sauber.
-        assertEquals(setOf("${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$HOST:${uhr.lauf}"), merker.eintraege)
+        assertEquals(setOf(rollbackEintrag()), merker.eintraege)
     }
 
     @Test
@@ -253,6 +268,112 @@ class DnswaechterTest {
         assertEquals("DNS-Zustand nicht lesbar", w.pruefen())
         assertTrue(stand.faellt)
         assertEquals(0, opportunistischGesetzt)
+    }
+
+    /** Erwarteter Rollback-Merker: Laufuhr, Wanduhr und Boot-Zähler (Standard: unbekannt −1). */
+    private fun rollbackEintrag(boot: Long = -1L) = DnsRollbackMerker.eintrag(HOST, uhr.lauf, uhr.wand, boot)
+
+    @Test
+    fun `Rollback-Merker traegt Wanduhr und Boot-Zaehler fuer den Guard ueber Neustarts`() {
+        val mitBoot = Dnswaechter(
+            dnsStand = { modus to host },
+            netz = { netz },
+            hostSetzen = { DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR },
+            opportunistischSetzen = { DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR },
+            merker = merker,
+            gesundheit = gesundheit,
+            befund = { befunde += it },
+            mitteilen = { mitteilungen += it },
+            uhr = uhr,
+            warten = { _, a -> a() },
+            verantwortlich = { true },
+            bootZaehler = { 42L },
+        )
+        modus = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+        host = HOST
+        netz = NetzZustand.DNS_KAPUTT
+        mitBoot.beobachten(DnsBeobachtung(HOST, DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, null))
+        assertEquals(setOf(rollbackEintrag(boot = 42L)), merker.eintraege)
+        // Der Guard der Maßnahme liest genau dieses Format.
+        val jetzt = DnsRollbackMerker.Jetzt(uhr.lauf + 1_000, uhr.wand + 1_000, 42L)
+        val frist = Massnahmentabelle.DNS_ROLLBACK_FRIST_MS
+        assertTrue(DnsRollbackMerker.fristnah(rollbackEintrag(42L), HOST, jetzt, frist))
+    }
+
+    @Test
+    fun `Rollback-Merker nicht schreibbar - Ausfall statt stillem Scheitern, Meldung ohne falsche Sperre (Befund 3)`() {
+        arm()
+        netz = NetzZustand.DNS_KAPUTT
+        merker.schreibenScheitert = true
+        w.pruefen()
+        // Zurückgesetzt wurde (das System hat angenommen), aber die Sperre fehlt – und das wird gemeldet.
+        assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, modus)
+        assertTrue(stand.faellt)
+        assertTrue(stand.ausfall.orEmpty().contains("Merker nicht geschrieben"))
+        assertTrue(mitteilungen.single().text.contains("nicht gespeichert"))
+    }
+
+    @Test
+    fun `Merker unlesbar - kein Schreiben auf leerer Basis, Ausfall (Befund 3)`() {
+        merker.eintraege = setOf("app_allowlist_suspension")
+        merker.lesenScheitert = true
+        modus = DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+        host = HOST
+        w.beobachten(DnsBeobachtung(HOST, DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC, null))
+        merker.lesenScheitert = false
+        assertEquals(setOf("app_allowlist_suspension"), merker.eintraege)
+    }
+
+    @Test
+    fun `P-06 Rollback-Merker traegt die Netzkennung, in einem anderen Netz greift die Sperre nicht`() {
+        kennung = "wlan-111"
+        arm()
+        netz = NetzZustand.DNS_KAPUTT
+        w.pruefen()
+        assertEquals(setOf(DnsRollbackMerker.eintrag(HOST, uhr.lauf, uhr.wand, -1L, "wlan-111")), merker.eintraege)
+        val frist = Massnahmentabelle.DNS_ROLLBACK_FRIST_MS
+        val eintrag = merker.eintraege.single()
+        val selbes = DnsRollbackMerker.Jetzt(uhr.lauf + 1_000, uhr.wand + 1_000, -1L, "wlan-111")
+        val anderes = selbes.copy(netz = "wlan-222")
+        val unbekannt = selbes.copy(netz = null)
+        assertTrue("selbes Netz: Guard gilt", DnsRollbackMerker.fristnah(eintrag, HOST, selbes, frist))
+        assertFalse("anderes Netz: kein Guard", DnsRollbackMerker.fristnah(eintrag, HOST, anderes, frist))
+        assertTrue(
+            "Kennung unbekannt: fail-safe, Guard gilt",
+            DnsRollbackMerker.fristnah(eintrag, HOST, unbekannt, frist),
+        )
+    }
+
+    @Test
+    fun `P-06 Netzwechsel zwischen den Messungen verwirft die Nachmessung, kein Zuruecksetzen`() {
+        kennung = "wlan-111"
+        arm()
+        netz = NetzZustand.DNS_KAPUTT
+        verzoegert = true
+        assertEquals("Netz nicht validiert – Nachmessung läuft", w.pruefen())
+        kennung = "mobil-222"
+        checkNotNull(wartend).invoke()
+        assertEquals(0, opportunistischGesetzt)
+        assertEquals(DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME, modus)
+        assertEquals(emptySet<String>(), merker.eintraege.filterNot { it.startsWith("dns_arm:") }.toSet())
+        assertEquals(0, sperreGeloest)
+    }
+
+    @Test
+    fun `P-05 Zuruecksetzen loest die Sperre der Einstellung, Fehlschlag laesst sie stehen`() {
+        arm()
+        netz = NetzZustand.DNS_KAPUTT
+        w.pruefen()
+        assertEquals(1, sperreGeloest)
+    }
+
+    @Test
+    fun `P-05 Zuruecksetzen vom System abgelehnt - Sperre bleibt`() {
+        arm()
+        netz = NetzZustand.DNS_KAPUTT
+        opportunistischCode = DevicePolicyManager.PRIVATE_DNS_SET_ERROR_FAILURE_SETTING
+        w.pruefen()
+        assertEquals(0, sperreGeloest)
     }
 
     private companion object {

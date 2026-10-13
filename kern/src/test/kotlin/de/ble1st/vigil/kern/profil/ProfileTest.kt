@@ -113,6 +113,6 @@ class ProfileTest {
 
     private companion object {
         const val ALLTAG = 16
-        const val FESTUNG_ZUSAETZLICH = 8
+        const val FESTUNG_ZUSAETZLICH = 9
     }
 }

@@ -71,22 +71,34 @@ class FrischePin(private val uhr: Uhr, private val fremderDienst: () -> Boolean 
     }
 
     /**
+     * Wie [einloesen], aber **ohne zu verbrauchen**: gilt [n] jetzt für [benoetigt] (beim [auftrag])? Der Pfad
+     * entscheidet damit vor der Kopfzeile, löst erst nach ihr ein ([einloesen]) – so verliert eine Ablehnung oder
+     * ein Protokollausfall den Nachweis nicht. Wirkungen dürfen nie allein auf [pruefen] hin geschehen.
+     */
+    @Synchronized
+    fun pruefen(n: PinNachweis, benoetigt: Set<KatalogId>, auftrag: Auftrag? = null): Boolean =
+        gueltig(n, benoetigt, auftrag)
+
+    /**
      * Löst [n] für [benoetigt] (beim [auftrag]) ein: gleiche Epoche, ≤ 30 s alt (Laufuhr), [benoetigt] ⊆ Umfang
      * und noch nie eingelöst. Bei aktivem fremdem Dienst zusätzlich (E-31): unmittelbar ausgestellt, an genau
      * diesen [auftrag] gebunden und Umfang = [benoetigt]. `true` = gültig, danach verbraucht.
      */
     @Synchronized
     fun einloesen(n: PinNachweis, benoetigt: Set<KatalogId>, auftrag: Auftrag? = null): Boolean {
-        val grund = n.epoche == epoche &&
-            frisch(n.ausgestelltLaufMs, uhr.laufMs()) &&
-            n.umfang.containsAll(benoetigt) &&
-            n.nummer !in eingeloest
-        val gueltig = grund && (!fremderDienstAktiv() || einmalToken(n, benoetigt, auftrag))
-        if (!gueltig) return false
+        if (!gueltig(n, benoetigt, auftrag)) return false
         eingeloest += n.nummer
         // Ältere Nummern sind ohnehin abgelaufen; die Liste bleibt klein.
         while (eingeloest.size > MERKEN) eingeloest.remove(eingeloest.first())
         return true
+    }
+
+    private fun gueltig(n: PinNachweis, benoetigt: Set<KatalogId>, auftrag: Auftrag?): Boolean {
+        val grund = n.epoche == epoche &&
+            frisch(n.ausgestelltLaufMs, uhr.laufMs()) &&
+            n.umfang.containsAll(benoetigt) &&
+            n.nummer !in eingeloest
+        return grund && (!fremderDienstAktiv() || einmalToken(n, benoetigt, auftrag))
     }
 
     private fun fremderDienstAktiv(): Boolean = runCatching(fremderDienst).getOrDefault(true)

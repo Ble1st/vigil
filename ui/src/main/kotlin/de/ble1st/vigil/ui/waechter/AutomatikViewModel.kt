@@ -77,7 +77,7 @@ class AutomatikViewModel(private val abh: AutomatikAbhaengigkeiten) : ViewModel(
             neuWerte.mangel() != null -> zustand.update { it.copy(meldung = R.string.au_ungueltig) }
             else -> {
                 start(Phase.WERTE)
-                fluss.mitPin { pin -> abh.automatikMitPin(pin, neuWerte) }
+                fluss.mitPin { pin -> abh.automatikMitPin(pin, neuWerte, alt) }
             }
         }
     }
@@ -96,7 +96,7 @@ class AutomatikViewModel(private val abh: AutomatikAbhaengigkeiten) : ViewModel(
             else -> {
                 start(Phase.WERTE)
                 fluss.mitWortUndPin(listOf(Pruefcode.L1_ADB_BESTAETIGEN)) { pin ->
-                    abh.automatikMitPin(pin, w.copy(usbHardware = true))
+                    abh.automatikMitPin(pin, w.copy(usbHardware = true), w)
                 }
             }
         }

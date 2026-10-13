@@ -85,7 +85,11 @@ interface DpmZugriff {
     /** FRP durchsetzbar: Persistent-Data-Block vorhanden (Lesen wirft nicht) und Play-Dienste installiert. */
     fun frpUnterstuetzt(): Boolean
 
+    /** `isFactoryResetProtectionEnabled` der eigenen Richtlinie (nur „an/aus“, die Konten liest [frpKonten]). */
     fun frpAn(): Boolean
+
+    /** C-01: die gesetzten Konto-IDs der FRP-Richtlinie (`getFactoryResetProtectionAccounts`); leer = keine/aus. */
+    fun frpKonten(): List<String>
 
     fun frpSetzen(an: Boolean, konten: List<String>)
 
@@ -98,8 +102,12 @@ interface DpmZugriff {
 
     fun eingabelisten(): Eingabelisten
 
-    /** Setzt beide Listen gleich; `false`, wenn Android eine davon ablehnt. */
-    fun eingabelistenSetzen(pakete: List<String>?): Boolean
+    /**
+     * Setzt die Liste der Bedienungshilfen ([bedienungshilfen]) und die der Tastaturen ([tastaturen]) – C-10: zwei
+     * getrennte Mengen; `null` = nicht begrenzt. `false`, wenn Android eine davon ablehnt (die andere kann dann
+     * schon übernommen sein – Wiederherstellung des Vorzustands ist Sache des Aufrufers, [eingabelisten] vorher).
+     */
+    fun eingabelistenSetzen(bedienungshilfen: List<String>?, tastaturen: List<String>?): Boolean
 
     fun updatevorgabe(): Updatevorgabe?
 
@@ -152,10 +160,36 @@ interface DpmZugriff {
     fun dnsOpportunistisch(): Int
 
     /**
+     * `getOrganizationName` (0.9.7, Offen 22): der Name im System-Satz „Dieses Gerät wird von <Name> verwaltet“ auf dem
+     * Sperrbildschirm; `null` = keiner gesetzt (Systemstandard „Dieses Gerät gehört deiner Organisation“). Nutzerdaten:
+     * nie ins Protokoll oder Log.
+     */
+    fun organisationsname(): String?
+
+    /** `setOrganizationName`; `null` = Systemstandard. Nur Device Owner (sonst `SecurityException`). */
+    fun organisationsnameSetzen(name: String?)
+
+    /**
+     * `getDeviceOwnerLockScreenInfo` (API 23, 0.9.7): der eigene Text des Device Owners auf dem Sperrbildschirm;
+     * `null`/leer = keiner (dann zeigt Android den Owner-Info-Text des Nutzers). Nutzerdaten wie [organisationsname].
+     */
+    fun sperrbildschirmText(): String?
+
+    /** `setDeviceOwnerLockScreenInfo`; `null` = Systemstandard (der Text des Nutzers gilt wieder). */
+    fun sperrbildschirmTextSetzen(text: String?)
+
+    /**
      * Gesundheit des aktiven Netzes für den DNS-Wächter #68 (`ConnectivityManager`, `ACCESS_NETWORK_STATE`).
      * Nie werfend: Lesefehler ⇒ [NetzZustand.UNLESBAR].
      */
     fun netzZustand(): NetzZustand
+
+    /**
+     * P-06/W-06: Kennung des aktiven Netzes für die netzspezifische Rollback-Sperre ([DnsRollbackMerker]); ändert sich
+     * mit jeder neuen Verbindung (Android vergibt je Verbindung ein neues Netz). `null` = kein Netz oder nicht lesbar.
+     * Nie ein Klarname (SSID/BSSID/Standort): nur Transportart und Netz-Handle.
+     */
+    fun netzKennung(): String? = null
 
     /** `LocationManager.isLocationEnabled`. */
     fun standortAn(): Boolean
@@ -211,6 +245,13 @@ interface DpmZugriff {
      * bewusst keinen Weg zu `GRANTED` (Plan §4.1: Sensorrechte nie erteilen). `false` = Android lehnt ab.
      */
     fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean
+
+    /**
+     * `Settings.Global.BOOT_COUNT` (Neustart-Zähler), −1 = unbekannt. Nicht-abstrakt (Standard −1): der Guard des
+     * DNS-Rollback-Merkers ([DnsRollbackMerker]) erkennt damit „derselbe Boot“ sicher; ohne Zähler entscheidet er
+     * fail-safe über beide Uhren.
+     */
+    fun bootZaehler(): Long = -1L
 
     /** `lockNow()`. */
     fun sperren()

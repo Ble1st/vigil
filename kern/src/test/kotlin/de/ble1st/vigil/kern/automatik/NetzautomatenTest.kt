@@ -269,10 +269,27 @@ class NetzautomatenTest {
         val ziele2 = Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, ohne)
             .filterIsInstance<Automatikbefehl.Laufzeit>().single().auftrag.ziele
         assertEquals(Sperrautomaten.DIEBSTAHL_RESTRIKTIONEN, ziele2)
-        // Netz seit über 5 min weg ⇒ ebenfalls ohne.
-        val offline = mit.copy(netz = Netzstand(boot = 1L, offlineSeitLaufMs = mit.laufMs - 6 * 60_000L))
-        assertFalse(Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, offline)
+        // W-15: Netz seit über 5 min weg gibt die Sperre noch nicht frei, erst nach der Freigabe-Verzögerung.
+        val kurz = mit.copy(netz = Netzstand(boot = 1L, offlineSeitLaufMs = mit.laufMs - 6 * 60_000L))
+        assertTrue(Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, kurz)
             .filterIsInstance<Automatikbefehl.Laufzeit>().single().auftrag.ziele.contains("no_change_wifi_state"))
+        val lang = mit.copy(
+            netz = Netzstand(
+                boot = 1L,
+                offlineSeitLaufMs = mit.laufMs - (Netzweg.NETZVERLUST_FREIGABE_MIN + 1) * 60_000L,
+            ),
+            online = false,
+        )
+        assertFalse(Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, lang)
+            .filterIsInstance<Automatikbefehl.Laufzeit>().single().auftrag.ziele.contains("no_change_wifi_state"))
+        // Die Freigabe der gehaltenen Restriktionen folgt derselben Verzögerung.
+        val gehalten = mapOf(Besitzer.DIEBSTAHL_SPERRE to Sperrautomaten.NETZWEG_RESTRIKTIONEN)
+        val nochHaltend = Netzweg.auf(kurz.copy(besitz = gehalten, online = false), kurz.netz!!)
+        assertTrue(nochHaltend.filterIsInstance<Automatikbefehl.Laufzeit>()
+            .none { it.auftrag.besitzer == Besitzer.DIEBSTAHL_SPERRE })
+        val frei = Netzweg.auf(lang.copy(besitz = gehalten), lang.netz!!)
+        assertTrue(frei.filterIsInstance<Automatikbefehl.Laufzeit>()
+            .any { it.auftrag.besitzer == Besitzer.DIEBSTAHL_SPERRE && !it.auftrag.an })
         // Weg fällt weg, während die Diebstahl-Sperre sie hält ⇒ zurückgeben (nur Eigenes).
         val besitz = mapOf(Besitzer.DIEBSTAHL_SPERRE to Sperrautomaten.NETZWEG_RESTRIKTIONEN + "no_config_wifi")
         val los = Netzweg.auf(ohne.copy(besitz = besitz), Netzstand(boot = 1L))

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import android.os.Looper
 import android.telephony.TelephonyManager
 import de.ble1st.vigil.kern.automatik.Funk
 import de.ble1st.vigil.kern.automatik.Funklage
@@ -25,8 +26,19 @@ import de.ble1st.vigil.kern.automatik.Simzustand
  * live bestätigt). Der Rückgabewert ist die Erfolgskontrolle (`false` ⇒ Fehler). Bluetooth braucht `BLUETOOTH_CONNECT`
  * (E-67, selbst gewährt). Lesen wirft nie: `null` = nicht lesbar. Konsist: `setWifiEnabled`/`BluetoothAdapter` nur
  * in `:geraet`.
+ *
+ * **Abschalten mit Schutz (C-03):** wie der Neustart nur ohne laufenden Anruf – ein WLAN-Anruf (auch ein Notruf über
+ * Wi-Fi-Calling) oder ein Bluetooth-Headset-Anruf bräche sonst ab; ein unlesbarer Anrufzustand zählt wie „ja“
+ * ([FunkAnrufException]: verschoben, kein Fehler der Maßnahme). Nach der Annahme durch das System wird
+ * **zurückgelesen** (`isWifiEnabled`/`isEnabled`): „angenommen“ ist kein „aus“.
+ *
+ * @property anrufAktiv laufender Anruf ([AndroidGeraetezustand.anrufAktiv]); `null` = nicht lesbar (zählt wie ja).
  */
-class AndroidFunk(context: Context, private val system: Systemlage) {
+class AndroidFunk(
+    context: Context,
+    private val system: Systemlage,
+    private val anrufAktiv: () -> Boolean?,
+) {
     private val app: Context = context.applicationContext
 
     /** SIM-Zustand je Slot; `null` = keine Telefonie oder nicht lesbar. */
@@ -58,14 +70,28 @@ class AndroidFunk(context: Context, private val system: Systemlage) {
         btVerbunden = runCatching { btVerbunden() }.getOrNull(),
     )
 
-    /** WLAN bzw. Bluetooth abschalten (Device-Owner-Ausnahme); `false` vom System ⇒ Fehler mit Grund. */
-    fun aus(funk: Funk): Result<Unit> = runCatching {
-        val angenommen = when (funk) {
-            Funk.WLAN -> wlanAus()
-            Funk.BT -> btAus()
-        }
-        check(angenommen) { "${funk.titel}: vom System abgelehnt" }
-    }
+    /**
+     * WLAN bzw. Bluetooth abschalten (Device-Owner-Ausnahme): nicht während eines Anrufs ([FunkAnrufException]),
+     * `false` vom System ⇒ Fehler mit Grund, danach Rücklesen – bleibt der Funk an, ist es ein Fehler.
+     */
+    fun aus(funk: Funk): Result<Unit> = Funkabschaltung.ausfuehren(
+        titel = funk.titel,
+        anrufAktiv = anrufAktiv,
+        abschalten = {
+            when (funk) {
+                Funk.WLAN -> wlanAus()
+                Funk.BT -> btAus()
+            }
+        },
+        an = {
+            when (funk) {
+                Funk.WLAN -> wifi().isWifiEnabled
+                Funk.BT -> adapter()?.isEnabled
+            }
+        },
+        // Auf dem Hauptfaden nie warten (Plan §2.8); die Automaten laufen auf dem Strang.
+        warten = { ms -> if (Looper.myLooper() != Looper.getMainLooper()) Thread.sleep(ms) },
+    )
 
     @Suppress("DEPRECATION") // setWifiEnabled: für den Device Owner weiterhin erlaubt (siehe Klassenbeschreibung)
     private fun wlanAus(): Boolean = wifi().setWifiEnabled(false)
@@ -119,5 +145,40 @@ class AndroidFunk(context: Context, private val system: Systemlage) {
             TelephonyManager.SIM_STATE_UNKNOWN -> Simzustand.UNBEKANNT
             else -> Simzustand.ANDERS
         }
+    }
+}
+
+/** C-03: Funk-Aus wegen eines laufenden (oder nicht lesbaren) Anrufs verschoben – kein Fehler der Maßnahme. */
+class FunkAnrufException(message: String) : IllegalStateException(message)
+
+/**
+ * Die Abfolge „Anrufprüfung → Abschalten → Rücklesen“ von [AndroidFunk.aus], ohne Android (testbar). Wirft nie:
+ * `Result.failure` mit [FunkAnrufException] (Anruf), Systemablehnung oder fehlendem Rücklese-Beleg.
+ */
+internal object Funkabschaltung {
+    /** Rücklesen: höchstens [VERSUCHE] mal im Abstand [ABSTAND_MS] (das System wechselt asynchron in „aus“). */
+    private const val VERSUCHE = 6
+    private const val ABSTAND_MS = 250L
+
+    @Suppress("LongParameterList") // vier Lambdas + Name: ein Sammelobjekt verschleierte nur die Ports
+    fun ausfuehren(
+        titel: String,
+        anrufAktiv: () -> Boolean?,
+        abschalten: () -> Boolean,
+        an: () -> Boolean?,
+        warten: (Long) -> Unit = { Thread.sleep(it) },
+    ): Result<Unit> = runCatching {
+        val anruf = runCatching(anrufAktiv).getOrNull()
+        if (anruf != false) throw FunkAnrufException("$titel: Anruf läuft oder nicht lesbar – nicht abgeschaltet")
+        check(abschalten()) { "$titel: vom System abgelehnt" }
+        check(istAus(an, warten)) { "$titel: nach dem Abschalten noch an oder nicht lesbar" }
+    }
+
+    private fun istAus(an: () -> Boolean?, warten: (Long) -> Unit): Boolean {
+        repeat(VERSUCHE) {
+            if (runCatching(an).getOrNull() == false) return true
+            warten(ABSTAND_MS)
+        }
+        return runCatching(an).getOrNull() == false
     }
 }

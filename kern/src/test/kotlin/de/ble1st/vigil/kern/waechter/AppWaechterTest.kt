@@ -49,6 +49,27 @@ class AppWaechterTest {
     }
 
     @Test
+    fun `W-07 Zero-Trust und Berechtigungen - Lesefehler beim Soll ist ein Ausfall, die Grundlinie bleibt`() {
+        val welt = Welt(listOf(app("org.alt")))
+        welt.zeroTrust.laufen()
+        var wirft = false
+        val z = ZeroTrustWaechter(
+            welt.quellen, welt.w.umgebung, { if (wirft) error("Soll unlesbar") else true }, { emptySet() },
+        ) { p -> welt.pfad.ausfuehren(Auftrag.Pakete(setOf(p), pausieren = true, herkunft = Herkunft.REAKTION)) }
+        val guardAktiv = { if (wirft) error("Soll unlesbar") else true }
+        val g = BerechtigungsWaechter(welt.quellen, welt.w.umgebung, guardAktiv) { p, r ->
+            welt.pfad.ausfuehren(Auftrag.Rechte(p, r, entziehen = true, herkunft = Herkunft.REAKTION))
+        }
+        wirft = true
+        assertTrue(z.laufen().ausfall != null)
+        assertTrue(g.laufen().ausfall != null)
+        assertTrue(welt.w.linien.g.von(Waechter.ZERO_TRUST) != null, "Grundlinie bleibt erhalten")
+        assertTrue(welt.w.zustaende().none { it.contains("verworfen") })
+        wirft = false
+        assertEquals(null, z.laufen().ausfall)
+    }
+
+    @Test
     fun `Zero-Trust - erster Lauf Grundlinie, neue App ueber den Pfad pausiert, Mitteilung mit Freigeben`() {
         val welt = Welt(listOf(app("org.alt"), app("com.android.foo", system = true)))
         welt.zeroTrust.laufen()
@@ -104,6 +125,40 @@ class AppWaechterTest {
         welt.zeroTrustAn = true
         welt.zeroTrust.laufen()
         assertTrue(welt.pfad.pakete.aufrufe.isEmpty())
+    }
+
+    @Test
+    fun `Protokoll-Haertung - Zustandszeilen und Ausfaelle nennen nie Anzeigenamen, lange Listen nur als Zahl`() {
+        val welt = Welt(listOf(app("org.alt")))
+        welt.zeroTrust.laufen()
+        welt.apps = welt.apps + app("org.neu", name = "Geheimer Name")
+        welt.zeroTrust.laufen()
+        assertEquals(listOf("neue App pausiert: org.neu"), welt.w.zustaende().drop(1))
+        assertTrue(welt.w.zustaende().none { it.contains("Geheimer") })
+
+        // Fünf Apps lassen sich nicht beurteilen (Fakten unlesbar): der Ausfall nennt die Zahl, nicht die Liste.
+        welt.apps = welt.apps + (1..5).map { app("org.n$it", name = "Name $it") }
+        welt.pfad.fakten = null
+        val b = welt.zeroTrust.laufen()
+        assertEquals("Pausieren gescheitert: 5 Pakete", b.ausfall)
+        assertTrue(welt.w.ausfaelle().none { it.contains("Name ") })
+    }
+
+    @Test
+    fun `Berechtigungs-Waechter - Zustandszeile mit Paket und Kurzrechten, nie mit dem Anzeigenamen`() {
+        val welt = Welt(
+            listOf(
+                app(
+                    "org.sideload", name = "Geheime Taschenlampe", quelle = Appquelle.SIDELOAD,
+                    angefordert = setOf(KAMERA, MIKRO, STANDORT, "android.permission.READ_SMS"),
+                ),
+            ),
+        )
+        welt.guard.laufen()
+        val zeile = welt.w.zustaende().single()
+        assertEquals("Rechte entzogen: org.sideload (4 Rechte)", zeile)
+        // Die Mitteilung an den Nutzer darf den Namen tragen – sie ist kein Protokoll.
+        assertTrue(welt.mitteilungen.single().titel.contains("Geheime Taschenlampe"))
     }
 
     /**

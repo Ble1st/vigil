@@ -1,5 +1,8 @@
 package de.ble1st.vigil.kern.waechter
 
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Entprellung
+import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.NAME
@@ -120,6 +123,43 @@ class SystemWaechterTest {
     }
 
     @Test
+    fun `W-04 Konten - ein von der Pipeline entprelltes Ereignis wird nicht verbraucht und kommt im naechsten Lauf`() {
+        val w = WaechterWelt()
+        var schlucken = false
+        val umgebung = Waechterumgebung(
+            w.linien, w.gesundheit, { w.ereignisse += it }, { w.befunde += it }, w.uhr,
+            verarbeitet = { e ->
+                if (!schlucken) w.ereignisse += e
+                !schlucken
+            },
+        )
+        var konten = listOf(Konto("org.mail", "gerd"))
+        val k = KontenWaechter({ konten }, umgebung) { true }
+        k.laufen()
+        konten = konten + Konto("com.google", "mallory@gmail.com")
+        schlucken = true
+        k.laufen()
+        assertTrue(w.ereignisse.isEmpty())
+        // die Grundlinie kennt das neue Konto noch nicht
+        assertEquals(1, w.linien.g.von(Waechter.KONTEN)!!.bekannt.size)
+        schlucken = false
+        k.laufen()
+        assertEquals(KontenWaechter.HINZU, w.ereignisse.single().nutzlast[RICHTUNG])
+        assertEquals(2, w.linien.g.von(Waechter.KONTEN)!!.bekannt.size)
+    }
+
+    @Test
+    fun `W-04 Entprell-Schluessel - anderes Konto, anderer Datentraeger und andere Stufe werden nicht verschluckt`() {
+        val a = Ereignis(Ereignisart.KONTO_GEAENDERT, 0, 0, "x", mapOf(RICHTUNG to "weg", DETAIL to "com.google (1)"))
+        val b = a.copy(nutzlast = mapOf(RICHTUNG to "weg", DETAIL to "org.mail (2)"))
+        assertNotEquals(a.schluessel, b.schluessel)
+        assertNotEquals(a.schluessel, a.copy(stufe = Meldestufe.GEFAHR).schluessel)
+        val s = Entprellung.pruefen(Entprellung.Stand(), a).stand
+        assertTrue(Entprellung.pruefen(s, b.copy(laufMs = 1_000)).durch)
+        assertFalse(Entprellung.pruefen(s, a.copy(laufMs = 1_000)).durch)
+    }
+
+    @Test
     fun `Konten - Merkmal nur Typ und Pruefwert, Schluessel unterscheidet Namen`() {
         val a = Konto("com.google", "gerd@gmail.com")
         assertEquals("com.google|${pruefwert("gerd@gmail.com")}", Konten.merkmal(a))
@@ -176,6 +216,28 @@ class SystemWaechterTest {
         // kleine Korrektur ⇒ nichts
         val p4 = Uhrprobe(p2.wandMs + minute + 30_000, 13 * minute, 1, null)
         assertNull(UhrBewerter.bewerten(b2.stand, p4).stufe)
+    }
+
+    @Test
+    fun `Uhr P-01 - Datum vor und Neustart hebt die Marke nur um den Spielraum, die Netzzeit bestaetigt`() {
+        val minute = 60_000L
+        val jahr = 365L * 24 * 60 * minute
+        val s0 = UhrBewerter.bewerten(null, Uhrprobe(START, 10 * minute, 1, null)).stand
+        // Datum ein Jahr vor, Neustart, ohne Netzzeit: Marke steigt höchstens um Laufzeit + Spielraum.
+        val vergiftet = UhrBewerter.bewerten(s0, Uhrprobe(START + jahr, minute, 2, null))
+        assertEquals(s0.markeMs + minute + UhrBewerter.NEUSTART_SPIELRAUM_MS, vergiftet.stand.markeMs)
+        // Datum zurück (im selben Boot): die Marke bleibt, sie wird nie wieder um das Jahr gehoben.
+        val zurueck = UhrBewerter.bewerten(vergiftet.stand, Uhrprobe(START + minute, 2 * minute, 2, null))
+        assertEquals(vergiftet.stand.markeMs, zurueck.stand.markeMs)
+        // Auch im selben Boot steigt sie nur mit der Laufuhr (plus Schwelle), nicht mit der falschen Wanduhr.
+        val weiter = UhrBewerter.bewerten(vergiftet.stand, Uhrprobe(START + jahr + 6 * minute, 7 * minute, 2, null))
+        assertTrue(weiter.stand.markeMs <= vergiftet.stand.markeMs + 6 * minute + UhrBewerter.SCHWELLE_MS)
+        // Eine stimmige Netzzeit bestätigt die Wanduhr (legitim lang aus gewesen): die Marke folgt ihr voll.
+        val netz = UhrBewerter.bewerten(s0, Uhrprobe(START + 3 * jahr, minute, 3, START + 3 * jahr))
+        assertEquals(START + 3 * jahr, netz.stand.markeMs)
+        // Normale Neustarts ohne Sprung ändern nichts am bisherigen Verhalten.
+        val normal = UhrBewerter.bewerten(s0, Uhrprobe(START + 30 * minute, minute, 2, null))
+        assertEquals(START + 30 * minute, normal.stand.markeMs)
     }
 
     /**

@@ -1,6 +1,7 @@
 package de.ble1st.vigil.laufzeit.automatik
 
 import android.util.Log
+import de.ble1st.vigil.geraet.FunkAnrufException
 import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.automatik.Alarmart
@@ -152,13 +153,18 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
         return selbstheilung()
     }
 
+    /** W-07: zuletzt gelesener Soll dieses Prozesses (vor dem ersten Lesen leer). */
+    @Volatile
+    private var letzterSoll: Set<KatalogId> = emptySet()
+
     /** Die Lage jetzt (Debug: [lage] der Automatik ansehen). */
     fun lage(): Automatiklage {
         val q = u.lage
         val werte = runCatching(q.werte).getOrDefault(Einstellwerte())
         val wand = u.uhr.wandMs()
         return Automatiklage(
-            soll = runCatching(q.soll).getOrDefault(emptySet()),
+            // W-07: ein Lesefehler lässt den zuletzt gelesenen Soll stehen (nicht „leer“ ⇒ keine stille Absage).
+            soll = runCatching(q.soll).onSuccess { letzterSoll = it }.getOrElse { letzterSoll },
             gesperrt = runCatching(q.gesperrt).getOrNull(),
             afu = runCatching(q.afu).getOrDefault(true),
             anruf = runCatching(q.anruf).getOrNull(),
@@ -249,9 +255,17 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
             "${b.auftrag.ziele.sorted()}: ${text(r)} besitz=${u.besitz.liste(b.auftrag.besitzer).getOrNull()}"
     }
 
-    /** #41: abschalten; Erfolg ⇒ Zustandszeile (Hinweis, keine Meldung – Warden W2-C4), Fehler ⇒ Ausfall. */
+    /**
+     * #41: abschalten; Erfolg ⇒ Zustandszeile (Hinweis, keine Meldung – Warden W2-C4), Fehler ⇒ Ausfall.
+     * C-03: ein laufender Anruf verschiebt das Abschalten ([FunkAnrufException]) – das ist kein Ausfall des Automaten.
+     */
     private fun funkAus(w: Waechter, b: Automatikbefehl.FunkAus): String {
         val r = runCatching { u.funkAus(b.funk) }.getOrElse { Result.failure(it) }
+        if (r.exceptionOrNull() is FunkAnrufException) {
+            val verschoben = "${b.funk.titel} nicht abgeschaltet: Anruf läuft (verschoben)"
+            gesund(w, true, verschoben)
+            return verschoben
+        }
         val text = if (r.isSuccess) {
             "${b.funk.titel} nach ${b.minuten} min ohne Verbindung automatisch abgeschaltet"
         } else {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_patchstand">Security patch</string>
+    <string name="w_b_patchstand">Reads the system security patch level (no network, no permissions) and only reports notices: a patch level older than 120 days (a warning from 240 days, only when network time confirms the clock – the clock is not trustworthy), and every change of the level. An installed update is logged; a patch level rolled back to an older one is flagged as suspicious. If the level cannot be read this counts as a failure, never as fine. Vigil cannot install the patch.</string>
+</resources>

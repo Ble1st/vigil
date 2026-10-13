@@ -14,11 +14,9 @@ import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.Nachweisquelle
-import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.kern.modell.Vorgangsentscheidung
-import de.ble1st.vigil.kern.modell.Zeilenart
 import de.ble1st.vigil.kern.ports.FaktenQuelle
 import de.ble1st.vigil.kern.ports.Protokoll
 import de.ble1st.vigil.kern.ports.Uhr
@@ -75,6 +73,12 @@ sealed interface Kioskfortsetzung {
     /** Die Prüfstelle (Kiosk-Boot) sieht keinen prüfbaren Ausstieg ⇒ Kiosk gelöst (Warden Boot-Notausstieg E-06). */
     data class Geloest(val grund: String) : Kioskfortsetzung
 
+    /**
+     * K-03: Kiosk aus, aber der Startbildschirm-Alias war noch aktiv (ein früheres Beenden scheiterte dort) – er wurde
+     * zurückgenommen; [fehler] = was dabei nicht wirkte (leer = aufgeräumt).
+     */
+    data class Aufgeraeumt(val fehler: List<String>) : Kioskfortsetzung
+
     /** Zustand nicht lesbar – nichts angefasst. */
     data class Unlesbar(val grund: String) : Kioskfortsetzung
 }
@@ -101,13 +105,16 @@ sealed interface Kioskfortsetzung {
  * Teilabbruch.
  */
 class Kioskpfad(
-    private val protokoll: Protokoll,
+    protokoll: Protokoll,
     private val uhr: Uhr,
     private val frischePin: FrischePin,
     private val selbsttest: SelbsttestStand,
     private val u: Kioskumgebung,
+    private val kennung: Vorgangskennung = Vorgangskennung(uhr),
     private val laufzeit: (Auftrag.Laufzeit, FaktenQuelle) -> Ergebnis,
 ) {
+    private val log = Pfadprotokoll(protokoll, uhr)
+
     /** Der Kiosk wurde in diesem Prozess eben über den Pfad mit Nachweis beendet (für `onLockTaskModeExiting`). */
     @Volatile
     var beendetMitNachweis: Boolean = false
@@ -117,7 +124,7 @@ class Kioskpfad(
     fun austrittQuittieren(): Boolean = beendetMitNachweis.also { beendetMitNachweis = false }
 
     fun ausfuehren(a: Auftrag.Kiosk, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
-        val vorgang = uhr.laufMs()
+        val vorgang = kennung.naechste()
         return if (a.ein) einschalten(vorgang, a, freigabe, fakten) else ausschalten(vorgang, a, freigabe, fakten)
     }
 
@@ -129,8 +136,8 @@ class Kioskpfad(
         val vorab = herkunftEin(a) ?: selbsttestRegel() ?: deviceOwnerRegel()
         if (vorab != null) return ablehnen(vorgang, a, vorab)
         if (stand.aktiv) {
-            zeile(vorgang, a, Vorgangsentscheidung.NICHTS_ZU_TUN, "Kiosk läuft schon (${stand.strenge})")
-            return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true)
+            val z = zeile(vorgang, a, Vorgangsentscheidung.NICHTS_ZU_TUN, "Kiosk läuft schon (${stand.strenge})")
+            return Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true, protokollAusfall = z.isFailure)
         }
         val f = runCatching { fakten.fakten() }.getOrNull()
             ?: return ablehnen(vorgang, a, UNLESBAR)
@@ -142,7 +149,7 @@ class Kioskpfad(
         )
         urteilen(a.herkunft, Pruefstelle.bewerten(anfrage, f), freigabe)?.let { return ablehnen(vorgang, a, it) }
         if (zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure) {
-            return Ergebnis.Abgebrochen("Protokoll nicht schreibbar")
+            return Ergebnis.Abgebrochen("Protokoll nicht schreibbar", protokollAusfall = true)
         }
         val aktiv = stand.copy(
             aktiv = true,
@@ -159,12 +166,18 @@ class Kioskpfad(
             u.geraet.freigeben()
             u.ablage.schreiben(stand)
             val grund = "Lock Task nicht freigegeben: ${vorbereitet.exceptionOrNull()?.message.orEmpty()}"
-            zeile(vorgang, a, Vorgangsentscheidung.ABGEBROCHEN, grund)
-            return Ergebnis.Abgebrochen(grund)
+            val z = zeile(vorgang, a, Vorgangsentscheidung.ABGEBROCHEN, grund)
+            return Ergebnis.Abgebrochen(grund, protokollAusfall = z.isFailure)
         }
-        val fehler = nachziehen(fakten)
-        if (fehler.isNotEmpty()) zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, "Kiosk: nicht wirksam $fehler")
-        return Ergebnis.Ausgefuehrt(emptyList(), fehler.isEmpty(), fehler.takeIf { it.isNotEmpty() }?.toString())
+        val fehler = nachziehen(fakten, a.strenge)
+        val ausfall = fehler.isNotEmpty() &&
+            zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, "Kiosk: nicht wirksam $fehler").isFailure
+        return Ergebnis.Ausgefuehrt(
+            emptyList(),
+            fehler.isEmpty(),
+            fehler.takeIf { it.isNotEmpty() }?.toString(),
+            protokollAusfall = ausfall,
+        )
     }
 
     @Suppress("ReturnCount") // Herkunft, Nachweis, dann Wirkung
@@ -186,7 +199,8 @@ class Kioskpfad(
         val fehler = mutableListOf<String>()
         // E-91: Ausnahme zu E-29 (neben den Laufzeitwirkungen) – ohne schreibbares Protokoll endet der Kiosk
         // trotzdem (Aussperrschutz).
-        if (zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure) fehler += "Protokoll"
+        var protokollAusfall = zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, beschreibung(a)).isFailure
+        if (protokollAusfall) fehler += "Protokoll"
         val stand = u.ablage.lesen().getOrNull()
         // N8: die Marke erst nach erfolgreichem Zustands-Schreiben setzen – bei einem Schreibfehler gilt der
         // Kiosk weiter als aktiv, und der folgende onLockTaskModeExiting (über aufraeumen) heftet wieder an.
@@ -197,19 +211,31 @@ class Kioskpfad(
             beendetMitNachweis = true
         }
         fehler += aufraeumen(fakten)
-        if (fehler.isNotEmpty()) zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, "Kiosk beendet, offen: $fehler")
-        return Ergebnis.Ausgefuehrt(emptyList(), fehler.isEmpty(), fehler.takeIf { it.isNotEmpty() }?.toString())
+        if (fehler.isNotEmpty() &&
+            zeile(vorgang, a, Vorgangsentscheidung.AUSFUEHREN, "Kiosk beendet, offen: $fehler").isFailure
+        ) {
+            protokollAusfall = true
+        }
+        return Ergebnis.Ausgefuehrt(
+            emptyList(),
+            fehler.isEmpty(),
+            fehler.takeIf { it.isNotEmpty() }?.toString(),
+            protokollAusfall = protokollAusfall,
+        )
     }
 
     /**
      * #48 / #47: Kiosk laut Zustand aktiv ⇒ Prüfstelle **Kiosk-Boot** (ohne prüfbaren Ausstieg oder mit Trio ohne Codes
      * ⇒ lösen, Warden E-06); sonst Freigabe, Merkmale, Restriktionen und Startbildschirm nachziehen. Anheften tut die
-     * `KioskActivity`, die der Aufrufer danach zeigt.
+     * `KioskActivity`, die der Aufrufer danach zeigt. **K-03:** Ist der Kiosk aus, aber der Alias noch aktiv (ein
+     * früheres Beenden scheiterte beim Startbildschirm), wird er hier zurückgenommen ([Kioskfortsetzung.Aufgeraeumt]).
      */
     @Suppress("ReturnCount") // unlesbar, aus, gelöst, fortgesetzt
     fun fortsetzen(fakten: FaktenQuelle, anlass: String): Kioskfortsetzung {
         val stand = u.ablage.lesen().getOrElse { return Kioskfortsetzung.Unlesbar("Kiosk-Zustand nicht lesbar") }
-        if (!stand.aktiv) return Kioskfortsetzung.Aus
+        if (!stand.aktiv) {
+            return startbildschirmAufraeumen(anlass)?.let { Kioskfortsetzung.Aufgeraeumt(it) } ?: Kioskfortsetzung.Aus
+        }
         val f = runCatching { fakten.fakten() }.getOrNull()
         val urteil = f?.let { Pruefstelle.bewerten(Anfrage.KioskBoot, it) }
         if (urteil != null && urteil !is Urteil.Erlaubt) {
@@ -219,11 +245,50 @@ class Kioskpfad(
         }
         // Unlesbare Fakten lösen nicht (das wäre eine Lockerung durch einen Lesefehler) – fortsetzen.
         val vorbereitet = u.geraet.vorbereiten(stand.strenge)
-        val fehler = (if (vorbereitet.isSuccess) emptyList() else listOf("Lock-Task-Freigabe")) + nachziehen(fakten)
+        val fehler = (if (vorbereitet.isSuccess) emptyList() else listOf("Lock-Task-Freigabe")) +
+            nachziehen(fakten, stand.strenge)
         if (fehler.isNotEmpty()) {
             text("Kiosk nach $anlass fortgesetzt, nicht wirksam: $fehler", Vorgangsentscheidung.AUSFUEHREN)
         }
         return Kioskfortsetzung.Fortgesetzt(stand.strenge, fehler)
+    }
+
+    /**
+     * K-06: Absturzschleife der Kiosk-Fläche (Wachhund hat im selben Boot wiederholt ausgelöst) – bei aktivem Kiosk
+     * kontrolliert **lösen** (Zustand aus, Alias aus, eigene Restriktionen zurück, Freigabeliste leer ⇒ Lock Task
+     * endet, kein Wiederanheften) statt ihn nur zu reparieren. Der Aufrufer meldet [Kioskfortsetzung.Geloest].
+     * Ein Lesefehler löst nie (nichts angefasst).
+     */
+    fun absturzschleifeLoesen(fakten: FaktenQuelle, grund: String): Kioskfortsetzung {
+        val stand = u.ablage.lesen().getOrNull()
+        return when {
+            stand == null -> Kioskfortsetzung.Unlesbar("Kiosk-Zustand nicht lesbar")
+            stand.aktiv -> {
+                loesen(stand, "Kiosk gelöst (Absturzschleife): $grund", fakten)
+                Kioskfortsetzung.Geloest(grund)
+            }
+            else -> startbildschirmAufraeumen("Absturzschleife")?.let { Kioskfortsetzung.Aufgeraeumt(it) }
+                ?: Kioskfortsetzung.Aus
+        }
+    }
+
+    /**
+     * K-03: Kiosk laut Zustand **aus**, aber der Startbildschirm-Alias noch aktiv ⇒ Home führte in eine sich sofort
+     * schließende Activity. Räumt den Alias ab (Vorgabe löschen, deaktivieren). `null` = nichts zu tun (Kiosk aktiv
+     * oder Zustand unlesbar – dann nie anfassen – bzw. Alias schon aus), sonst die Fehlerliste (leer = aufgeräumt).
+     * Nur auf dem Strang aufrufen (wie jede Kiosk-Wirkung), damit es nicht mit Ein-/Ausschalten kreuzt.
+     */
+    fun startbildschirmAufraeumen(anlass: String = "Prüfung"): List<String>? {
+        val aus = u.ablage.lesen().getOrNull()?.aktiv == false
+        if (!aus || lage().startbildschirm != true) return null
+        val r = runCatching { u.geraet.startbildschirm(false) }.getOrElse { Result.failure(it) }
+        val fehler = if (r.isFailure) listOf("Startbildschirm") else emptyList()
+        text(
+            "Kiosk aus, Startbildschirm-Alias noch aktiv – nach $anlass aufgeräumt" +
+                if (fehler.isEmpty()) "" else ", nicht wirksam $fehler",
+            Vorgangsentscheidung.AUSFUEHREN,
+        )
+        return fehler
     }
 
     /** Lesender Blick für Seite und Debug. */
@@ -232,15 +297,19 @@ class Kioskpfad(
     fun lage(): Kiosklage = runCatching { u.geraet.lage() }.getOrDefault(Kiosklage(null, null, null))
 
     private fun loesen(stand: Kioskstand, text: String, fakten: FaktenQuelle) {
-        beendetMitNachweis = true
-        u.ablage.schreiben(stand.copy(aktiv = false))
+        // Wie N8: die Marke nur nach geschriebenem Zustand – sonst gilt der Kiosk weiter als aktiv und der folgende
+        // onLockTaskModeExiting heftet über den Zustand wieder an (statt ihn stillschweigend halb gelöst zu lassen).
+        if (u.ablage.schreiben(stand.copy(aktiv = false)).isSuccess) beendetMitNachweis = true
         aufraeumen(fakten)
         text(text, Vorgangsentscheidung.AUSFUEHREN)
     }
 
-    /** Restriktionen (Laufzeitwirkung, Besitzer `kiosk`) und Startbildschirm; liefert, was nicht wirkte. */
-    private fun nachziehen(fakten: FaktenQuelle): List<String> {
-        val r = laufzeit(Kiosk.restriktionenSetzen(), fakten)
+    /**
+     * Restriktionen je [strenge] (Laufzeitwirkung, Besitzer `kiosk`, K-04: bei STRENG mehr) und Startbildschirm;
+     * liefert, was nicht wirkte. Der Kiosk bleibt auch dann an (wie bisher), die Besitzliste führt den Rückbau.
+     */
+    private fun nachziehen(fakten: FaktenQuelle, strenge: KioskStrenge): List<String> {
+        val r = laufzeit(Kiosk.restriktionenSetzen(strenge), fakten)
         val home = u.geraet.startbildschirm(true)
         return listOfNotNull(
             "Restriktionen".takeUnless { r is Ergebnis.Ausgefuehrt && r.sollBestaetigt },
@@ -307,29 +376,15 @@ class Kioskpfad(
                 Triple(Vorgangsentscheidung.BRAUCHT_BESTAETIGUNG, beschreibung(a), e.urteil.codes)
             is Ergebnis.Ausgefuehrt -> Triple(Vorgangsentscheidung.AUSFUEHREN, beschreibung(a), emptyList())
         }
-        val z = zeile(vorgang, a.herkunft, entscheidung, "${beschreibung(a)}: $grund")
-        schreiben(z.copy(codes = codes.map { it.name }))
-        return e
+        val geschrieben = log.kopf(vorgang, a.herkunft, entscheidung.name, "${beschreibung(a)}: $grund", codes)
+        return e.mitProtokollausfall(geschrieben.isFailure)
     }
 
     private fun zeile(vorgang: Long, a: Auftrag.Kiosk, e: Vorgangsentscheidung, text: String): Result<Unit> =
-        schreiben(zeile(vorgang, a.herkunft, e, text))
+        log.kopf(vorgang, a.herkunft, e.name, text)
 
     private fun text(text: String, e: Vorgangsentscheidung) =
-        schreiben(zeile(uhr.laufMs(), Herkunft.REAKTION, e, text))
-
-    private fun zeile(vorgang: Long, h: Herkunft, e: Vorgangsentscheidung, text: String) = Protokollzeile(
-        art = Zeilenart.VORGANG,
-        vorgang = vorgang,
-        wandMs = uhr.wandMs(),
-        laufMs = uhr.laufMs(),
-        herkunft = h,
-        ergebnis = e.name,
-        text = text,
-    )
-
-    private fun schreiben(z: Protokollzeile): Result<Unit> =
-        runCatching { protokoll.schreiben(z) }.getOrElse { Result.failure(it) }
+        log.kopf(kennung.naechste(), Herkunft.REAKTION, e.name, text)
 
     companion object {
         private val UNLESBAR = Ergebnis.Verweigert("Fakten nicht lesbar", listOf(Pruefcode.FAKTEN_UNLESBAR))

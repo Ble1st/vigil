@@ -1,5 +1,31 @@
 # Stand Vigil
 
+**Kurzstatus (13.10.2026):** Version **0.9.7** (versionCode 20; Update-Probe 0.9.7-probe, vc 21), Meilenstein **M7
+Betriebsreife am Emulator abgeschlossen**; letzte Arbeit: 0.9.4–0.9.7 (E-111 Privates DNS, Bugfind H1/M1–M7/N1–N24,
+API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Verhalten am echten Gerät noch ungeprüft). Nächster Schritt **M9** (Release 1.0, Core-M6-Provisionierung) – Details je Stand unter
+„Offen“ und „Nächste Schritte“ am Ende, ausführliche Chronik direkt darunter, Erledigtes unter „Erledigt“.
+
+> **Widerspruch E-9 – Klärung durch den Nutzer nötig (nicht aufgelöst):** Dieser Kopf, „Offen“ **17**, „Nächste
+> Schritte“ und der Abschnitt „E-9: was der Nutzer vor M9 liefern muss“ führen E-9 (Release-Schlüssel, Fingerabdruck)
+> als **offen**; `CHANGELOG.md` (0.9.6) und `tools/release-fingerprint.txt` (enthält einen eingetragenen
+> Fingerabdruck) sagen, E-9 sei umgesetzt und der erste Release-Bau erfolgt. `~/.vigil-keys` ist auf der Maschine, auf
+> der dieser Stand zuletzt bearbeitet wurde (13.10.2026), **nicht vorhanden** – der Schlüssel ist von hier aus nicht
+> prüfbar (und wird von Agenten nie gelesen). Welche Aussage gilt, kann nur der Nutzer klären.
+
+**Bericht-Umsetzung Policies/Funk-Sperre (nach 0.9.7, Details `CHANGELOG.md` „Unveröffentlicht“):** P-01 (Marke nach
+Neustart begrenzt), P-02/P-03 (Reaktion: Trio nur beim Vervollständigen, Teilplan je ID, `Aenderungsplan.zurueckgestellt`),
+P-09/P-10 (PinBremse selber Boot = Laufuhr, Biometrie hebt keine Sperre auf), P-12 (Hinweis), P-13 (Absicherung
+`ABSICHERUNG`), P-15 (`VANDALISMUS_IDS` brauchen Nachweis), W-01 (`USB_BEI_SPERRE` immer, vertrautes AOA nur HINWEIS),
+W-15 (`Netzweg.NETZVERLUST_FREIGABE_MIN` = 60), V-1/V-2/V-6/F-03/F-06 (Diebstahl-Sperre: Hotspot-Texte,
+`Einstellwerte.hotspotBeiSperre`, `Eingang.SperrePruefen` nach 10 s, Boot fail-closed). **Nicht** am Gerät geprüft.
+
+**Funktionen F1/F3 (nach 0.9.7, Details `CHANGELOG.md` „Unveröffentlicht“):** F3 Patchstand-Wächter
+(`Waechter.PATCHSTAND`, 120/240 Tage, Befund ZUSTAND, WARNUNG zusätzlich Mitteilung; verdrahtet in
+`Dienste.systemwaechter()`), F1 befristete Lockerung (`kern/frist`, `Fristspeicher`, `Fristlauf`/`Fristtakte`,
+Auswahl und Liste auf der Richtlinienseite). **Nicht** am Gerät geprüft.
+
+## Statuschronik (ausführlich, bisheriger Kopf – unverändert übernommen)
+
 **Stand:** 11.10.2026 · Version **0.9.6 (versionCode 19; Update-Probe 0.9.6-probe, vc 20)** · **Meilenstein M7
 Betriebsreife am Emulator abgeschlossen** (Nachtest 0.8.1 grün, Bericht `GERAETETEST-VIGIL-081-2026-10-08.md`:
 Karte „Provisioning-Erststart“ auf API 35/36, Ausfall-Ablösung belegt). **0.8.3:** Bericht
@@ -38,6 +64,34 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 
 ## Erledigt
 
+### F2 Smart Lock / Trust Agents sperren – Unveröffentlicht
+
+- **Katalog:** `trust_agents_disabled` (FESTUNG, KEYGUARD_BIT, Risiko KOMFORTVERLUST, keine Prüfregel); Katalog jetzt
+  54 IDs (Kern 27: Alltag 16, Festung +9, Einzelschalter 2; Zusatz 7; Experte 20), 5 Keyguard-Bits.
+
+### Anzeige auf dem Sperrbildschirm (Offen 22) + DNS-Wächter-Boot-Zähler – Version 0.9.7 – 13.10.2026
+
+- **Funktion:** Einstellungen › „Anzeige auf dem Sperrbildschirm“ (`ui.einstellungen.AnzeigeSeite`, Route `Anzeige`):
+  Organisationsname (`setOrganizationName`, höchstens 60 Zeichen, einzeilig) und eigener Sperrbildschirm-Text
+  (`setDeviceOwnerLockScreenInfo`, höchstens 200 Zeichen, 3 Zeilen). Leer = Systemstandard (`null`). Der Systemsatz
+  „Dieses Gerät wird von … verwaltet“ ist system-gerendert, nur der Name darin ist änderbar – die Seite sagt das.
+- **Katalog:** `organization_name`, `lockscreen_info` (EXPERTE, Standard aus, DPM_METHODE, Risiko EMPFOHLEN; Experte
+  jetzt 20 = E-10-Grenze, Katalog 53 IDs, 22 DPM-Methoden). Die eingefrorenen Warden-Vektoren sind unberührt.
+- **Soll-Wert** in `:daten` (`Einstellwerte.organisationsname/sperrbildschirmText`, `WerteSpeicher`; Altdatei ohne
+  Felder = leer; ungültige Werte werden nie geschrieben, manipulierte Datei ⇒ fail-closed). Prüfung `Anzeigetexte`
+  (`:kern`): nur druckbare Zeichen, keine Steuer-/Formatzeichen, Zählung in Unicode-Zeichen.
+- **Ist-Regel:** „Wunsch im Merker **und** Gerät hat genau den Soll-Wert“ (Muster `auto_time` API 35); leer ≙ `null`.
+  Boot/6 h/App-Update stellen Abweichungen wieder her (Test `MassnahmenTest`).
+- **Nachweisregel:** wie `private_dns_enforced` – jede Wertänderung inkl. Zurücksetzen verlangt frische PIN
+  (`werteMitPin` → `Auftrag.Einzeln(id, true)` über den einen Pfad); Ausschalten der ID = Lockerung mit Nachweis.
+- **Datenschutz:** Klartext nur in `zustand/werte.json`; Protokoll/Log/`toString`: „Länge n ‹Prüfwert›“. `PRIVACY.md`
+  ergänzt, Seite warnt „auf dem gesperrten Gerät sichtbar – keine Geheimnisse“.
+- **DNS:** `Dnswaechter` in `Dienste.kt` mit `bootZaehler = zugriff::bootZaehler` verdrahtet.
+- **Debug:** `${X} anzeige_setzen` / `${X} anzeige_lesen` (nur `app/src/debug`).
+- **Version 0.9.7 (vc 20)**, Update-Probe vc 21. Screenshots `anzeige_hell/dunkel.png` neu, bestehende unverändert.
+- **Unverifiziert (kein Gerät/Emulator genutzt):** das genaue Android-Verhalten (Rücklesewert, Anzeige auf dem
+  Sperrbildschirm, Reaktion bei OEM-Abweichungen, `null` vs. leerer String) – siehe „Nächste Schritte“.
+
 ### API-35-Fix `auto_time` + NTP pausiert + Organisationsname-Recherche – Version 0.9.6 – 11.10.2026
 
 - **Fix (Offen 21 alt, Befund mittel):** `ZeitSchalter.schalten` (API 35) war beim Abschalten eine
@@ -52,7 +106,7 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   installiert (DO erhalten, Boot-Abgleich nach App-Update 9 Schritte 0 gescheitert, Protokoll
   intakt); Fix-Zyklus an/aus AUSGEFUEHRT; **Schalter „Automatische Einstellung“ entsperrt**
   (`enabled=true`, schaltet sichtbar um – mit vc 18 war er gesperrt); Force-Test: `settings put
-  global auto_time 0` hält (keine Rest-Policy); Soll-Abgleich 16 IDs grün; PIN 1234 bestätigt (kein
+  global auto_time 0` hält (keine Rest-Policy); Soll-Abgleich 16 IDs grün; PIN [Test-PIN] bestätigt (kein
   Fehlversuch); `screen_off_timeout` wieder 30000.
 - **Emulator-Live-Test grün** (vc 19, `emulator-5556`): install über vc 18, DO erhalten; Zyklus an
   (`ist=true`) / aus (`ist=false`) AUSGEFUEHRT; `ruecklesen auto_time` loggt (`ist=true imSoll=true`);
@@ -61,7 +115,7 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 - **NTP auskommentiert (Nutzer):** Offen 21 pausiert bis Android 16 auf dem Core-M6; verifiziert:
   **kein NTP-Code im Repo**, keine Aufrufstelle (grep-Beleg in Offen 21); M6 `ntp_server` leer.
 - **Recherche Organisationsname (Offen 22):** `setOrganizationName` (seit API 24, DO) änderbar +
-  systemseitig persistent; Umsetzung als wert-Richtlinie offen (wartet auf Nutzer-Go).
+  systemseitig persistent; Umsetzung in 0.9.7 (siehe oben).
 - Version jetzt 0.9.6 (vc 19).
 
 ### Tiefer Bugfind (Bericht `BERICHT-BUGFIND-2026-10-10.md`: H1, M1–M7, N1–N24) – Version 0.9.5 – 11.10.2026
@@ -865,9 +919,9 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   |---|---|---|---|---|
   | 25 | `Sperrautomaten.USB` (`usb_autolock_on_screen_off`) | Bildschirm aus ⇒ setzen; Entsperrt bzw. Bildschirm an **ohne** Sperrbildschirm ⇒ Eigenes zurück; Boot: gesperrt ⇒ setzen, sonst zurück | `Auftrag.Laufzeit(usb_autosperre, {usb_file_transfer [+ usb_data_signaling]})` | `zustand/besitz.json` |
   | 26 | Zubehör-Liste (Teil von #27) | `USB_DEVICE/ACCESSORY_ATTACHED` **nur entsperrt** | `Merken` (`vendor:product` bzw. `Hersteller\|Modell`, Name, Zeit; keine Seriennummer; ≤ 50, vertraute bleiben) | `zustand/zubehoer.json` |
-  | 27 | `UsbForensik` | `USB_STATE`-Flanke aus → an (Sticky-Anfang nur Grundlinie) bei **gesperrt**, 30-s-Entprellung | Zubehör-Modus sofort, sonst `Warten(3 s)` → vertrautes **AOA** verbunden ⇒ Zeile „vertrautes Zubehör ‹…› – kein Neustart“, sonst `USB_BEI_SPERRE` (GEFAHR) → Reaktionstabelle (Standard `NEUSTART_BFU` nur mit `forensik_schutz`) | Grundlinie im Prozess (wie Warden) |
+  | 27 | `UsbForensik` | `USB_STATE`-Flanke aus → an (Sticky-Anfang nur Grundlinie) bei **gesperrt**, 30-s-Entprellung | Zubehör-Modus sofort, sonst `Warten(3 s)` → `USB_BEI_SPERRE` (GEFAHR; bei verbundenem vertrautem **AOA** nur HINWEIS, W-01: die host-gesendete Kennung hebelt die Reaktion nicht aus) → Reaktionstabelle (Standard `NEUSTART_BFU` nur mit `forensik_schutz`) | Grundlinie im Prozess (wie Warden) |
   | 28 | Forensik-Neustart | Reaktion `NEUSTART_BFU` | `Neustartregel` (nur AFU, 1×/10 min, Anruf ⇒ übersprungen + Zeile); Merker **mit Anlass** vor dem Neustart (#37) | `neustart.json` (DE) |
-  | 29 | `Sperrautomaten.DIEBSTAHL` (`lockscreen_lockdown`) | wie #25 | `Auftrag.Laufzeit(diebstahl_sperre, {no_airplane_mode, no_config_location, no_config_wifi, no_config_bluetooth, no_config_tethering})` (Warden-Grundliste; WLAN-Schalter/mobile Daten erst mit Netzweg, Dl. 3) | `zustand/besitz.json` |
+  | 29 | `Sperrautomaten.DIEBSTAHL` (`lockscreen_lockdown`) | wie #25 | `Auftrag.Laufzeit(diebstahl_sperre, {no_airplane_mode, no_config_location, no_config_wifi, no_config_bluetooth, no_config_tethering})` (Warden-Grundliste; `no_config_tethering` **beendet einen laufenden Hotspot** (AOSP `Tethering`), ohne Wiederherstellung – abschaltbar mit `Einstellwerte.hotspotBeiSperre`; Display aus ohne bestätigte Sperre prüft nach 10 s erneut, V-6; WLAN-Schalter/mobile Daten erst mit Netzweg, Dl. 3) | `zustand/besitz.json` |
   | 30 | `Inaktivitaet` (`inactivity_reboot`) | Entsperrt ⇒ Alarm jetzt + N min (ELAPSED); Boot/Dienststart: gültiger Termin bleibt, sonst neu; Alarm: gesperrt ∧ AFU ∧ kein Anruf ⇒ `Neustart`, Anruf/ausgeblieben ⇒ Folgeversuch 5 min (≤ 3), nicht gesperrt/BFU ⇒ neu planen; zu früher Alarm wirkt nicht | `Planen`/`Neustart`/`Zeile` | `zustand/termine.json` |
   | 31 | `TaeglicherNeustart` (`daily_reboot`, Experte) | Alarm (RTC) ⇒ nächster Tag planen, dann nur gesperrt ∧ AFU ∧ kein Anruf ⇒ `Neustart`, sonst Zeile „ausgelassen … nächster Termin morgen HH:MM“; Boot/Zeitwechsel ⇒ neu planen | `Planen`/`Neustart`/`Zeile` | `zustand/termine.json` |
   | 50 | `Terminheilung` | 6-h-Lauf, Boot-Abgleich, Dienststart, jedes Bildschirm aus/Entsperren | aktiver Alarm ohne `PendingIntent` (`FLAG_NO_CREATE`) oder > 1 h überfällig ⇒ neu planen **mit gespeichertem Zeitpunkt** (nie verschieben); inaktiv ⇒ absagen | `zustand/termine.json` |
@@ -900,7 +954,7 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 - Tests: gesamt **666** (626 Unit + 40 Konsist, 1 abgeschaltet; vorher 640); neu u. a. **PA-U1/PA-D1** (Sperr-Automaten mit echtem
   Pfad: nie Fremdes gelockert, Soll unverändert, Vorgesetztes bleibt, nach ENTSPERRT Besitzlisten leer), **PA-N1**
   (Automatik-Neustart ≤ 1/10 min, nie Anruf, nie BFU, Merker mit Anlass), **PA-I1** (Entsperren plant, Neustart nur
-  gesperrt), **PA-F1** (vertrautes AOA ⇒ kein Ereignis, OTG/PC nie), Forensik-Flanke/3 s/Entprellung, Folgeversuche,
+  gesperrt), **PA-F1** (vertrautes AOA ⇒ nur Stufe HINWEIS, OTG/PC nie; W-01), Forensik-Flanke/3 s/Entprellung, Folgeversuche,
   täglich, Selbstheilung (nie verschieben, überfällig), Robolectric `AlarmeTest` (ShadowAlarmManager: ELAPSED/RTC,
   ersetzen, absagen, reservierte nie, Empfänger nicht exportiert, Ortszeit), Speicher (Termine, Zubehör, Merker,
   Werte), E-71/E-72/E-73, Gesamtlauf plant Termine nach Aufträgen. Zeilen `main`: `:kern` 8 361 (vorher 7 414),
@@ -1586,7 +1640,7 @@ gesperrt true --es aoa 'Vigil|Testradio'"`.
 | Befehl | Extras | Wirkung |
 |---|---|---|
 | `signal` | `--es art BILDSCHIRM_AUS\|BILDSCHIRM_AN\|ENTSPERRT\|BOOT`, optional `--ez gesperrt true\|false` | ein Automaten-Eingang: `signal … → <besitzer> setzen\|zurücknehmen [...]: AUSGEFUEHRT\|VERWEIGERT … besitz=[…]`, danach `besitzliste: {…}` |
-| `usb_state` | `--ez connected true --ez gesperrt true`, optional `--ez zubehoer true`, `--es aoa '<Hersteller\|Modell>'` | Grundlinie „keine Daten“, dann die Flanke; `→ warte 3000 ms`, nach 3 s (Tag `VigilAutomatik`) `Ereignis USB_BEI_SPERRE/GEFAHR` oder „Forensik-Schutz: vertrautes Zubehör ‹…› – kein Neustart“; `aoa` gilt nur für diesen Befehl als verbunden |
+| `usb_state` | `--ez connected true --ez gesperrt true`, optional `--ez zubehoer true`, `--es aoa '<Hersteller\|Modell>'` | Grundlinie „keine Daten“, dann die Flanke; `→ warte 3000 ms`, nach 3 s (Tag `VigilAutomatik`) `Ereignis USB_BEI_SPERRE/GEFAHR` (bei vertrautem AOA `/HINWEIS`, Nutzlast nennt den Prüfwert; die Reaktion läuft weiter); `aoa` gilt nur für diesen Befehl als verbunden |
 | `zubehoer_merken` | `--es kennung '<k>'`, optional `--es name <n>` | wie Anstecken bei entsperrtem Gerät (Liste `zustand/zubehoer.json`) |
 | `zubehoer_vertrauen` | `--es kennung '<k>'`, optional `--ez vertraut false` | **Debug ohne PIN** (`src/main`: Seite Automatik, Dl. 4); `Success(false)` = Kennung unbekannt |
 | `zubehoer` | – | je Eintrag `zubehoer <k> name=… aoa=… vertraut=… gesehen=…` |
@@ -1683,6 +1737,8 @@ de.ble1st.vigil sh -c 'cat > files/probe.apk'"`.
 |---|---|---|
 | `${X} update_pruefen` | `--es datei probe.apk` | wie „APK wählen“ ohne SAF: Kopie, Hash 1, Log `update_pruefen probe.apk: ERLAUBT\|VERWEIGERT groesse=… sha256=…` und je Regel `regel <REGEL> <ERFUELLT\|VERLETZT\|OFFEN>: <Klartext>`; Zeile SICHERHEIT „Selbstupdate geprüft …“ |
 | `${X} update_installieren` | `--es datei probe.apk --ez freigabe true` | prüfen und **ohne PIN** installieren (die Debug-Freigabe ersetzt den Nachweis; ohne `freigabe true` nur Prüfung). Log `update_installieren (Debug-Freigabe statt PIN): Gestartet(sessionId=…)`; danach startet Android Vigil neu |
+| `${X} anzeige_setzen` | `--es name <Text>` und/oder `--es text <Text>` (Zeilen mit `\n`), `--ez name_leer true` / `--ez text_leer true` | 0.9.7: validiert, schreibt den Soll-Wert **ohne PIN** und führt `Einzeln(id, true)` je geänderter ID aus; Log nur Länge + Prüfwert (`anzeige_setzen organization_name: …`), danach Rücklesen |
+| `${X} anzeige_lesen` | – | 0.9.7: Soll und Gerät beider Werte (Länge + Prüfwert), Rücklesen der ID und Soll-Zugehörigkeit |
 | `${X} update_stand` | – | `update_stand: <Name> (<vc>) do=… offen=… letztes=<Ergebnis> start=… pruefung=…` |
 | `${X} integritaet_jetzt` | – | `integritaet_jetzt: release=false debuggable=true debugger=false signer=1 erwartet=leer ⇒ KEIN_FINGERABDRUCK stufe=null eigener=… befunde=[]` (am Emulator erwartet) |
 | `${X} exit_gruende` | – | rohe Prozessenden `exit grund=… art=… status=… zeit=… vc=… beschreibung=…` und `exit_gruende Erfassung: Prozessenden: n neu, Mitteilung ja\|nein` |
@@ -2105,7 +2161,7 @@ Fingerabdruck einrichten (V-M5-08, `adb -e emu finger touch`), SIM-Frist mit ech
 der Pfeffer-Schlüssel „nur entsperrt“ (E-36) unter echter Sperre.
 
 **Umsetzung (Freigabe erteilt durch den Nutzer am 10.10.2026):** `tools/emulator.sh displaysperre [pin]` setzt die
-Test-Sperr-PIN per `locksettings set-pin` (PIN-Default `123456`, überschreibbar per zweitem Argument oder
+Test-Sperr-PIN per `locksettings set-pin` (PIN-Default siehe `tools/emulator.sh`, überschreibbar per zweitem Argument oder
 `VIGIL_TEST_PIN`; im Bericht nur „Test-Sperr-PIN“), prüft `${A} fakten` ⇒ `displaysperre=true` und `deviceOwner=true`
 und speichert den Snapshot **`vigil-do-gesperrt`** (angelegt am 10.10.2026 auf AVD `vigil-api35`; Grundlage: `reset`
 auf `vigil-do-basis` + provisionieren, Debug-APK 0.8.3 versionCode 11). `tools/emulator.sh displaysperre-aufraeumen
@@ -2371,6 +2427,10 @@ Datenpartition und verweigert bei `vigil-api35` (Basis-Snapshot) ohne `--ja-loes
 
 ### E-9: was der Nutzer vor M9 liefern muss
 
+> **Widerspruch, Klärung durch den Nutzer nötig:** Laut `CHANGELOG.md` 0.9.6 und `tools/release-fingerprint.txt` sind
+> die Schritte 1–2 bereits erfolgt (Fingerabdruck eingetragen, erster Release-Bau). Diese Liste und der Kopf führen sie
+> als offen. Nicht aufgelöst; `~/.vigil-keys` ist auf dieser Maschine nicht vorhanden (13.10.2026).
+
 1. Vigil-Release-Schlüssel erzeugen und offline sichern (`docs/RELEASE-SCHLUESSEL.md` §1), `~/.vigil-keys/keystore.properties`
    anlegen (§3).
 2. SHA-256 des Zertifikats als eine Zeile in `tools/release-fingerprint.txt` committen (§2) – erst dann bauen
@@ -2452,6 +2512,9 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     (`GERAETETEST-VIGIL-BUGFIND-2026-10-11.md`).
 17. **E-9** Release-Schlüssel (Nutzer, Anleitung `docs/RELEASE-SCHLUESSEL.md`): bis dahin bricht `assembleRelease` ab
     und die Signatur-Selbstprüfung zeigt „kein Release-Fingerabdruck hinterlegt“.
+    **Widerspruch, Klärung durch den Nutzer nötig:** `CHANGELOG.md` 0.9.6 und `tools/release-fingerprint.txt`
+    (Fingerabdruck eingetragen) sagen, E-9 sei erledigt; dieser Eintrag und der Kopf führen es als offen.
+    `~/.vigil-keys` ist auf dieser Maschine nicht vorhanden (Stand 13.10.2026) – nicht prüfbar.
 18. ~~M7 Dl. 2~~ – umgesetzt (0.8.0); Sonnet-Test „Emulatortest M7 (Gesamt)“ grün mit Befunden
     (`GERAETETEST-VIGIL-M7-2026-10-08.md`), Befunde in 0.8.1 behoben; Nachtest „Provisioning-Erststart“ (API 35 und 36) grün
     (`GERAETETEST-VIGIL-081-2026-10-08.md`), Restbefunde in 0.8.2 behoben – am Core-M6 bei der adb-Provisionierung
@@ -2500,7 +2563,10 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     des Tests: Der Core-M6 läuft derzeit mit erzwungener automatischer Zeit (Schalter gesperrt) – entspricht
     dem Soll-Zustand „an“; eine Rücknahme ist ohne Fix nicht möglich.
     -->
-22. **Organisationsname auf dem Sperrbildschirm (Nutzer-Frage 11.10., Recherche):** Änderbar über
+22. **~~Organisationsname auf dem Sperrbildschirm~~ – umgesetzt in 0.9.7 (Organisationsname **und** eigener
+    Sperrbildschirm-Text, Katalog `organization_name`/`lockscreen_info`, Seite „Anzeige auf dem Sperrbildschirm“;
+    Details unter „Erledigt“). Offen bleibt nur die Gerätebeobachtung (Nächste Schritte). Ursprüngliche Recherche
+    (Nutzer-Frage 11.10.):** Änderbar über
     `DevicePolicyManager.setOrganizationName(admin, name)` – seit **API 24**, nur Device Owner,
     `getOrganizationName(admin)` liest ihn zurück (javap + `api-versions.xml` API 37 bestätigt). Der Name
     wird auf dem Sperrbildschirm angezeigt; ohne Namen zeigt AOSP den Default „Dieses Gerät gehört deiner
@@ -2511,14 +2577,17 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
     bietet **keinen** Shell-Setter (Kommandoliste geprüft) – Live-Test erst bei Umsetzung. **Umsetzung
     (offen, wartet auf Nutzer-Go):** Katalog-ID `organization_name` (EXPERTE) als wert-Richtlinie:
     `dpm("organization_name", ist={ getOrganizationName(admin)?.toString() == sollWert }, setzen={
-    setOrganizationName(admin, sollWert) })` + UI-Feld + Wächter-Abgleich; optional `setOrganizationColor`.
+    setOrganizationName(admin, sollWert) })` + UI-Feld + Wächter-Abgleich; optional `setOrganizationColor`
+    (Letzteres weiterhin nicht umgesetzt).
 
 ## Nächste Schritte
 
 - **NTP wieder einschalten, sobald Android 16 auf dem Core-M6 ist** (API-Erstprüfung; Offen 21 ist
   auskommentiert, es gibt keinen NTP-Code und keine Aufrufstelle).
-- **Organisationsname umsetzen** (Offen 22: `setOrganizationName`, seit API 24, DO) – wartet auf
-  Nutzer-Go.
+- **Anzeige auf dem Sperrbildschirm am Gerät prüfen** (Emulator und Core-M6, vc 20): `${X} anzeige_setzen --es name
+  … --es text …`, Rücklesen mit `anzeige_lesen`, Sperrbildschirm ansehen (Systemsatz, Text), Zurücksetzen,
+  Abgleich nach Abweichung (`cmd`-Setter gibt es nicht – Abweichung nur über die App erzeugbar). Bisher nur durch
+  Unit-/Robolectric-Tests mit `FakeDpmZugriff` belegt.
 - Debug-Befund beobachten: `ruecklesen auto_time` lieferte am Core-M6 **keine Logzeile** (andere IDs
   schon) – siehe `GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md` Befund B2.
 - **M7 am Emulator abgeschlossen** (0.8.2; 0.8.3: Bericht-Verbesserungen V-01…V-17; E-20: Snapshot
@@ -2531,4 +2600,4 @@ expedited hat ein Kontingent, deshalb nur bei Ausfall, nicht dauerhaft.
   `Auftrag.Uebernahme`/`Herkunft.UEBERNAHME` (E-27: Ist ⇒ Soll, nur einschalten) samt Planung. Fehlt: Verdrahtung
   Signal ⇒ `Auftrag.Uebernahme` + Protokollzeile, Warden-Seite (Übergabeknopf oder Shell-Weg, eigener Auftrag mit
   Nutzerfreigabe), Karte V-M9-01 auf `vigil-api35` (Warden als DO, dann Übergabe, Rücklesen, Neustart).
-- Rückfragen an den Nutzer nur für E-9.
+- Rückfragen an den Nutzer nur für E-9 (**Widerspruch Kopf/Offen 17 ↔ CHANGELOG 0.9.6/`tools/release-fingerprint.txt` klären**).

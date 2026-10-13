@@ -25,14 +25,18 @@ object Pruefstelle {
 
     fun bewerten(anfrage: Anfrage, f: Fakten): Urteil {
         val ausstiege = ausstiege(f)
+        val kioskAusstiege = kioskAusstiege(f)
         val s = Sammler()
         when (anfrage) {
             is Anfrage.Einzeln -> aenderung(s, anfrage.aenderung, f, zielmenge = false, einzeln = true)
             is Anfrage.Profil -> aenderung(s, anfrage.aenderung, f, zielmenge = true, einzeln = false)
-            is Anfrage.Reaktion -> aenderung(s, anfrage.aenderung, f, zielmenge = true, einzeln = false)
+            // P-02: Die Reaktion prüft das Trio nur beim Vervollständigen – ein alter Export oder 0 Codes bei
+            // schon vollständigem Trio darf die Schutzreaktion nicht blockieren (L5 prüft weiter die Zielmenge).
+            is Anfrage.Reaktion ->
+                aenderung(s, anfrage.aenderung, f, zielmenge = true, einzeln = false, trioZielmenge = false)
             is Anfrage.Abgleich -> abgleich(s, anfrage.aenderung, f, ausstiege)
-            is Anfrage.KioskScharf -> L02Kiosk.scharf(s, anfrage, f, ausstiege)
-            Anfrage.KioskBoot -> L02Kiosk.boot(s, f, ausstiege)
+            is Anfrage.KioskScharf -> L02Kiosk.scharf(s, anfrage, f, kioskAusstiege)
+            Anfrage.KioskBoot -> L02Kiosk.boot(s, f, kioskAusstiege)
             is Anfrage.PaketeSperren -> L03Pakete.pakete(s, anfrage, f)
         }
         // Reaktion, Abgleich und Kiosk-Boot haben keinen Dialog: BESTÄTIGEN gilt dort als VERWEIGERN.
@@ -53,13 +57,35 @@ object Pruefstelle {
         return listOf(pin, codes, bio, notweg).count { it }
     }
 
-    /** `zielmenge`: Profil und Reaktion (L1-Trio, L5 prüfen die Zielmenge); `einzeln`: nur dort L7 mit Wort. */
-    private fun aenderung(s: Sammler, a: Aenderung, f: Fakten, zielmenge: Boolean, einzeln: Boolean) {
+    /**
+     * K-01: Zahl der Ausstiege, die der **Kiosk** wirklich akzeptiert – nur PIN (gesetzt, Speicher lesbar) und
+     * Wiederherstellungscode (≥ 1). Der Kiosk-Ausstieg (`Kioskpfad`, E-89) verweigert Biometrie, und die Displaysperre
+     * ist dort kein Nachweis; beide zählen hier bewusst **nicht** (sonst: PIN vergessen, 0 Codes, Biometrie da ⇒
+     * Aussperrung). Grundlage von L2B (scharf, Boot). Immer ≤ [ausstiege]; das Urteil nennt weiter [ausstiege].
+     */
+    fun kioskAusstiege(f: Fakten): Int {
+        val pin = f.pinGesetzt && f.pinSpeicherLesbar == true
+        val codes = (f.codesUebrig ?: 0) >= 1
+        return listOf(pin, codes).count { it }
+    }
+
+    /**
+     * `zielmenge`: Profil und Reaktion (L1-Trio, L5 prüfen die Zielmenge); `trioZielmenge`: nur das Profil prüft
+     * die Rückwege auch bei schon vollständigem Trio (P-02); `einzeln`: nur dort L7 mit Wort.
+     */
+    private fun aenderung(
+        s: Sammler,
+        a: Aenderung,
+        f: Fakten,
+        zielmenge: Boolean,
+        einzeln: Boolean,
+        trioZielmenge: Boolean = zielmenge,
+    ) {
         val neu = a.neu
         if (neu.isEmpty()) return // reine Lockerung: kann nie aussperren
         val vorher = a.vorher + f.kioskEigene
         val nachher = a.nachher + f.kioskEigene
-        L01Trio.pruefen(s, vorher, nachher, f, zielmenge)
+        L01Trio.pruefen(s, vorher, nachher, f, trioZielmenge)
         L01Adb.pruefen(s, neu, nachher)
         L03Pakete.richtlinie(s, neu, f)
         L04Eingabe.pruefen(s, neu, f)

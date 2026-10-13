@@ -11,8 +11,21 @@ import de.ble1st.vigil.kern.modell.Pruefcode
  * nie pausiert oder versteckt werden – der Notruf bleibt immer erreichbar (Plan §4.5).
  */
 internal object L03Pakete {
-    /** Feste System-Pakete (AOSP-Namen). */
-    val SYSTEM_PAKETE: Set<String> = setOf("com.android.settings", "com.android.systemui")
+    /**
+     * Feste System-Pakete (AOSP-Namen). C-08/P-14: außer Einstellungen und Systemoberfläche auch die Telefonie- und
+     * Notfall-Basis – Telefon-Dienst (`phone`), Telecom (`server.telecom`), Telefonie-Provider und die Play-Dienste
+     * (Standort-/Notruf-Ortung ELS, Push, FRP). Pausieren oder Rechte-Entzug träfe sonst den Notruf. Dieselben
+     * Namen schützt Android teils selbst; eine rollenbasierte Auflösung (`RoleManager`) wäre robuster, ist aber
+     * eine Geräteabfrage (Port) und hier bewusst nicht gebaut.
+     */
+    val SYSTEM_PAKETE: Set<String> = setOf(
+        "com.android.settings",
+        "com.android.systemui",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.providers.telephony",
+        "com.google.android.gms",
+    )
 
     /** Die kritischen Pakete; `null`, wenn ein nötiger Fakt fehlt (auch `notfallPakete`). */
     fun kritische(f: Fakten): Set<String>? {

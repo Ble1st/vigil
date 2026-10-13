@@ -18,8 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +60,9 @@ fun PinPunkte(anzahl: Int, modifier: Modifier = Modifier) {
  * Ziffernblock für PIN-Eingaben ohne Tastatur-App (Plan §3.3: „keine IME für PIN“ – eine fremde Tastatur sieht
  * die PIN nie). Tasten ≥ 64 dp hoch, tonale Akzentfläche (`taste`), runde Form. Unten links Löschen, unten rechts
  * die Bestätigung ([bestaetigen], Verb zuerst).
+ *
+ * **S-06 Tapjacking:** Solange der Ziffernblock sichtbar ist, verwirft die Ansicht Berührungen, wenn ein anderes
+ * Fenster sie verdeckt (`filterTouchesWhenObscured`) – ein Overlay kann keine PIN „mittippen“.
  */
 @Composable
 fun PinZiffernblock(
@@ -70,6 +75,12 @@ fun PinZiffernblock(
     bestaetigenAktiv: Boolean = true,
 ) {
     val reihen = listOf("123", "456", "789")
+    val ansicht = LocalView.current
+    DisposableEffect(ansicht) {
+        val vorher = ansicht.filterTouchesWhenObscured
+        ansicht.filterTouchesWhenObscured = true
+        onDispose { ansicht.filterTouchesWhenObscured = vorher }
+    }
     Column(
         modifier = modifier.widthIn(max = 360.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.s),

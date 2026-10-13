@@ -101,6 +101,32 @@ class ArchitekturTest {
     )
 
     /**
+     * S-08: Vigil baut **nie** selbst eine Netzverbindung auf (Datenschutz, `PRIVACY.md`: kein Netzcode). Das Recht
+     * `INTERNET` steht allein im Manifest von `:geraet`, weil die DPM-Prüfung des strengen Private DNS in diesem
+     * Prozess einen TLS-Handshake macht – das ist Systemcode, kein Vigil-Code. Geprüft wird der Quelltext ohne
+     * Kommentare und Zeichenketten in `src/main` aller Module; `android.net.*` (`ConnectivityManager`,
+     * `NetworkCapabilities`, `Uri`) ist erlaubt, `java.net`, `HttpURLConnection`, OkHttp, Ktor und `android.net.http`
+     * nicht. Es gibt bewusst keine Ausnahmeliste: der Code erfüllt die Regel ohne Ausnahmen.
+     */
+    @Test
+    fun `kein Netzcode in der Produktion`() = erwarteLeer(
+        "kein java.net/HttpURLConnection/OkHttp/Ktor in src/main (S-08)",
+        produktion().filter { d -> NETZCODE.containsMatchIn(nurCode(d.text)) }.map { it.path },
+    )
+
+    @Test
+    fun `Netzcode-Regel erkennt Importe und Verbindungsklassen, aber keine Kommentare, Texte oder android-net`() {
+        assertTrue(NETZCODE.containsMatchIn(nurCode("import java.net.URL")))
+        assertTrue(NETZCODE.containsMatchIn(nurCode("val c = URL(u).openConnection() as HttpsURLConnection")))
+        assertTrue(NETZCODE.containsMatchIn(nurCode("import javax.net.ssl.SSLSocket")))
+        assertTrue(NETZCODE.containsMatchIn(nurCode("import okhttp3.OkHttpClient")))
+        assertTrue(NETZCODE.containsMatchIn(nurCode("import android.net.http.HttpEngine")))
+        val harmlos = "// java.net.URL\n/* HttpURLConnection */ val t = \"java.net\"\n" +
+            "import android.net.ConnectivityManager\nimport android.net.Uri\nimport android.net.NetworkCapabilities"
+        assertFalse(NETZCODE.containsMatchIn(nurCode(harmlos)))
+    }
+
+    /**
      * Plan §6.4 Regel 2 (Vorbereitung des Warden-`AenderungsWegeTest`): Setz-Aufrufe auf den Ports `Geraet` und
      * `Massnahme` (`.setzen(`) nur im einen Änderungspfad und in den namentlich erlaubten Stellen. Geprüft wird
      * der Quelltext ohne Kommentare und Zeichenketten in `src/main` **aller** Module (ohne `:testing`, dessen
@@ -621,10 +647,13 @@ class ArchitekturTest {
 
         // JDK-Kryptografie nur für die PIN-Hash-Logik (sicherheit/PinHash.kt, M1 Dl. 2): PBKDF2, zeitkonstanter
         // Vergleich, Base64 – Teil der JVM, kein Android, keine Fremdbibliothek. Keystore/Zufall bleiben Ports.
+        // B-02: HMAC-SHA-256 für die Prüfwerte (waechter/Pruefsalz.kt, Schlüssel kommt als Bytes von außen).
+        // B-03/B-04: JDK-Unicode (Normalizer, BreakIterator) für die Anzeigetexte (modell/Anzeigetexte.kt).
         val KERN_ERLAUBT = listOf(
             "kotlin.", "kotlinx.serialization.", "de.ble1st.vigil.kern.",
             "javax.crypto.SecretKeyFactory", "javax.crypto.spec.PBEKeySpec", "java.security.MessageDigest",
-            "java.util.Base64",
+            "java.util.Base64", "javax.crypto.Mac", "javax.crypto.spec.SecretKeySpec",
+            "java.text.Normalizer", "java.text.BreakIterator",
         )
         val GEHEIMNISTRAEGER = setOf("PinNachweis", "Code", "PinHash")
         val VERBOTEN_FUER_UI = listOf(
@@ -770,6 +799,12 @@ class ArchitekturTest {
                 "der eine Änderungspfad: Prüfstelle, Nachweis, Soll und Protokoll vor jedem Setzen",
             "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/DpmGeraet.kt" to
                 "Implementierung des Ports Geraet: reicht Geraet.setzen an genau eine Maßnahme weiter (M2)",
+        )
+
+        /** Netzcode (S-08): `java.net`/`javax.net`, `HttpURLConnection`, OkHttp, Ktor, `android.net.http`, Apache. */
+        val NETZCODE = Regex(
+            """(?<![\w.])(?:java|javax)\.net\b|\b(?:Https?)?URLConnection\b|\bokhttp3\b|\bio\.ktor\b""" +
+                """|\bandroid\.net\.http\b|\borg\.apache\.http\b""",
         )
 
         /** Systemdienste mit Settern (Plan §6.4 Regel 1). */

@@ -4,7 +4,10 @@
      watch-login: onPasswordFailed/Succeeded (Fehlversuche).
      force-lock: lockNow. disable-keyguard-features, disable-camera: Katalog.
      Bewusst KEIN wipe-data (E-8: kein eigener Löschcode).
-     support-transfer-ownership: Übergabe Warden → Vigil per transferOwnership (E-1, nach Emulator-Nachweis). -->
+     support-transfer-ownership: Übergabe Warden → Vigil per transferOwnership (E-1, nach Emulator-Nachweis).
+     S-11/C-14: nur die Zielseite der Übergabe; der Empfang (`onTransferOwnershipComplete`) ist nur als Signal
+     verdrahtet, `Auftrag.Uebernahme` hat keinen produktiven Einstieg. Entfernen, sobald die Migration
+     abgeschlossen oder verworfen ist – ohne diese Deklaration kann Vigil kein Übergabeziel sein. -->
 <device-admin>
     <support-transfer-ownership />
     <uses-policies>

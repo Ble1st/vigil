@@ -145,4 +145,11 @@ enum class Waechter(val titel: String) {
      * 6-h-Takt.
      */
     DNS_GESUNDHEIT("Private DNS"),
+
+    /**
+     * F3 Sicherheitspatch (`Build.VERSION.SECURITY_PATCH`): Alter gegen feste Schwelle (HINWEIS/WARNUNG, die Uhr ist
+     * nicht vertrauenswürdig), Update und Zurücksetzen des Patchstands (Rollback ist verdächtig); nicht lesbar ⇒
+     * Ausfall.
+     */
+    PATCHSTAND("Sicherheitspatch"),
 }

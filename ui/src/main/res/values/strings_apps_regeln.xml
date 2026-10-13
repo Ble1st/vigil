@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps: dynamische Regeln je App, Filter und Suche (Pro-App-Menü Paket 1) -->
+    <string name="apps_filter_alle">Alle</string>
+    <string name="apps_filter_abweichung">Abweichung</string>
+    <string name="apps_filter_pausiert">Pausiert</string>
+    <string name="apps_filter_auffaellig">Auffällig</string>
+    <string name="apps_filter_vertraut">Vertraut</string>
+    <string name="apps_suche">Apps suchen</string>
+    <string name="apps_suche_nichts">Keine App passt zu Filter und Suche.</string>
+    <string name="apps_aktivitaet">Aktivität</string>
+    <string name="apps_regel_ausfuehren">Ausführen</string>
+    <string name="apps_regel_ausfuehren_hinweis">Verboten heißt pausiert: die App startet nicht. Pausieren geht ohne PIN, Freigeben nur mit PIN.</string>
+    <string name="apps_regel_vertrauen">Vertrauen</string>
+    <string name="apps_regel_vertrauen_hinweis">Vertraute Apps lässt die App-Prüfung in Ruhe. Vertrauen geben geht nur mit PIN, entziehen ohne.</string>
+    <string name="apps_regel_recht_hinweis">Je Recht: Verweigern geht ohne PIN, Zurückgeben nur mit PIN. Sensorrechte (Kamera, Mikrofon, Standort) kann Vigil nur verweigern.</string>
+    <string name="apps_zustand_erlaubt">Erlaubt</string>
+    <string name="apps_zustand_verboten">Verboten</string>
+    <string name="apps_zustand_standard">Standard</string>
+    <string name="apps_quelle_geerbt">Geerbt</string>
+    <string name="apps_quelle_ueberschrieben">Überschrieben</string>
+    <string name="apps_aktion_pausieren">Pausieren</string>
+    <string name="apps_aktion_verweigern">Verweigern</string>
+    <string name="apps_aktion_zurueckgeben">Zurückgeben (mit PIN)</string>
+    <string name="apps_aktion_beschreibung">%1$s: %2$s</string>
+    <string name="apps_zuruecksetzen">Zurücksetzen</string>
+    <string name="apps_zuruecksetzen_pin">Zurücksetzen (mit PIN)</string>
+    <string name="apps_abweichung">Abweichung: Vorgabe und Gerät stimmen nicht überein. Vigil stellt es beim nächsten Abgleich wieder her.</string>
+    <string name="apps_geschuetzt">Geschützt: Vigil pausiert oder beschränkt diese App nie (Notfall, Telefon, Startbildschirm, Tastatur).</string>
+    <string name="apps_vertraut_rechte">Vertraute App: Vigil entzieht keine Rechte.</string>
+    <string name="apps_fremd_pausiert">Nicht von Vigil pausiert – Vigil gibt sie nicht frei.</string>
+</resources>

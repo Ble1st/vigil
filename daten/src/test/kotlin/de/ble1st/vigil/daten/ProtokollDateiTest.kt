@@ -1,7 +1,9 @@
 package de.ble1st.vigil.daten
 
+import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.Endebefund
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
+import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -9,6 +11,7 @@ import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import de.ble1st.vigil.kern.protokoll.ProtokollDatei
 import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollschreiber
@@ -305,5 +308,31 @@ class ProtokollDateiTest {
         // auch ohne Datei: erfolgreich (idempotent)
         w.protokoll.loeschen().getOrThrow()
         assertTrue(w.datei.leer())
+    }
+
+    @Test
+    fun `loeschen entfernt ueber beimLoeschen auch das Netzprotokoll - scheitert es, bleibt die Kette`() {
+        val netz = NetzprotokollSpeicher(File(tmp.root, "netz/netzprotokoll.jsonl"))
+        val jetzt = 1_800_000_000_000L
+        netz.anhaengen(listOf(Netzeintrag(jetzt, "com.app", Netzeintrag.DNS, "beispiel.de")), jetzt).getOrThrow()
+        val w = welt()
+        val p = DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { netz.loeschen() })
+        p.eintragen(w.eintrag("eins")).getOrThrow()
+        assertEquals(1, netz.eintraege().size)
+        p.loeschen().getOrThrow()
+        assertTrue(w.datei.leer())
+        assertTrue(netz.eintraege().isEmpty())
+        assertFalse(File(tmp.root, "netz/netzprotokoll.jsonl").exists())
+
+        // Scheitert das Löschen der weiteren Ablage: Fehler, Kette bleibt (erneut versuchbar).
+        val kaputt = DatenProtokoll(
+            w.datei,
+            w.schluessel,
+            w.uhr,
+            beimLoeschen = { Result.failure(IllegalStateException("x")) },
+        )
+        kaputt.eintragen(w.eintrag("zwei")).getOrThrow()
+        assertTrue(kaputt.loeschen().isFailure)
+        assertFalse(w.datei.leer())
     }
 }

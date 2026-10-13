@@ -25,6 +25,7 @@ import de.ble1st.vigil.daten.speicher.EinfuehrungSpeicher
 import de.ble1st.vigil.daten.speicher.ExportSpeicher
 import de.ble1st.vigil.daten.speicher.FehlversuchSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
+import de.ble1st.vigil.daten.speicher.Fristspeicher
 import de.ble1st.vigil.daten.speicher.GesundheitSpeicher
 import de.ble1st.vigil.daten.speicher.GrundlinienSpeicher
 import de.ble1st.vigil.daten.speicher.Hochwassermarke
@@ -35,6 +36,7 @@ import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
 import de.ble1st.vigil.daten.speicher.NotfallSpeicher
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
+import de.ble1st.vigil.daten.speicher.Pruefsalzspeicher
 import de.ble1st.vigil.daten.speicher.SicherheitsprotokollSpeicher
 import de.ble1st.vigil.daten.speicher.Terminspeicher
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
@@ -71,7 +73,13 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
 
     /** `vigil_protokoll_sig` (E-45, ECDSA statt HMAC): erzeugen nur bei leerer Protokolldatei (nach dem Ausweg). */
     val protokollSchluessel: KeystoreProtokollSchluessel = KeystoreProtokollSchluessel(quelle) { protokollDatei.leer() }
-    val protokoll: DatenProtokoll = DatenProtokoll(protokollDatei, protokollSchluessel, uhr)
+    val protokoll: DatenProtokoll = DatenProtokoll(
+        protokollDatei,
+        protokollSchluessel,
+        uhr,
+        // „Protokoll löschen“ (E-108) entfernt auch das Netzprotokoll (Paketnamen, Ziele, Zeitpunkte).
+        beimLoeschen = { netzprotokoll.loeschen() },
+    )
     val start: DatenStart = DatenStart(protokoll, uhr)
 
     /**
@@ -100,6 +108,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
     val termine: Terminspeicher = Terminspeicher(File(orte.zustand, "termine.json"))
+
+    /** F1: Merker der befristeten Lockerungen (nur IDs und Zeiten). */
+    val fristen: Fristspeicher = Fristspeicher(File(orte.zustand, "fristen.json"))
     val zubehoer: Zubehoerliste = Zubehoerliste(File(orte.zustand, "zubehoer.json"))
 
     /** #46–#48: Vigil-Kiosk (aktiv, Strenge, Notruf-Bestätigung L2C, Wachhund-Marken; M6). */
@@ -122,6 +133,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     /** E-83: Notfall-Sperre bis zum Neustart (`BOOT_COUNT` des Auslösens). */
     val notfall: NotfallSpeicher = NotfallSpeicher(File(orte.sicherheit, "notfall.json"))
     val zufall: SicherZufall = SicherZufall()
+
+    /** B-02: gerätelokaler Schlüssel der Prüfwerte (HMAC) – `:app/Dienste` reicht ihn an `:kern` `Pruefsalz`. */
+    val pruefsalz: Pruefsalzspeicher = Pruefsalzspeicher(File(orte.zustand, "pruefsalz.json"), zufall)
     val biometrie: BiometrieSchluessel = BiometrieSchluessel()
 
     val ereignisstand: FlutschutzSpeicher = FlutschutzSpeicher(File(orte.waechter, "ereignisstand.json"), boot)

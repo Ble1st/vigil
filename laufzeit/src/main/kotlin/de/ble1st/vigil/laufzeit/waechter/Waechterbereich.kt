@@ -26,11 +26,30 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
 
     fun lauf(w: Waechter): Waechterlauf? = je[w]
 
+    /**
+     * Schützt die Boot-Spur (Lesen-Ändern-Schreiben der Spurdatei): der Wächterlauf auf dem Strang und die
+     * Shutdown-Marke ([herunterfahren], vom Anker-Faden) dürfen sich nicht überlappen.
+     */
+    private val bootspurSperre = Any()
+
     /** Einen Wächter jetzt laufen lassen; `null` = nicht verdrahtet. */
     fun laufen(w: Waechter): Laufbericht? = je[w]?.let { l ->
-        runCatching { l.laufen() }
+        runCatching {
+            if (w == Waechter.BOOT_SPUR) synchronized(bootspurSperre) { l.laufen() } else l.laufen()
+        }
             .getOrElse { Laufbericht(w, "Fehler ${it.javaClass.simpleName}", ausfall = it.message) }
             .also { Log.i(TAG, "${w.name}: ${it.text}") }
+    }
+
+    /**
+     * #37: Shutdown-Marke setzen (`ACTION_SHUTDOWN`). **Von jedem Faden** – der Prozessanker ruft sie direkt auf
+     * seinem Herunterfahren-Faden, ohne hinter blockierender Arbeit im Strang zu warten (sonst sprengt die
+     * 3-s-Frist den Wartevorgang und die Marke fehlt, Befund 5). Idempotent; `false` = nicht verdrahtet oder
+     * nicht schreibbar.
+     */
+    fun herunterfahren(): Boolean {
+        val b = je[Waechter.BOOT_SPUR] as? BootspurWaechter ?: return false
+        return synchronized(bootspurSperre) { runCatching { b.herunterfahren() }.getOrDefault(false) }
     }
 
     /** Alle Wächter außer den täglichen (Dienststart, 6-h-Lauf), in Reihenfolge der Inventur. */
@@ -39,8 +58,12 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
     /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16. */
     fun taeglich(): List<Laufbericht> = TAEGLICH.filter { it in je }.mapNotNull { laufen(it) }
 
-    /** Grundlinie = Ist (nur nach geprüfter PIN aufrufen, `:app/Dienste.grundlinieUebernehmen`). */
-    fun uebernehmen(w: Waechter, nachweis: String = Waechterlauf.MIT_PIN): Boolean =
+    /**
+     * Grundlinie = Ist (nur nach geprüfter PIN aufrufen, `:app/Dienste.grundlinieUebernehmen`). W-14: [nachweis]
+     * (Text der Zustandszeile) hat **keinen** Standardwert mehr – „mit PIN“ steht nur, wo der Aufrufer die PIN wirklich
+     * geprüft hat (`Waechterlauf.MIT_PIN`), nie als stiller Default.
+     */
+    fun uebernehmen(w: Waechter, nachweis: String): Boolean =
         runCatching { je[w]?.uebernehmen(nachweis) == true }.getOrDefault(false)
 
     /** Wächter, deren Grundlinie sich übernehmen lässt (Mengen-Wächter #1–#6, #8, #11). */
@@ -53,8 +76,8 @@ class Waechterbereich(laeufe: List<Waechterlauf>) : Signalleser {
             Signal.PASSWORT_FALSCH -> fehlversuche?.let { f -> protokollieren(runCatching { f.falsch() }) }
             Signal.PASSWORT_RICHTIG -> fehlversuche?.let { f -> protokollieren(runCatching { f.richtig() }) }
             // #37: `ACTION_SHUTDOWN` ⇒ Shutdown-Marke (der Empfänger wartet darauf, bevor der Prozess endet).
-            Signal.HERUNTERFAHREN -> (je[Waechter.BOOT_SPUR] as? BootspurWaechter)?.let { b ->
-                val ok = runCatching { b.herunterfahren() }.getOrDefault(false)
+            Signal.HERUNTERFAHREN -> if (je[Waechter.BOOT_SPUR] is BootspurWaechter) {
+                val ok = herunterfahren()
                 Log.i(TAG, "BOOT_SPUR: Shutdown-Marke ${if (ok) "gesetzt" else "nicht schreibbar"}")
             }
             else -> Unit

@@ -239,4 +239,30 @@ class ReaktionTest {
         assertInstanceOf(Ergebnis.Abgebrochen::class.java, e)
         assertEquals(Belegung.STANDARD, w.pfad.reaktionsSpeicher.belegung)
     }
+
+    @Test
+    fun `W-07 unbekannter Soll - die Schutzschalter gelten als an, ein bekannter leerer Soll nicht`() {
+        val unbekannt = Reaktionslage(true, false, 3, 20 * 60_000L, Soll.LEER, sollBekannt = false)
+        assertTrue(unbekannt.fehlversuchsSchutz)
+        assertTrue(unbekannt.forensikSchutz)
+        val leer = unbekannt.copy(sollBekannt = true)
+        assertFalse(leer.fehlversuchsSchutz)
+        assertFalse(leer.forensikSchutz)
+    }
+
+    @Test
+    fun `W-08 eine Ausnahme im Befehl wirft nicht aus der Reaktion, der Bericht nennt sie`() {
+        val w = ReaktionsWelt()
+        val werfend = object : Reaktionsgeraet by w.laufzeit {
+            override fun sperrenJetzt(): Result<Unit> = error("Binder")
+        }
+        val quellen = Reaktionsquellen(w.pfad.reaktionsSpeicher, { checkNotNull(w.pfad.fakten) }, w.pfad.speicher)
+        val ports = Reaktionsports(werfend, w.zustand, w.merker, w.melder)
+        val r = Reaktionen(w.pfad.pfad, quellen, ports, w.buch, w.pfad.uhr)
+        val berichte = r.reagieren(w.ereignis(Ereignisart.SIM_ENTNOMMEN_GESPERRT), gefaltet = false)
+        val sperre = berichte.single { it.befehl.aktion == Aktion.SPERREN }
+        assertFalse(sperre.ok)
+        assertTrue(sperre.text.contains("Ausnahme"))
+        assertTrue(berichte.any { it.befehl.aktion == Aktion.MELDEN && it.ok })
+    }
 }

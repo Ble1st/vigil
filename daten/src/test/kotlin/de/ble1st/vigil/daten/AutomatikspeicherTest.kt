@@ -77,7 +77,9 @@ class AutomatikspeicherTest {
     @Test
     fun `Automatik-Werte im Rundweg, ungueltige Frist abgelehnt`() {
         val w = WerteSpeicher(datei("werte.json"))
-        val neu = Einstellwerte(inaktivitaetMinuten = 10, neustartMinute = 180, usbHardware = true)
+        val neu = Einstellwerte(
+            inaktivitaetMinuten = 10, neustartMinute = 180, usbHardware = true, hotspotBeiSperre = true,
+        )
         w.schreiben(neu).getOrThrow()
         assertEquals(neu, WerteSpeicher(datei("werte.json")).lesen())
         assertTrue(w.schreiben(Einstellwerte(inaktivitaetMinuten = 7)).isFailure)

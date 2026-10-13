@@ -254,10 +254,28 @@ class SpeicherTest {
             vertraut = setOf("org.v"),
             pausiert = setOf("org.p"),
             entzogen = mapOf("org.s" to setOf("android.permission.CAMERA")),
+            signaturen = mapOf("org.v" to "ab12"),
+            offen = setOf("org.p#AUSFUEHREN", "org.s#RECHT#android.permission.CAMERA"),
         )
         a.schreiben(stand).getOrThrow()
         assertEquals(stand, AppSpeicher(f).lesen())
         f.writeText("{kaputt")
         assertThrows(Exception::class.java) { AppSpeicher(f).lesen() }
+    }
+
+    @Test
+    fun `App-Listen - Altbestand ohne Merker liest sich leer, keine Migration`() {
+        val f = datei("apps.json")
+        f.parentFile.mkdirs()
+        // Datei im Format vor Paket 2: kein Feld „offen“.
+        f.writeText(
+            """{"v":1,"freigegeben":["org.a"],"vertraut":["org.v"],"pausiert":["org.p"],""" +
+                """"entzogen":{"org.s":["android.permission.CAMERA"]},"signaturen":{"org.v":"ab12"}}""",
+        )
+        val stand = AppSpeicher(f).lesen()
+        assertEquals(setOf("org.p"), stand.pausiert)
+        assertEquals(setOf("org.a"), stand.freigegeben)
+        assertEquals(emptySet<String>(), stand.offen)
+        assertEquals(mapOf("org.s" to setOf("android.permission.CAMERA")), stand.entzogen)
     }
 }

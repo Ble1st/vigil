@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 
 class KatalogTest {
     @Test
-    fun `Zahlen laut Plan - 26 Kern, 7 Zusatz, hoechstens 20 Experte`() {
+    fun `Zahlen laut Plan - 27 Kern, 7 Zusatz, hoechstens 20 Experte`() {
         assertEquals(KERN, Katalog.auf(Ebene.KERN).size)
         assertEquals(ZUSATZ, Katalog.auf(Ebene.ZUSATZ).size)
         assertEquals(EXPERTE, Katalog.auf(Ebene.EXPERTE).size)
@@ -32,12 +32,13 @@ class KatalogTest {
     }
 
     @Test
-    fun `die Experte-Eintraege sind da (Plan 4_1, Konzept 2_2, Bericht V-04, V-06, V-07)`() {
+    fun `die Experte-Eintraege sind da (Plan 4_1, Konzept 2_2, Bericht V-04, V-06, V-07, 0_9_7)`() {
         val erwartet = ids(
             "wifi_state", "bluetooth", "thread_network", "install_apps", "uninstall_apps", "apps_control",
             "app_functions", "config_date_time", "auto_time", "auto_time_zone",
             "permission_policy_auto_deny", "network_logging", "daily_reboot", "usb_data_signaling", "safe_boot",
             "private_dns_enforced", "location_enforce", "required_password_complexity",
+            "organization_name", "lockscreen_info",
         )
         assertEquals(erwartet, Katalog.auf(Ebene.EXPERTE))
     }
@@ -70,6 +71,21 @@ class KatalogTest {
         assertEquals(Risiko.KOMFORTVERLUST, t.risiko)
         assertTrue(t.pruefregeln.isEmpty())
         assertFalse(t.aussperrRelevant)
+    }
+
+    @Test
+    fun `0_9_7 - organization_name und lockscreen_info sind Experte-DPM-Methoden, kosmetisch und nie aussperrend`() {
+        listOf("organization_name", "lockscreen_info").forEach { id ->
+            val t = checkNotNull(Katalog.finde(KatalogId(id))) { id }
+            assertEquals(Zuordnung.EXPERTE, t.zuordnung, id)
+            assertEquals(Wirkungsart.DPM_METHODE, t.wirkung, id)
+            assertEquals(Risiko.EMPFOHLEN, t.risiko, id)
+            assertTrue(t.pruefregeln.isEmpty(), id)
+            assertFalse(t.aussperrRelevant, id)
+            assertFalse(t.brauchtKonto, id)
+        }
+        // Der Katalog ist nach den beiden neuen Anzeige-IDs genau an der Experte-Grenze (E-10).
+        assertEquals(Katalog.EXPERTE_HOECHSTENS, Katalog.auf(Ebene.EXPERTE).size)
     }
 
     @Test
@@ -123,8 +139,8 @@ class KatalogTest {
     }
 
     private companion object {
-        const val KERN = 26
+        const val KERN = 27
         const val ZUSATZ = 7
-        const val EXPERTE = 18
+        const val EXPERTE = 20
     }
 }

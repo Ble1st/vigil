@@ -154,7 +154,14 @@ class AndroidSchluesselquelle(context: Context) : Schluesselquelle {
         } else {
             emptyList()
         }
-        val attestiert = challenge != null && kette.isNotEmpty() && Attestierungspruefung.pruefen(kette, challenge)
+        val jetzt = System.currentTimeMillis()
+        // Zertifikatsgültigkeit mit prüfen (V-02, Nachtrag); ein Fehler ⇒ nicht attestiert, kein Absturz.
+        val befund = if (challenge != null && kette.isNotEmpty()) {
+            Attestierungspruefung.befund(kette, challenge, jetztMs = jetzt)
+        } else {
+            Attestierungsbefund(attestiert = false)
+        }
+        val attestiert = befund.attestiert
         attestierungsablage.merken(
             Attestierungseintrag(
                 alias = alias,
@@ -166,7 +173,8 @@ class AndroidSchluesselquelle(context: Context) : Schluesselquelle {
                     null
                 },
                 zertifikate = if (attestiert) Attestierungspruefung.zertifikateBase64(kette) else emptyList(),
-                erstelltWandMs = System.currentTimeMillis(),
+                erstelltWandMs = jetzt,
+                verifiedBootState = if (attestiert) befund.bootzustand?.kennung else null,
             ),
         )
     }

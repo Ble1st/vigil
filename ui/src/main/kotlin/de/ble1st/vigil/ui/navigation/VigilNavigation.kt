@@ -12,6 +12,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.ui.Oberflaeche
+import de.ble1st.vigil.ui.einstellungen.Anzeige
+import de.ble1st.vigil.ui.einstellungen.AnzeigeSeite
 import de.ble1st.vigil.ui.einstellungen.Codes
 import de.ble1st.vigil.ui.einstellungen.CodesSeite
 import de.ble1st.vigil.ui.einstellungen.Einstellungen
@@ -32,6 +34,7 @@ import de.ble1st.vigil.ui.einstellungen.Update
 import de.ble1st.vigil.ui.einstellungen.UpdateSeite
 import de.ble1st.vigil.ui.einstellungen.UpdateViewModel
 import de.ble1st.vigil.ui.einstellungen.WerteSeite
+import de.ble1st.vigil.ui.frist.FristViewModel
 import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.nachweis.LocalCodesOeffnen
 import de.ble1st.vigil.ui.nachweis.LocalPinVergessenOeffnen
@@ -95,6 +98,16 @@ import de.ble1st.vigil.ui.waechter.WaechterViewModel
  * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]; je Seite ein
  * ViewModel, Zustand als `StateFlow`. Seit M7 Dl. 1 hat **jede** Route eine echte Seite (keine Platzhalter mehr,
  * Konsist). Stellt den Bildschirmschutz für Dialoge bereit (E-50).
+ *
+ * **ViewModels sind bewusst je Seite (je Back-Stack-Eintrag) eigen** – auch `SchutzViewModel` (Schutz, Vorschau,
+ * Katalog, Richtlinie) und `EinstellungenViewModel` (Einstellungen, Eingabe, Codes, Maßnahmenwerte, FRP-Konten)
+ * kommen mehrfach vor und werden nicht geteilt: (1) jede Instanz trägt einen eigenen `Nachweisfluss` mit
+ * Dialogzustand (PIN, Wort, Urteil) und Auftragsstand (`laeuft`, `ergebnis`, `abgebrochen`, `meldung`) – geteilt
+ * erschiene derselbe Dialog bzw. „Ausgeführt“ auf zwei Seiten, und ein laufender Auftrag sperrte die andere Seite;
+ * (2) `EinstellungenZustand.codes` hält die neuen Wiederherstellungscodes im Klartext nur bis „notiert“ – ein
+ * geteiltes ViewModel ließe sie über die Seite hinaus am Leben; (3) Eltern-Eintrag per `getBackStackEntry` wäre
+ * nicht immer da (Meldeziele, Sicherheitsprotokoll → Richtlinie). Jede Seite liest ihre Lage beim Anzeigen neu
+ * (`laden()`), es geht also nichts verloren – nur ein Lesevorgang mehr.
  */
 @Composable
 fun VigilNavigation(
@@ -166,7 +179,14 @@ private fun Ziele(
         }
         composable<Richtlinie> {
             val id = it.toRoute<Richtlinie>().id
-            RichtlinieSeite(viewModel { SchutzViewModel(abh) }, id, zurueck) { nav.navigate(Massnahmenwerte) }
+            RichtlinieSeite(
+                viewModel { SchutzViewModel(abh, abh) },
+                id,
+                zurueck,
+                onWerte = { nav.navigate(Massnahmenwerte) },
+                onAnzeige = { nav.navigate(Anzeige) },
+                fristen = viewModel { FristViewModel(abh) },
+            )
         }
         composable<Apps> { AppsSeite(viewModel { AppsViewModel(abh) }, zurueck) }
         composable<Eingabe> { EingabeSeite(viewModel { EinstellungenViewModel(abh, abh) }, zurueck) }
@@ -215,6 +235,7 @@ private fun Ziele(
                 codes = { nav.navigate(Codes) },
                 werte = { nav.navigate(Massnahmenwerte) },
                 frpKonten = { nav.navigate(FrpKonten) },
+                anzeige = { nav.navigate(Anzeige) },
                 info = { nav.navigate(Info) },
                 update = { nav.navigate(Update) },
                 pinPruefen = { nav.navigate(Nachweis) },
@@ -228,6 +249,7 @@ private fun Ziele(
         composable<PinVergessen> { PinAendernSeite(viewModel { PinAendernViewModel(abh, mitCode = true) }, zurueck) }
         composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<FrpKonten> { FrpKontenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
+        composable<Anzeige> { AnzeigeSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Update> { UpdateSeite(viewModel { UpdateViewModel(abh) }, zurueck) }
         composable<Info> { InfoSeite(viewModel { InfoViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }

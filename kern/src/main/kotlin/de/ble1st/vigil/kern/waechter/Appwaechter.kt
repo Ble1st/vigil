@@ -36,6 +36,7 @@ enum class Appquelle {
  * @property installieren fordert `REQUEST_INSTALL_PACKAGES` an (#6 meldet die **erteilte** Erlaubnis).
  * @property angefordert angeforderte gefährliche Rechte (Grundlage „neue Rechte bei Update“, #13).
  * @property gewaehrt davon gewährte (Berechtigungs-Wächter #15).
+ * @property signatur W-10: SHA-256 des Signaturzertifikats (Hex); `null` = nicht lesbar (oder System-App).
  */
 data class App(
     val paket: String,
@@ -50,6 +51,7 @@ data class App(
     val installieren: Boolean = false,
     val angefordert: Set<String> = emptySet(),
     val gewaehrt: Set<String> = emptySet(),
+    val signatur: String? = null,
 )
 
 /** Befunde der App-Prüfung #13/#14 (Warden `ScannedApp.suspicionFlags`, `checkRequestedPermissions`). */
@@ -94,7 +96,20 @@ class Appquellen(
     val stand: () -> Appstand,
     val eigenesPaket: String,
     val mitteilen: (Mitteilung) -> Unit,
-)
+    /** W-10: gespeicherten Appstand lesen-ändern-schreiben (auf dem Strang); Standard: nichts speichern. */
+    val aendern: ((Appstand) -> Appstand) -> Unit = {},
+) {
+    /**
+     * W-10: Pflegt den gespeicherten Stand ([Appbindung.pflegen]: Deinstalliertes vergessen, Signaturdigests
+     * nachtragen) und liefert den **wirksamen** Stand – Vertrauen und Freigabe nur, wo das Signaturzertifikat noch
+     * zum gespeicherten passt ([Appbindung.gebunden]). Ein Schreibfehler ändert am Ergebnis nichts.
+     */
+    fun gepflegt(stand: Appstand, apps: List<App>): Appstand {
+        val neu = Appbindung.pflegen(stand, apps)
+        if (neu != stand) runCatching { aendern { s -> Appbindung.pflegen(s, apps) } }
+        return Appbindung.gebunden(neu, apps)
+    }
+}
 
 /**
  * **Zero-Trust #12** (`app_allowlist_suspension`, nur wenn im Soll – Festung; Warden `AppAllowlistGuardManager`):
@@ -117,11 +132,14 @@ class ZeroTrustWaechter(
 
     override fun laufen(): Laufbericht {
         val alle = runCatching { u.ablage.lesen() }.getOrNull()
-        val an = runCatching(aktiv).getOrDefault(false)
+        // W-07: ein Lesefehler beim Soll ist **nicht** „aus“ – die Grundlinie bleibt, der Lauf zählt als Ausfall.
+        val soll = runCatching(aktiv).getOrNull()
+        val an = soll == true
         val apps = if (an) runCatching { q.leser.lesen() }.getOrNull() else null
-        val stand = if (an) runCatching(q.stand).getOrNull() else null
+        val stand = if (an) runCatching(q.stand).getOrNull()?.let { s -> apps?.let { q.gepflegt(s, it) } } else null
         return when {
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            soll == null -> u.ausfall(waechter, "Soll nicht lesbar – Grundlinie bleibt")
             !an -> aus(alle)
             apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
             stand == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
@@ -143,7 +161,7 @@ class ZeroTrustWaechter(
         val bekannt = installiert - gescheitert
         val ok = u.ablage.schreiben(alle.mit(waechter, alt.copy(bekannt = bekannt))).isSuccess
         return if (gescheitert.isNotEmpty()) {
-            u.ausfall(waechter, "Pausieren gescheitert: ${gescheitert.joinToString()}")
+            u.ausfall(waechter, "Pausieren gescheitert: ${Appnamen.liste(gescheitert)}")
         } else {
             abschluss(ok, "${apps.size} Apps, neu ${neu.size}, bekannt ${bekannt.size}")
         }
@@ -156,21 +174,21 @@ class ZeroTrustWaechter(
     private fun behandeln(a: App): Boolean = when (val e = runCatching { pausieren(a.paket) }.getOrNull()) {
         is Ergebnis.Ausgefuehrt -> {
             if (e.abbruch == null) {
-                u.zustand(waechter, "neue App pausiert: ${a.name} (${a.paket})")
+                u.zustand(waechter, "neue App pausiert: ${a.paket}")
                 q.mitteilen(ZeroTrust.mitteilung(a))
             } else {
-                u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – Android lehnt ab")
+                u.zustand(waechter, "neue App nicht pausiert: ${a.paket} – Android lehnt ab")
             }
             true
         }
         is Ergebnis.Verweigert -> {
             val kritisch = Pruefcode.L3_KRITISCHES_PAKET in e.codes
             val grund = if (kritisch) "geschützt (L3)" else e.grund
-            u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – $grund")
+            u.zustand(waechter, "neue App nicht pausiert: ${a.paket} – $grund")
             kritisch
         }
         else -> {
-            u.zustand(waechter, "neue App nicht pausiert: ${a.name} (${a.paket}) – ${e?.javaClass?.simpleName}")
+            u.zustand(waechter, "neue App nicht pausiert: ${a.paket} – ${e?.javaClass?.simpleName}")
             false
         }
     }
@@ -218,22 +236,27 @@ object ZeroTrust {
  * und Vigil nie. Erster Lauf = Grundlinie ohne Ereignis. Gespeichert je Paket: gemeldete Befunde und angeforderte
  * Rechte ([Appmerkmal]).
  */
-class AppPruefungWaechter(private val q: Appquellen, private val u: Waechterumgebung) : Waechterlauf {
+class AppPruefungWaechter(
+    private val q: Appquellen,
+    private val u: Waechterumgebung,
+    private val abgleich: AppAbgleich? = null,
+) : Waechterlauf {
     override val waechter: Waechter = Waechter.APP_PRUEFUNG
 
     override fun laufen(): Laufbericht {
         val apps = runCatching { q.leser.lesen() }.getOrNull()
         val alle = runCatching { u.ablage.lesen() }.getOrNull()
-        val vertraut = runCatching { q.stand().vertraut }.getOrNull()
+        val stand = runCatching { q.stand() }.getOrNull()?.let { s -> apps?.let { q.gepflegt(s, it) } }
         return when {
             apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
-            vertraut == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
-            else -> pruefen(apps, alle, vertraut)
+            stand == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
+            else -> pruefen(apps, alle, stand)
         }
     }
 
-    private fun pruefen(apps: List<App>, alle: Grundlinien, vertraut: Set<String>): Laufbericht {
+    private fun pruefen(apps: List<App>, alle: Grundlinien, stand: Appstand): Laufbericht {
+        val vertraut = stand.vertraut
         val alt = alle.von(waechter)
         val dritt = apps.filter { !it.system && it.paket != q.eigenesPaket }.sortedBy { it.paket }
         val zuMelden = mutableListOf<Pair<App, Set<Appbefund>>>()
@@ -252,10 +275,17 @@ class AppPruefungWaechter(private val q: Appquellen, private val u: Waechterumge
             u.zustand(waechter, "Grundlinie gesetzt: ${dritt.size} Dritt-Apps, davon $auffaellig auffällig")
         }
         zuMelden.forEach { (a, b) -> u.ereignis(ereignis(a, b, alt?.namen?.get(a.paket))) }
-        if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
+        // Paket 2: der App-Abgleich läuft auch bei einer nicht schreibbaren Grundlinie; ein Fehler dort (Ist nicht
+        // lesbar, Verschärfung gescheitert) ist ein Ausfall – nie ein stiller Erfolg (W-07).
+        val ab = abgleich?.let { runCatching { it.abgleichen(apps, stand) }.getOrElse { e -> abgleichFehler(e) } }
+        val ausfall = if (gespeichert) ab?.ausfall else "Grundlinie nicht schreibbar"
+        if (ausfall != null) return u.ausfall(waechter, ausfall)
         u.gesundheit.erfolg(waechter)
-        return Laufbericht(waechter, "${dritt.size} Dritt-Apps, neu gemeldet ${zuMelden.size}", zuMelden.size)
+        val text = "${dritt.size} Dritt-Apps, neu gemeldet ${zuMelden.size}" + (ab?.let { ", ${it.text}" } ?: "")
+        return Laufbericht(waechter, text, zuMelden.size)
     }
+
+    private fun abgleichFehler(e: Throwable) = Appabgleichsbericht(ausfall = "Abgleich: ${e.javaClass.simpleName}")
 
     private fun ereignis(a: App, befunde: Set<Appbefund>, alt: String?): Ereignis {
         val neueRechte = alt?.let(Appmerkmal::lesen)?.let { AppBewerter.neueRechte(a, it.rechte) }.orEmpty()
@@ -274,6 +304,14 @@ class AppPruefungWaechter(private val q: Appquellen, private val u: Waechterumge
         )
         return Ereignis(Ereignisart.APP_AUFFAELLIG, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast)
     }
+}
+
+/** Namen im Protokoll: höchstens drei, sonst nur die Zahl (Protokoll-Härtung, keine langen Listen). */
+internal object Appnamen {
+    private const val MAX = 3
+
+    fun liste(namen: Collection<String>, einheit: String = "Pakete"): String =
+        if (namen.size <= MAX) namen.sorted().joinToString() else "${namen.size} $einheit"
 }
 
 /** Gespeichertes Merkmal einer App: gemeldete Befunde und angeforderte gefährliche Rechte (`g=…|r=…`). */
@@ -309,10 +347,14 @@ class BerechtigungsWaechter(
     override val waechter: Waechter = Waechter.BERECHTIGUNGEN
 
     override fun laufen(): Laufbericht {
-        val an = runCatching(aktiv).getOrDefault(false)
+        // W-07: ein Lesefehler beim Soll ist nicht „aus“ (kein stiller Erfolg).
+        val soll = runCatching(aktiv).getOrNull()
+        val an = soll == true
         val apps = if (an) runCatching { q.leser.lesen() }.getOrNull() else null
-        val stand = if (an) runCatching { q.stand() }.getOrNull() else null
+        val roh = if (an) runCatching { q.stand() }.getOrNull() else null
+        val stand = roh?.let { s -> apps?.let { q.gepflegt(s, it) } }
         return when {
+            soll == null -> u.ausfall(waechter, "Soll nicht lesbar")
             !an -> {
                 u.gesundheit.erfolg(waechter)
                 Laufbericht(waechter, "aus (permission_guard nicht im Soll)")
@@ -325,22 +367,24 @@ class BerechtigungsWaechter(
 
     private fun durchgehen(apps: List<App>, vertraut: Set<String>, entzogen: Map<String, Set<String>>): Laufbericht {
         val ziele = Berechtigungen.ziele(apps, vertraut, q.eigenesPaket, entzogen)
-        val gescheitert = ziele.filterNot { behandeln(it, Berechtigungen.offen(it, entzogen)) }.map { it.name }
-        if (gescheitert.isNotEmpty()) return u.ausfall(waechter, "Entzug gescheitert: ${gescheitert.joinToString()}")
+        val gescheitert = ziele.filterNot { behandeln(it, Berechtigungen.offen(it, entzogen)) }.map { it.paket }
+        if (gescheitert.isNotEmpty()) return u.ausfall(waechter, "Entzug gescheitert: ${Appnamen.liste(gescheitert)}")
         u.gesundheit.erfolg(waechter)
         return Laufbericht(waechter, "${apps.size} Apps, ${ziele.size} verdächtig mit offenen gefährlichen Rechten")
     }
 
     private fun behandeln(a: App, offen: Set<String>): Boolean {
         val rechte = offen.sorted().joinToString { AppBewerter.kurz(it) }
+        // Protokoll: Paketname und Kurzrechte (höchstens drei, sonst die Zahl) – nie der Anzeigename.
+        val kurz = Appnamen.liste(offen.map { AppBewerter.kurz(it) }.sorted(), "Rechte")
         return when (val e = runCatching { entziehen(a.paket, offen) }.getOrNull()) {
             is Ergebnis.Ausgefuehrt -> {
-                u.zustand(waechter, "Rechte entzogen: ${a.name} ($rechte)")
+                u.zustand(waechter, "Rechte entzogen: ${a.paket} ($kurz)")
                 q.mitteilen(Berechtigungen.mitteilung(a, rechte))
                 e.abbruch == null
             }
             is Ergebnis.Verweigert -> {
-                u.zustand(waechter, "Rechte nicht entzogen: ${a.name} – ${e.codes.ifEmpty { listOf(e.grund) }}")
+                u.zustand(waechter, "Rechte nicht entzogen: ${a.paket} – ${e.codes.ifEmpty { listOf(e.grund) }}")
                 Pruefcode.L3_KRITISCHES_PAKET in e.codes
             }
             else -> false

@@ -24,7 +24,7 @@
     <string name="au_usb_hw_nicht_moeglich">This device cannot disable the USB data line.</string>
 
     <string name="au_zubehoer">Accessories</string>
-    <string name="au_zubehoer_text">Devices that were plugged in while the device was unlocked. Only accessories in accessory mode (e.g. a car radio) can be trusted – a trusted accessory does not trigger a forensic restart on a locked device. A computer is never trustworthy.</string>
+    <string name="au_zubehoer_text">Devices that were plugged in while the device was unlocked. Only accessories in accessory mode (e.g. a car radio) can be trusted – on a locked device it is only reported as a notice but still triggers the forensic restart (the host sends manufacturer and model itself, so they can be forged). A computer is never trustworthy.</string>
     <string name="au_zubehoer_leer">No accessories seen yet.</string>
     <string name="au_zubehoer_aoa">Accessory mode</string>
     <string name="au_zubehoer_geraet">USB device (not trustworthy)</string>
@@ -36,7 +36,10 @@
 
     <string name="au_diebstahl">Anti-theft lock</string>
     <string name="au_diebstahl_schalter">Keep radios and location when locking</string>
-    <string name="au_diebstahl_text">On a locked device, airplane mode, location, Wi-Fi networks, Bluetooth pairing and hotspot cannot be changed.</string>
+    <string name="au_diebstahl_text">As soon as the display turns off (and the lock screen applies), airplane mode, location, Wi-Fi networks, Bluetooth pairing and hotspot cannot be changed. A running hotspot is stopped and is not restarted after unlock. Depending on the device, the Wi-Fi and Bluetooth on/off switches (quick tiles) stay usable; existing connections remain.</string>
+
+    <string name="au_diebstahl_hotspot">Do not stop the hotspot when locking</string>
+    <string name="au_diebstahl_hotspot_text">A running hotspot keeps running when the display turns off. It then remains a possible access path to the locked device, and its on/off state can be changed while locked. Changing this requires your PIN.</string>
 
     <string name="au_inaktivitaet">Inactivity restart</string>
     <string name="au_inaktivitaet_schalter">Restart after a long time without unlocking</string>

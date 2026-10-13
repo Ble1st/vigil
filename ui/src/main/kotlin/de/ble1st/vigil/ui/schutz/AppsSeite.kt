@@ -4,12 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +32,10 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.waechter.AppBewerter
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
+import de.ble1st.vigil.ui.schutz.apps.Appsfilter
+import de.ble1st.vigil.ui.schutz.apps.Regelabschnitte
 
 /** Apps-Seite mit ViewModel; System-Zurück schließt zuerst das App-Detail. */
 @Composable
@@ -44,14 +49,17 @@ fun AppsSeite(vm: AppsViewModel, zurueck: () -> Unit) {
     AppsInhalt(
         z,
         zurueck,
-        Appsaktionen(vm::detail, vm::freigeben, vm::vertrauen, vm::rechteZurueck),
+        Appsaktionen(
+            vm::detail, vm::freigeben, vm::vertrauen, vm::rechteZurueck, vm::regel, vm::filter, vm::suche,
+        ),
     )
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
 /**
- * Apps (Plan §3.4): Zero-Trust-Hinweisband (wenn aus), Dritt-Apps mit Status (Wort + Form) und Befunden; Antippen ⇒
- * App-Detail mit Quelle, Rechten, Befunden und den Aktionen (je mit frischem Nachweis über den Pfad).
+ * Apps (Plan §3.4): Zero-Trust-Hinweisband (wenn aus), Filter und Suche, Dritt-Apps mit Status (Wort + Form) und
+ * Befunden; Antippen ⇒ App-Detail mit Quelle, Befunden und den **Regeln aus dem Register** (Ausführen, je Recht,
+ * Vertrauen – Zustand, Geerbt/Überschrieben, Zurücksetzen; Lockerungen mit frischem Nachweis über den Pfad).
  */
 @Composable
 fun AppsInhalt(z: AppsZustand, zurueck: (() -> Unit)?, a: Appsaktionen) {
@@ -65,13 +73,13 @@ fun AppsInhalt(z: AppsZustand, zurueck: (() -> Unit)?, a: Appsaktionen) {
             !z.gelesen -> Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
             lage == null -> Text(stringResource(R.string.apps_nicht_lesbar), style = MaterialTheme.typography.bodyLarge)
             app != null -> AppDetail(app, z, a)
-            else -> Liste(lage, a)
+            else -> Liste(z, lage, a)
         }
     }
 }
 
 @Composable
-private fun Liste(lage: Appslage, a: Appsaktionen) {
+private fun Liste(z: AppsZustand, lage: Appslage, a: Appsaktionen) {
     if (!lage.zeroTrustAn) {
         StatusBanner(
             stufe = StatusStufe.HINWEIS,
@@ -84,8 +92,34 @@ private fun Liste(lage: Appslage, a: Appsaktionen) {
         Text(stringResource(R.string.apps_keine), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    ListenAbschnitt(titel = stringResource(R.string.apps_dritt, lage.apps.size)) {
-        Appslogik.sortiert(lage.apps).forEachIndexed { i, app ->
+    OutlinedTextField(
+        value = z.suche,
+        onValueChange = a.suche,
+        label = { Text(stringResource(R.string.apps_suche)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("apps_suche"),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+        Appsfilter.entries.forEach { f ->
+            FilterChip(
+                selected = z.filter == f,
+                onClick = { a.filter(f) },
+                label = { Text(stringResource(f.titel)) },
+                modifier = Modifier.testTag("apps_filter_${f.name}"),
+            )
+        }
+    }
+    val sichtbar = z.sichtbar
+    if (sichtbar.isEmpty()) {
+        Text(
+            stringResource(R.string.apps_suche_nichts),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("apps_nichts_gefunden"),
+        )
+        return
+    }
+    ListenAbschnitt(titel = stringResource(R.string.apps_dritt, sichtbar.size)) {
+        Appslogik.sortiert(sichtbar).forEachIndexed { i, app ->
             if (i > 0) Trennlinie()
             Column(
                 Modifier
@@ -99,7 +133,10 @@ private fun Liste(lage: Appslage, a: Appsaktionen) {
                 Text(app.name, style = MaterialTheme.typography.titleMedium)
                 Statusbadge(app)
                 if (app.befunde.isNotEmpty()) {
-                    Text(app.befunde.joinToString(" · ") { it.text }, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        app.befunde.map { stringResource(Kerntexte.appbefund(it)) }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
@@ -124,23 +161,12 @@ private fun AppDetail(app: Appzeile, z: AppsZustand, a: Appsaktionen) {
     Wert(R.string.apps_quelle, quelle(app))
     if (app.befunde.isNotEmpty()) {
         ListenAbschnitt(titel = stringResource(R.string.apps_befunde)) {
-            app.befunde.forEach { Text("• ${it.text}", style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
-    ListenAbschnitt(titel = stringResource(R.string.apps_rechte)) {
-        val alle = app.angefordert + app.entzogen
-        if (alle.isEmpty()) {
-            Text(stringResource(R.string.apps_rechte_keine), style = MaterialTheme.typography.bodyMedium)
-        }
-        alle.sorted().forEach { r ->
-            val stand = when (r) {
-                in app.entzogen -> R.string.apps_recht_entzogen
-                in app.gewaehrt -> R.string.apps_recht_gewaehrt
-                else -> R.string.apps_recht_angefordert
+            app.befunde.forEach {
+                Text("• ${stringResource(Kerntexte.appbefund(it))}", style = MaterialTheme.typography.bodyMedium)
             }
-            Text("${AppBewerter.kurz(r)} – ${stringResource(stand)}", style = MaterialTheme.typography.bodyMedium)
         }
     }
+    Regelabschnitte(app, z.laeuft) { regel, parameter, ziel -> a.regel(app, regel, parameter, ziel) }
     when {
         z.ergebnis != null ->
             Text(stringResource(R.string.apps_ausgefuehrt), style = MaterialTheme.typography.bodyLarge)
@@ -149,20 +175,9 @@ private fun AppDetail(app: Appzeile, z: AppsZustand, a: Appsaktionen) {
     Aktionen(app, z.laeuft, a)
 }
 
+/** Sammelaktion „alle zurückgeben“ und der Hinweis auf entzogene Sensorrechte; Einzelaktionen stehen in den Regeln. */
 @Composable
 private fun Aktionen(app: Appzeile, laeuft: Boolean, a: Appsaktionen) {
-    if (Appslogik.freigebbar(app)) {
-        Button(
-            onClick = { a.freigeben(app) },
-            enabled = !laeuft,
-            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("freigeben"),
-        ) { Text(stringResource(R.string.apps_freigeben)) }
-    }
-    OutlinedButton(
-        onClick = { a.vertrauen(app, !app.vertraut) },
-        enabled = !laeuft,
-        modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("vertrauen"),
-    ) { Text(stringResource(if (app.vertraut) R.string.apps_vertrauen_weg else R.string.apps_vertrauen)) }
     val zurueck = Appslogik.zurueckgebbar(app)
     if (zurueck.isNotEmpty()) {
         OutlinedButton(

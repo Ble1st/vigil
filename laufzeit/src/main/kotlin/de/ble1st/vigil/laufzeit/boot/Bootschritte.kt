@@ -5,6 +5,7 @@ import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.geraet.Sicherheitsprotokolle
 import de.ble1st.vigil.geraet.alsKern
 import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -16,6 +17,7 @@ import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Takte
 
@@ -64,14 +66,14 @@ object Bootschritte {
         Bootschritt("Daten und Migration") { u.datenPruefen() },
         Bootschritt("Selbsttest") { u.selbsttest() },
         Bootschritt("Selbstschutz") { selbstschutz(u) },
-        Bootschritt("Soll-Abgleich") {
-            val a = u.abgleich.laufen()
-            a.ausfall?.let { "Ausfall: $it" } ?: "abweichend=${a.befund?.abweichend?.map { it.wert }.orEmpty()}"
-        },
+        Bootschritt("Soll-Abgleich") { sollAbgleichText(u.abgleich.laufen()) },
         Bootschritt("Boot-Spur") { u.bootspur() },
         Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) { anlass -> vorNeustart(u, anlass) },
         Bootschritt("Takte planen") {
-            listOfNotNull(Takte.planen(u.context), u.automatik?.invoke()).joinToString("; ")
+            val planung = Takte.planung(u.context)
+            val text = listOfNotNull(planung.text, u.automatik?.invoke()).joinToString("; ")
+            // Nicht eingereihte Takte sind ein gescheiterter Schritt (Gesundheit), nicht nur ein Text.
+            if (planung.ok) text else throw Schrittausfall(text)
         },
         Bootschritt("Kiosk fortsetzen") { u.kiosk?.invoke() ?: "nicht verdrahtet" },
         Bootschritt("Gestartet") { anlass ->
@@ -94,7 +96,41 @@ object Bootschritte {
     private fun selbstschutz(u: Bootumgebung): String {
         if (SELBSTSCHUTZ !in u.soll.lesen().ids) return "nicht im Soll"
         val r = u.aenderungen.ausfuehren(Auftrag.Abgleich(setOf(SELBSTSCHUTZ)), Freigabe.KEINE, u.fakten)
-        return r.javaClass.simpleName
+        return selbstschutzText(r)
+    }
+
+    /**
+     * Ergebnis des Soll-Abgleichs als Schritttext; ein **Ausfall** (Gerät/Soll nicht lesbar) ist ein gescheiterter
+     * Schritt ([Schrittausfall]) – sonst meldete der Boot-Abgleich „in Ordnung“ trotz Ausfall des Abgleichs.
+     */
+    internal fun sollAbgleichText(a: Abgleichbericht): String {
+        a.ausfall?.let { throw Schrittausfall("Soll-Abgleich Ausfall: $it") }
+        return "abweichend=${a.befund?.abweichend?.map { it.wert }.orEmpty()}"
+    }
+
+    /**
+     * Ergebnis des Selbstschutz-Nachziehens als Schritttext. Nur ein tatsächlich bestätigtes Setzen ist Erfolg;
+     * Verweigerung, Abbruch, nötige Rückfrage/PIN oder ein Rücklesen mit Abweichung sind ein gescheiterter Schritt
+     * ([Schrittausfall], mit dem Grund im Text statt nur dem Klassennamen). Ein Protokollausfall (Audit-Lücke)
+     * macht den Schritt nicht zum Fehlschlag, steht aber im Text.
+     */
+    internal fun selbstschutzText(r: Ergebnis): String {
+        selbstschutzFehler(r)?.let { throw Schrittausfall(it) }
+        val luecke = if (r.protokollAusfall) " (Protokollzeile fehlt)" else ""
+        return "nachgezogen$luecke"
+    }
+
+    /** Der Grund, warum das Selbstschutz-Nachziehen als gescheitert gilt; `null` = bestätigt gesetzt. */
+    private fun selbstschutzFehler(r: Ergebnis): String? = when (r) {
+        is Ergebnis.Ausgefuehrt -> when {
+            r.abbruch != null -> "Selbstschutz nicht nachgezogen: Teilabbruch (${r.abbruch})"
+            r.abweichungen.isNotEmpty() -> "Selbstschutz nicht bestätigt: Rücklesen weicht ab oder fehlt"
+            else -> null
+        }
+        is Ergebnis.Verweigert -> "Selbstschutz verweigert: ${r.grund}"
+        is Ergebnis.Abgebrochen -> "Selbstschutz nicht nachgezogen: ${r.grund}"
+        is Ergebnis.BrauchtBestaetigung -> "Selbstschutz braucht eine Bestätigung"
+        is Ergebnis.BrauchtFrischePin -> "Selbstschutz braucht eine frische PIN"
     }
 
     private fun vorNeustart(u: Bootumgebung, anlass: String): String {

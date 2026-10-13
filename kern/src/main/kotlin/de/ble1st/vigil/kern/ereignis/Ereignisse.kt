@@ -114,6 +114,11 @@ class Ereignisse(
             listOfNotNull(Eintraege.ereignis(e).takeIf { f.einzeln })
         val geschrieben = eintraege.map { buch.eintragen(it).isSuccess }
         sichern()
+        // W-03: eine gefaltete GEFAHR bleibt nie still – die erste je Fenster wird als Sammelmeldung gemeldet.
+        if (!f.einzeln && e.stufe == Meldestufe.GEFAHR && flut.je[e.art]?.gefahrGefaltet == 1) {
+            runCatching { melder.mitteilen(sammelmeldung(e.art, e.stufe, laufend = true)) }
+        }
+        f.zusammenfassungen.forEach { z -> zusammenfassungMelden(z) }
         val berichte = reaktionen.reagieren(e, gefaltet = !f.einzeln)
         return Verarbeitung.Weitergegeben(e, eintraege, !f.einzeln, geschrieben.all { it }, berichte)
     }
@@ -165,7 +170,26 @@ class Ereignisse(
         val (zusammen, stand) = Flutschutz.abschliessen(flut, jetzt, erzwingen)
         flut = stand
         val eintraege = zusammen.map { Eintraege.zusammenfassung(it, jetzt) }.onEach { buch.eintragen(it) }
+        zusammen.forEach { z -> zusammenfassungMelden(z) }
         if (eintraege.isNotEmpty()) sichern()
         return eintraege
     }
+
+    /** W-03: Zusammenfassungen mit einer gefalteten GEFAHR werden gemeldet (nur zusammenfassen, nie still). */
+    private fun zusammenfassungMelden(z: Zusammenfassung) {
+        if (z.letzteStufe != Meldestufe.GEFAHR) return
+        runCatching { melder.mitteilen(sammelmeldung(z.art, z.letzteStufe, laufend = false, anzahl = z.anzahl)) }
+    }
+
+    private fun sammelmeldung(art: Ereignisart, stufe: Meldestufe, laufend: Boolean, anzahl: Int = 0): Mitteilung =
+        Mitteilung(
+            stufe = stufe,
+            schluessel = "flut|${art.name}",
+            titel = "Gefahrenmeldungen zusammengefasst",
+            text = if (laufend) {
+                "Weitere Gefahr-Ereignisse ($art) werden in dieser Stunde nur noch zusammengefasst."
+            } else {
+                "$anzahl weitere Gefahr-Ereignisse ($art) wurden zusammengefasst."
+            },
+        )
 }

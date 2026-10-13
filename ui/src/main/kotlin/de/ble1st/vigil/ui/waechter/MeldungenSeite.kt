@@ -36,7 +36,10 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.gemeinsam.oder
+import de.ble1st.vigil.ui.gemeinsam.quelleText
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -170,6 +173,7 @@ private fun Liste(z: MeldungenZustand, a: Meldungsaktionen) {
 @Composable
 private fun Zeile(m: Meldung, neu: Boolean, onClick: () -> Unit) {
     val t = Meldetexte.fuer(m.ereignis)
+    val titel = Kerntexte.meldetitel(m.ereignis).oder(t.titel)
     Column(
         Modifier
             .fillMaxWidth()
@@ -181,10 +185,13 @@ private fun Zeile(m: Meldung, neu: Boolean, onClick: () -> Unit) {
     ) {
         StatusBadge(stufe = m.ereignis.stufe.alsStatus())
         Text(
-            if (neu) stringResource(R.string.m_neu, t.titel) else t.titel,
+            if (neu) stringResource(R.string.m_neu, titel) else titel,
             style = MaterialTheme.typography.titleMedium,
         )
-        Text("#${m.n} · ${zeit(m.wandMs)} · ${m.ereignis.quelle}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "#${m.n} · ${zeit(m.wandMs)} · ${quelleText(m.ereignis.quelle)}",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -192,11 +199,12 @@ private fun Zeile(m: Meldung, neu: Boolean, onClick: () -> Unit) {
 @Composable
 private fun MeldungDetail(m: Meldung, onSchliessen: () -> Unit) {
     val t = Meldetexte.fuer(m.ereignis)
+    val titel = Kerntexte.meldetitel(m.ereignis).oder(t.titel)
     AlertDialog(
         onDismissRequest = onSchliessen,
         properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
-        title = { Text(t.titel, style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(titel, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),

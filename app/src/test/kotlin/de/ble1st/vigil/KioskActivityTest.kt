@@ -56,6 +56,13 @@ class KioskActivityTest {
         assertTrue("Strang hängt", fertig.await(30, TimeUnit.SECONDS))
     }
 
+    /** `onResume` liest den Zustand auf dem Strang und entscheidet danach auf dem Hauptfaden: beides abwarten. */
+    private fun entscheidungAbwarten() {
+        strangLeer()
+        shadowOf(Looper.getMainLooper()).idle()
+        regel.waitForIdle()
+    }
+
     private fun lockTaskErlauben() {
         val dpm = app.getSystemService(DevicePolicyManager::class.java)
         val admin = AndroidDpmZugriff.admin(app)
@@ -70,7 +77,7 @@ class KioskActivityTest {
         aktiv()
         lockTaskErlauben()
         ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
-            regel.waitForIdle()
+            entscheidungAbwarten()
             assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
             regel.onNodeWithTag("kf_notruf").assertExists()
             regel.onNodeWithTag("kf_beenden").assertExists()
@@ -84,7 +91,7 @@ class KioskActivityTest {
     fun `Lock Task nicht erlaubt - kein Anheften (kein normales Bildschirm-Anheften)`() {
         aktiv()
         ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use {
-            regel.waitForIdle()
+            entscheidungAbwarten()
             assertEquals(ActivityManager.LOCK_TASK_MODE_NONE, am.lockTaskModeState)
         }
     }
@@ -93,7 +100,7 @@ class KioskActivityTest {
     fun `Kiosk aus - die Activity schliesst sich ohne Anheften`() {
         lockTaskErlauben()
         ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
-            shadowOf(Looper.getMainLooper()).idle()
+            entscheidungAbwarten()
             // Robolectric führt finish() aus onResume nicht bis DESTROYED – es reicht „schließt sich“.
             if (s.state != Lifecycle.State.DESTROYED) s.onActivity { a -> assertTrue("finish()", a.isFinishing) }
             assertEquals(ActivityManager.LOCK_TASK_MODE_NONE, am.lockTaskModeState)
@@ -109,7 +116,7 @@ class KioskActivityTest {
         val gestartet = shadowOf(app).nextStartedActivity
         assertEquals(KioskActivity::class.java.name, gestartet.component?.className)
         ActivityScenario.launch<KioskActivity>(gestartet).use {
-            regel.waitForIdle()
+            entscheidungAbwarten()
             assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
         }
     }
@@ -120,16 +127,68 @@ class KioskActivityTest {
     }
 
     @Test
+    fun `onResume liest den Kiosk-Zustand nicht auf dem Hauptfaden`() {
+        aktiv()
+        lockTaskErlauben()
+        // Strang blockieren: solange er hängt, darf onResume weder lesen noch anheften noch den Hauptfaden anhalten.
+        val frei = CountDownLatch(1)
+        app.dienste.strang.einreihen { frei.await(30, TimeUnit.SECONDS) }
+        try {
+            ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
+                shadowOf(Looper.getMainLooper()).idle()
+                assertEquals(
+                    "noch nicht gelesen, also nicht angeheftet",
+                    ActivityManager.LOCK_TASK_MODE_NONE,
+                    am.lockTaskModeState,
+                )
+                s.onActivity { a -> assertTrue("läuft weiter", !a.isFinishing) }
+                frei.countDown()
+                entscheidungAbwarten()
+                assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
+            }
+        } finally {
+            frei.countDown()
+        }
+    }
+
+    @Test
     fun `Kioskanheftung - nur aktiv und erlaubt`() {
         var angeheftet = 0
         fun a(aktiv: Boolean?, erlaubt: Boolean, imLock: Boolean) =
-            Kioskanheftung({ aktiv }, { erlaubt }, { imLock }) { angeheftet++ }.fortsetzen()
+            Kioskanheftung({ erlaubt }, { imLock }) { angeheftet++ }.fortsetzen(aktiv)
         assertEquals(Anheftung.BEENDEN, a(false, true, false))
-        assertEquals(Anheftung.BEENDEN, a(null, true, false))
+        assertEquals(Anheftung.BEENDEN, a(false, true, true))
         assertEquals(Anheftung.SCHON, a(true, true, true))
         assertEquals(Anheftung.NICHT_ERLAUBT, a(true, false, false))
         assertEquals(0, angeheftet)
         assertEquals(Anheftung.ANGEHEFTET, a(true, true, false))
         assertEquals(1, angeheftet)
+    }
+
+    @Test
+    fun `K-02 unlesbarer Zustand beendet nie - halten, anheften oder offen lassen`() {
+        var angeheftet = 0
+        fun a(erlaubt: Boolean, imLock: Boolean) =
+            Kioskanheftung({ erlaubt }, { imLock }) { angeheftet++ }.fortsetzen(null)
+        // Schon im Lock Task: nichts tun – insbesondere kein finish() (das beendete den Lock Task).
+        assertEquals(Anheftung.SCHON, a(erlaubt = true, imLock = true))
+        assertEquals(Anheftung.SCHON, a(erlaubt = false, imLock = true))
+        assertEquals(0, angeheftet)
+        // Freigabeliste steht, aber nicht angeheftet: fail-closed anheften.
+        assertEquals(Anheftung.ANGEHEFTET, a(erlaubt = true, imLock = false))
+        assertEquals(1, angeheftet)
+        // Kein Lock Task möglich: Fläche bleibt offen (Ausfall wird gemeldet), nie BEENDEN.
+        assertEquals(Anheftung.UNLESBAR, a(erlaubt = false, imLock = false))
+        assertEquals(1, angeheftet)
+        listOf(true, false).forEach { e ->
+            listOf(true, false).forEach { l ->
+                assertTrue("erlaubt=$e imLock=$l", a(e, l) != Anheftung.BEENDEN)
+            }
+        }
+    }
+
+    @Test
+    fun `K-03 Kiosk aus und kein Alias - nichts aufzuraeumen`() {
+        assertEquals(false, app.dienste.kiosk.startbildschirmAufraeumen())
     }
 }

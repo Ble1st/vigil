@@ -36,13 +36,27 @@ class KachelEntschaerfenActivity : FragmentActivity() {
         setContent {
             VigilTheme {
                 BildschirmschutzBereitstellen({ bedienung.bildschirmschutz }) {
-                    KachelEntschaerfenSeite(viewModel { KachelEntschaerfenViewModel(bedienung, art) }) { ende ->
+                    // S-02: der Schlüssel hängt an der Kachelart – ein neuer Intent bekommt nie das ViewModel einer
+                    // anderen Art (Neustart-Kachel vs. USB-Kachel).
+                    val vm = viewModel(key = art.name) { KachelEntschaerfenViewModel(bedienung, art) }
+                    KachelEntschaerfenSeite(vm) { ende ->
                         ende.text?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
                         finish()
                     }
                 }
             }
         }
+    }
+
+    /**
+     * S-02: Ein neuer Intent (zweite Kachel, während die Activity noch offen ist) ersetzt den alten – die Activity wird
+     * mit der neuen Art neu aufgebaut, sonst entschärfte sie weiter die erste Art (Intent, Titel und ViewModel
+     * gehörten zur alten Kachel). Eine ungültige Art schließt sie in [onCreate].
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 
     override fun onResume() {

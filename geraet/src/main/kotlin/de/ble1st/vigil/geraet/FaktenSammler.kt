@@ -74,7 +74,7 @@ class FaktenSammler(
             biometrieKlasse3 = Fakten.biometrieAusstieg(versuche { system.biometrieKlasse3() }, e.biometrieSchluessel),
             displaysperre = versuche { system.displaysperre() },
             aktiveIme = versuche { system.aktiveIme() },
-            imeAllowlist = systemImes?.let { w.eingabeFreigabe + it },
+            imeAllowlist = systemImes?.let { w.tastaturen + it },
             launcher = versuche { system.launcher() },
             dialer = versuche { system.dialer() },
             eigenesPaket = eigenesPaket,

@@ -1,0 +1,12 @@
+# Datei  erwarteter Exit-Code  erwarteter Befund-Anfang (letzte Ausgabezeile)
+intakt-sig.zip 0 INTAKT
+intakt-mac-alt.zip 0 INTAKT
+migration-mit-archiv.zip 0 INTAKT
+gekuerzt-mit-vermerk.zip 0 INTAKT
+ohne-kopf.jsonl 3 ABBRUCH
+unvollstaendig-letzte-zeile.zip 3 ABBRUCH
+gekuerzt-ende.zip 4 BRUCH
+manipuliert-zeile.zip 4 BRUCH
+manipuliert-sig.zip 4 BRUCH
+beide-auth-felder.zip 4 BRUCH
+anfang-fehlt.zip 4 BRUCH

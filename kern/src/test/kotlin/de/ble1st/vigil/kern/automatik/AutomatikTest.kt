@@ -2,8 +2,11 @@ package de.ble1st.vigil.kern.automatik
 
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.PfadWelt
+import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Soll
@@ -56,9 +59,8 @@ class AutomatikTest {
 
         /** Ein Eingang durch beide Sperr-Automaten und den Pfad. */
         fun auf(e: Eingang): List<Ergebnis> =
-            (Sperrautomaten.USB.auf(e, lage()) + Sperrautomaten.DIEBSTAHL.auf(e, lage())).map { b ->
-                p.ausfuehren((b as Automatikbefehl.Laufzeit).auftrag)
-            }
+            (Sperrautomaten.USB.auf(e, lage()) + Sperrautomaten.DIEBSTAHL.auf(e, lage()))
+                .filterIsInstance<Automatikbefehl.Laufzeit>().map { b -> p.ausfuehren(b.auftrag) }
     }
 
     private val eingaenge = Arb.list(
@@ -108,6 +110,53 @@ class AutomatikTest {
         assertEquals(vorher.toSortedSet(), w.p.laufzeitgeraet.aktiv.toSortedSet())
     }
 
+    /** V-6: Display aus ohne Sperre setzt nicht sofort, sondern prüft nach kurzer Wartezeit erneut. */
+    @Test
+    fun `V-6 Diebstahl-Sperre setzt bei Display aus nur bei Sperre, sonst nach kurzer Pruefung`() {
+        val soll = setOf(Sperrautomaten.DIEBSTAHL_ID)
+        val l = Welt(soll, emptySet(), emptySet()).lage()
+        fun auf(e: Eingang, gesperrt: Boolean?) = Sperrautomaten.DIEBSTAHL.auf(e, l.copy(gesperrt = gesperrt))
+        assertTrue(auf(Eingang.BildschirmAus, true).single() is Automatikbefehl.Laufzeit)
+        // Unlesbar: fail-closed sofort.
+        assertTrue(auf(Eingang.BildschirmAus, null).single() is Automatikbefehl.Laufzeit)
+        // Noch nicht gesperrt: erst warten, dann prüfen.
+        val warten = auf(Eingang.BildschirmAus, false).single() as Automatikbefehl.Warten
+        assertEquals(Eingang.SperrePruefen, warten.dann)
+        assertEquals(Sperrautomat.KEYGUARD_WARTEN_MS, warten.ms)
+        assertTrue(auf(Eingang.SperrePruefen, false).isEmpty())
+        assertTrue(auf(Eingang.SperrePruefen, null).isEmpty())
+        assertTrue(auf(Eingang.SperrePruefen, true).single() is Automatikbefehl.Laufzeit)
+        // Die USB-Auto-Sperre bleibt sofort wirksam (keine Hotspot-Nebenwirkung) und kennt die Nachprüfung nicht.
+        val usbLage = l.copy(gesperrt = false, soll = setOf(Sperrautomaten.USB_AUTOSPERRE_ID))
+        assertTrue(Sperrautomaten.USB.auf(Eingang.BildschirmAus, usbLage).single() is Automatikbefehl.Laufzeit)
+        assertTrue(Sperrautomaten.USB.auf(Eingang.SperrePruefen, l.copy(gesperrt = true)).isEmpty())
+        // Ohne Richtlinie wird nicht einmal gewartet.
+        assertTrue(Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, l.copy(soll = emptySet(), gesperrt = false))
+            .isEmpty())
+    }
+
+    /** F-06: Boot mit unlesbarem Sperrzustand ist fail-closed „gesperrt“; entsperrt nimmt Eigenes zurück. */
+    @Test
+    fun `F-06 Boot setzt auch bei unlesbarem Sperrzustand`() {
+        val l = Welt(setOf(Sperrautomaten.DIEBSTAHL_ID), emptySet(), emptySet()).lage()
+        val setzen = Sperrautomaten.DIEBSTAHL.auf(Eingang.Boot, l.copy(gesperrt = null)).single()
+        assertTrue((setzen as Automatikbefehl.Laufzeit).auftrag.an)
+        assertTrue(Sperrautomaten.DIEBSTAHL.auf(Eingang.Boot, l.copy(gesperrt = false)).isEmpty())
+    }
+
+    /** V-2: Mit „Hotspot bei Sperre behalten“ fehlt `no_config_tethering` in den Zielen. */
+    @Test
+    fun `V-2 Hotspot-Option nimmt no_config_tethering aus der Diebstahl-Sperre`() {
+        val soll = setOf(Sperrautomaten.DIEBSTAHL_ID)
+        val l = Welt(soll, emptySet(), emptySet()).lage().copy(gesperrt = true)
+        fun ziele(werte: Einstellwerte) = (Sperrautomaten.DIEBSTAHL.auf(Eingang.BildschirmAus, l.copy(werte = werte))
+            .single() as Automatikbefehl.Laufzeit).auftrag.ziele
+        assertTrue(Sperrautomaten.TETHERING in ziele(Einstellwerte()))
+        val mit = ziele(Einstellwerte(hotspotBeiSperre = true))
+        assertFalse(Sperrautomaten.TETHERING in mit)
+        assertTrue(mit.containsAll(Sperrautomaten.DIEBSTAHL_RESTRIKTIONEN - Sperrautomaten.TETHERING))
+    }
+
     @Test
     fun `Laufzeitpfad verweigert REAKTION-Lockerung fremder Ziele ohne Pruefcode`() {
         val w = Welt(setOf(usbId), setOf(usbId), setOf("no_config_wifi"))
@@ -131,6 +180,7 @@ class AutomatikTest {
         assertTrue(w.p.protokoll.zeilen.isEmpty())
         // Besitzliste nicht schreibbar ⇒ nichts gesetzt.
         val v = Welt(setOf(Sperrautomaten.DIEBSTAHL_ID), emptySet(), emptySet())
+        v.gesperrt = true
         v.p.besitz.schreibenScheitert = true
         v.auf(Eingang.BildschirmAus)
         assertTrue(v.p.laufzeitgeraet.aktiv.isEmpty())
@@ -246,22 +296,22 @@ class AutomatikTest {
     }
 
     /**
-     * **PA-F1** „vertrautes AOA ⇒ kein USB_BEI_SPERRE; PC nie vertraut“: beliebige Zubehör-Listen (AOA und OTG,
-     * vertraut oder nicht) und verbundene Schlüssel – das Ereignis fehlt genau dann, wenn ein vertrautes **AOA**-
-     * Zubehör verbunden ist; ein vertrautes OTG-Gerät (`vendor:product`) oder ein PC (keine Kennung) verhindert es nie.
+     * **PA-F1/W-01** „USB_BEI_SPERRE immer, vertrautes AOA nur HINWEIS; PC nie vertraut“: beliebige Zubehör-Listen
+     * (AOA und OTG, vertraut oder nicht) und verbundene Schlüssel – das Ereignis kommt immer (die Reaktion wird nie
+     * ausgehebelt, die Kennung ist host-gesendet), seine Stufe ist genau dann HINWEIS, wenn ein vertrautes **AOA**-
+     * Zubehör verbunden ist; ein vertrautes OTG-Gerät (`vendor:product`) oder ein PC (keine Kennung) senkt sie nie.
      */
     @Test
-    fun `PA-F1 vertrautes AOA verhindert USB_BEI_SPERRE, PC und OTG nie`() = fuerAlle(
+    fun `PA-F1 vertrautes AOA senkt nur die Stufe, PC und OTG nie`() = fuerAlle(
         Arb.subsequence(ZUBEHOER),
         Arb.subsequence(ZUBEHOER.map { it.schluessel } + "pc-ohne-kennung"),
         durchlaeufe = 600,
     ) { liste, verbunden ->
         val l = Automatiklage(emptySet(), true, true, false, 1L, 1L, 1L, zubehoer = liste, verbunden = verbunden)
-        val ereignis = UsbForensik.pruefen(l).any {
-            it is Automatikbefehl.Ereignis && it.art == Ereignisart.USB_BEI_SPERRE
-        }
+        val ereignis = UsbForensik.pruefen(l).filterIsInstance<Automatikbefehl.Ereignis>().single()
+        assertEquals(Ereignisart.USB_BEI_SPERRE, ereignis.art)
         val vertrautAoa = liste.any { it.vertraut && it.istAoa && it.schluessel in verbunden }
-        assertEquals(!vertrautAoa, ereignis)
+        assertEquals(if (vertrautAoa) Meldestufe.HINWEIS else Meldestufe.GEFAHR, ereignis.stufe)
     }
 
     @Test
@@ -288,13 +338,15 @@ class AutomatikTest {
     }
 
     @Test
-    fun `Forensik-Zeile nennt vertrautes Zubehoer nur als Pruefwert (E-107)`() {
+    fun `Forensik-Ereignis nennt vertrautes Zubehoer nur als Pruefwert (E-107)`() {
         val l = Automatiklage(
             emptySet(), true, true, false, 1L, 1L, 1L,
             zubehoer = listOf(Zubehoer("Vigil|Radio", "Vigil Testradio", vertraut = true)),
             verbunden = listOf("Vigil|Radio"),
         )
-        val zeile = UsbForensik.pruefen(l).filterIsInstance<Automatikbefehl.Zeile>().single().text
+        val e = UsbForensik.pruefen(l).filterIsInstance<Automatikbefehl.Ereignis>().single()
+        assertEquals(Meldestufe.HINWEIS, e.stufe)
+        val zeile = e.nutzlast.getValue(DETAIL)
         assertTrue(zeile.contains(pruefwert("Vigil Testradio")))
         assertFalse(zeile.contains("Vigil Testradio"))
     }

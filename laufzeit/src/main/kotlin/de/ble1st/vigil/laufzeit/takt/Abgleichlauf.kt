@@ -80,24 +80,41 @@ class Abgleichlauf(
     /** #40: vom Netzweg ausgesetzte Soll-IDs (Besitzliste `netzweg`) – nie abweichend, nie repariert. */
     private val ausgesetzt: () -> Set<KatalogId> = { emptySet() },
 ) {
-    fun laufen(): Abgleichbericht {
-        val roh = runCatching { bewerten() }.getOrElse { return ausfall(it.message ?: it.javaClass.simpleName) }
+    /** W-08: Eine unerwartete Ausnahme bricht den 6-h-Lauf nicht ab, sondern ist ein Ausfall dieses Laufs. */
+    fun laufen(): Abgleichbericht =
+        runCatching { ablauf() }.getOrElse { ausfall("Ausnahme ${it.javaClass.simpleName}") }
+
+    private fun ablauf(): Abgleichbericht = runCatching { bewerten() }.fold(
+        onSuccess = { reparierenUndMelden(it) },
+        onFailure = { ausfall(it.message ?: it.javaClass.simpleName) },
+    )
+
+    private fun reparierenUndMelden(roh: Abgleichbefund): Abgleichbericht {
         val (b, nachStart) = nachgelesen(roh)
         val reparieren = b.abweichend + nachStart
-        val reparatur = if (reparieren.isEmpty()) {
-            null
+        val versuch: Result<Ergebnis?> = if (reparieren.isEmpty()) {
+            Result.success(null)
         } else {
-            aenderungen.ausfuehren(Auftrag.Abgleich(reparieren.toSortedSet()), Freigabe.KEINE, fakten)
+            runCatching { aenderungen.ausfuehren(Auftrag.Abgleich(reparieren.toSortedSet()), Freigabe.KEINE, fakten) }
         }
-        return if (reparatur is Ergebnis.Abgebrochen) {
-            ausfall("Reparatur abgebrochen: ${reparatur.grund}", b)
-        } else {
-            if (b.abweichend.isNotEmpty()) ereignis(abweichung(b, reparatur))
-            if (nachStart.isNotEmpty()) nachStartZeile(nachStart, reparatur)
-            zustand(b)
-            gesundheit.erfolg(Waechter.SOLL_ABGLEICH)
-            Abgleichbericht(b, reparatur, null, nachStart)
-        }
+        return versuch.fold(
+            onSuccess = { abschliessen(b, nachStart, it) },
+            onFailure = { ausfall("Reparatur gescheitert: ${it.javaClass.simpleName}", b) },
+        )
+    }
+
+    private fun abschliessen(
+        b: Abgleichbefund,
+        nachStart: Set<KatalogId>,
+        reparatur: Ergebnis?,
+    ): Abgleichbericht = if (reparatur is Ergebnis.Abgebrochen) {
+        ausfall("Reparatur abgebrochen: ${reparatur.grund}", b)
+    } else {
+        if (b.abweichend.isNotEmpty()) ereignis(abweichung(b, reparatur))
+        if (nachStart.isNotEmpty()) nachStartZeile(nachStart, reparatur)
+        zustand(b)
+        gesundheit.erfolg(Waechter.SOLL_ABGLEICH)
+        Abgleichbericht(b, reparatur, null, nachStart)
     }
 
     /**

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Klartextnamen und Erklärungen der 51 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
+<!-- Klartextnamen und Erklärungen der 54 Katalog-IDs (Plan §4.1); Zuordnung in ui/schutz/Richtlinientexte.kt. -->
 <resources>
     <string name="rl_usb_file_transfer">USB-Dateiübertragung sperren</string>
     <string name="rl_usb_file_transfer_text">Kein Dateizugriff über USB (MTP/PTP) – auch keine USB-Sticks über die Dateiübertragung.</string>
     <string name="rl_usb_autolock_on_screen_off">USB-Sperre bei Display aus</string>
-    <string name="rl_usb_autolock_on_screen_off_text">Sperrt die USB-Datenverbindung, sobald das Display ausgeht. Wirkung durch den Automaten ab M5; bis dahin nur als Wunsch gespeichert.</string>
+    <string name="rl_usb_autolock_on_screen_off_text">Sperrt die USB-Datenverbindung, sobald das Display ausgeht.</string>
     <string name="rl_failed_attempts_guard">Fehlversuchs-Wächter</string>
-    <string name="rl_failed_attempts_guard_text">Zählt falsche Entsperrversuche und startet ab der Schwelle neu (ab M5).</string>
+    <string name="rl_failed_attempts_guard_text">Zählt falsche Entsperrversuche und startet ab der Schwelle neu.</string>
     <string name="rl_unknown_sources">Installation aus unbekannten Quellen sperren</string>
     <string name="rl_unknown_sources_text">Keine APK-Installation an den Geschäften vorbei. Das Selbstupdate von Vigil bleibt möglich.</string>
     <string name="rl_keyguard_hide_notifications">Benachrichtigungsinhalte am Sperrbildschirm verbergen</string>
@@ -20,7 +20,7 @@
     <string name="rl_add_user">Weitere Nutzer sperren</string>
     <string name="rl_add_user_text">Keine Gast- oder Zweitnutzer anlegen.</string>
     <string name="rl_lockscreen_lockdown">Diebstahl-Sperre</string>
-    <string name="rl_lockscreen_lockdown_text">Bei gesperrtem Gerät sind Flugmodus, WLAN, Bluetooth, Standort und Mobilfunk-Einstellungen gesperrt (Wirkung ab M5).</string>
+    <string name="rl_lockscreen_lockdown_text">Sobald das Display ausgeht, lassen sich Flugmodus, Standort, WLAN-Netze, Bluetooth-Kopplung, Hotspot-Einstellungen und Mobilfunk-Einstellungen nicht mehr ändern – bis zum Entsperren. Ein laufender Hotspot wird dabei beendet und nach dem Entsperren nicht wieder gestartet (abschaltbar unter Automatik).</string>
     <string name="rl_dhcp_hostname">Gerätename im WLAN verbergen</string>
     <string name="rl_dhcp_hostname_text">Das Gerät sendet keinen DHCP-Hostnamen an WLAN-Netze. Rücklesen nur über einen Rückruf (höchstens 2 s).</string>
     <string name="rl_content_suggestions">Inhaltsvorschläge aus</string>
@@ -44,13 +44,13 @@
     <string name="rl_permission_guard">Berechtigungs-Wächter</string>
     <string name="rl_permission_guard_text">Entzieht verdächtigen Apps gefährliche Rechte (ab M4).</string>
     <string name="rl_inactivity_reboot">Neustart nach Inaktivität</string>
-    <string name="rl_inactivity_reboot_text">Nach langer Inaktivität startet das Gerät neu in den gesperrten Zustand (ab M5).</string>
+    <string name="rl_inactivity_reboot_text">Nach langer Inaktivität startet das Gerät neu in den gesperrten Zustand.</string>
     <string name="rl_system_updates">Systemupdates im Wartungsfenster</string>
     <string name="rl_system_updates_text">Systemupdates installieren sich nur im eingestellten Fenster (Einstellungen → Maßnahmenwerte).</string>
     <string name="rl_self_protection">Selbstschutz von Vigil</string>
     <string name="rl_self_protection_text">Vigil lässt sich nicht beenden, nicht deinstallieren und seine Daten lassen sich nicht löschen.</string>
     <string name="rl_forensik_schutz">Forensik-Schutz</string>
-    <string name="rl_forensik_schutz_text">USB-Daten bei gesperrtem Gerät führen zu einem Neustart in den gesperrten Zustand (ab M5).</string>
+    <string name="rl_forensik_schutz_text">USB-Daten bei gesperrtem Gerät führen zu einem Neustart in den gesperrten Zustand.</string>
     <string name="rl_usb_otg">Wechseldatenträger sperren</string>
     <string name="rl_usb_otg_text">Keine USB-Sticks und keine microSD-Karte einhängen.</string>
     <string name="rl_wifi_min_security">Nur gesicherte WLANs</string>
@@ -102,5 +102,11 @@
     <string name="rl_network_logging">Netzprotokoll</string>
     <string name="rl_network_logging_text">Android protokolliert Netzverbindungen (Aufbewahrung höchstens 7 Tage, ab M6).</string>
     <string name="rl_daily_reboot">Täglicher Neustart</string>
-    <string name="rl_daily_reboot_text">Das Gerät startet einmal täglich neu (ab M5).</string>
+    <string name="rl_daily_reboot_text">Das Gerät startet einmal täglich neu.</string>
+    <string name="rl_organization_name">Organisationsname auf dem Sperrbildschirm</string>
+    <string name="rl_organization_name_text">Vigil setzt den Namen, der im Systemsatz „Dieses Gerät wird von … verwaltet“ auf dem Sperrbildschirm steht, und stellt ihn wieder her, wenn er abweicht. Der Satz selbst kommt von Android und ist nicht änderbar. Rein kosmetisch – nie aussperrend. Den Namen stellst du unter Einstellungen › Anzeige auf dem Sperrbildschirm ein.</string>
+    <string name="rl_lockscreen_info">Eigener Text auf dem Sperrbildschirm</string>
+    <string name="rl_lockscreen_info_text">Vigil setzt deinen Sperrbildschirm-Text (Device-Owner-Info, ersetzt den Besitzer-Text der Einstellungen) und stellt ihn wieder her, wenn er abweicht. Der Text ist auf dem gesperrten Gerät für jeden sichtbar. Rein kosmetisch – nie aussperrend. Den Text stellst du unter Einstellungen › Anzeige auf dem Sperrbildschirm ein.</string>
+    <string name="rl_trust_agents_disabled">Smart Lock und Trust Agents sperren</string>
+    <string name="rl_trust_agents_disabled_text">Vertrauenswürdige Orte, Geräte und „am Körper“ halten das Gerät nicht mehr entsperrt – Entsperren nur mit PIN, Muster, Passwort oder Biometrie. Smart Lock fällt aus; Biometrie bleibt eine eigene Richtlinie.</string>
 </resources>

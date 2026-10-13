@@ -3,10 +3,13 @@ package de.ble1st.vigil.ui.schutz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.frist.Frist
 import de.ble1st.vigil.kern.modell.Auftrag
+import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.ui.frist.FristAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +50,11 @@ data class SchutzZustand(
  * einen Änderungspfad über den [fluss] – der Pfad verlangt Wort (L1) und PIN (jede Abschwächung, z. B. Festung →
  * Alltag) selbst; die Seite zeigt vorher den exakten Diff.
  */
-class SchutzViewModel(private val abh: SchutzAbhaengigkeiten) : ViewModel() {
+class SchutzViewModel(
+    private val abh: SchutzAbhaengigkeiten,
+    /** F1: befristete Lockerung (`null` = nicht verdrahtet, dann nur „dauerhaft“). */
+    private val fristen: FristAbhaengigkeiten? = null,
+) : ViewModel() {
     private val zustand = MutableStateFlow(SchutzZustand())
     val stand: StateFlow<SchutzZustand> = zustand.asStateFlow()
 
@@ -74,13 +81,25 @@ class SchutzViewModel(private val abh: SchutzAbhaengigkeiten) : ViewModel() {
     /** Einzelschalter, Katalog-Zeile, Richtlinien-Detail, „ADB-Sperre jetzt setzen“: eine ID über den Pfad. */
     fun einzeln(id: KatalogId, an: Boolean) = start(Auftrag.Einzeln(id, an, Herkunft.OBERFLAECHE))
 
+    /** Kann die Richtlinienseite eine Frist anbieten? */
+    val fristMoeglich: Boolean get() = fristen != null
+
+    /**
+     * F1: eine ID **befristet** lockern – derselbe Auftrag, Nachweis und Pfad wie [einzeln]; der Merker entsteht im
+     * Pfad vor der Lockerung, die Rücknahme macht Vigil nach Ablauf selbst.
+     */
+    fun befristet(id: KatalogId, frist: Frist) {
+        val f = fristen ?: return einzeln(id, false)
+        start(Auftrag.Einzeln(id, false, Herkunft.OBERFLAECHE)) { a, fg -> f.befristetLockern(a, fg, frist) }
+    }
+
     /** E-48: „ADB-Sperre jetzt setzen“ – L1-Wort und PIN verlangt der Pfad. */
     fun adbJetztSetzen() = einzeln(Stufenlogik.DEBUGGING, true)
 
-    private fun start(a: Auftrag) {
+    private fun start(a: Auftrag, ausfuehrer: (suspend (Auftrag, Freigabe) -> Ergebnis)? = null) {
         if (zustand.value.laeuft) return
         zustand.update { it.copy(laeuft = true, ergebnis = null, abgebrochen = false) }
-        fluss.ausfuehren(a)
+        fluss.ausfuehren(a, ausfuehrer = ausfuehrer)
     }
 
     private fun entwurf(f: (Stufenentwurf) -> Stufenentwurf) =

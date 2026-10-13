@@ -31,6 +31,9 @@ class EigenschaftenTest {
 
     private fun zielmenge(anfrage: Anfrage) = anfrage is Anfrage.Profil || anfrage is Anfrage.Reaktion
 
+    /** L1-Trio prüft die Zielmenge nur beim Profil; die Reaktion nur beim Vervollständigen (P-02). */
+    private fun trioZielmenge(anfrage: Anfrage) = anfrage is Anfrage.Profil
+
     private fun aenderungVon(anfrage: Anfrage): Aenderung? = when (anfrage) {
         is Anfrage.Einzeln -> anfrage.aenderung
         is Anfrage.Profil -> anfrage.aenderung
@@ -72,7 +75,7 @@ class EigenschaftenTest {
             is Anfrage.PaketeSperren -> anfrage.pakete.isNotEmpty() &&
                 listOf(f.launcher, f.dialer, f.aktiveIme, f.installer, f.notfallPakete).any { it == null }
             Anfrage.KioskBoot -> f.codesUebrig == null && L01Trio.enthaeltTrio(f.katalogAktiv + f.kioskEigene)
-            else -> unlesbarBeiAenderung(requireNotNull(aenderungVon(anfrage)), f, zielmenge(anfrage))
+            else -> unlesbarBeiAenderung(requireNotNull(aenderungVon(anfrage)), f, trioZielmenge(anfrage))
         }
         if (erwartet) {
             val u = Pruefstelle.bewerten(anfrage, f)
@@ -80,12 +83,12 @@ class EigenschaftenTest {
         }
     }
 
-    private fun unlesbarBeiAenderung(a: Aenderung, f: Fakten, zielmenge: Boolean): Boolean {
+    private fun unlesbarBeiAenderung(a: Aenderung, f: Fakten, trioZiel: Boolean): Boolean {
         val neu = a.neu
         val vorher = a.vorher + f.kioskEigene
         val nachher = a.nachher + f.kioskEigene
         val l1 = neu.isNotEmpty() && L01Trio.enthaeltTrio(nachher) &&
-            (zielmenge || !L01Trio.enthaeltTrio(vorher)) && f.codesUebrig == null
+            (trioZiel || !L01Trio.enthaeltTrio(vorher)) && f.codesUebrig == null
         val l3 = Relevanz.ZERO_TRUST in neu && listOf(f.launcher, f.dialer, f.aktiveIme).any { it == null }
         val l4 = Relevanz.EINGABE_FREIGABE in neu &&
             listOf(f.aktiveIme, f.imeAllowlist, f.systemImes).any { it == null }

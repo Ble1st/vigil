@@ -10,15 +10,13 @@ import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.TEXT
-import java.security.MessageDigest
 import kotlin.math.abs
 
-/** Kurzer, nicht umkehrbarer Vergleichswert (SHA-256, 16 Hex-Zeichen) – Namen stehen nie im Klartext in Dateien. */
-internal fun pruefwert(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }.take(PRUEFWERT_ZEICHEN)
-
-private const val PRUEFWERT_ZEICHEN = 16
+/**
+ * Kurzer Vergleichswert (16 Hex-Zeichen) – Namen stehen nie im Klartext in Dateien. B-02: HMAC-SHA256 mit
+ * gerätelokalem Schlüssel ([Pruefsalz]); ohne Schlüssel das Altformat (ungesalzenes SHA-256).
+ */
+internal fun pruefwert(text: String): String = Pruefsalz.pruefwert(text)
 
 // ---------------------------------------------------------------------------------------------------------------
 // #16 Auto-Revoke (E-17): nur Zustand
@@ -137,7 +135,25 @@ object Kennungen {
     private fun vergleichswert(k: Kennung, merkmal: String): String {
         if (k.art != Kennungsart.NAME) return merkmal
         val teil = merkmal.substringAfterLast('#')
-        return if (teil == pruefwert("")) "" else teil
+        return if (teil == pruefwert("") || teil == Pruefsalz.ungesalzen("")) "" else teil
+    }
+
+    /**
+     * B-02-Migration: Ein Namens-Merkmal der Grundlinie im Altformat (ungesalzener Prüfwert) wird, wenn der aktuelle
+     * Klartext dazu passt, durch das Merkmal im aktuellen Format ersetzt – sonst meldete der Umstieg jeden Namen als
+     * geändert. Nur die Namens-Kennungen; ohne aktiven Schlüssel ändert sich nichts.
+     */
+    fun migriert(vorher: Map<String, String>, ist: Map<Kennung, String?>): Map<String, String> {
+        if (!Pruefsalz.aktiv()) return vorher
+        val neu = vorher.toMutableMap()
+        for ((k, roh) in ist) {
+            if (k.art != Kennungsart.NAME || roh.isNullOrEmpty()) continue
+            val alt = vorher[k.schluessel]
+            if (alt != null && alt.substringAfterLast('#') == Pruefsalz.ungesalzen(roh)) {
+                neu[k.schluessel] = merkmal(k, roh)
+            }
+        }
+        return neu
     }
 }
 
@@ -163,7 +179,7 @@ class KennungenWaechter(private val leser: WaechterLeser<Map<Kennung, String?>>,
 
     private fun bewerten(ist: Map<Kennung, String?>, alle: Grundlinien): Laufbericht {
         val alt = alle.von(waechter)
-        val vorher = alt?.namen.orEmpty()
+        val vorher = Kennungen.migriert(alt?.namen.orEmpty(), ist)
         val jetzt = ist.mapNotNull { (k, v) -> v?.let { k.schluessel to Kennungen.merkmal(k, it) } }.toMap()
         val zusammen = vorher + jetzt
         val neu = Grundlinie(zusammen.keys, namen = zusammen, gesetztWandMs = alt?.gesetztWandMs ?: u.uhr.wandMs())
@@ -197,6 +213,10 @@ data class Kontobefund(
     val weg: List<String>,
     val googleWeg: Boolean,
     val ersterLauf: Boolean,
+    /** W-04: Schlüssel der hinzugekommenen Konten. */
+    val hinzuSchluessel: Set<String> = emptySet(),
+    /** W-04: Schlüssel und Merkmal der entfernten Konten (aus der – migrierten – alten Grundlinie). */
+    val wegMerkmale: Map<String, String> = emptyMap(),
 )
 
 /** Reine Regeln des Konten-Wächters (Warden `AccountWatch`). */
@@ -210,14 +230,54 @@ object Konten {
 
     fun anzeige(merkmal: String): String = "${merkmal.substringBefore('|')} (${merkmal.substringAfter('|')})"
 
-    fun vergleichen(alt: Grundlinie?, ist: List<Konto>, wandMs: Long): Kontobefund {
+    /**
+     * B-02-Migration: Konten einer Grundlinie im Altformat (Schlüssel und Merkmal mit ungesalzenem Prüfwert) werden
+     * für die noch vorhandenen Konten auf das aktuelle Format umgeschrieben; entfernte Konten bleiben im Altformat
+     * (ihre Anzeige „weg“ ist davon unberührt).
+     */
+    private fun migriert(alt: Grundlinie, ist: List<Konto>): Grundlinie {
+        if (!Pruefsalz.aktiv()) return alt
+        var bekannt = alt.bekannt
+        var gemeldet = alt.gemeldet
+        var namen = alt.namen
+        for (k in ist) {
+            val altSchluessel = Pruefsalz.ungesalzen("${k.typ}|${k.name}")
+            val neu = schluessel(k)
+            if (altSchluessel !in bekannt || neu == altSchluessel) continue
+            bekannt = bekannt - altSchluessel + neu
+            if (altSchluessel in gemeldet) gemeldet = gemeldet - altSchluessel + neu
+            namen = namen - altSchluessel + (neu to merkmal(k))
+        }
+        return alt.copy(bekannt = bekannt, gemeldet = gemeldet, namen = namen)
+    }
+
+    fun vergleichen(alt0: Grundlinie?, ist: List<Konto>, wandMs: Long): Kontobefund {
+        val alt = alt0?.let { migriert(it, ist) }
         val jetzt = ist.associate { schluessel(it) to merkmal(it) }
         val linie = Grundlinie(jetzt.keys, namen = jetzt, gesetztWandMs = alt?.gesetztWandMs ?: wandMs)
         if (alt == null) return Kontobefund(linie, emptyList(), emptyList(), googleWeg = false, ersterLauf = true)
-        val hinzu = (jetzt.keys - alt.bekannt).map { anzeige(jetzt.getValue(it)) }.sorted()
-        val wegMerkmale = (alt.bekannt - jetzt.keys).map { alt.namen[it] ?: "?|?" }
-        val google = wegMerkmale.any { it.substringBefore('|') == GOOGLE }
-        return Kontobefund(linie, hinzu, wegMerkmale.map(::anzeige).sorted(), google, ersterLauf = false)
+        val hinzuSchluessel = jetzt.keys - alt.bekannt
+        val hinzu = hinzuSchluessel.map { anzeige(jetzt.getValue(it)) }.sorted()
+        val wegSchluessel = alt.bekannt - jetzt.keys
+        val wegMerkmale = wegSchluessel.associateWith { alt.namen[it] ?: "?|?" }
+        val google = wegMerkmale.values.any { it.substringBefore('|') == GOOGLE }
+        val weg = wegMerkmale.values.map(::anzeige).sorted()
+        return Kontobefund(linie, hinzu, weg, google, false, hinzuSchluessel, wegMerkmale)
+    }
+
+    /**
+     * W-04: Die Grundlinie, die **nicht** verbraucht, was die Pipeline entprellt hat – ein verschluckter Zugang bleibt
+     * unbekannt, ein verschluckter Abgang bleibt bekannt, damit der nächste Lauf ihn erneut meldet.
+     */
+    fun ohneVerschluckte(b: Kontobefund, hinzuVerschluckt: Boolean, wegVerschluckt: Boolean): Grundlinie {
+        var linie = b.grundlinie
+        if (hinzuVerschluckt) {
+            linie = linie.copy(bekannt = linie.bekannt - b.hinzuSchluessel, namen = linie.namen - b.hinzuSchluessel)
+        }
+        if (wegVerschluckt) {
+            linie = linie.copy(bekannt = linie.bekannt + b.wegMerkmale.keys, namen = linie.namen + b.wegMerkmale)
+        }
+        return linie
     }
 }
 
@@ -249,7 +309,12 @@ class KontenWaechter(
         val gespeichert = u.ablage.schreiben(alle.mit(waechter, b.grundlinie)).isSuccess
         if (b.ersterLauf) u.zustand(waechter, "Grundlinie gesetzt: ${ist.size} Konten")
         val e = ereignisse(b, runCatching(frpImSoll).getOrDefault(true), u.uhr.wandMs(), u.uhr.laufMs())
-        e.forEach(u.ereignis)
+        // W-04: Was die Pipeline entprellt hat, wird nicht verbraucht – die Grundlinie bleibt dort beim alten Stand.
+        val verschluckt = e.filterNot { u.durch(it) }.mapNotNull { it.nutzlast[RICHTUNG] }.toSet()
+        if (verschluckt.isNotEmpty()) {
+            val korrigiert = Konten.ohneVerschluckte(b, HINZU in verschluckt, WEG in verschluckt)
+            u.ablage.schreiben(alle.mit(waechter, korrigiert))
+        }
         if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
         u.gesundheit.erfolg(waechter)
         return Laufbericht(waechter, "${ist.size} Konten, hinzu ${b.hinzu.size}, weg ${b.weg.size}", e.size)
@@ -406,7 +471,8 @@ data class Uhrbefund(val stand: Uhrstand, val sprungMs: Long?, val stufe: Meldes
  *   WARNUNG; kleine Rückstellung gegen eine **gültige** Netzzeit ⇒ WARNUNG; sonst HINWEIS (Vorstellen macht Exporte
  *   nur älter).
  * * Nach einem Neustart: Uhr > 5 min vor der Marke ⇒ WARNUNG.
- * * **Marke monoton**: nie kleiner; ein Vorstellen ohne Netzzeit-Bestätigung hebt sie nur um die verstrichene Zeit.
+ * * **Marke monoton**: nie kleiner; ein Vorstellen ohne Netzzeit-Bestätigung hebt sie nur um die verstrichene Zeit,
+ *   nach einem Neustart um höchstens die Laufzeit plus [NEUSTART_SPIELRAUM_MS] (P-01).
  * Eigenschaft PU1 (`UhrBewerterTest`).
  */
 object UhrBewerter {
@@ -437,15 +503,28 @@ object UhrBewerter {
             sprung == null && vorMarke > WARN_MS -> Meldestufe.WARNUNG to "$TEXT_MARKE (${dauer(vorMarke)} zurück)"
             else -> null to null
         }
-        val marke = if (sprung != null && sprung >= SCHWELLE_MS && !netzOk) {
-            maxOf(s.markeMs, s.bezugWandMs + verstrichen)
-        } else {
-            maxOf(s.markeMs, p.wandMs)
+        val marke = when {
+            sprung != null && sprung >= SCHWELLE_MS && !netzOk -> maxOf(s.markeMs, s.bezugWandMs + verstrichen)
+            netzOk -> maxOf(s.markeMs, p.wandMs)
+            // P-01: Ohne Netzzeit-Bestätigung steigt die Marke nie schneller als die Laufuhr (plus Spielraum) –
+            // auch nicht nach einem Neustart, sonst vergiftet „Datum vor, Neustart, zurück“ sie dauerhaft.
+            else -> maxOf(s.markeMs, minOf(p.wandMs, s.markeMs + spielraum(gleicherBoot, s, p)))
         }
         val neu = Uhrstand(p.wandMs, p.laufMs, p.boot, marke, netzAbw)
         val sprungMs = sprung ?: if (stufe != null) -vorMarke else null
         return Uhrbefund(neu, sprungMs, stufe, text)
     }
+
+    /**
+     * Wie weit die Marke ohne Netzzeit-Bestätigung seit dem letzten Bezug steigen darf: im selben Boot um die
+     * verstrichene Laufzeit (plus Schwelle), nach einem Neustart um die Laufzeit seit dem Boot und
+     * [NEUSTART_SPIELRAUM_MS] (ein Gerät kann legitim lange aus gewesen sein; die Wanduhr gilt dann ohnehin).
+     */
+    private fun spielraum(gleicherBoot: Boolean, s: Uhrstand, p: Uhrprobe): Long =
+        if (gleicherBoot) (p.laufMs - s.bezugLaufMs) + SCHWELLE_MS else p.laufMs + NEUSTART_SPIELRAUM_MS
+
+    /** Höchster Marken-Anstieg je Neustart ohne Netzzeit (P-01). */
+    const val NEUSTART_SPIELRAUM_MS: Long = 24 * 60 * 60_000L
 
     const val TEXT_MARKE: String =
         "Uhr liegt vor dem zuletzt gesehenen Zeitpunkt – Export-Frische nach Hochwassermarke gerechnet"

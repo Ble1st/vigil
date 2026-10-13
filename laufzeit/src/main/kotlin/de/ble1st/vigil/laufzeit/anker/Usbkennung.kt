@@ -10,6 +10,10 @@ import android.hardware.usb.UsbManager
  * Kennungen angesteckter USB-Geräte (#26, Warden `UsbAccessoryAllowlist.deviceKey`/`accessoryKey`): OTG-Gerät
  * `vendorId:productId`, AOA-Zubehör `Hersteller|Modell`. **Keine Seriennummern** (auch nicht im Protokoll). Ein PC,
  * an dem das Telefon als Gerät hängt, erscheint hier nie.
+ *
+ * **Nicht beweisend (W-01):** Hersteller und Modell eines AOA-Zubehörs sendet der USB-Host selbst; ein Forensik-Host
+ * kann ein vertrautes Zubehör vortäuschen. Die Kennung senkt deshalb nur die Meldestufe (HINWEIS), sie nimmt der
+ * Reaktion bei USB-Verbindung am gesperrten Gerät (BFU-Neustart) nichts weg.
  */
 object Usbkennung {
     fun geraet(d: UsbDevice): Pair<String, String> {

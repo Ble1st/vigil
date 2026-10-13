@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # PC-Prüfung eines Vigil-Protokoll-Exports (V-03, Bericht 2026-10-09 §5, Konzept §5c): SHA-256-Kette ohne
-# Schlüssel prüfen (die HMAC-Prüfung bleibt am Gerät) – Ausgabe INTAKT / ABBRUCH / BRUCH, siehe
-# tools/protokoll-pruefen.kts. Es gibt keinen kotlinc im PATH: das Skript läuft über den Gradle-gecachten
+# Schlüssel prüfen (die ECDSA-Signaturprüfung, E-45, bleibt am Gerät; alte Ketten tragen mac statt sig) –
+# Ausgabe INTAKT / ABBRUCH / BRUCH, siehe tools/protokoll-pruefen.kts. Es gibt keinen kotlinc im PATH: das Skript läuft über den Gradle-gecachten
 # Kotlin-Compiler (java -cp … org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -script tools/protokoll-pruefen.kts).
 # Der Compiler meldet auf stderr JVM-Warnungen (jansi/Unsafe ab JDK 24) – harmlos, der Befund steht auf stdout.
 #
 # Aufruf: tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>
 # Exit: 0 INTAKT · 1 Werkzeugfehler (kein Java/Compiler im Cache, Datei nicht lesbar) · 2 Aufruf falsch ·
 #       3 ABBRUCH (Ende nicht bestätigt/unterbrochen) · 4 BRUCH (Kette gebrochen)
+# Selbsttest mit den Fixtures: tools/protokoll-pruefen-selbsttest.sh (tools/testdaten/protokoll/README.md).
 set -euo pipefail
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,7 +35,7 @@ fi
 
 # Version aus dem Catalog (kotlin = "…", serialization = "…"), sonst Neueste im Cache.
 katalogVersion() { sed -n "s/^$1 = \"\([^\"]*\)\"/\1/p" "$KATALOG" | head -1; }
-neueste() { ls -1 "$CACHE/$1" 2>/dev/null | sort -V | tail -1; }
+neueste() { ls -1 "$CACHE/$1" 2>/dev/null | sort -V | tail -1 || true; }
 version() { # version <catalog-schlüssel> <artifact-pfad>
     local v; v="$(katalogVersion "$1")"
     if [[ -z "$v" ]] || [[ ! -d "$CACHE/$2/$v" ]]; then v="$(neueste "$2")"; fi
@@ -49,20 +50,62 @@ jar() { # jar <artifact-pfad> <version> – erstes Jar ohne -sources
 }
 jarOderFehler() { local j; j="$(jar "$1" "$2")" || fehler 1 "kein Jar im Gradle-Cache: $1:$2"; echo "$j"; }
 
-# Kotlin-Compiler + Laufzeit-Jars (POM kotlin-compiler-embeddable: kotlin-reflect 1.6.10,
-# kotlinx-coroutines-core-jvm 1.8.0; trove4j/annotations in beliebiger gecachter Version).
-V="$(version kotlin org.jetbrains.kotlin/kotlin-compiler-embeddable)" \
-    || fehler 1 "kein kotlin-compiler-embeddable im Gradle-Cache ($CACHE)"
+# Kotlin-Compiler + Laufzeit-Jars. Die Laufzeit-Abhängigkeiten (kotlin-reflect, kotlinx-coroutines-core-jvm)
+# stehen mit ihrer Version im POM des gecachten kotlin-compiler-embeddable – dort wird gelesen, nichts ist
+# fest verdrahtet. Fehlt das POM oder die genannte Version im Cache, nimmt das Skript die neueste gecachte
+# Version desselben Artefakts. trove4j/annotations sind nur bei älteren Compilern nötig (optional).
+KOTLIN_ARTEFAKTE=(kotlin-compiler-embeddable kotlin-scripting-compiler-embeddable
+    kotlin-scripting-compiler-impl-embeddable kotlin-scripting-common kotlin-scripting-jvm kotlin-build-tools-api
+    kotlin-stdlib kotlin-script-runtime kotlin-daemon-embeddable)
+
+# Welche Kotlin-Version? Bevorzugt die des Catalogs, sonst die neueste gecachte, für die **alle** Jars vorhanden
+# sind (ein Cache kann den Compiler in neuer, die Scripting-Jars nur in älterer Version enthalten).
+vollstaendig() { # vollstaendig <version> – liegen alle Compiler-/Scripting-Jars in dieser Version vor?
+    local a
+    for a in "${KOTLIN_ARTEFAKTE[@]}"; do jar "org.jetbrains.kotlin/$a" "$1" >/dev/null || return 1; done
+}
+V=""
+KATALOG_KOTLIN="$(katalogVersion kotlin)"
+for kandidat in "$KATALOG_KOTLIN" $(ls -1 "$CACHE/org.jetbrains.kotlin/kotlin-compiler-embeddable" 2>/dev/null | sort -rV || true); do
+    if [[ -n "$kandidat" ]] && vollstaendig "$kandidat"; then V="$kandidat"; break; fi
+done
+if [[ -z "$V" ]]; then
+    fehler 1 "kein vollständiger Kotlin-Compiler im Gradle-Cache ($CACHE): gebraucht werden ${KOTLIN_ARTEFAKTE[*]} \
+in derselben Version (Catalog: ${KATALOG_KOTLIN:-?}). Cache füllen: einmal einen Gradle-Build ausführen, der die \
+Kotlin-Scripting-Artefakte lädt, oder kotlinc/kotlin im PATH installieren (dann: kotlin -cp <serialization-jars> \
+tools/protokoll-pruefen.kts <datei>)."
+fi
+[[ "$V" == "$KATALOG_KOTLIN" ]] || echo "protokoll-pruefen: Hinweis: Kotlin $V aus dem Cache (Catalog: ${KATALOG_KOTLIN:-?})" >&2
+POM="$(find "$CACHE/org.jetbrains.kotlin/kotlin-compiler-embeddable/$V" -name '*.pom' 2>/dev/null | head -1 || true)"
+
+pomVersion() { # pomVersion <artifactId> – Version der Abhängigkeit aus dem POM, leer wenn nicht gefunden
+    [[ -n "$POM" ]] || return 0
+    awk -v a="$1" '
+        /<artifactId>/ { gsub(/.*<artifactId>|<\/artifactId>.*/, ""); id = $0; next }
+        /<version>/ && id == a { gsub(/.*<version>|<\/version>.*/, ""); print; exit }
+    ' "$POM"
+}
+abhaengigkeit() { # abhaengigkeit <artifact-pfad> [bevorzugte-version] – Jar der Version, sonst POM, sonst neueste
+    local pfad="$1" v j
+    v="${2:-}"
+    if [[ -z "$v" || ! -d "$CACHE/$pfad/$v" ]]; then v="$(pomVersion "${pfad##*/}")"; fi
+    if [[ -z "$v" || ! -d "$CACHE/$pfad/$v" ]]; then v="$(neueste "$pfad")"; fi
+    [[ -n "$v" ]] || fehler 1 "Abhängigkeit des Kotlin-Compilers nicht im Gradle-Cache: $pfad \
+(POM: ${POM:-keines}) – Cache $CACHE; Gradle-Build ausführen, damit sie geladen wird"
+    j="$(jar "$pfad" "$v")" || fehler 1 "kein Jar für $pfad:$v im Gradle-Cache"
+    echo "$j"
+}
+
 JARS=()
-for a in kotlin-compiler-embeddable kotlin-scripting-compiler-embeddable kotlin-scripting-compiler-impl-embeddable \
-    kotlin-scripting-common kotlin-scripting-jvm kotlin-build-tools-api kotlin-stdlib kotlin-script-runtime \
-    kotlin-daemon-embeddable; do
+for a in "${KOTLIN_ARTEFAKTE[@]}"; do
     JARS+=("$(jarOderFehler "org.jetbrains.kotlin/$a" "$V")")
 done
-JARS+=("$(jarOderFehler org.jetbrains.kotlin/kotlin-reflect 1.6.10)")
-JARS+=("$(jarOderFehler org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm 1.8.0)")
-JARS+=("$(jarOderFehler org.jetbrains.intellij.deps/trove4j "$(neueste org.jetbrains.intellij.deps/trove4j)")")
-JARS+=("$(jarOderFehler org.jetbrains/annotations "$(neueste org.jetbrains/annotations)")")
+JARS+=("$(abhaengigkeit org.jetbrains.kotlin/kotlin-reflect "$V")")
+JARS+=("$(abhaengigkeit org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm)")
+for opt in org.jetbrains.intellij.deps/trove4j org.jetbrains/annotations; do # nur ältere Compiler brauchen sie
+    ov="$(neueste "$opt")"
+    if [[ -n "$ov" ]] && oj="$(jar "$opt" "$ov")"; then JARS+=("$oj"); fi
+done
 CP="$(IFS=:; echo "${JARS[*]}")"
 
 # Skript-Classpath: stdlib + script-runtime + serialization-json (gleiches JSON wie die App).
@@ -73,5 +116,16 @@ SKRIPT_CP="$SKRIPT_CP:$(jarOderFehler org.jetbrains.kotlin/kotlin-script-runtime
 SKRIPT_CP="$SKRIPT_CP:$(jarOderFehler org.jetbrains.kotlinx/kotlinx-serialization-core-jvm "$S")"
 SKRIPT_CP="$SKRIPT_CP:$(jarOderFehler org.jetbrains.kotlinx/kotlinx-serialization-json-jvm "$S")"
 
-exec "$JAVA_BIN" -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect \
-    -script "$SKRIPT" -cp "$SKRIPT_CP" -- "$1"
+# Nicht exec: Ein Skript, das (z. B. durch einen Compilerfehler oder einen unbemerkt endenden Lauf) gar keinen
+# Befund ausgibt, darf nicht als „INTAKT“ (Exit 0) durchgehen – dann Werkzeugfehler (Exit 1).
+set +e
+AUS="$("$JAVA_BIN" -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect \
+    -script "$SKRIPT" -cp "$SKRIPT_CP" -- "$1")"
+RC=$?
+set -e
+[[ -z "$AUS" ]] || printf '%s\n' "$AUS"
+LETZTE="$(printf '%s\n' "$AUS" | tail -1)"
+case "$LETZTE" in
+    INTAKT*|ABBRUCH*|BRUCH*) exit "$RC" ;;
+    *) fehler 1 "das Prüfskript lieferte keinen Befund (Exit $RC) – Compilerfehler? Aufruf mit stderr prüfen" ;;
+esac

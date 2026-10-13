@@ -200,4 +200,6 @@
     <string name="tun_fakten_unlesbar">Vigil konnte nicht prüfen, ob die Änderung dich aussperrt, und verschärft deshalb nichts. Versuche es später erneut.</string>
     <string name="urteil_kachel_nur_in_app">Nur in der App</string>
     <string name="tun_kachel_nur_in_app">Lockern geht nur in der App mit PIN, nicht über die Schnellkachel.</string>
+    <string name="zustand_eingeklappt">Eingeklappt</string>
+    <string name="zustand_ausgeklappt">Ausgeklappt</string>
 </resources>

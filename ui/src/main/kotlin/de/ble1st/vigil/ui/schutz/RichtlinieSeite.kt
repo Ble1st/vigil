@@ -1,13 +1,19 @@
 package de.ble1st.vigil.ui.schutz
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -19,6 +25,7 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.NavigationsZeile
 import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.frist.Frist
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Richtlinie
@@ -26,17 +33,37 @@ import de.ble1st.vigil.kern.modell.Risiko
 import de.ble1st.vigil.kern.modell.Wirkungsart
 import de.ble1st.vigil.kern.modell.Zuordnung
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.frist.FristListe
+import de.ble1st.vigil.ui.frist.FristViewModel
+import de.ble1st.vigil.ui.frist.Fristwahl
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 
 /** Richtlinien-Detail mit ViewModel. */
 @Composable
-fun RichtlinieSeite(vm: SchutzViewModel, id: String, zurueck: () -> Unit, onWerte: (() -> Unit)?) {
-    LifecycleResumeEffect(vm) {
+fun RichtlinieSeite(
+    vm: SchutzViewModel,
+    id: String,
+    zurueck: () -> Unit,
+    onWerte: (() -> Unit)?,
+    onAnzeige: (() -> Unit)? = null,
+    fristen: FristViewModel? = null,
+) {
+    LifecycleResumeEffect(vm, fristen) {
         vm.laden()
+        fristen?.laden()
         onPauseOrDispose { }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    RichtlinieInhalt(z, id, zurueck, onWerte) { kid, an -> vm.einzeln(kid, an) }
+    val kid = runCatching { KatalogId(id) }.getOrNull()
+    RichtlinieInhalt(
+        z,
+        id,
+        zurueck,
+        onWerte,
+        onAnzeige,
+        befristet = if (vm.fristMoeglich) vm::befristet else null,
+        zusatz = { if (fristen != null && kid != null) FristListe(fristen, setOf(kid)) },
+    ) { k, an -> vm.einzeln(k, an) }
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
@@ -50,6 +77,9 @@ fun RichtlinieInhalt(
     id: String,
     zurueck: (() -> Unit)?,
     onWerte: (() -> Unit)?,
+    onAnzeige: (() -> Unit)? = null,
+    befristet: ((KatalogId, Frist) -> Unit)? = null,
+    zusatz: @Composable () -> Unit = {},
     einzeln: (KatalogId, Boolean) -> Unit,
 ) {
     VigilSeite(titel = stringResource(R.string.seite_richtlinie), zurueck = zurueck) {
@@ -75,12 +105,24 @@ fun RichtlinieInhalt(
                 ListenAbschnitt { NavigationsZeile(stringResource(R.string.rl_wert_oeffnen), onClick = onWerte) }
             }
         }
-        Stand(z, r, einzeln)
+        if (r.id in Richtlinientexte.MIT_ANZEIGE) {
+            Text(stringResource(R.string.rl_anzeige_hinweis), style = MaterialTheme.typography.bodyMedium)
+            if (onAnzeige != null) {
+                ListenAbschnitt { NavigationsZeile(stringResource(R.string.seite_anzeige), onClick = onAnzeige) }
+            }
+        }
+        Stand(z, r, befristet, einzeln)
+        zusatz()
     }
 }
 
 @Composable
-private fun Stand(z: SchutzZustand, r: Richtlinie, einzeln: (KatalogId, Boolean) -> Unit) {
+private fun Stand(
+    z: SchutzZustand,
+    r: Richtlinie,
+    befristet: ((KatalogId, Frist) -> Unit)?,
+    einzeln: (KatalogId, Boolean) -> Unit,
+) {
     val lage = z.lage
     if (lage == null) {
         val text = if (z.gelesen) R.string.schutz_nicht_lesbar else R.string.schutz_laedt
@@ -100,13 +142,38 @@ private fun Stand(z: SchutzZustand, r: Richtlinie, einzeln: (KatalogId, Boolean)
     }
     val knopf = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("rl_schalter")
     if (s.sollAn) {
+        // F1: die Frist wählt, wie lange die Lockerung gilt; „dauerhaft“ (Standard) ist der bisherige Weg.
+        var frist by remember(r.id) { mutableStateOf<Frist?>(null) }
+        if (befristet != null) Fristauswahl(frist, !z.laeuft) { frist = it }
         // Abschwächen: nie gefüllt (Plan §3.3), der Pfad verlangt die PIN.
-        OutlinedButton(onClick = { einzeln(r.id, false) }, enabled = !z.laeuft, modifier = knopf) {
+        OutlinedButton(
+            onClick = { frist?.let { befristet?.invoke(r.id, it) } ?: einzeln(r.id, false) },
+            enabled = !z.laeuft,
+            modifier = knopf,
+        ) {
             Text(stringResource(R.string.rl_ausschalten))
         }
     } else {
         Button(onClick = { einzeln(r.id, true) }, enabled = !z.laeuft, modifier = knopf) {
             Text(stringResource(R.string.rl_einschalten))
+        }
+    }
+}
+
+/** Auswahl der Frist vor einer Lockerung ([Fristwahl.AUSWAHL]); `null` = dauerhaft. */
+@Composable
+private fun Fristauswahl(gewaehlt: Frist?, aktiv: Boolean, waehlen: (Frist?) -> Unit) {
+    Text(stringResource(R.string.frist_titel), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.frist_hinweis), style = MaterialTheme.typography.bodyMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+        Fristwahl.AUSWAHL.forEach { f ->
+            FilterChip(
+                selected = gewaehlt == f,
+                onClick = { waehlen(f) },
+                enabled = aktiv,
+                label = { Text(stringResource(Fristwahl.text(f))) },
+                modifier = Modifier.testTag("frist_wahl_${f?.name ?: "DAUERHAFT"}"),
+            )
         }
     }
 }

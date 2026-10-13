@@ -20,17 +20,41 @@ import de.ble1st.vigil.kern.ports.Massnahmen
  *
  * @property eingabeFreigabe Dritt-Pakete, die trotz `accessibility_ime_allowlist` Tastatur/Bedienungshilfe sein
  *   dürfen (System-Dienste lässt Android ohnehin zu).
+ * @property bedienungshilfenFreigabe C-10: eigene Menge für die Bedienungshilfen-Liste; `null` = wie
+ *   [eingabeFreigabe] (die Einstellungen kennen heute nur eine Menge – [aus]). Eine Tastatur darf so nicht
+ *   zugleich Bedienungshilfe sein, sobald die Einstellungen beide Mengen führen.
+ * @property tastaturFreigabe C-10: eigene Menge für die Tastaturen-Liste; `null` = wie [eingabeFreigabe].
  * @property frpKonten Konto-IDs für `frp_policy` (ohne Eintrag lässt das Profil `frp_policy` aus).
+ * @property organisationsname Soll für `organization_name` (leer = Systemstandard, am Gerät `null`). Nutzerdaten.
+ * @property sperrbildschirmText Soll für `lockscreen_info` (leer = Systemstandard). Nutzerdaten.
  */
 data class Massnahmenwerte(
     val eingabeFreigabe: Set<String> = emptySet(),
     val frpKonten: List<String> = emptyList(),
+    val organisationsname: String = "",
+    val sperrbildschirmText: String = "",
     val starkeAuthMs: Long = STARKE_AUTH_MS,
     val sperrzeitMs: Long = SPERRZEIT_MS,
     val dnsHost: String = "dns.quad9.net",
     val komplexitaet: Int = DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH,
     val update: Updatevorgabe = Updatevorgabe(SystemUpdatePolicy.TYPE_INSTALL_WINDOWED, FENSTER_START, FENSTER_ENDE),
+    val bedienungshilfenFreigabe: Set<String>? = null,
+    val tastaturFreigabe: Set<String>? = null,
 ) {
+    /** Soll der Bedienungshilfen-Liste (C-10). */
+    val bedienungshilfen: Set<String> get() = bedienungshilfenFreigabe ?: eingabeFreigabe
+
+    /** Soll der Tastaturen-Liste (C-10). */
+    val tastaturen: Set<String> get() = tastaturFreigabe ?: eingabeFreigabe
+
+    /** Die Anzeigetexte sind Nutzerdaten: im Text (Log, Testmeldung) nur die Länge, nie der Klartext. */
+    override fun toString(): String =
+        "Massnahmenwerte(eingabeFreigabe=$eingabeFreigabe, bedienungshilfen=$bedienungshilfen, " +
+            "tastaturen=$tastaturen, frpKonten=${frpKonten.size}, " +
+            "starkeAuthMs=$starkeAuthMs, sperrzeitMs=$sperrzeitMs, dnsHost=$dnsHost, komplexitaet=$komplexitaet, " +
+            "update=$update, organisationsname=${organisationsname.length} Zeichen, " +
+            "sperrbildschirmText=${sperrbildschirmText.length} Zeichen)"
+
     companion object {
         /** Die Einstellungen (E-43, `:kern` [Einstellwerte]) als Werte der Maßnahmen-Tabelle. */
         fun aus(w: Einstellwerte, frpKonten: List<String> = w.frpKonten): Massnahmenwerte = Massnahmenwerte(
@@ -39,6 +63,8 @@ data class Massnahmenwerte(
             starkeAuthMs = w.starkeAuthStunden * STUNDE_MS,
             sperrzeitMs = w.sperrzeitSekunden * SEKUNDE_MS,
             dnsHost = w.dnsHost,
+            organisationsname = w.organisationsname,
+            sperrbildschirmText = w.sperrbildschirmText,
             komplexitaet = when (w.komplexitaet) {
                 Komplexitaet.NIEDRIG -> DevicePolicyManager.PASSWORD_COMPLEXITY_LOW
                 Komplexitaet.MITTEL -> DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM
@@ -80,14 +106,103 @@ interface Geraetemerker {
  */
 data class DnsBeobachtung(val host: String, val vorherModus: Int, val vorherHost: String?)
 
+/**
+ * Format und Frische des DNS-Rollback-Merkers (#68), gemeinsam für Schreiber ([Dnswaechter] in `:laufzeit`) und
+ * Guard ([Massnahmentabelle]): `dns_rollback:<host>:<laufMs>:<wandMs>:<boot>[:<netz>]`.
+ *
+ * **Netzspezifisch (P-06/W-06):** Ein Fremdnetz, das den Port 853 sperrt, löst das Zurücksetzen aus – die Sperre gegen
+ * ein erneutes Setzen soll aber nur in **diesem** Netz gelten, nicht 24 h lang überall. [netz] ist die Kennung des
+ * Netzes, in dem zurückgesetzt wurde ([DpmZugriff.netzKennung]); trägt der Merker eine und hat das aktuelle Netz eine
+ * andere, ist der Guard nicht fristnah (strenges DNS wird im anderen Netz wieder gesetzt). Unbekannte Kennung auf
+ * einer Seite ⇒ wie bisher (fail-safe, Guard gilt).
+ *
+ * Die Laufuhr (`elapsedRealtime`) ist nicht verstellbar, **beginnt aber bei jedem Boot bei 0** – ein Vergleich mit
+ * einem Wert aus dem früheren Boot ist negativ oder bedeutungslos. Daher zusätzlich Wanduhr und Boot-Zähler.
+ * Abwärtskompatibel: ältere Einträge `dns_rollback:<host>:<laufMs>` haben nur den Laufwert.
+ */
+object DnsRollbackMerker {
+    /** „Jetzt“ auf beiden Uhren und der Boot-Zähler (−1 = unbekannt). */
+    data class Jetzt(val laufMs: Long, val wandMs: Long, val boot: Long, val netz: String? = null)
+
+    /** Merker-Eintrag für [host]; [boot] −1 = unbekannt, [netz] `null`/leer = Kennung unbekannt (kein Feld). */
+    fun eintrag(host: String, laufMs: Long, wandMs: Long, boot: Long, netz: String? = null): String =
+        "${Massnahmentabelle.DNS_ROLLBACK_PREFIX}$host:$laufMs:$wandMs:$boot" +
+            (netz?.takeIf { it.isNotEmpty() && ':' !in it }?.let { ":$it" }.orEmpty())
+
+    /**
+     * Sperrt [eintrag] ein erneutes Setzen von [host] (jetzt = [jetzt], Frist [fristMs])?
+     *
+     * * Beweisbar abgelaufen: Laufdifferenz ≥ Frist (auch nach einem Neustart vergeht mindestens so viel Zeit,
+     *   wie die neue Laufzeit seit dem Boot beträgt) ⇒ nicht fristnah, unabhängig von der Wanduhr.
+     * * Derselbe Boot (Boot-Zähler gleich): die Laufuhr entscheidet; eine Wanduhrverstellung wirkt nicht.
+     * * Anderer Boot (Zähler verschieden): die Laufuhr ist wertlos, die Wanduhr entscheidet; liegt der Merker
+     *   in der Wanduhr-Zukunft (Uhr zurückgestellt), bleibt der Guard aktiv.
+     * * Boot-Zähler unbekannt: fristnah, wenn **eine** der Uhren das sagt (fail-safe).
+     * * Altformat ohne Wanduhr: nur die Laufuhr; eine negative Differenz (anderer Boot, nicht prüfbar) gilt als
+     *   abgelaufen – der Guard ist ohnehin begrenzt (ein erneutes Setzen wird vom Wächter erneut zurückgesetzt,
+     *   dabei entsteht ein Merker im neuen Format).
+     * Unlesbarer Laufwert ⇒ nicht fristnah. Anderes Netz (beide Kennungen bekannt und verschieden) ⇒ nicht fristnah.
+     */
+    fun fristnah(eintrag: String, host: String, jetzt: Jetzt, fristMs: Long): Boolean {
+        val gelesen = lesen(eintrag, host) ?: return false
+        val dLauf = jetzt.laufMs - gelesen.laufMs
+        val laufFrisch = dLauf in 0 until fristMs
+        return when {
+            dLauf >= fristMs -> false
+            anderesNetz(gelesen, jetzt) -> false
+            gelesen.wandMs == null -> laufFrisch
+            else -> wanduhrBewertung(gelesen, jetzt, fristMs, laufFrisch)
+        }
+    }
+
+    /** Gelesene Merker-Felder: Wanduhr (`null` = Altformat/unlesbar), Boot-Zähler und Netz (`null` = unbekannt). */
+    private class Gelesen(val laufMs: Long, val wandMs: Long?, val boot: Long?, val netz: String?)
+
+    private fun anderesNetz(g: Gelesen, jetzt: Jetzt): Boolean =
+        g.netz != null && jetzt.netz != null && g.netz != jetzt.netz
+
+    /** Zerlegt [eintrag]; `null`, wenn er nicht zu [host] gehört oder der Laufwert unlesbar ist. */
+    private fun lesen(eintrag: String, host: String): Gelesen? {
+        val teile = eintrag
+            .takeIf { it.startsWith(Massnahmentabelle.DNS_ROLLBACK_PREFIX) }
+            ?.removePrefix(Massnahmentabelle.DNS_ROLLBACK_PREFIX)
+            ?.split(':')
+            ?.takeIf { it[0] == host }
+        return teile?.getOrNull(FELD_LAUF)?.toLongOrNull()?.let { lauf ->
+            Gelesen(
+                laufMs = lauf,
+                wandMs = teile.getOrNull(FELD_WAND)?.toLongOrNull()?.takeIf { it > 0 },
+                boot = teile.getOrNull(FELD_BOOT)?.toLongOrNull()?.takeIf { it >= 0 },
+                netz = teile.getOrNull(FELD_NETZ)?.takeIf { it.isNotEmpty() },
+            )
+        }
+    }
+
+    /** Bewertung eines Merkers mit Wanduhr (nicht beweisbar abgelaufen): Boot-Zähler, sonst eine der Uhren. */
+    private fun wanduhrBewertung(g: Gelesen, jetzt: Jetzt, fristMs: Long, laufFrisch: Boolean): Boolean {
+        val wandFrisch = jetzt.wandMs - requireNotNull(g.wandMs) < fristMs
+        val bootBekannt = g.boot != null && jetzt.boot >= 0
+        return when {
+            bootBekannt && g.boot == jetzt.boot -> true
+            bootBekannt -> wandFrisch
+            else -> laufFrisch || wandFrisch
+        }
+    }
+
+    private const val FELD_LAUF = 1
+    private const val FELD_WAND = 2
+    private const val FELD_BOOT = 3
+    private const val FELD_NETZ = 4
+}
+
 /** Eine Maßnahme mit Geräteprüfung: [unterstuetzt] = auf diesem Gerät wirksam (Hardware, Plattform). */
 interface Geraetemassnahme : Massnahme {
     fun unterstuetzt(): Boolean
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 51 Einträge (18
- * Nutzerrestriktionen, 4 Keyguard-Bits, 20 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 54 Einträge (18
+ * Nutzerrestriktionen, 5 Keyguard-Bits, 22 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
@@ -97,6 +212,13 @@ interface Geraetemassnahme : Massnahme {
  * `system_updates`, `private_dns_enforced` und `accessibility_ime_allowlist` gelten nur als „an“, wenn das Gerät
  * **genau** den eingestellten Wert ([Massnahmenwerte]) zurückliefert; ein anderer Wert ist „aus“ (Abweichung, der
  * Soll-Abgleich setzt ihn neu).
+ *
+ * **Anzeige auf dem Sperrbildschirm (0.9.7, Offen 22):** `organization_name` und `lockscreen_info` sind ebenfalls
+ * wertabhängig, aber **kein Schutz**: Der Ist ist „Wunsch gemerkt **und** Gerät hat genau den Soll-Wert“. Den Wunsch
+ * trägt der [Geraetemerker] (wie `auto_time` auf API 35) – ohne ihn wäre bei leerem Soll-Wert (= Systemstandard)
+ * jedes unberührte Gerät „an“ (die Übernahme [Auftrag.Uebernahme] nähme beide IDs ungefragt ins Soll). Ein Merker
+ * zuerst beim Einschalten, zuletzt beim Ausschalten; ausgeschaltet setzt die Maßnahme den Systemstandard zurück.
+ * Leer und `null` sind am Gerät dasselbe (Android liefert für „nicht gesetzt“ je nach Version beides).
  *
  * **Rücklesen asynchron (`dhcp_hostname`, API 35):** Android liefert den Wert nur über einen Rückruf
  * (`querySendDhcpHostnameRestriction`). Vertrag in Vigil: **Rücklesen nach dem Rückruf, höchstens
@@ -115,9 +237,20 @@ class Massnahmentabelle(
      * vorwärts gestellt umgeht sie den 24-h-Schleifenschutz. Tests ohne Uhr: Standard `SystemClock`.
      */
     private val laufMs: () -> Long = { SystemClock.elapsedRealtime() },
+    /**
+     * Wanduhr für den Guard **über einen Neustart hinweg**: die Laufuhr beginnt bei jedem Boot neu, ein Merker
+     * aus dem früheren Boot ist auf ihr nicht vergleichbar ([DnsRollbackMerker.fristnah]). Nur Ergänzung zur Laufuhr.
+     */
+    private val wandMs: () -> Long = { System.currentTimeMillis() },
+    /** Boot-Zähler (`Settings.Global.BOOT_COUNT`, −1 = unbekannt): erkennt „derselbe Boot“ sicher. */
+    private val bootZaehler: () -> Long = { z.bootZaehler() },
 ) : Massnahmen {
     /** Restriktionsschlüssel → Katalog-ID (E-65), gefüllt beim Aufbau der [liste]. */
-    private val restriktionen = mutableMapOf(UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"))
+    private val restriktionen = mutableMapOf(
+        UserManager.DISALLOW_CONFIG_LOCATION to KatalogId("location_enforce"),
+        // P-05: die Sperre der Private-DNS-Einstellung gehört zu `private_dns_enforced` (zweiteilige Maßnahme).
+        UserManager.DISALLOW_CONFIG_PRIVATE_DNS to KatalogId("private_dns_enforced"),
+    )
 
     private val liste: List<Geraetemassnahme> = listOf(
         // Nutzerrestriktionen (18)
@@ -125,7 +258,9 @@ class Massnahmentabelle(
         restriktion("unknown_sources", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES),
         restriktion("credentials", UserManager.DISALLOW_CONFIG_CREDENTIALS),
         restriktion("bluetooth_sharing", UserManager.DISALLOW_BLUETOOTH_SHARING, PackageManager.FEATURE_BLUETOOTH),
-        restriktion("add_user", UserManager.DISALLOW_ADD_USER),
+        // C-06: `add_user` sperrt zugleich die Profiltypen (privater Bereich, Klon, verwaltetes Profil) – keine neue
+        // Katalog-ID (E-10: Experten genau 20), die Maßnahme ist zusammengesetzt; „an“ verlangt alle vier Schlüssel.
+        restriktion("add_user", UserManager.DISALLOW_ADD_USER, zusatz = PROFIL_RESTRIKTIONEN),
         restriktion("content_suggestions", UserManager.DISALLOW_CONTENT_SUGGESTIONS),
         restriktion("debugging", UserManager.DISALLOW_DEBUGGING_FEATURES),
         restriktion("factory_reset", UserManager.DISALLOW_FACTORY_RESET),
@@ -140,16 +275,17 @@ class Massnahmentabelle(
         restriktion("uninstall_apps", UserManager.DISALLOW_UNINSTALL_APPS),
         restriktion("apps_control", UserManager.DISALLOW_APPS_CONTROL),
         restriktion("config_date_time", UserManager.DISALLOW_CONFIG_DATE_TIME),
-        // Keyguard-Bits (4; ihre Bits überschneiden sich nicht – Test KEYGUARD_BITS)
+        // Keyguard-Bits (5; ihre Bits überschneiden sich nicht – Test KEYGUARD_BITS)
         keyguard("keyguard_hide_notifications"),
         keyguard("biometric_lockdown"),
         keyguard("keyguard_disable_secure_camera"),
         keyguard("keyguard_disable_shortcuts"),
+        keyguard("trust_agents_disabled"),
         // DPM-Methoden (20)
         dpm("security_logging", z::sicherheitsprotokoll, z::sicherheitsprotokollSetzen),
         dpm("dhcp_hostname", { dhcpIst() }, { an -> z.dhcpSetzen(if (an) DHCP_BEIDE else 0) }, WLAN),
         dpm("nearby_streaming", z::nearbyGesperrt, z::nearbySetzen),
-        dpm("frp_policy", z::frpAn, { an -> z.frpSetzen(an, werte().frpKonten) }, unterstuetzt = z::frpUnterstuetzt),
+        dpm("frp_policy", { frpIst() }, { an -> frpSetzen(an) }, unterstuetzt = z::frpUnterstuetzt),
         dpm("accessibility_ime_allowlist", { eingabeIst() }, { an -> eingabeSetzen(an) }),
         dpm("system_updates", { updateIst() }, { an -> z.updatevorgabeSetzen(if (an) werte().update else null) }),
         dpm("self_protection", z::selbstschutz, z::selbstschutzSetzen),
@@ -171,7 +307,23 @@ class Massnahmentabelle(
             { an -> z.sperrzeitMsSetzen(if (an) werte().sperrzeitMs else 0L) },
         ),
         dpm("usb_data_signaling", { !z.usbDatenAn() }, { an -> usbSetzen(an) }, unterstuetzt = z::usbAbschaltbar),
-        dpm("private_dns_enforced", { z.dnsModus() == DNS_HOST && z.dnsHost() == werte().dnsHost }, ::dnsSetzen),
+        dpm("private_dns_enforced", { dnsIst() }, ::dnsSetzen),
+        // 0.9.7 (Offen 22): Anzeige auf dem Sperrbildschirm – Wunsch im Merker + genau der Soll-Wert am Gerät.
+        dpm(
+            "organization_name",
+            { ORGANISATIONSNAME in merker.lesen() && z.organisationsname().orEmpty() == werte().organisationsname },
+            { an -> anzeigeSetzen(ORGANISATIONSNAME, an, werte().organisationsname, z::organisationsnameSetzen) },
+        ),
+        dpm(
+            "lockscreen_info",
+            {
+                SPERRBILDSCHIRM_INFO in merker.lesen() &&
+                    z.sperrbildschirmText().orEmpty() == werte().sperrbildschirmText
+            },
+            { an ->
+                anzeigeSetzen(SPERRBILDSCHIRM_INFO, an, werte().sperrbildschirmText, z::sperrbildschirmTextSetzen)
+            },
+        ),
         dpm("location_enforce", { standortIst() }, { an -> standortSetzen(an) }),
         dpm(
             "required_password_complexity",
@@ -222,24 +374,53 @@ class Massnahmentabelle(
      */
     fun idFuerRestriktion(schluessel: String): KatalogId? = restriktionen[schluessel]
 
-    private fun dhcpIst(): Boolean? = z.dhcpLesen(DHCP_WARTEN_MS)?.let { (it and DHCP_BEIDE) == DHCP_BEIDE }
+    /**
+     * C-01: „an“ = FRP aktiv **und** genau die eingestellten Konto-IDs (E-43, wie die übrigen wertabhängigen IDs).
+     * Eine geänderte Kontenliste ist damit eine Abweichung ⇒ der Planer sieht „Gerät nötig“ und setzt neu.
+     */
+    private fun frpIst(): Boolean = z.frpAn() && z.frpKonten().toSet() == werte().frpKonten.toSet()
 
-    /** Genau die Freigabe aus den Werten (E-43): beide Listen gesetzt und gleich der eingestellten Menge. */
-    private fun eingabeIst(): Boolean {
-        val l = z.eingabelisten()
-        val soll = werte().eingabeFreigabe
-        return l.bedienungshilfen?.toSet() == soll && l.tastaturen?.toSet() == soll
+    /**
+     * Ohne Konto-ID nie einschalten: eine Richtlinie mit leerer Kontenliste ist laut Javadoc undefiniert (und
+     * schützt nicht vor einem fremden Konto). Das Profil lässt `frp_policy` dann ohnehin aus (Planung).
+     */
+    private fun frpSetzen(an: Boolean) {
+        val konten = werte().frpKonten
+        check(!an || konten.isNotEmpty()) { "FRP ohne Konto-ID nicht setzbar" }
+        z.frpSetzen(an, konten)
     }
 
-    /** Beide Listen oder keine: Lehnt Android eine ab, wird zurückgenommen (halb gesetzt = „aktiv“ ohne Wirkung). */
+    private fun dhcpIst(): Boolean? = z.dhcpLesen(DHCP_WARTEN_MS)?.let { (it and DHCP_BEIDE) == DHCP_BEIDE }
+
+    /**
+     * Genau die Freigabe aus den Werten (E-43): beide Listen gesetzt, jede gleich ihrer eingestellten Menge
+     * (C-10: Bedienungshilfen und Tastaturen getrennt).
+     */
+    private fun eingabeIst(): Boolean {
+        val l = z.eingabelisten()
+        val w = werte()
+        return l.bedienungshilfen?.toSet() == w.bedienungshilfen && l.tastaturen?.toSet() == w.tastaturen
+    }
+
+    /**
+     * Beide Listen oder keine: Lehnt Android eine ab, kehrt **der exakte Vorzustand** zurück (C-02) – nie `null`
+     * („alles erlaubt“), sonst höbe ein abgelehntes Setzen eine zuvor strengere Liste still auf. Der Vorzustand wird
+     * vor dem Setzen gelesen; ist er nicht lesbar, wird nichts geändert (die Ausnahme macht das Setzen zum Fehler).
+     * Ausschalten (`an = false`) ist die bestellte Lockerung: beide Listen `null`.
+     */
     private fun eingabeSetzen(an: Boolean) {
         if (!an) {
-            z.eingabelistenSetzen(null)
+            z.eingabelistenSetzen(null, null)
             return
         }
-        if (!z.eingabelistenSetzen(werte().eingabeFreigabe.sorted())) {
-            z.eingabelistenSetzen(null)
-            error("Android lehnt die Eingabeliste ab – eine aktive Dritt-Tastatur fehlt darin")
+        val vorher = z.eingabelisten()
+        val w = werte()
+        if (!z.eingabelistenSetzen(w.bedienungshilfen.sorted(), w.tastaturen.sorted())) {
+            val zurueck = runCatching {
+                z.eingabelistenSetzen(vorher.bedienungshilfen, vorher.tastaturen)
+            }.getOrDefault(false)
+            val stand = if (zurueck) "Vorzustand wiederhergestellt" else "Vorzustand nicht wiederherstellbar"
+            error("Android lehnt die Eingabeliste ab – eine aktive Dritt-Tastatur fehlt darin ($stand)")
         }
     }
 
@@ -252,6 +433,14 @@ class Massnahmentabelle(
     }
 
     /**
+     * P-05: „an“ = strenger Anbieter genau wie eingestellt **und** die Einstellung „Privates DNS“ für den Nutzer
+     * gesperrt (`DISALLOW_CONFIG_PRIVATE_DNS`) – ohne die Sperre stellt die Settings-Oberfläche das DNS auf „Aus“.
+     */
+    private fun dnsIst(): Boolean =
+        z.dnsModus() == DNS_HOST && z.dnsHost() == werte().dnsHost &&
+            UserManager.DISALLOW_CONFIG_PRIVATE_DNS in z.restriktionen()
+
+    /**
      * #68 Prüfmechanismus: Beim Einschalten erst der Rollback-Guard – ein Anbieter, den der DNS-Wächter fristnah
      * automatisch zurückgesetzt hat, wird nicht erneut gesetzt, sonst kämpften Soll-Abgleich und Wächter
      * gegeneinander. Dann der blockierende Verbindungstest der DPM-API selbst (`setGlobalPrivateDnsModeSpecifiedHost`
@@ -261,6 +450,8 @@ class Massnahmentabelle(
     private fun dnsSetzen(an: Boolean) {
         check(!z.hauptfaden()) { "Privates DNS nie auf dem Hauptfaden (@WorkerThread)" }
         if (!an) {
+            // P-05: erst die Sperre lösen, dann den Modus – ein Abbruch dazwischen lässt nie „gesperrt“ zurück.
+            z.restriktionSetzen(UserManager.DISALLOW_CONFIG_PRIVATE_DNS, false)
             val code = z.dnsOpportunistisch()
             check(code == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) { "Privates DNS nicht übernommen (Code $code)" }
             return
@@ -274,21 +465,28 @@ class Massnahmentabelle(
         val code = z.dnsHostSetzen(host)
         check(code == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR) { "Privates DNS nicht übernommen (Code $code)" }
         dnsBeobachten(DnsBeobachtung(host, vorherModus, vorherHost))
+        // P-05: Sperre erst nach dem erfolgreichen Setzen (und nach dem Armen des Wächters); scheitert sie, ist der
+        // Ist „aus“ (Sperre fehlt) und der Abgleich versucht es erneut – der Anbieter bleibt solange gesetzt.
+        z.restriktionSetzen(UserManager.DISALLOW_CONFIG_PRIVATE_DNS, true)
     }
 
     /**
-     * Frischer Rollback-Merker (`dns_rollback:<host>:<laufMs>`) für [host]; unlesbarer Merker zählt nicht.
-     * N3: auf der **Laufuhr** (monoton, nicht verstellbar) – eine verstellte Wanduhr umginge den 24-h-Guard.
-     * Ältere Merker (Wanduhr-Werte) gelten als abgelaufen.
+     * Frischer Rollback-Merker (`dns_rollback:<host>:<laufMs>[:<wandMs>:<boot>]`) für [host]; unlesbarer Merker
+     * zählt nicht. N3: primär auf der **Laufuhr** (monoton, nicht verstellbar) – eine verstellte Wanduhr umginge
+     * den 24-h-Guard. Die Laufuhr beginnt aber bei jedem Neustart neu; deshalb trägt der Merker zusätzlich Wanduhr
+     * und Boot-Zähler, und [DnsRollbackMerker.fristnah] entscheidet **fail-safe** (im Zweifel Guard aktiv).
+     * Ältere Merker (nur Laufwert; Wanduhr-Werte noch älter) gelten, wenn nicht fristnah auf der Laufuhr, als
+     * abgelaufen.
      */
     private fun dnsZuletztZurueckgesetzt(host: String): Boolean {
         val eintraege = runCatching { merker.lesen() }.getOrDefault(emptySet())
-        val jetzt = laufMs()
-        return eintraege.any { e ->
-            val rest = e.removePrefix(DNS_ROLLBACK_PREFIX)
-            e.startsWith(DNS_ROLLBACK_PREFIX) && rest.substringBefore(':') == host &&
-                rest.substringAfterLast(':').toLongOrNull()?.let { jetzt - it in 0 until DNS_ROLLBACK_FRIST_MS } == true
-        }
+        val jetzt = DnsRollbackMerker.Jetzt(
+            laufMs(),
+            runCatching(wandMs).getOrDefault(0L),
+            runCatching(bootZaehler).getOrDefault(-1L),
+            runCatching(z::netzKennung).getOrNull(),
+        )
+        return eintraege.any { DnsRollbackMerker.fristnah(it, host, jetzt, DNS_ROLLBACK_FRIST_MS) }
     }
 
     /** Durchgesetzt = Standort aus **und** Standort-Einstellungen gesperrt. */
@@ -315,6 +513,17 @@ class Massnahmentabelle(
         if (!an) merkerSetzen(AUTO_TIME_ZONE, false)
     }
 
+    /**
+     * Anzeigetext setzen (`organization_name`, `lockscreen_info`): an ⇒ erst der Merker, dann der Soll-Wert (leer ⇒
+     * `null` = Systemstandard); aus ⇒ erst Systemstandard, dann fällt der Merker. Ein Abbruch dazwischen lässt nie „an“
+     * ohne Wunsch stehen. Der Text selbst steht in keiner Meldung (Nutzerdaten).
+     */
+    private fun anzeigeSetzen(id: String, an: Boolean, wert: String, setzen: (String?) -> Unit) {
+        if (an) merkerSetzen(id, true)
+        setzen(if (an) wert.ifEmpty { null } else null)
+        if (!an) merkerSetzen(id, false)
+    }
+
     private fun merkerSetzen(id: String, an: Boolean) {
         val alt = merker.lesen()
         merker.schreiben(if (an) alt + id else alt - id).getOrThrow()
@@ -325,11 +534,22 @@ class Massnahmentabelle(
         schluessel: String,
         funktion: String? = null,
         unterstuetzt: () -> Boolean = { true },
+        zusatz: List<String> = emptyList(),
     ) = Eintrag(
-        KatalogId(id).also { restriktionen[schluessel] = it },
+        KatalogId(id).also { katalogId ->
+            restriktionen[schluessel] = katalogId
+            zusatz.forEach { restriktionen[it] = katalogId }
+        },
         Wirkungsart.RESTRIKTION,
-        lesen = { schluessel in z.restriktionen() },
-        schreiben = { an -> z.restriktionSetzen(schluessel, an) },
+        lesen = {
+            val gesetzt = z.restriktionen()
+            schluessel in gesetzt && zusatz.all { it in gesetzt }
+        },
+        // Zusatzschlüssel zuerst: bricht das Setzen ab, steht der Hauptschlüssel nicht „an“ ohne die Profil-Sperren.
+        schreiben = { an ->
+            zusatz.forEach { z.restriktionSetzen(it, an) }
+            z.restriktionSetzen(schluessel, an)
+        },
         unterstuetztWenn = { (funktion == null || z.hatFunktion(funktion)) && unterstuetzt() },
     )
 
@@ -386,7 +606,10 @@ class Massnahmentabelle(
         /** Höchste Wartezeit auf den DHCP-Rückruf (Warden O-05: 2 s). */
         const val DHCP_WARTEN_MS: Long = 2_000L
 
-        /** Merker-Präfix für automatische DNS-Rollbacks des Wächters #68 (`dns_rollback:<host>:<laufMs>`, N3). */
+        /**
+         * Merker-Präfix für automatische DNS-Rollbacks des Wächters #68 (N3): `dns_rollback:<host>:<laufMs>` (alt)
+         * bzw. `dns_rollback:<host>:<laufMs>:<wandMs>:<boot>` ([DnsRollbackMerker]).
+         */
         const val DNS_ROLLBACK_PREFIX: String = "dns_rollback:"
 
         /**
@@ -404,16 +627,26 @@ class Massnahmentabelle(
             WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN or
                 WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE
 
-        /** Die vier Keyguard-Bits der Tabelle (überschneidungsfrei, sonst schaltete eine ID die andere mit). */
+        /** Die fünf Keyguard-Bits der Tabelle (überschneidungsfrei, sonst schaltete eine ID die andere mit). */
         val KEYGUARD_BITS: Map<String, Int> = mapOf(
             "keyguard_hide_notifications" to DevicePolicyManager.KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
             "biometric_lockdown" to DevicePolicyManager.KEYGUARD_DISABLE_BIOMETRICS,
             "keyguard_disable_secure_camera" to DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA,
             "keyguard_disable_shortcuts" to DevicePolicyManager.KEYGUARD_DISABLE_SHORTCUTS_ALL,
+            "trust_agents_disabled" to DevicePolicyManager.KEYGUARD_DISABLE_TRUST_AGENTS,
+        )
+
+        /** C-06: Profiltypen, die `add_user` mitsperrt (API 26/34/35; minSdk 35, daher ohne Weiche). */
+        private val PROFIL_RESTRIKTIONEN: List<String> = listOf(
+            UserManager.DISALLOW_ADD_MANAGED_PROFILE,
+            "no_add_clone_profile",
+            UserManager.DISALLOW_ADD_PRIVATE_PROFILE,
         )
 
         private const val AUTO_TIME = "auto_time"
         private const val AUTO_TIME_ZONE = "auto_time_zone"
+        private const val ORGANISATIONSNAME = "organization_name"
+        private const val SPERRBILDSCHIRM_INFO = "lockscreen_info"
 
         /** `UserManager.DISALLOW_THREAD_NETWORK` – erst ab API 36 (V-04); Zugriff nur über die eine SDK-Weiche. */
         @SuppressLint("NewApi")

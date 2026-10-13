@@ -2,6 +2,7 @@ package de.ble1st.vigil.laufzeit
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ble1st.vigil.kern.aenderung.Aenderungen
+import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.Befundart
@@ -20,6 +21,9 @@ import de.ble1st.vigil.kern.waechter.Gesundheitsstand
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.boot.Bootabgleich
 import de.ble1st.vigil.laufzeit.boot.Bootschritt
+import de.ble1st.vigil.laufzeit.boot.Bootschritte
+import de.ble1st.vigil.laufzeit.boot.Schrittausfall
+import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Nachlesen
@@ -84,6 +88,47 @@ class TakteUndBootTest {
         Bootabgleich(schritte, gesundheit, { befunde += it }, uhr).laufen("Neustart")
         assertTrue(befunde.any { it.text == "Vor-Neustart-Sicherheitsprotokoll: 3 Einträge gesichert; 0 Alarme" })
         assertTrue(befunde.none { it.text.startsWith("Takte planen") })
+    }
+
+    @Test
+    fun `Soll-Abgleich-Ausfall ist ein gescheiterter Boot-Schritt, kein Erfolgstext (Befund 4)`() {
+        val ausfall = Abgleichbericht(befund = null, reparatur = null, ausfall = "Gerät nicht lesbar")
+        val schritte = listOf(
+            Bootschritt("Soll-Abgleich") { Bootschritte.sollAbgleichText(ausfall) },
+            Bootschritt("Selbstschutz") {
+                Bootschritte.selbstschutzText(Ergebnis.Abgebrochen("Soll nicht lesbar"))
+            },
+            Bootschritt("Takte planen") { "geplant" },
+        )
+        val ausgaenge = Bootabgleich(schritte, gesundheit, { befunde += it }, uhr).laufen("Neustart")
+        val gescheitert = ausgaenge.filter { it.ergebnis.isFailure }.map { it.name }
+        assertEquals(listOf("Soll-Abgleich", "Selbstschutz"), gescheitert)
+        // Gesundheit meldet Ausfall statt Erfolg.
+        assertTrue(ablage.stand.von(Waechter.BOOT_ABGLEICH).faellt)
+        // Grund im Klartext, ohne Klassennamen.
+        val texte = befunde.map { it.text }
+        assertTrue(texte.contains("Schritt „Soll-Abgleich“ gescheitert: Soll-Abgleich Ausfall: Gerät nicht lesbar"))
+        assertTrue(
+            texte.contains("Schritt „Selbstschutz“ gescheitert: Selbstschutz nicht nachgezogen: Soll nicht lesbar"),
+        )
+    }
+
+    @Test
+    fun `selbstschutzText - nur bestaetigtes Nachziehen ist Erfolg`() {
+        assertEquals("nachgezogen", Bootschritte.selbstschutzText(Ergebnis.Ausgefuehrt(emptyList(), true)))
+        assertEquals(
+            "nachgezogen (Protokollzeile fehlt)",
+            Bootschritte.selbstschutzText(Ergebnis.Ausgefuehrt(emptyList(), true, protokollAusfall = true)),
+        )
+        val faelle = listOf(
+            Ergebnis.Ausgefuehrt(emptyList(), false, abbruch = "Gerät lehnt ab"),
+            Ergebnis.Verweigert("Prüfstelle"),
+            Ergebnis.Abgebrochen("Gerät nicht lesbar"),
+        )
+        faelle.forEach { r ->
+            val e = runCatching { Bootschritte.selbstschutzText(r) }.exceptionOrNull()
+            assertTrue("$r ⇒ $e", e is Schrittausfall)
+        }
     }
 
     private val usb = KatalogId("usb_file_transfer")

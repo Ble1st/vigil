@@ -39,4 +39,10 @@ AUFGABEN=(pruefeModulgraph spotlessCheck testDebugUnitTest lintDebug detekt asse
     :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test)
 echo "pruefen: ./gradlew --no-daemon ${AUFGABEN[*]} (wartet auf ~/.warden-build.lock)"
 flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" || { echo "pruefen: ROT" >&2; exit 2; }
-echo "pruefen: grün – Debug-APK, Update-Probe und r8test aus diesem Lauf (Commit $(git rev-parse --short=10 HEAD)$( [[ -n "$(git status --porcelain)" ]] && echo ', Arbeitsbaum mit Änderungen'))"
+# Commit/Arbeitsbaum nur ausweisen, wenn ein Git-Repo da ist (das Verzeichnis kann ein Export ohne .git sein).
+STAND="ohne Git-Repository"
+if COMMIT="$(git rev-parse --short=10 HEAD 2>/dev/null)"; then
+    STAND="Commit $COMMIT"
+    if [[ -n "$(git status --porcelain 2>/dev/null || true)" ]]; then STAND="$STAND, Arbeitsbaum mit Änderungen"; fi
+fi
+echo "pruefen: grün – Debug-APK, Update-Probe und r8test aus diesem Lauf ($STAND)"

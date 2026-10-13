@@ -29,7 +29,14 @@ object Relevanz {
     /** L5: die WLAN-Schalter-Sperre … */
     val WLAN_SCHALTER: KatalogId = KatalogId("wifi_state")
 
-    /** … und die Sperren, die den Mobilfunk-Datenweg einfrieren können (nur Laufzeitwirkung, kein Katalog). */
+    /**
+     * … und die Sperren, die den Mobilfunk-Datenweg einfrieren können. **`airplane_mode` und `cellular_config` sind
+     * reserviert:** keine Katalog-ID (kein Soll, keine Maßnahme – der Änderungspfad weist sie als „unbekannte
+     * Katalog-ID“ ab, die Laufzeitwirkung der Diebstahl-Sperre setzt die Restriktionen `no_airplane_mode` /
+     * `no_config_mobile_networks` ohne Katalog-ID). Sie bleiben in der Zielmenge von L5, weil die eingefrorenen
+     * Warden-Vektoren (`relevanz.json`, `l5_netzweg.json`) sie als aussperr-relevant führen und die Prüfstelle sie so
+     * bewertet, falls eine Anfrage sie nennt (Eigenschaft P4, KatalogTest „nur Laufzeit-Restriktionen“).
+     */
     val NETZ: Set<KatalogId> = ids("wifi_state", "airplane_mode", "cellular_config")
 
     /** L6: Displaysperre-Komplexität (einziger Weg in Vigil). */

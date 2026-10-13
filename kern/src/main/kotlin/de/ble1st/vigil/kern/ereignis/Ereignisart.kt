@@ -16,11 +16,15 @@ enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
  *   `ADB_AN` vor der Einrichtung als Hinweis, Datenträger bei gesperrtem Gerät als Warnung).
  * @property pflicht Pflichtfelder der Nutzlast (nie Kennungen oder Geheimnisse: Paketname, Katalog-IDs, Zahlen).
  * @property schluessel Felder, die zusammen mit der Art den Entprell-Schlüssel bilden (Teilmenge von [pflicht]).
+ * @property fein zusätzliche, **optionale** Felder des Entprell-Schlüssels (W-04: Konto-Liste, Datenträger-UUID,
+ *   Protokolltext): sie verfeinern den Schlüssel, damit ein anderes Objekt derselben Art nicht verschluckt wird;
+ *   fehlt das Feld, zählt es als leer.
  */
 enum class Ereignisart(
     val stufe: Meldestufe,
     val pflicht: List<String> = emptyList(),
     val schluessel: List<String> = pflicht,
+    val fein: List<String> = emptyList(),
 ) {
     // K-B: Schadsoftware (Plan §5.1)
     BEDIENUNGSHILFE_NEU(Meldestufe.GEFAHR, listOf(PAKET)),
@@ -31,13 +35,13 @@ enum class Ereignisart(
     APP_AUFFAELLIG(Meldestufe.WARNUNG, listOf(PAKET, BEFUND)),
     ADB_AN(Meldestufe.GEFAHR),
     NUTZER_CA_NEU(Meldestufe.GEFAHR, listOf(SHA256)),
-    SICHERHEITSPROTOKOLL(Meldestufe.WARNUNG, listOf(TAG)),
+    SICHERHEITSPROTOKOLL(Meldestufe.WARNUNG, listOf(TAG), fein = listOf(TEXT)),
     STANDARD_APP_GEAENDERT(Meldestufe.WARNUNG, listOf(ROLLE, PAKET)),
     KENNUNG_GEAENDERT(Meldestufe.HINWEIS, listOf(KENNUNG)),
-    KONTO_GEAENDERT(Meldestufe.WARNUNG, listOf(RICHTUNG)),
-    DATENTRAEGER_EIN(Meldestufe.HINWEIS),
-    DATENTRAEGER_AUS(Meldestufe.HINWEIS),
-    UHR_VERSTELLT(Meldestufe.HINWEIS, listOf(SPRUNG_MS), schluessel = emptyList()),
+    KONTO_GEAENDERT(Meldestufe.WARNUNG, listOf(RICHTUNG), fein = listOf(DETAIL)),
+    DATENTRAEGER_EIN(Meldestufe.HINWEIS, fein = listOf(DETAIL)),
+    DATENTRAEGER_AUS(Meldestufe.HINWEIS, fein = listOf(DETAIL)),
+    UHR_VERSTELLT(Meldestufe.HINWEIS, listOf(SPRUNG_MS), schluessel = emptyList(), fein = listOf(SPRUNG_MS)),
     SOLL_ABWEICHUNG(Meldestufe.WARNUNG, listOf(IDS)),
     PROTOKOLL_BRUCH(Meldestufe.GEFAHR, listOf(BEFUND)),
 

@@ -34,6 +34,12 @@ class VigilAdminService : DeviceAdminService() {
         // V-16: `strang.warten` ist suspend; der goAsync-Faden wartet mit einer Latch (kein `runBlocking`).
         val dringend: ((Systemereignis) -> Unit)? = wirt?.let { w ->
             { e ->
+                // Die Shutdown-Marke zuerst und direkt auf diesem Faden: der Strang kann hinter blockierender Arbeit
+                // stehen (Nachlesen, Netztests), und dann sprengte die 3-s-Frist den Wartevorgang vor der Marke.
+                if (e.signal == Signal.HERUNTERFAHREN) {
+                    val ok = runCatching { w.laufzeit.ablaeufe.waechter.herunterfahren() }.getOrDefault(false)
+                    Log.i(TAG, "Shutdown-Marke direkt: ${if (ok) "gesetzt" else "nicht gesetzt"}")
+                }
                 val fertig = CountDownLatch(1)
                 w.strang.einreihen {
                     try {

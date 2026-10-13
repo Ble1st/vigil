@@ -32,6 +32,18 @@ data class Einstellungslage(
     val versionCode: Long = 0,
     /** E-54: Namen (E-Mail) der Google-Konten des Geräts – nur zur Orientierung auf der Seite FRP-Konten. */
     val googleKonten: List<String> = emptyList(),
+    /** 0.9.7: Vigil ist Device Owner – nur dann lässt Android die Anzeige auf dem Sperrbildschirm setzen. */
+    val deviceOwner: Boolean = true,
+    /**
+     * 0.9.7: Rücklesen der Anzeige-IDs (`organization_name`, `lockscreen_info`) – stimmt das Gerät mit dem Soll-Wert
+     * überein? `null` = nicht lesbar; fehlt die ID, wurde nicht gelesen.
+     */
+    val anzeigeIst: Map<KatalogId, Boolean?> = emptyMap(),
+    /**
+     * B-01: Ein gespeicherter Anzeigetext war ungültig und gilt als leer (Systemstandard) – die Seite sagt es, statt
+     * ihn still verschwinden zu lassen.
+     */
+    val anzeigeVerworfen: Boolean = false,
 )
 
 /** Welcher Wert gerade bearbeitet wird. */
@@ -88,8 +100,12 @@ interface EinstellungenAbhaengigkeiten : NachweisAbhaengigkeiten {
     /** E-49: Biometrie zulassen (Schlüssel anlegen, nur Class 3) oder abschalten. */
     suspend fun biometrieMitPin(pin: CharArray, an: Boolean): Pinantwort
 
-    /** Maßnahmenwerte speichern (nur gültige); merkt die alten für [werteZuruecknehmen]. */
-    suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte): Pinantwort
+    /**
+     * Maßnahmenwerte speichern (nur gültige); merkt die alten für [werteZuruecknehmen]. [basis] ist der Stand, auf
+     * dem [neu] aufbaut: mit ihm wird nur das geänderte Feld geschrieben (B-07, kein Lost Update); `null` = ganzes
+     * [neu].
+     */
+    suspend fun werteMitPin(pin: CharArray, neu: Einstellwerte, basis: Einstellwerte? = null): Pinantwort
 
     /** Nimmt die **zuletzt** mit PIN gespeicherten Werte einmal zurück (der Auftrag dazu wurde nicht ausgeführt). */
     suspend fun werteZuruecknehmen(): Boolean

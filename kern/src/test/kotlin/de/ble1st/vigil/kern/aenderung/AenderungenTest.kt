@@ -287,4 +287,70 @@ class AenderungenTest {
         assertEquals(z, Json.decodeFromString(de.ble1st.vigil.kern.modell.Protokollzeile.serializer(), text))
         assertTrue(text.contains("\"id\":\"credentials\""))
     }
+
+    @Test
+    fun `P-03 Reaktion fuehrt den erlaubten Teil aus, die verweigerte ID bleibt offen im Soll`() {
+        val w = PfadWelt(fakten = gut.copy(aktiveIme = SWIFTKEY, imeAllowlist = setOf(SWIFTKEY)))
+        val wahl = Richtlinienwahl(stufe = null, ein = ids("credentials", "accessibility_ime_allowlist"))
+        val e = w.ausfuehren(Auftrag.Wahl(wahl, Herkunft.REAKTION)) as Ergebnis.Ausgefuehrt
+        assertEquals(listOf(credentials to true), w.geraet.aufrufe)
+        assertEquals(
+            mapOf(
+                KatalogId("accessibility_ime_allowlist") to Schrittergebnis.NICHT_AUSGEFUEHRT,
+                credentials to Schrittergebnis.GESETZT,
+            ),
+            e.schritte.associate { it.schritt.id to it.ergebnis },
+        )
+        assertFalse(e.sollBestaetigt)
+        assertEquals(ids("accessibility_ime_allowlist"), w.speicher.soll.offen)
+        assertEquals(ids("accessibility_ime_allowlist", "credentials"), w.speicher.soll.ids)
+        assertTrue(w.protokoll.zeilen.first().text.contains("zurückgestellt"))
+        // Eine einzelne verweigerte ID bleibt eine Ablehnung ohne jede Wirkung.
+        val w2 = PfadWelt(fakten = gut.copy(aktiveIme = SWIFTKEY, imeAllowlist = setOf(SWIFTKEY)))
+        val nur = w2.ausfuehren(Auftrag.Einzeln(KatalogId("accessibility_ime_allowlist"), true, Herkunft.REAKTION))
+        assertInstanceOf(Ergebnis.Verweigert::class.java, nur)
+        assertTrue(w2.geraet.aufrufe.isEmpty())
+    }
+
+    @Test
+    fun `P-13 nicht bestaetigte Absicherung auto_time haelt config_date_time zurueck`() {
+        val w = PfadWelt(fakten = gut)
+        w.geraet.ignoriertStill = setOf(KatalogId("auto_time"))
+        val wahl = Richtlinienwahl(stufe = null, ein = ids("auto_time", "config_date_time"))
+        val e = w.ausfuehren(Auftrag.Wahl(wahl, Herkunft.OBERFLAECHE), PfadWelt.allesBestaetigt(w.nachweis()))
+        e as Ergebnis.Ausgefuehrt
+        assertEquals(
+            mapOf(
+                KatalogId("auto_time") to Schrittergebnis.ABWEICHUNG,
+                KatalogId("config_date_time") to Schrittergebnis.NICHT_AUSGEFUEHRT,
+            ),
+            e.schritte.associate { it.schritt.id to it.ergebnis },
+        )
+        assertEquals(listOf(KatalogId("auto_time") to true), w.geraet.aufrufe)
+        assertFalse(e.sollBestaetigt)
+    }
+
+    @Test
+    fun `P-12 Abgleich stellt das Trio ohne Codes her, mit Hinweis in der Kopfzeile`() {
+        val trio = ids("debugging", "factory_reset", "safe_boot")
+        val ohneCodes = gut.copy(codesUebrig = 0, katalogAktiv = ids("factory_reset", "safe_boot"))
+        val sollTrio = soll("debugging", "factory_reset", "safe_boot")
+        val w = PfadWelt(sollTrio, ids("factory_reset", "safe_boot"), fakten = ohneCodes)
+        w.ausfuehren(Auftrag.Abgleich(trio))
+        assertTrue(w.protokoll.zeilen.first().text.contains("Hinweis: Rückbau-Trio ohne Wiederherstellungscodes"))
+    }
+
+    @Test
+    fun `P-15 Verschaerfung mit Vandalismus-Potenzial braucht den frischen Nachweis`() {
+        val w = PfadWelt(fakten = gut)
+        val auftrag = Auftrag.Einzeln(KatalogId("location_enforce"), true, Herkunft.OBERFLAECHE)
+        assertEquals(Ergebnis.BrauchtFrischePin(ids("location_enforce")), w.ausfuehren(auftrag))
+        assertTrue(w.geraet.aufrufe.isEmpty())
+        val e = w.ausfuehren(auftrag, Freigabe(w.nachweis()))
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, e)
+    }
+
+    private companion object {
+        const val SWIFTKEY = "com.touchtype.swiftkey"
+    }
 }

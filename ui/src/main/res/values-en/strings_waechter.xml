@@ -62,8 +62,8 @@
     <string name="w_b_datentraeger">Notes inserted and removed memory cards and USB sticks; on a locked device as a warning.</string>
     <string name="w_b_uhr">Remembers the highest time seen and reports when the clock was set back.</string>
     <string name="w_b_usb_autosperre">Locks USB data transfer when the screen turns off and releases only it when unlocking.</string>
-    <string name="w_b_usb_forensik">Reports a USB data connection on a locked device; trusted accessories (e.g. car radio) excepted, a computer never.</string>
-    <string name="w_b_diebstahl_sperre">Locks airplane mode, location, Wi-Fi, Bluetooth and hotspot settings on a locked device and releases only what it set itself.</string>
+    <string name="w_b_usb_forensik">Reports a USB data connection on a locked device; with a trusted accessory (e.g. car radio) only as a notice, the reaction (restart) remains.</string>
+    <string name="w_b_diebstahl_sperre">Locks airplane mode, location, Wi-Fi network, Bluetooth pairing and hotspot settings when the display turns off (a running hotspot is stopped) and releases only what it set itself on unlock.</string>
     <string name="w_b_inaktivitaet">Restarts the device if it was not unlocked for the configured time – never during a call.</string>
     <string name="w_b_taeglicher_neustart">Restarts the locked device daily at the configured time – never during a call.</string>
     <string name="w_b_termine">Checks whether the restart schedules are registered with the system, and reschedules missing ones.</string>

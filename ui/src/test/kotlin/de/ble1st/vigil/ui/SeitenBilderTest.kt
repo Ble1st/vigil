@@ -14,11 +14,13 @@ import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.design.komponenten.VigilKarte
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.Kachelart
+import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.einstellungen.AnzeigeInhalt
 import de.ble1st.vigil.ui.einstellungen.EinstellungenInhalt
 import de.ble1st.vigil.ui.einstellungen.EinstellungenZustand
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
@@ -199,6 +201,20 @@ class SeitenBilderTest {
     }
 
     @Test fun werteSeite() = bild("werte") { WerteInhalt(einstellungen(), {}) {} }
+
+    /** 0.9.7: Anzeige auf dem Sperrbildschirm – beide Werte gesetzt, Richtlinien im Soll, Gerät stimmt überein. */
+    @Test fun anzeigeSeite() = bild("anzeige") {
+        val w = Einstellwerte(
+            organisationsname = "Familie Muster",
+            sperrbildschirmText = "Gefunden? Bitte melden:\n+49 170 1234567",
+        )
+        val l = runBlocking { TestOberflaeche().einstellungslage() }.copy(
+            werte = w,
+            soll = Einstellwerte.ANZEIGE_IDS,
+            anzeigeIst = Einstellwerte.ANZEIGE_IDS.associateWith { true },
+        )
+        AnzeigeInhalt(EinstellungenZustand(l), {}) {}
+    }
 
     @Test fun urteil() = bild("urteil") {
         VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }

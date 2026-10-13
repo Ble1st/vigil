@@ -341,10 +341,8 @@ class BiometrieWaechter(
         val bio = runCatching(eingerichtet).getOrNull()
         return when {
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
-            bio == null -> {
-                u.gesundheit.erfolg(waechter)
-                Laufbericht(waechter, "Biometrie-Status nicht lesbar – nichts geprüft")
-            }
+            // W-07: „nichts geprüft“ ist kein Erfolg – der Lauf zählt als Ausfall, die Grundlinie bleibt.
+            bio == null -> u.ausfall(waechter, "Biometrie-Status nicht lesbar – nichts geprüft")
             else -> pruefen(alle, bio)
         }
     }

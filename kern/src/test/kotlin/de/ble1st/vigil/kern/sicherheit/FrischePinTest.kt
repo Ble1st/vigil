@@ -162,4 +162,42 @@ class FrischePinTest {
                 }
             }
         }
+
+    @Test
+    fun `pruefen verbraucht nicht - einloesen danach genau einmal`() {
+        pin.bestaetigt()
+        val n = pin.nachweis(umfang)!!
+        assertTrue(pin.pruefen(n, umfang))
+        assertTrue(pin.pruefen(n, ids("debugging")))
+        assertTrue(pin.einloesen(n, ids("debugging")))
+        assertFalse(pin.pruefen(n, ids("debugging"))) { "nach dem Einloesen ist er verbraucht" }
+        assertFalse(pin.einloesen(n, ids("debugging")))
+    }
+
+    @Test
+    fun `pruefen urteilt wie einloesen - Umfang, Frist, Epoche`() {
+        pin.bestaetigt()
+        val zuGross = pin.nachweis(ids("credentials"))!!
+        assertFalse(pin.pruefen(zuGross, umfang))
+        assertTrue(pin.pruefen(zuGross, ids("credentials")))
+        pin.bestaetigt()
+        val alt = pin.nachweis(umfang)!!
+        uhr.lauf += PinNachweis.GUELTIG_MS
+        assertFalse(pin.pruefen(alt, umfang))
+        pin.bestaetigt()
+        val vorEpoche = pin.nachweis(umfang)!!
+        pin.verfallen()
+        assertFalse(pin.pruefen(vorEpoche, umfang))
+    }
+
+    @Test
+    fun `pruefen bei fremdem Dienst - nur Einmal-Token fuer genau diesen Auftrag und Umfang`() {
+        fremd = true
+        pin.bestaetigt()
+        val n = pin.nachweis(umfang, auftrag)!!
+        assertFalse(pin.pruefen(n, ids("credentials"), auftrag)) { "Teilmenge zaehlt nicht" }
+        assertFalse(pin.pruefen(n, umfang, andererAuftrag))
+        assertTrue(pin.pruefen(n, umfang, auftrag))
+        assertTrue(pin.einloesen(n, umfang, auftrag))
+    }
 }

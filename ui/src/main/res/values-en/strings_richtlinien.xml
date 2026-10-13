@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain names and explanations of the 48 catalog IDs (plan §4.1); mapping in ui/schutz/Richtlinientexte.kt. -->
+<!-- Plain names and explanations of the 54 catalog IDs (plan §4.1); mapping in ui/schutz/Richtlinientexte.kt. -->
 <resources>
     <string name="rl_usb_file_transfer">Block USB file transfer</string>
     <string name="rl_usb_file_transfer_text">No file access over USB (MTP/PTP) – no USB sticks via file transfer either.</string>
     <string name="rl_usb_autolock_on_screen_off">USB lock when the display turns off</string>
-    <string name="rl_usb_autolock_on_screen_off_text">Locks the USB data connection as soon as the display turns off. Effected by the automation from M5; until then stored as a request only.</string>
+    <string name="rl_usb_autolock_on_screen_off_text">Locks the USB data connection as soon as the display turns off.</string>
     <string name="rl_failed_attempts_guard">Failed-attempt guard</string>
-    <string name="rl_failed_attempts_guard_text">Counts wrong unlock attempts and restarts at the threshold (from M5).</string>
+    <string name="rl_failed_attempts_guard_text">Counts wrong unlock attempts and restarts at the threshold.</string>
     <string name="rl_unknown_sources">Block installation from unknown sources</string>
     <string name="rl_unknown_sources_text">No APK installation around the stores. Vigil’s self-update remains possible.</string>
     <string name="rl_keyguard_hide_notifications">Hide notification content on the lock screen</string>
@@ -20,7 +20,7 @@
     <string name="rl_add_user">Block additional users</string>
     <string name="rl_add_user_text">No guest or secondary users can be created.</string>
     <string name="rl_lockscreen_lockdown">Anti-theft lock</string>
-    <string name="rl_lockscreen_lockdown_text">When the device is locked, airplane mode, Wi-Fi, Bluetooth, location and mobile network settings are locked (effective from M5).</string>
+    <string name="rl_lockscreen_lockdown_text">As soon as the display turns off, airplane mode, location, Wi-Fi networks, Bluetooth pairing, hotspot settings and mobile network settings cannot be changed until unlock. A running hotspot is stopped and is not restarted after unlock (can be switched off under Automation).</string>
     <string name="rl_dhcp_hostname">Hide device name on Wi-Fi</string>
     <string name="rl_dhcp_hostname_text">The device sends no DHCP hostname to Wi-Fi networks. Read-back only via a callback (at most 2 s).</string>
     <string name="rl_content_suggestions">Content suggestions off</string>
@@ -44,13 +44,13 @@
     <string name="rl_permission_guard">Permission watchdog</string>
     <string name="rl_permission_guard_text">Revokes dangerous permissions from suspicious apps (from M4).</string>
     <string name="rl_inactivity_reboot">Restart after inactivity</string>
-    <string name="rl_inactivity_reboot_text">After long inactivity the device restarts into the locked state (from M5).</string>
+    <string name="rl_inactivity_reboot_text">After long inactivity the device restarts into the locked state.</string>
     <string name="rl_system_updates">System updates in the maintenance window</string>
     <string name="rl_system_updates_text">System updates are only installed in the configured window (Settings → Policy values).</string>
     <string name="rl_self_protection">Vigil self-protection</string>
     <string name="rl_self_protection_text">Vigil cannot be stopped, cannot be uninstalled and its data cannot be deleted.</string>
     <string name="rl_forensik_schutz">Forensic protection</string>
-    <string name="rl_forensik_schutz_text">USB data on a locked device leads to a restart into the locked state (from M5).</string>
+    <string name="rl_forensik_schutz_text">USB data on a locked device leads to a restart into the locked state.</string>
     <string name="rl_usb_otg">Block removable storage</string>
     <string name="rl_usb_otg_text">No USB sticks and no microSD card can be mounted.</string>
     <string name="rl_wifi_min_security">Only secured Wi-Fi networks</string>
@@ -102,5 +102,11 @@
     <string name="rl_network_logging">Network log</string>
     <string name="rl_network_logging_text">Android logs network connections (retention at most 7 days, from M6).</string>
     <string name="rl_daily_reboot">Daily restart</string>
-    <string name="rl_daily_reboot_text">The device restarts once a day (from M5).</string>
+    <string name="rl_daily_reboot_text">The device restarts once a day.</string>
+    <string name="rl_organization_name">Organization name on the lock screen</string>
+    <string name="rl_organization_name_text">Vigil sets the name shown in the system sentence “This device is managed by …” on the lock screen and restores it if it differs. Android supplies the sentence itself; it cannot be changed. Purely cosmetic – never locks you out. Set the name under Settings › Lock screen display.</string>
+    <string name="rl_lockscreen_info">Custom lock screen text</string>
+    <string name="rl_lockscreen_info_text">Vigil sets your lock screen text (device owner info; replaces the owner text from Settings) and restores it if it differs. Anyone can read the text on the locked device. Purely cosmetic – never locks you out. Set the text under Settings › Lock screen display.</string>
+    <string name="rl_trust_agents_disabled">Block Smart Lock and trust agents</string>
+    <string name="rl_trust_agents_disabled_text">Trusted places, trusted devices and on-body detection no longer keep the device unlocked – unlock only with PIN, pattern, password or biometrics. Smart Lock stops working; biometrics remain a separate policy.</string>
 </resources>

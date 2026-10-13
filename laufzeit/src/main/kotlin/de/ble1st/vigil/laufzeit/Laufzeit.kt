@@ -40,6 +40,8 @@ class Ablaeufe(
     val selbstupdate: ((Sitzungsergebnis) -> String)? = null,
     /** M7-Gesamttest Befund 1: Probe „darf Vigil posten?“ (`Melder.bereit`) für die Ausfall-Nachprüfung. */
     val melderBereit: (() -> Boolean)? = null,
+    /** W-05: Zustand der Benachrichtigungskanäle (`null` = in Ordnung, sonst Grund) – im 6-h-Lauf geprüft. */
+    val kanalprobe: (() -> String?)? = null,
     /** M7-Gesamttest Befund 1: Betriebsstart erst mit Geräteverwaltung; der 6-h-Lauf stößt ihn mit an. */
     val einrichtung: Einrichtung? = null,
 )
@@ -70,16 +72,19 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
      * K-B gegen ihre Grundlinien (#1–#11), offene Flutschutz-Zusammenfassungen, Termin-Selbstheilung (#50, M5).
      */
     fun sechsStunden(): String {
+        // W-02: die Rolle wird zuerst gemessen – „übersprungen“ darf einen Verlust nicht verdecken.
+        runCatching { ablaeufe.gesundheit.rolleMessen() }
         ablaeufe.einrichtung?.let { e ->
             hook(e.versuchen("6-h-Lauf"))
             if (!e.bereit()) return "6-h-Lauf: Einrichtung läuft – übersprungen (kein Ausfall)"
         }
         val t = ablaeufe.takt
         val a = t.abgleich.laufen()
-        val k = t.kette.laufen()
+        // W-08: jeder Schritt für sich – eine Ausnahme nimmt die folgenden nicht mit.
+        val k = runCatching { t.kette.laufen() }.map { it.javaClass.simpleName }.getOrElse { "Ausnahme" }
         val d = runCatching { t.dns.pruefen() }.getOrElse { "Ausfall (${it.javaClass.simpleName})" }
-        val melder = melderNachpruefen()
-        val w = ablaeufe.waechter.alle()
+        val melder = runCatching { melderNachpruefen() }.getOrNull()
+        val w = runCatching { ablaeufe.waechter.alle() }.getOrDefault(emptyList())
         runCatching(t.flutAbschliessen)
         val abgleich = a.ausfall?.let { "Ausfall ($it)" }
             ?: "abweichend=${a.befund?.abweichend?.size ?: 0} unlesbar=${a.befund?.unlesbar?.size ?: 0}"
@@ -87,7 +92,7 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         val waechter = "${w.size} gelaufen, ${w.sumOf { it.ereignisse }} Ereignisse, $ausfall Ausfall"
         // M5 Dl. 3: Netz-Automaten (SIM, Offline, Netzweg, Funk-Auto-Aus) im Takt, dann die Termin-Selbstheilung.
         val termine = ablaeufe.automatik?.let { runCatching { it.takt() }.getOrElse { e -> "Ausfall ($e)" } }
-        val vorn = "Soll-Abgleich $abgleich; Kette ${k.javaClass.simpleName}; " + (melder?.let { "$it; " } ?: "")
+        val vorn = "Soll-Abgleich $abgleich; Kette $k; " + (melder?.let { "$it; " } ?: "")
         return vorn + "Wächter $waechter; DNS $d; ${termine ?: "Termine: –"}"
     }
 
@@ -139,11 +144,22 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
 
     /** Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). */
     private fun melderNachpruefen(): String? {
+        // W-05: ein herabgestufter oder fehlender Kanal ist ein Ausfall, der bei jedem Lauf erneut gemeldet wird.
+        val problem = ablaeufe.kanalprobe?.let { runCatching(it).getOrNull() }
         val probe = ablaeufe.melderBereit
-        if (probe == null || !ablaeufe.gesundheit.stand().von(Waechter.MELDER).faellt) return null
-        val bereit = runCatching(probe).getOrDefault(false)
-        if (bereit) ablaeufe.gesundheit.erfolg(Waechter.MELDER)
-        return if (bereit) "Benachrichtigungen wieder erlaubt" else "Benachrichtigungen weiter nicht erlaubt"
+        val offen = ablaeufe.gesundheit.stand().von(Waechter.MELDER).faellt
+        return when {
+            problem != null -> {
+                ablaeufe.gesundheit.ausfallWiederholt(Waechter.MELDER, "Benachrichtigungen eingeschränkt: $problem")
+                "Benachrichtigungen eingeschränkt ($problem)"
+            }
+            probe == null || !offen -> null
+            runCatching(probe).getOrDefault(false) -> {
+                ablaeufe.gesundheit.erfolg(Waechter.MELDER)
+                "Benachrichtigungen wieder erlaubt"
+            }
+            else -> "Benachrichtigungen weiter nicht erlaubt"
+        }
     }
 
     /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16 (E-17). */

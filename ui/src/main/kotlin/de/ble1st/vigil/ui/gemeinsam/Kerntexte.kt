@@ -1,0 +1,189 @@
+package de.ble1st.vigil.ui.gemeinsam
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.RICHTUNG
+import de.ble1st.vigil.kern.update.Updateregel
+import de.ble1st.vigil.kern.waechter.Appbefund
+import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.R
+
+/**
+ * **Lokalisierte Anzeigetexte zu Schlüsseln aus `:kern`** (Befund „deutsche Kern-Texte im englischen UI“): `:kern`
+ * liefert Titel und Befundtexte nur deutsch; die UI ordnet sie per Schlüssel (Enum, Ereignisart, exakter Kerntext)
+ * einer String-Ressource zu (`strings_kerntexte.xml`, de/en). Wo es keine Zuordnung gibt (dynamische Texte mit
+ * Versionen, Namen, Gründen), bleibt der Kern-Text als **Fallback** stehen – nie ein leerer oder falscher Text.
+ * Die `when`-Blöcke über Enums sind vollständig ohne `else`: ein neuer Eintrag in `:kern` bricht den Bau, bis er
+ * eine Ressource hat (wie `Waechtertexte`).
+ */
+object Kerntexte {
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // ein Zweig je Wächter, bewusst ohne else
+    @StringRes
+    fun waechter(w: Waechter): Int = when (w) {
+        Waechter.SOLL_ABGLEICH -> R.string.kt_w_soll_abgleich
+        Waechter.PROTOKOLLKETTE -> R.string.kt_w_protokollkette
+        Waechter.BOOT_ABGLEICH -> R.string.kt_w_boot_abgleich
+        Waechter.MELDER -> R.string.kt_w_melder
+        Waechter.BEDIENUNGSHILFEN -> R.string.kt_w_bedienungshilfen
+        Waechter.BENACHRICHTIGUNGSZUGRIFF -> R.string.kt_w_benachrichtigungszugriff
+        Waechter.GERAETEADMINS -> R.string.kt_w_geraeteadmins
+        Waechter.AUTOFILL -> R.string.kt_w_autofill
+        Waechter.OVERLAY -> R.string.kt_w_overlay
+        Waechter.INSTALL_ERLAUBNIS -> R.string.kt_w_install_erlaubnis
+        Waechter.ADB -> R.string.kt_w_adb
+        Waechter.NUTZER_CA -> R.string.kt_w_nutzer_ca
+        Waechter.SICHERHEITSPROTOKOLL -> R.string.kt_w_sicherheitsprotokoll
+        Waechter.STANDARD_APPS -> R.string.kt_w_standard_apps
+        Waechter.ZERO_TRUST -> R.string.kt_w_zero_trust
+        Waechter.APP_PRUEFUNG -> R.string.kt_w_app_pruefung
+        Waechter.BERECHTIGUNGEN -> R.string.kt_w_berechtigungen
+        Waechter.AUTO_REVOKE -> R.string.kt_w_auto_revoke
+        Waechter.KENNUNGEN -> R.string.kt_w_kennungen
+        Waechter.KONTEN -> R.string.kt_w_konten
+        Waechter.DATENTRAEGER -> R.string.kt_w_datentraeger
+        Waechter.UHR -> R.string.kt_w_uhr
+        Waechter.USB_AUTOSPERRE -> R.string.kt_w_usb_autosperre
+        Waechter.USB_FORENSIK -> R.string.kt_w_usb_forensik
+        Waechter.DIEBSTAHL_SPERRE -> R.string.kt_w_diebstahl_sperre
+        Waechter.INAKTIVITAET -> R.string.kt_w_inaktivitaet
+        Waechter.TAEGLICHER_NEUSTART -> R.string.kt_w_taeglicher_neustart
+        Waechter.TERMINE -> R.string.kt_w_termine
+        Waechter.FEHLVERSUCHE -> R.string.kt_w_fehlversuche
+        Waechter.DISPLAYSPERRE -> R.string.kt_w_displaysperre
+        Waechter.BIOMETRIE -> R.string.kt_w_biometrie
+        Waechter.BOOT_SPUR -> R.string.kt_w_boot_spur
+        Waechter.SIM_NOTSCHALTER -> R.string.kt_w_sim_notschalter
+        Waechter.OFFLINE -> R.string.kt_w_offline
+        Waechter.NETZWEG -> R.string.kt_w_netzweg
+        Waechter.FUNK_AUS -> R.string.kt_w_funk_aus
+        Waechter.KIOSK -> R.string.kt_w_kiosk
+        Waechter.AUSWEGE -> R.string.kt_w_auswege
+        Waechter.SELBSTUPDATE -> R.string.kt_w_selbstupdate
+        Waechter.DNS_GESUNDHEIT -> R.string.kt_w_dns_gesundheit
+        Waechter.PATCHSTAND -> R.string.kt_w_patchstand
+    }
+
+    /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
+    fun waechterZuTitel(titel: String): Waechter? = Waechter.entries.firstOrNull { it.titel == titel }
+
+    @StringRes
+    fun ausweg(a: Ausweg): Int = when (a) {
+        Ausweg.PIN -> R.string.kt_aw_pin
+        Ausweg.CODES -> R.string.kt_aw_codes
+        Ausweg.BIOMETRIE -> R.string.kt_aw_biometrie
+        Ausweg.DISPLAYSPERRE_NOTWEG -> R.string.kt_aw_displaysperre_notweg
+        Ausweg.EXPORT -> R.string.kt_aw_export
+    }
+
+    @StringRes
+    fun appbefund(b: Appbefund): Int = when (b) {
+        Appbefund.SIDELOAD -> R.string.kt_ab_sideload
+        Appbefund.KEIN_STARTSYMBOL -> R.string.kt_ab_kein_startsymbol
+        Appbefund.BEDIENUNGSHILFE -> R.string.kt_ab_bedienungshilfe
+        Appbefund.OVERLAY -> R.string.kt_ab_overlay
+        Appbefund.ADMIN -> R.string.kt_ab_admin
+        Appbefund.INSTALLIEREN -> R.string.kt_ab_installieren
+        Appbefund.NEUE_RECHTE -> R.string.kt_ab_neue_rechte
+    }
+
+    @StringRes
+    fun updateregel(r: Updateregel): Int = when (r) {
+        Updateregel.DEVICE_OWNER -> R.string.kt_ur_device_owner
+        Updateregel.INSTALLSPERRE -> R.string.kt_ur_installsperre
+        Updateregel.DATEI -> R.string.kt_ur_datei
+        Updateregel.APK -> R.string.kt_ur_apk
+        Updateregel.PAKET -> R.string.kt_ur_paket
+        Updateregel.ZERTIFIKAT -> R.string.kt_ur_zertifikat
+        Updateregel.TESTVERSION -> R.string.kt_ur_testversion
+        Updateregel.VERSION -> R.string.kt_ur_version
+        Updateregel.HASH -> R.string.kt_ur_hash
+    }
+
+    /**
+     * Die festen Ergebnistexte der Update-Regeln (Kern-Text → Ressource). Texte mit Werten (Version, Paketname,
+     * Größe, Zertifikat) sind nicht dabei und bleiben deutsch (Fallback).
+     */
+    @Suppress("CyclomaticComplexMethod") // flache Zuordnungstabelle: Kern-Text → Ressource, keine Logik
+    @StringRes
+    fun regeltext(text: String): Int? = when (text) {
+        "ja" -> R.string.kt_ut_ja
+        "keine" -> R.string.kt_ut_keine
+        "nicht lesbar" -> R.string.kt_ut_nicht_lesbar
+        "Datei nicht lesbar" -> R.string.kt_ut_datei_nicht_lesbar
+        "Datei ist leer" -> R.string.kt_ut_datei_leer
+        "keine lesbare APK" -> R.string.kt_ut_keine_apk
+        "installierte App nicht lesbar" -> R.string.kt_ut_app_nicht_lesbar
+        "Zertifikat nicht lesbar" -> R.string.kt_ut_zert_nicht_lesbar
+        "nicht prüfbar (keine lesbare APK)" -> R.string.kt_ut_nicht_pruefbar
+        "Vigil ist nicht Device Owner – ohne die Rolle nur mit Dialog" -> R.string.kt_ut_kein_do
+        "„Installation sperren“ ist aktiv – sperrt auch das Selbstupdate" -> R.string.kt_ut_sperre_aktiv
+        "Datei ist als Test-Version markiert (testOnly)" -> R.string.kt_ut_testonly
+        "Datei ist debuggable, die App nicht" -> R.string.kt_ut_debuggable
+        "Debug auf Debug" -> R.string.kt_ut_debug_auf_debug
+        else -> null
+    }
+
+    /**
+     * Titel einer Meldung je Ereignisart. `null` = kein fester Titel (Text kommt vom Erzeuger, etwa
+     * `SICHERHEITSPROTOKOLL`) bzw. Name fehlt – dann gilt der Kern-Titel. Der Text darunter bleibt Kern-Text.
+     */
+    @Suppress("CyclomaticComplexMethod") // flache Zuordnungstabelle (exhaustives `when` über Ereignisart)
+    fun meldetitel(e: Ereignis): Lokaltext? = when (e.art) {
+        Ereignisart.APP_AUFFAELLIG -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_app_auffaellig, it) }
+        Ereignisart.KENNUNG_GEAENDERT -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_kennung_geaendert, it) }
+        Ereignisart.KONTO_GEAENDERT ->
+            Lokaltext(if (e.nutzlast[RICHTUNG] == "hinzu") R.string.kt_mt_konto_hinzu else R.string.kt_mt_konto_weg)
+        Ereignisart.SICHERHEITSPROTOKOLL -> null
+        Ereignisart.BEDIENUNGSHILFE_NEU -> Lokaltext(R.string.kt_mt_bedienungshilfe_neu)
+        Ereignisart.ZUGRIFF_NEU -> Lokaltext(R.string.kt_mt_zugriff_neu)
+        Ereignisart.GERAETEADMIN_NEU -> Lokaltext(R.string.kt_mt_geraeteadmin_neu)
+        Ereignisart.AUTOFILL_NEU -> Lokaltext(R.string.kt_mt_autofill_neu)
+        Ereignisart.OVERLAY_NEU -> Lokaltext(R.string.kt_mt_overlay_neu)
+        Ereignisart.ADB_AN -> Lokaltext(R.string.kt_mt_adb_an)
+        Ereignisart.NUTZER_CA_NEU -> Lokaltext(R.string.kt_mt_nutzer_ca_neu)
+        Ereignisart.STANDARD_APP_GEAENDERT -> Lokaltext(R.string.kt_mt_standard_app_geaendert)
+        Ereignisart.DATENTRAEGER_EIN -> Lokaltext(R.string.kt_mt_datentraeger_ein)
+        Ereignisart.DATENTRAEGER_AUS -> Lokaltext(R.string.kt_mt_datentraeger_aus)
+        Ereignisart.UHR_VERSTELLT -> Lokaltext(R.string.kt_mt_uhr_verstellt)
+        Ereignisart.SOLL_ABWEICHUNG -> Lokaltext(R.string.kt_mt_soll_abweichung)
+        Ereignisart.USB_BEI_SPERRE -> Lokaltext(R.string.kt_mt_usb_bei_sperre)
+        Ereignisart.PROTOKOLL_BRUCH -> Lokaltext(R.string.kt_mt_protokoll_bruch)
+        Ereignisart.FEHLVERSUCH -> Lokaltext(R.string.kt_mt_fehlversuch)
+        Ereignisart.FEHLVERSUCHE_SCHWELLE -> Lokaltext(R.string.kt_mt_fehlversuche_schwelle)
+        Ereignisart.DISPLAYSPERRE_SCHWAECHER -> Lokaltext(R.string.kt_mt_displaysperre_schwaecher)
+        Ereignisart.BIOMETRIE_NEU -> Lokaltext(R.string.kt_mt_biometrie_neu)
+        Ereignisart.ABGESICHERTER_START -> Lokaltext(R.string.kt_mt_abgesicherter_start)
+        Ereignisart.UNERWARTETER_NEUSTART -> Lokaltext(R.string.kt_mt_unerwarteter_neustart)
+        Ereignisart.SIM_ENTNOMMEN_GESPERRT -> Lokaltext(R.string.kt_mt_sim_entnommen_gesperrt)
+        Ereignisart.OFFLINE_SEIT -> Lokaltext(R.string.kt_mt_offline_seit)
+        Ereignisart.NOTFALL_PIN -> Lokaltext(R.string.kt_mt_notfall_pin)
+        Ereignisart.BILDSCHIRM_AUS -> Lokaltext(R.string.kt_mt_bildschirm_aus)
+        Ereignisart.ENTSPERRT -> Lokaltext(R.string.kt_mt_entsperrt)
+        Ereignisart.GESTARTET -> Lokaltext(R.string.kt_mt_gestartet)
+    }
+}
+
+/** Eine String-Ressource mit höchstens einem Argument. */
+data class Lokaltext(@StringRes val res: Int, val arg: String? = null)
+
+/** Anzeigename eines Wächters in der Sprache der Oberfläche. */
+@Composable
+fun Waechter.anzeigename(): String = stringResource(Kerntexte.waechter(this))
+
+/** Die Quelle eines Ereignisses (Wächtername) lokalisiert; unbekannte Quellen unverändert. */
+@Composable
+fun quelleText(quelle: String): String =
+    Kerntexte.waechterZuTitel(quelle)?.anzeigename() ?: quelle
+
+/** Der lokalisierte Text oder, ohne Zuordnung, der Kern-Text. */
+@Composable
+fun Lokaltext?.oder(kern: String): String = when {
+    this == null -> kern
+    arg == null -> stringResource(res)
+    else -> stringResource(res, arg)
+}

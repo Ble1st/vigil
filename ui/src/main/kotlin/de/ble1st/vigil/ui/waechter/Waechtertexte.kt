@@ -52,5 +52,6 @@ object Waechtertexte {
         Waechter.AUSWEGE -> R.string.w_b_auswege
         Waechter.SELBSTUPDATE -> R.string.w_b_selbstupdate
         Waechter.DNS_GESUNDHEIT -> R.string.w_b_dns_gesundheit
+        Waechter.PATCHSTAND -> R.string.w_b_patchstand
     }
 }

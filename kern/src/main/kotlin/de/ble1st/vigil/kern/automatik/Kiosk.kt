@@ -23,6 +23,8 @@ enum class Kioskanlass(val titel: String) {
  *   bestätigt hat (L2C, Warden
  *   `NotrufBestaetigung`: gilt nur für dieselbe Hauptversion); `null` = nie bestätigt.
  * @property wachhundBoot / [wachhundLaufMs] #47: Prozessstarts (Prozessanker gebunden) im laufenden Boot.
+ * @property wachhundAusloesungen K-06: wie oft der Wachhund im Boot [wachhundBoot] schon ausgelöst hat – ab
+ *   [Wachhund.ESKALATION] gilt das als Absturzschleife und der Kiosk wird gelöst.
  */
 data class Kioskstand(
     val aktiv: Boolean = false,
@@ -35,6 +37,7 @@ data class Kioskstand(
     val notrufWandMs: Long? = null,
     val wachhundBoot: Long? = null,
     val wachhundLaufMs: List<Long> = emptyList(),
+    val wachhundAusloesungen: Int = 0,
 ) {
     /** L2C: die Notruf-Bestätigung gilt nur unter derselben Android-Version (Warden `NotrufBestaetigung.gilt`). */
     fun notrufBestaetigt(sdk: Int): Boolean = notrufSdk != null && notrufSdk == sdk && (notrufWandMs ?: 0L) > 0L
@@ -88,9 +91,29 @@ object Kiosk {
      */
     val RESTRIKTIONEN: Set<KatalogId> = sortedSetOf(KatalogId("factory_reset"), KatalogId("safe_boot"))
 
+    /**
+     * K-04: zusätzliche Restriktionen nur in der Strenge STRENG – jede rücklesbar (Nutzerrestriktion, der
+     * Laufzeitpfad liest nach dem Setzen zurück), nur über die Besitzliste [Besitzer.KIOSK] zurückbaubar, ohne
+     * Katalog-Eintrag nur als Laufzeitwirkung (der Soll ändert sich nie): `add_user` (Katalog-ID, zusammengesetzt:
+     * auch Profiltypen), `no_user_switch` (Nutzerwechsel am Sperrbildschirm wäre ein Fluchtweg, der Lock Task gilt
+     * je Nutzer) und `no_system_error_dialogs` (Absturz-/ANR-Dialoge fremder Apps legen sich sonst über den Kiosk).
+     *
+     * **Bewusst nicht** (K-04 geprüft): `no_create_windows` – es sperrt auch Toasts/Systemfenster, und der Kiosk meldet
+     * einen gescheiterten Notruf-Start ausdrücklich per Toast (`kiosk_notruf_sperrbildschirm`); ohne Gerätetest nicht
+     * zu verantworten. `debugging` (Trio, Aussperrgefahr), `install_apps`/`unknown_sources` (L7), `usb_file_transfer`
+     * (Alltag) bleiben Sache des Nutzer-Soll.
+     */
+    val ZUSATZ_STRENG: Set<String> = sortedSetOf("add_user", "no_user_switch", "no_system_error_dialogs")
+
+    /** Alle Ziele der Laufzeitwirkung je [strenge]: [RESTRIKTIONEN] immer, [ZUSATZ_STRENG] nur bei STRENG. */
+    fun ziele(strenge: KioskStrenge): Set<String> {
+        val basis = RESTRIKTIONEN.mapTo(sortedSetOf()) { it.wert }
+        return if (strenge == KioskStrenge.STRENG) basis + ZUSATZ_STRENG else basis
+    }
+
     /** Laufzeitwirkung beim Einschalten bzw. Fortsetzen (Pfad: Besitzliste vor der Wirkung, Soll unverändert). */
-    fun restriktionenSetzen(): Auftrag.Laufzeit =
-        Auftrag.Laufzeit(Besitzer.KIOSK, RESTRIKTIONEN.mapTo(sortedSetOf()) { it.wert }, an = true)
+    fun restriktionenSetzen(strenge: KioskStrenge): Auftrag.Laufzeit =
+        Auftrag.Laufzeit(Besitzer.KIOSK, ziele(strenge), an = true)
 
     /** Beim Beenden: genau die eigene Besitzliste zurück (PK-3, Warden `SentinelRestrictionPlan`). */
     fun restriktionenZurueck(eigene: Set<String>): Auftrag.Laufzeit =
@@ -104,7 +127,10 @@ object Kiosk {
         /** Kiosk aus oder eben mit Nachweis beendet. */
         NICHTS,
 
-        /** Zustand nicht lesbar ⇒ nicht anheften (sonst Aussperrgefahr), Ausfall melden. */
+        /**
+         * Zustand nicht lesbar (K-02): **nicht** als „aus“ werten – fail-closed wieder zeigen (die Activity heftet
+         * nur an, wenn Android Vigil das Anheften erlaubt, die Freigabeliste also noch steht), Ausfall melden.
+         */
         UNLESBAR,
     }
 
@@ -128,12 +154,35 @@ object Wachhund {
     const val SCHWELLE: Int = 3
     const val FENSTER_MS: Long = 60_000L
 
+    /** K-06: so viele Auslösungen im selben Boot gelten als Absturzschleife (Kiosk lösen statt nur reparieren). */
+    const val ESKALATION: Int = 2
+
     /** Ergebnis einer Zählung: neue Marken und ob die Schwelle erreicht ist. */
     data class Zaehlung(val marken: List<Long>, val ausgeloest: Boolean)
+
+    /**
+     * K-06: [Zaehlung] samt Zahl der Auslösungen im Boot ([ausloesungen]) und [eskaliert] – die Schleife hat die
+     * Schwelle in diesem Boot [ESKALATION]-mal erreicht: ein Reparieren (`fortsetzen`) verstärkt sie nur.
+     */
+    data class Auswertung(
+        val marken: List<Long>,
+        val ausgeloest: Boolean,
+        val ausloesungen: Int,
+        val eskaliert: Boolean,
+    )
 
     fun zaehlen(stand: Kioskstand, boot: Long, laufMs: Long): Zaehlung {
         val alt = if (stand.wachhundBoot == boot) stand.wachhundLaufMs else emptyList()
         val neu = alt.filter { laufMs - it in 0 until FENSTER_MS } + laufMs
         return if (neu.size >= SCHWELLE) Zaehlung(emptyList(), true) else Zaehlung(neu, false)
+    }
+
+    /** [zaehlen] plus Eskalation; der Zähler gilt nur im selben Boot (ein neuer Boot beginnt bei 0). */
+    fun auswerten(stand: Kioskstand, boot: Long, laufMs: Long): Auswertung {
+        val z = zaehlen(stand, boot, laufMs)
+        val bisher = if (stand.wachhundBoot == boot) stand.wachhundAusloesungen.coerceAtLeast(0) else 0
+        // Nur bei aktivem Kiosk zählen: Prozessstarts ohne Kiosk sind keine Kiosk-Absturzschleife.
+        val n = if (z.ausgeloest && stand.aktiv) bisher + 1 else bisher
+        return Auswertung(z.marken, z.ausgeloest, n, z.ausgeloest && stand.aktiv && n >= ESKALATION)
     }
 }

@@ -21,16 +21,23 @@ import de.ble1st.vigil.kern.modell.Zuordnung.UNTERWEGS
 import de.ble1st.vigil.kern.pruefstelle.Relevanz
 
 /**
- * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **26 Kern** (Alltag 16 = Warden „Produktiv“, Festung +8,
- * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **18 Experte** (E-10: ≤ 20,
- * Standard aus). IDs wie in Warden `data/HardeningPolicy.kt`, außer `config_date_time` (Plan §4.1; Warden
- * `date_time`). Neue IDs nur mit Nutzerentscheidung (Prozessregel).
+ * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **27 Kern** (Alltag 16 = Warden „Produktiv“, Festung +9,
+ * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **20 Experte** (E-10: ≤ 20,
+ * Standard aus; mit `organization_name` und `lockscreen_info` ist die Grenze erreicht). IDs wie in Warden
+ * `data/HardeningPolicy.kt`, außer `config_date_time` (Plan §4.1; Warden `date_time`).
+ * Neue IDs nur mit Nutzerentscheidung (Prozessregel). Neu (F2): `trust_agents_disabled` (Smart Lock /
+ * Trust Agents sperren, Keyguard-Bit `KEYGUARD_DISABLE_TRUST_AGENTS`) in Festung – Komfortverlust, nie aussperrend.
  *
  * Abweichend von Warden-Festung: `location_enforce` ist Experte (E-6), `unknown_sources_global` gestrichen
  * (Review #52), `forensik_schutz` Einzelschalter (W1 §2.2). Neu aus dem Bericht 09.10.: `thread_network` (V-04,
  * Experte, `UserManager.DISALLOW_THREAD_NETWORK` erst ab API 36), `auto_time_zone` (V-07, Experte, eigene
  * Zeitzonen-Richtlinie – die Zone wirkt schwächer als die Zeit und steuert deshalb eine eigene ID) und
- * `app_functions` (V-06, Experte, `setAppFunctionsPolicy` erst ab API 36).
+ * `app_functions` (V-06, Experte, `setAppFunctionsPolicy` erst ab API 36). Neu in 0.9.7 (Offen 22, Nutzerwunsch):
+ * `organization_name` (`setOrganizationName`) und `lockscreen_info` (`setDeviceOwnerLockScreenInfo`) – beides
+ * wertabhängig wie `private_dns_enforced` (Soll-Wert in `Einstellwerte`), nur **Anzeige**: Experte, weil sie weder
+ * zu Alltag noch zu Festung gehören (kein Schutz, ein Stufenwechsel soll sie nie ändern) und Standard aus sein
+ * müssen; Risiko `EMPFOHLEN` (die niedrigste Stufe – es gibt kein „kosmetisch“, und der Nutzer verliert nichts,
+ * sperrt sich nie aus), ohne Prüfregel.
  */
 object Katalog {
     /** Höchstzahl der Experte-Einträge (E-10). */
@@ -54,7 +61,7 @@ object Katalog {
         eintrag("debugging", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("factory_reset", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("frp_policy", ALLTAG, DPM_METHODE, AUSSPERRGEFAHR, brauchtKonto = true),
-        // Festung zusätzlich (8)
+        // Festung zusätzlich (9)
         eintrag("accessibility_ime_allowlist", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("app_allowlist_suspension", FESTUNG, APP_LOGIK, AUSSPERRGEFAHR),
         eintrag("cellular_2g", FESTUNG, RESTRIKTION, EMPFOHLEN),
@@ -63,6 +70,8 @@ object Katalog {
         eintrag("inactivity_reboot", FESTUNG, APP_LOGIK, KOMFORTVERLUST),
         eintrag("system_updates", FESTUNG, DPM_METHODE, EMPFOHLEN),
         eintrag("self_protection", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
+        // F2: Smart Lock / Trust Agents – ein Trust Agent hält das Gerät sonst ohne PIN entsperrt.
+        eintrag("trust_agents_disabled", FESTUNG, KEYGUARD_BIT, KOMFORTVERLUST),
         // Einzelschalter außerhalb jeder Stufe (2)
         eintrag("forensik_schutz", EINZELSCHALTER, APP_LOGIK, KOMFORTVERLUST),
         eintrag("usb_otg", EINZELSCHALTER, RESTRIKTION, KOMFORTVERLUST),
@@ -74,7 +83,7 @@ object Katalog {
         eintrag("keyguard_disable_secure_camera", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("keyguard_disable_shortcuts", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("max_time_to_lock", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
-        // Experte (18)
+        // Experte (20)
         eintrag("usb_data_signaling", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("safe_boot", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("private_dns_enforced", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
@@ -95,6 +104,9 @@ object Katalog {
         eintrag("permission_policy_auto_deny", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("network_logging", EXPERTE, DPM_METHODE, KOMFORTVERLUST),
         eintrag("daily_reboot", EXPERTE, APP_LOGIK, KOMFORTVERLUST),
+        // 0.9.7 (Offen 22): Anzeige auf dem Sperrbildschirm – Organisationsname und eigener Text, wertabhängig.
+        eintrag("organization_name", EXPERTE, DPM_METHODE, EMPFOHLEN),
+        eintrag("lockscreen_info", EXPERTE, DPM_METHODE, EMPFOHLEN),
     )
 
     private val nachId: Map<KatalogId, Richtlinie> = alle.associateBy { it.id }

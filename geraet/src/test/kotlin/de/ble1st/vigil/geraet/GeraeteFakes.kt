@@ -6,14 +6,20 @@ import android.app.admin.DevicePolicyManager
  * [DpmZugriff] im Speicher: verhält sich wie ein gehorsames System (Setzen ändert den gelesenen Wert). Schalter
  * für Fehlerbilder: [deviceOwner], [hauptfaden], [funktionen], [dhcpAntwortet], [eingabeAbgelehnt],
  * [usbAbschaltbar], [frpUnterstuetzt], [threadNetzwerkUnterstuetztWert], [appFunktionenUnterstuetztWert],
- * [lesenWirft], [dnsCode].
+ * [lesenWirft], [dnsCode], [eingabeTastaturAbgelehnt], [rechteIgnoriert]; Anzeigetexte: [orgName], [sperrText].
  */
 class FakeDpmZugriff : DpmZugriff {
     var deviceOwner = true
     var hauptfaden = false
     var funktionen = mutableSetOf("android.hardware.wifi", "android.hardware.bluetooth", "android.hardware.telephony")
     var dhcpAntwortet = true
+
+    /** Android lehnt jede **neue** Liste ab (Listen gleich dem aktuellen Stand und `null` gehen durch). */
     var eingabeAbgelehnt = false
+
+    /** Teilerfolg: die Bedienungshilfen-Liste wird übernommen, eine neue Tastaturliste abgelehnt. */
+    var eingabeTastaturAbgelehnt = false
+    var netzKennungWert: String? = null
     var usbAbschaltbarWert = true
     var frpUnterstuetztWert = true
     var threadNetzwerkUnterstuetztWert = true
@@ -49,6 +55,7 @@ class FakeDpmZugriff : DpmZugriff {
     val nichtPausierbar = mutableSetOf<String>()
     var gesperrt = 0
     var neustarts = 0
+    var bootZaehlerWert = -1L
 
     private fun <T> lies(wert: T): T {
         check(!lesenWirft) { "lesen gestört" }
@@ -105,6 +112,8 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun frpAn() = lies(frp)
 
+    override fun frpKonten() = lies(frpKonten)
+
     override fun frpSetzen(an: Boolean, konten: List<String>) {
         frp = an
         frpKonten = konten
@@ -121,13 +130,13 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun eingabelisten() = lies(eingabe)
 
-    override fun eingabelistenSetzen(pakete: List<String>?): Boolean {
-        if (pakete != null && eingabeAbgelehnt) {
-            eingabe = Eingabelisten(pakete, null)
-            return false
-        }
-        eingabe = Eingabelisten(pakete, pakete)
-        return true
+    override fun eingabelistenSetzen(bedienungshilfen: List<String>?, tastaturen: List<String>?): Boolean {
+        val aOk = !(eingabeAbgelehnt && bedienungshilfen != null && bedienungshilfen != eingabe.bedienungshilfen)
+        val tOk = !((eingabeAbgelehnt || eingabeTastaturAbgelehnt) &&
+            tastaturen != null && tastaturen != eingabe.tastaturen)
+        if (aOk) eingabe = eingabe.copy(bedienungshilfen = bedienungshilfen)
+        if (tOk) eingabe = eingabe.copy(tastaturen = tastaturen)
+        return aOk && tOk
     }
 
     override fun updatevorgabe() = lies(update)
@@ -166,6 +175,8 @@ class FakeDpmZugriff : DpmZugriff {
         sperrzeit = ms
     }
 
+    override fun bootZaehler() = bootZaehlerWert
+
     override fun selbstschutz() = lies(schutz)
 
     override fun selbstschutzSetzen(an: Boolean) {
@@ -191,7 +202,25 @@ class FakeDpmZugriff : DpmZugriff {
         return DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR
     }
 
+    var orgName: String? = null
+    var sperrText: String? = null
+
+    /** Der Fake gibt zurück, was gesetzt wurde (`null` = Systemstandard); Fehlerbild: [lesenWirft]. */
+    override fun organisationsname() = lies(orgName)
+
+    override fun organisationsnameSetzen(name: String?) {
+        orgName = name
+    }
+
+    override fun sperrbildschirmText() = lies(sperrText)
+
+    override fun sperrbildschirmTextSetzen(text: String?) {
+        sperrText = text
+    }
+
     override fun netzZustand(): NetzZustand = netz
+
+    override fun netzKennung(): String? = netzKennungWert
 
     override fun standortAn() = lies(standort)
 
@@ -235,6 +264,9 @@ class FakeDpmZugriff : DpmZugriff {
     val rechte = mutableMapOf<String, MutableMap<String, Boolean>>()
     val verweigertRechte = mutableMapOf<String, MutableSet<String>>()
 
+    /** Rechte, deren `setPermissionGrantState` „angenommen“ meldet, ohne den Zustand zu ändern (C-07). */
+    val rechteIgnoriert = mutableSetOf<String>()
+
     /** Jeder `setPermissionGrantState` als (Paket, Recht, verweigern). */
     val rechtAufrufe = mutableListOf<Triple<String, String, Boolean>>()
 
@@ -245,6 +277,7 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean {
         rechtAufrufe += Triple(paket, recht, verweigern)
+        if (recht in rechteIgnoriert) return true
         val v = verweigertRechte.getOrPut(paket) { mutableSetOf() }
         if (verweigern) {
             v += recht

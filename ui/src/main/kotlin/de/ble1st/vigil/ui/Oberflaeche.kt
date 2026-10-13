@@ -4,6 +4,7 @@ import de.ble1st.vigil.ui.einstellungen.EingabeAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.EinstellungenAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.InfoAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.UpdateAbhaengigkeiten
+import de.ble1st.vigil.ui.frist.FristAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.KachelAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ExportAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
@@ -39,4 +40,5 @@ interface Oberflaeche :
     ExportAbhaengigkeiten,
     WochenberichtAbhaengigkeiten,
     UpdateAbhaengigkeiten,
-    InfoAbhaengigkeiten
+    InfoAbhaengigkeiten,
+    FristAbhaengigkeiten

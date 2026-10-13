@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F1: befristete Lockerung mit Auto-Rücknahme (Frist-Auswahl im Lockerungs-Dialog, Liste offener Fristen). -->
+<resources>
+    <string name="frist_titel">Wie lange lockern?</string>
+    <string name="frist_15min">15 Minuten</string>
+    <string name="frist_1h">1 Stunde</string>
+    <string name="frist_4h">4 Stunden</string>
+    <string name="frist_24h">24 Stunden</string>
+    <string name="frist_dauerhaft">Dauerhaft (wie bisher)</string>
+    <string name="frist_hinweis">Nach Ablauf schaltet Vigil die Lockerung selbst wieder ein – ohne PIN. Abbrechen oder verlängern geht nur mit deiner PIN. Nach einem Neustart gilt die Frist als abgelaufen.</string>
+    <string name="frist_offen_titel">Befristete Lockerungen</string>
+    <string name="frist_rest">Wird in %1$s wieder eingeschaltet</string>
+    <string name="frist_faellig">Wird gerade wieder eingeschaltet</string>
+    <string name="frist_wiederholung">Das Einschalten ist gescheitert. Vigil versucht es erneut.</string>
+    <string name="frist_jetzt">Jetzt wieder einschalten</string>
+    <string name="frist_abbrechen">Dauerhaft lockern (mit PIN)</string>
+    <string name="frist_verlaengern">Verlängern (mit PIN)</string>
+    <string name="frist_nicht_moeglich">Die Frist ließ sich nicht vormerken. Es wurde nichts gelockert.</string>
+    <string name="frist_ausfall">Eine befristete Lockerung konnte nicht zurückgenommen werden. Vigil versucht es erneut.</string>
+</resources>

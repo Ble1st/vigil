@@ -49,6 +49,7 @@ import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.ereignis.Verarbeitung
+import de.ble1st.vigil.kern.frist.Fristumgebung
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Freigabe
@@ -69,6 +70,7 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.sicherheit.Nachweisstelle
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.AdbWaechter
+import de.ble1st.vigil.kern.waechter.AppAbgleich
 import de.ble1st.vigil.kern.waechter.AppPruefungWaechter
 import de.ble1st.vigil.kern.waechter.Appquellen
 import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
@@ -86,6 +88,8 @@ import de.ble1st.vigil.kern.waechter.KennungenWaechter
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
+import de.ble1st.vigil.kern.waechter.PatchstandWaechter
+import de.ble1st.vigil.kern.waechter.Pruefsalz
 import de.ble1st.vigil.kern.waechter.RestriktionLage
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
@@ -112,6 +116,7 @@ import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.alarm.Alarme
+import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Usbkennung
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
@@ -124,6 +129,8 @@ import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Dnswaechter
+import de.ble1st.vigil.laufzeit.takt.Fristlauf
+import de.ble1st.vigil.laufzeit.takt.GesundheitFristmeldung
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Nachlesen
 import de.ble1st.vigil.laufzeit.takt.Takte
@@ -143,6 +150,7 @@ import de.ble1st.vigil.waechter.KennungenLeser
 import de.ble1st.vigil.waechter.KontenLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
+import de.ble1st.vigil.waechter.PatchstandLeser
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.UhrLeser
@@ -167,6 +175,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val zustand: AndroidGeraetezustand = AndroidGeraetezustand(app, zugriff)
     val daten: Daten = Daten(DatenOrte.aus(app), AndroidSchluesselquelle(app), uhr, zustand::boot)
 
+    init {
+        // B-02: Prüfwerte (Namen, Konten, Anzeigetexte in Protokoll und Export) mit gerätelokalem Schlüssel, bevor
+        // der erste Wächter oder Automat einen Prüfwert bildet. Ohne lesbare Datei bleibt das Altformat.
+        daten.pruefsalz.laden()?.let { Pruefsalz.festlegen(it) }
+    }
+
     /**
      * Maßnahmenwerte aus den Einstellungen (E-43, `zustand/werte.json`); unlesbar ⇒ wirft (die Maßnahme liest dann
      * `null`, nie still die Vorgabe).
@@ -185,7 +199,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val installierer: Installierer = Installierer(app, Updatedienst.ruecksender(app))
 
     /** #38–#41 (M5 Dl. 3): SIM, Netz, Mobilfunkweg, WLAN/Bluetooth – und das einzige Abschalten von WLAN/BT. */
-    val funk: AndroidFunk = AndroidFunk(app, system)
+    val funk: AndroidFunk = AndroidFunk(app, system, zustand::anrufAktiv)
 
     /** Stand des Prüfstellen-Selbsttests: `false` bis er beim Start bestanden ist (fail-closed). */
     val selbsttest: Selbsttestlauf = Selbsttestlauf()
@@ -228,6 +242,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /** M6: Kiosk-Betrieb (#46–#48) – zeigen, fortsetzen, Austritt, Wachhund. */
     val kiosk: Kioskbetrieb by lazy { Kioskbetrieb(this, app) }
 
+    /** W-11: neue Nutzer und Profile (`onUserAdded`) als Fakt und GEFAHR-Meldung. */
+    val nutzer: Nutzerbetrieb by lazy { Nutzerbetrieb(this) }
+
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
         Paketumgebung(pakete, daten.apps),
@@ -240,7 +257,16 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         Kioskumgebung(daten.kiosk, lockTask, daten.besitz, LockTask::androidVersion),
         // M5-Gesamttest Befund 5/9: nach jedem ausgeführten Richtlinien-Auftrag die Termine sofort heilen.
         nachRichtlinie = { strang.einreihen { automatik.selbstheilung() } },
+        // F1: befristete Lockerung – Merker in `fristen.json`, Neustartzähler, Meldung an die Wächter-Gesundheit.
+        frist = Fristumgebung(
+            daten.fristen,
+            boot = { runCatching { zustand.boot() }.getOrNull() },
+            meldung = GesundheitFristmeldung({ gesundheit }, Waechter.SOLL_ABGLEICH),
+        ),
     )
+
+    /** F1: Rücknahme fälliger befristeter Lockerungen (Strang); Anstöße: Worker, 6-h-Lauf, Boot, Entsperren. */
+    val fristlauf: Fristlauf = Fristlauf(aenderungen, fakten)
 
     /** M6: das Gerät der Reaktionen (Sperren, Neustart, Funk, Kiosk-Bildschirm zeigen). */
     val reaktionsgeraet: DpmReaktionsgeraet = DpmReaktionsgeraet(
@@ -279,9 +305,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /**
      * Wächter-Gesundheit (#23): Ausfall einmal je Ausfall gemeldet, Rückkehr als Protokollzeile. M7-Gesamttest
      * Befund 1: ohne Device Owner (Erststart nach `dpm set-device-owner`) zählt ein Ausfall nicht (WARTET).
+     * W-02: ein Rollenverlust nach bestätigter Verwaltung ist dagegen eine GEFAHR-Meldung (`gefahr`, ohne Rolle).
      */
     val gesundheit: Gesundheit =
-        Gesundheit(daten.gesundheit, uhr, verwaltet = zugriff::istDeviceOwner) { b -> ereignisse.befund(b) }
+        Gesundheit(daten.gesundheit, uhr, verwaltet = zugriff::istDeviceOwner, gefahr = melder::mitteilen) { b ->
+            ereignisse.befund(b)
+        }
 
     /**
      * #68 DNS-Wächter (Prüfmechanismus E-43 `private_dns_enforced`): beobachtet das Netz nach dem Setzen eines
@@ -303,6 +332,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verantwortlich = { host ->
             Einstellwerte.DNS in daten.soll.lesen().ids && daten.werte.lesen().dnsHost == host
         },
+        // Boot-Zähler (`BOOT_COUNT`) wie bei der Maßnahme: der Rollback-Merker erkennt damit „derselbe Boot“ sicher.
+        bootZaehler = zugriff::bootZaehler,
+        // P-06: die Rollback-Sperre gilt nur im Netz, in dem zurückgesetzt wurde; P-05: Sperre der Einstellung lösen.
+        netzKennung = zugriff::netzKennung,
+        sperreLoesen = zugriff::dnsSperreLoesen,
     )
 
     /**
@@ -390,7 +424,10 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     /** Leser und Listen der App-Wächter #12–#15 (ein Leser für alle drei). */
     private val appquellen: Appquellen by lazy {
-        Appquellen(AppLeser(app), { daten.apps.lesen() }, app.packageName, melder::mitteilen)
+        Appquellen(AppLeser(app), { daten.apps.lesen() }, app.packageName, melder::mitteilen) { aendern ->
+            // W-10: Vertrauen/Freigabe pflegen (Deinstalliertes vergessen, Signaturdigest nachtragen) – auf dem Strang.
+            daten.apps.schreiben(aendern(daten.apps.lesen()))
+        }
     }
 
     /**
@@ -405,7 +442,16 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             aktiv = { ZERO_TRUST_ID in daten.soll.lesen().ids },
             geschuetzt = ::rolleninhaber,
         ) { p -> aenderungen.ausfuehren(Auftrag.Pakete(setOf(p), true, Herkunft.REAKTION), Freigabe.KEINE, fakten) },
-        AppPruefungWaechter(appquellen, waechterumgebung),
+        AppPruefungWaechter(
+            appquellen,
+            waechterumgebung,
+            AppAbgleich(
+                ist = pakete,
+                q = appquellen,
+                u = waechterumgebung,
+                verschaerfen = { a -> aenderungen.ausfuehren(a, Freigabe.KEINE, fakten) },
+            ),
+        ),
         BerechtigungsWaechter(appquellen, waechterumgebung, { BERECHTIGUNGS_ID in daten.soll.lesen().ids }) { p, r ->
             aenderungen.ausfuehren(Auftrag.Rechte(p, r, true, Herkunft.REAKTION), Freigabe.KEINE, fakten)
         },
@@ -426,6 +472,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             abgleich = { abgleich.laufen() },
         ),
         UhrWaechter(UhrLeser(app), daten.uhrmarke, waechterumgebung),
+        PatchstandWaechter(
+            leser = PatchstandLeser(),
+            marke = { daten.uhrmarke.stand()?.markeMs },
+            u = waechterumgebung,
+            mitteilen = melder::mitteilen,
+        ),
     )
 
     /**
@@ -509,7 +561,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      * Vorgang** (E-49, `Nachweisstelle.mitPin`), auf dem Strang aufrufen. Oberfläche in Dl. 4.
      */
     fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
-        nachweis.mitPin(pin) { waechter.uebernehmen(w) }
+        nachweis.mitPin(pin) { waechter.uebernehmen(w, Waechterlauf.MIT_PIN) }
 
     /**
      * E-70: Wächter-Gesamtlauf (wie Dienststart/6 h, ohne die täglichen) auf dem Strang einreihen – nach dem
@@ -591,6 +643,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             gesundheit,
             Taktwaechter(abgleich, kette, dnswaechter) {
                 ereignisse.abschliessen()
+                // F1: fällige befristete Lockerungen im 6-h-Takt zurücknehmen (Netz unter dem Worker).
+                Log.i(TAG, fristlauf.laufen())
                 // #55 (M6 Dl. 2): Export-Erinnerung im 6-h-Takt (einmal je Fälligkeit, Kanal `bericht`).
                 Log.i(TAG, export.erinnerungPruefen())
                 // #67 (M6 Dl. 3): Ausweg-Bewerter im 6-h-Takt; #58: Netzprotokoll-Aufbewahrung ≤ 7 Tage.
@@ -605,6 +659,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             selbstupdate = { e -> update.ergebnis(e) },
             // M7-Gesamttest Befund 1: Ausfall „Benachrichtigungen“ endet, sobald Vigil wieder posten darf.
             melderBereit = melder::bereit,
+            kanalprobe = melder::kanalproblem,
             einrichtung = einrichtung,
         )
     }
@@ -668,7 +723,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler = verteiler,
         uhr = uhr,
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
-        automatik = { automatik.boot() },
+        automatik = { automatik.boot() + "; " + fristlauf.laufen() },
         kiosk = { kiosk.fortsetzen("Neustart") },
         sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },
     )
@@ -702,6 +757,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(automatik)
         // M6 Kiosk: Austritt ohne Nachweis ⇒ wieder anheften (#46), Wachhund (#47); Dienststart setzt fort (#48).
         verteiler.anmelden(kiosk.leser)
+        // F1: beim Entsperren fällige befristete Lockerungen zurücknehmen (der Verteiler ruft auf dem Strang auf).
+        verteiler.anmelden { e ->
+            if (e.signal == Signal.ENTSPERRT) Log.i(TAG, fristlauf.laufen())
+        }
+        // W-11: onUserAdded ⇒ Protokollzeile mit Nutzeranzahl und GEFAHR-Meldung.
+        verteiler.anmelden(nutzer.leser)
         // #58: onNetworkLogsAvailable ⇒ Stapel abholen (nur Metadaten, ≤ 7 Tage).
         verteiler.anmelden(netz.leser)
         // E-59: Kanäle anlegen (ohne Device Owner möglich).

@@ -19,6 +19,9 @@ object Automatikwerte {
         if (alt.funkAusWlan != neu.funkAusWlan) add("WLAN-Auto-Aus ${anAus(neu.funkAusWlan)}")
         if (alt.funkAusBt != neu.funkAusBt) add("Bluetooth-Auto-Aus ${anAus(neu.funkAusBt)}")
         if (alt.funkAusMinuten != neu.funkAusMinuten) add("Funk-Auto-Aus-Frist ${neu.funkAusMinuten} min")
+        if (alt.hotspotBeiSperre != neu.hotspotBeiSperre) {
+            add("Hotspot bei Sperre behalten ${anAus(neu.hotspotBeiSperre)}")
+        }
     }.sorted()
 
     /** Alarme, deren Zeitpunkt vom geänderten Wert abhängt – sie werden verworfen und mit dem neuen Wert geplant. */

@@ -1,5 +1,7 @@
 package de.ble1st.vigil.kern.ereignis
 
+import de.ble1st.vigil.kern.waechter.Waechter
+
 /**
  * Die **drei Benachrichtigungskanäle** von Vigil (E-59, Plan §6.4 Regel 3) – genau diese, ein vierter nur nach E-4.
  * [id] ist die Kanal-ID am Gerät (nie umbenennen: Nutzereinstellungen hängen daran).
@@ -63,9 +65,9 @@ object Meldeziel {
 
     fun waechter(id: String): String = WAECHTER + id
 
-    /** `Waechter/{id}` → id, sonst `null`. */
+    /** `Waechter/{id}` → id, sonst `null`; S-05: nur eine bekannte Wächter-Kennung ([Waechter.entries]) zählt. */
     fun waechterId(ziel: String): String? =
-        ziel.removePrefix(WAECHTER).takeIf { ziel.startsWith(WAECHTER) && it.isNotEmpty() }
+        ziel.removePrefix(WAECHTER).takeIf { ziel.startsWith(WAECHTER) && Waechter.entries.any { w -> w.name == it } }
 }
 
 /**

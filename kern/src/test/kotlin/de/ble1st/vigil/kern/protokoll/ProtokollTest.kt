@@ -245,7 +245,7 @@ class ProtokollTest {
         assertEquals(Kettenbefund.Intakt(2), pruefen())
         datei.anhaengenScheitert = true
         val nichts = pfad.ausfuehren(ein("bluetooth_sharing"), Freigabe.KEINE, faktenQuelle)
-        assertEquals(Ergebnis.Abgebrochen("Protokoll nicht schreibbar"), nichts)
+        assertEquals(Ergebnis.Abgebrochen("Protokoll nicht schreibbar", protokollAusfall = true), nichts)
         assertEquals(1, geraet.aufrufe.size)
     }
 }

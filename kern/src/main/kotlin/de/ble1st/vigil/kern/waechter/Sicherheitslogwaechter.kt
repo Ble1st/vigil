@@ -58,7 +58,8 @@ class Sicherheitslogwaechter(
     override val waechter: Waechter = Waechter.SICHERHEITSPROTOKOLL
 
     override fun laufen(): Laufbericht {
-        val an = runCatching(q.imSoll).getOrDefault(false)
+        // W-07: ein Lesefehler beim Soll ist nicht „aus (nicht im Soll)“ – Ausfall statt stillem Erfolg.
+        val an = runCatching(q.imSoll).getOrNull() ?: return u.ausfall(waechter, "Soll nicht lesbar")
         merkenEinmal(if (an) null else AUS, AUS_TEXT)
         val roh = if (an) runCatching(q.holen) else Result.success(null)
         val fehler = roh.exceptionOrNull()

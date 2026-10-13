@@ -121,19 +121,30 @@ class Reaktionen(
     fun belegung(art: Ereignisart): Set<Reaktion> =
         runCatching { quellen.tabelle.lesen() }.getOrDefault(Belegung.STANDARD).fuer(art)
 
+    /** W-07: zuletzt gelesener Soll – bleibt maßgeblich, wenn ein Lesefehler dazwischenkommt. */
+    @Volatile
+    private var letzterSoll: Soll? = null
+
     fun reagieren(e: Ereignis, gefaltet: Boolean): List<Reaktionsbericht> {
         val belegung = runCatching { quellen.tabelle.lesen() }.getOrDefault(Belegung.STANDARD)
+        val sollGelesen = runCatching { quellen.soll.lesen() }.getOrNull()?.also { letzterSoll = it }
         val lage = Reaktionslage(
             afu = runCatching { ports.zustand.afu() }.getOrDefault(true),
             anrufAktiv = runCatching { ports.zustand.anrufAktiv() }.getOrNull(),
             boot = runCatching { ports.zustand.boot() }.getOrDefault(-1L),
             laufMs = uhr.laufMs(),
-            soll = runCatching { quellen.soll.lesen() }.getOrDefault(Soll.LEER),
+            soll = sollGelesen ?: letzterSoll ?: Soll.LEER,
+            sollBekannt = sollGelesen != null || letzterSoll != null,
         )
         val marke = runCatching { ports.merker.lesen() }.getOrNull()
         val befehle = Reaktionsplanung.planen(e, belegung.fuer(e.art), lage, marke, gefaltet)
-        return befehle.map { b -> ausfuehren(e, b, lage, marke).also { protokollieren(e, it) } }
+        // W-08: jeder Befehl für sich – eine Ausnahme eines früheren Befehls nimmt Sperre und Neustart nicht mit.
+        return befehle.map { b -> sicher(e, b, lage, marke).also { r -> runCatching { protokollieren(e, r) } } }
     }
+
+    private fun sicher(e: Ereignis, b: Befehl, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
+        runCatching { ausfuehren(e, b, lage, marke) }
+            .getOrElse { Reaktionsbericht(b, ok = false, text = "Ausnahme ${it.javaClass.simpleName}") }
 
     private fun ausfuehren(e: Ereignis, b: Befehl, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
         when (b) {

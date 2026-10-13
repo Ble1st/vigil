@@ -30,8 +30,15 @@ data class Planschritt(val id: KatalogId, val an: Boolean, val unterstuetzt: Boo
  * Ergebnis der Planung: Schritte in Ausführungsreihenfolge und der neue Soll.
  *
  * @property sollNeu der Soll nach dem Vorgang (bei [Auftrag.Abgleich] unverändert).
+ * @property zurueckgestellt Verschärfungen, die die Prüfstelle für eine Reaktion verweigert hat (Teilplan je ID,
+ *   P-03): sie stehen weder in [schritte] noch werden sie ausgeführt, bleiben aber im Soll und offen (der Abgleich
+ *   holt sie nach, sobald die Prüfstelle sie erlaubt).
  */
-data class Aenderungsplan(val schritte: List<Planschritt>, val sollNeu: Soll) {
+data class Aenderungsplan(
+    val schritte: List<Planschritt>,
+    val sollNeu: Soll,
+    val zurueckgestellt: List<Planschritt> = emptyList(),
+) {
     /** Alle Lockerungen (Soll oder Gerät) – deckt der PIN-Nachweis. */
     val aus: Set<KatalogId> get() = schritte.filter { !it.an }.mapTo(sortedSetOf()) { it.id }
 
@@ -60,6 +67,9 @@ data class Aenderungsplan(val schritte: List<Planschritt>, val sollNeu: Soll) {
  * * [Auftrag.Uebernahme] (E-27): alle unterstützten Katalog-IDs, die am Gerät an sind, werden Soll (Wahl ohne
  *   Stufe, IDs einzeln); am Gerät ändert sich nichts (nur Soll-Schritte).
  *
+ * Schritte ohne jede Wirkung entfallen: Soll und Zielwert gleich und am Gerät nichts zu tun – auch wenn die ID nicht
+ * unterstützt (nie lesbar) ist.
+ *
  * **Reihenfolge** (Warden `ConfigExporter.computePreview`: erst Deaktivierungen, dann Aktivierungen), in
  * Vigil verfeinert:
  * 1. alle Lockerungen, nach ID sortiert – jeder Zwischenstand ist dann eine Teilmenge des alten Stands und
@@ -82,21 +92,49 @@ object Planung {
         // `frp_policy` nicht still aus dem Soll fallen).
         val frp = frpKonten ?: if (soll.ids.any { Katalog.finde(it)?.brauchtKonto == true }) 1 else 0
         val sollNeu = sollNeu(auftrag, soll, ist, unterstuetzt, frp)
-        val bereich: Set<KatalogId> = when (auftrag) {
-            is Auftrag.Einzeln -> setOf(auftrag.id)
-            is Auftrag.Wahl -> (soll.ids - sollNeu.ids) + (sollNeu.ids - soll.ids) +
-                sollNeu.ids.filter { ist(it) != true }
-            is Auftrag.Abgleich -> auftrag.ids.filter { it in soll.ids && ist(it) != true }.toSet()
-            Auftrag.Uebernahme -> soll.ids + sollNeu.ids
-            is Auftrag.Reaktionswahl, is Auftrag.Appauftrag, is Auftrag.Laufzeit, is Auftrag.Kiosk -> emptySet()
-        }
-        val schritte = bereich.mapNotNull { id ->
-            val an = id in sollNeu.ids
-            val geraetNoetig = ist(id) != an
-            val sollAendert = (id in soll.ids) != an
-            if (sollAendert || geraetNoetig) Planschritt(id, an, id in unterstuetzt, geraetNoetig) else null
-        }
+        val bereich = bereich(auftrag, soll, sollNeu, ist)
+        val schritte = bereich.mapNotNull { id -> schritt(id, soll, sollNeu, ist, unterstuetzt) }
         return Aenderungsplan(reihenfolge(schritte), sollNeu)
+    }
+
+    /** Die IDs, für die der Auftrag einen Schritt in Betracht zieht (Objektdoku je Auftragsart). */
+    private fun bereich(
+        auftrag: Auftrag,
+        soll: Soll,
+        sollNeu: Soll,
+        ist: (KatalogId) -> Boolean?,
+    ): Set<KatalogId> = when (auftrag) {
+        // N13: Eine frp-gated ID ohne Konto, die weder im Soll steht noch dort landet, hat keinen Effekt – kein
+        // Schritt (sonst würde das Einschalten zu einem „Aus“-Schritt, also einer Lockerung, die Kachel/Reaktion
+        // ablehnen und die einen Nachweis verlangt). Das Gerät wird dann nicht angefasst.
+        is Auftrag.Einzeln -> {
+            val ohneEffekt = auftrag.an && auftrag.id !in sollNeu.ids && auftrag.id !in soll.ids
+            if (ohneEffekt) emptySet() else setOf(auftrag.id)
+        }
+        is Auftrag.Wahl -> (soll.ids - sollNeu.ids) + (sollNeu.ids - soll.ids) +
+            sollNeu.ids.filter { ist(it) != true }
+        is Auftrag.Abgleich -> auftrag.ids.filter { it in soll.ids && ist(it) != true }.toSet()
+        Auftrag.Uebernahme -> soll.ids + sollNeu.ids
+        is Auftrag.Reaktionswahl, is Auftrag.Appauftrag, is Auftrag.Laufzeit, is Auftrag.Kiosk -> emptySet()
+    }
+
+    /** Der Schritt für [id] oder `null`, wenn er ohne jede Wirkung wäre. */
+    private fun schritt(
+        id: KatalogId,
+        soll: Soll,
+        sollNeu: Soll,
+        ist: (KatalogId) -> Boolean?,
+        unterstuetzt: Set<KatalogId>,
+    ): Planschritt? {
+        val an = id in sollNeu.ids
+        val geraetNoetig = ist(id) != an
+        val sollAendert = (id in soll.ids) != an
+        val gibtMassnahme = id in unterstuetzt
+        // Eine nicht unterstützte ID ist nie lesbar (`ist = null`), „Gerät nötig“ wäre also immer wahr – ohne
+        // Soll-Änderung wäre der Schritt wirkungslos, würde aber jeden Vorgang nicht-leer machen (und den Soll
+        // jedes Mal neu schreiben). Er entfällt; ändert sich der Soll, bleibt er („nicht unterstützt“).
+        val wirkung = sollAendert || (geraetNoetig && gibtMassnahme)
+        return if (wirkung) Planschritt(id, an, gibtMassnahme, geraetNoetig) else null
     }
 
     private fun sollNeu(

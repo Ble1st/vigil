@@ -81,6 +81,12 @@ sealed interface Eingang {
     /** 3 s nach einer USB-Datenverbindung bei Sperre (AOA-Erkennung, Warden `ForensikZubehoer.WARTEN_MS`). */
     data object UsbPruefen : Eingang
 
+    /**
+     * V-6: kurz nach „Display aus“ ohne bestätigte Displaysperre – der Keyguard greift oft erst nach der
+     * Sperrverzögerung; erst jetzt wird (nur bei `gesperrt`) gesperrt.
+     */
+    data object SperrePruefen : Eingang
+
     /** `USB_DEVICE_ATTACHED` bzw. `USB_ACCESSORY_ATTACHED`. */
     data class UsbAngesteckt(val zubehoer: Zubehoer) : Eingang
 

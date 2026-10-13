@@ -24,6 +24,9 @@ import de.ble1st.vigil.kern.profil.Profile
  * @property boot `Settings.Global.BOOT_COUNT`, −1 = unbekannt.
  * @property laufMs `elapsedRealtime` jetzt.
  * @property soll gespeicherter Soll (für `STUFE_ANHEBEN` und den Einzelschalter `forensik_schutz`).
+ * @property sollBekannt W-07: der Soll war lesbar (oder der letzte gelesene Stand liegt vor). `false` = unbekannt –
+ *   dann gelten die Schutzschalter als eingeschaltet (verschärfend; die Neustartregel begrenzt weiter): ein
+ *   unlesbarer Soll darf Neustart-Reaktionen nicht absagen wie ein leerer.
  */
 data class Reaktionslage(
     val afu: Boolean,
@@ -31,11 +34,12 @@ data class Reaktionslage(
     val boot: Long,
     val laufMs: Long,
     val soll: Soll,
+    val sollBekannt: Boolean = true,
 ) {
-    val forensikSchutz: Boolean get() = FORENSIK_SCHUTZ in soll.ids
+    val forensikSchutz: Boolean get() = !sollBekannt || FORENSIK_SCHUTZ in soll.ids
 
     /** E-87: `failed_attempts_guard` im Soll – sonst wird die Schwelle nur gezählt/protokolliert, kein Neustart. */
-    val fehlversuchsSchutz: Boolean get() = FEHLVERSUCHSSCHUTZ in soll.ids
+    val fehlversuchsSchutz: Boolean get() = !sollBekannt || FEHLVERSUCHSSCHUTZ in soll.ids
 
     companion object {
         val FORENSIK_SCHUTZ: KatalogId = KatalogId("forensik_schutz")

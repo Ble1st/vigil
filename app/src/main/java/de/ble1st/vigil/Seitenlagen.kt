@@ -6,7 +6,10 @@ import android.content.pm.ApplicationInfo
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import de.ble1st.vigil.kern.automatik.Besitzer
+import de.ble1st.vigil.kern.modell.Anfrage
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.modell.Urteil
+import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 import de.ble1st.vigil.kern.waechter.AppBewerter
 import de.ble1st.vigil.kern.waechter.SicherheitslogBewerter
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -71,6 +74,8 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
     fun apps(): Appslage {
         val stand = d.daten.apps.lesen()
         val alle = AppLeser(app).lesen()
+        // Pro-App-Menü: L3 (öffentliche Prüfstelle) urteilt, ob die App überhaupt pausiert/eingeschränkt werden darf.
+        val f = runCatching { d.fakten.fakten() }.getOrNull()
         val zeilen = alle.filter { !it.system && it.paket != app.packageName }.map { a ->
             Appzeile(
                 paket = a.paket,
@@ -85,6 +90,8 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
                 angefordert = a.angefordert,
                 gewaehrt = a.gewaehrt,
                 entzogen = stand.entzogen[a.paket].orEmpty(),
+                geschuetzt = f != null &&
+                    Pruefstelle.bewerten(Anfrage.PaketeSperren(setOf(a.paket)), f) !is Urteil.Erlaubt,
             )
         }
         return Appslage(zeilen, ZERO_TRUST in d.daten.soll.lesen().ids)

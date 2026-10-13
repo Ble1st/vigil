@@ -168,6 +168,11 @@ sealed interface NotfallSetzung {
  * Außerdem: neue PIN setzen und Wiederherstellungscodes erzeugen (Einführung). Geheimnisse kommen als `CharArray`
  * und werden hier überschrieben. Jede sicherheitsrelevante Änderung schreibt eine Zeile [Eintragstyp.SICHERHEIT]
  * (ohne Geheimnis). Rein: Speicher, Schlüssel, Uhren und Neustartzähler sind Ports; Aufruf nur auf dem Strang.
+ *
+ * **Nebenläufigkeit:** Jeder öffentliche Eingang, der den Zustand liest oder ändert, ist `@Synchronized` (Monitor =
+ * diese Instanz); der veränderliche Zustand ([vorpruefung], [notfallBoot]) wird nur unter diesem Monitor gelesen und
+ * geschrieben (die privaten Helfer laufen nur aus solchen Eingängen) und braucht daher kein `@Volatile`. Ein neuer
+ * Eingang muss `@Synchronized` sein. [notieren] fasst keinen dieser Zustände an.
  */
 // acht Ports, von Hand verdrahtet (Dienste); ein Sammelobjekt verschleierte sie nur. Je Nachweisweg eine Funktion.
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -188,13 +193,13 @@ class Nachweisstelle(
     private val marke: Notfallmarke = Notfallmarke.nurImSpeicher(),
     private val buch: Protokollbuch,
 ) {
-    /** Gemerkter Treffer der Code-Vorprüfung (E-56); nur im Speicher, nie gespeichert. */
+    /** Gemerkter Treffer der Code-Vorprüfung (E-56); nur im Speicher, nie gespeichert. Nur unter dem Monitor. */
     private var vorpruefung: Vorpruefung? = null
 
     /**
      * #43: Boot, in dem die Notfall-PIN eingegeben wurde – bis zum Neustart verhält sich jeder Nachweis (PIN, Code,
      * Biometrie) wie „falsch“. Im Speicher **und** (E-83) in der [marke]: ein Prozessneustart hebt die Sperre nicht
-     * auf, ein neuer Boot schon.
+     * auf, ein neuer Boot schon. Nur unter dem Monitor (siehe Klassenbeschreibung).
      */
     private var notfallBoot: Long? = null
 
@@ -512,7 +517,9 @@ class Nachweisstelle(
     @Synchronized
     fun biometrieBestanden(kryptoProbe: () -> Unit): Boolean {
         if (notfallAktiv() || runCatching(kryptoProbe).isFailure) return false
-        bremse.schreiben(PinBremse.erfolg())
+        // P-10: Eine Biometrie hebt eine laufende PIN-Sperre nicht auf (ein erzwungener Finger darf die Bremse
+        // gegen das Durchprobieren nicht zurücksetzen); ohne aktive Sperre bleibt das Zurücksetzen wie bisher.
+        if (!sperre().gesperrt) bremse.schreiben(PinBremse.erfolg())
         frischePin.bestaetigt(Nachweisquelle.BIOMETRIE)
         return true
     }

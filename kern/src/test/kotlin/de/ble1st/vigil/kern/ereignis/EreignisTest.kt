@@ -131,4 +131,45 @@ class EreignisTest {
         val entsperrt = w.reaktionen.reagieren(w.ereignis(Ereignisart.ENTSPERRT), false)
         assertTrue(entsperrt.none { it.befehl.aktion == Aktion.NEUSTART_BFU })
     }
+
+    @Test
+    fun `W-03 Flutschutz - harmlose Ereignisse verbrauchen das GEFAHR-Kontingent nicht`() {
+        var s = Flutschutz.Stand()
+        repeat(Flutschutz.KONTINGENT + 5) { i ->
+            val e = Ereignis(Ereignisart.KONTO_GEAENDERT, i * 1000L, i * 1000L, "x", mapOf(RICHTUNG to "weg$i"))
+            s = Flutschutz.pruefen(s, e).stand
+        }
+        val gefahr = Ereignis(
+            Ereignisart.KONTO_GEAENDERT, 20_000, 20_000, "x", mapOf(RICHTUNG to "weg"), stufe = Meldestufe.GEFAHR,
+        )
+        val f = Flutschutz.pruefen(s, gefahr)
+        assertTrue(f.einzeln)
+        // die Zusammenfassung merkt sich die höchste gefaltete Stufe
+        val harmlos = Ereignis(Ereignisart.KONTO_GEAENDERT, 21_000, 21_000, "x", mapOf(RICHTUNG to "an"))
+        var t = f.stand
+        repeat(Flutschutz.KONTINGENT) { i -> t = Flutschutz.pruefen(t, gefahr.copy(laufMs = 22_000L + i)).stand }
+        assertTrue(Flutschutz.pruefen(t, gefahr).einzeln.not())
+        t = Flutschutz.pruefen(t, harmlos).stand
+        assertEquals(Meldestufe.GEFAHR, Flutschutz.abschliessen(t, 1, erzwingen = true).first.single().letzteStufe)
+    }
+
+    @Test
+    fun `W-03 Pipeline - gefaltete GEFAHR wird als Sammelmeldung gemeldet, harmlose Flut versteckt sie nicht`() {
+        val w = ReaktionsWelt()
+        repeat(Flutschutz.KONTINGENT + 2) { i ->
+            w.pfad.uhr.weiter(61_000)
+            w.ereignisse.verarbeiten(w.ereignis(Ereignisart.KONTO_GEAENDERT, mapOf(RICHTUNG to "weg$i")))
+        }
+        w.pfad.uhr.weiter(61_000)
+        val gefahr = w.ereignis(Ereignisart.KONTO_GEAENDERT, mapOf(RICHTUNG to "gefahr"))
+            .copy(stufe = Meldestufe.GEFAHR)
+        w.ereignisse.verarbeiten(gefahr)
+        assertTrue(w.melder.meldungen.any { it.first == gefahr && it.second == Meldestufe.GEFAHR })
+        // GEFAHR-Flut: das erste gefaltete Ereignis löst eine Sammelmeldung aus
+        repeat(Flutschutz.KONTINGENT + 1) { i ->
+            w.pfad.uhr.weiter(1_000)
+            w.ereignisse.verarbeiten(gefahr.copy(laufMs = w.pfad.uhr.lauf, nutzlast = mapOf(RICHTUNG to "g$i")))
+        }
+        assertEquals(1, w.melder.mitteilungen.count { it.stufe == Meldestufe.GEFAHR })
+    }
 }

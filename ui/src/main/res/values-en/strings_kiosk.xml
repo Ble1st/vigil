@@ -40,7 +40,10 @@
     <string name="kf_notruf">Emergency call</string>
     <string name="kf_notruf_text">Opens the phone app with 112. Emergency call is also always possible via the lock screen (“Emergency call” button).</string>
     <string name="kf_zurueck">Back is locked in the kiosk. Exit only with PIN or code.</string>
-    <string name="kf_fehler">Exiting not possible (%1$s).</string>
+    <string name="kf_fehler_verweigert">Exiting not possible: Vigil rejected the change. Check your PIN or code and try again.</string>
+    <string name="kf_fehler_abgebrochen">Exiting not possible: the state could not be read or written. The kiosk stays active.</string>
+    <string name="kf_fehler_nachweis">Exiting not possible: a valid proof is still missing. Try again with your PIN or code.</string>
+    <string name="kf_fehler_unbekannt">Exiting not possible. The kiosk stays active.</string>
     <string name="kf_beenden_titel">Exit kiosk</string>
     <string name="kf_beenden_text">Only with your PIN or a recovery code.</string>
     <string name="kf_beenden">Exit …</string>

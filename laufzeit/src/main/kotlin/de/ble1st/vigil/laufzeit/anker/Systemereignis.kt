@@ -50,6 +50,15 @@ enum class Signal {
     SPERRMODUS_EIN,
     SPERRMODUS_AUS,
     ADMIN_AKTIV,
+
+    /** W-02 `onDisabled`: die Geräteverwaltung (Device-Admin-Rolle) wurde entzogen. */
+    ADMIN_DEAKTIVIERT,
+
+    /** W-02 `onDisableRequested`: jemand will die Geräteverwaltung deaktivieren. */
+    ADMIN_DEAKTIVIERUNG_ANGEFRAGT,
+
+    /** W-11 `onUserAdded`: ein weiterer Nutzer (oder ein Profil) wurde auf dem Gerät angelegt. */
+    NUTZER_NEU,
     UEBERTRAGUNG_FERTIG,
 
     /** #47 Wachhund (M6): der Prozessanker wurde gebunden – jeder Prozessstart unter Device Owner. */

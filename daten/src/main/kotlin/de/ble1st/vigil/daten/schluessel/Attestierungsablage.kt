@@ -39,6 +39,12 @@ data class Attestierungseintrag(
     val zertifikate: List<String> = emptyList(),
     /** Wandzeit der Erzeugung (reiner Merkwert, kein Sicherheitsmerkmal – die Uhr ist nicht vertrauenswürdig). */
     val erstelltWandMs: Long = 0L,
+    /**
+     * `verifiedBootState` aus der Key-Description (`VERIFIED`/`SELF_SIGNED`/`UNVERIFIED`/`FAILED`, siehe
+     * [Bootzustand.kennung]); `null` = nicht gelesen oder nicht attestiert. **Info, nicht blockierend** – additives
+     * Feld ohne Migration (fehlt in älteren Dateien ⇒ `null`).
+     */
+    val verifiedBootState: String? = null,
 )
 
 /**

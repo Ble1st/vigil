@@ -38,7 +38,14 @@ class BetriebTest {
                 assertTrue(e.befunde.any { it.stufe == Meldestufe.GEFAHR && "debuggable" in it.text })
             }
             if (!f.releaseBuild) {
-                assertTrue(e.befunde.isEmpty()) { "$f → $e" }
+                // C-15: nur ein debuggable Build mit gültig hinterlegtem Release-Fingerabdruck wird markiert.
+                val markiert = f.debuggable && Integritaet.normalisieren(f.erwartet) != null
+                if (markiert) {
+                    assertEquals(Meldestufe.WARNUNG, e.stufe) { "$f → $e" }
+                    assertTrue(e.befunde.single().text.contains("Debug-Build")) { "$f → $e" }
+                } else {
+                    assertTrue(e.befunde.isEmpty()) { "$f → $e" }
+                }
                 assertTrue(e.signatur != Signaturstatus.FREMD && e.signatur != Signaturstatus.PASST)
             }
             if (f.releaseBuild && e.signatur == Signaturstatus.FREMD) assertEquals(Meldestufe.GEFAHR, e.stufe)
@@ -61,6 +68,22 @@ class BetriebTest {
         val debugger = Integritaet.pruefen(Integritaetsfakten(true, false, true, setOf(release), release))
         assertEquals(Meldestufe.WARNUNG, debugger.stufe)
         assertEquals("AB:AB:AB:AB … AB:AB:AB:AB", Integritaet.kurz(release))
+    }
+
+    @Test
+    fun `C-15 Debug-Build mit Release-Fingerabdruck wird markiert, ohne Fingerabdruck oder nicht debuggable nicht`() {
+        val markiert = Integritaet.pruefen(Integritaetsfakten(false, true, false, setOf(release), release))
+        assertEquals(Meldestufe.WARNUNG, markiert.stufe)
+        assertEquals(Signaturstatus.NICHT_GEPRUEFT, markiert.signatur)
+        assertTrue(markiert.text.contains("Debug-Build (debuggable)")) { markiert.text }
+        // r8test: debug-signiert, aber nicht debuggable – kein Debug-Receiver, keine Markierung
+        assertNull(Integritaet.pruefen(Integritaetsfakten(false, false, false, setOf(release), release)).stufe)
+        // ohne hinterlegten Fingerabdruck (Entwicklungsrechner) keine Markierung
+        assertNull(Integritaet.pruefen(Integritaetsfakten(false, true, false, setOf(release), "")).stufe)
+        // im Release bleibt debuggable eine GEFAHR, und die Markierung kommt nicht doppelt
+        val rel = Integritaet.pruefen(Integritaetsfakten(true, true, false, setOf(release), release))
+        assertEquals(Meldestufe.GEFAHR, rel.stufe)
+        assertEquals(1, rel.befunde.size)
     }
 
     private fun ende(grund: Int, zeit: Long, status: Int = 0) = Prozessende(grund, status, zeit, 7, "x")

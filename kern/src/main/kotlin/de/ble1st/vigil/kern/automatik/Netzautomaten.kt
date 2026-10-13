@@ -290,19 +290,37 @@ object Offline {
  * Besitzer [Besitzer.NETZWEG]; **der Soll bleibt** (Invariante 1), der Soll-Abgleich lässt die ausgesetzte ID in
  * Ruhe. Kommt der Weg zurück, wird sie wieder wirksam (über die Prüfstelle, fail-closed). Hält die Diebstahl-Sperre
  * WLAN-Schalter oder Mobilfunk-Einstellungen ([Sperrautomaten.NETZWEG_RESTRIKTIONEN]), gibt sie sie zurück
- * (Warden `LockscreenLockdownManager.netzwegVerloren`).
+ * (Warden `LockscreenLockdownManager.netzwegVerloren`) – bei bloßem Netzverlust (Mobilfunkweg belegt) erst nach
+ * [NETZVERLUST_FREIGABE_MIN] min und mit Protokollzeile (W-15: Abschirmung darf die Sperre nicht schnell aufheben).
  */
 object Netzweg {
     val WLAN_SCHALTER: KatalogId = KatalogId("wifi_state")
     const val NETZVERLUST_MIN: Long = 5
     private val A = Automat.NETZWEG
 
+    /**
+     * W-15: Verzögerung, nach der ein bloßer **Netzverlust** (Mobilfunkweg belegt, aber kein Netz) die Restriktionen
+     * der Diebstahl-Sperre freigibt. Fehlt der Mobilfunkweg selbst (SIM, Flugmodus, Daten), gilt weiter sofort; ein
+     * Netzverlust allein (Abschirmung, Störung, SIM-Zustand) hebelt die Sperre erst nach dieser Zeit aus.
+     */
+    const val NETZVERLUST_FREIGABE_MIN: Long = 60
+
     /** Grund, die WLAN-Schalter-Sperre auszusetzen; `null` = Mobilfunkweg belegt und Netz da (oder erst kurz weg). */
     fun grund(l: Automatiklage, s: Netzstand): String? = l.netzweg.grund()
         ?: Offline.offlineMinuten(l, s)?.takeIf { it >= NETZVERLUST_MIN }?.let { "seit über 5 Minuten kein Netz" }
 
+    /**
+     * W-15: Grund, WLAN-Schalter und Mobilfunk-Einstellungen der **Diebstahl-Sperre** freizugeben (und gar nicht erst
+     * zu setzen): der fehlende Mobilfunkweg oder ein Netzverlust von mindestens [NETZVERLUST_FREIGABE_MIN] min;
+     * `null` = die Sperre hält.
+     */
+    fun freigabeGrund(l: Automatiklage, s: Netzstand): String? = l.netzweg.grund()
+        ?: Offline.offlineMinuten(l, s)?.takeIf { it >= NETZVERLUST_FREIGABE_MIN }
+            ?.let { "seit über $NETZVERLUST_FREIGABE_MIN Minuten kein Netz" }
+
     fun auf(l: Automatiklage, s: Netzstand): List<Automatikbefehl> {
         val grund = grund(l, s)
+        val freigabe = freigabeGrund(l, s)
         val ausgesetzt = l.eigene(Besitzer.NETZWEG)
         val wlanSoll = WLAN_SCHALTER in l.soll
         val diebstahl = l.eigene(Besitzer.DIEBSTAHL_SPERRE) intersect Sperrautomaten.NETZWEG_RESTRIKTIONEN
@@ -316,12 +334,12 @@ object Netzweg {
                 )
                     .takeIf { wlanSoll && WLAN_SCHALTER.wert !in ausgesetzt },
                 Automatikbefehl.Laufzeit(A, Auftrag.Laufzeit(Besitzer.DIEBSTAHL_SPERRE, diebstahl, an = false))
-                    .takeIf { diebstahl.isNotEmpty() },
+                    .takeIf { freigabe != null && diebstahl.isNotEmpty() },
                 Automatikbefehl.Zeile(
                     A,
                     "Diebstahl-Sperre: WLAN-Schalter und Mobilfunk-Einstellungen freigegeben – kein " +
-                        "Mobilfunk-Datenweg ($grund)",
-                ).takeIf { diebstahl.isNotEmpty() },
+                        "Mobilfunk-Datenweg ($freigabe)",
+                ).takeIf { freigabe != null && diebstahl.isNotEmpty() },
             )
         } else if (WLAN_SCHALTER.wert in ausgesetzt) {
             listOf(

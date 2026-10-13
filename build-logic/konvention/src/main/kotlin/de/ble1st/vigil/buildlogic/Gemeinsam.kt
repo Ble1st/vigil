@@ -14,12 +14,12 @@ import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 
-/** Gemeinsame Werte aller Vigil-Module (Plan §2.3). */
+/**
+ * Gemeinsame Werte aller Vigil-Module (Plan §2.3). Die SDK-Stufen stehen **nur** im Version Catalog
+ * (`gradle/libs.versions.toml`: `androidCompileSdk`, `androidMinSdk`, `androidTargetSdk`) und werden von hier und
+ * von den eigenständigen Modulen :testapk/:benchmark gelesen.
+ */
 internal object Vigil {
-    const val COMPILE_SDK = 37
-    const val MIN_SDK = 35
-    const val TARGET_SDK = 37
-
     /** Bytecode-Ziel für JVM- und Android-Module; das Build-JDK ist 25. */
     val JAVA_ZIEL: JavaVersion = JavaVersion.VERSION_17
     const val JAVA_ZIEL_INT = 17
@@ -27,6 +27,11 @@ internal object Vigil {
 
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+/** Eine ganzzahlige SDK-Stufe aus dem Version Catalog (`androidCompileSdk` usw.). */
+internal fun Project.sdkStufe(version: String): Int =
+    libs.findVersion(version).orElseThrow { IllegalStateException("Version Catalog: Version „$version“ fehlt") }
+        .requiredVersion.toInt()
 
 internal fun VersionCatalog.lib(alias: String): Provider<MinimalExternalModuleDependency> =
     findLibrary(alias).orElseThrow { IllegalStateException("Version Catalog: Bibliothek „$alias“ fehlt") }
@@ -42,8 +47,8 @@ internal fun Lint.vigilLint(project: Project) {
 
 /** Android-Grundeinstellungen für App und Bibliotheken. */
 internal fun CommonExtension.vigilAndroid(project: Project) {
-    compileSdk = Vigil.COMPILE_SDK
-    defaultConfig.minSdk = Vigil.MIN_SDK
+    compileSdk = project.sdkStufe("androidCompileSdk")
+    defaultConfig.minSdk = project.sdkStufe("androidMinSdk")
     compileOptions.sourceCompatibility = Vigil.JAVA_ZIEL
     compileOptions.targetCompatibility = Vigil.JAVA_ZIEL
     lint.vigilLint(project)

@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 51 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 54 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -174,6 +174,11 @@ object Richtlinientexte {
             R.string.rl_keyguard_disable_shortcuts_text,
             "Keyguard-Bit KEYGUARD_DISABLE_SHORTCUTS_ALL",
         ),
+        "trust_agents_disabled" to Text(
+            R.string.rl_trust_agents_disabled,
+            R.string.rl_trust_agents_disabled_text,
+            "Keyguard-Bit KEYGUARD_DISABLE_TRUST_AGENTS",
+        ),
         "max_time_to_lock" to Text(
             R.string.rl_max_time_to_lock,
             R.string.rl_max_time_to_lock_text,
@@ -193,6 +198,16 @@ object Richtlinientexte {
             R.string.rl_private_dns_enforced,
             R.string.rl_private_dns_enforced_text,
             "DevicePolicyManager.setGlobalPrivateDnsModeSpecifiedHost",
+        ),
+        "organization_name" to Text(
+            R.string.rl_organization_name,
+            R.string.rl_organization_name_text,
+            "DevicePolicyManager.setOrganizationName",
+        ),
+        "lockscreen_info" to Text(
+            R.string.rl_lockscreen_info,
+            R.string.rl_lockscreen_info_text,
+            "DevicePolicyManager.setDeviceOwnerLockScreenInfo",
         ),
         "location_enforce" to Text(
             R.string.rl_location_enforce,
@@ -275,6 +290,9 @@ object Richtlinientexte {
 
     /** IDs mit einstellbarem Wert (E-43, Einstellungen → Maßnahmenwerte); gegen genau diesen Wert rückgelesen. */
     val MIT_WERT: Set<KatalogId> = Einstellwerte.IDS
+
+    /** 0.9.7: IDs mit Wert auf der eigenen Seite „Anzeige auf dem Sperrbildschirm“ (wie [MIT_WERT] rückgelesen). */
+    val MIT_ANZEIGE: Set<KatalogId> = Einstellwerte.ANZEIGE_IDS
 
     /** Alle IDs mit Text (für den Vollständigkeitstest). */
     val ids: Set<String> get() = tabelle.keys

@@ -4,10 +4,10 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
-// V-12: ktlint-Version gespiegelt aus dem Catalog (gradle/libs.versions.toml, `ktlint`) – im Script
-// ist `libs` der typ-sichere Accessor ohne findVersion und ein import nach dem plugins-Block parst
-// ktlint nicht.
-val ktlintVersion = "1.8.0"
+// V-12: ktlint-Version direkt aus dem Catalog (gradle/libs.versions.toml, `ktlint`) – eine Quelle (kein
+// gespiegeltes Literal mehr). `libs` ist im Script-Rumpf der typ-sichere Accessor (build-logic/settings.gradle.kts
+// bindet den Catalog ein); im plugins-Block gibt es ihn nicht, daher hier unterhalb davon.
+val ktlintVersion: String = libs.versions.ktlint.get()
 
 group = "de.ble1st.vigil.buildlogic"
 

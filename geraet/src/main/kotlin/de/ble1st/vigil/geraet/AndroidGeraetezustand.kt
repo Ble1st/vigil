@@ -1,11 +1,13 @@
 package de.ble1st.vigil.geraet
 
 import android.accounts.AccountManager
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioManager
 import android.os.UserManager
 import android.provider.Settings
+import android.telecom.TelecomManager
 import de.ble1st.vigil.kern.reaktion.Geraetezustand
 
 /**
@@ -20,12 +22,23 @@ class AndroidGeraetezustand(context: Context, private val z: DpmZugriff) : Gerae
         .getOrDefault(true)
 
     /**
-     * Laufender Anruf (auch VoIP und Klingeln) über `AudioManager.mode` – ohne `READ_PHONE_STATE`
-     * (`TelephonyManager.callState` verlangt es ab API 31). `null` = nicht lesbar (zählt wie „ja“).
+     * Laufender Anruf über `AudioManager.mode` – ohne `READ_PHONE_STATE` (`TelephonyManager.callState` verlangt es ab
+     * API 31). `null` = nicht lesbar (zählt wie „ja“). C-05: **Telefonie-Modi** (`IN_CALL`, Klingeln, Screening,
+     * Umleitung – auch WLAN-Calling und Notruf) zählen immer; der **VoIP-Modus** `MODE_IN_COMMUNICATION` setzt jede
+     * App mit dem normalen Recht `MODIFY_AUDIO_SETTINGS` und zählt nur, wenn Telecom ([TelecomManager.isInCall])
+     * einen Anruf bestätigt. Ist Telecom nicht lesbar (kein `READ_PHONE_STATE`, die Regel), zählt der VoIP-Modus
+     * **nicht** – sonst genügte ein beliebiger Hintergrund-Audioanruf, um den Defensiv-Neustart dauerhaft zu blockieren
+     * (die Vorlage `anruf(…)` ist testbar).
      */
     override fun anrufAktiv(): Boolean? = runCatching {
-        app.getSystemService(AudioManager::class.java).mode in ANRUF_MODI
+        val modus = app.getSystemService(AudioManager::class.java).mode
+        anruf(modus) { telecomImGespraech() }
     }.getOrNull()
+
+    /** `TelecomManager.isInCall` (verlangt `READ_PHONE_STATE`); `null` = nicht lesbar. */
+    @SuppressLint("MissingPermission")
+    private fun telecomImGespraech(): Boolean? =
+        runCatching { app.getSystemService(TelecomManager::class.java).isInCall }.getOrNull()
 
     /**
      * Sperrbildschirm aktiv (`KeyguardManager.isKeyguardLocked`) – Eingang der Automaten #25/#27/#29/#30/#31 (M5);
@@ -48,14 +61,26 @@ class AndroidGeraetezustand(context: Context, private val z: DpmZugriff) : Gerae
     /** Device Owner? */
     fun deviceOwner(): Boolean = runCatching { z.istDeviceOwner() }.getOrDefault(false)
 
-    private companion object {
-        val ANRUF_MODI: Set<Int> = setOf(
+    companion object {
+        /** Telefonie: immer ein Anruf (Notruf, WLAN-Calling, Klingeln, Screening, Umleitung). */
+        private val TELEFONIE_MODI: Set<Int> = setOf(
             AudioManager.MODE_RINGTONE,
             AudioManager.MODE_IN_CALL,
-            AudioManager.MODE_IN_COMMUNICATION,
             AudioManager.MODE_CALL_SCREENING,
             AudioManager.MODE_CALL_REDIRECT,
+        )
+
+        /** VoIP: von jeder App setzbar, daher nur mit Telecom-Bestätigung ein Anruf. */
+        private val VOIP_MODI: Set<Int> = setOf(
+            AudioManager.MODE_IN_COMMUNICATION,
             AudioManager.MODE_COMMUNICATION_REDIRECT,
         )
+
+        /** Ist beim Audio-[modus] ein Anruf aktiv? [telecom] wird nur für VoIP-Modi gefragt (`null` = unlesbar). */
+        internal fun anruf(modus: Int, telecom: () -> Boolean?): Boolean = when (modus) {
+            in TELEFONIE_MODI -> true
+            in VOIP_MODI -> telecom() == true
+            else -> false
+        }
     }
 }

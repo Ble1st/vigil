@@ -72,4 +72,5 @@
     <string name="wirkung_keyguard">Lock screen flag</string>
     <string name="wirkung_dpm">Device policy</string>
     <string name="wirkung_app">App logic (Vigil itself)</string>
+    <string name="rl_anzeige_hinweis">This policy’s value is your text; Vigil reads exactly it back from the device. Change it on the “Lock screen display” page (with PIN).</string>
 </resources>

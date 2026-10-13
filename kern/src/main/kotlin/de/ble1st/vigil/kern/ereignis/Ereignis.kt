@@ -25,8 +25,15 @@ data class Ereignis(
         require(fehlt.isEmpty()) { "$art: Pflichtfeld fehlt: $fehlt" }
     }
 
-    /** Entprell-Schlüssel: Art und die Schlüsselfelder der Art. */
-    val schluessel: String get() = (listOf(art.name) + art.schluessel.map { nutzlast.getValue(it) }).joinToString("|")
+    /**
+     * Entprell-Schlüssel: Art, Schlüsselfelder und feine Felder der Art (W-04) – und die Stufe, wenn sie von der der
+     * Art abweicht (ein GEFAHR darf nie von einem gleichartigen HINWEIS entprellt werden).
+     */
+    val schluessel: String
+        get() = (
+            listOf(art.name) + art.schluessel.map { nutzlast.getValue(it) } + art.fein.map { nutzlast[it].orEmpty() } +
+                listOfNotNull(stufe.name.takeIf { stufe != art.stufe })
+            ).joinToString("|")
 }
 
 /** Art eines Wächter-Befunds außerhalb der Ereignisarten (Plan §4.3: Ausfall ≠ Zustand, Review §4.2 Nr. 1). */

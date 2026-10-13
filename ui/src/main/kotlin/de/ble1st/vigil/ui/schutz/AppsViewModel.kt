@@ -8,9 +8,15 @@ import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.kern.waechter.Appregel
+import de.ble1st.vigil.kern.waechter.Appregister
+import de.ble1st.vigil.kern.waechter.Appzustand
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
+import de.ble1st.vigil.ui.schutz.apps.Appsfilter
+import de.ble1st.vigil.ui.schutz.apps.Appsliste
+import de.ble1st.vigil.ui.schutz.apps.alsSicht
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +29,9 @@ import kotlinx.coroutines.launch
  * @property pausiert Android meldet die App als pausiert (`null` = nicht lesbar).
  * @property vonVigilPausiert Vigil hat sie pausiert (Zero-Trust/Reaktion) – nur dann bietet die Seite „Freigeben“.
  * @property entzogen von Vigil entzogene Rechte (nur diese lassen sich zurückgeben – Sensorrechte nie, s. [Appslogik]).
+ * @property geschuetzt die Prüfstelle (L3) verweigert jede Verschärfung (Notfall-, Telefon-, Startbildschirm-,
+ *   Tastatur-, Installer-Paket): die Seite bietet dann kein Pausieren und Verweigern an (Quelle: `Fakten.kritische`,
+ *   gefüllt in `:app/Seitenlagen`; Standard `false`).
  */
 data class Appzeile(
     val paket: String,
@@ -37,6 +46,7 @@ data class Appzeile(
     val angefordert: Set<String>,
     val gewaehrt: Set<String>,
     val entzogen: Set<String>,
+    val geschuetzt: Boolean = false,
 )
 
 /** Lage der Apps-Seite; [zeroTrustAn] = `app_allowlist_suspension` im Soll (sonst Hinweisband). */
@@ -61,17 +71,9 @@ enum class Appstatus(@param:StringRes val wort: Int) {
 object Appslogik {
     /**
      * **Sensorrechte gibt Vigil nie zurück** (Plan §4.1, Konsist „Sensorrechte nie GRANTED“): für sie zeigt die Seite
-     * gar keinen Knopf – der Nutzer erteilt sie selbst in den Android-Einstellungen.
+     * gar keinen Knopf – der Nutzer erteilt sie selbst in den Android-Einstellungen. Die Menge steht im Register.
      */
-    val SENSORRECHTE: Set<String> = setOf(
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.BODY_SENSORS",
-        "android.permission.BODY_SENSORS_BACKGROUND",
-    )
+    val SENSORRECHTE: Set<String> = Appregister.SENSORRECHTE
 
     fun status(a: Appzeile): Appstatus = when {
         a.pausiert == true -> Appstatus.PAUSIERT
@@ -91,19 +93,22 @@ object Appslogik {
     fun freigebbar(a: Appzeile): Boolean = a.pausiert == true && a.vonVigilPausiert
 
     /** Erwartete Lage nach einem ausgeführten Auftrag der Seite (sofort angezeigt, bis neu gelesen ist). */
-    fun nach(l: Appslage, a: Auftrag): Appslage = Appslage(
-        l.apps.map { z ->
-            when {
-                a is Auftrag.Pakete && !a.pausieren && z.paket in a.pakete ->
-                    z.copy(pausiert = false, vonVigilPausiert = false, freigegeben = true)
-                a is Auftrag.Vertrauen && z.paket == a.paket -> z.copy(vertraut = a.vertraut)
-                a is Auftrag.Rechte && !a.entziehen && z.paket == a.paket ->
-                    z.copy(entzogen = z.entzogen - a.rechte.orEmpty())
-                else -> z
-            }
-        },
-        l.zeroTrustAn,
-    )
+    fun nach(l: Appslage, a: Auftrag): Appslage = Appslage(l.apps.map { nach(it, a) }, l.zeroTrustAn)
+
+    private fun nach(z: Appzeile, a: Auftrag): Appzeile = when {
+        a is Auftrag.Pakete && z.paket in a.pakete -> if (a.pausieren) {
+            z.copy(pausiert = true, vonVigilPausiert = true, freigegeben = false)
+        } else {
+            z.copy(pausiert = false, vonVigilPausiert = false, freigegeben = true)
+        }
+        a is Auftrag.Vertrauen && z.paket == a.paket -> z.copy(vertraut = a.vertraut)
+        a is Auftrag.Rechte && z.paket == a.paket -> if (a.entziehen) {
+            z.copy(entzogen = z.entzogen + (a.rechte ?: z.angefordert))
+        } else {
+            z.copy(entzogen = z.entzogen - a.rechte.orEmpty())
+        }
+        else -> z
+    }
 
     /** Sortierung: pausiert, auffällig, dann nach Name. */
     fun sortiert(apps: List<Appzeile>): List<Appzeile> = apps.sortedWith(compareBy({ status(it).ordinal }, { it.name }))
@@ -113,6 +118,7 @@ object Appslogik {
  * Zustand der Apps-Seite.
  *
  * @property detail Paket des geöffneten App-Details (`null` = Liste).
+ * @property filter Filter der Liste (Chips); [suche] Teilwort in Anzeige- oder Paketname.
  */
 data class AppsZustand(
     val lage: Appslage? = null,
@@ -121,8 +127,13 @@ data class AppsZustand(
     val laeuft: Boolean = false,
     val ergebnis: Ergebnis.Ausgefuehrt? = null,
     val abgebrochen: Boolean = false,
+    val filter: Appsfilter = Appsfilter.ALLE,
+    val suche: String = "",
 ) {
     val detailApp: Appzeile? get() = detail?.let { p -> lage?.apps?.firstOrNull { it.paket == p } }
+
+    /** Die Apps der Liste nach Filter und Suche. */
+    val sichtbar: List<Appzeile> get() = Appsliste.gefiltert(lage?.apps.orEmpty(), filter, suche)
 }
 
 /**
@@ -130,6 +141,11 @@ data class AppsZustand(
  * Herkunft OBERFLAECHE durch den einen Pfad – **Freigeben** (`Auftrag.Pakete(freigeben)`), **Vertrauen geben/
  * entziehen** (`Auftrag.Vertrauen`), **Rechte zurückgeben** (`Auftrag.Rechte(zurück)`, nur von Vigil entzogene, nie
  * Sensorrechte); der Pfad verlangt den frischen Nachweis für genau diesen Auftrag, der [fluss] fragt ihn ab.
+ *
+ * **Pro-App-Menü (Paket 1):** der Nutzer darf eine App **ohne PIN pausieren** und je Recht **verweigern**
+ * ([regel] – Verschärfung wie bei jedem Auftrag); Freigeben, Recht zurückgeben und Vertrauen geben bleiben
+ * Lockerungen mit frischem Nachweis. Die Zeilen der Detailseite kommen aus dem Register
+ * (`kern/waechter/Appregister`); [regel] setzt nur, was das Register für diese App als wählbar ausweist.
  */
 class AppsViewModel(private val abh: AppsAbhaengigkeiten) : ViewModel() {
     private val zustand = MutableStateFlow(AppsZustand())
@@ -147,6 +163,23 @@ class AppsViewModel(private val abh: AppsAbhaengigkeiten) : ViewModel() {
     fun freigeben(a: Appzeile) = start(Auftrag.Pakete(setOf(a.paket), pausieren = false, Herkunft.OBERFLAECHE))
 
     fun vertrauen(a: Appzeile, vertraut: Boolean) = start(Auftrag.Vertrauen(a.paket, vertraut, Herkunft.OBERFLAECHE))
+
+    /** Pausieren durch den Nutzer: eine Verschärfung, der Pfad verlangt keine PIN (Prüfstelle L3 gilt). */
+    fun pausieren(a: Appzeile) = regel(a, Appregel.AUSFUEHREN, null, Appzustand.VERBOTEN)
+
+    /**
+     * Eine Regel der Detailseite auf [ziel] setzen. Nur was das Register für diese App ausweist (nicht für
+     * geschützte Apps verschärfen, nie ein Sensorrecht zurückgeben, nie ein Recht erlauben) wird zum Auftrag.
+     */
+    fun regel(a: Appzeile, regel: Appregel, parameter: String?, ziel: Appzustand) {
+        val zeile = Appregister.zeilen(a.alsSicht()).firstOrNull { it.regel == regel && it.parameter == parameter }
+        if (zeile == null || ziel !in zeile.waehlbar) return
+        Appregister.auftrag(a.paket, regel, parameter, ziel)?.let { start(it) }
+    }
+
+    fun filter(f: Appsfilter) = zustand.update { it.copy(filter = f) }
+
+    fun suche(text: String) = zustand.update { it.copy(suche = text) }
 
     /** Nur die zurückgebbaren Rechte (ohne Sensorrechte); leer ⇒ kein Auftrag. */
     fun rechteZurueck(a: Appzeile) {
@@ -197,4 +230,7 @@ class Appsaktionen(
     val freigeben: (Appzeile) -> Unit = {},
     val vertrauen: (Appzeile, Boolean) -> Unit = { _, _ -> },
     val rechteZurueck: (Appzeile) -> Unit = {},
+    val regel: (Appzeile, Appregel, String?, Appzustand) -> Unit = { _, _, _, _ -> },
+    val filter: (Appsfilter) -> Unit = {},
+    val suche: (String) -> Unit = {},
 )

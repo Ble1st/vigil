@@ -33,6 +33,12 @@ sealed interface Auftrag {
      * Ist aller unterstützten Katalog-IDs wird als Soll übernommen (Wahl ohne Stufe, IDs einzeln). Am Gerät
      * ändert sich dabei nichts; geprüft wird wie beim Abgleich (nur fail-closed-Regeln, keine L1-Frische).
      * Danach ist die Einführung Pflicht ([Soll.einfuehrungOffen]).
+     *
+     * **Stand (C-14): nicht verdrahtet.** Produktiv ruft niemand diesen Auftrag auf (nur Tests und
+     * Eigenschaftsprüfungen); die Migration von Warden hat keinen Einstieg (Signal `UEBERTRAGUNG_FERTIG` ⇒ Auftrag
+     * fehlt). Der Zweig bleibt bewusst: Die Pfadregeln ([Herkunft.UEBERNAHME] nur als Übernahme, nur bei leerem
+     * Soll) sind getestet und halten die Tür fail-closed, bis die Migration gebaut oder verworfen ist; erst dann
+     * Auftrag, Herkunft und `Planung` streichen.
      */
     data object Uebernahme : Auftrag {
         override val herkunft: Herkunft get() = Herkunft.UEBERNAHME

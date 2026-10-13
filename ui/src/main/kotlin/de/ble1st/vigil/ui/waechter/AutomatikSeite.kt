@@ -191,6 +191,19 @@ private fun DiebstahlAbschnitt(s: Automatikstand, aktiv: Boolean, b: Automatikbe
             aktiv = aktiv,
             modifier = Modifier.testTag("au_diebstahl"),
         )
+        // V-2: Hotspot bei Sperre nicht beenden (Lockern wie jede Automatik-Einstellung mit PIN).
+        val w = s.werte
+        if (w != null) {
+            Trennlinie()
+            SchalterZeile(
+                titel = stringResource(R.string.au_diebstahl_hotspot),
+                beschreibung = stringResource(R.string.au_diebstahl_hotspot_text),
+                an = w.hotspotBeiSperre,
+                onAenderung = { b.werte(w.copy(hotspotBeiSperre = it)) },
+                aktiv = aktiv,
+                modifier = Modifier.testTag("au_diebstahl_hotspot"),
+            )
+        }
     }
 }
 

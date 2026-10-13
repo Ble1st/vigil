@@ -15,6 +15,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
 /**
@@ -54,5 +55,19 @@ class KachelEntschaerfenActivityTest {
         ActivityScenario.launch<KachelEntschaerfenActivity>(intent).use { s ->
             assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, s.state)
         }
+    }
+
+    @Test
+    fun `S-02 ein neuer Intent ersetzt die Kachelart der offenen Activity`() {
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        val c = Robolectric.buildActivity(
+            KachelEntschaerfenActivity::class.java,
+            KachelEntschaerfenActivity.intent(app, Kachelart.NEUSTART),
+        ).setup()
+        c.newIntent(KachelEntschaerfenActivity.intent(app, Kachelart.USB_UEBERTRAGUNG))
+        assertEquals(
+            Kachelart.USB_UEBERTRAGUNG.name,
+            c.get().intent.getStringExtra(KachelEntschaerfenActivity.EXTRA_ART),
+        )
     }
 }

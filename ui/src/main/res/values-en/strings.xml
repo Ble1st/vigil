@@ -200,4 +200,6 @@
     <string name="tun_fakten_unlesbar">Vigil could not check whether the change would lock you out, so it tightens nothing. Try again later.</string>
     <string name="urteil_kachel_nur_in_app">Only in the app</string>
     <string name="tun_kachel_nur_in_app">Loosening is only possible in the app with the PIN, not via the quick tile.</string>
+    <string name="zustand_eingeklappt">Collapsed</string>
+    <string name="zustand_ausgeklappt">Expanded</string>
 </resources>

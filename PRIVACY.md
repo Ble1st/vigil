@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Vigil
 
-**Stand:** 10.10.2026 · Version 0.9.0
+**Stand:** 13.10.2026 · Version 0.9.7
 
 Vigil ist ein privates Sicherheitsprojekt für ein einzelnes Android-Gerät (Device Owner). Diese
 Erklärung beschreibt, welche Daten die App verarbeitet, wo sie liegen und welche Rechte du hast.
@@ -17,39 +17,79 @@ Privates Projekt (`de.ble1st.vigil`). Kontakt über das Repository.
 | Daten | Wozu | Klartext oder minimiert |
 |---|---|---|
 | Ereignisse (z. B. „neue Bedienungshilfe“, „Konto hinzugefügt“) | Schutz des Geräts, Meldungen, Protokoll | App-Namen; Paketnamen nur im Meldungs-Detail |
-| Konten (Wächter #18) | Konten-Änderungen erkennen | nur Typ + Prüfwert (SHA-256, 16 Zeichen) – nie der Kontoname |
+| Konten (Wächter #18) | Konten-Änderungen erkennen | nur Typ + Prüfwert (HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Kontoname |
 | Kennungen: Gerätename, Bluetooth-Name (Wächter #17) | Kennungs-Änderungen erkennen | nur Prüfwert – nie im Klartext |
-| USB-Zubehör (Forensik-Schutz #26/#27) | vertrautes Zubehör erkennen | Schlüssel `vendorId:productId` bzw. `Hersteller|Modell` (nie eine Seriennummer); im Protokoll nur Prüfwert |
+| USB-Zubehör (Forensik-Schutz #26/#27) | vertrautes Zubehör erkennen | Schlüssel `vendorId:productId` bzw. `Hersteller|Modell` (nie eine Seriennummer): Klartext nur in der app-internen Zubehör-Liste zur Wiedererkennung; im Protokoll nur als Prüfwert |
+| Netzprotokoll (Wächter #58, nur Experte, Standard **aus**) | Netzaktivität des Geräts sichtbar machen | Zeitpunkt, **Paketname** der verursachenden App, Art (DNS-Anfrage oder Verbindung), **Zielhost** (angefragter DNS-Name bzw. Zieladresse) und **Port**; keine Nutzdaten, Antwortadressen einer DNS-Anfrage nur gezählt. Aufbewahrung **höchstens 7 Tage**, höchstens 5 000 Einträge; nicht Teil von Protokollkette und Export |
+| Anzeige auf dem Sperrbildschirm (Experte, Standard **aus**): Organisationsname, eigener Sperrbildschirm-Text (seit 0.9.7) | von dir eingegebener Text, den Vigil am Gerät setzt und wiederherstellt | Klartext **nur** im Soll-Speicher (`zustand/werte.json`, intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert (Länge + HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Text |
 | Zeitstempel, Wächter-Zustände, Gesundheit | Protokoll, Lagebericht, Wochenbericht | – |
 
 **Nie verarbeitet:** PINs und Wiederherstellungscodes (nur gehashte Werte, PBKDF2-HMAC-SHA256 mit
-Keystore-Pepper), Gerätekennungen (keine Seriennummer, keine ANDROID_ID, keine IMEI, keine
-MAC-Adresse, keine Werbe-ID), Standortdaten, Inhalte von Apps, Benachrichtigungen, Kontakten oder
-Dateien.
+Keystore-Pepper), Hardware-Gerätekennungen (keine Seriennummer des Geräts oder von Zubehör, keine
+ANDROID_ID, keine IMEI, keine MAC-Adresse, keine Werbe-ID), Standortdaten, Inhalte von Apps,
+Benachrichtigungen, Kontakten oder Dateien.
+
+**Anzeige auf dem Sperrbildschirm (seit 0.9.7):** Den Organisationsnamen und den Sperrbildschirm-Text gibst du
+selbst ein (Einstellungen › Anzeige auf dem Sperrbildschirm). Beides **zeigt Android auf dem gesperrten Gerät für
+jeden an** – trage keine Geheimnisse ein. Vigil speichert den Text im Klartext nur im internen Soll-Speicher (um ihn
+wiederherzustellen, falls er am Gerät abweicht) und übergibt ihn an Android (`DevicePolicyManager`); den
+Systemsatz „Dieses Gerät wird von … verwaltet“ erzeugt Android selbst. Im Protokoll, im Export und im Log steht nur,
+dass sich ein Wert geändert hat, samt Länge und Prüfwert. Leeren stellt den Systemstandard wieder her; die
+Deinstallation löscht den Soll-Speicher. Der am Gerät gesetzte Text liegt bei Android, nicht bei Vigil – **ob und wann
+Android ihn nach der Deinstallation oder dem Entfernen der Geräteeigentümer-Rolle selbst entfernt, ist nicht belegt**;
+der Sperrbildschirm-Text wird von Android in den Sperreinstellungen geführt und kann bis zu einem Zurücksetzen des
+Geräts stehen bleiben. Leere beide Felder deshalb **vor** der Deinstallation (Auf Systemstandard zurücksetzen).
+
+**Prüfwerte:** Wo Vigil einen Namen oder Text nicht im Klartext ablegen will (Protokoll, Export, Grundlinien), steht
+ein auf 16 Hex-Zeichen gekürzter HMAC-SHA-256. Der Schlüssel ist zufällig, liegt nur im internen Speicher des Geräts
+(`zustand/pruefsalz.json`, nicht im Backup) und verlässt es nie – ein exportiertes Protokoll lässt sich daher nicht
+per Wörterbuch auf Namen oder Telefonnummern zurückrechnen. Ältere Prüfwerte ohne Schlüssel werden beim ersten Lauf
+nach dem Update ohne Fehlmeldung auf das neue Format umgestellt.
+
+**Zur Präzisierung:** Gerätename und Bluetooth-Name werden nur als Prüfwert gespeichert. Von USB-Zubehör
+liegen `Hersteller|Modell` bzw. `vendorId:productId` (Angaben, die das Zubehör selbst meldet, keine
+Seriennummer) im Klartext nur in der app-internen Zubehör-Liste; im Protokoll steht nur ein Prüfwert.
+Paketnamen stehen im Klartext in Meldungen und – im Experten-Netzprotokoll – im Netzprotokoll (siehe Tabelle).
 
 ## Wo die Daten liegen
 
 - Ausschließlich im **internen Speicher der App** (`MODE_PRIVATE`).
 - **Kein Backup:** `allowBackup=false`; `backup_rules.xml` und `data_extraction_rules.xml`
   schließen Cloud-Backup und Geräte-Transfer vollständig aus.
-- **Kein Netzverkehr:** Vigil baut keine Verbindung auf (kein HTTP, kein NTP); das Selbstupdate
-  liest eine lokale APK-Datei. Benachrichtigungen verlassen das Gerät nicht.
-- Das Protokoll ist hash-gekettet und per HMAC signiert (Keystore-Schlüssel); der Export ist
-  zusätzlich signiert. Log-Ausgaben werden im Release-Build entfernt (R8).
+- **Keine eigene Netzlogik:** Vigil baut selbst keine Verbindung auf (kein HTTP, kein NTP, keine
+  Telemetrie); das Selbstupdate liest eine lokale APK-Datei. Benachrichtigungen verlassen das Gerät
+  nicht.
+- **Berechtigung `INTERNET`:** Vigil deklariert sie, aber **ausschließlich**, weil die
+  Geräteverwaltungs-API beim Setzen eines strengen Privaten-DNS-Anbieters (Richtlinie
+  `private_dns_enforced`) den Anbieter **im Prozess der App** per TLS-Handshake auf Port 853 prüft
+  (`DevicePolicyManager.setGlobalPrivateDnsModeSpecifiedHost`) – ohne das Recht scheitert diese Prüfung. Dabei
+  verbindet sich das Gerät mit dem DNS-Anbieter, den du selbst gewählt hast, und nur dann, wenn du diesen Wert
+  setzt. Die Gesundheitsprüfung des DNS-Wächters (#68) liest nur den lokalen Netzzustand
+  (`NET_CAPABILITY_VALIDATED`) und verbindet sich nicht.
+- Das Protokoll ist hash-gekettet; jede Zeile trägt eine **ECDSA-Signatur** (P-256, Keystore-Schlüsselpaar
+  `vigil_protokoll_sig`, nicht exportierbar; seit Version 0.9.3 – frühere Ketten nutzten HMAC und liegen nur
+  als archivierte Kette vor); der Export ist zusätzlich signiert. Log-Ausgaben werden im Release-Build
+  entfernt (R8).
 
 ## Speicherdauer
 
-- Protokoll: selbstkürmend auf 2 000 Zeilen (plus Kürzungsvermerk), spätestens beim Löschen.
-- Grundlinien und Einstellungen: bis zur Änderung bzw. Deinstallation.
+- Protokoll: selbstkürzend auf 2 000 Zeilen (plus Kürzungsvermerk), spätestens beim Löschen.
+- Netzprotokoll (nur wenn der Experten-Schalter an ist): höchstens 7 Tage und 5 000 Einträge; ältere
+  Einträge werden bei jedem Abruf und im Tageslauf entfernt.
+- Grundlinien und Einstellungen: bis zur Änderung bzw. Deinstallation. Dazu gehören die beiden Anzeigetexte (Leeren
+  oder „Auf Systemstandard zurücksetzen“ löscht sie aus dem Soll-Speicher).
 - Archivierte Ketten (nur nach einem Schlüsselausweg, E-38): bis zum Löschen.
 
 ## Deine Rechte (DSGVO)
 
 - **Auskunft und Datenübertragbarkeit (Art. 15, 20):** signierter Export
   (Einstellungen → Export) mit Protokoll, Lagebericht und Signatur.
-- **Löschung (Art. 17):** „Protokoll löschen“ auf der Protokoll-Seite löscht Protokoll, Kopf und
-  Archiv endgültig; die Deinstallation löscht alle übrigen App-Daten.
-- **Berichtigung (Art. 16):** nicht anwendbar – Vigil erhebt keine von dir eingegebenen Daten.
+- **Löschung (Art. 17):** „Protokoll löschen“ auf der Protokoll-Seite (mit PIN) löscht Protokoll, Kopf,
+  archivierte Ketten **und das Netzprotokoll** endgültig; die Deinstallation löscht alle übrigen App-Daten.
+  (Erst mit der Änderung vom 13.10.2026, nach Version 0.9.6, ist das Netzprotokoll Teil dieser Löschung; in
+  0.9.6 und früher blieb es bis zu 7 Tage bzw. bis zur Deinstallation bestehen.)
+- **Berichtigung (Art. 16):** Die beiden Anzeigetexte kannst du jederzeit ändern oder leeren (mit PIN); sonst nicht
+  anwendbar – Vigil erhebt keine weiteren von dir eingegebenen Daten.
 - **Widerruf (Art. 7):** nicht anwendbar – Vigil holt keine Einwilligungen ein.
 
 Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse: Schutz
@@ -59,7 +99,10 @@ des eigenen Geräts); bei rein privater Nutzung die Haushaltsausnahme (Art. 2 Ab
 
 | Tätigkeit | Daten | Ort | Dauer |
 |---|---|---|---|
-| Wächter (#1–#43) | Ereignisse, Zustände, Prüfwerte | interner Speicher | bis Löschung/Kürzung |
-| Protokoll | verkettete, signierte Zeilen | interner Speicher | 2 000 Zeilen (Kürzung) |
+| Wächter (#1–#43, #58, #68) | Ereignisse, Zustände, Prüfwerte | interner Speicher | bis Löschung/Kürzung |
+| Protokoll | verkettete, ECDSA-signierte Zeilen | interner Speicher | 2 000 Zeilen (Kürzung) |
+| Netzprotokoll (Experte, Standard aus) | Zeitpunkt, Paketname, Zielhost, Port | interner Speicher (`waechter/netzprotokoll.jsonl`) | ≤ 7 Tage, ≤ 5 000 Einträge; Löschung mit „Protokoll löschen“ |
+| Prüfung des Privaten-DNS-Anbieters | TLS-Handshake zum gewählten DNS-Anbieter (Port 853), keine Nutzdaten gespeichert | Netz, vom System ausgelöst | nur beim Setzen der Richtlinie |
 | Export | Kopie von Protokoll + Lagebericht | vom Nutzer gewähltes Ziel | Nutzer bestimmt |
 | PIN und Codes | gehashte Werte + Keystore-Pepper | Keystore + interner Speicher | bis Änderung/Deinstallation |
+| Anzeige auf dem Sperrbildschirm (Organisationsname, Text) | von dir eingegebener Text (Klartext), im Protokoll nur Länge + Prüfwert | interner Speicher (`zustand/werte.json`), am Gerät über `DevicePolicyManager` | bis Änderung/Leeren bzw. Deinstallation |

@@ -108,7 +108,7 @@ object Waechterlogik {
     val OHNE_GRUNDLINIE: Set<Waechter> =
         setOf(
             Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE,
-            Waechter.BOOT_SPUR, Waechter.DNS_GESUNDHEIT,
+            Waechter.BOOT_SPUR, Waechter.DNS_GESUNDHEIT, Waechter.PATCHSTAND,
         ) + AUTOMATEN
 
     const val LETZTE: Int = 10

@@ -83,6 +83,9 @@ class Nachweisfluss(
     val codeHinweis: StateFlow<Int?> = hinweis.asStateFlow()
 
     private var auftrag: Auftrag? = null
+
+    /** Anderer Weg für den Auftrag als `abh.ausfuehren` (F1: befristete Lockerung); `null` = der übliche. */
+    private var weg: (suspend (Auftrag, Freigabe) -> Ergebnis)? = null
     private var freigabe = Freigabe.KEINE
     private var benoetigt: Set<KatalogId> = emptySet()
     private var urteil: Urteil.Bestaetigung? = null
@@ -102,10 +105,17 @@ class Nachweisfluss(
 
     /**
      * Auftrag über den Pfad; Rückfragen erscheinen als [dialog]. [ohneBiometrie]: der PIN-Dialog bietet keine
-     * Biometrie an (Kiosk-Ausstieg – ein Angreifer mit dem Gerät könnte einen Finger erzwingen).
+     * Biometrie an (Kiosk-Ausstieg – ein Angreifer mit dem Gerät könnte einen Finger erzwingen). [ausfuehrer]
+     * ersetzt `abh.ausfuehren` (F1: befristete Lockerung durch denselben Änderungspfad); Wort und Nachweis laufen
+     * unverändert.
      */
-    fun ausfuehren(a: Auftrag, ohneBiometrie: Boolean = false) {
+    fun ausfuehren(
+        a: Auftrag,
+        ohneBiometrie: Boolean = false,
+        ausfuehrer: (suspend (Auftrag, Freigabe) -> Ergebnis)? = null,
+    ) {
         auftrag = a
+        weg = ausfuehrer
         this.ohneBiometrie = ohneBiometrie
         pruefer = null
         biometrieAktion = null
@@ -269,7 +279,7 @@ class Nachweisfluss(
             zustand.value = Dialogzustand.Verweigert(emptyList(), "zu viele Rückfragen")
             return
         }
-        when (val e = abh.ausfuehren(a, freigabe)) {
+        when (val e = weg?.invoke(a, freigabe) ?: abh.ausfuehren(a, freigabe)) {
             is Ergebnis.BrauchtBestaetigung -> {
                 urteil = e.urteil
                 zustand.value = Dialogzustand.Wort(e.urteil.codes, wortNoetig = e.urteil.wort != null)

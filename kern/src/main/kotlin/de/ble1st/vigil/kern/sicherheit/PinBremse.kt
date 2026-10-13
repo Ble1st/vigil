@@ -35,7 +35,10 @@ data class Bremsauskunft(val restMs: Long, val stand: Bremsstand) {
  * * Ein Neustart (anderer `BOOT_COUNT`) startet eine **noch laufende** Sperre in voller Länge neu – eine bereits
  *   abgelaufene Sperre darf nicht nach jedem Boot wieder aufleben (Bugfind M6).
  * * **Vigil zusätzlich:** Der Wanduhr-Rest ist auf die Sperrdauer gedeckelt – eine zurückgestellte Uhr kann
- *   nicht länger sperren als die Bremse selbst (in Warden konnte sie es; Aussperrgefahr).
+ *   nicht länger sperren als die Bremse selbst (in Warden konnte sie es; Aussperrgefahr). Im selben Boot zählt
+ *   nur die Laufuhr (P-09): eine zurückgestellte Wanduhr lässt eine abgelaufene Sperre nicht wieder aufleben.
+ *   Ein Rest-Risiko bleibt: Wanduhr nach der Sperre über deren Ende vorstellen **und** neu starten setzt sie zurück
+ *   (die Laufuhr beginnt bei null); das braucht je Versuch einen Neustart samt Geräte-PIN.
  */
 object PinBremse {
     const val FREI: Int = 4
@@ -88,7 +91,11 @@ object PinBremse {
         }
         val wand = (s.bisWandMs - jetzt.wandMs).coerceIn(0L, s.dauerMs)
         // Kleinere Laufuhr als beim Sperren: Neustart dazwischen, die Laufuhr sagt nichts mehr.
-        val lauf = if (jetzt.laufMs >= s.beiLaufMs) (s.bisLaufMs - jetzt.laufMs).coerceIn(0L, s.dauerMs) else 0L
-        return Bremsauskunft(maxOf(wand, lauf), s)
+        val laufUhrGilt = jetzt.laufMs >= s.beiLaufMs
+        val lauf = if (laufUhrGilt) (s.bisLaufMs - jetzt.laufMs).coerceIn(0L, s.dauerMs) else 0L
+        // P-09: Im selben Boot ist die Laufuhr maßgeblich – die Wanduhr kann weder verkürzen (vorstellen) noch eine
+        // abgelaufene Sperre durch Zurückstellen wieder aufleben lassen (Griefing).
+        val selberBoot = laufUhrGilt && s.dauerMs > 0 && s.boot >= 0 && s.boot == jetzt.boot
+        return Bremsauskunft(if (selberBoot) lauf else maxOf(wand, lauf), s)
     }
 }

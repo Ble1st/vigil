@@ -44,6 +44,10 @@ class SelbstupdateEmpfaengerTest {
         val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         assertEquals(1, pi.mySessions.size)
         SelbstupdateEmpfaenger().onReceive(app, ergebnis(PackageInstaller.STATUS_PENDING_USER_ACTION, id))
+        // Befund 9: das Verwerfen läuft auf dem Strang (nicht mehr synchron im Empfänger) – dort abwarten.
+        val fertig = CountDownLatch(1)
+        app.strang.einreihen { fertig.countDown() }
+        assertTrue(fertig.await(10, TimeUnit.SECONDS))
         assertEquals(0, pi.mySessions.size)
     }
 }

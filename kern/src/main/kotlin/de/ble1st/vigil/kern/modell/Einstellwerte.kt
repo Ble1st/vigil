@@ -27,6 +27,8 @@ enum class Wertmangel {
     OFFLINE,
     FUNK_AUS,
     FRP_KONTO,
+    ORGANISATIONSNAME,
+    SPERRBILDSCHIRM_TEXT,
 }
 
 /**
@@ -49,8 +51,17 @@ enum class Wertmangel {
  *   eine Schwelle, ohne Regel nichts ⇒ Standard leer = aus).
  * @property funkAusWlan / [funkAusBt] #41 Funk-Auto-Aus je Funk (E-18 Standard aus, E-26 Automatik-Einstellung).
  * @property funkAusMinuten #41 Frist „an, aber unverbunden“ (Warden `RADIO_OFF_DELAY` „15 Minuten (Standard)“).
+ * @property hotspotBeiSperre V-2: ein laufender Hotspot soll beim Ausschalten des Displays **nicht** beendet werden –
+ *   die Diebstahl-Sperre #29 setzt dann `no_config_tethering` nicht (Standard aus: die Restriktion beendet den
+ *   Hotspot, ein Fremdzugriffsweg bleibt zu; Lockern braucht wie jede Automatik-Einstellung die PIN).
  * @property frpKonten E-54 (M7 Dl. 2): Google-**Konto-IDs** für `frp_policy` (`FactoryResetProtectionPolicy`,
  *   numerisch – nicht die E-Mail [Wissen]); ohne Eintrag lässt die Stufe `frp_policy` aus. Höchstens [FRP_KONTEN_MAX].
+ * @property organisationsname 0.9.7 (Offen 22): Soll-Wert für `organization_name` – der Name im System-Satz „Dieses
+ *   Gerät wird von <Name> verwaltet“ auf dem Sperrbildschirm; leer = Systemstandard (am Gerät `null`). Regeln und
+ *   Grenzen: [Anzeigetexte]. **Nutzerdaten**: [toString] zeigt nur die Länge.
+ * @property sperrbildschirmText 0.9.7 (Offen 22): Soll-Wert für `lockscreen_info` (eigener Sperrbildschirm-Text,
+ *   `setDeviceOwnerLockScreenInfo`), höchstens [Anzeigetexte.ZEILEN_MAX] Zeilen; leer = Systemstandard. **Nutzerdaten**
+ *   wie [organisationsname].
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -68,7 +79,10 @@ data class Einstellwerte(
     val funkAusWlan: Boolean = false,
     val funkAusBt: Boolean = false,
     val funkAusMinuten: Int = FUNK_AUS_STANDARD,
+    val hotspotBeiSperre: Boolean = false,
     val frpKonten: List<String> = emptyList(),
+    val organisationsname: String = "",
+    val sperrbildschirmText: String = "",
 ) {
     /** Erster Mangel oder `null` = gültig. */
     fun mangel(): Wertmangel? = richtlinienMangel() ?: automatikMangel()
@@ -81,6 +95,8 @@ data class Einstellwerte(
         !hostGueltig(dnsHost) -> Wertmangel.DNS_HOST
         eingabeFreigabe.any { !paketGueltig(it) } -> Wertmangel.PAKET
         !frpKontenGueltig(frpKonten) -> Wertmangel.FRP_KONTO
+        Anzeigetexte.mangelName(organisationsname) != null -> Wertmangel.ORGANISATIONSNAME
+        Anzeigetexte.mangelText(sperrbildschirmText) != null -> Wertmangel.SPERRBILDSCHIRM_TEXT
         else -> null
     }
 
@@ -103,7 +119,72 @@ data class Einstellwerte(
         if (dnsHost != neu.dnsHost) add(DNS)
         if (eingabeFreigabe != neu.eingabeFreigabe) add(EINGABE)
         if (frpKonten != neu.frpKonten) add(FRP)
+        if (organisationsname != neu.organisationsname) add(ORGANISATIONSNAME_ID)
+        if (sperrbildschirmText != neu.sperrbildschirmText) add(SPERRBILDSCHIRM_ID)
     }.toSortedSet()
+
+    /**
+     * B-07 (Lost Update): Diese (frisch gelesenen) Werte, aber mit genau den Feldern aus [neu], die sich gegenüber
+     * [basis] – dem Stand, auf dem die Oberfläche aufgebaut hat – geändert haben. Ein Feld, das die Seite nicht
+     * angefasst hat, behält so den aktuellen Wert, auch wenn er sich seit dem Laden der Seite geändert hat.
+     */
+    fun mitAenderungen(basis: Einstellwerte, neu: Einstellwerte): Einstellwerte = copy(
+        starkeAuthStunden = wahl(basis.starkeAuthStunden, neu.starkeAuthStunden, starkeAuthStunden),
+        sperrzeitSekunden = wahl(basis.sperrzeitSekunden, neu.sperrzeitSekunden, sperrzeitSekunden),
+        komplexitaet = wahl(basis.komplexitaet, neu.komplexitaet, komplexitaet),
+        updatefenster = wahl(basis.updatefenster, neu.updatefenster, updatefenster),
+        dnsHost = wahl(basis.dnsHost, neu.dnsHost, dnsHost),
+        eingabeFreigabe = wahl(basis.eingabeFreigabe, neu.eingabeFreigabe, eingabeFreigabe),
+        inaktivitaetMinuten = wahl(basis.inaktivitaetMinuten, neu.inaktivitaetMinuten, inaktivitaetMinuten),
+        neustartMinute = wahl(basis.neustartMinute, neu.neustartMinute, neustartMinute),
+        usbHardware = wahl(basis.usbHardware, neu.usbHardware, usbHardware),
+        fehlversuchSchwelle = wahl(basis.fehlversuchSchwelle, neu.fehlversuchSchwelle, fehlversuchSchwelle),
+        simNotschalter = wahl(basis.simNotschalter, neu.simNotschalter, simNotschalter),
+        offlineSchwellen = wahl(basis.offlineSchwellen, neu.offlineSchwellen, offlineSchwellen),
+        funkAusWlan = wahl(basis.funkAusWlan, neu.funkAusWlan, funkAusWlan),
+        funkAusBt = wahl(basis.funkAusBt, neu.funkAusBt, funkAusBt),
+        funkAusMinuten = wahl(basis.funkAusMinuten, neu.funkAusMinuten, funkAusMinuten),
+        hotspotBeiSperre = wahl(basis.hotspotBeiSperre, neu.hotspotBeiSperre, hotspotBeiSperre),
+        frpKonten = wahl(basis.frpKonten, neu.frpKonten, frpKonten),
+        organisationsname = wahl(basis.organisationsname, neu.organisationsname, organisationsname),
+        sperrbildschirmText = wahl(basis.sperrbildschirmText, neu.sperrbildschirmText, sperrbildschirmText),
+    )
+
+    private fun <T> wahl(basis: T, neu: T, aktuell: T): T = if (neu != basis) neu else aktuell
+
+    /** Ist der Anzeigetext der ID [id] (`organization_name`, `lockscreen_info`) leer = Systemstandard? */
+    fun anzeigeLeer(id: KatalogId): Boolean = when (id) {
+        ORGANISATIONSNAME_ID -> organisationsname.isEmpty()
+        SPERRBILDSCHIRM_ID -> sperrbildschirmText.isEmpty()
+        else -> false
+    }
+
+    /**
+     * Protokoll-Zusatz zu einer Wertänderung auf [neu]: je geänderten Anzeigetext der [Anzeigetexte.vermerk] (Länge und
+     * Prüfwert, **nie** der Klartext – Muster E-105…E-110); leer, wenn sich keiner geändert hat.
+     */
+    fun anzeigevermerk(neu: Einstellwerte): String = buildString {
+        if (organisationsname != neu.organisationsname) {
+            append(" · Organisationsname ").append(Anzeigetexte.vermerk(neu.organisationsname))
+        }
+        if (sperrbildschirmText != neu.sperrbildschirmText) {
+            append(" · Sperrbildschirm-Text ").append(Anzeigetexte.vermerk(neu.sperrbildschirmText))
+        }
+    }
+
+    /**
+     * Ohne die Anzeigetexte im Klartext (Nutzerdaten, Muster E-105…E-110): `Einstellwerte` landet in Debug-Logs,
+     * Testmeldungen und Ausnahmetexten – dort steht nur der [Anzeigetexte.vermerk] (Länge und Prüfwert).
+     */
+    override fun toString(): String = "Einstellwerte(starkeAuthStunden=$starkeAuthStunden, " +
+        "sperrzeitSekunden=$sperrzeitSekunden, komplexitaet=$komplexitaet, updatefenster=$updatefenster, " +
+        "dnsHost=$dnsHost, eingabeFreigabe=$eingabeFreigabe, inaktivitaetMinuten=$inaktivitaetMinuten, " +
+        "neustartMinute=$neustartMinute, usbHardware=$usbHardware, fehlversuchSchwelle=$fehlversuchSchwelle, " +
+        "simNotschalter=$simNotschalter, offlineSchwellen=$offlineSchwellen, funkAusWlan=$funkAusWlan, " +
+        "funkAusBt=$funkAusBt, funkAusMinuten=$funkAusMinuten, hotspotBeiSperre=$hotspotBeiSperre, " +
+        "frpKonten=${frpKonten.size} Konten, " +
+        "organisationsname=${Anzeigetexte.vermerk(organisationsname)}, " +
+        "sperrbildschirmText=${Anzeigetexte.vermerk(sperrbildschirmText)})"
 
     companion object {
         val STARKE_AUTH: KatalogId = KatalogId("strong_auth_timeout")
@@ -116,8 +197,17 @@ data class Einstellwerte(
         /** E-54: `frp_policy` – Wert sind die FRP-Konten (eigene Seite, nicht in [IDS]). */
         val FRP: KatalogId = KatalogId("frp_policy")
 
-        /** Alle IDs mit einstellbarem Wert. */
+        /** 0.9.7: `organization_name` – Wert ist [organisationsname] (Seite „Anzeige auf dem Sperrbildschirm“). */
+        val ORGANISATIONSNAME_ID: KatalogId = KatalogId("organization_name")
+
+        /** 0.9.7: `lockscreen_info` – Wert ist [sperrbildschirmText] (eigene Seite, nicht in [IDS]). */
+        val SPERRBILDSCHIRM_ID: KatalogId = KatalogId("lockscreen_info")
+
+        /** Alle IDs mit einstellbarem Wert auf der Seite Maßnahmenwerte. */
         val IDS: Set<KatalogId> = sortedSetOf(STARKE_AUTH, SPERRZEIT, KOMPLEXITAET, UPDATES, DNS, EINGABE)
+
+        /** Die beiden IDs der Seite „Anzeige auf dem Sperrbildschirm“ (0.9.7), getrennt von [IDS] wie [FRP]. */
+        val ANZEIGE_IDS: Set<KatalogId> = sortedSetOf(ORGANISATIONSNAME_ID, SPERRBILDSCHIRM_ID)
 
         /** Android: 1 h bis 72 h (`setRequiredStrongAuthTimeout`). */
         val STARKE_AUTH_STUNDEN: List<Int> = listOf(1, 2, 4, 8, 24, 72)

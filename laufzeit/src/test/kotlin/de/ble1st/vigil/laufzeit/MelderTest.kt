@@ -123,6 +123,24 @@ class MelderTest {
     }
 
     @Test
+    fun `Nummer ist aus der Sache abgeleitet - stabil ueber einen Neustart, begrenzt (Befund 8)`() {
+        Kanaele.anlegen(app)
+        val a = ereignis(Ereignisart.PROTOKOLL_BRUCH)
+        melder.melden(a, Meldestufe.GEFAHR)
+        // „Prozessneustart“: neuer Melder, leere Tabelle – dieselbe Sache ersetzt die vorhandene Meldung.
+        val nachNeustart = Melder(app, fehler = { fehler += it })
+        nachNeustart.melden(a, Meldestufe.GEFAHR)
+        assertEquals(1, shadowOf(nm).allNotifications.size)
+        assertEquals(melder.nummerFuer("x"), nachNeustart.nummerFuer("x"))
+        // Die Tabelle wächst nicht unbegrenzt; alle Nummern bleiben im Nummernraum, im Prozess kollisionsfrei.
+        val m = Melder(app)
+        val nummern = (1..5_000).map { m.nummerFuer("sache-$it") }
+        assertTrue(nummern.all { it in 1_000 until 1_000 + (1 shl 16) })
+        assertEquals(512, nummern.takeLast(512).toSet().size)
+        assertEquals(nummern.last(), m.nummerFuer("sache-5000"))
+    }
+
+    @Test
     fun `ohne Benachrichtigungsrecht kein Posten, sondern Ausfall-Grund`() {
         shadowOf(nm).setNotificationsEnabled(false)
         melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)

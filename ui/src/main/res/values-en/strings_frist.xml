@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F1: time-limited loosening with automatic rollback (duration choice in the loosening dialog, list of open limits). -->
+<resources>
+    <string name="frist_titel">How long to loosen?</string>
+    <string name="frist_15min">15 minutes</string>
+    <string name="frist_1h">1 hour</string>
+    <string name="frist_4h">4 hours</string>
+    <string name="frist_24h">24 hours</string>
+    <string name="frist_dauerhaft">Permanently (as before)</string>
+    <string name="frist_hinweis">When the time is up, Vigil switches the setting back on by itself – without a PIN. Cancelling or extending needs your PIN. After a restart the time counts as expired.</string>
+    <string name="frist_offen_titel">Time-limited loosenings</string>
+    <string name="frist_rest">Will be switched back on in %1$s</string>
+    <string name="frist_faellig">Being switched back on now</string>
+    <string name="frist_wiederholung">Switching back on failed. Vigil will try again.</string>
+    <string name="frist_jetzt">Switch back on now</string>
+    <string name="frist_abbrechen">Loosen permanently (with PIN)</string>
+    <string name="frist_verlaengern">Extend (with PIN)</string>
+    <string name="frist_nicht_moeglich">The time limit could not be recorded. Nothing was loosened.</string>
+    <string name="frist_ausfall">A time-limited loosening could not be rolled back. Vigil will try again.</string>
+</resources>

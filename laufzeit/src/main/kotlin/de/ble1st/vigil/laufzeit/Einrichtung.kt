@@ -49,6 +49,8 @@ class Einrichtung(
     /** Betriebsstart versuchen (Strang). Liefert eine Logzeile. */
     @Synchronized
     fun versuchen(anlass: String): String {
+        // W-02: jede Gelegenheit (Dienststart, 6-h-Lauf, Signale) misst auch die Rolle (kein stiller Verlust).
+        runCatching { gesundheit.rolleMessen() }
         if (stand == Einrichtungsstand.BEREIT) return "Betriebsstart ($anlass): schon gelaufen"
         val v = lesen()
         return if (v?.bereit == true) {
@@ -70,9 +72,18 @@ class Einrichtung(
         return zeile("Betriebsstart ($anlass): $kopf; " + texte.joinToString("; ") { (n, t) -> "$n: $t" })
     }
 
-    /** `onEnabled` (Signal `ADMIN_AKTIV`) stößt den Betriebsstart an. */
+    /**
+     * `onEnabled` (Signal `ADMIN_AKTIV`) stößt den Betriebsstart an; `onDisabled` und `onDisableRequested` (W-02)
+     * melden den Verlust bzw. den Versuch als GEFAHR ([Gesundheit.rolleEntzogen]).
+     */
+    @Synchronized
     override fun empfangen(e: Systemereignis) {
-        if (e.signal == Signal.ADMIN_AKTIV) versuchen("Admin aktiv")
+        when (e.signal) {
+            Signal.ADMIN_AKTIV -> versuchen("Admin aktiv")
+            Signal.ADMIN_DEAKTIVIERT -> runCatching { gesundheit.rolleEntzogen() }
+            Signal.ADMIN_DEAKTIVIERUNG_ANGEFRAGT -> runCatching { gesundheit.rolleEntzogen(angefragt = true) }
+            else -> Unit
+        }
     }
 
     /** Ist Vigil Device Owner mit aktivem Admin? Nicht lesbar ⇒ `false`. */

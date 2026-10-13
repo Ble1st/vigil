@@ -62,6 +62,10 @@ data class Integritaetsergebnis(
  * ungleich `BuildConfig.RELEASE_FINGERPRINT` eine **GEFAHR** („Fremde Signatur“). Im Debug-Build sind debuggable und
  * Debugger normal; der Vergleich wird nur angezeigt. Bewusst Hinweis statt Sperre (eine Sperre wäre Scheinsicherheit
  * und könnte bei einem Fehlalarm den Device Owner lahmlegen).
+ *
+ * **C-15:** Ein `debuggable` **Nicht-Release**-Build, der einen gültigen Release-Fingerabdruck kennt, ist die
+ * Einrichtung eines Produktivgeräts mit einem Debug-Build – dessen Debug-Befehle (`FrischePin.bestaetigt`) umgehen die
+ * PIN. Das ist eine **WARNUNG** (Markierung statt stiller Bypass; kein Betriebsstopp, aus demselben Grund wie oben).
  */
 object Integritaet {
     fun pruefen(f: Integritaetsfakten): Integritaetsergebnis {
@@ -75,6 +79,9 @@ object Integritaet {
                 add(Integritaetsbefund(Meldestufe.GEFAHR, "Fremde Signatur: ${eigenerKurz(f)} statt ${kurz(erwartet)}"))
             }
             if (f.releaseBuild && signatur in RELEASE_FEHLER) add(Integritaetsbefund(Meldestufe.WARNUNG, signatur.text))
+            if (!f.releaseBuild && f.debuggable && erwartet != null) {
+                add(Integritaetsbefund(Meldestufe.WARNUNG, DEBUG_BUILD))
+            }
             if (f.debugger && f.releaseBuild) {
                 add(Integritaetsbefund(Meldestufe.WARNUNG, "Ein Debugger ist mit dem Vigil-Prozess verbunden"))
             }
@@ -109,6 +116,9 @@ object Integritaet {
     private val RELEASE_FEHLER =
         setOf(Signaturstatus.UNLESBAR, Signaturstatus.UNGUELTIG_HINTERLEGT, Signaturstatus.KEIN_FINGERABDRUCK)
     private const val DEBUGGABLE = "Release-Build ist als debuggable markiert (APK vermutlich umgepackt)"
+    private const val DEBUG_BUILD =
+        "Debug-Build (debuggable) auf einem Gerät mit hinterlegtem Release-Fingerabdruck: " +
+            "Seine Debug-Befehle umgehen die PIN – nicht für den Alltagsbetrieb"
     private const val SHA256_HEX = 64
     private const val KURZ = 8
 }

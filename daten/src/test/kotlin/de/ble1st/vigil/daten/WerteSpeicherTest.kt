@@ -40,6 +40,78 @@ class WerteSpeicherTest {
     }
 
     @Test
+    fun `Werte - Anzeigetexte ueberleben den Neustart, aeltere Dateien ohne sie gelten als leer (0_9_7)`() {
+        val w = Einstellwerte(organisationsname = "Familie Muster", sperrbildschirmText = "Zeile 1\nZeile 2")
+        assertTrue(WerteSpeicher(datei()).schreiben(w).isSuccess)
+        assertEquals(w, WerteSpeicher(datei()).lesen())
+        datei().writeText(
+            """{"v":1,"starkeAuthStunden":4,"sperrzeitSekunden":60,"komplexitaet":"HOCH",""" +
+                """"updateStartMinute":120,"updateEndeMinute":240,"dnsHost":"dns.quad9.net"}""",
+        )
+        val alt = WerteSpeicher(datei()).lesen()
+        assertEquals("", alt.organisationsname)
+        assertEquals("", alt.sperrbildschirmText)
+    }
+
+    @Test
+    fun `Werte - ungueltige Anzeigetexte werden nicht gespeichert`() {
+        val s = WerteSpeicher(datei())
+        assertTrue(s.schreiben(Einstellwerte(organisationsname = "a\nb")).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(organisationsname = " mit Rand ")).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(organisationsname = "x".repeat(61))).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(sperrbildschirmText = "1\n2\n3\n4")).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(sperrbildschirmText = "x".repeat(201))).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(sperrbildschirmText = "a\tb")).isFailure)
+        assertTrue(s.schreiben(Einstellwerte(organisationsname = "\u2800".repeat(5))).isFailure)
+        assertEquals(Einstellwerte(), WerteSpeicher(datei()).lesen())
+    }
+
+    @Test
+    fun `B-01 - ein ungueltiger Anzeigetext macht die Datei nicht unlesbar, Fallback leer und Hinweis`() {
+        datei().parentFile?.mkdirs()
+        datei().writeText(
+            """{"v":1,"starkeAuthStunden":4,"sperrzeitSekunden":60,"komplexitaet":"HOCH",""" +
+                """"updateStartMinute":120,"updateEndeMinute":240,"dnsHost":"dns.example.org",""" +
+                """"fehlversuchSchwelle":3,"organisationsname":"a\u0007b","sperrbildschirmText":"Bitte melden"}""",
+        )
+        val s = WerteSpeicher(datei())
+        val w = s.lesen()
+        assertEquals("", w.organisationsname)
+        assertEquals("Bitte melden", w.sperrbildschirmText)
+        // die Sicherheitswerte der Datei bleiben erhalten
+        assertEquals(3, w.fehlversuchSchwelle)
+        assertEquals("dns.example.org", w.dnsHost)
+        assertTrue(s.anzeigeVerworfen)
+        // Schreiben mit gueltigen Werten raeumt den Hinweis ab
+        assertTrue(s.schreiben(w).isSuccess)
+        assertFalse(s.anzeigeVerworfen)
+        assertFalse(WerteSpeicher(datei()).also { it.lesen() }.anzeigeVerworfen)
+    }
+
+    @Test
+    fun `B-01 - ein bereinigbarer Anzeigetext wird uebernommen, kein Hinweis`() {
+        datei().parentFile?.mkdirs()
+        datei().writeText(
+            """{"v":1,"starkeAuthStunden":4,"sperrzeitSekunden":60,"komplexitaet":"HOCH",""" +
+                """"updateStartMinute":120,"updateEndeMinute":240,"dnsHost":"dns.quad9.net",""" +
+                """"organisationsname":" Mu\u0308ller "}""",
+        )
+        val s = WerteSpeicher(datei())
+        assertEquals("M\u00FCller", s.lesen().organisationsname)
+        assertFalse(s.anzeigeVerworfen)
+    }
+
+    @Test
+    fun `B-01 - ein ungueltiger Sicherheitswert wirft weiterhin`() {
+        datei().parentFile?.mkdirs()
+        datei().writeText(
+            """{"v":1,"starkeAuthStunden":4,"sperrzeitSekunden":60,"komplexitaet":"HOCH",""" +
+                """"updateStartMinute":120,"updateEndeMinute":240,"dnsHost":"kein host","organisationsname":"x"}""",
+        )
+        assertThrows(Exception::class.java) { WerteSpeicher(datei()).lesen() }
+    }
+
+    @Test
     fun `Werte - unlesbare oder manipulierte Datei wirft statt still die Vorgabe zu liefern`() {
         datei().parentFile?.mkdirs()
         datei().writeText("{ kaputt")

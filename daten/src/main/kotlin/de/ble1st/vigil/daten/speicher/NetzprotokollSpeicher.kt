@@ -36,6 +36,19 @@ class NetzprotokollSpeicher(private val datei: File) {
         vorher.size - nachher.size
     }
 
+    /**
+     * Löscht die Ablage (und eine liegengebliebene Temp-Datei) endgültig – Teil von „Protokoll löschen“
+     * (E-108, DSGVO Art. 17): das Netzprotokoll trägt Paketnamen, Ziele und Zeitpunkte. Fehlt die Datei, ist das
+     * Ergebnis ebenfalls Erfolg (idempotent).
+     */
+    @Synchronized
+    fun loeschen(): Result<Unit> = runCatching<Unit> {
+        val temp = File(datei.parentFile, datei.name + ".tmp")
+        if (datei.isFile) check(datei.delete()) { "Netzprotokoll nicht löschbar" }
+        if (temp.isFile) check(temp.delete()) { "Netzprotokoll-Temp nicht löschbar" }
+        datei.parentFile?.takeIf { it.isDirectory }?.let { Dauerhaft.verzeichnis(it) }
+    }
+
     /** Dateigröße in Byte (Anzeige). */
     fun bytes(): Long = if (datei.exists()) datei.length() else 0L
 

@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.waechter
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -15,9 +16,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.komponenten.ListenAbschnitt
@@ -35,13 +39,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Zustand der Kiosk-Fläche; [zurueck] = eben wurde Zurück verschluckt (Hinweis statt Snackbar). */
+/**
+ * Zustand der Kiosk-Fläche; [zurueck] = eben wurde Zurück verschluckt (Hinweis statt Snackbar); [fehler] = String-
+ * Ressource des Grundes, warum Beenden nicht ging (lokalisiert, nie ein Klassenname).
+ */
 data class KioskFlaechenZustand(
     val bild: Kioskbild? = null,
     val uhrzeit: String = "",
     val zurueck: Boolean = false,
     val beendet: Boolean = false,
-    val fehler: String? = null,
+    @param:StringRes val fehler: Int? = null,
 )
 
 /**
@@ -60,12 +67,14 @@ class KioskFlaechenModell(
 
     val fluss = Nachweisfluss(abh, viewModelScope) { e -> fertig(e) }
 
-    init {
-        viewModelScope.launch {
-            while (true) {
-                zustand.update { it.copy(uhrzeit = Zeitformat.uhrzeit(jetzt())) }
-                delay(UHR_TAKT_MS)
-            }
+    /**
+     * Die Uhr der Fläche: alle [UHR_TAKT_MS] neu setzen, bis der Aufrufer abbricht. Läuft nur, solange die Fläche
+     * sichtbar ist ([KioskFlaeche] ruft das unter `repeatOnLifecycle(RESUMED)`), nicht mehr im Hintergrund.
+     */
+    suspend fun uhrLaufen() {
+        while (true) {
+            zustand.update { it.copy(uhrzeit = Zeitformat.uhrzeit(jetzt())) }
+            delay(UHR_TAKT_MS)
         }
     }
 
@@ -86,12 +95,21 @@ class KioskFlaechenModell(
         when (e) {
             is Ergebnis.Ausgefuehrt -> zustand.update { it.copy(beendet = true) }
             null -> Unit // abgebrochen: der Kiosk bleibt
-            else -> zustand.update { it.copy(fehler = e.javaClass.simpleName) }
+            else -> zustand.update { it.copy(fehler = fehlertext(e)) }
         }
     }
 
-    private companion object {
+    companion object {
         const val UHR_TAKT_MS = 15_000L
+
+        /** Verständlicher, lokalisierter Grund für ein Ergebnis, das den Kiosk nicht beendet hat. */
+        @StringRes
+        fun fehlertext(e: Ergebnis): Int = when (e) {
+            is Ergebnis.Verweigert -> R.string.kf_fehler_verweigert
+            is Ergebnis.Abgebrochen -> R.string.kf_fehler_abgebrochen
+            is Ergebnis.BrauchtBestaetigung, is Ergebnis.BrauchtFrischePin -> R.string.kf_fehler_nachweis
+            is Ergebnis.Ausgefuehrt -> R.string.kf_fehler_unbekannt
+        }
     }
 }
 
@@ -104,6 +122,11 @@ fun KioskFlaeche(m: KioskFlaechenModell, notruf: () -> Unit, beendet: () -> Unit
     LifecycleResumeEffect(m) {
         m.laden()
         onPauseOrDispose { }
+    }
+    val lebenszyklus = LocalLifecycleOwner.current.lifecycle
+    // Die Uhr tickt nur im Vordergrund (RESUMED) und wird beim Zurückkehren sofort neu gesetzt.
+    LaunchedEffect(m, lebenszyklus) {
+        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) { m.uhrLaufen() }
     }
     val z by m.stand.collectAsStateWithLifecycle()
     LaunchedEffect(z.beendet) { if (z.beendet) beendet() }
@@ -142,7 +165,7 @@ fun KioskFlaechenInhalt(z: KioskFlaechenZustand, notruf: () -> Unit, beenden: ()
         if (z.zurueck) {
             Text(stringResource(R.string.kf_zurueck), modifier = Modifier.testTag("kf_zurueck_hinweis"))
         }
-        z.fehler?.let { Text(stringResource(R.string.kf_fehler, it), modifier = Modifier.testTag("kf_fehler")) }
+        z.fehler?.let { Text(stringResource(it), modifier = Modifier.testTag("kf_fehler")) }
         ListenAbschnitt(titel = stringResource(R.string.kf_beenden_titel)) {
             Text(stringResource(R.string.kf_beenden_text), style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(

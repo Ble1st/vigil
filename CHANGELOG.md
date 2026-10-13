@@ -1,5 +1,121 @@
 # Änderungen
 
+## Unveröffentlicht – Bericht-Umsetzung Policies, Funk/Sperre (P-01…P-15, W-01, W-15, V-1/V-2/V-6, F-03/F-06)
+
+- **F3: Patchstand-Wächter (`PATCHSTAND`).** Liest `Build.VERSION.SECURITY_PATCH` (Leser `:waechter`, Bewerter in
+  `:kern`) beim Dienststart und im 6-h-Lauf: älter als 120 Tage ⇒ HINWEIS, älter als 240 Tage ⇒ WARNUNG (nur mit
+  gestützter Zeit, sonst bleibt es HINWEIS; Hochwassermarke der Uhr verhindert „Patch wirkt jünger“). Ein nicht
+  lesbares oder ungültiges Datum ist ein Ausfall (W-07), nie ein Erfolg. Keine neue Ereignisart: Befund als Zustand,
+  WARNUNG zusätzlich als Mitteilung.
+- **F1: befristete Lockerung.** Im Dialog der Richtlinienseite wählbar: 15 min, 1 h, 4 h, 24 h oder dauerhaft (wie
+  bisher). Der Merker (`fristen.json`, nur IDs und Zeiten) steht vor der Lockerung; Rücknahme als Verschärfung
+  (Herkunft REAKTION, durch die Prüfstelle) per WorkManager, im 6-h-Lauf, beim Boot und beim Entsperren. Nach einem
+  Neustart gilt die Frist als abgelaufen. Abbrechen und Verlängern nur mit frischer PIN; Liste „Befristete
+  Lockerungen“ auf der Richtlinienseite.
+- **Pro-App-Menü:** `AppAbgleich` gleicht Soll und Ist der App-Regeln im App-Prüfungs-Wächter ab; Appzeilen tragen
+  `geschuetzt` (Urteil der Prüfstelle L3 für `PaketeSperren`).
+
+- **F2: Smart Lock / Trust Agents sperren.** Neue Katalog-Richtlinie `trust_agents_disabled` (Festung, Keyguard-Bit
+  `KEYGUARD_DISABLE_TRUST_AGENTS`, Risiko Komfortverlust, nicht aussperr-relevant). Ein Trust Agent (vertrauenswürdiger
+  Ort/Gerät, am Körper) hält das Gerät sonst ohne PIN entsperrt. Setzen/Rücklesen wie die anderen Keyguard-Bits
+  (Bitfeld, Fremdbits und Biometrie bleiben erhalten). Katalog jetzt 54 IDs (Kern 27, Experte unverändert 20).
+
+- **P-02/P-03 (Prüfstelle/Änderungspfad):** Eine Reaktion prüft das Rückbau-Trio nur noch, wenn sie es
+  **vervollständigt** – ein alter Export oder 0 Codes bei schon vollständigem Trio blockiert die Schutzreaktion nicht
+  mehr (Profil bleibt streng). Eine Reaktion ist kein Alles-oder-nichts mehr: verweigert die Prüfstelle einzelne IDs
+  (L3/L4/L5/L8/L11), werden genau diese zurückgestellt (Schrittbericht `NICHT_AUSGEFUEHRT`, im Soll, **offen**, vom
+  Abgleich nachgeholt) und der Rest läuft; bleibt nichts Wirkendes, bleibt es bei der Ablehnung.
+- **P-13:** Ist die Absicherung einer Verschärfung nach dem Setzen `ABWEICHUNG`/`UNLESBAR` (L8: `auto_time` vor
+  `config_date_time`), wird die abgesicherte ID nicht ausgeführt.
+- **P-15:** Verschärfungen mit Vandalismus-Potenzial (`install_apps`, `uninstall_apps`, `apps_control`,
+  `location_enforce`) verlangen aus der Oberfläche den frischen Nachweis (`Aenderungen.VANDALISMUS_IDS`); Kachel
+  verweist auf die App.
+- **P-12:** Stellt der Soll-Abgleich das Trio bei 0 Codes her, steht ein Hinweis in der Kopfzeile des Vorgangs.
+- **P-01:** Die Hochwassermarke steigt ohne Netzzeit-Bestätigung höchstens um die Laufzeit (nach einem Neustart um
+  Laufzeit + 24 h); „Datum vor, Neustart, zurück“ vergiftet sie nicht mehr dauerhaft.
+- **P-09/P-10:** PinBremse: im selben Boot zählt nur die Laufuhr (Zurückstellen der Wanduhr lässt eine abgelaufene
+  Sperre nicht aufleben); Rest-Risiko „Wanduhr vorstellen + Neustart“ bleibt und ist dokumentiert. Biometrie hebt eine
+  laufende PIN-Sperre nicht mehr auf.
+- **W-01:** `USB_BEI_SPERRE` wird auch bei verbundenem vertrautem AOA-Zubehör ausgelöst (nur Stufe HINWEIS statt
+  GEFAHR) – die host-gesendete Kennung hebelt den Forensik-Neustart nicht mehr aus. Kehrseite: mit `forensik_schutz`
+  startet das gesperrte Gerät auch beim Anstecken an ein Autoradio neu.
+- **W-15:** Ein bloßer Netzverlust gibt WLAN-Schalter/Mobilfunk-Einstellungen der Diebstahl-Sperre erst nach 60 min
+  frei (vorher 5 min); fehlender Mobilfunkweg (SIM, Flugmodus, Daten) wie bisher sofort, die Freigabe steht als Zeile
+  im Protokoll.
+- **Hotspot/Diebstahl-Sperre:** Texte korrigiert (ein laufender Hotspot wird beim Ausschalten des Displays beendet und
+  nicht wiederhergestellt; „ab M5“ entfernt). V-6: Display aus ohne bestätigte Displaysperre prüft nach 10 s erneut
+  (`Eingang.SperrePruefen`) statt sofort zu sperren; unlesbar bleibt fail-closed. V-2: neuer Automatik-Wert
+  `hotspotBeiSperre` („Hotspot bei Sperre nicht beenden“, Seite Automatik, mit PIN): die Diebstahl-Sperre setzt dann
+  `no_config_tethering` nicht. F-06: Boot mit unlesbarem Sperrzustand sperrt (fail-closed). F-03 dokumentiert:
+  `no_config_bluetooth`/`no_config_wifi` sperren die Konfiguration, nicht die Ein/Aus-Schalter der Schnellkacheln
+  (nicht am Gerät geprüft).
+
+## 0.9.7 – Anzeige auf dem Sperrbildschirm (Offen 22), DNS-Wächter `bootZaehler` (versionCode 20) – 13.10.2026
+
+- **Neu: Organisationsname und eigener Sperrbildschirm-Text einstellbar** (Einstellungen › „Anzeige auf dem
+  Sperrbildschirm“). Zwei wertabhängige Katalog-Richtlinien (Experte, Standard aus; der Experte-Bereich steht damit an
+  der E-10-Grenze von 20): `organization_name` (`DevicePolicyManager.setOrganizationName`; steht im
+  system-gerenderten Satz „Dieses Gerät wird von <Name> verwaltet“ – der Satz selbst ist nicht änderbar, die Seite sagt
+  das) und `lockscreen_info` (`setDeviceOwnerLockScreenInfo`, ersetzt den Besitzer-Text der Einstellungen). Leer =
+  Systemstandard (`null`). Risiko `EMPFOHLEN`, ohne Prüfregel: kosmetisch, nie aussperrend.
+- **Regeln (`:kern` `Anzeigetexte`):** Name höchstens 60, Text höchstens 200 Unicode-Zeichen und 3 Zeilen; getrimmt;
+  nur druckbare Zeichen (Steuer-, Format-, Trenn-, Privat- und nicht zugewiesene Zeichen abgelehnt, Zero-Width-Joiner
+  der Emoji-Sequenzen erlaubt); im Namen kein Zeilenumbruch. `Einstellwerte.mangel()` lehnt Ungültiges ab, `WerteSpeicher`
+  speichert es nie und liest eine manipulierte Datei fail-closed (wirft).
+- **Maßnahme (`:geraet`):** Ist = „Wunsch im Gerätemerker **und** Gerät hat genau den Soll-Wert“ (wie `auto_time` auf
+  API 35) – so ist ein unberührtes Gerät bei leerem Soll-Wert nie „an“ (keine ungefragte Übernahme ins Soll). Leer und
+  `null` sind am Gerät gleich. Der Soll-Abgleich (Boot, 6 h, nach App-Update) stellt einen abweichenden Wert
+  wieder her. `DpmZugriff` bekommt vier Methoden (lesen/setzen je Wert), nur in `:geraet` gesetzt.
+- **Änderungsregel:** Wie bei `private_dns_enforced` und den übrigen Maßnahmenwerten verlangt **jede** Wertänderung
+  – auch Zurücksetzen auf Systemstandard – die frische PIN (`werteMitPin`), danach `Auftrag.Einzeln(id, true)` über den
+  einen Pfad. Neu: Wird ein nicht leerer Text gespeichert, schaltet derselbe Auftrag die ID ein (Verschärfung, kein
+  zweiter Nachweis); Zurücksetzen lässt die ID im Soll (Systemstandard wird erzwungen) – das Ausschalten ist die
+  Lockerung im Katalog (mit Nachweis wie bisher).
+- **Datenschutz:** Der Text ist Nutzerdaten. Klartext nur in `zustand/werte.json` (intern, nicht im Backup, nicht im
+  Export); Protokoll, Log und `toString` von `Einstellwerte`/`Massnahmenwerte` kennen nur „Länge n ‹Prüfwert›“
+  (SHA-256, 16 Hex-Zeichen, Muster E-105…E-110). `PRIVACY.md` ergänzt; die Seite warnt, dass der Text auf dem
+  gesperrten Gerät für jeden sichtbar ist.
+- **Oberfläche:** Neue Seite `ui.einstellungen.AnzeigeSeite` (Route `Anzeige`, `Seite.ANZEIGE`, Zeile in den
+  Einstellungen, Link aus dem Richtlinien-Detail): zwei Felder mit Zeichenzähler (Text auch Zeilen), Speichern und
+  Zurücksetzen (mit PIN), Vorschau mit gekennzeichnetem Systemsatz, Zustand je Feld, Fehlerzustände (kein Device
+  Owner, Gerät hat den Wert nicht übernommen, nicht lesbar); Beschriftungen, Überschriften, Live-Region; `values` und
+  `values-en`; Referenzbild `anzeige_hell/dunkel.png`.
+- **DNS-Wächter:** `Dnswaechter` bekommt den Boot-Zähler (`bootZaehler = zugriff::bootZaehler`) – der
+  Rollback-Merker erkennt „derselbe Boot“ jetzt auch im Wächter (bisher nur in der Maßnahme).
+- **Debug (nur `app/src/debug`):** `anzeige_setzen` und `anzeige_lesen` im `ExportDebugReceiver` (DUMP); Ausgabe nur
+  als Länge und Prüfwert.
+- **Tests:** `AnzeigetexteTest` (Grenzfälle Länge, Steuerzeichen, Zeilen, Emoji, Vermerk), `KatalogTest`
+  (20 Experte, neue IDs), `MassnahmenTest` (53 Maßnahmen, Wert/leer/Merker/Abgleich/Fehler), `WerteSpeicherTest`
+  (Altdatei, ungültig), `AnzeigeTest`/`AnzeigeEnglischTest` (ViewModel, Seite, Fehlerzustände, Barrierefreiheit).
+  Die eingefrorenen Warden-Vektoren und ihre Prüfsumme sind unverändert – die IDs sind Vigil-eigen.
+- **Version 0.9.7 (versionCode 20; Update-Probe 0.9.7-probe, vc 21).**
+
+## Teil von 0.9.7 – Befundbereinigung `:daten`, Werkzeuge, Doku – 13.10.2026 (zuvor „Unveröffentlicht nach 0.9.6“)
+
+- **`:daten` – „Protokoll löschen“ (E-108) löscht jetzt auch das Netzprotokoll:** `NetzprotokollSpeicher.loeschen()`
+  (Datei + liegengebliebene Temp-Datei, idempotent); `DatenProtokoll.loeschen()` ruft es über den neuen optionalen
+  Konstruktorparameter `beimLoeschen` **vor** dem Löschen der Kette auf (`Daten` verdrahtet es). Scheitert das
+  Löschen des Netzprotokolls, bleibt die Kette und der Aufruf meldet den Fehler. Tests in
+  `NetzprotokollSpeicherTest` und `ProtokollDateiTest`. `PRIVACY.md` entsprechend (Stand 0.9.6).
+- **`:daten` – Attestierung (V-02-Nachtrag):** `Attestierungspruefung.befund(…, jetztMs)` prüft zusätzlich die
+  Zertifikatsgültigkeit (`notBefore`/`notAfter`, ein Tag Toleranz für eine nachgehende Uhr) und liest
+  `verifiedBootState` aus dem `RootOfTrust` der Key-Description (Info, **nicht blockierend**); abgelaufene oder noch
+  nicht gültige Ketten gelten als „nicht attestiert“, nie als Absturz. Der Wert steht im `Attestierungseintrag`
+  (`verifiedBootState`, additiv, ohne Migration). `pruefen(kette, challenge)` ohne Zeitpunkt bleibt unverändert.
+  Neue Tests: `AttestierungsbefundTest` (Test-PKI mit RootOfTrust), `AttestierungsablageTest`.
+- **`tools/protokoll-pruefen.kts/.sh`:** auf das aktuelle Zeilenformat umgestellt (`sig` ECDSA, `mac` weiter für
+  Alt-Ketten; Hash über Rumpf + Auth-Feld wie `Kette.hash`), Schlüsselwechsel-Vermerk und Archiv-Hinweise; die
+  Zeilen-/Feldprüfung folgt `Kette.lesen`. Das Shell-Skript liest die Laufzeit-Versionen aus dem POM des Compilers
+  statt fester Pfade, wählt eine vollständig gecachte Kotlin-Version und meldet fehlende Jars klar; ein Lauf ohne
+  Befund endet nie mit Exit 0. Neu: `tools/testdaten/protokoll/` (Fixtures, `erzeugen.py`) und
+  `tools/protokoll-pruefen-selbsttest.sh`.
+- **Build:** ktlint-Version nur noch im Catalog (`build-logic/konvention/build.gradle.kts` liest sie dort);
+  `androidCompileSdk`/`androidMinSdk`/`androidTargetSdk` im Catalog, von den Convention-Plugins, `:testapk` und
+  `:benchmark` gelesen. `tools/pruefen.sh`: `git rev-parse` fehlertolerant ohne Git-Repo.
+- **Doku:** `docs/LIEFERKETTE-VERIFIZIERUNG.md` (Prozess für `gradle/verification-metadata.xml`);
+  `gradle/verification-metadata.xml` erzeugt (SHA-256, 883 Komponenten; strikte Prüfung, Negativprobe bestanden); README (12 Module, Protokollprüfung); CHANGELOG-Abschnitte 0.9.4/0.9.5 aus STAND ergänzt;
+  `docs/STAND.md`: Kurzstatus, E-9-Widerspruch markiert; Test-PINs in Berichten durch `[Test-PIN]` ersetzt.
+
 ## 0.9.6 – API-35-Fix `auto_time`, NTP pausiert, Organisationsname-Recherche (versionCode 19) – 11.10.2026
 
 - **API-35-Fix `auto_time` (Befund mittel, M8-D6):** `ZeitSchalter.schalten` war beim Abschalten eine
@@ -28,6 +144,57 @@
   `tools/release-fingerprint.txt` hinterlegt (E-98). Erster Bau: `tools/release.sh` – Gate grün,
   assembleRelease, apksigner Schema v3 (+v2), Verify gegen den Fingerprint, apkanalyzer-Prüfung.
 - Update-Probe jetzt 0.9.6-probe (vc 20).
+
+## 0.9.5 – Tiefer Bugfind: H1, M1–M7, N1–N24 (versionCode 18) – 11.10.2026
+
+Quelle: `docs/STAND.md` (Abschnitt „Tiefer Bugfind“), Bericht `docs/BERICHT-BUGFIND-2026-10-10.md`.
+
+- **Alle 32 Befunde umgesetzt** (Nutzer-Go). **H1:** Notfall-Sperre nicht mehr über den
+  Wiederherstellungscode-Pfad umgehbar. **M1:** „Protokoll löschen“ braucht eine frische PIN im selben Vorgang
+  (`Nachweisfluss.mitPin` → `protokollLoeschenMitPin`). **M2:** Melder meldet einen stummgeschalteten GEFAHR-Kanal
+  als Fehler. **M3:** Dnswaechter persistiert den Vor-Zustand (kein Privacy-Downgrade nach Prozesstod).
+  **M4:** Protokoll-Archivierung/-Löschung crash-atomar (`.uebergang`-Marker, Heilung beim Start). **M5:** die
+  Regelkürzung löscht den Manipulationsbeweis nicht mehr (Kürzung wird bei Kettenbruch verweigert). **M6:**
+  PinBremse setzt abgelaufene Sperren nach Neustart nicht in voller Länge neu. **M7:** Wiederherstellungscodes
+  verraten die Zahl der übrigen Codes nicht mehr.
+- **N1–N24** (kleinere Befunde, u. a.): `selbstupdateOffen` fail-closed (`null`); Update-Dedup vergleicht `wandMs`
+  mit; DNS-Loop-Guard über `laufMs`/Boot; Boot-Fallback fail-closed und nicht auf dem Hauptfaden; Notification-IDs
+  sequentiell (N7); `kopf()` unterscheidet `null` von leer (N18, Fehler `ProtokollKopfFehlt`); Netzprotokoll mit
+  Zukunfts-Obergrenze (N19); nur eine echte Schreibbestätigung zählt als „gelandet“ (N20); `pruefen()` liest Zeilen
+  + Kopf in einem Lock (N22); dir-fsync + `@Synchronized` für Netz- und Sicherheitsprotokoll-Speicher (N23);
+  `notfallAktiv()` fail-closed bei unlesbarem BOOT_COUNT (N24). Einzelheiten: STAND.md.
+- **Regressionstests:** je Befund mindestens ein Unit-Test, neue Datei `AutomatikAusfuehrerTest.kt`,
+  Warden-Vektoren/Arbitraries an die `selbstupdateOffen`-Domain (`null`) angepasst.
+- **Gate grün** (`tools/pruefen.sh`); r8test-APK sauber (debuggable=false, keine Debug-/Simulator-Klasse).
+- **Emulator-Live-Test grün** (`docs/GERAETETEST-VIGIL-BUGFIND-2026-10-11.md`): M5, N18, M4, N7, M6 (echter
+  Reboot), H1, Seclog-Alarm. **Core-M6-Live-Test grün:** E-45-Live-Nachweis (Ausweg-Migration,
+  `vigil_protokoll_sig` Stufe TEE, ATTESTIERT, signierter Export INTAKT mit `signatur=GUELTIG`, alte HMAC-Kette
+  mit 72 Zeilen archiviert und intakt).
+
+## 0.9.4 – E-111: Prüfmechanismus für Privates DNS; Emulator-Test „Nie am Emulator setzen“ (versionCode 17) – 10./11.10.2026
+
+Quelle: `docs/STAND.md` (M8 Durchlauf 5 und 6), `docs/GERAETETEST-VIGIL-111-2026-10-10.md`,
+`docs/GERAETETEST-VIGIL-M8-D6-2026-10-11.md`. (versionCode 17 abgeleitet aus Update-Probe 0.9.4-probe = vc 18.)
+
+- **E-111 – Prüfmechanismus für wertabhängige Richtlinien (zuerst `private_dns_enforced`):** (1) Setzzeit-Prüfung
+  durch die DPM-API (`PRIVATE_DNS_SET_NO_ERROR`, nie auf dem Hauptfaden); (2) **DNS-Wächter #68**
+  (`laufzeit/takt/Dnswaechter`, Wächter `DNS_GESUNDHEIT`): Prüfung des aktiven Netzes über
+  `NET_CAPABILITY_VALIDATED`, bei kaputtem DNS **automatisches Zurücksetzen** auf den vorherigen Zustand mit
+  Protokollzeile und WARNUNG; (3) **Loop-Schutz:** Rollback-Merker `dns_rollback:<host>:<wandMs>` (24 h), fristnahes
+  erneutes Setzen desselben Hosts wird verweigert. Nur der eigene Anbieter wird beobachtet.
+- **Oberfläche:** DNS-Dialog als Anbieterliste (Quad9, Cloudflare, Google, AdGuard, Mullvad, NextDNS) plus „Eigene
+  Adresse“; Hinweistext de/en; Wächter-Seite `DNS_GESUNDHEIT` unter „Abläufe“.
+- **Befund und Fix:** Die DPM-API prüft den Anbieter im App-Prozess (TLS-Handshake auf 853); Vigil deklarierte
+  kein `INTERNET`, damit war `private_dns_enforced` unwirksam. `INTERNET` ist jetzt in
+  `:geraet/AndroidManifest.xml` deklariert – nur für diese Prüfung, Vigil-eigener Code baut keine Verbindung auf.
+- **Tests:** `ModellTest`, `MassnahmenTest`, `DnswaechterTest` (9 Fälle), `WerteDnsTest` (4 Fälle);
+  `tools/pruefen.sh` grün. Live am Emulator belegt (bogus-Host abgelehnt, Quad9 validiert, Watchdog-Rollback,
+  Loop-Schutz).
+- **M8 Durchlauf 6 (11.10.2026):** alle 10 „Nie am Emulator setzen“-Richtlinien live am Emulator getestet –
+  10/10 grün, keine Code-Fehler; Live-Befunde u. a. `debugging` zerstört adb am Emulator, `self_protection`
+  tötet den Prozess nicht. **Konsistenz-Fix:** `NIE_AM_EMULATOR` enthielt noch `private_dns_enforced` (seit E-111
+  erlaubt) – aus der Liste entfernt (nur Debug-Befehl `stufe`).
+- Update-Probe jetzt 0.9.4-probe (vc 18).
 
 ## 0.9.3 – E-45: Signaturen statt HMAC (versionCode 16) – 10.10.2026
 

@@ -23,5 +23,9 @@ class AutomatikwerteTest {
         val ohne = alt.copy(fehlversuchSchwelle = 3, simNotschalter = true, usbHardware = true)
         assertTrue(Automatikwerte.neuZuPlanen(alt, ohne).isEmpty())
         assertEquals(3, Automatikwerte.unterschied(alt, ohne).size)
+        // V-2: der Hotspot-Wert ist ein benannter Unterschied, plant aber keinen Termin.
+        val hotspot = alt.copy(hotspotBeiSperre = true)
+        assertTrue(Automatikwerte.neuZuPlanen(alt, hotspot).isEmpty())
+        assertEquals(listOf("Hotspot bei Sperre behalten an"), Automatikwerte.unterschied(alt, hotspot))
     }
 }

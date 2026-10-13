@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.pruefstelle
 
 import de.ble1st.vigil.kern.modell.Pruefcode
+import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.testing.WardenVektoren
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_FREMD_APP
 import de.ble1st.vigil.testing.WardenVektoren.GRUND_IMPORT
@@ -30,7 +31,19 @@ class WardenVektorenTest {
     @TestFactory
     fun `jeder anwendbare Warden-Vektor ergibt dasselbe Urteil`(): List<DynamicTest> = satz.anwendbar.map { v ->
         DynamicTest.dynamicTest("${v.datei}: ${v.name}") {
-            assertEquals(v.erwartet, Pruefstelle.bewerten(v.anfrage, v.fakten), "${v.datei}/${v.name}")
+            val schluessel = "${v.datei}/${v.name}"
+            val urteil = Pruefstelle.bewerten(v.anfrage, v.fakten)
+            if (schluessel in P02_ABWEICHUNG) {
+                // P-02 (bewusste Abweichung von Warden): die Reaktion prüft das Trio nur beim Vervollständigen.
+                assertEquals(Urteil.Erlaubt(v.erwartet.ausstiege), urteil, schluessel)
+            } else if (schluessel in K01_ABWEICHUNG) {
+                // K-01 (bewusste Abweichung): der Kiosk zählt nur PIN und Codes; das Urteil nennt weiter die allgemeine
+                // Zahl (v.erwartet.ausstiege), die Codes kommen um L2B dazu bzw. das Urteil wird zur Verweigerung.
+                val soll = K01_ABWEICHUNG.getValue(schluessel)
+                assertEquals(Urteil.Verweigert(soll, sortedSetOf(), v.erwartet.ausstiege), urteil, schluessel)
+            } else {
+                assertEquals(v.erwartet, urteil, schluessel)
+            }
         }
     }
 
@@ -76,6 +89,19 @@ class WardenVektorenTest {
     }
 
     private companion object {
+        val P02_ABWEICHUNG = setOf("l1_trio.json/l1_regel_zielmenge_ohne_export")
+
+        /**
+         * K-01: Biometrie und Displaysperre-Notweg sind kein Kiosk-Ausstieg (der Pfad verlangt PIN oder Code, E-89).
+         * Warden zählte sie mit: Beschädigter PIN-Speicher mit Biometrie und Codes ⇒ jetzt zusätzlich L2B; Notweg
+         * Displaysperre im Boot ⇒ jetzt gelöst statt angeheftet (VERWEIGERN, L2B).
+         */
+        val K01_ABWEICHUNG = mapOf(
+            "l2_kiosk.json/l2_pin_speicher_beschaedigt_verweigert" to
+                listOf(Pruefcode.L2A_PIN_SPEICHER, Pruefcode.L2B_ZU_WENIG_AUSSTIEGE),
+            "l2_kiosk.json/l2_boot_notweg_displaysperre_zaehlt" to listOf(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE),
+        )
+
         const val RELEVANZ = "relevanz.json"
         const val VEKTORDATEIEN = 12
         const val GESAMT = 148

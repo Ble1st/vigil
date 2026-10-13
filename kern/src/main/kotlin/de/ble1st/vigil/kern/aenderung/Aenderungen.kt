@@ -1,5 +1,7 @@
 package de.ble1st.vigil.kern.aenderung
 
+import de.ble1st.vigil.kern.frist.Fristpfad
+import de.ble1st.vigil.kern.frist.Fristumgebung
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Aenderung
 import de.ble1st.vigil.kern.modell.Anfrage
@@ -8,7 +10,6 @@ import de.ble1st.vigil.kern.modell.Fakten
 import de.ble1st.vigil.kern.modell.Freigabe
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
-import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Pruefregel
 import de.ble1st.vigil.kern.modell.Schrittergebnis
@@ -45,28 +46,41 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
  *    Zielmenge ist oder eine aussperr-relevante ID betrifft; zum Ausführungszeitpunkt mit frischen Fakten.
  *    Unlesbare Fakten verweigern jede solche Verschärfung; Lockerungen brauchen keine Fakten.
  * 5. **Bestätigung:** ohne Dialog (Kachel, Reaktion, Abgleich, Übernahme) gilt BESTÄTIGEN als VERWEIGERN.
- * 6. **Frischer Nachweis** (erst nach der Prüfstelle eingelöst, damit eine Ablehnung ihn nicht verbraucht):
+ * 6. **Frischer Nachweis** (erst nach der Prüfstelle **geprüft**, ohne ihn zu verbrauchen – [FrischePin.pruefen]):
  *    Herkünfte mit Nachweispflicht brauchen ihn für jede Lockerung und jede L1-relevante Verschärfung; bei
  *    aktivem fremdem Dienst nur als Einmal-Token für genau diesen Auftrag (E-31).
- * 7. **Kopfzeile** ins Protokoll – vor jeder Wirkung; scheitert sie, bricht der Vorgang ohne Wirkung ab.
+ * 7. **Kopfzeile** ins Protokoll – vor jeder Wirkung; scheitert sie, bricht der Vorgang ohne Wirkung ab **und der
+ *    Nachweis bleibt unverbraucht**. Erst **nach** der Kopfzeile wird er eingelöst ([FrischePin.einloesen]); ist er
+ *    dann nicht mehr gültig (Frist zwischen Prüfen und Einlösen abgelaufen), gibt es `BrauchtFrischePin` ohne
+ *    Wirkung. Eine Lockerung geschieht also nie ohne eingelösten Nachweis; eine Ablehnung (Prüfstelle, Regel,
+ *    Protokollausfall) verbraucht ihn nie.
  * 8. **Soll vormerken** (alle wirkenden IDs „offen“), dann **setzen + rücklesen** Schritt für Schritt; der erste
  *    Fehler beim Setzen bricht ab (Teilabbruch, Rest „nicht ausgeführt“).
  * 9. **Soll abschließen:** offen bleibt jede ID ohne bestätigtes Rücklesen (nie als bestätigt gespeichert).
  * 10. **Eine Schrittzeile je Planschritt** mit Ergebnis und Soll-Stand.
  *
+ * **Befristete Lockerung (F1)** ([fristen]): Der Merker wird vor der Lockerung gespeichert, die Lockerung selbst
+ * läuft unverändert durch diesen Pfad (Nachweis, Prüfstelle, Kopfzeile); die Rücknahme nach Ablauf ist eine
+ * Verschärfung mit Herkunft REAKTION (kein Nachweis, Prüfstelle wie jede Verschärfung). Abbruch und Verlängerung
+ * brauchen einen frischen Nachweis.
+ *
  * **Selbsttest fail-closed** (Plan §5.4 #64): Ist der Prüfstellen-Selbsttest nicht bestanden (oder nicht gelaufen),
  * verweigert der Pfad jede Verschärfung, die am Gerät wirkt; Lockerungen und reine Soll-Schritte bleiben möglich.
  *
  * Die **Reaktionstabelle** (E-13, [Auftrag.Reaktionswahl]) ändert sich ebenfalls nur hier: Herkunft OBERFLAECHE,
- * Aktionen in der erlaubten Menge, frischer Nachweis (auch zum Verschärfen), Kopfzeile vor dem Speichern.
+ * Aktionen in der erlaubten Menge, frischer Nachweis (auch zum Verschärfen; geprüft, nach der Kopfzeile
+ * eingelöst), Kopfzeile vor dem Speichern.
  *
- * Wirft nie; jeder Port-Fehler wird zum [Ergebnis]. Läuft synchron auf dem einen Strang (`:laufzeit`).
+ * Wirft nie; jeder Port-Fehler wird zum [Ergebnis], ein Programmfehler (unerwartete Ausnahme) zu
+ * [Ergebnis.Abgebrochen] mit Protokollversuch – vor der Wirkung ohne jede Änderung (fail-closed). Ein gescheiterter
+ * Protokollversuch steht in [Ergebnis.protokollAusfall]; er ändert nie die Entscheidung. Läuft synchron auf dem
+ * einen Strang (`:laufzeit`).
  */
 class Aenderungen(
     private val geraet: Geraet,
     private val soll: SollSpeicher,
-    private val protokoll: Protokoll,
-    private val uhr: Uhr,
+    protokoll: Protokoll,
+    uhr: Uhr,
     private val frischePin: FrischePin,
     private val umgebung: Pfadumgebung,
     pakete: Paketumgebung = Paketumgebung.KEINE,
@@ -78,14 +92,32 @@ class Aenderungen(
      * nicht aus der Oberfläche kam. Darf den Pfad nicht wieder betreten (nur einreihen).
      */
     private val nachRichtlinie: (Auftrag) -> Unit = {},
+    /**
+     * F1 (befristete Lockerung): Merkerablage, Neustartzähler und Meldung an die Gesundheit. Ohne sie
+     * ([Fristumgebung.KEINE]) bricht jede befristete Lockerung ab, ohne etwas zu lockern.
+     */
+    frist: Fristumgebung = Fristumgebung.KEINE,
 ) {
     private val reaktionsSpeicher: ReaktionsSpeicher get() = umgebung.reaktionen
-    private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete)
-    private val laufzeitpfad = Laufzeitpfad(geraet, soll, protokoll, uhr, umgebung.selbsttest, laufzeit)
+
+    /** Eine Kennungsquelle für alle Teilpfade: Vorgänge sind eindeutig, auch bei gleicher Laufuhr-Millisekunde. */
+    private val kennung = Vorgangskennung(uhr)
+    private val log = Pfadprotokoll(protokoll, uhr)
+    private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete, kennung)
+    private val laufzeitpfad = Laufzeitpfad(geraet, soll, protokoll, uhr, umgebung.selbsttest, laufzeit, kennung)
 
     /** M6: der Vigil-Kiosk (#46–#48) – Restriktionen über den [laufzeitpfad] (Besitzer `kiosk`). */
-    val kiosk: Kioskpfad =
-        Kioskpfad(protokoll, uhr, frischePin, umgebung.selbsttest, kiosk) { a, f -> laufzeitpfad.ausfuehren(a, f) }
+    val kiosk: Kioskpfad = Kioskpfad(protokoll, uhr, frischePin, umgebung.selbsttest, kiosk, kennung) { a, f ->
+        laufzeitpfad.ausfuehren(a, f)
+    }
+
+    /**
+     * F1: befristete Lockerung mit Auto-Rücknahme. Jede Lockerung und jede Rücknahme läuft durch [ausfuehren]
+     * (Rücknahme = Verschärfung mit Herkunft REAKTION, durch die Prüfstelle); die Merker verwaltet [Fristpfad].
+     */
+    val fristen: Fristpfad = Fristpfad(geraet, soll, log, uhr, frischePin, frist, kennung) { a, f, q ->
+        ausfuehren(a, f, q)
+    }
 
     /** Lage zum Ausführungszeitpunkt; [fakten] `null` = nicht lesbar. */
     private class Lage(
@@ -98,15 +130,40 @@ class Aenderungen(
     /** Ablehnung vor jeder Wirkung, mit der Entscheidung für die Kopfzeile. */
     private class Ablehnung(val ergebnis: Ergebnis, val entscheidung: Vorgangsentscheidung, val codes: List<Pruefcode>)
 
-    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis = when (auftrag) {
-        is Auftrag.Reaktionswahl -> reaktionWaehlen(uhr.laufMs(), auftrag, freigabe)
+    // Gewolltes fail-closed-Fangnetz: jeder Programmfehler wird zum Abbruch-Ergebnis samt Protokollversuch.
+    @Suppress("TooGenericExceptionCaught")
+    fun ausfuehren(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis = try {
+        verteilen(auftrag, freigabe, fakten)
+    } catch (e: Exception) {
+        programmfehler(auftrag, e)
+    }
+
+    /**
+     * Netz unter allem: ein Programmfehler (Planung, Prüfstelle, Katalog, Uhr …) wird zum fail-closed
+     * [Ergebnis.Abgebrochen] samt Protokollversuch statt zur Ausnahme. Vor der Kopfzeile ist nichts geändert
+     * (siehe [richtlinien]); danach ist der Zustand unbestimmt, der Soll-Abgleich zeigt ihn.
+     */
+    private fun programmfehler(auftrag: Auftrag, e: Exception): Ergebnis {
+        val grund = "Programmfehler (${e.javaClass.simpleName}) – Ergebnis unbestimmt, Soll-Abgleich prüfen"
+        val geschrieben = runCatching {
+            log.kopf(kennung.naechste(), auftrag.herkunft, Vorgangsentscheidung.ABGEBROCHEN.name, grund).isSuccess
+        }.getOrDefault(false)
+        return Ergebnis.Abgebrochen(grund, protokollAusfall = !geschrieben)
+    }
+
+    private fun verteilen(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis = when (auftrag) {
+        is Auftrag.Reaktionswahl -> reaktionWaehlen(kennung.naechste(), auftrag, freigabe)
         is Auftrag.Appauftrag -> apps(auftrag, freigabe, fakten)
         // M5: Laufzeitwirkung der Automaten – Soll bleibt, Lockern nur aus der eigenen Besitzliste.
         is Auftrag.Laufzeit -> laufzeitpfad.ausfuehren(auftrag, fakten)
         // M6: Vigil-Kiosk – L2, Lock-Task-Freigabe, Restriktionen mit Besitzliste; Beenden nur mit Nachweis.
         is Auftrag.Kiosk -> kiosk.ausfuehren(auftrag, freigabe, fakten)
         else -> richtlinien(auftrag, freigabe, fakten).also { e ->
-            if (e is Ergebnis.Ausgefuehrt) runCatching { nachRichtlinie(auftrag) }
+            if (e is Ergebnis.Ausgefuehrt) {
+                runCatching { nachRichtlinie(auftrag) }
+                // F1: eine Lockerung ohne Frist löst ältere Fristmerker derselben IDs ab (nie Rücknahme „später“).
+                runCatching { fristen.unbefristetGelockert(auftrag, e) }
+            }
         }
     }
 
@@ -123,26 +180,81 @@ class Aenderungen(
                 verweigert("${a.herkunft} schwächt nie ab: ${Paketpfad.beschreibung(a)}")
             else -> null
         }
-        if (ablehnung != null) return ablehnen(uhr.laufMs(), a, ablehnung)
+        if (ablehnung != null) return ablehnen(kennung.naechste(), a, ablehnung)
         return paketpfad.ausfuehren(a, freigabe, fakten)
     }
 
     private fun richtlinien(auftrag: Auftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ergebnis {
-        val vorgang = uhr.laufMs()
+        val vorgang = kennung.naechste()
         val lage = lageLesen(fakten).getOrElse { fehler ->
             return ablehnen(vorgang, auftrag, abgebrochen("Lage nicht lesbar (${fehler.javaClass.simpleName})"))
         }
+        return richtlinienMitLage(vorgang, auftrag, lage, freigabe)
+    }
+
+    /** Fortsetzung von [richtlinien] mit gelesener [lage]: entwerfen, ablehnen oder durchführen. */
+    private fun richtlinienMitLage(vorgang: Long, auftrag: Auftrag, lage: Lage, freigabe: Freigabe): Ergebnis {
+        // Planung, Regeln, Prüfstelle und Nachweisprüfung wirken nichts: ein Programmfehler hier ⇒ fail-closed.
+        val entwurf = runCatching { entwerfen(auftrag, lage, freigabe) }.getOrElse { fehler ->
+            val grund = "Programmfehler bei Planung/Prüfung (${fehler.javaClass.simpleName}) – nichts geändert"
+            return ablehnen(vorgang, auftrag, abgebrochen(grund))
+        }
+        return if (entwurf.ablehnung != null) {
+            ablehnen(vorgang, auftrag, entwurf.ablehnung)
+        } else {
+            durchfuehren(vorgang, auftrag, entwurf.plan, lage, freigabe, entwurf.nachweis)
+        }
+    }
+
+    /** Plan und erste Ablehnung (oder keine); [nachweis] = was nach der Kopfzeile eingelöst werden muss. */
+    private class Entwurf(val plan: Aenderungsplan, val ablehnung: Ablehnung?, val nachweis: Set<KatalogId>)
+
+    private fun entwerfen(auftrag: Auftrag, lage: Lage, freigabe: Freigabe): Entwurf {
         val plan = Planung.planen(auftrag, lage.soll, lage.ist, lage.unterstuetzt, lage.fakten?.frpKonten)
-        val ablehnung = herkunftsregel(auftrag, plan, lage.soll)
+        val vorab = herkunftsregel(auftrag, plan, lage.soll)
             ?: einfuehrungsregel(plan, lage)
             ?: selbsttestregel(plan)
-            ?: pruefstelle(auftrag, plan, lage, freigabe)
-            ?: nachweis(auftrag, plan, freigabe)
-        return if (ablehnung != null) {
-            ablehnen(vorgang, auftrag, ablehnung)
-        } else {
-            durchfuehren(vorgang, auftrag, einfuehrungAbschliessen(plan, lage), lage)
+        var wirkplan = plan
+        var ablehnung = vorab ?: pruefstelle(auftrag, plan, lage, freigabe)
+        if (vorab == null && ablehnung != null && auftrag.herkunft == Herkunft.REAKTION) {
+            // P-03: Eine Reaktion ist kein Alles-oder-nichts – verweigerte IDs entfallen, der Rest wirkt.
+            teilplan(auftrag, plan, lage, freigabe)?.let {
+                wirkplan = it
+                ablehnung = null
+            }
         }
+        ablehnung = ablehnung ?: nachweis(auftrag, wirkplan, freigabe)
+        return Entwurf(einfuehrungAbschliessen(wirkplan, lage), ablehnung, nachweisFuer(auftrag.herkunft, wirkplan))
+    }
+
+    /**
+     * P-03: Die Prüfstelle beurteilt die Zielmenge einer Reaktion; nennt sie verweigerte IDs, werden genau diese
+     * Verschärfungen zurückgestellt und der Rest erneut geprüft, bis er erlaubt ist. `null`, wenn nichts Wirkendes
+     * übrig bliebe oder die Verweigerung keine ID nennt (unlesbare Fakten, nur Pakete): dann bleibt es bei der
+     * Ablehnung des ganzen Plans.
+     */
+    private fun teilplan(auftrag: Auftrag, plan: Aenderungsplan, lage: Lage, freigabe: Freigabe): Aenderungsplan? {
+        var aktuell = plan
+        var zurueck = emptyList<Planschritt>()
+        var ergebnis: Aenderungsplan? = null
+        var weiter = true
+        while (weiter) {
+            val a = pruefstelle(auftrag, aktuell, lage, freigabe)
+            val betroffen = (a?.ergebnis as? Ergebnis.Verweigert)?.urteil?.betroffen.orEmpty()
+            val raus = aktuell.schritte.filter { it.an && it.wirkt && it.id.wert in betroffen }
+            when {
+                a == null -> {
+                    ergebnis = aktuell.copy(zurueckgestellt = zurueck).takeIf { aktuell.einAmGeraet.isNotEmpty() }
+                    weiter = false
+                }
+                raus.isEmpty() -> weiter = false
+                else -> {
+                    zurueck = zurueck + raus
+                    aktuell = aktuell.copy(schritte = aktuell.schritte - raus.toSet())
+                }
+            }
+        }
+        return ergebnis
     }
 
     /** E-13: Reaktionstabelle einstellen – nur Oberfläche, erlaubte Menge, frischer Nachweis, Kopfzeile zuerst. */
@@ -153,17 +265,17 @@ class Aenderungen(
                 verweigert("Reaktionstabelle nur in der App", listOf(Pruefcode.KACHEL_NUR_IN_APP))
             a.herkunft != Herkunft.OBERFLAECHE -> verweigert("Reaktionstabelle nur über die Oberfläche (E-13)")
             fehler != null -> verweigert(fehler)
-            freigabe.nachweis?.let { frischePin.einloesen(it, emptySet(), a) } != true -> Ablehnung(
-                Ergebnis.BrauchtFrischePin(emptySet()),
-                Vorgangsentscheidung.BRAUCHT_FRISCHE_PIN,
-                emptyList(),
-            )
+            // Nur prüfen: eine Ablehnung (auch ein Protokollausfall) verbraucht den Nachweis nicht.
+            freigabe.nachweis?.let { frischePin.pruefen(it, emptySet(), a) } != true -> nachweisFehlt(emptySet())
             else -> null
         }
-        val kopf = zeile(vorgang, a, Zeilenart.VORGANG, Vorgangsentscheidung.AUSFUEHREN.name, beschreibung(a))
         return when {
             ablehnung != null -> ablehnen(vorgang, a, ablehnung)
-            protokollieren(kopf).isFailure -> Ergebnis.Abgebrochen("Protokoll nicht schreibbar")
+            log.kopf(vorgang, a.herkunft, Vorgangsentscheidung.AUSFUEHREN.name, beschreibung(a)).isFailure ->
+                Ergebnis.Abgebrochen("Protokoll nicht schreibbar", protokollAusfall = true)
+            // Erst nach der Kopfzeile verbrauchen; zwischen Prüfen und Einlösen abgelaufen ⇒ keine Wirkung.
+            freigabe.nachweis?.let { frischePin.einloesen(it, emptySet(), a) } != true ->
+                ablehnen(vorgang, a, nachweisFehlt(emptySet()))
             else -> {
                 val gespeichert = runCatching {
                     reaktionsSpeicher.schreiben(reaktionsSpeicher.lesen().mit(a.art, a.reaktionen)).getOrThrow()
@@ -280,54 +392,100 @@ class Aenderungen(
         val n = freigabe.nachweis
         return when {
             benoetigt.isEmpty() -> null
-            n != null && frischePin.einloesen(n, benoetigt, auftrag) -> null
-            else -> Ablehnung(
-                Ergebnis.BrauchtFrischePin(benoetigt),
-                Vorgangsentscheidung.BRAUCHT_FRISCHE_PIN,
-                emptyList(),
-            )
+            // Nur prüfen; eingelöst wird erst nach der Kopfzeile ([durchfuehren]).
+            n != null && frischePin.pruefen(n, benoetigt, auftrag) -> null
+            else -> nachweisFehlt(benoetigt)
         }
     }
 
-    private fun durchfuehren(vorgang: Long, auftrag: Auftrag, plan: Aenderungsplan, lage: Lage): Ergebnis {
-        val entscheidung = if (plan.istLeer) Vorgangsentscheidung.NICHTS_ZU_TUN else Vorgangsentscheidung.AUSFUEHREN
-        val kopf = zeile(vorgang, auftrag, Zeilenart.VORGANG, entscheidung.name, beschreibung(auftrag, plan))
-        if (protokollieren(kopf).isFailure) return Ergebnis.Abgebrochen("Protokoll nicht schreibbar")
+    private fun nachweisFehlt(ids: Set<KatalogId>) =
+        Ablehnung(Ergebnis.BrauchtFrischePin(ids), Vorgangsentscheidung.BRAUCHT_FRISCHE_PIN, emptyList())
 
-        val beruehrt = plan.schritte.mapTo(sortedSetOf()) { it.id }
+    @Suppress("LongParameterList") // Vorgang, Auftrag, Plan, Lage, Freigabe und der einzulösende Umfang
+    private fun durchfuehren(
+        vorgang: Long,
+        auftrag: Auftrag,
+        plan: Aenderungsplan,
+        lage: Lage,
+        freigabe: Freigabe,
+        nachweis: Set<KatalogId>,
+    ): Ergebnis {
+        val entscheidung = if (plan.istLeer) Vorgangsentscheidung.NICHTS_ZU_TUN else Vorgangsentscheidung.AUSFUEHREN
+        val text = beschreibung(auftrag, plan) + hinweis(auftrag, plan, lage)
+        val kopf = log.kopf(vorgang, auftrag.herkunft, entscheidung.name, text)
+        return when {
+            kopf.isFailure -> Ergebnis.Abgebrochen("Protokoll nicht schreibbar", protokollAusfall = true)
+            // Erst jetzt verbrauchen (Kopfzeile steht): ein Protokollausfall hat den Nachweis nicht gekostet. Keine
+            // Wirkung ohne eingelösten Nachweis – ist er zwischen Prüfen und Einlösen verfallen, bleibt alles beim
+            // Alten.
+            nachweis.isNotEmpty() && freigabe.nachweis?.let { frischePin.einloesen(it, nachweis, auftrag) } != true ->
+                ablehnen(vorgang, auftrag, nachweisFehlt(nachweis))
+            else -> wirken(vorgang, auftrag, plan, lage)
+        }
+    }
+
+    /**
+     * P-12: Der Soll-Abgleich prüft keine L1-Rückwege (E-24). Stellt er das Rückbau-Trio ohne einen einzigen
+     * Wiederherstellungscode wieder her, steht das als Hinweis in der Kopfzeile (kein Blockieren – der Soll wurde
+     * beim Setzen beurteilt).
+     */
+    private fun hinweis(auftrag: Auftrag, plan: Aenderungsplan, lage: Lage): String {
+        val ist = lage.fakten?.katalogAktiv.orEmpty()
+        val stelltTrioHer = auftrag.herkunft == Herkunft.ABGLEICH && !ist.containsAll(Relevanz.TRIO) &&
+            (ist + plan.einAmGeraet).containsAll(Relevanz.TRIO)
+        return if (stelltTrioHer && lage.fakten?.codesUebrig == 0) {
+            "; Hinweis: Rückbau-Trio ohne Wiederherstellungscodes wiederhergestellt"
+        } else {
+            ""
+        }
+    }
+
+    /** Nach Kopfzeile und Nachweis: Soll vormerken, Schritte ausführen, Soll abschließen, Schrittzeilen schreiben. */
+    private fun wirken(vorgang: Long, auftrag: Auftrag, plan: Aenderungsplan, lage: Lage): Ergebnis {
+        val beruehrt = (plan.schritte + plan.zurueckgestellt).mapTo(sortedSetOf()) { it.id }
         // N5: unberührte offene IDs bleiben offen – ein fremder Vorgang darf sie nicht als bestätigt speichern.
         // Nur die berührten werden neu bewertet: virkend vorgemerkt, bei OFFEN-Ergebnis wieder offen.
         val altOffen = lage.soll.offen - beruehrt
         val sollAendert = plan.sollNeu != lage.soll || !plan.istLeer
         val wirkend = plan.schritte.filter { it.wirkt }.map { it.id }
         val vorgemerkt = !sollAendert || speichern(plan.sollNeu.copy(offen = (altOffen + wirkend).toSortedSet()))
-        val berichte = if (vorgemerkt) schritteAusfuehren(plan.schritte) else plan.schritte.map(::nichtAusgefuehrt)
+        val berichte = (if (vorgemerkt) schritteAusfuehren(plan.schritte) else plan.schritte.map(::nichtAusgefuehrt)) +
+            plan.zurueckgestellt.map(::nichtAusgefuehrt)
         val offen = (altOffen + berichte.filter { it.ergebnis in OFFEN }.map { it.schritt.id }).toSortedSet()
         val abgeschlossen = vorgemerkt && (!sollAendert || speichern(plan.sollNeu.copy(offen = offen)))
-        schrittzeilen(vorgang, auftrag, berichte, offen, abgeschlossen)
+        val zeilenOk = schrittzeilen(vorgang, auftrag, berichte, offen, abgeschlossen)
         return Ergebnis.Ausgefuehrt(
             berichte,
             sollBestaetigt = abgeschlossen && offen.isEmpty(),
             abbruch = abbruchGrund(vorgemerkt, abgeschlossen, berichte),
+            protokollAusfall = !zeilenOk,
         )
     }
 
-    /** Eine Zeile je Planschritt, nach dem Abschluss des Solls – jede kennt ihren endgültigen Soll-Stand. */
+    /**
+     * Eine Zeile je Planschritt, nach dem Abschluss des Solls – jede kennt ihren endgültigen Soll-Stand. `false`,
+     * wenn mindestens eine Zeile nicht geschrieben werden konnte (die Wirkung steht dann ohne Zeile; kein Abbruch).
+     */
     private fun schrittzeilen(
         vorgang: Long,
         auftrag: Auftrag,
         berichte: List<Schrittbericht>,
         offen: Set<KatalogId>,
         abgeschlossen: Boolean,
-    ) {
+    ): Boolean {
         val text = if (abgeschlossen) "" else "Soll nicht bestätigt gespeichert"
-        berichte.forEach { b ->
+        // Jede Zeile wird versucht (kein Kurzschluss), auch wenn eine davor scheiterte.
+        return berichte.map { b ->
             val s = b.schritt
-            protokollieren(
-                zeile(vorgang, auftrag, Zeilenart.SCHRITT, b.ergebnis.name, text)
-                    .copy(id = s.id.wert, an = s.an, sollOffen = !abgeschlossen || s.id in offen),
-            )
-        }
+            // Auch das Bauen der Zeile (Uhren) darf die schon geschehene Wirkung nicht zur Ausnahme machen.
+            runCatching {
+                val z = log.zeile(
+                    vorgang, auftrag.herkunft, Zeilenart.SCHRITT, b.ergebnis.name, text,
+                    id = s.id.wert, an = s.an, sollOffen = !abgeschlossen || s.id in offen,
+                )
+                log.schreiben(z).isSuccess
+            }.getOrDefault(false)
+        }.all { it }
     }
 
     private fun abbruchGrund(vorgemerkt: Boolean, abgeschlossen: Boolean, berichte: List<Schrittbericht>): String? {
@@ -342,12 +500,20 @@ class Aenderungen(
 
     private fun schritteAusfuehren(schritte: List<Planschritt>): List<Schrittbericht> {
         var abgebrochen = false
+        val unbestaetigt = mutableSetOf<KatalogId>()
         return schritte.map { s ->
             when {
                 abgebrochen -> nichtAusgefuehrt(s)
+                // P-13: Eine Verschärfung, deren Absicherung nicht bestätigt ist (ABWEICHUNG/UNLESBAR), bleibt aus.
+                s.an && ABSICHERUNG[s.id] in unbestaetigt -> nichtAusgefuehrt(s)
                 !s.unterstuetzt -> Schrittbericht(s, Schrittergebnis.NICHT_UNTERSTUETZT)
                 !s.geraetNoetig -> Schrittbericht(s, Schrittergebnis.NUR_SOLL)
-                else -> setzenUndRuecklesen(s).also { abgebrochen = it.ergebnis == Schrittergebnis.FEHLER }
+                else -> setzenUndRuecklesen(s).also {
+                    abgebrochen = it.ergebnis == Schrittergebnis.FEHLER
+                    if (it.ergebnis == Schrittergebnis.ABWEICHUNG || it.ergebnis == Schrittergebnis.UNLESBAR) {
+                        unbestaetigt += s.id
+                    }
+                }
             }
         }
     }
@@ -369,10 +535,7 @@ class Aenderungen(
     private fun speichern(neu: Soll): Boolean =
         runCatching { soll.schreiben(neu) }.getOrElse { Result.failure(it) }.isSuccess
 
-    private fun protokollieren(z: Protokollzeile): Result<Unit> =
-        runCatching { protokoll.schreiben(z) }.getOrElse { Result.failure(it) }
-
-    /** Ablehnung: genau eine Kopfzeile, sonst nichts. */
+    /** Ablehnung: genau eine Kopfzeile, sonst nichts; ein Protokollausfall wird im Ergebnis vermerkt. */
     private fun ablehnen(vorgang: Long, auftrag: Auftrag, a: Ablehnung): Ergebnis {
         val grund = when (val e = a.ergebnis) {
             is Ergebnis.Verweigert -> e.grund
@@ -385,20 +548,9 @@ class Aenderungen(
             }
             else -> ""
         }
-        val kopf = zeile(vorgang, auftrag, Zeilenart.VORGANG, a.entscheidung.name, grund)
-        protokollieren(kopf.copy(codes = a.codes.map { it.name }))
-        return a.ergebnis
+        val geschrieben = log.kopf(vorgang, auftrag.herkunft, a.entscheidung.name, grund, a.codes).isSuccess
+        return a.ergebnis.mitProtokollausfall(!geschrieben)
     }
-
-    private fun zeile(vorgang: Long, auftrag: Auftrag, art: Zeilenart, ergebnis: String, text: String) = Protokollzeile(
-        art = art,
-        vorgang = vorgang,
-        wandMs = uhr.wandMs(),
-        laufMs = uhr.laufMs(),
-        herkunft = auftrag.herkunft,
-        ergebnis = ergebnis,
-        text = text,
-    )
 
     private fun verweigert(grund: String, codes: List<Pruefcode> = emptyList()) =
         Ablehnung(Ergebnis.Verweigert(grund, codes), Vorgangsentscheidung.VERWEIGERT, codes)
@@ -420,11 +572,26 @@ class Aenderungen(
             .flatMapTo(sortedSetOf()) { Relevanz.JE_REGEL.getValue(it) }
 
         /**
+         * P-13: Absicherungen anderer Regeln (Schlüssel = abgesicherte ID, Wert = ihre Absicherung, L8). Ist die
+         * Absicherung nach dem Setzen nicht bestätigt (ABWEICHUNG/UNLESBAR), wird die abgesicherte Verschärfung
+         * nicht ausgeführt – sonst bliebe die Uhr gesperrt, ohne dass die automatische Zeit steht.
+         */
+        private val ABSICHERUNG: Map<KatalogId, KatalogId> = mapOf(Relevanz.UHR_SPERRE to Relevanz.AUTO_ZEIT)
+
+        /**
+         * P-15: Verschärfungen, die einen Fremden aus der offenen App-Sitzung heraus zum Vandalismus befähigen
+         * (Aussperren vom Selbstupdate, Standort/Ortung festnageln); ihre Rücknahme braucht ohnehin die PIN, also
+         * auch ihr Einschalten.
+         */
+        val VANDALISMUS_IDS: Set<KatalogId> = Relevanz.INSTALL_SPERREN + KatalogId("location_enforce")
+
+        /**
          * Für welche IDs ein Auftrag dieser Herkunft einen frischen Nachweis braucht: jede Lockerung (Soll oder
-         * Gerät) und jede am Gerät wirkende L1-Verschärfung – die Oberfläche fordert genau diesen Umfang an.
+         * Gerät) und jede am Gerät wirkende L1- oder Vandalismus-Verschärfung – die Oberfläche fordert genau
+         * diesen Umfang an.
          */
         fun nachweisFuer(herkunft: Herkunft, plan: Aenderungsplan): Set<KatalogId> = if (herkunft.nachweisPflicht) {
-            (plan.aus + plan.einAmGeraet.filter { it in L1_IDS }).toSortedSet()
+            (plan.aus + plan.einAmGeraet.filter { it in L1_IDS || it in VANDALISMUS_IDS }).toSortedSet()
         } else {
             emptySet()
         }
@@ -454,7 +621,11 @@ class Aenderungen(
         }
 
         private fun beschreibung(auftrag: Auftrag, plan: Aenderungsplan): String =
-            "${beschreibung(auftrag)}; aus ${plan.aus.sorted()}; ein ${plan.ein.sorted()}"
+            "${beschreibung(auftrag)}; aus ${plan.aus.sorted()}; ein ${plan.ein.sorted()}" +
+                zurueckgestellt(plan)
+
+        private fun zurueckgestellt(plan: Aenderungsplan): String =
+            if (plan.zurueckgestellt.isEmpty()) "" else "; zurückgestellt ${plan.zurueckgestellt.map { it.id }}"
 
         private fun beschreibung(auftrag: Auftrag): String = when (auftrag) {
             is Auftrag.Einzeln -> "Einzeln ${auftrag.id} ${if (auftrag.an) "an" else "aus"}"

@@ -117,4 +117,32 @@ class GeraetTest {
         assertEquals(Pakete.SENSORRECHTE, p.rechte("org.x", null, entziehen = true).getOrThrow())
         assertTrue(z.rechte.getValue("org.x").values.none { it })
     }
+
+    @Test
+    fun `App-Abgleich - Ruecklesen je Paket und Recht, nicht lesbar ist null und nie false`() {
+        val p = Pakete(z)
+        val kamera = "android.permission.CAMERA"
+        z.verweigertRechte["org.a"] = mutableSetOf(kamera)
+        assertEquals(true, p.rechtVerweigert("org.a", kamera))
+        assertEquals(false, p.rechtVerweigert("org.a", "android.permission.RECORD_AUDIO"))
+        assertEquals(false, p.rechtVerweigert("org.unbekannt", kamera))
+        z.lesenWirft = true
+        assertEquals(null, p.rechtVerweigert("org.a", kamera))
+        assertEquals(null, p.pausiert("org.a"))
+    }
+
+    @Test
+    fun `C-07 Rechte-Entzug wird zurueckgelesen - angenommen ohne Wirkung ist ein Fehler`() {
+        val p = Pakete(z)
+        val kamera = "android.permission.CAMERA"
+        val mikro = "android.permission.RECORD_AUDIO"
+        z.rechte["org.example.spiel"] = mutableMapOf(kamera to true, mikro to true)
+        z.rechteIgnoriert += mikro
+        val r = p.rechte("org.example.spiel", null, entziehen = true)
+        assertTrue(r.isFailure)
+        assertTrue(r.exceptionOrNull()?.message.orEmpty().contains("Rücklesen"))
+        // ohne die Ignorierung: bestätigt (die Kamera ist schon verweigert, bleibt also außerhalb des Ziels)
+        z.rechteIgnoriert.clear()
+        assertEquals(setOf(mikro), p.rechte("org.example.spiel", null, entziehen = true).getOrThrow())
+    }
 }

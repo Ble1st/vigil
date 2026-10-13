@@ -89,7 +89,14 @@ class KanarienSchluessel(private val attestierungsablage: Attestierungsablage? =
     private fun attestierungMerken(challenge: ByteArray) {
         val kette: List<Certificate> =
             runCatching { speicher().getCertificateChain(ALIAS).orEmpty().toList() }.getOrDefault(emptyList())
-        val attestiert = kette.isNotEmpty() && Attestierungspruefung.pruefen(kette, challenge)
+        val jetzt = System.currentTimeMillis()
+        // Zertifikatsgültigkeit mit prüfen (V-02, Nachtrag); ein Fehler ⇒ nicht attestiert, kein Absturz.
+        val befund = if (kette.isNotEmpty()) {
+            Attestierungspruefung.befund(kette, challenge, jetztMs = jetzt)
+        } else {
+            Attestierungsbefund(attestiert = false)
+        }
+        val attestiert = befund.attestiert
         attestierung = if (attestiert) Schluesselattestierung.ATTESTIERT else Schluesselattestierung.NICHT_ATTESTIERBAR
         attestierungsablage?.merken(
             Attestierungseintrag(
@@ -102,7 +109,8 @@ class KanarienSchluessel(private val attestierungsablage: Attestierungsablage? =
                     null
                 },
                 zertifikate = if (attestiert) Attestierungspruefung.zertifikateBase64(kette) else emptyList(),
-                erstelltWandMs = System.currentTimeMillis(),
+                erstelltWandMs = jetzt,
+                verifiedBootState = if (attestiert) befund.bootzustand?.kennung else null,
             ),
         )
     }

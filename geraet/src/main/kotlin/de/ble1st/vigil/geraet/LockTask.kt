@@ -34,6 +34,13 @@ import de.ble1st.vigil.kern.modell.KioskStrenge
  *   die Home-Taste führt nur zum Kiosk-Alias.
  * * **SCHNELL** = STANDARD + `OVERVIEW`: die Übersicht zeigt nur freigegebene Tasks (= Vigil); `OVERVIEW` verlangt
  *   ebenfalls `HOME`.
+ *
+ * **K-05:** STANDARD und SCHNELL (die einzigen mit `NOTIFICATIONS`) setzen zusätzlich
+ * `LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK` (API 30): Tippen auf eine Vigil-Benachrichtigung darf die
+ * komplette `MainActivity` nicht in den Lock Task holen – der Kiosk bliebe sonst eine normale App-Oberfläche. Der
+ * Notruf startet in einem **eigenen** Task (`FLAG_ACTIVITY_NEW_TASK`, AOSP-Ausnahme für Notruf-Tasks) und das
+ * Wiederzeigen der `KioskActivity` ist `singleTask` (`onNewIntent`, kein neuer Start im Task) – beides am Core-Gerät zu
+ * prüfen (Gerätetest-Plan K-05); STRENG hat keine Benachrichtigungen und braucht das Merkmal nicht.
  */
 class LockTask(context: Context) : Kioskgeraet {
     private val app: Context = context.applicationContext
@@ -106,9 +113,13 @@ class LockTask(context: Context) : Kioskgeraet {
             DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
             DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO or
             DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or
-            DevicePolicyManager.LOCK_TASK_FEATURE_HOME
+            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+            DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
 
-        /** Lock-Task-Merkmale je Strenge (Tabelle oben). Jede enthält `KEYGUARD` (Notruf über den Sperrbildschirm). */
+        /**
+         * Lock-Task-Merkmale je Strenge (Tabelle oben). Jede enthält `KEYGUARD` (Notruf über den Sperrbildschirm);
+         * STANDARD und SCHNELL zusätzlich `BLOCK_ACTIVITY_START_IN_TASK` (K-05).
+         */
         fun merkmale(strenge: KioskStrenge): Int = when (strenge) {
             KioskStrenge.STRENG -> STRENG
             KioskStrenge.STANDARD -> STANDARD

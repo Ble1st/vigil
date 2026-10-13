@@ -29,6 +29,7 @@ import io.kotest.property.arbitrary.string
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -152,6 +153,176 @@ class KioskTest {
     }
 
     @Test
+    fun `K-01 Boot loest den Kiosk, wenn PIN unlesbar ist und nur Biometrie oder Displaysperre bleibt`() {
+        val w = welt()
+        w.ausfuehren(ein(KioskStrenge.STANDARD))
+        assertTrue(w.kioskablage.stand.aktiv)
+        w.fakten = w.fakten!!.copy(
+            pinSpeicherLesbar = false, codesUebrig = 0, biometrieKlasse3 = true, displaysperre = true,
+        )
+        val f = w.pfad.kiosk.fortsetzen({ checkNotNull(w.fakten) }, "Neustart")
+        assertInstanceOf(Kioskfortsetzung.Geloest::class.java, f)
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertFalse(w.kioskgeraet.freigegeben)
+    }
+
+    @Test
+    fun `K-01 Boot mit nur einem Code und unlesbarer PIN setzt fort (der Code ist ein echter Ausstieg)`() {
+        val w = welt()
+        w.ausfuehren(ein(KioskStrenge.STANDARD))
+        w.fakten = w.fakten!!.copy(pinSpeicherLesbar = false, codesUebrig = 1, biometrieKlasse3 = false)
+        val f = w.pfad.kiosk.fortsetzen({ checkNotNull(w.fakten) }, "Neustart")
+        assertInstanceOf(Kioskfortsetzung.Fortgesetzt::class.java, f)
+        assertTrue(w.kioskablage.stand.aktiv)
+    }
+
+    @Test
+    fun `K-01 Einschalten mit PIN und Biometrie, aber ohne Codes - Rueckfrage, ohne Dialog verweigert`() {
+        val w = welt()
+        w.fakten = w.fakten!!.copy(codesUebrig = 0, biometrieKlasse3 = true)
+        val r = w.ausfuehren(ein(KioskStrenge.STANDARD))
+        assertTrue(r is Ergebnis.BrauchtBestaetigung && r.urteil.hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE)) { "$r" }
+        val k = w.ausfuehren(ein(KioskStrenge.STANDARD, Herkunft.KACHEL)) as Ergebnis.Verweigert
+        assertTrue(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE in k.codes)
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertTrue(w.kioskgeraet.aufrufe.isEmpty())
+    }
+
+    @Test
+    fun `K-03 Kiosk aus mit verwaistem Alias - der Boot-Abgleich raeumt auf`() {
+        val w = welt()
+        w.kioskgeraet.startbildschirm = true // das Beenden scheiterte beim Alias
+        val f = w.pfad.kiosk.fortsetzen({ checkNotNull(w.fakten) }, "Neustart")
+        assertEquals(Kioskfortsetzung.Aufgeraeumt(emptyList()), f)
+        assertFalse(w.kioskgeraet.startbildschirm)
+        assertEquals(listOf("startbildschirm false"), w.kioskgeraet.aufrufe)
+        // Ein zweiter Lauf findet nichts mehr.
+        assertEquals(Kioskfortsetzung.Aus, w.pfad.kiosk.fortsetzen({ checkNotNull(w.fakten) }, "x"))
+        assertNull(w.pfad.kiosk.startbildschirmAufraeumen())
+    }
+
+    @Test
+    fun `K-03 aktiver Kiosk oder unlesbarer Zustand - der Alias bleibt unangetastet`() {
+        val w = welt()
+        w.ausfuehren(ein(KioskStrenge.STANDARD))
+        val vorher = w.kioskgeraet.aufrufe.toList()
+        assertNull(w.pfad.kiosk.startbildschirmAufraeumen())
+        assertTrue(w.kioskgeraet.startbildschirm)
+        w.kioskablage.stand = Kioskstand()
+        w.kioskablage.lesenWirft = true
+        assertNull(w.pfad.kiosk.startbildschirmAufraeumen())
+        assertEquals(vorher, w.kioskgeraet.aufrufe)
+    }
+
+    @Test
+    fun `K-04 nur STRENG setzt die Zusatz-Restriktionen, alle ruecklesbar und mit Besitzliste zurueck`() {
+        val standard = welt()
+        standard.ausfuehren(ein(KioskStrenge.STANDARD))
+        assertEquals(setOf("factory_reset", "safe_boot"), standard.besitz.je[Besitzer.KIOSK])
+        assertTrue(standard.laufzeitgeraet.aktiv.isEmpty())
+
+        val w = welt(notruf = true)
+        val r = w.ausfuehren(ein(KioskStrenge.STRENG))
+        assertTrue(r is Ergebnis.Ausgefuehrt && r.sollBestaetigt) { "$r" }
+        assertEquals(
+            setOf("factory_reset", "safe_boot", "add_user", "no_user_switch", "no_system_error_dialogs"),
+            w.besitz.je[Besitzer.KIOSK],
+        )
+        assertEquals(true, w.geraet.ist(KatalogId("add_user")))
+        assertEquals(setOf("no_user_switch", "no_system_error_dialogs"), w.laufzeitgeraet.aktiv)
+        // Nicht dabei: nichts mit Aussperrgefahr (debugging, install_apps) und kein create_windows.
+        assertEquals(false, w.geraet.ist(KatalogId("debugging")))
+        assertFalse("no_create_windows" in Kiosk.ziele(KioskStrenge.STRENG))
+        val a = Auftrag.Kiosk.beenden()
+        w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a)))
+        assertTrue(w.laufzeitgeraet.aktiv.isEmpty())
+        assertEquals(false, w.geraet.ist(KatalogId("add_user")))
+        assertTrue(w.besitz.je[Besitzer.KIOSK].isNullOrEmpty())
+    }
+
+    @Test
+    fun `K-04 eine Zusatz-Restriktion, die nicht wirkt, haelt den Kiosk an und wird gemeldet`() {
+        val w = welt(notruf = true)
+        w.laufzeitgeraet.schlaegtFehl = setOf("no_user_switch")
+        val r = w.ausfuehren(ein(KioskStrenge.STRENG)) as Ergebnis.Ausgefuehrt
+        assertFalse(r.sollBestaetigt) { "$r" }
+        assertTrue(w.kioskablage.stand.aktiv) // Härtung ist kein Grund, den Kiosk abzubrechen
+        // Beenden nimmt trotzdem alles Eigene zurück.
+        w.laufzeitgeraet.schlaegtFehl = emptySet()
+        val a = Auftrag.Kiosk.beenden()
+        w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a)))
+        assertTrue(w.laufzeitgeraet.aktiv.isEmpty())
+    }
+
+    @Test
+    fun `K-06 Wachhund eskaliert erst bei der zweiten Ausloesung im selben Boot und nur bei aktivem Kiosk`() {
+        val boot = 7L
+        var s = Kioskstand(aktiv = true)
+        fun burst(t0: Long): Wachhund.Auswertung {
+            var a = Wachhund.auswerten(s, boot, t0)
+            s = s.copy(wachhundBoot = boot, wachhundLaufMs = a.marken, wachhundAusloesungen = a.ausloesungen)
+            listOf(t0 + 1_000, t0 + 2_000).forEach { t ->
+                a = Wachhund.auswerten(s, boot, t)
+                s = s.copy(wachhundBoot = boot, wachhundLaufMs = a.marken, wachhundAusloesungen = a.ausloesungen)
+            }
+            return a
+        }
+        val erste = burst(0L)
+        assertTrue(erste.ausgeloest)
+        assertEquals(1, erste.ausloesungen)
+        assertFalse(erste.eskaliert)
+        val zweite = burst(100_000L)
+        assertTrue(zweite.ausgeloest)
+        assertEquals(2, zweite.ausloesungen)
+        assertTrue(zweite.eskaliert)
+        // Ein neuer Boot beginnt bei null; ohne aktiven Kiosk wird nie eskaliert.
+        val neuerBoot = Wachhund.auswerten(s, boot + 1, 200_000L)
+        assertEquals(0, neuerBoot.ausloesungen)
+        assertFalse(neuerBoot.eskaliert)
+        val aus = s.copy(aktiv = false, wachhundLaufMs = listOf(0L, 1_000L))
+        val ohneKiosk = Wachhund.auswerten(aus, boot, 2_000L)
+        assertTrue(ohneKiosk.ausgeloest)
+        assertFalse(ohneKiosk.eskaliert)
+        assertEquals(2, ohneKiosk.ausloesungen)
+    }
+
+    @Test
+    fun `K-06 Absturzschleife loest den Kiosk kontrolliert - Zustand aus, Freigabe leer, kein Wiederanheften`() {
+        val w = welt(geraetAn = setOf(KatalogId("factory_reset")), notruf = true)
+        w.ausfuehren(ein(KioskStrenge.STRENG))
+        assertTrue(w.kioskablage.stand.aktiv)
+        val f = w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, "3 Prozessstarts, 2. Auslösung")
+        assertInstanceOf(Kioskfortsetzung.Geloest::class.java, f)
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertFalse(w.kioskgeraet.freigegeben)
+        assertFalse(w.kioskgeraet.startbildschirm)
+        assertTrue(w.besitz.je[Besitzer.KIOSK].isNullOrEmpty())
+        assertEquals(true, w.geraet.ist(KatalogId("factory_reset"))) // gehörte dem Nutzer (PK-3)
+        // Der folgende onLockTaskModeExiting heftet nicht wieder an.
+        assertTrue(w.pfad.kiosk.austrittQuittieren())
+        // Zweiter Aufruf: nichts mehr zu lösen.
+        assertEquals(Kioskfortsetzung.Aus, w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, "x"))
+    }
+
+    @Test
+    fun `K-06 Absturzschleife bei unlesbarem Zustand loest nie, Schreibfehler setzt keine Austrittsmarke`() {
+        val w = welt(notruf = true)
+        w.ausfuehren(ein(KioskStrenge.STANDARD))
+        w.kioskablage.lesenWirft = true
+        assertInstanceOf(
+            Kioskfortsetzung.Unlesbar::class.java,
+            w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, "x"),
+        )
+        w.kioskablage.lesenWirft = false
+        assertTrue(w.kioskablage.stand.aktiv)
+        // Zustand nicht schreibbar: Freigabe weg, aber der Kiosk gilt weiter als aktiv ⇒ keine Marke (wie N8).
+        w.kioskablage.schreibenScheitert = true
+        w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, "x")
+        assertFalse(w.pfad.kiosk.austrittQuittieren())
+        assertTrue(w.kioskablage.stand.aktiv)
+    }
+
+    @Test
     fun `Austritt - aktiv ohne Pfad wieder anheften, regulaer nichts, unlesbar nie anheften`() {
         val aktiv = Result.success(Kioskstand(aktiv = true))
         assertEquals(Kiosk.Austritt.WIEDER_ANHEFTEN, Kiosk.nachAustritt(aktiv, beendet = false))
@@ -258,10 +429,14 @@ class KioskTest {
         ).toSet()
         val w = welt(geraetAn = vorher, notruf = true)
         w.ausfuehren(ein(s))
-        assertEquals((Kiosk.RESTRIKTIONEN - vorher).map { it.wert }.toSet(), w.besitz.je[Besitzer.KIOSK].orEmpty())
+        val vorherNamen = vorher.map { it.wert }.toSet()
+        // K-04: je Strenge die Basis plus (nur STRENG) die Zusatz-Restriktionen; nur was nicht schon galt, ist eigen.
+        assertEquals(Kiosk.ziele(s) - vorherNamen, w.besitz.je[Besitzer.KIOSK].orEmpty())
         val a = Auftrag.Kiosk.beenden()
         w.ausfuehren(a, Freigabe(nachweis = w.nachweis(emptySet(), a)))
         Kiosk.RESTRIKTIONEN.forEach { id -> assertEquals(id in vorher, w.geraet.ist(id)) { "$id vorher=$vorher" } }
+        Kiosk.ZUSATZ_STRENG.forEach { z -> assertFalse(z in w.laufzeitgeraet.aktiv) { "$z nach dem Beenden" } }
+        assertEquals(false, w.geraet.ist(KatalogId("add_user")))
         assertEquals(Soll.LEER, w.speicher.soll)
     }
 

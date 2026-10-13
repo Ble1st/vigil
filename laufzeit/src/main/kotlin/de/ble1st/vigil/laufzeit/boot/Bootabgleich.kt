@@ -22,6 +22,13 @@ class Bootschritt(
     val ausfuehren: (anlass: String) -> String,
 )
 
+/**
+ * Ein Schritt ist **fachlich** gescheitert (Ausfall des Soll-Abgleichs, Selbstschutz nicht nachgezogen): als
+ * Ausnahme geworfen, zählt er im [Bootabgleich] als gescheiterter Schritt (Zustandszeile, Wächter-Gesundheit
+ * „Ausfall“). Die [message] ist der Grund im Klartext und steht ohne Klassennamen in Protokoll und Gesundheit.
+ */
+class Schrittausfall(message: String) : Exception(message)
+
 /** Ergebnis je Schritt (Debug, Tests). */
 data class Schrittausgang(val name: String, val ergebnis: Result<String>)
 
@@ -41,15 +48,15 @@ class Bootabgleich(
         val ausgaenge = schritte.map { s ->
             Schrittausgang(s.name, runCatching { s.ausfuehren(anlass) }).also { a ->
                 // Befund 5: jedes Schrittergebnis auch im Logcat; ausgewählte zusätzlich im Protokoll.
-                runCatching { Log.i(TAG, "Boot-Schritt ${a.name}: ${a.ergebnis.getOrElse { "gescheitert" }}") }
+                runCatching {
+                    Log.i(TAG, "Boot-Schritt ${a.name}: ${a.ergebnis.getOrElse { "gescheitert (${grund(it)})" }}")
+                }
                 a.ergebnis.getOrNull()?.takeIf { s.protokollieren }?.let { befund(zeile("${a.name}: $it")) }
             }
         }
         val gescheitert = ausgaenge.filter { it.ergebnis.isFailure }
         gescheitert.forEach { a ->
-            val e = a.ergebnis.exceptionOrNull()
-            val grund = "${e?.javaClass?.simpleName}${e?.message?.let { " – $it" }.orEmpty()}"
-            befund(zeile("Schritt „${a.name}“ gescheitert: $grund"))
+            befund(zeile("Schritt „${a.name}“ gescheitert: ${grund(a.ergebnis.exceptionOrNull())}"))
         }
         if (gescheitert.isEmpty()) {
             gesundheit.erfolg(Waechter.BOOT_ABGLEICH)
@@ -58,6 +65,13 @@ class Bootabgleich(
         }
         befund(zeile("nach $anlass: ${ausgaenge.size} Schritte, davon ${gescheitert.size} gescheitert"))
         return ausgaenge
+    }
+
+    /** Grund eines gescheiterten Schritts: bei [Schrittausfall] nur der Text, sonst Klasse und Meldung. */
+    private fun grund(e: Throwable?): String = when {
+        e == null -> "unbekannt"
+        e is Schrittausfall -> e.message.orEmpty()
+        else -> "${e.javaClass.simpleName}${e.message?.let { " – $it" }.orEmpty()}"
     }
 
     private fun zeile(text: String) =

@@ -32,6 +32,7 @@ import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.update.Regelstand
 import de.ble1st.vigil.kern.update.Updatepruefung
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
@@ -195,7 +196,9 @@ private fun Pruefabschnitt(p: Updatepruefung, laeuft: Boolean, installieren: () 
                     Regelstand.VERLETZT -> stringResource(R.string.up_nein)
                     Regelstand.OFFEN -> stringResource(R.string.up_offen)
                 }
-                Text("$zeichen ${r.regel.titel}: ${r.text}", style = MaterialTheme.typography.bodyMedium)
+                val regel = stringResource(Kerntexte.updateregel(r.regel))
+                val text = Kerntexte.regeltext(r.text)?.let { stringResource(it) } ?: r.text
+                Text("$zeichen $regel: $text", style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (p.erlaubt) {

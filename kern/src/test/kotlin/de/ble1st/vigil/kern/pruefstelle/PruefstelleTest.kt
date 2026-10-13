@@ -60,6 +60,20 @@ class PruefstelleTest {
     }
 
     @Test
+    fun `L1 Reaktion bei vollstaendigem Trio blockiert weder alter Export noch 0 Codes (P-02)`() {
+        val trio = ids("debugging", "factory_reset", "safe_boot")
+        val ohneRueckweg = gut.copy(codesUebrig = 0, letzterExportWandMs = JETZT - 8 * TAG)
+        val reaktion = Anfrage.Reaktion(Aenderung(trio, trio + ids("location_enforce")))
+        assertTrue(Pruefstelle.bewerten(reaktion, ohneRueckweg) is Urteil.Erlaubt)
+        // Das Profil prüft die Rückwege auch bei vollständigem Trio, die Reaktion beim Vervollständigen.
+        val profil = Anfrage.Profil(Aenderung(trio, trio + ids("location_enforce")))
+        assertTrue(Pruefstelle.bewerten(profil, ohneRueckweg).hat(Pruefcode.L1_TRIO_KEINE_CODES))
+        val vervollstaendigt = Anfrage.Reaktion(Aenderung(ids("factory_reset", "safe_boot"), trio))
+        val u = Pruefstelle.bewerten(vervollstaendigt, ohneRueckweg)
+        assertTrue(u is Urteil.Verweigert && u.hat(Pruefcode.L1_TRIO_EXPORT_ALT))
+    }
+
+    @Test
     fun `L2 Kiosk ohne PIN und mit fremder App wird verweigert`() {
         val k = Anfrage.KioskScharf(KioskStrenge.STRENG, emptySet(), fremdApp = SPIEL, ueberKachel = false)
         val u = Pruefstelle.bewerten(k, gut.copy(pinGesetzt = false))
@@ -78,6 +92,18 @@ class PruefstelleTest {
         val k = Anfrage.KioskScharf(KioskStrenge.SCHNELL, emptySet(), fremdApp = null, ueberKachel = true)
         val u = Pruefstelle.bewerten(k, gut.copy(codesUebrig = 0))
         assertEquals(listOf(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE, Pruefcode.KACHEL_NUR_IN_APP), u.codes)
+    }
+
+    @Test
+    fun `L3 schuetzt die Telefonie- und Play-Dienste-Pakete (C-08, P-14)`() {
+        val telefonie = setOf(
+            "com.android.phone",
+            "com.android.server.telecom",
+            "com.android.providers.telephony",
+            "com.google.android.gms",
+        )
+        val u = Pruefstelle.bewerten(Anfrage.PaketeSperren(telefonie + SPIEL), gut)
+        assertEquals(Urteil.Verweigert(listOf(Pruefcode.L3_KRITISCHES_PAKET), telefonie.toSortedSet(), 2), u)
     }
 
     @Test
@@ -174,6 +200,50 @@ class PruefstelleTest {
         assertEquals(3, Pruefstelle.ausstiege(gut.copy(biometrieKlasse3 = true)))
         assertEquals(1, Pruefstelle.ausstiege(gut.copy(pinSpeicherLesbar = false, codesUebrig = 0)))
         assertEquals(0, Pruefstelle.ausstiege(gut.copy(pinGesetzt = false, codesUebrig = null, displaysperre = null)))
+    }
+
+    @Test
+    fun `K-01 Kiosk-Ausstiege zaehlen nur PIN und Codes, nie Biometrie oder Displaysperre`() {
+        assertEquals(2, Pruefstelle.kioskAusstiege(gut))
+        assertEquals(2, Pruefstelle.kioskAusstiege(gut.copy(biometrieKlasse3 = true)))
+        assertEquals(1, Pruefstelle.kioskAusstiege(gut.copy(codesUebrig = 0, biometrieKlasse3 = true)))
+        assertEquals(1, Pruefstelle.kioskAusstiege(gut.copy(pinSpeicherLesbar = false, biometrieKlasse3 = true)))
+        assertEquals(1, Pruefstelle.kioskAusstiege(gut.copy(pinGesetzt = false)))
+        val nurBioUndSperre = gut.copy(pinSpeicherLesbar = false, codesUebrig = 0, biometrieKlasse3 = true)
+        assertEquals(0, Pruefstelle.kioskAusstiege(nurBioUndSperre))
+        assertEquals(0, Pruefstelle.kioskAusstiege(gut.copy(pinSpeicherLesbar = null, codesUebrig = null)))
+        // Die allgemeine Zählung (Urteil, Ausweg-Bewerter) bleibt unverändert.
+        assertEquals(1, Pruefstelle.ausstiege(nurBioUndSperre))
+    }
+
+    @Test
+    fun `K-01 Scharfschalten nur mit PIN und Code - Biometrie ersetzt den zweiten Ausstieg nicht`() {
+        val k = Anfrage.KioskScharf(KioskStrenge.STANDARD, emptySet(), fremdApp = null, ueberKachel = false)
+        val nurPinUndBio = gut.copy(codesUebrig = 0, biometrieKlasse3 = true)
+        val u = Pruefstelle.bewerten(k, nurPinUndBio)
+        assertTrue(u is Urteil.Bestaetigung && u.hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE)) { "$u" }
+        assertEquals(2, u.ausstiege) // PIN + Biometrie bleiben für die allgemeine Zählung zwei
+        // Ohne Dialog (Kachel) ist das eine Verweigerung.
+        val kachel = Pruefstelle.bewerten(k.copy(ueberKachel = true), nurPinUndBio)
+        assertTrue(kachel is Urteil.Verweigert && kachel.hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE)) { "$kachel" }
+        // PIN unlesbar ⇒ L2A; dazu fehlt der zweite Ausstieg.
+        val ohnePin = Pruefstelle.bewerten(k, gut.copy(pinSpeicherLesbar = false, biometrieKlasse3 = true))
+        assertTrue(ohnePin is Urteil.Verweigert)
+        assertTrue(ohnePin.hat(Pruefcode.L2A_PIN_SPEICHER) && ohnePin.hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE))
+        // PIN und Code: erlaubt, auch ohne Biometrie.
+        assertTrue(Pruefstelle.bewerten(k, gut) is Urteil.Erlaubt)
+    }
+
+    @Test
+    fun `K-01 Kiosk-Boot loest bei unlesbarer PIN mit nur Biometrie oder Displaysperre`() {
+        val ohneAusstieg = gut.copy(pinSpeicherLesbar = false, codesUebrig = 0, biometrieKlasse3 = true)
+        val u = Pruefstelle.bewerten(Anfrage.KioskBoot, ohneAusstieg)
+        assertTrue(u is Urteil.Verweigert && u.hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE)) { "$u" }
+        val nurSperre = gut.copy(pinSpeicherLesbar = false, codesUebrig = 0, biometrieKlasse3 = false)
+        assertTrue(Pruefstelle.bewerten(Anfrage.KioskBoot, nurSperre).hat(Pruefcode.L2B_ZU_WENIG_AUSSTIEGE))
+        // Ein Code genügt: der Kiosk bleibt (der Code ist ein echter Ausstieg).
+        val mitCode = gut.copy(pinSpeicherLesbar = false, codesUebrig = 1, biometrieKlasse3 = false)
+        assertTrue(Pruefstelle.bewerten(Anfrage.KioskBoot, mitCode) is Urteil.Erlaubt)
     }
 
     @Test

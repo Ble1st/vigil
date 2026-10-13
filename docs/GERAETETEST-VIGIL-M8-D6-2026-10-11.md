@@ -6,7 +6,7 @@ Ziel: die komplette Liste „Nie am Emulator setzen“ (`docs/STAND.md`, 10 IDs:
 an- und wieder ausgeschaltet über den Debug-Pfad (`AenderungDebugReceiver setzen … ziel true/false
 bestaetigen true`), dabei Gerätewirkung, adb-Verbindung, Soll/Protokoll und App-Gesundheit prüfen. Der
 Core-M6 wurde **nicht** angetastet. Gerät: `emulator-5556` (AVD `vigil-api35`, Android 15 / API 35
-`google_apis` x86_64, headless, laufend; Vigil 0.9.4 vc 17 installiert und Device Owner, App-PIN 085213,
+`google_apis` x86_64, headless, laufend; Vigil 0.9.4 vc 17 installiert und Device Owner, App-PIN [Test-PIN],
 Einführung abgeschlossen, Stufe ALLTAG, Soll = 14 IDs, `aus=["debugging"]`). HEAD `3e69b2e` (Arbeitsbaum
 sauber). Die installierte APK stammt aus dem E-111-Build (unverändert, kein Rebuild nötig – die eine
 Code-Änderung dieses Durchlaufs betrifft nur die Debug-Liste `NIE_AM_EMULATOR`, die der Testpfad `setzen`

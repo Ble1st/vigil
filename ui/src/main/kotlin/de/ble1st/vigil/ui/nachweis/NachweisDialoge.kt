@@ -15,7 +15,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.VigilFormen
 import de.ble1st.vigil.design.VigilTypo
@@ -51,8 +51,8 @@ val LocalPinVergessenOeffnen = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** Zeigt den Dialog des [fluss] (PIN, Wort, Urteil, Code-Hinweis) – nichts, solange keiner offen ist. */
 @Composable
 fun NachweisDialoge(fluss: Nachweisfluss, schutz: Boolean) {
-    val z by fluss.dialog.collectAsState()
-    val hinweis by fluss.codeHinweis.collectAsState()
+    val z by fluss.dialog.collectAsStateWithLifecycle()
+    val hinweis by fluss.codeHinweis.collectAsStateWithLifecycle()
     when (val d = z) {
         null -> hinweis?.let { CodeHinweisDialog(it, LocalCodesOeffnen.current, fluss::hinweisSchliessen) }
         is Dialogzustand.Pin -> PinDialog(d, fluss, schutz)

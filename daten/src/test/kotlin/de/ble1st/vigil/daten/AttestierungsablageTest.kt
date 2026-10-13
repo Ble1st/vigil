@@ -41,6 +41,20 @@ class AttestierungsablageTest {
     }
 
     @Test
+    fun `verifiedBootState laeuft durch die Ablage, fehlt in aelteren Dateien als null`() {
+        val a = ablage()
+        a.merken(eintrag.copy(verifiedBootState = "VERIFIED")).getOrThrow()
+        assertEquals("VERIFIED", a.lesen("vigil_protokoll_mac")?.verifiedBootState)
+        // Datei ohne das Feld (vor dem Nachtrag geschrieben): lesbar, Wert null.
+        datei().writeText(
+            "{\"eintraege\":{\"vigil_protokoll_mac\":{\"alias\":\"vigil_protokoll_mac\",\"attestiert\":true}},\"v\":2}",
+        )
+        val alt = ablage().lesen("vigil_protokoll_mac")
+        assertEquals(true, alt?.attestiert)
+        assertNull(alt?.verifiedBootState)
+    }
+
+    @Test
     fun `zwei Aliase unabhaengig, letzter Stand gewinnt`() {
         val a = ablage()
         a.merken(eintrag).getOrThrow()

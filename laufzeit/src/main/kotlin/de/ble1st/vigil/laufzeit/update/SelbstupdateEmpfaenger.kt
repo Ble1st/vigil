@@ -14,20 +14,30 @@ import de.ble1st.vigil.laufzeit.LaufzeitWirt
 /**
  * **Ergebnis-Empfänger des Selbstupdates** (#63, Warden `receiver/SelfUpdateResultReceiver.kt`). Nicht exportiert:
  * das Ergebnis kommt über den expliziten, eigenen PendingIntent ([ruecksender]) vom Installer. Er **reiht nur ein**:
- * Ergebnis lesen (`Installierer.ergebnis`), bei `STATUS_PENDING_USER_ACTION` die Session verwerfen (nie den
- * Bestätigungs-Intent starten – als Device Owner nicht vorgesehen), alles Weitere (Protokoll SICHERHEIT, Mitteilung,
- * Wächter `SELBSTUPDATE`) auf dem Strang in `:app/Updatedienst`. Nach einem Erfolg läuft das im **neuen** Prozess.
+ * Ergebnis lesen (`Installierer.ergebnis`); alles Weitere läuft auf dem Strang, nie auf dem Hauptfaden – bei
+ * `STATUS_PENDING_USER_ACTION` die Session verwerfen (nie den Bestätigungs-Intent starten – als Device Owner nicht
+ * vorgesehen; `abandonSession` ist ein Binder-Aufruf), dann Protokoll SICHERHEIT, Mitteilung und Wächter
+ * `SELBSTUPDATE` in `:app/Updatedienst`. Nach einem Erfolg läuft das im **neuen** Prozess.
  */
 class SelbstupdateEmpfaenger : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ergebnis = Installierer.ergebnis(intent.extras)
-        if (ergebnis.status == Sitzungsstatus.NUTZERAKTION_VERLANGT) {
-            Installierer.verwerfen(context.applicationContext, ergebnis.sessionId)
-        }
         Log.i(TAG, "Selbstupdate-Ergebnis Session ${ergebnis.sessionId}: ${ergebnis.status}")
-        val wirt = context.applicationContext as? LaufzeitWirt ?: return
+        val app = context.applicationContext
+        // Auch das Verwerfen (`abandonSession`, ein Binder-Aufruf) läuft nie auf dem Hauptfaden: auf dem Strang bzw.
+        // im Fallback (Application ohne LaufzeitWirt) auf einem eigenen Faden; der Broadcast bleibt dafür offen.
+        val verwerfen = ergebnis.status == Sitzungsstatus.NUTZERAKTION_VERLANGT
         val ende = goAsync()
+        val wirt = app as? LaufzeitWirt
+        if (wirt == null) {
+            Thread({
+                runCatching { if (verwerfen) Installierer.verwerfen(app, ergebnis.sessionId) }
+                ende.finish()
+            }, "vigil-update").start()
+            return
+        }
         wirt.strang.einreihen {
+            runCatching { if (verwerfen) Installierer.verwerfen(app, ergebnis.sessionId) }
             runCatching { wirt.laufzeit.ablaeufe.selbstupdate?.invoke(ergebnis)?.let { Log.i(TAG, it) } }
                 .onFailure { Log.e(TAG, "Selbstupdate-Ergebnis: ${it.javaClass.simpleName}") }
             ende.finish()

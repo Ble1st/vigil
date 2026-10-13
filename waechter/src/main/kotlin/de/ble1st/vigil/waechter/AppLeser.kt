@@ -11,6 +11,7 @@ import android.content.pm.PermissionInfo
 import de.ble1st.vigil.kern.waechter.App
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.WaechterLeser
+import java.security.MessageDigest
 
 /**
  * **Alle installierten Apps** für Zero-Trust #12, App-Prüfung #13/#14 und Berechtigungs-Wächter #15 (Warden
@@ -36,10 +37,11 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
             }
             val gewaehrt = gefaehrlicheIdx.filter { i -> gewaehrt(p, i) }.mapTo(sortedSetOf()) { angefordert[it] }
             val (installer, quelle) = quelle(pm, p.packageName)
+            val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             App(
                 paket = p.packageName,
                 name = runCatching { info.loadLabel(pm).toString() }.getOrDefault(p.packageName),
-                system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+                system = system,
                 installer = installer,
                 quelle = quelle,
                 startsymbol = p.packageName in mitStart,
@@ -49,9 +51,20 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
                 installieren = Manifest.permission.REQUEST_INSTALL_PACKAGES in angefordert,
                 angefordert = gefaehrlicheIdx.mapTo(sortedSetOf()) { angefordert[it] },
                 gewaehrt = gewaehrt,
+                signatur = if (system) null else signatur(pm, p.packageName),
             )
         }
     }
+
+    /**
+     * W-10: SHA-256 des (aktuellen) Signaturzertifikats, Hex; nur für Dritt-Apps. Bei Schlüsselrotation zählt der
+     * aktuelle Unterzeichner. `null` = nicht lesbar.
+     */
+    private fun signatur(pm: PackageManager, paket: String): String? = runCatching {
+        val info = pm.getPackageInfo(paket, PackageManager.PackageInfoFlags.of(SIGNATUREN))
+        val signer = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return@runCatching null
+        MessageDigest.getInstance("SHA-256").digest(signer.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     @Suppress("DEPRECATION") // protectionLevel: getProtection() liefert dasselbe, PROTECTION_MASK_BASE ist knapper
     private fun gefaehrlich(pm: PackageManager, recht: String): Boolean = runCatching {
@@ -82,6 +95,9 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
                     PackageManager.MATCH_UNINSTALLED_PACKAGES
                 ).toLong(),
         )
+        private val SIGNATUREN = (
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.MATCH_UNINSTALLED_PACKAGES
+            ).toLong()
         private val STARTER = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         private const val BEDIENUNGSHILFE = Manifest.permission.BIND_ACCESSIBILITY_SERVICE
 

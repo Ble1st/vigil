@@ -4,6 +4,7 @@ import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -33,5 +34,23 @@ class NetzprotokollSpeicherTest {
         // Nach 7 Tagen ist auch der Rest weg.
         assertEquals(2, s.bereinigen(jetzt + 7 * tag).getOrThrow())
         assertEquals(emptyList<Netzeintrag>(), s.eintraege())
+    }
+
+    @Test
+    fun `loeschen entfernt Datei und Temp-Datei, ist idempotent und die Ablage danach nutzbar`() {
+        val datei = File(tmp.root, "waechter/netzprotokoll.jsonl")
+        val s = NetzprotokollSpeicher(datei)
+        // Ohne Datei und ohne Verzeichnis: Erfolg.
+        s.loeschen().getOrThrow()
+        s.anhaengen(listOf(Netzeintrag(jetzt, "com.app", Netzeintrag.DNS, "beispiel.de")), jetzt).getOrThrow()
+        File(datei.parentFile, datei.name + ".tmp").writeText("rest")
+        assertTrue(datei.isFile)
+        s.loeschen().getOrThrow()
+        assertFalse(datei.exists())
+        assertFalse(File(datei.parentFile, datei.name + ".tmp").exists())
+        assertEquals(emptyList<Netzeintrag>(), s.eintraege())
+        assertEquals(0L, s.bytes())
+        s.loeschen().getOrThrow()
+        assertEquals(1, s.anhaengen(listOf(Netzeintrag(jetzt, "com.app", Netzeintrag.DNS, "b.de")), jetzt).getOrThrow())
     }
 }
