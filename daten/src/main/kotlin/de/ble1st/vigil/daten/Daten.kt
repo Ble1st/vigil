@@ -26,6 +26,7 @@ import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
 import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
 import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
 import de.ble1st.vigil.daten.speicher.EinfuehrungSpeicher
+import de.ble1st.vigil.daten.speicher.EntsperrSpeicher
 import de.ble1st.vigil.daten.speicher.ExportSpeicher
 import de.ble1st.vigil.daten.speicher.FehlversuchSpeicher
 import de.ble1st.vigil.daten.speicher.FlutschutzSpeicher
@@ -37,6 +38,7 @@ import de.ble1st.vigil.daten.speicher.KioskSpeicher
 import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.daten.speicher.NetzSpeicher
 import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
+import de.ble1st.vigil.daten.speicher.NetzverkehrSpeicher
 import de.ble1st.vigil.daten.speicher.NotfallSpeicher
 import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
@@ -81,8 +83,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
         protokollDatei,
         protokollSchluessel,
         uhr,
-        // „Protokoll löschen“ (E-108) entfernt auch das Netzprotokoll (Paketnamen, Ziele, Zeitpunkte).
-        beimLoeschen = { netzprotokoll.loeschen() },
+        // „Protokoll löschen“ (E-108) entfernt auch das Netzprotokoll (Paketnamen, Ziele, Zeitpunkte) und die daraus
+        // abgeleitete Auswertung „Netzverkehr“ (Domains je App).
+        beimLoeschen = { netzprotokoll.loeschen().mapCatching { netzverkehr.loeschen().getOrThrow() } },
     )
     val start: DatenStart = DatenStart(protokoll, uhr)
 
@@ -168,4 +171,12 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val netzprotokoll: NetzprotokollSpeicher = NetzprotokollSpeicher(File(orte.waechter, "netzprotokoll.jsonl"))
 
     val neustart: DateiNeustartMerker = DateiNeustartMerker(File(orte.de, "neustart.json"))
+
+    // --- Auswerter (Netzverkehr, Entsperr-Chronik) ---
+
+    /** Auswerter „Netzverkehr“: Domains je App aus dem Netzprotokoll, ≤ 30 Tage, verlässt das Gerät nie. */
+    val netzverkehr: NetzverkehrSpeicher = NetzverkehrSpeicher(File(orte.waechter, "netzverkehr.json"))
+
+    /** Entsperr-Chronik aus dem Sicherheitsprotokoll (Keyguard-Tags), ≤ 30 Tage, ≤ 3 000 Einträge. */
+    val entsperrungen: EntsperrSpeicher = EntsperrSpeicher(File(orte.waechter, "entsperrungen.json"))
 }

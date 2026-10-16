@@ -11,6 +11,11 @@ import de.ble1st.vigil.kern.protokoll.Netzeintrag
  * einen Stapel genau einmal über das Batch-Token aus `onNetworkLogsAvailable` und macht daraus Metadaten ohne
  * Nutzdaten: DNS (angefragter Name, Zahl der Antworten – die Adressen nicht), Verbindung (Adresse, Port). Nie auf dem
  * Hauptfaden. `null` = Android liefert nichts (Token abgelaufen, Netzprotokoll aus).
+ *
+ * **Verbindung ohne DNS-Namen** (Auswerter „Netzverkehr“): eine Verbindung, deren Zieladresse unter den
+ * DNS-Antworten **desselben Stapels** fehlt, bekommt `ohneName = true` – fest eingetragene Adressen, eigenes DoH einer
+ * App, oder eine Antwort aus einem früheren Stapel. Die Antwortadressen werden dafür nur hier im Speicher verglichen,
+ * nie gespeichert. Verbindungen zu Loopback/Any-Adressen zählen nicht.
  */
 class Netzprotokolle(context: Context) {
     private val app: Context = context.applicationContext
@@ -18,7 +23,10 @@ class Netzprotokolle(context: Context) {
 
     fun abholen(token: Long): List<Netzeintrag>? {
         Hauptfadenpruefung.pruefen("Netzprotokoll")
-        return dpm.retrieveNetworkLogs(AndroidDpmZugriff.admin(app), token)?.mapNotNull { e ->
+        val stapel = dpm.retrieveNetworkLogs(AndroidDpmZugriff.admin(app), token) ?: return null
+        val aufgeloest = stapel.filterIsInstance<DnsEvent>()
+            .flatMapTo(HashSet()) { d -> d.inetAddresses.orEmpty().mapNotNull { it?.hostAddress } }
+        return stapel.mapNotNull { e ->
             when (e) {
                 is DnsEvent -> Netzeintrag(
                     t = e.timestamp,
@@ -33,6 +41,9 @@ class Netzprotokolle(context: Context) {
                     art = Netzeintrag.VERBINDUNG,
                     ziel = e.inetAddress?.hostAddress.orEmpty(),
                     port = e.port,
+                    ohneName = e.inetAddress?.let { a ->
+                        if (a.isLoopbackAddress || a.isAnyLocalAddress) null else a.hostAddress !in aufgeloest
+                    },
                 )
                 else -> null
             }

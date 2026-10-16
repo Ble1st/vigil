@@ -14,10 +14,14 @@ import de.ble1st.vigil.ui.protokoll.Netzlage
  * **Netzprotokoll #58 (E-14)**: Experte `network_logging`, Standard aus (Maßnahme `setNetworkLoggingEnabled` über den
  * Änderungspfad). `onNetworkLogsAvailable` reiht nur ein (Signal `NETZPROTOKOLL` mit Batch-Token); auf dem Strang holt
  * [leser] den Stapel genau einmal (`:geraet/Netzprotokolle`) und legt Metadaten ohne Nutzdaten ab. Aufbewahrung
- * **≤ 7 Tage**: Bereinigung bei jedem Abruf und im Tageslauf. Kein Auswerter, keine Ereignisse.
+ * **≤ 7 Tage**: Bereinigung bei jedem Abruf und im Tageslauf. Keine Ereignisse. Jeder Stapel geht zusätzlich an den
+ * Auswerter [verkehr] (Domains je App, eigene Datei, eigenes Fenster von 30 Tagen).
  */
 class Netzdienst(private val d: Dienste, app: Context) {
     private val geraet = Netzprotokolle(app)
+
+    /** Auswerter „Netzverkehr“ (Seite Netzverkehr): bekommt jeden abgeholten Stapel. */
+    val verkehr: Netzverkehrdienst = Netzverkehrdienst(d, app)
 
     /** Am Verteiler angemeldet: nur `NETZPROTOKOLL`. */
     val leser: Signalleser = Signalleser { e ->
@@ -33,7 +37,9 @@ class Netzdienst(private val d: Dienste, app: Context) {
             .onFailure { Log.w(TAG, "Netzprotokoll nicht abrufbar: ${it.javaClass.simpleName}") }.getOrNull()
             ?: return "Netzprotokoll: Stapel $token nicht lieferbar"
         val n = d.daten.netzprotokoll.anhaengen(neu, d.uhr.wandMs()).getOrNull()
-        return "Netzprotokoll: ${neu.size} Ereignisse aus Stapel $token übernommen, jetzt ${n ?: "?"} Einträge"
+        val auswertung = runCatching { verkehr.aufnehmen(neu) }.getOrElse { "Netzverkehr: ${it.javaClass.simpleName}" }
+        return "Netzprotokoll: ${neu.size} Ereignisse aus Stapel $token übernommen, jetzt ${n ?: "?"} Einträge; " +
+            auswertung
     }
 
     /** Tageslauf: alles älter als 7 Tage entfernen. */

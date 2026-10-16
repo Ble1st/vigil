@@ -568,7 +568,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             caPruefen = { waechter.laufen(NUTZER_CA) },
             richtlinie = ::richtlinienname,
         ),
-        daten.sicherheitsprotokoll,
+        // Entsperr-Chronik: die Ablage reicht die gesicherten Einträge zusätzlich an den Auswerter weiter.
+        entsperrchronik.ablage(daten.sicherheitsprotokoll),
         waechterumgebung,
     )
 
@@ -665,6 +666,10 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 Log.i(TAG, export.erinnerungPruefen())
                 // #67 (M6 Dl. 3): Ausweg-Bewerter im 6-h-Takt; #58: Netzprotokoll-Aufbewahrung ≤ 7 Tage.
                 Log.i(TAG, "Auswege: ${auswege.pruefen().text}")
+                // Auswerter „Netzverkehr“: Fenster 30 Tage/Obergrenzen, automatische Grundlinie nach der Lernphase.
+                Log.i(TAG, runCatching {
+                    netz.verkehr.pflegen()
+                }.getOrElse { "Netzverkehr: ${it.javaClass.simpleName}" })
             },
             Bootabgleich(Bootschritte.vigil(bootumgebung()), gesundheit, { b -> ereignisse.befund(b) }, uhr),
             waechter,
@@ -875,6 +880,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     /** M6 Dl. 3: Netzprotokoll (#58, E-14) – Abruf, Ablage ≤ 7 Tage, Anzeige. */
     val netz: Netzdienst by lazy { Netzdienst(this, app) }
+
+    /** Auswerter: Entsperr-Chronik aus den Keyguard-Tags des Sicherheitsprotokolls (hängt an dessen Ablage). */
+    val entsperrchronik: Entsperrdienst by lazy { Entsperrdienst(this) }
 
     /** M6 Dl. 3: Wochenbericht (#54). */
     val bericht: Berichtdienst by lazy { Berichtdienst(this) }

@@ -49,11 +49,21 @@ import de.ble1st.vigil.ui.nachweis.LocalPinVergessenOeffnen
 import de.ble1st.vigil.ui.nachweis.Nachweis
 import de.ble1st.vigil.ui.nachweis.NachweisSeite
 import de.ble1st.vigil.ui.nachweis.NachweisViewModel
+import de.ble1st.vigil.ui.protokoll.EntsperrTagRoute
+import de.ble1st.vigil.ui.protokoll.EntsperrTagSeite
+import de.ble1st.vigil.ui.protokoll.EntsperrchronikRoute
+import de.ble1st.vigil.ui.protokoll.EntsperrchronikSeite
+import de.ble1st.vigil.ui.protokoll.EntsperrchronikViewModel
 import de.ble1st.vigil.ui.protokoll.Export
 import de.ble1st.vigil.ui.protokoll.ExportPruefen
 import de.ble1st.vigil.ui.protokoll.ExportPruefenSeite
 import de.ble1st.vigil.ui.protokoll.ExportSeite
 import de.ble1st.vigil.ui.protokoll.ExportViewModel
+import de.ble1st.vigil.ui.protokoll.NetzverkehrAppRoute
+import de.ble1st.vigil.ui.protokoll.NetzverkehrAppSeite
+import de.ble1st.vigil.ui.protokoll.NetzverkehrRoute
+import de.ble1st.vigil.ui.protokoll.NetzverkehrSeite
+import de.ble1st.vigil.ui.protokoll.NetzverkehrViewModel
 import de.ble1st.vigil.ui.protokoll.Protokoll
 import de.ble1st.vigil.ui.protokoll.ProtokollSeite
 import de.ble1st.vigil.ui.protokoll.ProtokollViewModel
@@ -244,6 +254,8 @@ private fun Ziele(
                 export = { nav.navigate(Export) },
                 sicherheitsprotokoll = { nav.navigate(Sicherheitsprotokoll) },
                 wochenbericht = { nav.navigate(Wochenbericht) },
+                netzverkehr = { nav.navigate(NetzverkehrRoute) },
+                entsperrchronik = { nav.navigate(EntsperrchronikRoute) },
             )
         }
         composable<Sicherheitsprotokoll> {
@@ -256,6 +268,31 @@ private fun Ziele(
             ExportSeite(viewModel { ExportViewModel(abh) }, zurueck) { nav.navigate(ExportPruefen) }
         }
         composable<ExportPruefen> { ExportPruefenSeite(viewModel { ExportViewModel(abh) }, zurueck) }
+        // --- Auswerter: Netzverkehr (Domains je App) und Entsperr-Chronik ---
+        composable<NetzverkehrRoute> {
+            NetzverkehrSeite(
+                viewModel { NetzverkehrViewModel(abh) },
+                zurueck,
+                app = { p -> nav.navigate(NetzverkehrAppRoute(p)) },
+                richtlinie = { nav.navigate(Richtlinie(NETZPROTOKOLL_ID)) },
+            )
+        }
+        composable<NetzverkehrAppRoute> {
+            NetzverkehrAppSeite(viewModel {
+                NetzverkehrViewModel(abh)
+            }, it.toRoute<NetzverkehrAppRoute>().paket, zurueck)
+        }
+        composable<EntsperrchronikRoute> {
+            EntsperrchronikSeite(
+                viewModel { EntsperrchronikViewModel(abh) },
+                zurueck,
+                tag = { t -> nav.navigate(EntsperrTagRoute(t)) },
+                richtlinie = { nav.navigate(Richtlinie(SICHERHEITSPROTOKOLL_ID)) },
+            )
+        }
+        composable<EntsperrTagRoute> {
+            EntsperrTagSeite(viewModel { EntsperrchronikViewModel(abh) }, it.toRoute<EntsperrTagRoute>().tag, zurueck)
+        }
         composable<Einstellungen> {
             val wege = Einstellungswege(
                 pinAendern = { nav.navigate(PinAendern) },
@@ -294,3 +331,6 @@ data class Meldungsziel(val ziel: String, val nummer: Long)
 
 /** Richtlinie „Sicherheitsprotokoll“ (Weg von der Seite Sicherheitsprotokoll, wenn es nicht im Soll ist). */
 private const val SICHERHEITSPROTOKOLL_ID = "security_logging"
+
+/** Richtlinie „Netzprotokoll“ (Weg von der Seite Netzverkehr, wenn es nicht im Soll ist). */
+private const val NETZPROTOKOLL_ID = "network_logging"

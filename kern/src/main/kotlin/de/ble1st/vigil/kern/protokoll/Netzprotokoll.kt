@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
  * Zeit, App (Paket), Art und Ziel (DNS: angefragter Name; Verbindung: Adresse und Port). Die Antwortadressen einer
  * DNS-Anfrage werden nur gezählt, nicht gespeichert. [anzahl] fasst gleiche Einträge binnen [Netzprotokoll.FALTEN_MS]
  * zusammen (bis [bisMs]).
+ *
+ * [ohneName] (nur Verbindungen, Auswerter „Netzverkehr“): `true` = zur Zieladresse gab es im **selben Stapel** keine
+ * DNS-Antwort (`:geraet` vergleicht die Adressen nur im Speicher, gespeichert werden sie nie); `null` = nicht bestimmt.
  */
 @Serializable
 data class Netzeintrag(
@@ -18,6 +21,7 @@ data class Netzeintrag(
     val antworten: Int? = null,
     val anzahl: Int = 1,
     val bisMs: Long? = null,
+    val ohneName: Boolean? = null,
 ) {
     companion object {
         const val DNS: String = "dns"

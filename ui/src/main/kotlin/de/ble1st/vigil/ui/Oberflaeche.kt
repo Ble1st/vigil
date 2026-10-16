@@ -7,7 +7,9 @@ import de.ble1st.vigil.ui.einstellungen.InfoAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.UpdateAbhaengigkeiten
 import de.ble1st.vigil.ui.frist.FristAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.KachelAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.EntsperrchronikAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ExportAbhaengigkeiten
+import de.ble1st.vigil.ui.protokoll.NetzverkehrAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.WochenberichtAbhaengigkeiten
@@ -43,4 +45,7 @@ interface Oberflaeche :
     UpdateAbhaengigkeiten,
     InfoAbhaengigkeiten,
     FristAbhaengigkeiten,
-    ChecklisteAbhaengigkeiten
+    ChecklisteAbhaengigkeiten,
+    // Auswerter (Netzverkehr, Entsperr-Chronik) – Vorgaben „nicht lesbar“, `:app/Bedienung` überschreibt sie.
+    NetzverkehrAbhaengigkeiten,
+    EntsperrchronikAbhaengigkeiten

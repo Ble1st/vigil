@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auswerter „Netzverkehr“: Domains je App aus dem Netzprotokoll (#58), Seite im Bereich Protokoll. -->
+<resources>
+    <string name="seite_netzverkehr">Netzverkehr</string>
+    <string name="nv_text">Hier siehst du, welche Domains (Hostnamen) jede App angefragt hat – aus dem Netzprotokoll des Geräts. Die Liste bleibt auf diesem Gerät: nicht im Export, nicht im Backup, nicht im Protokoll.</string>
+    <string name="nv_aus">Netzprotokoll ist aus</string>
+    <string name="nv_aus_text">Ohne die Richtlinie „Netzprotokoll“ (network_logging, Experte) liefert Android keine Daten. Vor dem Einschalten gibt es nichts auszuwerten.</string>
+    <string name="nv_zur_richtlinie">Zur Richtlinie „Netzprotokoll“</string>
+    <string name="nv_aufzeichnung_aus">Aufzeichnung aus</string>
+    <string name="nv_aufzeichnung_aus_text">Vigil legt keine neuen Domains ab. Bisher Gesammeltes bleibt bis zum Ablauf von 30 Tagen oder bis „Protokoll löschen“.</string>
+    <string name="nv_schalter">Domains aufzeichnen</string>
+    <string name="nv_schalter_standard">Standard: an, solange das Netzprotokoll im Soll ist. Umschalten nur mit PIN.</string>
+    <string name="nv_schalter_gesetzt">Von dir festgelegt. Umschalten nur mit PIN.</string>
+    <string name="nv_grundlinie">Grundlinie</string>
+    <string name="nv_grundlinie_hand">Grundlinie vom %1$s, von dir festgelegt.</string>
+    <string name="nv_grundlinie_auto">Grundlinie vom %1$s, automatisch nach der Lernphase.</string>
+    <string name="nv_lernphase">Lernphase bis %1$s. Danach legt Vigil die Grundlinie selbst fest.</string>
+    <string name="nv_lernphase_offen">Noch keine Domains. Die Lernphase beginnt mit dem ersten Stapel und dauert %1$d Tage.</string>
+    <string name="nv_neu_gesamt">Neu seit Grundlinie: %1$s in %2$s.</string>
+    <plurals name="nv_app_anzahl">
+        <item quantity="one">%1$d App</item>
+        <item quantity="other">%1$d Apps</item>
+    </plurals>
+    <plurals name="nv_neu_letzter">
+        <item quantity="one">Letzter Stapel (%2$s): %1$d neue Domain.</item>
+        <item quantity="other">Letzter Stapel (%2$s): %1$d neue Domains.</item>
+    </plurals>
+    <string name="nv_grundlinie_erklaerung">Die Grundlinie friert die Domains ein, die jede App bisher angefragt hat; alles danach ist „neu“. Legst du keine fest, gilt nach %1$d Tagen ab dem ersten Stapel alles bis dahin Gesehene als Grundlinie.</string>
+    <string name="nv_grundlinie_setzen">Grundlinie jetzt festlegen</string>
+    <string name="nv_apps">Apps (%1$d)</string>
+    <string name="nv_keine">Noch keine Domains aufgezeichnet. Android liefert das Netzprotokoll in Stapeln (etwa alle 1 200 Ereignisse).</string>
+    <plurals name="nv_domains">
+        <item quantity="one">%1$d Domain</item>
+        <item quantity="other">%1$d Domains</item>
+    </plurals>
+    <plurals name="nv_davon_neu">
+        <item quantity="one">davon %1$d neu</item>
+        <item quantity="other">davon %1$d neu</item>
+    </plurals>
+    <plurals name="nv_ohne_name">
+        <item quantity="one">%1$d Verbindung ohne Namen</item>
+        <item quantity="other">%1$d Verbindungen ohne Namen</item>
+    </plurals>
+    <plurals name="nv_ohne_name_detail">
+        <item quantity="one">%1$d Verbindung ohne DNS-Namen (Adresse nicht gespeichert)</item>
+        <item quantity="other">%1$d Verbindungen ohne DNS-Namen (Adressen nicht gespeichert)</item>
+    </plurals>
+    <string name="nv_ohne_paket">Ohne App-Zuordnung</string>
+    <string name="nv_grenzen">Was diese Liste nicht zeigt</string>
+    <string name="nv_grenze_quelle">Android protokolliert DNS-Anfragen über den System-Resolver und TCP-Verbindungen. UDP-Verkehr (etwa QUIC) und Inhalte stehen nicht darin.</string>
+    <string name="nv_grenze_cache">Apps mit eigenem Namens-Cache oder offen gehaltenen Verbindungen fragen eine Domain oft nur einmal an – die Anzahl ist eine Untergrenze, kein Seitenaufruf-Zähler.</string>
+    <string name="nv_grenze_doh">Löst eine App Namen selbst auf (eigenes DNS-over-HTTPS, etwa in manchen Browsern, oder fest eingetragene Adressen), sieht Android keinen Namen: solche Verbindungen zählt Vigil nur als „ohne Namen“. Dasselbe gilt für ein VPN, das DNS am System vorbei auflöst.</string>
+    <string name="nv_grenze_private_dns">Privates DNS (DNS-over-TLS in den Android-Einstellungen) verbirgt nichts: die Anfrage läuft weiter über den System-Resolver, der Name bleibt sichtbar.</string>
+    <string name="nv_grenze_fenster">„Ohne Namen“ heißt: im selben Stapel gab es keine passende DNS-Antwort – auch eine Antwort aus einem früheren Stapel kann dahinterstecken. Vigil behält höchstens 30 Tage, 300 Domains je App und 150 Apps; was herausfällt und wiederkommt, gilt erneut als neu.</string>
+    <string name="nv_grenze_geraet">Domains verlassen das Gerät nicht. „Protokoll löschen“ entfernt sie zusammen mit dem Netzprotokoll.</string>
+    <string name="nv_nur_neue">Nur neue</string>
+    <string name="nv_ohne_grundlinie">Noch keine Grundlinie – daher ist noch nichts als neu markiert.</string>
+    <string name="nv_keine_neuen">Keine neuen Domains seit der Grundlinie.</string>
+    <string name="nv_keine_domains">Keine Domains aufgezeichnet.</string>
+    <string name="nv_neu">neu</string>
+    <string name="nv_domain_zeile">Zuletzt %1$s · erstmals %2$s · %3$d×</string>
+</resources>
