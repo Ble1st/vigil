@@ -21,8 +21,8 @@ val arbeitsbaumSauber: Boolean = providers.exec {
 val commit: String = if (commitKurz != "unbekannt" && !arbeitsbaumSauber) "$commitKurz-dirty" else commitKurz
 
 /** versionCode der App; die Update-Probe (M7) baut dieselbe App automatisch mit +1 (E-101). */
-val vigilVersionCode: Int = 21
-val vigilVersionName: String = "0.9.8"
+val vigilVersionCode: Int = 22
+val vigilVersionName: String = "1.0.0"
 
 /**
  * E-98: erwarteter Release-Fingerabdruck (SHA-256 des Signaturzertifikats) – **nur** aus

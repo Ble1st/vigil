@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Kurzstatus (13.10.2026):** Version **0.9.8** (versionCode 21; Update-Probe 0.9.8-probe, vc 22), Meilenstein **M7
+**Kurzstatus (16.10.2026):** Version **1.0.0** (versionCode 22; Update-Probe 1.0.0-probe, vc 23; Release am 16.10.2026 mit Feature-Runde 2 und behobenen Emulator-Befunden, Details `CHANGELOG.md` „1.0.0“), Meilenstein **M7
 Betriebsreife am Emulator abgeschlossen**; letzte Arbeit: 0.9.4–0.9.7 (E-111 Privates DNS, Bugfind H1/M1–M7/N1–N24,
 API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Verhalten am echten Gerät noch ungeprüft). Nächster Schritt **M9** (Release 1.0, Core-M6-Provisionierung) – Details je Stand unter
 „Offen“ und „Nächste Schritte“ am Ende, ausführliche Chronik direkt darunter, Erledigtes unter „Erledigt“.
@@ -24,7 +24,7 @@ W-15 (`Netzweg.NETZVERLUST_FREIGABE_MIN` = 60), V-1/V-2/V-6/F-03/F-06 (Diebstahl
 `Dienste.systemwaechter()`), F1 befristete Lockerung (`kern/frist`, `Fristspeicher`, `Fristlauf`/`Fristtakte`,
 Auswahl und Liste auf der Richtlinienseite). **Nicht** am Gerät geprüft.
 
-**Feature-Recherche umgesetzt (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`;
+**Feature-Recherche umgesetzt (16.10.2026, „1.0.0“, Details `CHANGELOG.md`;
 Recherche `docs/analyse-2026-10-16/feature-recherche.md`):** N1 Support-Meldung (`geraet/Supportmeldung`,
 Boot-Schritt 9/10, Signal `SPRACHE`), N2/N3/N5–N11/N21 zehn neue Katalog-IDs (Katalog **64**: Kern 33, Unterwegs 11,
 Experte 20), N12 Boot-Integritäts-Wächter (`Waechter.BOOT_INTEGRITAET`, TOFU-Grundlinie `waechter/bootgrundlinie.json`,
@@ -37,7 +37,7 @@ N19 Reset-Token (Sicherheitsinvariante), N22 Common-Criteria-Modus (destruktive 
 (`verifyRoborazziDebug` in `tools/pruefen.sh`, leere Erstbilder behoben), Abhängigkeiten auf neuestem stabilen Stand,
 Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); Feature-Runde 2 am Emulator geprüft (`GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`, grün; Kachel-Befund B-4 behoben; Befunde B-1, B-3, B-5, B-6, B-7, B-8 behoben – Abschnitt „Befunde Emulatortest Runde 2 behoben“ unten); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
 
-**Feature-Runde 2 (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`; fünf Branches in `main`
+**Feature-Runde 2 (16.10.2026, „1.0.0“, Details `CHANGELOG.md`; fünf Branches in `main`
 gemergt, Teilberichte samt Emulator-Testschritten `docs/changelog-teile/<name>.md`, offene Entscheidungen
 `docs/changelog-teile/ENTSCHEIDUNGEN.md`):** **Nicht** am Emulator und **nicht** am Core-M6 geprüft.
 Ereignisarten jetzt **34** (30 + `LEIHNUTZER`, `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`;

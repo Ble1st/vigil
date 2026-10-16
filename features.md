@@ -212,13 +212,13 @@ Bluetooth-, IOC-, Play-Protect-Wächter).
 
 ### 7.1 Nachtrag 16.10.2026 – Feature-Recherche (`docs/analyse-2026-10-16/feature-recherche.md`)
 
-Umgesetzt (Details `CHANGELOG.md` „Unveröffentlicht nach 0.9.8“): N1, N2, N3, N5, N6, N7, N8, N9, N10, N11, N12, N13,
+Umgesetzt (Details `CHANGELOG.md` „1.0.0“): N1, N2, N3, N5, N6, N7, N8, N9, N10, N11, N12, N13,
 N14, N16, N18, N20, N21, MTE-Anzeige. Damit sind aus Abschnitt 2 dieser Datei zusätzlich erledigt: **F4** teilweise
 (Durchsetzung statt Erkennung: Mikrofon bei Sperre stumm, N18), **F10-light** (N8 „keine neuen WLANs“ statt
 SSID-Allowlist), Rest von **F3** (N16 OTA-Hinweis). Weiter offen mit Nutzerentscheidung: F5–F9, N4, N15, N17, N19, N22.
 
 
-### 7.2 Nachtrag 16.10.2026 – Feature-Runde 2 (Details `CHANGELOG.md` „Unveröffentlicht nach 0.9.8“)
+### 7.2 Nachtrag 16.10.2026 – Feature-Runde 2 (Details `CHANGELOG.md` „1.0.0“)
 
 Alle Punkte: **umgesetzt, Emulatortest 16.10.2026 grün** (`docs/GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`) (Testschritte in `docs/changelog-teile/<name>.md` Abschnitt 3; nichts
 am Core-M6 geprüft). Damit sind aus Abschnitt 2 dieser Datei zusätzlich erledigt: **F5** (Bluetooth-Kopplungs-Wächter,

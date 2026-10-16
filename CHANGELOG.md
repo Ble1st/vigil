@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht nach 0.9.8 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate, Feature-Runde 2 (Wächter, Kamera, Pro-App, Auswerter, Leihnutzer) – 16.10.2026
+## 1.0.0 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate, Feature-Runde 2 (Wächter, Kamera, Pro-App, Auswerter, Leihnutzer), Emulatortests (versionCode 22) – 16.10.2026
 
 - **Roborazzi-Referenzbilder und Gate:** `tools/pruefen.sh` führt jetzt `verifyRoborazziDebug` aus (bisher wurde
   nur aufgenommen, nie verglichen). Dabei fielen 16 seit 0.9.7/0.9.8 veraltete Referenzen auf (Suche und Filter im
