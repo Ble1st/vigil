@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import de.ble1st.vigil.kern.waechter.App
 import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.kern.waechter.Installerherkunft
 import de.ble1st.vigil.kern.waechter.WaechterLeser
 import java.security.MessageDigest
 
@@ -36,7 +37,7 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
                 gefaehrlich.getOrPut(angefordert[i]) { gefaehrlich(pm, angefordert[i]) }
             }
             val gewaehrt = gefaehrlicheIdx.filter { i -> gewaehrt(p, i) }.mapTo(sortedSetOf()) { angefordert[it] }
-            val (installer, quelle) = quelle(pm, p.packageName)
+            val (installer, quelle, herkunft) = quelle(pm, p.packageName)
             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             App(
                 paket = p.packageName,
@@ -52,6 +53,9 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
                 angefordert = gefaehrlicheIdx.mapTo(sortedSetOf()) { angefordert[it] },
                 gewaehrt = gewaehrt,
                 signatur = if (system) null else signatur(pm, p.packageName),
+                herkunft = herkunft,
+                aktualisiertMs = p.lastUpdateTime,
+                apks = listOfNotNull(info.sourceDir) + info.splitSourceDirs.orEmpty(),
             )
         }
     }
@@ -75,18 +79,25 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
     private fun gewaehrt(p: PackageInfo, i: Int): Boolean =
         (p.requestedPermissionsFlags?.getOrNull(i) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
 
-    /** Installer (bzw. Update-Eigentümer) und [Appquelle] (Warden `isSideloadInstaller`); unlesbar ⇒ Sideload. */
-    private fun quelle(pm: PackageManager, paket: String): Pair<String?, Appquelle> = runCatching {
-        val s = pm.getInstallSourceInfo(paket)
-        val installer = s.installingPackageName ?: s.updateOwnerPackageName
-        val datei = s.packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
-            s.packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
-        installer to when {
-            datei || installer.isNullOrBlank() || installer in VON_HAND -> Appquelle.SIDELOAD
-            installer in STORES -> Appquelle.STORE
-            else -> Appquelle.ANDERE
-        }
-    }.getOrDefault(null to Appquelle.SIDELOAD)
+    /**
+     * Installer (bzw. Update-Eigentümer) und [Appquelle] (Warden `isSideloadInstaller`); unlesbar ⇒ Sideload. Aus
+     * demselben `InstallSourceInfo` die [Installerherkunft] für den Wächter Installer-Herkunft (16.10.2026) –
+     * `originatingPackageName` ist ohne `INSTALL_PACKAGES` meist `null`; unlesbar ⇒ alles `null` (= fremd).
+     */
+    private fun quelle(pm: PackageManager, paket: String): Triple<String?, Appquelle, Installerherkunft> =
+        runCatching {
+            val s = pm.getInstallSourceInfo(paket)
+            val installer = s.installingPackageName ?: s.updateOwnerPackageName
+            val datei = s.packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
+                s.packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
+            val quelle = when {
+                datei || installer.isNullOrBlank() || installer in VON_HAND -> Appquelle.SIDELOAD
+                installer in STORES -> Appquelle.STORE
+                else -> Appquelle.ANDERE
+            }
+            val herkunft = Installerherkunft(s.installingPackageName, s.initiatingPackageName, s.originatingPackageName)
+            Triple(installer, quelle, herkunft)
+        }.getOrDefault(Triple(null, Appquelle.SIDELOAD, Installerherkunft()))
 
     companion object {
         private val FLAGS = PackageManager.PackageInfoFlags.of(

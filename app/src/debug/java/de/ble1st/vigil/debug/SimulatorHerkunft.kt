@@ -1,0 +1,63 @@
+package de.ble1st.vigil.debug
+
+import de.ble1st.vigil.kern.waechter.App
+import de.ble1st.vigil.kern.waechter.BluetoothWaechter
+import de.ble1st.vigil.kern.waechter.Bluetoothlage
+import de.ble1st.vigil.kern.waechter.Grundlinie
+import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.Herkunftsmerkmal
+import de.ble1st.vigil.kern.waechter.InstallerHerkunftWaechter
+import de.ble1st.vigil.kern.waechter.Installerherkunft
+import de.ble1st.vigil.kern.waechter.Scanergebnis
+import de.ble1st.vigil.kern.waechter.Scanstatus
+import de.ble1st.vigil.kern.waechter.TrackerWaechter
+import de.ble1st.vigil.kern.waechter.Trackermerkmal
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Waechterumgebung
+
+/**
+ * **Nur Debug-Build – Simulator-Fälle Installer-Herkunft, Bluetooth-Kopplung, Tracker-Scan** (16.10.2026): je Art
+ * der **echte** Wächter gegen eine Grundlinien-Kopie mit synthetischem Ist (eine erfundene App, eine erfundene
+ * lokal verwaltete Adresse `02:…`, ein erfundener Scan) – die echten Grundlinien bleiben, das Ereignis läuft durch
+ * die echte Pipeline ([umgebung] aus dem [Simulator]).
+ */
+internal class SimulatorHerkunft(
+    private val eigenesPaket: String,
+    private val umgebung: (Grundlinien) -> Waechterumgebung
+) {
+    /** Installer gewechselt (F-Droid → unbekannt) ⇒ `INSTALLER_AUFFAELLIG` WARNUNG. */
+    fun installer(): String {
+        val app = App(PAKET, NAME, false, herkunft = Installerherkunft(FREMDER_INSTALLER))
+        val basis = Grundlinie(setOf(PAKET), namen = mapOf(PAKET to Herkunftsmerkmal("org.fdroid.fdroid").text))
+        val u = umgebung(Grundlinien().mit(Waechter.INSTALLER_HERKUNFT, basis))
+        val b = InstallerHerkunftWaechter({ listOf(app) }, eigenesPaket, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /** Ein neu gekoppeltes Gerät gegen eine leere Grundlinie ⇒ `BLUETOOTH_KOPPLUNG` WARNUNG (nur Kurzkennung). */
+    fun bluetooth(): String {
+        val u = umgebung(Grundlinien().mit(Waechter.BLUETOOTH_KOPPLUNG, Grundlinie(emptySet())))
+        val b = BluetoothWaechter({ Bluetoothlage(true, listOf(ADRESSE)) }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /** Update einer App ohne Tracker auf eine mit zwei Trackern ⇒ `TRACKER_NEU` HINWEIS. */
+    fun tracker(): String {
+        val app = App(PAKET, NAME, false, aktualisiertMs = 2)
+        val alt = Trackermerkmal("1:-", Scanstatus.GEPRUEFT).text
+        val u =
+            umgebung(Grundlinien().mit(Waechter.TRACKER_SCAN, Grundlinie(setOf(PAKET), namen = mapOf(PAKET to alt))))
+        val scanner = { _: App, _: Long -> Scanergebnis.Gefunden(setOf("appsflyer", "google_admob")) }
+        val b = TrackerWaechter({ listOf(app) }, scanner, eigenesPaket, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    private companion object {
+        const val PAKET = "com.example.vigilsimulator"
+        const val NAME = "Vigil-Simulator"
+        const val FREMDER_INSTALLER = "com.example.fremdinstaller"
+
+        /** Lokal verwaltete (erfundene) Adresse – nie ein echtes Gerät. */
+        const val ADRESSE = "02:00:00:56:49:47"
+    }
+}

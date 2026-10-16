@@ -312,7 +312,7 @@ class ArchitekturTest {
         }
     }
 
-    /** Die beiden Listen decken genau die 30 Arten ab – keine Art fällt durch. */
+    /** Die beiden Listen decken genau die 33 Arten ab – keine Art fällt durch. */
     @Test
     fun `Erzeugerlisten decken alle Ereignisarten ab`() {
         val arten = ereignisarten().toSet()
@@ -322,13 +322,13 @@ class ArchitekturTest {
     }
 
     /**
-     * Regel 4 „Produktionserzeuger“ **vollständig** (seit M5 Dl. 3): jede der 30 Arten wird von Produktionscode
+     * Regel 4 „Produktionserzeuger“ **vollständig** (seit M5 Dl. 3): jede der 33 Arten wird von Produktionscode
      * erzeugt; [OFFEN] ist leer (SIM-Notschalter #38 und Offline #39 in `kern/automatik/Netzautomaten`).
      */
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() {
         assertTrue(OFFEN.isEmpty()) { "OFFEN muss leer sein: $OFFEN" }
-        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "31 Ereignisarten erwartet: ${ereignisarten().size}" }
+        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "34 Ereignisarten erwartet: ${ereignisarten().size}" }
         erwarteLeer("jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)", ohneErzeuger(ereignisarten()))
     }
 
@@ -480,11 +480,11 @@ class ArchitekturTest {
 
     /**
      * Erzeuger-Regel vollständig (M4-DoD, M5): jede Art hat einen Produktionserzeuger ([ERZEUGT]), keine steht mehr in
-     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 30 Arten** ab (K-B,
+     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 34 Arten** ab (K-B,
      * K-C und die nur gezählten Zustandswechsel, M5 Dl. 4) – jede Art mit eigenem Fall `Ereignisart.X`.
      */
     @Test
-    fun `Erzeuger-Regel vollstaendig und Simulator deckt alle 30 Arten ab`() {
+    fun `Erzeuger-Regel vollstaendig und Simulator deckt alle 34 Arten ab`() {
         assertTrue(ERZEUGT.containsAll(KB) && KB.none { it in OFFEN }) { "K-B ohne Erzeuger: ${KB - ERZEUGT.toSet()}" }
         erwarteLeer("K-B ohne Erzeuger in src/main", ohneErzeuger(KB))
         val sim = projekt.files.filter { d -> SIMULATOR_DATEIEN.any { d.path.endsWith(it) } }
@@ -675,7 +675,7 @@ class ArchitekturTest {
         const val TAG_TABELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt"
         const val BEOBACHTETER_TAG = "WIPE_FAILURE"
         const val MIN_BEGRUENDUNG = 20
-        const val ANZAHL_EREIGNISARTEN = 31
+        const val ANZAHL_EREIGNISARTEN = 34
 
         /**
          * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung), M4 Dl. 2
@@ -695,6 +695,8 @@ class ArchitekturTest {
             "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT",
             // Leihnutzer (16.10.2026): kern/nutzer/Leihnutzerstart
             "LEIHNUTZER",
+            // 16.10.2026: Installer-Herkunft, Bluetooth-Kopplung, Tracker-Scan (kern/waechter)
+            "INSTALLER_AUFFAELLIG", "BLUETOOTH_KOPPLUNG", "TRACKER_NEU",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -717,9 +719,9 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Seit M5 Dl. 3 leer: alle 30 Arten haben einen Produktionserzeuger. */
+        /** Seit M5 Dl. 3 leer: alle 34 Arten haben einen Produktionserzeuger. */
         val OFFEN: List<String> = emptyList()
-        const val ANZAHL_ARTEN = 31
+        const val ANZAHL_ARTEN = 34
         const val ANZAHL_ALARME = 5
         const val ALARM_DATEI = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Automatik.kt"
         const val OFFLINE_CODE = 4207

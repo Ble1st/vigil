@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_tracker_scan">Tracker scan</string>
+    <string name="w_b_tracker_scan">Searches the code of every user app for known tracker libraries (analytics, advertising, crash reporting, profiling, location, identification) – offline, read-only, using Vigil\'s own list of well-known SDK package names. Only new or updated apps are scanned, at most 10 seconds per run; Vigil checks the rest shortly after. If an install or update adds new trackers you get a notice. A finding only means the library is inside the app – not that it sends data. Apps over 150 MB or apps that cannot be read are shown as “not checked”, never as “without trackers”.</string>
+    <string name="kt_mt_tracker_neu">New trackers in %1$s</string>
+    <string name="ea_tracker_neu">New trackers in an app</string>
+    <string name="kt_tk_analytics">Analytics</string>
+    <string name="kt_tk_werbung">Advertising</string>
+    <string name="kt_tk_crash">Crash reporting</string>
+    <string name="kt_tk_profiling">Profiling</string>
+    <string name="kt_tk_standort">Location</string>
+    <string name="kt_tk_identifikation">Identification</string>
+    <string name="w_zustand_tracker">%1$d apps with trackers</string>
+    <string name="w_zustand_tracker_keine">no known trackers (%1$d apps)</string>
+    <string name="w_zustand_tracker_laeuft">scan running (%1$d pending)</string>
+    <string name="w_zustand_tracker_ungeprueft">%1$d apps not checked</string>
+    <string name="w_tk_bilanz_titel">Result</string>
+    <string name="w_tk_bilanz">%1$d of %2$d user apps contain known trackers (%3$d different signatures).</string>
+    <string name="w_tk_nicht_geprueft">Not checked: %1$d too large or time limit, %2$d unreadable, %3$d pending.</string>
+    <string name="w_tk_apps">Apps with trackers</string>
+    <string name="w_tk_ungeprueft_titel">Not checked</string>
+    <string name="w_tk_zu_gross">too large or time limit</string>
+    <string name="w_tk_unlesbar">unreadable</string>
+    <string name="w_tk_ausstehend">pending</string>
+    <string name="w_tk_quelle">Source: Vigil\'s own list of %1$d well-known SDK package names (no online database). It only detects that the library is in the code, not whether it is active.</string>
+</resources>

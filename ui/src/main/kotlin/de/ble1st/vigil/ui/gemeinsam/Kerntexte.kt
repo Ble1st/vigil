@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
 
@@ -68,6 +69,9 @@ object Kerntexte {
         Waechter.DNS_GESUNDHEIT -> R.string.kt_w_dns_gesundheit
         Waechter.PATCHSTAND -> R.string.kt_w_patchstand
         Waechter.BOOT_INTEGRITAET -> R.string.kt_w_boot_integritaet
+        Waechter.INSTALLER_HERKUNFT -> R.string.kt_w_installer_herkunft
+        Waechter.BLUETOOTH_KOPPLUNG -> R.string.kt_w_bluetooth_kopplung
+        Waechter.TRACKER_SCAN -> R.string.kt_w_tracker_scan
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -171,6 +175,23 @@ object Kerntexte {
             if (e.nutzlast[SCHRITT] ==
                 "angelegt") R.string.kt_mt_leihnutzer_angelegt else R.string.kt_mt_leihnutzer_gestartet,
         )
+        Ereignisart.INSTALLER_AUFFAELLIG ->
+            e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_installer_auffaellig, it) }
+        Ereignisart.BLUETOOTH_KOPPLUNG -> Lokaltext(
+            if (e.nutzlast[RICHTUNG] == "hinzu") R.string.kt_mt_bluetooth_hinzu else R.string.kt_mt_bluetooth_weg,
+        )
+        Ereignisart.TRACKER_NEU -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_tracker_neu, it) }
+    }
+
+    /** Tracker-Kategorie (16.10.2026); deutsch = `Trackerkategorie.titel`. */
+    @StringRes
+    fun trackerkategorie(k: Trackerkategorie): Int = when (k) {
+        Trackerkategorie.ANALYTICS -> R.string.kt_tk_analytics
+        Trackerkategorie.WERBUNG -> R.string.kt_tk_werbung
+        Trackerkategorie.CRASH -> R.string.kt_tk_crash
+        Trackerkategorie.PROFILING -> R.string.kt_tk_profiling
+        Trackerkategorie.STANDORT -> R.string.kt_tk_standort
+        Trackerkategorie.IDENTIFIKATION -> R.string.kt_tk_identifikation
     }
 }
 

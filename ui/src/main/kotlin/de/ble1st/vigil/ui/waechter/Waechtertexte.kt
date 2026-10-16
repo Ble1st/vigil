@@ -54,5 +54,8 @@ object Waechtertexte {
         Waechter.DNS_GESUNDHEIT -> R.string.w_b_dns_gesundheit
         Waechter.PATCHSTAND -> R.string.w_b_patchstand
         Waechter.BOOT_INTEGRITAET -> R.string.w_b_boot_integritaet
+        Waechter.INSTALLER_HERKUNFT -> R.string.w_b_installer_herkunft
+        Waechter.BLUETOOTH_KOPPLUNG -> R.string.w_b_bluetooth_kopplung
+        Waechter.TRACKER_SCAN -> R.string.w_b_tracker_scan
     }
 }

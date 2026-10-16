@@ -38,6 +38,9 @@ import java.time.Instant
  * Seit M5 Dl. 2 ([FremdhandDebugBefehle]): `fehlversuch --ei anzahl n [--ez richtig true]`, `displaysperre_test
  * [--ez sicher false] [--ei stufe <DPM>] [--ez soll true]`, `biometrie_test`, `boot_spur [--ez shutdown false]
  * [--ez safe true] [--ei luecke n] [--ez vigil true]`, `notfall_pin_setzen --es pin <Ziffern> [--ez entfernen true]`.
+ *
+ * Seit 16.10.2026 ([HerkunftDebugBefehle]): `grundlinie_zuruecksetzen --es id <WAECHTER>`, `installer_bestaetigen
+ * --es paket <pkg>`, `tracker_scan --es paket <pkg>`, `tracker_bilanz`, `bt_lesen`, `simulieren --es art <ART>`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -62,6 +65,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
                     "datentraeger_test" -> a.datentraegerTest(schalter)
                     "konto_test" -> a.kontoTest(weg = !schalter)
                     in FREMDHAND -> fremdhand(FremdhandDebugBefehle(d), befehl, intent)
+                    in HerkunftDebugBefehle.BEFEHLE -> HerkunftDebugBefehle(app, d).ausfuehren(befehl, intent)
                     else -> ausfuehren(d, befehl, id, daten)
                 }
             }
@@ -178,7 +182,8 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         const val NEU = "seclog_test | ausfall_test | dns_jetzt | app_pruefen | zero_trust_abgleich | freigeben | " +
             "rechte_entziehen | uhr_test | datentraeger_test | konto_test | fehlversuch | displaysperre_test | " +
             "biometrie_test | boot_spur | " +
-            "notfall_pin_setzen"
+            "notfall_pin_setzen | grundlinie_zuruecksetzen | installer_bestaetigen | tracker_scan | " +
+            "tracker_bilanz | bt_lesen | simulieren"
         val FREMDHAND = setOf("fehlversuch", "displaysperre_test", "biometrie_test", "boot_spur", "notfall_pin_setzen")
 
         /** Beispielwerte, die die Tabelle auslösen (Warden-Datenformat je Tag). */

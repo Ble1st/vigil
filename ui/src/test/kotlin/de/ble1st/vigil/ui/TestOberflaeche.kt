@@ -310,6 +310,12 @@ class TestOberflaeche(
     override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
         nachweis.mitPin(pin) { uebernommen += w }
 
+    /** 16.10.2026: bestätigte Einträge (Installer-Herkunft je App). */
+    val bestaetigt = mutableListOf<Pair<Waechter, String>>()
+
+    override suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { bestaetigt += w to schluessel }
+
     override suspend fun gelesen(): Set<Long> = gelesenNr
 
     override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean = true.also { gelesenNr = laufnummern }

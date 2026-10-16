@@ -202,6 +202,42 @@ object Meldetexte {
             Ereignisart.ENTSPERRT -> zustandswechsel("Gerät entsperrt", e)
             Ereignisart.GESTARTET -> zustandswechsel("Gerät gestartet", e)
             Ereignisart.LEIHNUTZER -> leihnutzertext(n[SCHRITT])
+            Ereignisart.INSTALLER_AUFFAELLIG -> Meldetext(
+                "Installer-Herkunft: $name",
+                "$app ${n[BEFUND] ?: "stammt aus einer unbekannten Quelle"}.",
+                "Kennst du die Quelle nicht: in Vigil unter Wächter → Installer-Herkunft prüfen und die App " +
+                    "deinstallieren. Ist sie in Ordnung, dort als bekannt bestätigen (mit PIN).",
+                detail,
+            )
+            Ereignisart.BLUETOOTH_KOPPLUNG -> bluetoothtext(n)
+            Ereignisart.TRACKER_NEU -> Meldetext(
+                "Neue Tracker in $name",
+                "$app enthält neue bekannte Tracker-Bibliotheken: ${n[TEXT] ?: "siehe Tracker-Scan"}.",
+                "Vigil erkennt nur, dass die Bibliotheken im Code stecken, nicht ob sie aktiv sind. Brauchst du die " +
+                    "App nicht, deinstalliere sie oder suche eine Alternative ohne Tracker.",
+                detail,
+            )
+        }
+    }
+
+    /** `BLUETOOTH_KOPPLUNG`: neu gekoppelt (Warnung) oder entkoppelt (Hinweis); nur die gekürzte Kennung. */
+    private fun bluetoothtext(n: Map<String, String>): Meldetext {
+        val detail = n[KENNUNG]?.let { "Kennung ‹$it›" }
+        return if (n[RICHTUNG] == "hinzu") {
+            Meldetext(
+                "Neues Bluetooth-Gerät gekoppelt",
+                n[TEXT] ?: "Ein neues Bluetooth-Gerät wurde mit diesem Gerät gekoppelt.",
+                "Warst du das nicht: Einstellungen → Verbundene Geräte, das Gerät entkoppeln. Kennst du es, in " +
+                    "Vigil unter Wächter → Bluetooth-Kopplung die Grundlinie übernehmen (mit PIN).",
+                detail,
+            )
+        } else {
+            Meldetext(
+                "Bluetooth-Gerät entkoppelt",
+                n[TEXT] ?: "Ein gekoppeltes Bluetooth-Gerät ist nicht mehr gekoppelt.",
+                "Nichts zu tun, wenn du es entkoppelt hast.",
+                detail,
+            )
         }
     }
 

@@ -76,6 +76,8 @@ data class WaechterZustand(
         // laufen trotzdem – „noch keine Grundlinie“ wäre falsch.
         g == null && w in Waechterlogik.OHNE_GRUNDLINIE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_laeuft)
         g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
+        // 16.10.2026: Installer-Herkunft und Tracker-Scan mit eigener Lage (Herkunftsanzeige.kt).
+        w in Herkunftsanzeige.EIGENE_LAGE -> Herkunftsanzeige.zustand(w, g)
         // #33: „keine Displaysperre“ als Lage (die Grundlinie ist der Ist, auch ohne Sperre – kein Dauer-Alarm).
         w == Waechter.DISPLAYSPERRE && "sicher=false" in g.bekannt ->
             Waechterzustand(StatusStufe.WARNUNG, R.string.w_zustand_keine_sperre)
@@ -133,9 +135,22 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
         fluss.mitPin { pin -> abh.grundlinieUebernehmen(w, pin) }
     }
 
+    /** Eine App der Installer-Herkunft ([paket]) mit frischer PIN als bekannt bestätigen (16.10.2026). */
+    fun bestaetigen(w: Waechter, paket: String) {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        erfolgstext = R.string.w_installer_bestaetigt
+        fluss.mitPin { pin -> abh.eintragBestaetigen(w, paket, pin) }
+    }
+
+    @StringRes
+    private var erfolgstext: Int = R.string.w_uebernommen
+
     private fun fertig() {
         val ok = fluss.zuletztBestanden
-        zustand.update { it.copy(laeuft = false, meldung = if (ok) R.string.w_uebernommen else null) }
+        val text = erfolgstext
+        erfolgstext = R.string.w_uebernommen
+        zustand.update { it.copy(laeuft = false, meldung = if (ok) text else null) }
         viewModelScope.launch { neuLesen() }
     }
 

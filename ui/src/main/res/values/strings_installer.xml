@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_installer_herkunft">Installer-Herkunft</string>
+    <string name="w_b_installer_herkunft">Merkt sich je installierter App, wer sie installiert hat (App-Store, F-Droid-Client, Paketinstaller oder adb). Bekannte Quellen sind F-Droid, Droid-ify, Neo Store, Obtainium, Aurora Store, Google Play und Vigil selbst. Jede andere Herkunft – auch eine App aus einer Datei oder per adb – ist ein Hinweis; installiert ein anderer Installer eine App neu als beim ersten Sehen, ist das eine Warnung. Eine App, deren Herkunft du kennst, bestätigst du hier mit PIN als bekannt. System-Apps prüft der Wächter nicht.</string>
+    <string name="kt_mt_installer_auffaellig">Installer-Herkunft: %1$s</string>
+    <string name="ea_installer_auffaellig">App aus unbekannter Quelle oder Installer gewechselt</string>
+    <string name="w_zustand_installer_wechsel">%1$d Installer-Wechsel offen</string>
+    <string name="w_zustand_installer_fremd">%1$d Apps fremder Herkunft</string>
+    <string name="w_installer_offen">Offen</string>
+    <string name="w_installer_offen_keine">Keine offenen Apps – alle Herkunften sind bekannt oder bestätigt.</string>
+    <string name="w_installer_fremd">fremde Herkunft: %1$s</string>
+    <string name="w_installer_wechsel">Installer gewechselt: %1$s → %2$s</string>
+    <string name="w_installer_keiner">keiner (Datei oder adb)</string>
+    <string name="w_installer_bestaetigen">Als bekannt bestätigen (mit PIN)</string>
+    <string name="w_installer_bestaetigen_hinweis">Bestätigen heißt: die jetzige Herkunft dieser App gilt ab sofort als bekannt. Wechselt der Installer später erneut, meldet Vigil das wieder.</string>
+    <string name="w_installer_bestaetigt">Herkunft als bekannt bestätigt.</string>
+    <string name="w_installer_alle">Alle Nutzer-Apps (%1$d)</string>
+    <string name="w_installer_eintrag">%1$s – %2$s</string>
+    <string name="w_installer_bestaetigt_eintrag">%1$s – %2$s (bestätigt)</string>
+</resources>

@@ -241,7 +241,7 @@ fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit) 
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
-    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen)
+    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, vm::bestaetigen)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
@@ -257,6 +257,7 @@ fun WaechterDetailInhalt(
     zurueck: (() -> Unit)?,
     pruefen: () -> Unit,
     uebernehmen: (Waechter) -> Unit,
+    bestaetigen: (Waechter, String) -> Unit = { _, _ -> },
 ) {
     val w = Waechter.entries.firstOrNull { it.name == id }
     VigilSeite(
@@ -282,7 +283,13 @@ fun WaechterDetailInhalt(
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
         if (w == Waechter.AUSWEGE) AuswegDetail(z.lage?.auswege)
         if (w == Waechter.AUTO_REVOKE) AutoRevokeDetail(z.ausfall(w).gemeldet)
-        Grundlinie(z, w)
+        when (w) {
+            // 16.10.2026: eigene Detailansichten statt der Rohgrundlinie (Merkmale, Prüfwerte).
+            Waechter.INSTALLER_HERKUNFT -> InstallerDetail(z, bestaetigen)
+            Waechter.BLUETOOTH_KOPPLUNG -> BluetoothDetail(z)
+            Waechter.TRACKER_SCAN -> TrackerDetail(z)
+            else -> Grundlinie(z, w)
+        }
         if (z.lage?.uebernehmbar?.contains(w) == true) {
             OutlinedButton(
                 onClick = { uebernehmen(w) },

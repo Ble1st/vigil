@@ -58,7 +58,7 @@ import de.ble1st.vigil.waechter.KennungenLeser
  * echten Pfad (das Gerät hat sie ohnehin). Auf dem Strang aufrufen.
  */
 internal class Simulator(private val context: Context, private val d: Dienste) {
-    /** Alle 31 Arten (M5 Dl. 4): K-B, K-C ([SimulatorFremdhand]), die nur gezählten Zustandswechsel, Leihnutzer. */
+    /** Alle 34 Arten (M5 Dl. 4, 16.10.2026): K-B, K-C ([SimulatorFremdhand]), [SimulatorHerkunft], Zustandswechsel, Leihnutzer. */
     val arten: List<Ereignisart> = Ereignisart.entries
 
     /** Debug-Fakt „gesperrt“ für die K-C-Fälle (Schalter auf der Seite; der Emulator hat keinen Sperrbildschirm). */
@@ -92,6 +92,8 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
     }
 
     private val fremdhand = SimulatorFremdhand(d, { gesperrt }, ::umgebung, ::verarbeiten)
+
+    private val herkunft = SimulatorHerkunft(context.packageName, ::umgebung)
 
     /** Einen Fall auslösen; Ergebnis als eine Zeile (auch im Logcat, Tag `VigilDebug`). */
     fun ausloesen(art: Ereignisart): String {
@@ -134,6 +136,10 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         Ereignisart.UHR_VERSTELLT -> AppDebugBefehle(context, d).uhrTest(UHR_ZURUECK_MS)
         Ereignisart.SOLL_ABWEICHUNG -> sollAbweichung()
         Ereignisart.PROTOKOLL_BRUCH -> kettenbruch()
+        // 16.10.2026: Installer-Herkunft, Bluetooth-Kopplung, Tracker-Scan (SimulatorHerkunft).
+        Ereignisart.INSTALLER_AUFFAELLIG -> herkunft.installer()
+        Ereignisart.BLUETOOTH_KOPPLUNG -> herkunft.bluetooth()
+        Ereignisart.TRACKER_NEU -> herkunft.tracker()
         // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
         else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }

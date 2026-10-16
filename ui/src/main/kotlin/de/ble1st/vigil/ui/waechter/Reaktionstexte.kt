@@ -94,6 +94,9 @@ object Reaktionstexte {
         Ereignisart.ENTSPERRT -> R.string.ea_entsperrt
         Ereignisart.GESTARTET -> R.string.ea_gestartet
         Ereignisart.LEIHNUTZER -> R.string.ea_leihnutzer
+        Ereignisart.INSTALLER_AUFFAELLIG -> R.string.ea_installer_auffaellig
+        Ereignisart.BLUETOOTH_KOPPLUNG -> R.string.ea_bluetooth_kopplung
+        Ereignisart.TRACKER_NEU -> R.string.ea_tracker_neu
     }
 
     @StringRes
