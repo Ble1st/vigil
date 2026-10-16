@@ -29,7 +29,12 @@ class LeihnutzerKachel : TileService() {
     }
 
     private fun oeffnen() {
-        val intent = ziel?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
+        // Emulatortest Runde 2, B-4: nur NEW_TASK bringt bei laufender App die Aufgabe nach vorn und verwirft
+        // den Intent („current task has been brought to the front“) – deshalb wie der Melder CLEAR_TOP +
+        // SINGLE_TOP, damit `onNewIntent` das Ziel erhält.
+        val intent = ziel?.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        ) ?: return
         val pending = PendingIntent.getActivity(
             this,
             ANFRAGE,

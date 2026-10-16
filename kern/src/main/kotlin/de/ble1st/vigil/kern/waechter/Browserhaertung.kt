@@ -99,6 +99,8 @@ object Browserhaertung {
         "PromotionsEnabled",
         "DeveloperToolsAvailability",
         "RemoteDebuggingAllowed",
+        // Emulatortest 16.10.2026 (Chrome 124, API 35): „Unknown policy“ – neuere Chrome-Versionen zu prüfen.
+        "DefaultNotificationsSetting",
     )
 
     fun unterstuetzt(paket: String): Boolean = paket in PAKETE

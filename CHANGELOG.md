@@ -334,6 +334,24 @@ Entscheidungen gesammelt in `docs/changelog-teile/ENTSCHEIDUNGEN.md`):**
   die UI übersetzt (`Kerntexte.waechter`, `exporthinweisText`, `ue_ausweg_nur`); ebenso der Hinweis auf der
   Export-Seite. Weitere deutsche Kern-Texte in englischer Oberfläche (Signaturstatus, Exportprüfungs-Gründe,
   Gesundheits-Ausfälle, Wochenbericht u. a.) bleiben offen – Liste in `docs/changelog-teile/nutzer.md` Abschnitt 6.
+- **Emulatortest Runde 2 (16.10.2026, 1 Kern/4 GB, API 35, Debug + r8test) – grün mit Befunden**, Bericht
+  `docs/GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`: Kamera bei Sperre (Sperre/Rücknahme, `camera_dpm` im Soll ohne
+  Rücknahme), Direct-Boot-Puffer B-1 (0× „Couldn't find any receivers“, Boot-Schritt „1 abgeflossen“), Mobilfunkdaten je
+  App (`dumpsys netpolicy`, L3-Verweigerung), Browser härten (Setzen/Zurücknehmen in `chrome://policy`), System-Apps
+  pausieren (YouTube pausiert, Settings geschützt, überlebt `uninstall-system-updates`), Netzverkehr (synthetisch und
+  echt, `dpm force-network-logs` funktioniert, Export ohne Domains), Entsperr-Chronik, Leihnutzer (EPHEMERAL,
+  Grundschutz 3/3, Rückkehr), Installer-Herkunft (Wechsel ⇒ WARNUNG), Bluetooth (Emulator: Adapter an, 0 Geräte),
+  Tracker-Scan (YouTube: 3 Signaturen), Boot-Abgleich 11/0, r8test (Install über Debug, Reboot, 41/41 Restriktionen,
+  kein App-Log). Befunde: **B-4 behoben** – die Leihnutzer-Kachel trug nur `NEW_TASK`, bei laufender App verwarf Android
+  den Intent („current task has been brought to the front“), jetzt wie der Melder `CLEAR_TOP | SINGLE_TOP`; **B-2** –
+  Chrome 124 kennt `DefaultNotificationsSetting`, `DeveloperToolsAvailability`, `PromotionsEnabled`,
+  `RemoteDebuggingAllowed` nicht („Unknown policy“), `DefaultNotificationsSetting` in `AM_GERAET_ZU_PRUEFEN`
+  aufgenommen; **B-1 (gering)** – eine mobilfunkgesperrte App verliert die Sperre nach Deinstallation + Neuinstallation
+  (Android bindet die Sperre an die alte UID, Vigil nimmt die App aus dem Soll; Entscheidung 16, bleibt); Hinweise:
+  `com.android.shell` nicht in L3 (pausierbar), gemeinsame UIDs erscheinen als `com.google.uid.shared:<uid>`, Chrome ohne
+  Tracker-Signaturen, Play-Dienste übersprungen (`ZuGross`), nach ENTSPERRT 9 ZUSTAND-Zeilen „Richtlinie … aufgehoben“
+  (Rauschen), Sprache-Zeile zeigt „German“ bei englischer Oberfläche. Emulator-Grenzen: Leihnutzer-Oberfläche (Nutzer 10)
+  nicht lesbar, gemessenes WLAN nicht simulierbar, Boot-Integrität Ausfall erwartet.
 
 ## 0.9.8 – Bericht-Umsetzung (Policies, Wächter, Funk/Sperre), Kiosk K-01…K-06, Pro-App-Menü, Richtliniensuche, F1–F3, Emulator-Befunde BF-01…BF-11 (versionCode 21) – 13.10.2026
 

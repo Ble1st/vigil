@@ -215,15 +215,15 @@ offene Entscheidungen `docs/changelog-teile/ENTSCHEIDUNGEN.md`. Ereignisarten je
 
 | Funktion | Branch | Stand | Hinweis |
 |---|---|---|---|
-| Installer-Herkunft | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `INSTALLER_HERKUNFT`, Ereignisart `INSTALLER_AUFFAELLIG` |
-| Bluetooth-Kopplung | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `BLUETOOTH_KOPPLUNG`, nur gesalzene Prüfwerte; echte Kopplung nur am Core-M6 |
-| Tracker-Scan | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `TRACKER_SCAN`, eigene Liste mit 97 Signaturen, Ereignisart `TRACKER_NEU` |
-| Kamera bei Sperre | `f/automatik` | umgesetzt (Branch gemergt), Emulatortest offen | `Einstellwerte.kameraBeiSperre`, `camera_dpm` als Laufzeitziel |
-| Mobilfunkdaten je App | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | `setMeteredDataDisabledPackages` |
-| Browser härten | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | festes Chromium-Policy-Profil, `setApplicationRestrictions` |
-| System-Apps pausierbar | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | Filter „System“, L3-Schutzliste unverändert, kein Rechte-Verweigern |
-| Netzverkehr (Domains je App) | `f/auswerter` | umgesetzt (Branch gemergt), Emulatortest offen | aus Netzprotokoll #58, 30 Tage (Vorschlag E-14a offen) |
-| Entsperr-Chronik | `f/auswerter` | umgesetzt (Branch gemergt), Emulatortest offen | aus Sicherheitsprotokoll #9 |
-| Leihnutzer | `f/nutzer` | umgesetzt (Branch gemergt), Emulatortest offen | ephemerer Nebennutzer mit PIN, Ereignisart `LEIHNUTZER` |
-| B-1 N14 Direct Boot | `f/automatik` | umgesetzt (Branch gemergt), Emulatortest offen | `RichtlinienEmpfaenger` directBootAware, DE-Puffer |
+| Installer-Herkunft | `f/waechter` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | Wächter `INSTALLER_HERKUNFT`, Ereignisart `INSTALLER_AUFFAELLIG` |
+| Bluetooth-Kopplung | `f/waechter` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | Wächter `BLUETOOTH_KOPPLUNG`, nur gesalzene Prüfwerte; echte Kopplung nur am Core-M6 |
+| Tracker-Scan | `f/waechter` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | Wächter `TRACKER_SCAN`, eigene Liste mit 97 Signaturen, Ereignisart `TRACKER_NEU` |
+| Kamera bei Sperre | `f/automatik` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | `Einstellwerte.kameraBeiSperre`, `camera_dpm` als Laufzeitziel |
+| Mobilfunkdaten je App | `f/proapp` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | `setMeteredDataDisabledPackages` |
+| Browser härten | `f/proapp` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | festes Chromium-Policy-Profil, `setApplicationRestrictions` |
+| System-Apps pausierbar | `f/proapp` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | Filter „System“, L3-Schutzliste unverändert, kein Rechte-Verweigern |
+| Netzverkehr (Domains je App) | `f/auswerter` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | aus Netzprotokoll #58, 30 Tage (Vorschlag E-14a offen) |
+| Entsperr-Chronik | `f/auswerter` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | aus Sicherheitsprotokoll #9 |
+| Leihnutzer | `f/nutzer` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | ephemerer Nebennutzer mit PIN, Ereignisart `LEIHNUTZER` |
+| B-1 N14 Direct Boot | `f/automatik` | umgesetzt, Emulatortest 16.10.2026 grün (RUNDE2) | `RichtlinienEmpfaenger` directBootAware, DE-Puffer |
 | B-3 Übersetzung | `f/nutzer` | umgesetzt (Branch gemergt, teilweise), Emulatortest offen | Startseite und Export-Seite; Restliste in `docs/changelog-teile/nutzer.md` §6 |

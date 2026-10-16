@@ -220,21 +220,21 @@ SSID-Allowlist), Rest von **F3** (N16 OTA-Hinweis). Weiter offen mit Nutzerentsc
 
 ### 7.2 Nachtrag 16.10.2026 – Feature-Runde 2 (Details `CHANGELOG.md` „Unveröffentlicht nach 0.9.8“)
 
-Alle Punkte: **umgesetzt, Emulatortest offen** (Testschritte in `docs/changelog-teile/<name>.md` Abschnitt 3; nichts
+Alle Punkte: **umgesetzt, Emulatortest 16.10.2026 grün** (`docs/GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`) (Testschritte in `docs/changelog-teile/<name>.md` Abschnitt 3; nichts
 am Core-M6 geprüft). Damit sind aus Abschnitt 2 dieser Datei zusätzlich erledigt: **F5** (Bluetooth-Kopplungs-Wächter,
 mit eigener Ereignisart statt `KENNUNG_GEAENDERT`) und **F4** um die Kamera ergänzt.
 
 | Bereich | Funktion | Status |
 |---|---|---|
-| Wächter | **Installer-Herkunft:** meldet Apps aus unbekannten Quellen (Hinweis) und einen Wechsel des Installers (Warnung); bekannte Quellen F-Droid, Droid-ify, Neo Store, Obtainium, Aurora Store, Google Play; je App mit PIN bestätigen. | umgesetzt, Emulatortest offen |
-| Wächter | **Bluetooth-Kopplung:** neue Kopplung = Warnung, entkoppelt = Hinweis; nur gesalzene Kurzkennungen, keine Namen oder Adressen. | umgesetzt, Emulatortest offen |
-| Wächter | **Tracker-Scan:** findet bekannte Tracker-Bibliotheken im App-Code (offline, eigene Liste mit 97 Signaturen); Hinweis, wenn ein Update neue Tracker bringt. | umgesetzt, Emulatortest offen |
-| Automatik / Diebstahl-Sperre | **Kamera bei Sperre abschalten** – optional, Standard aus; Kamera für alle Apps aus, solange das Gerät gesperrt ist, beim Entsperren wieder an. Mit „Kamera sperren“ dauerhaft an ohne Wirkung. Keine Kamera-Schnelltaste und keine Videoanrufe bei gesperrtem Gerät. | umgesetzt, Emulatortest offen |
-| Pro-App-Menü | **Mobilfunkdaten je App sperren** (nur gemessene Netze; im Heim-WLAN weiter Netz). | umgesetzt, Emulatortest offen |
-| Pro-App-Menü | **Browser härten:** festes Datenschutz-Profil für Chromium-Browser per Managed Configuration (sichtbar unter chrome://policy). | umgesetzt, Emulatortest offen |
-| Pro-App-Menü | **Auch System-Apps pausieren** (Filter „System“; Notruf-, Telefonie- und Systempakete geschützt). | umgesetzt, Emulatortest offen |
-| Protokoll | **Netzverkehr** – welche Domains jede App anfragt, neu seit Grundlinie markiert (Experte, braucht `network_logging`). | umgesetzt, Emulatortest offen |
-| Protokoll | **Entsperr-Chronik** – Entsperrungen und Fehlversuche je Tag, nachts hervorgehoben (braucht `security_logging`). | umgesetzt, Emulatortest offen |
-| Einstellungen / Kacheln | **Leihnutzer** – Ein leerer Nutzer für Grenze, Werkstatt oder zum Verleihen. Start mit PIN (Seite oder Schnelleinstellungs-Kachel); Android verwirft ihn samt Daten beim Abmelden, beim Wechsel zurück oder beim nächsten Neustart. Zurück über den Nutzerwechsel (setzt „Mehrere Nutzer“ voraus) oder einen Neustart. Nicht möglich bei aktivem Kiosk, gesperrtem Nutzerwechsel oder wenn schon ein anderer Nutzer existiert. | umgesetzt, Emulatortest offen |
-| Befund B-1 | **N14 Direct Boot:** Rückrufe der Policy-Engine vor der ersten Entsperrung werden gepuffert und danach ausgewertet. | umgesetzt, Emulatortest offen |
-| Befund B-3 | **Englische Oberfläche:** Startseite und Export-Seite ohne deutsche Kern-Texte (Restliste offen). | teilweise umgesetzt, Emulatortest offen |
+| Wächter | **Installer-Herkunft:** meldet Apps aus unbekannten Quellen (Hinweis) und einen Wechsel des Installers (Warnung); bekannte Quellen F-Droid, Droid-ify, Neo Store, Obtainium, Aurora Store, Google Play; je App mit PIN bestätigen. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Wächter | **Bluetooth-Kopplung:** neue Kopplung = Warnung, entkoppelt = Hinweis; nur gesalzene Kurzkennungen, keine Namen oder Adressen. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Wächter | **Tracker-Scan:** findet bekannte Tracker-Bibliotheken im App-Code (offline, eigene Liste mit 97 Signaturen); Hinweis, wenn ein Update neue Tracker bringt. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Automatik / Diebstahl-Sperre | **Kamera bei Sperre abschalten** – optional, Standard aus; Kamera für alle Apps aus, solange das Gerät gesperrt ist, beim Entsperren wieder an. Mit „Kamera sperren“ dauerhaft an ohne Wirkung. Keine Kamera-Schnelltaste und keine Videoanrufe bei gesperrtem Gerät. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Pro-App-Menü | **Mobilfunkdaten je App sperren** (nur gemessene Netze; im Heim-WLAN weiter Netz). | umgesetzt, Emulatortest 16.10.2026 grün |
+| Pro-App-Menü | **Browser härten:** festes Datenschutz-Profil für Chromium-Browser per Managed Configuration (sichtbar unter chrome://policy). | umgesetzt, Emulatortest 16.10.2026 grün |
+| Pro-App-Menü | **Auch System-Apps pausieren** (Filter „System“; Notruf-, Telefonie- und Systempakete geschützt). | umgesetzt, Emulatortest 16.10.2026 grün |
+| Protokoll | **Netzverkehr** – welche Domains jede App anfragt, neu seit Grundlinie markiert (Experte, braucht `network_logging`). | umgesetzt, Emulatortest 16.10.2026 grün |
+| Protokoll | **Entsperr-Chronik** – Entsperrungen und Fehlversuche je Tag, nachts hervorgehoben (braucht `security_logging`). | umgesetzt, Emulatortest 16.10.2026 grün |
+| Einstellungen / Kacheln | **Leihnutzer** – Ein leerer Nutzer für Grenze, Werkstatt oder zum Verleihen. Start mit PIN (Seite oder Schnelleinstellungs-Kachel); Android verwirft ihn samt Daten beim Abmelden, beim Wechsel zurück oder beim nächsten Neustart. Zurück über den Nutzerwechsel (setzt „Mehrere Nutzer“ voraus) oder einen Neustart. Nicht möglich bei aktivem Kiosk, gesperrtem Nutzerwechsel oder wenn schon ein anderer Nutzer existiert. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Befund B-1 | **N14 Direct Boot:** Rückrufe der Policy-Engine vor der ersten Entsperrung werden gepuffert und danach ausgewertet. | umgesetzt, Emulatortest 16.10.2026 grün |
+| Befund B-3 | **Englische Oberfläche:** Startseite und Export-Seite ohne deutsche Kern-Texte (Restliste offen). | teilweise umgesetzt, Emulatortest 16.10.2026 grün |

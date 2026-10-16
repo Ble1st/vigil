@@ -35,7 +35,7 @@ N18 Mikrofon bei Sperre (`Einstellwerte.mikrofonBeiSperre`, Signal `AUDIOMODUS`)
 Nicht umgesetzt (Entscheidung nötig): N4 Always-on-VPN, N15 Advanced Protection (API 36), N17 IOC-Import (E-7),
 N19 Reset-Token (Sicherheitsinvariante), N22 Common-Criteria-Modus (destruktive Rücknahme). Dazu: Roborazzi-Gate
 (`verifyRoborazziDebug` in `tools/pruefen.sh`, leere Erstbilder behoben), Abhängigkeiten auf neuestem stabilen Stand,
-Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
+Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); Feature-Runde 2 am Emulator geprüft (`GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`, grün; Kachel-Befund B-4 behoben, Mobilfunkdaten nach Neuinstallation = Entscheidung 16); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
 
 **Feature-Runde 2 (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`; fünf Branches in `main`
 gemergt, Teilberichte samt Emulator-Testschritten `docs/changelog-teile/<name>.md`, offene Entscheidungen
