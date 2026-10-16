@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Vigil
 
-**Stand:** 13.10.2026 · Version 0.9.8
+**Stand:** 16.10.2026 · Version 0.9.8 und unveröffentlichte Änderungen danach
 
 Vigil ist ein privates Sicherheitsprojekt für ein einzelnes Android-Gerät (Device Owner). Diese
 Erklärung beschreibt, welche Daten die App verarbeitet, wo sie liegen und welche Rechte du hast.
@@ -22,12 +22,17 @@ Privates Projekt (`de.ble1st.vigil`). Kontakt über das Repository.
 | Boot-Integrität (Wächter N12) | fremdes System, entsperrten Bootloader oder Downgrade erkennen | aus einer frischen Hardware-Bestätigung (Key-Attestierung, kurzlebiger Schlüssel `vigil_boot_attest`, sofort gelöscht): Boot-Schlüssel- und Systemabbild-Hash (je Firmware für alle Geräte gleich, keine Gerätekennung), Bootloader-Sperre, Prüfstatus und Patchlevel – im Klartext nur in `waechter/bootgrundlinie.json` (intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert |
 | USB-Zubehör (Forensik-Schutz #26/#27) | vertrautes Zubehör erkennen | Schlüssel `vendorId:productId` bzw. `Hersteller|Modell` (nie eine Seriennummer): Klartext nur in der app-internen Zubehör-Liste zur Wiedererkennung; im Protokoll nur als Prüfwert |
 | Netzprotokoll (Wächter #58, nur Experte, Standard **aus**) | Netzaktivität des Geräts sichtbar machen | Zeitpunkt, **Paketname** der verursachenden App, Art (DNS-Anfrage oder Verbindung), **Zielhost** (angefragter DNS-Name bzw. Zieladresse) und **Port**; keine Nutzdaten, Antwortadressen einer DNS-Anfrage nur gezählt. Aufbewahrung **höchstens 7 Tage**, höchstens 5 000 Einträge; nicht Teil von Protokollkette und Export |
+| Auswertung „Netzverkehr“ (nur mit Netzprotokoll, Schalter „Domains aufzeichnen“, Standard an solange `network_logging` im Soll) | Welche Domains jede App anfragt, neue Domains erkennen | Paketname, angefragter Hostname, erstmals/zuletzt gesehen, Anzahl; je Tag nur die **Zahl** der Verbindungen ohne DNS-Namen – **keine** Adressen, Ports oder Inhalte. Interner Speicher (`waechter/netzverkehr.json`), ≤ 30 Tage, ≤ 300 Domains je App, ≤ 150 Apps; Löschung mit „Protokoll löschen“; nicht im Export, nicht im Backup |
+| Entsperr-Chronik (nur mit Sicherheitsprotokoll) | Entsperrungen und Fehlversuche nachvollziehen | Zeitpunkt, Art (entsperrt, Versuch ok/fehlgeschlagen, gesperrt), Methode (Displaysperre/Biometrie/unbekannt). Interner Speicher (`waechter/entsperrungen.json`), ≤ 30 Tage, ≤ 3 000 Einträge; nicht im Export, nicht im Backup |
+| Installer-Herkunft und Tracker-Scan (Wächter) | Apps aus unbekannten Quellen, Installer-Wechsel und Tracker-Bibliotheken erkennen | je installierter Nutzer-App der Paketname des installierenden, anstoßenden und Ursprungs-Installers sowie die IDs gefundener Tracker-Signaturen und der Prüfstand (Aktualisierungszeit, gekürzter Signaturdigest); lokal in `waechter/grundlinien.json`, nie übertragen |
+| Gekoppelte Bluetooth-Geräte (Wächter Bluetooth-Kopplung) | neue Kopplungen erkennen | nur ein gesalzener Prüfwert der Geräteadresse – weder Adresse noch Name; angezeigt wird eine 8-stellige Kurzkennung |
 | Anzeige auf dem Sperrbildschirm (Experte, Standard **aus**): Organisationsname, eigener Sperrbildschirm-Text (seit 0.9.7) | von dir eingegebener Text, den Vigil am Gerät setzt und wiederherstellt | Klartext **nur** im Soll-Speicher (`zustand/werte.json`, intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert (Länge + HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Text |
 | Zeitstempel, Wächter-Zustände, Gesundheit | Protokoll, Lagebericht, Wochenbericht | – |
 
 **Nie verarbeitet:** PINs und Wiederherstellungscodes (nur gehashte Werte, PBKDF2-HMAC-SHA256 mit
 Keystore-Pepper), Hardware-Gerätekennungen (keine Seriennummer des Geräts oder von Zubehör, keine
-ANDROID_ID, keine IMEI, keine MAC-Adresse, keine Werbe-ID), Standortdaten, Inhalte von Apps,
+ANDROID_ID, keine IMEI, keine MAC-Adresse – gekoppelte Bluetooth-Geräte nur als gesalzener Prüfwert –, keine
+Werbe-ID), Standortdaten, Inhalte von Apps,
 Benachrichtigungen, Kontakten oder Dateien.
 
 **Anzeige auf dem Sperrbildschirm (seit 0.9.7):** Den Organisationsnamen und den Sperrbildschirm-Text gibst du
@@ -52,9 +57,35 @@ liegen `Hersteller|Modell` bzw. `vendorId:productId` (Angaben, die das Zubehör 
 Seriennummer) im Klartext nur in der app-internen Zubehör-Liste; im Protokoll steht nur ein Prüfwert.
 Paketnamen stehen im Klartext in Meldungen und – im Experten-Netzprotokoll – im Netzprotokoll (siehe Tabelle).
 
+**Wächter Installer-Herkunft, Tracker-Scan, Bluetooth-Kopplung:** Vigil speichert lokal (nie übertragen) je
+installierter Nutzer-App den Paketnamen des installierenden, anstoßenden und Ursprungs-Installers sowie die IDs
+gefundener Tracker-Signaturen und den Prüfstand (Aktualisierungszeit, gekürzter Signaturdigest). Für gekoppelte
+Bluetooth-Geräte speichert Vigil nur einen gesalzenen Prüfwert der Geräteadresse – weder Adresse noch Name. Der
+Tracker-Scan liest die APK-Dateien der Apps nur lesend und lokal; es gibt keine Online-Abfrage. Die
+Tracker-Signaturliste ist eine eigene, fest eingebaute Liste allgemein bekannter Bibliotheks-Präfixe – ohne
+Fremddaten (keine Exodus-Daten, keine Online-Liste).
+
+**Pro-App-Menü:** `zustand/apps.json` enthält zusätzlich die Paketnamen der Apps mit gesperrten Mobilfunkdaten
+und der gehärteten Browser. Vigil liest und schreibt die App-Restriktionen der Browser nur auf dem Gerät; im
+Protokoll stehen Paketname und ggf. Policy-Namen, keine Werte des Nutzers. Vigil liest keinen Browserverlauf.
+
+**Leihnutzer:** Der Name des Leihnutzers wird nur an Android übergeben und nicht protokolliert; das Protokoll
+enthält nur „angelegt“/„gestartet“. Alle Daten im Leihnutzer verwirft Android beim Beenden; Vigil speichert dort
+nichts.
+
+**Neustart vor der ersten Entsperrung:** Vor der ersten Entsperrung nach einem Neustart puffert Vigil Rückrufe der
+Android-Richtlinienverwaltung im gerätegeschützten Speicher (`richtlinien_direktstart.json`, höchstens 50
+Einträge: Name der Richtlinie, Ergebniscode, Zeitpunkt – keine App-, Konto- oder Nutzerangaben). Die Datei wird
+nach der Entsperrung ausgewertet und geleert. Dieser Speicher ist schon vor der Entsperrung lesbar (für Android
+selbst bzw. mit Root-Rechten), deshalb liegen dort nur diese Metadaten.
+
+**Export:** Der Export enthält weder Netzprotokoll noch Netzverkehr noch Entsperr-Chronik (Domains und
+Entsperrzeiten verlassen das Gerät nie).
+
 ## Wo die Daten liegen
 
-- Ausschließlich im **internen Speicher der App** (`MODE_PRIVATE`).
+- Ausschließlich im **internen Speicher der App** (`MODE_PRIVATE`); einzige Ausnahme ist der kleine Puffer
+  `richtlinien_direktstart.json` im gerätegeschützten Speicher der App (siehe „Neustart vor der ersten Entsperrung“).
 - **Kein Backup:** `allowBackup=false`; `backup_rules.xml` und `data_extraction_rules.xml`
   schließen Cloud-Backup und Geräte-Transfer vollständig aus.
 - **Keine eigene Netzlogik:** Vigil baut selbst keine Verbindung auf (kein HTTP, kein NTP, keine
@@ -81,6 +112,9 @@ Paketnamen stehen im Klartext in Meldungen und – im Experten-Netzprotokoll –
 - Protokoll: selbstkürzend auf 2 000 Zeilen (plus Kürzungsvermerk), spätestens beim Löschen.
 - Netzprotokoll (nur wenn der Experten-Schalter an ist): höchstens 7 Tage und 5 000 Einträge; ältere
   Einträge werden bei jedem Abruf und im Tageslauf entfernt.
+- Auswertung Netzverkehr: höchstens 30 Tage nach letzter Sichtung einer Domain; Entsperr-Chronik: höchstens
+  30 Tage und 3 000 Einträge.
+- Puffer `richtlinien_direktstart.json`: bis zur ersten Entsperrung nach dem Neustart, dann geleert.
 - Grundlinien und Einstellungen: bis zur Änderung bzw. Deinstallation. Dazu gehören die beiden Anzeigetexte (Leeren
   oder „Auf Systemstandard zurücksetzen“ löscht sie aus dem Soll-Speicher).
 - Archivierte Ketten (nur nach einem Schlüsselausweg, E-38): bis zum Löschen.
@@ -90,7 +124,9 @@ Paketnamen stehen im Klartext in Meldungen und – im Experten-Netzprotokoll –
 - **Auskunft und Datenübertragbarkeit (Art. 15, 20):** signierter Export
   (Einstellungen → Export) mit Protokoll, Lagebericht und Signatur.
 - **Löschung (Art. 17):** „Protokoll löschen“ auf der Protokoll-Seite (mit PIN) löscht Protokoll, Kopf,
-  archivierte Ketten **und das Netzprotokoll** endgültig; die Deinstallation löscht alle übrigen App-Daten.
+  archivierte Ketten, **das Netzprotokoll und die Auswertung „Netzverkehr“** endgültig (die Entsperr-Chronik
+  bleibt wie das gesicherte Sicherheitsprotokoll, aus dem sie stammt, bis höchstens 30 Tage bestehen); die
+  Deinstallation löscht alle übrigen App-Daten.
   (Erst mit der Änderung vom 13.10.2026, nach Version 0.9.6, ist das Netzprotokoll Teil dieser Löschung; in
   0.9.6 und früher blieb es bis zu 7 Tage bzw. bis zur Deinstallation bestehen.)
 - **Berichtigung (Art. 16):** Die beiden Anzeigetexte kannst du jederzeit ändern oder leeren (mit PIN); sonst nicht
@@ -107,6 +143,9 @@ des eigenen Geräts); bei rein privater Nutzung die Haushaltsausnahme (Art. 2 Ab
 | Wächter (#1–#43, #58, #68) | Ereignisse, Zustände, Prüfwerte | interner Speicher | bis Löschung/Kürzung |
 | Protokoll | verkettete, ECDSA-signierte Zeilen | interner Speicher | 2 000 Zeilen (Kürzung) |
 | Netzprotokoll (Experte, Standard aus) | Zeitpunkt, Paketname, Zielhost, Port | interner Speicher (`waechter/netzprotokoll.jsonl`) | ≤ 7 Tage, ≤ 5 000 Einträge; Löschung mit „Protokoll löschen“ |
+| Auswertung „Netzverkehr“ (nur mit Netzprotokoll, Schalter „Domains aufzeichnen“, Standard an solange `network_logging` im Soll) | Paketname, angefragter Hostname, erstmals/zuletzt gesehen, Anzahl; je Tag nur die **Zahl** der Verbindungen ohne DNS-Namen – **keine** Adressen, Ports oder Inhalte | interner Speicher (`waechter/netzverkehr.json`) | ≤ 30 Tage, ≤ 300 Domains je App, ≤ 150 Apps; Löschung mit „Protokoll löschen“; nicht im Export, nicht im Backup |
+| Entsperr-Chronik (nur mit Sicherheitsprotokoll) | Zeitpunkt, Art (entsperrt, Versuch ok/fehlgeschlagen, gesperrt), Methode (Displaysperre/Biometrie/unbekannt) | interner Speicher (`waechter/entsperrungen.json`) | ≤ 30 Tage, ≤ 3 000 Einträge; nicht im Export, nicht im Backup |
+| Rückrufe der Richtlinienverwaltung vor der ersten Entsperrung | Name der Richtlinie, Ergebniscode, Zeitpunkt | gerätegeschützter Speicher (`richtlinien_direktstart.json`) | ≤ 50 Einträge, nach der Entsperrung geleert |
 | Prüfung des Privaten-DNS-Anbieters | TLS-Handshake zum gewählten DNS-Anbieter (Port 853), keine Nutzdaten gespeichert | Netz, vom System ausgelöst | nur beim Setzen der Richtlinie |
 | Export | Kopie von Protokoll + Lagebericht, öffentlicher Protokollschlüssel + Attestierungskette (N13) | vom Nutzer gewähltes Ziel | Nutzer bestimmt |
 | PIN und Codes | gehashte Werte + Keystore-Pepper | Keystore + interner Speicher | bis Änderung/Deinstallation |

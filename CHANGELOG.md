@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht nach 0.9.8 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate – 16.10.2026
+## Unveröffentlicht nach 0.9.8 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate, Feature-Runde 2 (Wächter, Kamera, Pro-App, Auswerter, Leihnutzer) – 16.10.2026
 
 - **Roborazzi-Referenzbilder und Gate:** `tools/pruefen.sh` führt jetzt `verifyRoborazziDebug` aus (bisher wurde
   nur aufgenommen, nie verglichen). Dabei fielen 16 seit 0.9.7/0.9.8 veraltete Referenzen auf (Suche und Filter im
@@ -135,6 +135,205 @@ espresso 3.7.0, Spotless 8.10.4, ktlint 1.8.0. detekt bleibt 1.23.8 (2.0 nur als
   positiver Nachweis nur am Core-M6. **B-3 (alt)** Wächtername in der Ausfall-Zeile der Startseite und die
   Export-Erinnerung erscheinen deutsch in englischer Oberfläche (nicht behoben).
 - Debug-Receiver `AutomatikDebugReceiver automatik_werte`: neue Extras `--ez hotspot` und `--ez mikrofon`.
+
+**Feature-Runde 2 (16.10.2026, Branches `f/waechter`, `f/automatik`, `f/proapp`, `f/auswerter`, `f/nutzer`, in `main`
+gemergt; Emulatortest offen, Testschritte je Teil in `docs/changelog-teile/<name>.md` Abschnitt 3, offene
+Entscheidungen gesammelt in `docs/changelog-teile/ENTSCHEIDUNGEN.md`):**
+
+- **Ereignisarten 30 → 34, ausdrücklich beauftragt:** neu `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`
+  (`f/waechter`) und `LEIHNUTZER` (`f/nutzer`). KONZEPT §6.5 („keine neue Ereignisart ohne Nutzerentscheidung“)
+  verlangt dafür eine Nutzerentscheidung – der Nutzerauftrag vom 16.10.2026 gilt als diese. Konsist-Zähler
+  `ANZAHL_EREIGNISARTEN`/`ANZAHL_ARTEN` = 34 (`ArchitekturTest`), exhaustive `when` (Meldetexte, Kerntexte,
+  Reaktionstexte, Reaktionstabelle, Simulator) beim Merge beider Seiten nachgezogen. Die Aufzählung `Waechter`
+  (`kern/waechter/Waechter.kt`) wächst um drei auf **45** Einträge (`INSTALLER_HERKUNFT`, `BLUETOOTH_KOPPLUNG`,
+  `TRACKER_SCAN`).
+
+**Wächter (`f/waechter`):**
+
+- **Neue Ereignisarten der Wächter:** `INSTALLER_AUFFAELLIG` (Standard WARNUNG, Pflicht `paket` + `befund`),
+  `BLUETOOTH_KOPPLUNG` (WARNUNG, Pflicht `richtung` + `kennung`) und `TRACKER_NEU` (HINWEIS, Pflicht `paket`, fein
+  nach `befund`). Erlaubte Reaktionen: Installer/Tracker wie App-Arten (`MIT_PAKET`), Bluetooth voll; Standard bei
+  allen dreien **nur Melden**. Meldetexte (de/en), Reaktionstexte und Simulator-Fälle (`SimulatorHerkunft`)
+  nachgezogen.
+- **Wächter „Installer-Herkunft“ (`INSTALLER_HERKUNFT`):** Der eine App-Leser der App-Wächter liest jetzt zusätzlich
+  `InstallSourceInfo` (installierend, anstoßend, Ursprung), `lastUpdateTime` und die APK-Pfade. Positivliste:
+  `org.fdroid.fdroid`, `org.fdroid.basic`, `com.looker.droidify`, `com.machiav3lli.fdroid`, `dev.imranr.obtainium`,
+  `com.aurora.store`, `com.android.vending` und Vigil selbst. Je Nutzer-App merkt sich die Grundlinie den
+  Installer beim ersten Sehen (`waechter/grundlinien.json`, Merkmal `g=|a=|u=|j=|b=|m=` je Paket). Fremde Herkunft
+  (auch `null`/Paketinstaller/adb) ist ein **Hinweis**, ein **Wechsel** des Installers gegenüber der Grundlinie eine
+  **Warnung**; ein weiterer Wechsel meldet erneut, Abwarten löscht den Befund nicht. „Als bekannt bestätigen“ je App
+  nur mit **frischer PIN** (`Dienste.eintragBestaetigen` → `Nachweisstelle.mitPin` → `Waechterlauf.bestaetigen`).
+  System-Apps und Vigil selbst sind ausgenommen. Auslöser: Paket neu/ersetzt/entfernt und der 6-h-Lauf.
+- **Wächter „Bluetooth-Kopplung“ (`BLUETOOTH_KOPPLUNG`):** liest `BluetoothAdapter.getBondedDevices()` (Recht
+  `BLUETOOTH_CONNECT`, das Vigil sich als Device Owner ohnehin selbst gewährt, E-67 – kein neues Recht). Gespeichert
+  wird **nie** Adresse oder Name, nur ein gesalzener Prüfwert (`Pruefsalz`, 16 Hex) je Gerät; Anzeige und Meldung
+  nennen nur die 8-stellige Kurzkennung. Neu gekoppelt ⇒ Warnung, entkoppelt ⇒ Hinweis; Bluetooth aus ⇒ kein
+  Vergleich, Grundlinie bleibt. Ohne Recht ⇒ Ausfall, nie „leer“. „Grundlinie übernehmen“ mit PIN. Sofort-Auslöser:
+  `BluetoothDevice.ACTION_BOND_STATE_CHANGED` im Prozessanker (Signal `BLUETOOTH_KOPPLUNG` ohne Gerätedaten), dazu
+  der 6-h-Lauf.
+- **Wächter „Tracker-Scan“ (`TRACKER_SCAN`):** eigene Signaturliste (`kern/waechter/Trackersignaturen.kt`, 97
+  allgemein bekannte SDK-Paketpräfixe in sechs Kategorien: Analyse, Werbung, Absturzberichte, Profilbildung,
+  Standort, Identifikation; keine Exodus-Daten, keine Online-Liste). Ein reiner DEX-Leser in `:kern`
+  (`Dexleser`, liest nur Kopf, `string_ids` und `type_ids`, streamend, mit Grenzprüfungen; kaputte Dateien ⇒
+  `Dexfehler`) wertet jede `classes*.dex` der Basis- und Split-APKs aus (`:waechter/ApkTrackerScanner`, `ZipFile`,
+  nichts wird entpackt). Zwischenspeicher je Paket (`lastUpdateTime` + Signaturdigest) in
+  `waechter/grundlinien.json` – gescannt werden nur neue oder geänderte Apps. Zeitbudget **10 s je Lauf** auf dem
+  Strang (erste App bis 30 s), Rest bleibt „ausstehend“ und wird eine Minute später fortgesetzt. Über 150 MB,
+  Zeitlimit oder unlesbar ⇒ „nicht geprüft“, nie „ohne Tracker“. Die Erstinventur erzeugt **keine** Ereignisse;
+  ein Ereignis `TRACKER_NEU` (Hinweis) gibt es nur, wenn eine Neuinstallation oder ein Update **neue** Signaturen
+  bringt. Die Zusammenfassung („n Apps mit Trackern (m Signaturen) …“) steht als Wächter-Zustand, wenn sie sich
+  ändert. Standard nur Nutzer-Apps.
+- **Wächter-Seite:** die drei Wächter stehen im Abschnitt K-B; eigene Detailansichten statt der Rohgrundlinie
+  (Installer: offene Apps mit „Als bekannt bestätigen (mit PIN)“ und alle Apps mit Installer; Bluetooth: Anzahl
+  und Kurzkennungen; Tracker: Bilanz, Apps mit Tracker-Namen und Kategorien, nicht geprüfte Apps, Quelle der
+  Liste). Zustand: offener Installer-Wechsel = Warnung, nur fremde Herkunft = Hinweis; Apps mit Trackern = Hinweis.
+  Texte de/en in `strings_installer.xml`, `strings_bluetooth.xml`, `strings_tracker.xml`. Neue
+  Roborazzi-Referenzen `waechter_installer`, `waechter_bluetooth`, `waechter_tracker` (hell/dunkel).
+- **Debug-Befehle** (`WaechterDebugReceiver`, neu `HerkunftDebugBefehle`): `grundlinie_zuruecksetzen --es id <W>`,
+  `installer_bestaetigen --es paket <p>` (ohne PIN, Debug), `tracker_scan --es paket <p>`, `tracker_bilanz`,
+  `bt_lesen`, `simulieren --es art <ART>`.
+
+**Automatik (`f/automatik`):**
+
+- **Kamera bei Sperre abschalten (Automatik, Zugabe zur Diebstahl-Sperre):** neuer Automatik-Wert
+  `kameraBeiSperre` (Standard aus, Seite Automatik → Diebstahl-Sperre, Ändern mit PIN wie „Mikrofon bei Sperre“,
+  gespeichert in `werte.json`; ältere Dateien ohne Feld ⇒ aus). Solange die Diebstahl-Sperre steht (Display aus bei
+  gesperrtem Gerät, nach der Keyguard-Nachprüfung, Boot fail-closed), schaltet Vigil die Kamera global ab
+  (`setCameraDisabled`) und beim Entsperren wieder an (`kern/automatik/Kamerasperre`). Ziel ist die Katalog-ID
+  `camera_dpm` als **Laufzeitwirkung** mit Besitzer Diebstahl-Sperre – der Soll ändert sich nie. Steht `camera_dpm`
+  („Kamera sperren“) im Soll, erzeugt der Automat keinen Befehl, und der Laufzeitpfad nimmt die Soll-Kamera nie
+  zurück (er gibt höchstens den Besitz ab). Der Soll-Abgleich (6-h-Lauf, Boot-Abgleich) bewertet besitz-bewusst wie
+  bei `usb_file_transfer` der USB-Auto-Sperre: die temporär abgeschaltete Kamera ist weder „zuviel“ noch abweichend,
+  und der Abgleich schaltet ohnehin nur Soll-IDs ein. Fehlerbild wie beim Mikrofon: ein nicht wirksames Abschalten
+  ist nur eine Abweichungszeile im Protokoll, ein gescheitertes Wiedereinschalten ein Ausfall (Warnung) und wird im
+  nächsten Lauf (Display an/aus, Nachprüfung, 6-h-Takt) wiederholt. Kein Anruf-Bezug: Videotelefonie am
+  Sperrbildschirm ist kein Ziel (dokumentiert im Hinweistext). Eigenschaftstest (600 Folgen): nie aktiv bei Wert aus,
+  nach `ENTSPERRT` frei, nie Rücknahme/Besitz bei `camera_dpm` im Soll. Debug: `automatik_werte --ez kamera true`.
+
+**Pro-App-Menü (`f/proapp`):**
+
+- **Pro-App-Menü, Mobilfunkdaten je App sperren:** Neuer Abschnitt „Mobilfunkdaten“ auf der Detailseite jeder App
+  (`setMeteredDataDisabledPackages`, API 28, Device Owner): die App bekommt auf gemessenen Netzen (Mobilfunk,
+  als gebührenpflichtig markiertes WLAN) kein Netz, im Heim-WLAN weiter. Sperren ist eine Verschärfung (ohne PIN,
+  Prüfstelle L3 wie beim Pausieren), Freigeben eine Lockerung (frischer Nachweis, nur Oberfläche). Weil Android die
+  ganze Liste ersetzt, liest der Pfad zuerst `getMeteredDataDisabledPackages`, bildet Vereinigung/Differenz
+  (Fremdeinträge bleiben) und schreibt dann vollständig; ist die Liste nicht lesbar, schreibt er nichts (FEHLER).
+  Rücklesen je Paket: nicht in der Liste ⇒ ABWEICHUNG, von Android im Rückgabewert abgelehnt ⇒ ABWEICHUNG, nicht
+  lesbar ⇒ UNLESBAR; der Merker (`paket#MOBILDATEN`) bleibt dann stehen. Soll in `apps.json`
+  (`mobildatenGesperrt`); der App-Abgleich (Dienststart, 6 h, Paket-Signale) setzt eine verlorene Sperre über
+  den Pfad nach (Herkunft REAKTION, `SOLL_ABWEICHUNG`), zieht bei Merker nach und lockert nie. Deinstallation
+  ⇒ Eintrag verlässt das Soll (wie Pausieren).
+- **Pro-App-Menü, Browser härten:** Bei neun Chromium-Browsern (`com.android.chrome`, `org.chromium.chrome`,
+  `app.vanadium.browser`, `org.bromite.bromite`, `org.cromite.cromite`, `com.brave.browser`,
+  `com.vivaldi.browser`, `com.kiwibrowser.browser`, `com.microsoft.emmx`) setzt „Browser härten“ ein **festes**
+  Chrome-Enterprise-Policy-Profil als App-Restriktion (`setApplicationRestrictions`): Passwortspeicher, Autofill
+  (Adressen, Karten), Browser-Anmeldung (`BrowserSignin=0`), Sync, Nutzungsstatistik, URL-Datenerhebung,
+  Suchvorschläge, Werbung aus; `HttpsOnlyMode=force_enabled`, `DnsOverHttpsMode=automatic`,
+  `BlockThirdPartyCookies`, `SitePerProcessAndroid`, Standort „nachfragen“ (3), Benachrichtigungen blockiert (2),
+  Entwicklertools und Remote-Debugging aus. Edge bekommt nur die gemeinsamen Schlüssel. Bewusst nicht gesetzt:
+  Inkognito, Safe Browsing, Übersetzen, PDF, WebRTC-IP-Handling (Begründung in `kern/waechter/Browserhaertung`).
+  Fremde Schlüssel im Bündel bleiben beim Härten und Zurücknehmen erhalten; besteht das Bündel nur aus Vigils
+  Schlüsseln, ist es nach dem Zurücknehmen leer. Rücklesen Schlüssel für Schlüssel (`getApplicationRestrictions`);
+  abweichende Policy-Namen stehen in der Schrittzeile. Soll `browserGehaertet`, Abgleich und Deinstallation wie
+  bei den Mobilfunkdaten. Die Werte-↔-Bundle-Übersetzung (`geraet/Browserbuendel`) schreibt nie ein halb
+  übersetztes Bündel (unbekannte Typen ⇒ `Fremdwert` ⇒ FEHLER vor dem Setzen).
+- **Pro-App-Menü, System-Apps pausierbar:** Die Apps-Liste enthält jetzt auch vorinstallierte System-Apps,
+  gekennzeichnet („System-App“) und standardmäßig ausgeblendet – neuer Filter-Chip „System“; unter „Pausiert“ und
+  „Abweichung“ erscheinen sie immer (kein Eingriff bleibt unsichtbar). System-Apps lassen sich pausieren (Hinweis
+  „System-App – Pausieren kann Gerätefunktionen stören; Notruf-, Telefonie- und Systempakete sind geschützt.“), ihre
+  Mobilfunkdaten sperren und – bei Chromium – härten; die Prüfstelle L3 bleibt unverändert die Schutzliste
+  (Einstellungen, SystemUI, Telefonie, GMS, Launcher, Dialer, Tastatur, Installer, Notfallpakete, Vigil). **Rechte
+  verweigern bietet die Seite für System-Apps nicht an** (zurückgeben schon). Lehnt Android das Pausieren ab
+  (Rückgabe von `setPackagesSuspended`), steht in der Schrittzeile „– von Android abgelehnt“ (Ergebnis FEHLER,
+  Merker bleibt). Die App-Prüfung ignoriert System-Apps weiter (keine Befunde).
+- **Debug:** `AenderungDebugReceiver` kennt `mobildaten`, `browser`, `proapp_lesen` (`--es paket`, `--ez ziel`).
+
+**Auswerter (`f/auswerter`, kein neuer Wächter, keine neue Ereignisart):**
+
+- **Auswerter „Netzverkehr“ (Domains je App):** Jeder vom Netzprotokoll (#58, `network_logging`) abgeholte Stapel
+  geht zusätzlich an `kern/auswertung/Netzverkehr` und wird in `waechter/netzverkehr.json`
+  (`:daten/NetzverkehrSpeicher`) gezählt: je App die angefragten Hostnamen (`DnsEvent.hostname`, vereinheitlicht)
+  mit erstmals/zuletzt/Anzahl, dazu je Tag nur die **Zahl** der Verbindungen ohne DNS-Namen – `:geraet/Netzprotokolle`
+  vergleicht die Zieladresse einer `ConnectEvent` im Speicher mit den DNS-Antworten **desselben Stapels**
+  (neues Feld `Netzeintrag.ohneName`, Loopback zählt nicht); Adressen und Ports landen nicht in der Auswertung.
+  Fenster statt Löschfunktion: jedes Schreiben beschneidet auf 30 Tage (nach `zuletzt`), 300 Domains je App, 150
+  Apps; der 6-h-Lauf (`Netzverkehrdienst.pflegen`) wendet das Fenster auch ohne neuen Stapel an.
+  **Grundlinie:** Knopf „Grundlinie jetzt festlegen“ (frische PIN) friert die Domains je App ein, danach ist jede
+  weitere Domain „neu seit Grundlinie“ und wird je Stapel gezählt; ohne Grundlinie lernt der Auswerter 7 Tage ab dem
+  ersten Stapel und legt sie dann selbst fest (Zeitpunkt entscheidet, nicht der Lauf). **Schalter „Domains
+  aufzeichnen“** (Standard: an, solange `network_logging` im Soll ist; unlesbares Soll ⇒ aus; Umschalten nur mit
+  PIN; Zeile SICHERHEIT ohne Domains). Seite „Netzverkehr“: App-Liste (Name, Domains, davon neu, Verbindungen ohne
+  Namen), Detail je App (zuletzt gesehen zuerst, Markierung „neu“, Filter „Nur neue“), Hinweise zu den Grenzen.
+  Kein Ereignis je Domain, keine Domain im Log/Protokoll. **Datenschutz:** `netzverkehr.json` ist nicht im Export
+  (Konsist `AuswerterRegelnTest`), nicht im Backup und wird mit „Protokoll löschen“ (E-108) zusammen mit dem
+  Netzprotokoll entfernt. Die 30 Tage gehen über die 7 Tage von E-14 hinaus – Vorschlag E-14a, Entscheidung des
+  Autors offen.
+- **Entsperr-Chronik:** Die Ablage des Wächters `SICHERHEITSPROTOKOLL` ist in `Dienste` mit
+  `Entsperrdienst.ablage(...)` umhüllt – alles, was der Wächter sichert (laufend und vor dem Neustart), geht auch an
+  `kern/auswertung/Entsperrchronik`: `KEYGUARD_DISMISSED` = entsperrt, `KEYGUARD_DISMISS_AUTH_ATTEMPT` = Versuch
+  ok/fehlgeschlagen mit Methode, `KEYGUARD_SECURED` = gesperrt. Methode laut SDK-Doku `SecurityLog`
+  (compileSdk 37): Feld [1] **1 = starke Methode (PIN/Muster/Passwort), 0 = sonst (Biometrie)** – nicht „2 =
+  Biometrie“; `KEYGUARD_DISMISSED` übernimmt die Methode eines erfolgreichen Versuchs ≤ 10 s davor. Speicher
+  `waechter/entsperrungen.json` (`:daten/EntsperrSpeicher`), Fenster 30 Tage / 3 000 Einträge, Doppelte fallen weg.
+  Seite „Entsperr-Chronik“: Tagesübersicht (Datum, Entsperrungen, Fehlversuche, erste/letzte Entsperrung, davon
+  nachts 23–6 Uhr Ortszeit als Badge), Detail je Tag als Liste; Hinweis „braucht `security_logging`, vor dem
+  Einschalten keine Daten“.
+- **Debug:** neuer `AuswerterDebugReceiver` (nur `src/debug`, DUMP): `netzverkehr_einspeisen`,
+  `netzverkehr_grundlinie`, `netzverkehr_pflegen`, `netzverkehr_stand`, `entsperr_einspeisen`, `entsperr_stand`.
+- **Tests:** `:kern` `NetzverkehrTest` (11, inkl. Eigenschaft Obergrenzen/Fenster), `EntsperrchronikTest` (5);
+  `:daten` `AuswerterSpeicherTest` (4: Roundtrip, keine Adresse/Port in der Datei, Fenster, unlesbar heilt, nicht im
+  Export, „Protokoll löschen“); `:ui` `AuswerterComposeTest` (7, u. a. Grundlinie nur mit PIN gegen echte
+  `Nachweisstelle`), Roborazzi `netzverkehr`, `netzverkehr_app`, `entsperrchronik`, `entsperr_tag` hell/dunkel (neu,
+  feste Zone Europe/Berlin); Konsist `AuswerterRegelnTest` (3: Aufbewahrung ≤ 30 als Konstante, Speicher nur durch
+  das Fenster, Export kennt beide Dateien nicht).
+
+**Nutzer/Leihnutzer (`f/nutzer`):**
+
+- **Leihnutzer (ephemerer Nebennutzer für Grenze, Werkstatt, Verleihen):** Neue Seite *Einstellungen › Leihnutzer*
+  und QS-Kachel „Leihnutzer“. Mit frischer PIN (`Nachweisstelle.mitPin`) legt Vigil als Device Owner einen leeren
+  Nutzer an (`createAndManageUser` mit genau `MAKE_USER_EPHEMERAL | SKIP_SETUP_WIZARD`, Name frei, Vorgabe „Gast“,
+  höchstens 40 Zeichen, einzeilig) und wechselt hinein (`switchUser`). Android verwirft ihn samt Daten beim
+  Abmelden, beim Wechsel zurück und spätestens beim nächsten Neustart; Vigil ruft nie `removeUser` auf (Konsist
+  „kein Löschcode“ erfasst jetzt auch `removeUser`). Ein vorhandener eigener Leihnutzer wird nicht verdoppelt –
+  der Knopf wechselt dann nur hinein. Fail-closed mit „Nicht möglich – Vigil änderte nichts: …“: Lage unlesbar,
+  nicht im Hauptnutzer, kein Device Owner, Gerät ohne Mehrnutzer, Kiosk aktiv, `no_user_switch` (sonst fehlte der
+  Rückweg), ein anderer (fremder) Nebennutzer existiert, Nutzerlimit (von Android beim Anlegen gemeldet,
+  `USER_OPERATION_ERROR_MAX_USERS`), Name ungültig, Android lehnt ab. `add_user` im Soll hindert nicht (der Device
+  Owner legt an der Restriktion vorbei an, AOSP `createUserEvenWhenDisallowed`); Vigil hebt nie eine Restriktion
+  auf. Regeln in `kern/nutzer/Leihnutzer.kt` (`Leihnutzerregel`, `Leihnutzerstart`), Systemaufrufe nur in
+  `:geraet/Leihnutzer.kt`.
+- **Grundschutz im Leihnutzer:** Startet Vigil im Nebennutzer (dort Profile Owner), setzt es lokal und idempotent
+  genau `no_install_unknown_sources`, `no_debugging_features`, `no_config_credentials` – sonst nichts. Im
+  Nebennutzer laufen keine Dienste, Wächter, Takte, Alarme oder Boot-Abgleiche (`LaufzeitWirt.betrieb = false`),
+  alle Kacheln sind „nicht verfügbar“, die App zeigt nur die Seite „Das ist ein Leihnutzer“ mit Rückweg-Hinweis.
+- **Neue Ereignisart `LEIHNUTZER`** (Hinweis, Pflichtfeld `schritt` = `angelegt`/`gestartet`, nie der Name):
+  Reaktion nur `MELDEN` (in `AUSNAHMEN_GRUNDMENGE` – eine Reaktion während des Nutzerwechsels würde den
+  Hauptnutzer ändern), Meldetitel „Leihnutzer angelegt“/„Leihnutzer gestartet“ (de/en). `onUserAdded` (W-11)
+  meldet den eigenen, binnen 2 Minuten mit PIN angelegten Leihnutzer nur als Protokollzeile statt GEFAHR.
+
+**Befunde des Emulatortests 16.10.2026:**
+
+- **N14 Befund B-1 behoben (Direct Boot, `f/automatik`):** Die Policy-Engine sendet
+  `DEVICE_POLICY_SET_RESULT`/`…_CHANGED` beim Gerätestart **vor** der Nutzerentsperrung; der `RichtlinienEmpfaenger`
+  war nicht `directBootAware`, die Rückrufe gingen verloren. Jetzt ist er `directBootAware`; im Direktstart
+  (`UserManager.isUserUnlocked == false`, unlesbar zählt als gesperrt) schreibt er den Rückruf – nur
+  Policy-Identifier, Ergebniscode, Art und Zeitstempel, nie Zusatzangaben oder Zielnutzer – in einen Puffer im
+  Device-Protected-Speicher (`richtlinien_direktstart.json`, `:daten/Richtlinienpuffer`, höchstens 50 Einträge, die
+  ältesten fallen weg und werden gezählt). Kein CE-Zugriff, kein Strang, keine Laufzeit im Direktstart: auch
+  `VigilApplication` verschiebt ihren Start bis `ACTION_USER_UNLOCKED` (`laufzeit/anker/Direktstart`). Nach der
+  Entsperrung leert der neue Boot-Schritt „Richtlinien-Rückrufe aus dem Direktstart“ (Auslöser `BOOT_COMPLETED`,
+  direkt nach dem Soll-Abgleich) den Puffer und gibt die Einträge mit ihren ursprünglichen Zeitstempeln als normale
+  Signale `RICHTLINIE` an den `Richtlinienrueckruf` (Zustandszeile bei Fehler/Überstimmung, sofortiger
+  Soll-Abgleich). Bei entsperrtem Gerät bleibt der bisherige Weg (direkt einreihen). Neue Konsist-Regeln: der
+  Richtlinien-Empfänger reiht nur ein oder puffert (Sperrzustand vor jedem Zugriff auf die Application), er ist die
+  einzige `directBootAware`-Komponente der Projekt-Manifeste, und `VigilApplication.onCreate` greift vor der
+  Entsperrung auf nichts zu.
+- **B-3 teilweise behoben, englische Oberfläche (`f/nutzer`):** Die Startseite zeigte ausgefallene Wächter, die
+  Exporterinnerung und „nur n prüfbar“ (Auswege) auf Deutsch, weil Kern-Strings durchgereicht wurden. Jetzt liefert
+  die Bedienung `Waechter`-Werte bzw. ein strukturiertes `Exporthinweis` (keiner/nie/alt/voll/voll-unbekannt) und
+  die UI übersetzt (`Kerntexte.waechter`, `exporthinweisText`, `ue_ausweg_nur`); ebenso der Hinweis auf der
+  Export-Seite. Weitere deutsche Kern-Texte in englischer Oberfläche (Signaturstatus, Exportprüfungs-Gründe,
+  Gesundheits-Ausfälle, Wochenbericht u. a.) bleiben offen – Liste in `docs/changelog-teile/nutzer.md` Abschnitt 6.
 
 ## 0.9.8 – Bericht-Umsetzung (Policies, Wächter, Funk/Sperre), Kiosk K-01…K-06, Pro-App-Menü, Richtliniensuche, F1–F3, Emulator-Befunde BF-01…BF-11 (versionCode 21) – 13.10.2026
 

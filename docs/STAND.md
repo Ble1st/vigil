@@ -35,7 +35,54 @@ N18 Mikrofon bei Sperre (`Einstellwerte.mikrofonBeiSperre`, Signal `AUDIOMODUS`)
 Nicht umgesetzt (Entscheidung nötig): N4 Always-on-VPN, N15 Advanced Protection (API 36), N17 IOC-Import (E-7),
 N19 Reset-Token (Sicherheitsinvariante), N22 Common-Criteria-Modus (destruktive Rücknahme). Dazu: Roborazzi-Gate
 (`verifyRoborazziDebug` in `tools/pruefen.sh`, leere Erstbilder behoben), Abhängigkeiten auf neuestem stabilen Stand,
-Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot, B-3 Übersetzung); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
+Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
+
+**Feature-Runde 2 (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`; fünf Branches in `main`
+gemergt, Teilberichte samt Emulator-Testschritten `docs/changelog-teile/<name>.md`, offene Entscheidungen
+`docs/changelog-teile/ENTSCHEIDUNGEN.md`):** **Nicht** am Emulator und **nicht** am Core-M6 geprüft.
+Ereignisarten jetzt **34** (30 + `LEIHNUTZER`, `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`;
+KONZEPT §6.5 verlangt dafür eine Nutzerentscheidung – der Nutzerauftrag vom 16.10.2026 gilt als diese),
+Aufzählung `Waechter` jetzt 45 Einträge (+3).
+
+- **Wächter:** Installer-Herkunft (`INSTALLER_HERKUNFT`), Bluetooth-Kopplung (`BLUETOOTH_KOPPLUNG`) und
+  Tracker-Scan (`TRACKER_SCAN`) verdrahtet (`Dienste.herkunftwaechter()`). Grundlinien aller drei in
+  `waechter/grundlinien.json`. Tracker-Scan: 10 s Budget je Lauf, Fortsetzung nach 60 s.
+- **Automatik:** Kamera bei Sperre (`Einstellwerte.kameraBeiSperre`, `kern/automatik/Kamerasperre`, `camera_dpm`
+  als Laufzeitziel der Diebstahl-Sperre).
+- **N14 Befund B-1 behoben:** `RichtlinienEmpfaenger` directBootAware, DE-Puffer `richtlinien_direktstart.json`,
+  Abfluss im Boot-Abgleich (Branch `f/automatik`), Emulatortest offen.
+- **Pro-App-Menü** um drei Funktionen erweitert (`f/proapp`): Mobilfunkdaten je App sperren (`Auftrag.Mobildaten`,
+  `setMeteredDataDisabledPackages`), Browser härten (`Auftrag.Browser`, festes Chromium-Policy-Profil
+  `kern/waechter/Browserhaertung`, `setApplicationRestrictions`), System-Apps in der Liste (Chip „System“,
+  Pausieren mit L3, kein Rechte-Verweigern). Neue Appregeln `MOBILDATEN`, `BROWSER`; `Appstand` +
+  `mobildatenGesperrt`, `browserGehaertet` (Altbestand leer). Konsist `Pakete nur ueber den Aenderungspfad`
+  erweitert.
+- **Auswerter (`f/auswerter`):** Seite „Netzverkehr“ (Domains je App aus #58, `kern/auswertung/Netzverkehr`,
+  `waechter/netzverkehr.json`, Fenster 30 Tage/300 Domains je App/150 Apps, Grundlinie mit PIN oder automatisch
+  nach 7 Tagen Lernphase, Schalter „Domains aufzeichnen“) und Seite „Entsperr-Chronik“ (Keyguard-Tags aus #9 über
+  die umhüllte Ablage des Wächters, `waechter/entsperrungen.json`, 30 Tage/3 000 Einträge). Kein neuer Wächter,
+  keine neue Ereignisart.
+- **Leihnutzer (`f/nutzer`):** Einstellungen › Leihnutzer und QS-Kachel legen mit PIN einen ephemeren Nebennutzer
+  an (`MAKE_USER_EPHEMERAL|SKIP_SETUP_WIZARD`) und wechseln hinein; nie `removeUser`. Im Nebennutzer läuft Vigil
+  ohne Dienste (`LaufzeitWirt.betrieb=false`), setzt nur den Grundschutz (`no_install_unknown_sources`,
+  `no_debugging_features`, `no_config_credentials`). Ereignisart `LEIHNUTZER` (Hinweis, nur MELDEN).
+- **B-3 teilweise behoben:** Startseite und Export-Seite ohne deutsche Kern-Texte in englischer Oberfläche
+  (ausgefallene Wächter, Exporterinnerung, „nur n prüfbar“); Restliste in `docs/changelog-teile/nutzer.md` §6.
+- **B-2 (Emulator-Grenzen):** Boot-Integrität (N12), N13-Echtheit, eSIM (`sim_globally_locked`) und MTE sind nur
+  am Core-M6 positiv prüfbar (`GERAETETEST-EMULATOR-2026-10-16.md`).
+- **Invarianten (neu, durch Konsist bzw. Eigenschaftstest gesichert):** Direktstart: nur `RichtlinienEmpfaenger` ist
+  directBootAware und schreibt vor der Entsperrung ausschließlich in den DE-Puffer; die Application startet erst bei
+  `ACTION_USER_UNLOCKED` (Konsist `DirektstartRegelnTest`). `camera_dpm` im Soll ⇒ Kamerasperre wirkungslos, nie
+  Rücknahme (Eigenschaftstest `KamerasperreTest`). **VORSCHLAG, nicht beschlossen – E-14a:** abgeleitete Auswertung
+  Netzverkehr ≤ 30 Tage, nur Hostnamen + Zähler, nie Adressen/Ports, nie Export/Backup, gelöscht mit „Protokoll
+  löschen“ (Konsist `AuswerterRegelnTest` sichert ≤ 30); lehnt der Autor ab, wird `Netzverkehr.AUFBEWAHRUNG_TAGE`
+  auf 7 gesetzt oder der Schalter-Standard auf aus.
+- **Neue bzw. erweiterte Konsist-Regeln:** `DirektstartRegelnTest` (Richtlinien-Empfänger reiht nur ein oder
+  puffert; einzige `directBootAware`-Komponente der Projekt-Manifeste; `VigilApplication.onCreate` greift vor der
+  Entsperrung auf nichts zu), `AuswerterRegelnTest` (Aufbewahrung ≤ 30 als Konstante, Speicher nur durch das
+  Fenster, Export kennt `netzverkehr.json` und `entsperrungen.json` nicht), „kein Löschcode“ erfasst jetzt auch
+  `removeUser`, `Pakete nur ueber den Aenderungspfad` um Mobilfunkdaten/Browser erweitert, Zähler
+  `ANZAHL_EREIGNISARTEN`/`ANZAHL_ARTEN` = 34.
 
 ## Statuschronik (ausführlich, bisheriger Kopf – unverändert übernommen)
 
@@ -1342,7 +1389,8 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   gefaltet je 10 min; `:daten/NetzprotokollSpeicher` (`waechter/netzprotokoll.jsonl`, atomar neu geschrieben) löscht
   **alles älter als 7 Tage** bei jedem Abruf und im Tageslauf, Obergrenze 5 000 Einträge/2 MiB
   (`kern/protokoll/Netzprotokoll`, Konstante `AUFBEWAHRUNG_TAGE = 7`, Konsist). Abschnitt **„Netzprotokoll (Experte)“**
-  auf der Seite Sicherheitsprotokoll (an/aus, Zähler, KiB, letzte 20 Einträge, Aufbewahrungshinweis). Kein Auswerter.
+  auf der Seite Sicherheitsprotokoll (an/aus, Zähler, KiB, letzte 20 Einträge, Aufbewahrungshinweis). Auswerter
+  „Netzverkehr“ seit 16.10.2026 (siehe Kurzstatus „Feature-Runde 2“); das Netzprotokoll selbst bleibt ≤ 7 Tage.
 - **Auto-Revoke #16:** Wächter-Seite „Systemfunktion aktiv/aus/nicht lesbar“ (aus dem Zustandstext), Detail mit
   Erklärtext und Einstellungen-Pfad („App-Aktivität bei Nichtnutzung pausieren“); weiter kein Ereignis.
 - **M5-Gesamttest-Befunde 1/2/5** und **M6-D1/D2-Befunde** – Tabellen unten.

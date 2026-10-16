@@ -8,6 +8,16 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
+
+Details in `CHANGELOG.md`; am Gerät noch nicht geprüft.
+
+- Neu: Wächter für Installer-Herkunft, Bluetooth-Kopplung und Tracker-Bibliotheken in Apps.
+- Leihnutzer: ephemerer Gastnutzer mit PIN, verschwindet beim Abmelden.
+- Automatik: Kamera bei Sperre abschalten (Diebstahl-Sperre).
+- Pro-App-Menü: Mobilfunkdaten je App sperren, Browser härten (Managed Configuration), auch System-Apps pausieren.
+- Protokoll: Seiten „Netzverkehr“ (Domains je App) und „Entsperr-Chronik“.
+
 ## Module (12, Plan §2.1 / E-15)
 
 10 Fachmodule (E-15) plus `:testapk` und `:benchmark` – so in `settings.gradle.kts`.

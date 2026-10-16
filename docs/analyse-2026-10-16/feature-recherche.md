@@ -207,3 +207,23 @@ BSI SYS.3.2.4 (Android) war per Web nicht im Wortlaut erreichbar, also ebenfalls
 
 Emulatortest 16.10.2026 (1 Kern/4 GB, API 35, Debug + r8test) grün, Bericht `docs/GERAETETEST-EMULATOR-2026-10-16.md`: belegt N1, N2–N11/N21, N13 (UNBELEGT bei Software-Attestierung), N18, N20, MTE-Anzeige; N12 fällt am Emulator fail-closed aus, N14-Boot-Rückrufe gehen vor der Nutzerentsperrung verloren (Befund B-1), N16 nur Tests. Am Core-M6 gar nicht geprüft (Liste „Nur am Gerät prüfbar“ je Punkt im CHANGELOG-Kontext).
 
+
+### Feature-Runde 2 (Vorschläge 1, 3, 4, 5, 6, 7, 8, 10, 11 der Liste vom 16.10.2026 + B-1, B-3 + System-Apps pausierbar)
+
+Details `CHANGELOG.md` „Unveröffentlicht nach 0.9.8“, Testschritte `docs/changelog-teile/<name>.md` Abschnitt 3,
+offene Entscheidungen `docs/changelog-teile/ENTSCHEIDUNGEN.md`. Ereignisarten jetzt 34.
+
+| Funktion | Branch | Stand | Hinweis |
+|---|---|---|---|
+| Installer-Herkunft | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `INSTALLER_HERKUNFT`, Ereignisart `INSTALLER_AUFFAELLIG` |
+| Bluetooth-Kopplung | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `BLUETOOTH_KOPPLUNG`, nur gesalzene Prüfwerte; echte Kopplung nur am Core-M6 |
+| Tracker-Scan | `f/waechter` | umgesetzt (Branch gemergt), Emulatortest offen | Wächter `TRACKER_SCAN`, eigene Liste mit 97 Signaturen, Ereignisart `TRACKER_NEU` |
+| Kamera bei Sperre | `f/automatik` | umgesetzt (Branch gemergt), Emulatortest offen | `Einstellwerte.kameraBeiSperre`, `camera_dpm` als Laufzeitziel |
+| Mobilfunkdaten je App | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | `setMeteredDataDisabledPackages` |
+| Browser härten | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | festes Chromium-Policy-Profil, `setApplicationRestrictions` |
+| System-Apps pausierbar | `f/proapp` | umgesetzt (Branch gemergt), Emulatortest offen | Filter „System“, L3-Schutzliste unverändert, kein Rechte-Verweigern |
+| Netzverkehr (Domains je App) | `f/auswerter` | umgesetzt (Branch gemergt), Emulatortest offen | aus Netzprotokoll #58, 30 Tage (Vorschlag E-14a offen) |
+| Entsperr-Chronik | `f/auswerter` | umgesetzt (Branch gemergt), Emulatortest offen | aus Sicherheitsprotokoll #9 |
+| Leihnutzer | `f/nutzer` | umgesetzt (Branch gemergt), Emulatortest offen | ephemerer Nebennutzer mit PIN, Ereignisart `LEIHNUTZER` |
+| B-1 N14 Direct Boot | `f/automatik` | umgesetzt (Branch gemergt), Emulatortest offen | `RichtlinienEmpfaenger` directBootAware, DE-Puffer |
+| B-3 Übersetzung | `f/nutzer` | umgesetzt (Branch gemergt, teilweise), Emulatortest offen | Startseite und Export-Seite; Restliste in `docs/changelog-teile/nutzer.md` §6 |
