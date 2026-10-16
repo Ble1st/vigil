@@ -82,7 +82,10 @@ data class Trackermerkmal(
 
 /** Reine Regeln des Tracker-Scans. */
 object Trackerscan {
-    /** Apps über 150 MB (Basis + Splits) werden nicht geprüft (Speicher, Laufzeit) – sichtbar als „zu groß“. */
+    /**
+     * Apps mit über 150 MB **DEX** (entpackt, Basis + Splits) werden nicht geprüft (Laufzeit) – sichtbar als „zu
+     * groß“. B-6: früher die APK-Größe; die zählte Ressourcen und native Bibliotheken mit, die der Scan nie liest.
+     */
     const val MAX_BYTES: Long = 150L * 1024 * 1024
 
     /**
@@ -155,7 +158,8 @@ data class Trackerbilanz(
  * * **Zeitbudget** [Trackerscan.BUDGET_MS] je Lauf (die erste App bis [Trackerscan.EINZEL_MS]); was nicht mehr passt,
  *   bleibt AUSSTEHEND, [fortsetzen] stößt einen weiteren Lauf an. Die erste Inventur verteilt sich so über mehrere
  *   Läufe.
- * * **Fail-closed sichtbar:** zu groß (> 150 MB), Zeitlimit und unlesbar heißen „nicht geprüft“ – nie „keine Tracker“.
+ * * **Fail-closed sichtbar:** zu groß (> 150 MB DEX), Zeitlimit und unlesbar heißen „nicht geprüft“ – nie
+ *   „keine Tracker“.
  * * **Ereignis** nur bei Neuinstallation/Update mit **neuen** Signaturen (`TRACKER_NEU`, HINWEIS); der 6-h-Lauf und die
  *   Inventur erzeugen keine Ereignisse (zu laut), die Zusammenfassung steht als Zustand, wenn sie sich ändert.
  */

@@ -12,7 +12,7 @@
     <string name="einst_darstellung">Appearance</string>
     <string name="einst_darstellung_wert">follows the system (light or dark)</string>
     <string name="einst_sprache">Language</string>
-    <string name="einst_sprache_wert">German</string>
+    <string name="einst_sprache_wert">follows the system (English)</string>
     <string name="einst_hinweise">Show hints</string>
     <string name="einst_hinweise_text">Explanatory texts under switches and in the catalog.</string>
     <string name="einst_sicherheit">Security</string>

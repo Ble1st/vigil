@@ -21,19 +21,41 @@ import java.util.zip.ZipFile
  * den reinen [Dexleser] in `:kern` (nur Typtabelle, keine Dekompilierung), jeder Klassen-Deskriptor an
  * [Trackerliste.finden]. Kein Entpacken auf die Platte, kein Netz, keine neue Abhängigkeit (`java.util.zip`).
  *
- * Grenzen (fail-closed sichtbar, nie „keine Tracker“): über [Trackerscan.MAX_BYTES] ⇒ [Scanergebnis.ZuGross];
- * Zeitgrenze erreicht ⇒ [Scanergebnis.Zeitende]; keine APK, kein DEX, kaputtes Zip/DEX ⇒ [Scanergebnis.Unlesbar].
+ * Grenzen (fail-closed sichtbar, nie „keine Tracker“): **DEX-Gesamtgröße** über [maxDexBytes] ⇒
+ * [Scanergebnis.ZuGross]; Zeitgrenze erreicht ⇒ [Scanergebnis.Zeitende]; keine APK, kein DEX, kaputtes Zip/DEX ⇒
+ * [Scanergebnis.Unlesbar].
  *
+ * **B-6 (Emulatortest Runde 2): DEX- statt APK-Größe.** Bis dahin zählte die Größe der APK-Dateien; die Play-Dienste
+ * (240 MB, vor allem native Bibliotheken und Ressourcen) fielen deshalb als „zu groß“ heraus. Gelesen wird aber nur
+ * die Typtabelle der `classes*.dex` (das Zip-Verzeichnis liegt am Dateiende und wird direkt angesprungen, Ressourcen,
+ * `lib/` und `assets/` werden nie entpackt). Aufwand und Laufzeit hängen deshalb an der **entpackten DEX-Größe**
+ * (`ZipEntry.size` aus dem Zentralverzeichnis, ohne Entpacken); der Speicher am Tabellenumfang, den [Dexleser]
+ * selbst begrenzt. Die Grenze bleibt [Trackerscan.MAX_BYTES] (150 MB DEX), die Zeit hält das Budget
+ * ([Trackerscan.EINZEL_MS]) ohnehin. Eine unbekannte Eintragsgröße (`-1`) zählt als „zu groß“ (fail-closed).
+ *
+ * @param maxDexBytes Obergrenze der entpackten DEX-Gesamtgröße (Tests verkleinern sie).
  * @param jetzt `elapsedRealtime` (Tests ersetzen die Uhr).
  */
-class ApkTrackerScanner(private val jetzt: () -> Long = SystemClock::elapsedRealtime) : Trackerscanner {
+class ApkTrackerScanner(
+    private val maxDexBytes: Long = Trackerscan.MAX_BYTES,
+    private val jetzt: () -> Long = SystemClock::elapsedRealtime,
+) : Trackerscanner {
     override fun scannen(app: App, bisLaufMs: Long): Scanergebnis {
         val dateien = app.apks.map(::File)
         return when {
             dateien.isEmpty() -> Scanergebnis.Unlesbar("keine APK bekannt")
             dateien.any { !it.canRead() } -> Scanergebnis.Unlesbar("APK nicht lesbar")
-            dateien.sumOf { it.length() } > Trackerscan.MAX_BYTES -> Scanergebnis.ZuGross
-            else -> runCatching { pruefen(dateien, bisLaufMs) }.getOrElse(::fehler)
+            else -> runCatching {
+                if (dexGroesse(dateien) > maxDexBytes) Scanergebnis.ZuGross else pruefen(dateien, bisLaufMs)
+            }.getOrElse(::fehler)
+        }
+    }
+
+    /** Entpackte Größe aller Wurzel-DEX (nur Zentralverzeichnis); unbekannte Größe ⇒ über der Grenze. */
+    private fun dexGroesse(dateien: List<File>): Long = dateien.sumOf { f ->
+        ZipFile(f).use { zip ->
+            zip.entries().asSequence().filter { !it.isDirectory && DEX.matches(it.name) }
+                .sumOf { e -> if (e.size < 0) maxDexBytes + 1 else minOf(e.size, maxDexBytes + 1) }
         }
     }
 

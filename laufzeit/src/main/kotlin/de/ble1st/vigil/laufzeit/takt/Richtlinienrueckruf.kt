@@ -22,7 +22,13 @@ import de.ble1st.vigil.laufzeit.anker.Systemereignis
  * Abgleich setzt, das Setzen scheitert, der Rückruf kommt wieder): dieselbe Art/Richtlinie/Code-Kombination höchstens
  * einmal je [sperrfristMs], und der Abgleich höchstens einmal je [pauseMs] (Laufuhr).
  *
+ * **Eigene Änderungen** (B-7): ein „aufgehoben“-Rückruf zu einer Richtlinie, die Vigil selbst binnen
+ * [EigeneRichtlinien.FRIST_MS] geändert hat ([eigen]), ist das Echo der eigenen Rücknahme (z. B. Diebstahl-Sperre
+ * zurückgenommen) – keine Zeile, kein Abgleich, nur gezählt (Logzeile mit Zähler). Konflikte und Ablehnungen bleiben
+ * auch bei eigener Änderung sichtbar: sie heißen, dass Vigils Wert **nicht** gilt.
+ *
  * @param abgleich Soll-Abgleich (`Abgleichlauf.laufen`).
+ * @param eigen hat Vigil diese Richtlinie eben selbst geändert? ([EigeneRichtlinien.eigen]; Standard: nie).
  */
 class Richtlinienrueckruf(
     private val abgleich: () -> Abgleichbericht,
@@ -30,8 +36,13 @@ class Richtlinienrueckruf(
     private val uhr: Uhr,
     private val sperrfristMs: Long = SPERRFRIST_MS,
     private val pauseMs: Long = PAUSE_MS,
+    private val eigen: (String) -> Boolean = { false },
 ) : Signalleser {
     private val gesehen = HashMap<String, Long>()
+
+    /** Wie viele Echos eigener Änderungen still blieben (B-7; nur Log und Debug). */
+    var eigeneUnterdrueckt: Int = 0
+        private set
     private var letzterAbgleichMs: Long? = null
 
     override fun empfangen(e: Systemereignis) {
@@ -44,7 +55,14 @@ class Richtlinienrueckruf(
         val art = e.zusatz[RichtlinienEmpfaenger.ART].orEmpty()
         val name = e.zusatz[RichtlinienEmpfaenger.RICHTLINIE] ?: "?"
         val code = e.zusatz[RichtlinienEmpfaenger.ERGEBNIS_CODE]?.toIntOrNull() ?: RichtlinienEmpfaenger.UNBEKANNT
-        return grund(art, code)?.let { g -> melden(e, "$art|$name|$code", "Richtlinie $name $g") }
+        return grund(art, code)?.let { g ->
+            if (code == RichtlinienEmpfaenger.AUFGEHOBEN && runCatching { eigen(name) }.getOrDefault(false)) {
+                eigeneUnterdrueckt++
+                "Richtlinie $name $g – eigene Änderung, keine Zeile ($eigeneUnterdrueckt bisher)"
+            } else {
+                melden(e, "$art|$name|$code", "Richtlinie $name $g")
+            }
+        }
     }
 
     private fun melden(e: Systemereignis, schluessel: String, was: String): String {

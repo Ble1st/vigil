@@ -11,6 +11,12 @@ import de.ble1st.vigil.kern.ports.Appstand
  *   **Signaturdigest nachtragen** (Altbestand und neue Einträge; Vertrauen und Freigabe entstehen im Änderungspfad
  *   ohne Zugriff auf Signaturen, der Wächter-Lauf trägt sie beim nächsten Lauf nach), ebenso verfallen die
  *   Merker (`Appstand.offen`) einer deinstallierten App;
+ * * **Ausnahme Mobilfunkdaten** (B-1, Emulatortest Runde 2): `Appstand.mobildatenGesperrt` bleibt bei Deinstallation
+ *   **stehen**. Android behält den Paketnamen in `getMeteredDataDisabledPackages`, wendet die Sperre aber nur auf die
+ *   alte UID an – nahm Vigil die App aus dem Soll, war sie nach einer Neuinstallation still entsperrt, während die
+ *   Liste die Sperre weiter behauptete. Das Soll stehen zu lassen ist verschärfend (fail-closed, keine PIN nötig);
+ *   nach der Neuinstallation schreibt der Paketpfad die Liste neu (`Auftrag.Mobildaten.erneuern`), damit die neue
+ *   UID erfasst wird. Aufheben bleibt die Lockerung mit PIN im Pro-App-Menü;
  * * [gebunden]: wirksam sind Vertrauen und Freigabe nur, wo der gespeicherte Digest zum aktuellen passt. Ein
  *   bekannter, aber abweichender oder nicht lesbarer Digest ⇒ nicht vertraut (verschärfend).
  *
@@ -33,8 +39,9 @@ object Appbindung {
             vertraut = vertraut,
             pausiert = stand.pausiert.filterTo(sortedSetOf()) { it in installiert },
             entzogen = stand.entzogen.filterKeys { it in installiert },
-            // Mobilfunkdaten-Sperre und Browser-Härtung verlassen mit der App das Soll (wie die Pausierung).
-            mobildatenGesperrt = stand.mobildatenGesperrt.filterTo(sortedSetOf()) { it in installiert },
+            // B-1: die Mobilfunkdaten-Sperre bleibt (gilt nach Neuinstallation wieder); die Browser-Härtung
+            // verlässt mit der App das Soll (wie die Pausierung).
+            mobildatenGesperrt = stand.mobildatenGesperrt,
             browserGehaertet = stand.browserGehaertet.filterTo(sortedSetOf()) { it in installiert },
             // Paket 2: Merker einer deinstallierten App (oder unlesbare Schlüssel) verfallen mit ihr.
             offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket in installiert },
@@ -44,15 +51,16 @@ object Appbindung {
 
     /**
      * BF-07: eine **deinstallierte** App (Daten entfernt) sofort vergessen – Freigabe, Vertrauen, Pausierung,
-     * entzogene Rechte, Mobilfunkdaten-Sperre, Browser-Härtung, Merker und Signaturdigest –, ohne auf die nächste
-     * Paketliste zu warten. Eine Neuinstallation beginnt so ohne Altlast (kein stilles Wiederentziehen eines Rechts).
+     * entzogene Rechte, Browser-Härtung, Merker und Signaturdigest –, ohne auf die nächste Paketliste zu warten. Eine
+     * Neuinstallation beginnt so ohne Altlast (kein stilles Wiederentziehen eines Rechts). Die
+     * **Mobilfunkdaten-Sperre bleibt** (B-1, siehe Klassen-KDoc): sie ist verschärfend und Android hält den Namen
+     * ohnehin in seiner Liste – Vigil setzt sie nach der Neuinstallation für die neue UID nach.
      */
     fun vergessen(stand: Appstand, paket: String): Appstand = stand.copy(
         freigegeben = stand.freigegeben - paket,
         vertraut = stand.vertraut - paket,
         pausiert = stand.pausiert - paket,
         entzogen = stand.entzogen - paket,
-        mobildatenGesperrt = stand.mobildatenGesperrt - paket,
         browserGehaertet = stand.browserGehaertet - paket,
         offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket != paket },
         signaturen = (stand.signaturen - paket).toSortedMap(),

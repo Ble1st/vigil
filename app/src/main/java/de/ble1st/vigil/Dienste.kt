@@ -137,6 +137,7 @@ import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
 import de.ble1st.vigil.laufzeit.takt.Dnswaechter
+import de.ble1st.vigil.laufzeit.takt.EigeneRichtlinien
 import de.ble1st.vigil.laufzeit.takt.Fristlauf
 import de.ble1st.vigil.laufzeit.takt.GesundheitFristmeldung
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
@@ -184,7 +185,10 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     val uhr: Uhr = SystemUhr
 
-    val zugriff: AndroidDpmZugriff = AndroidDpmZugriff(app)
+    /** B-7: eigene Richtlinien-Änderungen (der Gerätezugriff vermerkt, der N14-Rückruf fragt). */
+    val eigeneRichtlinien: EigeneRichtlinien = EigeneRichtlinien(uhr)
+
+    val zugriff: AndroidDpmZugriff = AndroidDpmZugriff(app, eigeneRichtlinien::vermerken)
     val zustand: AndroidGeraetezustand = AndroidGeraetezustand(app, zugriff)
     val daten: Daten = Daten(DatenOrte.aus(app), AndroidSchluesselquelle(app), uhr, zustand::boot)
 
@@ -397,7 +401,13 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         }
 
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
-    val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) { paket -> paketVergessen(paket) } }
+    val waechter: Waechterbereich by lazy {
+        Waechterbereich(
+            waechterlaeufe(),
+            paketEntfernt = { paket -> paketVergessen(paket) },
+            paketInstalliert = { paket -> mobildatenErneuern(paket) },
+        )
+    }
 
     private fun waechterlaeufe(): List<Waechterlauf> =
         zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + herkunftwaechter() + listOf(
@@ -467,6 +477,20 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /** BF-07: Regeln und Merker einer deinstallierten App sofort aus `apps.json` entfernen (auf dem Strang). */
     private fun paketVergessen(paket: String) {
         daten.apps.schreiben(Appbindung.vergessen(daten.apps.lesen(), paket)).getOrThrow()
+    }
+
+    /**
+     * B-1 (Emulatortest Runde 2): nach Neuinstallation bzw. Update einer App mit Mobilfunkdaten-Sperre im Soll die
+     * DPM-Liste über den Änderungspfad **neu schreiben** (Paket raus und wieder rein), damit Android die neue UID
+     * sperrt. Verschärfend, Herkunft Reaktion, Prüfstelle L3 wie sonst; auf dem Strang (Signalleser).
+     */
+    private fun mobildatenErneuern(paket: String) {
+        if (paket == app.packageName || paket !in daten.apps.lesen().mobildatenGesperrt) return
+        aenderungen.ausfuehren(
+            Auftrag.Mobildaten(paket, sperren = true, herkunft = Herkunft.REAKTION, erneuern = true),
+            Freigabe.KEINE,
+            fakten,
+        )
     }
 
     /** Leser und Listen der App-Wächter #12–#15 (ein Leser für alle drei). */
@@ -835,7 +859,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(netz.leser)
         // N1: Sprachwechsel ⇒ Support-Meldung neu; N14: Rückruf der Policy-Engine ⇒ Zeile und Soll-Abgleich.
         verteiler.anmelden(support.leser)
-        verteiler.anmelden(Richtlinienrueckruf({ abgleich.laufen() }, { b -> ereignisse.befund(b) }, uhr))
+        verteiler.anmelden(
+            Richtlinienrueckruf(
+                { abgleich.laufen() },
+                { b -> ereignisse.befund(b) },
+                uhr,
+                eigen = eigeneRichtlinien::eigen,
+            ),
+        )
         // E-59: Kanäle anlegen (ohne Device Owner möglich).
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
         // Betriebsstart (Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte, Export-Erinnerung) erst

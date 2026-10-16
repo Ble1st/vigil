@@ -55,6 +55,23 @@ class PaketpfadMobilBrowserTest {
     }
 
     @Test
+    fun `B-1 - erneuern nach Neuinstallation schreibt die Liste ohne und dann mit dem Paket`() {
+        val w = welt()
+        w.pakete.mobildaten += setOf("org.a", "org.fremd")
+        w.apps.stand = Appstand(mobildatenGesperrt = setOf("org.a"))
+        val e = w.ausfuehren(Auftrag.Mobildaten("org.a", sperren = true, Herkunft.REAKTION, erneuern = true))
+        assertEquals(Ergebnis.Ausgefuehrt(emptyList(), sollBestaetigt = true), e)
+        val schreiben = w.pakete.aufrufe.filter { it.startsWith("mobildaten:") }
+        assertEquals(listOf("mobildaten:[org.fremd]", "mobildaten:[org.a, org.fremd]"), schreiben)
+        assertEquals(setOf("org.a", "org.fremd"), w.pakete.mobildaten)
+        assertEquals("org.a Mobilfunkdaten sperren (neu installiert)", schritt(w).text)
+        // ohne erneuern bleibt es bei einem Schreibvorgang
+        w.pakete.aufrufe.clear()
+        w.ausfuehren(sperren("org.a", Herkunft.REAKTION))
+        assertEquals(1, w.pakete.aufrufe.count { it.startsWith("mobildaten:") })
+    }
+
+    @Test
     fun `Mobilfunkdaten - von Android abgelehnt ist ABWEICHUNG, Merker bleibt, Fremdeintrag bleibt`() {
         val w = welt()
         w.pakete.mobildaten += "org.fremd"

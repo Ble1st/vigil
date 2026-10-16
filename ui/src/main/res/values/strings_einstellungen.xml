@@ -12,7 +12,7 @@
     <string name="einst_darstellung">Darstellung</string>
     <string name="einst_darstellung_wert">folgt dem System (hell oder dunkel)</string>
     <string name="einst_sprache">Sprache</string>
-    <string name="einst_sprache_wert">Deutsch</string>
+    <string name="einst_sprache_wert">folgt dem System (Deutsch)</string>
     <string name="einst_hinweise">Hinweise anzeigen</string>
     <string name="einst_hinweise_text">Erklärtexte unter Schaltern und im Katalog.</string>
     <string name="einst_sicherheit">Sicherheit</string>

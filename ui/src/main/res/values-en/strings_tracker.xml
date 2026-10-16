@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kt_w_tracker_scan">Tracker scan</string>
-    <string name="w_b_tracker_scan">Searches the code of every user app for known tracker libraries (analytics, advertising, crash reporting, profiling, location, identification) – offline, read-only, using Vigil\'s own list of well-known SDK package names. Only new or updated apps are scanned, at most 10 seconds per run; Vigil checks the rest shortly after. If an install or update adds new trackers you get a notice. A finding only means the library is inside the app – not that it sends data. Apps over 150 MB or apps that cannot be read are shown as “not checked”, never as “without trackers”.</string>
+    <string name="w_b_tracker_scan">Searches the code of every user app for known tracker libraries (analytics, advertising, crash reporting, profiling, location, identification) – offline, read-only, using Vigil\'s own list of well-known SDK package names. Only new or updated apps are scanned, at most 10 seconds per run; Vigil checks the rest shortly after. If an install or update adds new trackers you get a notice. A finding only means the library is inside the app – not that it sends data. Apps with more than 150 MB of code (DEX) or apps that cannot be read are shown as “not checked”, never as “without trackers”.</string>
     <string name="kt_mt_tracker_neu">New trackers in %1$s</string>
     <string name="ea_tracker_neu">New trackers in an app</string>
     <string name="kt_tk_analytics">Analytics</string>

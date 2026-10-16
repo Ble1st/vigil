@@ -16,6 +16,7 @@ import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
 import de.ble1st.vigil.laufzeit.anker.VigilAdminEmpfaenger
 import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
+import de.ble1st.vigil.laufzeit.takt.EigeneRichtlinien
 import de.ble1st.vigil.laufzeit.takt.Richtlinienrueckruf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -138,6 +139,39 @@ class RichtlinienrueckrufTest {
         r.bearbeiten(signal(RichtlinienEmpfaenger.GEAENDERT, RichtlinienEmpfaenger.KONFLIKT))
         assertEquals(4, befunde.size)
         assertEquals(3, abgleiche)
+    }
+
+    @Test
+    fun `B-7 - eigene Aufhebung binnen der Frist ohne Zeile, fremde und Konflikte mit Zeile`() {
+        val uhr = Testuhr()
+        val eigene = EigeneRichtlinien(uhr)
+        val befunde = mutableListOf<Waechterbefund>()
+        var abgleiche = 0
+        val r = Richtlinienrueckruf({
+            abgleiche++
+            Abgleichbericht(null, null, null)
+        }, { befunde += it }, uhr, eigen = eigene::eigen)
+        val kamera = "userRestriction_no_camera"
+        eigene.vermerken(kamera)
+        uhr.lauf += 2_000L
+        val t = r.bearbeiten(signal(RichtlinienEmpfaenger.ERGEBNIS, RichtlinienEmpfaenger.AUFGEHOBEN, kamera))!!
+        assertTrue(t, t.contains("eigene Änderung"))
+        assertTrue(befunde.isEmpty())
+        assertEquals(0, abgleiche)
+        assertEquals(1, r.eigeneUnterdrueckt)
+        // fremd: keine eigene Änderung dieser Richtlinie ⇒ Zeile wie bisher
+        val fremd = "userRestriction_no_sms"
+        r.bearbeiten(signal(RichtlinienEmpfaenger.GEAENDERT, RichtlinienEmpfaenger.AUFGEHOBEN, fremd))
+        assertEquals(1, befunde.size)
+        // eigene Änderung, aber Konflikt: Vigils Wert gilt nicht ⇒ Zeile
+        eigene.vermerken("cameraDisabled")
+        r.bearbeiten(signal(RichtlinienEmpfaenger.ERGEBNIS, RichtlinienEmpfaenger.KONFLIKT, "cameraDisabled"))
+        assertEquals(2, befunde.size)
+        // nach Ablauf der Frist gilt dieselbe Richtlinie wieder als fremd
+        uhr.lauf += EigeneRichtlinien.FRIST_MS + 1
+        r.bearbeiten(signal(RichtlinienEmpfaenger.GEAENDERT, RichtlinienEmpfaenger.AUFGEHOBEN, kamera))
+        assertEquals(3, befunde.size)
+        assertEquals(1, r.eigeneUnterdrueckt)
     }
 
     @Test

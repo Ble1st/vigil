@@ -28,6 +28,19 @@ class Paketlage(context: Context, private val freigegeben: () -> Set<String> = {
         pm.getApplicationInfo(paket, PackageManager.ApplicationInfoFlags.of(0)).loadLabel(pm).toString()
     }.getOrDefault(paket)
 
+    /**
+     * B-5 (Emulatortest Runde 2): Pakete hinter einem **Namen mit gemeinsamer UID**. Das Netzprotokoll nennt bei Apps
+     * mit `sharedUserId` statt eines Pakets den UID-Namen (`com.google.uid.shared:10144`,
+     * `PackageManager.getNameForUid`).
+     * Liefert die Pakete dieser UID sortiert (`getPackagesForUid`); `null` = kein solcher Name oder nicht auflösbar
+     * (dann bleibt die Anzeige beim Namen – ehrlicher als eine geratene App).
+     */
+    fun uidPakete(name: String): List<String>? {
+        val uid = GemeinsameUid.uid(name) ?: return null
+        return runCatching { pm.getPackagesForUid(uid)?.filter { it.isNotBlank() }?.sorted() }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
     /** Ein Lauf liest die Freigaben einmal: Prüfer für „Dritt-App“. */
     fun fremdPruefer(): (String) -> Boolean {
         val frei = runCatching(freigegeben).getOrDefault(emptySet())
@@ -54,4 +67,15 @@ object Komponenten {
             paket to voll
         }
         .distinctBy { it.second }
+}
+
+/**
+ * Namen mit gemeinsamer UID erkennen: `<sharedUserId>:<uid>` (so bildet Android `getNameForUid` für eine geteilte
+ * UID). Ein normaler Paketname enthält nie `:`.
+ */
+object GemeinsameUid {
+    private val FORM = Regex("""^[A-Za-z0-9_.]+:(\d{1,10})$""")
+
+    /** Die UID aus [name]; `null` = kein Name mit gemeinsamer UID. */
+    fun uid(name: String): Int? = FORM.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
 }

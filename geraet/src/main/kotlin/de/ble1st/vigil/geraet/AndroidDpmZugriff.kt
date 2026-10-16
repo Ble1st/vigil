@@ -1,6 +1,7 @@
 package de.ble1st.vigil.geraet
 
 import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyIdentifiers
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
 import android.app.admin.SystemUpdatePolicy
@@ -33,9 +34,14 @@ import java.util.concurrent.atomic.AtomicInteger
  * ([plattform]). V-07: Die Zeitzone hat ab API 36 eine eigene Richtlinie (`setAutoTimeZonePolicy`); `auto_time`
  * steuert nur noch die Zeit, `auto_time_zone` nur noch die Zone (die Zone wirkt schwächer, Bericht 09.10.).
  * V-06: App Functions (`setAppFunctionsPolicy`, Cross-App-Orchestrierung) sind erst ab API 36 steuerbar.
+ *
+ * @param vermerken B-7 (Emulatortest Runde 2): bekommt **vor** jedem Setzen einer Nutzer-Restriktion, der Kamera-
+ *   oder der Keyguard-Richtlinie deren Policy-Identifier (`DevicePolicyIdentifiers`), damit der N14-Rückruf das Echo
+ *   der eigenen Änderung von einer fremden unterscheidet (`:laufzeit/EigeneRichtlinien`). Ein Fehler im Vermerk
+ *   hält das Setzen nie auf.
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
-class AndroidDpmZugriff(context: Context) : DpmZugriff {
+class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Unit = {}) : DpmZugriff {
     private val app: Context = context.applicationContext
     private val dpmDienst: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
 
@@ -92,18 +98,31 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
         return b.keySet().filterTo(sortedSetOf()) { b.getBoolean(it, false) }
     }
 
-    override fun restriktionSetzen(schluessel: String, an: Boolean) =
+    override fun restriktionSetzen(schluessel: String, an: Boolean) {
+        vermerk { DevicePolicyIdentifiers.getIdentifierForUserRestriction(schluessel) }
         if (an) dpm.addUserRestriction(admin, schluessel) else dpm.clearUserRestriction(admin, schluessel)
+    }
+
+    /** B-7: eigene Änderung vermerken; scheitert es, wird trotzdem gesetzt (nur das Protokoll wird lauter). */
+    private fun vermerk(identifier: () -> String) {
+        runCatching { vermerken(identifier()) }
+    }
 
     override fun threadNetzwerkUnterstuetzt(): Boolean = plattform.threadNetzwerk
 
     override fun keyguardBits(): Int = dpm.getKeyguardDisabledFeatures(admin)
 
-    override fun keyguardBitsSetzen(bits: Int) = dpm.setKeyguardDisabledFeatures(admin, bits)
+    override fun keyguardBitsSetzen(bits: Int) {
+        vermerk { DevicePolicyIdentifiers.KEYGUARD_DISABLED_FEATURES_POLICY }
+        dpm.setKeyguardDisabledFeatures(admin, bits)
+    }
 
     override fun kameraAus(): Boolean = dpm.getCameraDisabled(admin)
 
-    override fun kameraAusSetzen(aus: Boolean) = dpm.setCameraDisabled(admin, aus)
+    override fun kameraAusSetzen(aus: Boolean) {
+        vermerk { DevicePolicyIdentifiers.CAMERA_DISABLED_POLICY }
+        dpm.setCameraDisabled(admin, aus)
+    }
 
     override fun bildschirmaufnahmeAus(): Boolean = dpm.getScreenCaptureDisabled(admin)
 

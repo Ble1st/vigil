@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.kern.auswertung.Appverkehr
+import de.ble1st.vigil.kern.auswertung.Domainspur
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
@@ -76,6 +79,34 @@ class AuswerterComposeTest {
         regel.onNodeWithTag("nv_neu_gesamt").assertIsDisplayed()
         regel.onNodeWithText("Firefox").performClick()
         assertEquals(Auswerterbeispiele.BROWSER, geoeffnet)
+    }
+
+    @Test
+    fun `B-5 - gemeinsame UID zeigt den ersten App-Namen mit Zahl der weiteren, das Detail alle Pakete`() {
+        val uid = "com.google.uid.shared:10144"
+        val basis = Auswerterbeispiele.netzlage()
+        val spur = Domainspur(erstmalsMs = 1_000L, zuletztMs = 2_000L, anzahl = 3)
+        val lage = basis.copy(
+            stand = basis.stand!!.let { it.copy(apps = it.apps + (uid to Appverkehr(mapOf("g.example" to spur)))) },
+            namen = basis.namen + (uid to "Google Play-Dienste"),
+            gemeinsam = mapOf(uid to listOf("com.google.android.gms", "com.google.android.gsf", "com.google.x")),
+        )
+        regel.setContent {
+            VigilTheme { NetzverkehrInhalt(NetzverkehrZustand(lage, gelesen = true), {}, Netzverkehraktionen(), zone) }
+        }
+        regel.onNodeWithText("Google Play-Dienste (+2 weitere)").performScrollTo().assertIsDisplayed()
+        assertEquals(0, regel.onAllNodes(hasText(uid)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `B-5 - Detail einer gemeinsamen UID nennt alle Pakete`() {
+        val uid = "com.google.uid.shared:10144"
+        val lage = Auswerterbeispiele.netzlage().copy(gemeinsam = mapOf(uid to listOf("com.a", "com.b")))
+        regel.setContent {
+            VigilTheme { NetzverkehrAppInhalt(NetzverkehrZustand(lage, gelesen = true), uid, {}, {}, zone) }
+        }
+        regel.onNodeWithTag("nv_uid_pakete").assert(hasText("com.a, com.b", substring = true))
+        regel.onNodeWithText("com.a (+1 weitere)").assertExists()
     }
 
     @Test

@@ -347,11 +347,60 @@ Entscheidungen gesammelt in `docs/changelog-teile/ENTSCHEIDUNGEN.md`):**
   Chrome 124 kennt `DefaultNotificationsSetting`, `DeveloperToolsAvailability`, `PromotionsEnabled`,
   `RemoteDebuggingAllowed` nicht („Unknown policy“), `DefaultNotificationsSetting` in `AM_GERAET_ZU_PRUEFEN`
   aufgenommen; **B-1 (gering)** – eine mobilfunkgesperrte App verliert die Sperre nach Deinstallation + Neuinstallation
-  (Android bindet die Sperre an die alte UID, Vigil nimmt die App aus dem Soll; Entscheidung 16, bleibt); Hinweise:
+  (Android bindet die Sperre an die alte UID, Vigil nimmt die App aus dem Soll; inzwischen behoben, siehe „Befunde
+  Emulatortest Runde 2 behoben“); Hinweise:
   `com.android.shell` nicht in L3 (pausierbar), gemeinsame UIDs erscheinen als `com.google.uid.shared:<uid>`, Chrome ohne
   Tracker-Signaturen, Play-Dienste übersprungen (`ZuGross`), nach ENTSPERRT 9 ZUSTAND-Zeilen „Richtlinie … aufgehoben“
   (Rauschen), Sprache-Zeile zeigt „German“ bei englischer Oberfläche. Emulator-Grenzen: Leihnutzer-Oberfläche (Nutzer 10)
   nicht lesbar, gemessenes WLAN nicht simulierbar, Boot-Integrität Ausfall erwartet.
+
+### Befunde Emulatortest Runde 2 behoben (16.10.2026)
+
+- **B-1 Mobilfunkdaten-Sperre nach Neuinstallation (Fehler, behoben):** Android hält den Paketnamen in
+  `getMeteredDataDisabledPackages`, sperrt aber nur die alte UID. Jetzt (verschärfend, ohne PIN): (a) das Soll
+  `Appstand.mobildatenGesperrt` bleibt bei Deinstallation stehen (`Appbindung.pflegen`/`vergessen`; Aufheben bleibt
+  die Lockerung mit PIN im Pro-App-Menü); (b) `PACKAGE_ADDED`/`PACKAGE_REPLACED` eines Pakets im Mobildaten-Soll
+  ruft vor den Wächtern `Waechterbereich.paketInstalliert` ⇒ `Dienste.mobildatenErneuern` ⇒ Änderungspfad
+  `Auftrag.Mobildaten(…, erneuern = true)`, Herkunft Reaktion, L3 wie sonst: der Paketpfad schreibt die Liste erst
+  **ohne** und dann **mit** dem Paket (Android ordnet Namen nur beim Schreiben einer UID zu), Schrittzeile
+  „Mobilfunkdaten sperren (neu installiert)“; (c) Rücklesen und der App-Abgleich bleiben wie gehabt (fehlt der Name
+  nach der Neuinstallation ganz, setzt der Abgleich ihn nach). Entscheidung 16 entsprechend aktualisiert.
+- **B-3 `com.android.shell` in L3:** das adb-Shell-Paket ließ sich pausieren (Android lehnt nicht ab) – ein
+  Aussperr-Risiko für adb und Fehlerberichte. `L03Pakete.SYSTEM_PAKETE` um `com.android.shell` erweitert (wie die
+  Telefonie-Pakete aus C-08 eine Vigil-Ergänzung; die Warden-Vektoren `l3_l4.json` enthalten das Paket nicht und
+  bleiben unverändert grün). Folge für den Test „von Android abgelehnt“: dafür braucht es jetzt ein anderes nicht
+  pausierbares Paket.
+- **B-5 gemeinsame UID im Netzverkehr:** Schlüssel der Form `<sharedUserId>:<uid>` (so nennt das Netzprotokoll Apps
+  mit gemeinsamer UID) werden **nur zur Anzeige** aufgelöst: `:waechter/Paketlage.uidPakete` (`getPackagesForUid`,
+  sortiert), `Netzverkehrlage.gemeinsam`; die Liste zeigt den App-Namen des ersten Pakets „(+n weitere)“, das Detail
+  alle Pakete („Gemeinsame UID, Verkehr gilt für alle: …“). Gespeichert bleibt der UID-Name: Android ordnet den
+  Verkehr der UID zu – ihn einem Paket zuzuschlagen oder je Paket zu verdoppeln wäre falsch.
+- **B-7 Rauschen nach ENTSPERRT:** Der Gerätezugriff (`AndroidDpmZugriff`, Nutzer-Restriktionen, Kamera,
+  Keyguard-Merkmale – Änderungs- und Laufzeitpfad gehen beide hindurch) vermerkt den Policy-Identifier vor dem
+  Setzen in `laufzeit/takt/EigeneRichtlinien` (Laufuhr, 30 s Frist, höchstens 200 Vermerke). Der N14-Rückruf
+  (`Richtlinienrueckruf`, auf dem Strang – der Empfänger reiht weiter nur ein) schreibt für „aufgehoben“ zu einer
+  eigenen Änderung in der Frist keine Zustandszeile und stößt keinen Abgleich an, er zählt nur
+  (`eigeneUnterdrueckt`, Logzeile). Fremde Aufhebungen, Konflikte und Ablehnungen (auch bei eigener Änderung – dann
+  gilt Vigils Wert nicht) bleiben wie bisher sichtbar.
+- **B-8 Sprache-Zeile:** Ursache war die englische Übersetzung des festen Werts („German“). Vigil hat keine eigene
+  App-Sprache (keine `localeConfig`, kein `setApplicationLocales`), die Oberfläche folgt dem System; wirksam ist die
+  Sprache der gewählten Ressourcen. Die Zeile heißt jetzt „folgt dem System (Deutsch)“ bzw. „follows the system
+  (English)“. Roborazzi `einstellungen_hell/_dunkel/_200` neu aufgenommen. Die deutschen Protokolltexte in englischer
+  Oberfläche (gespeicherter Text) bleiben bekannt offen.
+- **B-6 Tracker-Scan, Größengrenze:** Kriterium ist jetzt die **entpackte DEX-Gesamtgröße** (`ZipEntry.size` aus dem
+  Zentralverzeichnis, ohne Entpacken) statt der APK-Größe. Der Scan springt über das Zip-Verzeichnis direkt in die
+  `classes*.dex` und liest dort nur String-/Typtabelle; Ressourcen, `lib/` und `assets/` (bei den Play-Diensten der
+  Großteil der 240 MB) liest er nie. Die Grenze bleibt 150 MB (DEX) statt einer Anhebung auf 300 MB APK: die Laufzeit
+  hängt an den DEX-Bytes, der Speicher an den vom `Dexleser` begrenzten Tabellen, und das Zeitbudget (erste App 30 s,
+  sonst Zeitende ⇒ „nicht geprüft“) schützt den Strang ohnehin. Unbekannte Eintragsgröße zählt als „zu groß“
+  (fail-closed). Hilfetext angepasst („mehr als 150 MB Code (DEX)“), Roborazzi `waechter_tracker_*` neu aufgenommen.
+  Ob die Play-Dienste am Core-M6 im Budget durchlaufen, ist dort zu prüfen.
+- **Tests:** `PaketpfadMobilBrowserTest` (erneuern ⇒ zwei Schreibvorgänge ohne/mit Paket, ohne erneuern einer),
+  `AppAbgleichMobilBrowserTest` (Soll bleibt nach Deinstallation, Neuinstallation ⇒ nachgesetzt),
+  `WaechterbereichTest` (Paket-neu/-ersetzt-Signal), `PruefstelleTest` (L3 schützt `com.android.shell`),
+  `GemeinsameUidTest` (Robolectric `setPackagesForUid`), `AuswerterComposeTest` (Anzeige „(+2 weitere)“, Detail),
+  `RichtlinienrueckrufTest` (eigener Rückruf in der Frist ⇒ keine Zeile, fremder/Konflikt/nach der Frist ⇒ Zeile),
+  `EinstellungenSpracheTest` (de/en), `ApkTrackerScannerTest` (große Nicht-DEX-Einträge zählen nicht).
 
 ## 0.9.8 – Bericht-Umsetzung (Policies, Wächter, Funk/Sperre), Kiosk K-01…K-06, Pro-App-Menü, Richtliniensuche, F1–F3, Emulator-Befunde BF-01…BF-11 (versionCode 21) – 13.10.2026
 

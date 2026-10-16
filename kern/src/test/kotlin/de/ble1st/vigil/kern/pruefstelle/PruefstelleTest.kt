@@ -107,6 +107,12 @@ class PruefstelleTest {
     }
 
     @Test
+    fun `L3 schuetzt das adb-Shell-Paket (B-3)`() {
+        val u = Pruefstelle.bewerten(Anfrage.PaketeSperren(setOf("com.android.shell", SPIEL)), gut)
+        assertEquals(Urteil.Verweigert(listOf(Pruefcode.L3_KRITISCHES_PAKET), sortedSetOf("com.android.shell"), 2), u)
+    }
+
+    @Test
     fun `L3 schuetzt Vigil selbst und das Notfallpaket`() {
         val u = Pruefstelle.bewerten(Anfrage.PaketeSperren(setOf(Beispiele.VIGIL, Beispiele.NOTFALL, SPIEL)), gut)
         val kritisch = sortedSetOf(Beispiele.NOTFALL, Beispiele.VIGIL)

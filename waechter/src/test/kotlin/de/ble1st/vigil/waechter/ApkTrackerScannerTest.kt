@@ -95,6 +95,21 @@ class ApkTrackerScannerTest {
     }
 
     @Test
+    fun `B-6 - die Groessengrenze zaehlt nur die DEX, nicht Ressourcen und Bibliotheken`() {
+        val code = dex("Lcom/appsflyer/A;")
+        val gross = apk(
+            "g.apk",
+            "classes.dex" to code,
+            "lib/arm64-v8a/libgross.so" to ByteArray(200_000) { (it % 251).toByte() },
+            "assets/daten.bin" to ByteArray(100_000) { (it % 13).toByte() },
+        )
+        val knapp = ApkTrackerScanner(maxDexBytes = code.size.toLong()) { 0L }
+        assertEquals(Scanergebnis.Gefunden(setOf("appsflyer")), knapp.scannen(app(gross), Long.MAX_VALUE))
+        val zuKlein = ApkTrackerScanner(maxDexBytes = code.size.toLong() - 1) { 0L }
+        assertEquals(Scanergebnis.ZuGross, zuKlein.scannen(app(gross), Long.MAX_VALUE))
+    }
+
+    @Test
     fun `Zeitgrenze erreicht - Zeitende`() {
         val p = apk("e.apk", "classes.dex" to dex("Lcom/appsflyer/A;"))
         assertEquals(Scanergebnis.Zeitende, ApkTrackerScanner { 100L }.scannen(app(p), 50L))

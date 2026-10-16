@@ -17,6 +17,11 @@ internal object L03Pakete {
      * (Standort-/Notruf-Ortung ELS, Push, FRP). Pausieren oder Rechte-Entzug träfe sonst den Notruf. Dieselben
      * Namen schützt Android teils selbst; eine rollenbasierte Auflösung (`RoleManager`) wäre robuster, ist aber
      * eine Geräteabfrage (Port) und hier bewusst nicht gebaut.
+     *
+     * B-3 (Emulatortest Runde 2): zusätzlich `com.android.shell` – das Paket hinter `adb shell`/`adb install`.
+     * Android lehnt das Pausieren **nicht** ab; pausiert, wären adb-Shell und Fehlerberichte lahmgelegt und der
+     * Entwickler (bzw. der Notausgang über adb) ausgesperrt. Die Warden-Testvektoren (`vektoren/l3_l4.json`) enthalten
+     * das Paket nicht, die Erweiterung bricht sie also nicht (wie die Telefonie-Pakete aus C-08 eine Vigil-Ergänzung).
      */
     val SYSTEM_PAKETE: Set<String> = setOf(
         "com.android.settings",
@@ -25,6 +30,7 @@ internal object L03Pakete {
         "com.android.server.telecom",
         "com.android.providers.telephony",
         "com.google.android.gms",
+        "com.android.shell",
     )
 
     /** Die kritischen Pakete; `null`, wenn ein nötiger Fakt fehlt (auch `notfallPakete`). */

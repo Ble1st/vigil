@@ -6,7 +6,7 @@ heißt also Nacharbeit. Annahmen ohne Entscheidungsbedarf (reine Gerätetests, M
 Teilberichten.
 
 **Entscheidung des Autors am 16.10.2026: alle 23 Punkte so bestätigt, wie sie umgesetzt sind.** Offen bleiben damit nur die
-als spätere Arbeit markierten Punkte (7, 16, 17 am Core-M6 prüfen; 22/23 als eigener Übersetzungsauftrag).
+als spätere Arbeit markierten Punkte (7, 16, 17 am Core-M6 prüfen – 16 inzwischen behoben, Gegenprobe am Core-M6; 22/23 als eigener Übersetzungsauftrag).
 
 | Nr | Teil | Frage | Empfehlung des Agenten (so umgesetzt) |
 |---|---|---|---|
@@ -25,7 +25,7 @@ als spätere Arbeit markierten Punkte (7, 16, 17 am Core-M6 prüfen; 22/23 als e
 | 13 | proapp | `WebRtcIpHandling` | nicht gesetzt (bricht Browser-Anrufe; ein Android-VPN leitet ohnehin allen Verkehr). |
 | 14 | proapp | Ablehnung durch Android: Mobilfunkdaten ⇒ ABWEICHUNG, Pausieren ⇒ weiter FEHLER | So umgesetzt; der Zusatzauftrag sprach von „wie bisher ABWEICHUNG“, tatsächlich war und ist das Pausieren FEHLER mit Teilabbruch – bitte bestätigen. |
 | 15 | proapp | Rechte verweigern bei System-Apps | Nicht angeboten (Android lehnt system-feste/rollengebundene Rechte ab, ein verweigertes Recht einer Systemkomponente stört still, der Abgleich würde endlos nachsetzen); Zurückgeben bleibt möglich. |
-| 16 | proapp | Mobilfunkdaten-Eintrag nach Deinstallation/Neuinstallation | Vigil vergisst das Soll, die DPM-Liste behält evtl. den Namen; am Core-M6 mit `dumpsys netpolicy` prüfen. Automatisches Entfernen beim nächsten Schreiben wäre eine Lockerung und ist deshalb nicht gebaut – Entscheidung offen. |
+| 16 | proapp | Mobilfunkdaten-Eintrag nach Deinstallation/Neuinstallation | **Behoben (16.10.2026, Emulatortest Runde 2 B-1): Soll bleibt, Liste wird bei Neuinstallation neu geschrieben.** Android behält den Namen in der DPM-Liste, sperrt aber nur die alte UID. Vigil lässt `mobildatenGesperrt` bei Deinstallation stehen (verschärfend) und schreibt bei `PACKAGE_ADDED`/`PACKAGE_REPLACED` die Liste über den Änderungspfad ohne und mit dem Paket neu (`Auftrag.Mobildaten.erneuern`), damit die neue UID erfasst wird. Aufheben bleibt Lockerung mit PIN. Am Core-M6 mit `dumpsys netpolicy` gegenprüfen. |
 | 17 | nutzer | `LEAVE_ALL_SYSTEM_APPS_ENABLED` beim Leihnutzer | Fehlt (Flags laut Auftrag); ohne das Flag fehlen im Leihnutzer evtl. Kamera, Browser, Telefon (Werkstatt!). Am Core-M6 prüfen, ggf. Flag ergänzen. |
 | 18 | nutzer | Rückweg aus dem Leihnutzer | Ohne „Mehrere Nutzer“ (`user_switcher_enabled`) nur per Neustart; optional „Abmelden“-Knopf über `setLogoutEnabled`/Affiliation (`setAffiliationIds`) – nicht umgesetzt. |
 | 19 | nutzer | Kurzes Fenster ohne Grundschutz beim ersten Start im Leihnutzer | Hingenommen; Alternative wäre, die Restriktionen vom Device Owner aus vorzubelegen – nicht umgesetzt. |

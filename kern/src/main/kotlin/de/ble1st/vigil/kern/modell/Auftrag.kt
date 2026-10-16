@@ -136,8 +136,18 @@ sealed interface Auftrag {
      * **Mobilfunkdaten** einer App **sperren** (`setMeteredDataDisabledPackages`: kein Netz auf gemessenen Netzen –
      * Mobilfunk, als gebührenpflichtig markiertes WLAN; im Heim-WLAN hat die App weiter Netz) oder die Sperre
      * **aufheben** (Lockerung, nur Oberfläche mit frischem Nachweis). Prüfstelle L3 wie beim Pausieren.
+     *
+     * @property erneuern B-1 (Emulatortest Runde 2): nach einer **Neuinstallation** steht der Paketname noch in der
+     *   DPM-Liste, Android sperrt aber nur die alte UID. Mit `erneuern` (nur zusammen mit [sperren]) nimmt der Pfad
+     *   das Paket kurz aus der Liste und schreibt es wieder hinein, damit Android die neue UID erfasst. Verschärfend
+     *   (das Ergebnis ist „gesperrt“), deshalb ohne Nachweis; der Paketsignal-Pfad in `:app` setzt es.
      */
-    data class Mobildaten(val paket: String, val sperren: Boolean, override val herkunft: Herkunft) : Appauftrag {
+    data class Mobildaten(
+        val paket: String,
+        val sperren: Boolean,
+        override val herkunft: Herkunft,
+        val erneuern: Boolean = false,
+    ) : Appauftrag {
         override val pakete: Set<String> get() = setOf(paket)
         override val lockert: Boolean get() = !sperren
     }

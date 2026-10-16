@@ -59,4 +59,7 @@
     <string name="nv_keine_domains">Keine Domains aufgezeichnet.</string>
     <string name="nv_neu">neu</string>
     <string name="nv_domain_zeile">Zuletzt %1$s · erstmals %2$s · %3$d×</string>
+    <!-- B-5: Apps mit gemeinsamer UID (sharedUserId) -->
+    <string name="nv_uid_weitere">%1$s (+%2$d weitere)</string>
+    <string name="nv_uid_pakete">Gemeinsame UID, Verkehr gilt für alle: %1$s</string>
 </resources>

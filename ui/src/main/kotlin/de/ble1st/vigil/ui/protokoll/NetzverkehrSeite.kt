@@ -52,6 +52,9 @@ import java.time.ZoneId
  * @property aufzeichnen Schalter „Domains aufzeichnen“ wirksam; [ausdruecklich] = vom Nutzer gesetzt (sonst Standard).
  * @property stand der Auswerter-Stand; `null` = nicht lesbar.
  * @property namen Paket → App-Name (unbekannt ⇒ fehlt, die Seite zeigt dann den Paketnamen).
+ * @property gemeinsam B-5: Schlüssel mit gemeinsamer UID (`com.google.uid.shared:10144`) → alle Pakete dieser UID
+ *   (sortiert; aufgelöst in `:waechter/Paketlage.uidPakete`). Die Seite zeigt den Namen des ersten Pakets und
+ *   „(+n weitere)“, das Detail alle Pakete.
  */
 data class Netzverkehrlage(
     val imSoll: Boolean?,
@@ -59,6 +62,7 @@ data class Netzverkehrlage(
     val ausdruecklich: Boolean,
     val stand: Netzverkehrstand?,
     val namen: Map<String, String> = emptyMap(),
+    val gemeinsam: Map<String, List<String>> = emptyMap(),
 )
 
 /**
@@ -162,7 +166,7 @@ fun NetzverkehrInhalt(
             else -> {
                 Zustandsabschnitt(lage, a)
                 Grundlinienabschnitt(stand, a, zone)
-                Appliste(stand, lage.namen, a.app)
+                Appliste(stand, lage, a.app)
             }
         }
         Grenzen()
@@ -249,7 +253,7 @@ private fun Grundlinienabschnitt(s: Netzverkehrstand, a: Netzverkehraktionen, zo
 }
 
 @Composable
-private fun Appliste(s: Netzverkehrstand, namen: Map<String, String>, app: (String) -> Unit) {
+private fun Appliste(s: Netzverkehrstand, lage: Netzverkehrlage, app: (String) -> Unit) {
     val zeilen = Netzverkehr.uebersicht(s)
     ListenAbschnitt(
         titel = stringResource(R.string.nv_apps, zeilen.size),
@@ -266,7 +270,7 @@ private fun Appliste(s: Netzverkehrstand, namen: Map<String, String>, app: (Stri
                 pluralStringResource(R.plurals.nv_ohne_name, z.ohneName.toInt(), z.ohneName).takeIf { z.ohneName > 0 },
             )
             NavigationsZeile(
-                titel = appName(z.paket, namen),
+                titel = appName(z.paket, lage),
                 untertitel = teile.joinToString(" · "),
                 onClick = { app(z.paket) },
                 modifier = Modifier.testTag("nv_app_${z.paket}"),
@@ -276,9 +280,12 @@ private fun Appliste(s: Netzverkehrstand, namen: Map<String, String>, app: (Stri
 }
 
 @Composable
-private fun appName(paket: String, namen: Map<String, String>): String = when (paket) {
-    Netzverkehr.OHNE_PAKET -> stringResource(R.string.nv_ohne_paket)
-    else -> namen[paket] ?: paket
+private fun appName(paket: String, lage: Netzverkehrlage?): String {
+    if (paket == Netzverkehr.OHNE_PAKET) return stringResource(R.string.nv_ohne_paket)
+    val pakete = lage?.gemeinsam?.get(paket).orEmpty()
+    val name = lage?.namen?.get(paket) ?: pakete.firstOrNull() ?: paket
+    // B-5: gemeinsame UID – erster Name und die Zahl der übrigen Pakete dieser UID.
+    return if (pakete.size > 1) stringResource(R.string.nv_uid_weitere, name, pakete.size - 1) else name
 }
 
 /** Was die Liste nicht zeigt (geprüft gegen die Android-Doku des Netzprotokolls, siehe Changelog-Teil). */
@@ -313,9 +320,16 @@ fun NetzverkehrAppInhalt(
 ) {
     val lage = z.lage
     val stand = lage?.stand
-    val name = appName(paket, lage?.namen.orEmpty())
+    val name = appName(paket, lage)
     VigilSeite(titel = name, zurueck = zurueck) {
         Text(paket, style = MaterialTheme.typography.bodyMedium)
+        lage?.gemeinsam?.get(paket)?.let { pakete ->
+            Text(
+                stringResource(R.string.nv_uid_pakete, pakete.joinToString()),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("nv_uid_pakete"),
+            )
+        }
         when {
             !z.gelesen -> Text(stringResource(R.string.prot_laedt), style = MaterialTheme.typography.bodyLarge)
             stand == null ->

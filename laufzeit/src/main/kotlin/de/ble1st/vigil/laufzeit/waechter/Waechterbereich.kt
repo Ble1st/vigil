@@ -20,6 +20,11 @@ import de.ble1st.vigil.laufzeit.anker.Systemereignis
  */
 class Waechterbereich(
     laeufe: List<Waechterlauf>,
+    /**
+     * B-1: ein Paket wurde installiert oder ersetzt (`PACKAGE_ADDED`/`PACKAGE_REPLACED`) – **vor** den Wächtern, damit
+     * eine Mobilfunkdaten-Sperre im Soll die neue UID erfasst, bevor der App-Abgleich zurückliest.
+     */
+    private val paketInstalliert: (paket: String) -> Unit = {},
     /** BF-07: ein Paket wurde samt Daten deinstalliert – gespeicherte App-Regeln und -Merker vergessen. */
     private val paketEntfernt: (paket: String) -> Unit = {},
 ) : Signalleser {
@@ -93,6 +98,9 @@ class Waechterbereich(
             }
             Signal.PAKET_ENTFERNT -> e.zusatz["paket"]?.takeIf { e.zusatz["datenWeg"] != "false" }?.let { p ->
                 runCatching { paketEntfernt(p) }.onFailure { Log.w(TAG, "Paket vergessen: ${it.javaClass.simpleName}") }
+            }
+            Signal.PAKET_NEU, Signal.PAKET_ERSETZT -> e.zusatz["paket"]?.let { p ->
+                runCatching { paketInstalliert(p) }.onFailure { Log.w(TAG, "Paket neu: ${it.javaClass.simpleName}") }
             }
             else -> Unit
         }

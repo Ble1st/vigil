@@ -101,4 +101,19 @@ class WaechterbereichTest {
         val kaputt = Waechterbereich(emptyList()) { error("nicht schreibbar") }
         kaputt.empfangen(Systemereignis(Signal.PAKET_ENTFERNT, uhr.wand, uhr.lauf, mapOf("paket" to "org.c")))
     }
+
+    @Test
+    fun `B-1 Paket-neu- und Paket-ersetzt-Signal melden das Paket vor den Waechtern, Entfernen nicht`() {
+        val neu = mutableListOf<String>()
+        val b = Waechterbereich(emptyList(), paketInstalliert = { neu += it })
+        fun signal(s: Signal, paket: String?) =
+            b.empfangen(Systemereignis(s, uhr.wand, uhr.lauf, paket?.let { mapOf("paket" to it) }.orEmpty()))
+        signal(Signal.PAKET_NEU, "org.a")
+        signal(Signal.PAKET_ERSETZT, "org.b")
+        signal(Signal.PAKET_ENTFERNT, "org.c")
+        signal(Signal.PAKET_NEU, null)
+        assertEquals(listOf("org.a", "org.b"), neu)
+        val kaputt = Waechterbereich(emptyList(), paketInstalliert = { error("kaputt") })
+        kaputt.empfangen(Systemereignis(Signal.PAKET_NEU, uhr.wand, uhr.lauf, mapOf("paket" to "org.d")))
+    }
 }

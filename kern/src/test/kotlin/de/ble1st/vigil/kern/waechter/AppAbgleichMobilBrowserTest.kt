@@ -78,13 +78,27 @@ class AppAbgleichMobilBrowserTest {
     }
 
     @Test
-    fun `Deinstallation - Mobilfunkdaten und Browser verlassen das Soll`() {
+    fun `Deinstallation - Browser verlaesst das Soll, die Mobilfunkdaten-Sperre bleibt (B-1)`() {
         val stand = Appstand(mobildatenGesperrt = setOf("org.a", "org.b"), browserGehaertet = setOf(chrome))
         val gepflegt = Appbindung.pflegen(stand, listOf(app("org.b")))
-        assertEquals(setOf("org.b"), gepflegt.mobildatenGesperrt)
+        assertEquals(setOf("org.a", "org.b"), gepflegt.mobildatenGesperrt)
         assertTrue(gepflegt.browserGehaertet.isEmpty())
         val vergessen = Appbindung.vergessen(stand, chrome)
         assertTrue(vergessen.browserGehaertet.isEmpty())
-        assertEquals(setOf("org.a", "org.b"), vergessen.mobildatenGesperrt)
+        assertEquals(setOf("org.a", "org.b"), Appbindung.vergessen(stand, "org.a").mobildatenGesperrt)
+    }
+
+    @Test
+    fun `B-1 - nach Deinstallation und Neuinstallation gilt die Sperre wieder, der Lauf prueft die neue App`() {
+        val welt = Welt(listOf(app("org.b")))
+        welt.pfad.apps.stand = Appstand(mobildatenGesperrt = setOf("org.a"))
+        // Deinstallation: Lauf ohne org.a und BF-07-Vergessen lassen das Soll stehen.
+        welt.pfad.apps.stand = Appbindung.vergessen(welt.stand, "org.a")
+        assertNull(welt.pruefung.laufen().ausfall)
+        assertEquals(setOf("org.a"), welt.stand.mobildatenGesperrt)
+        // Neuinstallation: Android hat den Namen verloren (Fake: Liste leer) ⇒ der Abgleich setzt nach.
+        welt.apps = listOf(app("org.a"), app("org.b"))
+        assertNull(welt.pruefung.laufen().ausfall)
+        assertEquals(setOf("org.a"), welt.pfad.pakete.mobildaten)
     }
 }

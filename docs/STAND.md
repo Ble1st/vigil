@@ -35,7 +35,7 @@ N18 Mikrofon bei Sperre (`Einstellwerte.mikrofonBeiSperre`, Signal `AUDIOMODUS`)
 Nicht umgesetzt (Entscheidung nötig): N4 Always-on-VPN, N15 Advanced Protection (API 36), N17 IOC-Import (E-7),
 N19 Reset-Token (Sicherheitsinvariante), N22 Common-Criteria-Modus (destruktive Rücknahme). Dazu: Roborazzi-Gate
 (`verifyRoborazziDebug` in `tools/pruefen.sh`, leere Erstbilder behoben), Abhängigkeiten auf neuestem stabilen Stand,
-Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); Feature-Runde 2 am Emulator geprüft (`GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`, grün; Kachel-Befund B-4 behoben, Mobilfunkdaten nach Neuinstallation = Entscheidung 16); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
+Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot – seit der Feature-Runde 2 behoben, B-2 Emulator-Grenzen, B-3 Übersetzung – teilweise behoben); Feature-Runde 2 am Emulator geprüft (`GERAETETEST-EMULATOR-2026-10-16-RUNDE2.md`, grün; Kachel-Befund B-4 behoben; Befunde B-1, B-3, B-5, B-6, B-7, B-8 behoben – Abschnitt „Befunde Emulatortest Runde 2 behoben“ unten); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
 
 **Feature-Runde 2 (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`; fünf Branches in `main`
 gemergt, Teilberichte samt Emulator-Testschritten `docs/changelog-teile/<name>.md`, offene Entscheidungen
@@ -70,6 +70,13 @@ Aufzählung `Waechter` jetzt 45 Einträge (+3).
   (ausgefallene Wächter, Exporterinnerung, „nur n prüfbar“); Restliste in `docs/changelog-teile/nutzer.md` §6.
 - **B-2 (Emulator-Grenzen):** Boot-Integrität (N12), N13-Echtheit, eSIM (`sim_globally_locked`) und MTE sind nur
   am Core-M6 positiv prüfbar (`GERAETETEST-EMULATOR-2026-10-16.md`).
+- **Befunde Emulatortest Runde 2 behoben (16.10.2026, nicht erneut am Emulator geprüft):** B-1 Mobilfunkdaten-Soll
+  bleibt bei Deinstallation, Paket-neu/-ersetzt schreibt die DPM-Liste über den Änderungspfad neu
+  (`Auftrag.Mobildaten.erneuern`, ohne/mit Paket – neue UID); B-3 `com.android.shell` in L3 (Warden-Vektoren
+  unberührt); B-5 gemeinsame UID im Netzverkehr nur zur Anzeige aufgelöst (`Paketlage.uidPakete`, „(+n weitere)“);
+  B-7 Echo eigener Richtlinien-Änderungen (≤ 30 s, `laufzeit/takt/EigeneRichtlinien`, vermerkt in
+  `AndroidDpmZugriff`) ohne Zustandszeile, fremde wie bisher; B-8 Sprache-Zeile „folgt dem System (Deutsch/English)“;
+  B-6 Tracker-Scan-Grenze = entpackte DEX-Größe (150 MB) statt APK-Größe. Details `CHANGELOG.md`.
 - **Invarianten (neu, durch Konsist bzw. Eigenschaftstest gesichert):** Direktstart: nur `RichtlinienEmpfaenger` ist
   directBootAware und schreibt vor der Entsperrung ausschließlich in den DE-Puffer; die Application startet erst bei
   `ACTION_USER_UNLOCKED` (Konsist `DirektstartRegelnTest`). `camera_dpm` im Soll ⇒ Kamerasperre wirkungslos, nie

@@ -264,12 +264,18 @@ internal class Paketpfad(
      * Vorgang, ein Fremd-Eintrag aus `adb` oder ein Paket, das Android später ablehnt, gehen so nie verloren).
      * Meldet Android das Paket als **nicht** gesperrt (Rückgabe des Setzers), ist der Schritt eine ABWEICHUNG –
      * auch wenn die Liste es enthält.
+     *
+     * [Auftrag.Mobildaten.erneuern] (B-1, Neuinstallation): steht das Paket schon in der Liste, wird zuerst die Liste
+     * **ohne** das Paket und danach **mit** ihm geschrieben – Android ordnet Paketnamen nur beim Schreiben einer UID
+     * zu, ein unveränderter Eintrag erfasst die neue UID sonst nicht. Scheitert der erste Schreibvorgang, wird
+     * trotzdem die volle Liste geschrieben (nie eine Lücke stehen lassen).
      */
     private fun mobildaten(a: Auftrag.Mobildaten): Schrittergebnis {
         val p = a.paket
         // Ohne gelesene Liste kein Schreiben (FEHLER): Android ersetzt die ganze Liste.
         val nicht = runCatching { u.geraet.mobildatenListe() }.getOrNull()?.let { alt ->
             val neu = (if (a.sperren) alt + p else alt - p).toSortedSet()
+            if (a.sperren && a.erneuern && p in alt) runCatching { u.geraet.mobildatenSchreiben(neu - p) }
             runCatching { u.geraet.mobildatenSchreiben(neu) }.getOrElse { Result.failure(it) }.getOrNull()
         }
         val ist = if (nicht == null) null else runCatching { u.geraet.mobildatenListe() }.getOrNull()
@@ -376,8 +382,15 @@ internal class Paketpfad(
             is Auftrag.Rechte -> (if (a.entziehen) "Rechte entziehen" else "Rechte zurückgeben") +
                 (a.rechte?.let { " ${rechteText(it)}" } ?: " (alle gefährlichen)")
             is Auftrag.Vertrauen -> if (a.vertraut) "vertrauen" else "Vertrauen entziehen"
-            is Auftrag.Mobildaten -> if (a.sperren) "Mobilfunkdaten sperren" else "Mobilfunkdaten freigeben"
+            is Auftrag.Mobildaten -> mobilText(a)
             is Auftrag.Browser -> if (a.haerten) "Browser härten" else "Browser-Härtung zurücknehmen"
+        }
+
+        /** B-1: das Neuschreiben nach einer Neuinstallation steht als solches im Protokoll. */
+        private fun mobilText(a: Auftrag.Mobildaten): String = when {
+            !a.sperren -> "Mobilfunkdaten freigeben"
+            a.erneuern -> "Mobilfunkdaten sperren (neu installiert)"
+            else -> "Mobilfunkdaten sperren"
         }
 
         /** Policy-Namen (kein Geheimnis); ab mehr als [MAX_NAMEN] nur die Anzahl. */
