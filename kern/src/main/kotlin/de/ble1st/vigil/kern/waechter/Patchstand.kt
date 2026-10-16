@@ -14,9 +14,15 @@ import kotlin.math.abs
 /**
  * Eine Messung: Rohwert von `Build.VERSION.SECURITY_PATCH` ([patch], `null`/leer = nicht lesbar), Wanduhr,
  * `elapsedRealtime` und Netzzeit (`null` = keine). Die Wanduhr ist nicht vertrauenswürdig – [netzMs] dient der
- * Gegenprobe, die Hochwassermarke kommt über den Wächter.
+ * Gegenprobe, die Hochwassermarke kommt über den Wächter. [update]: N16, wartendes Systemupdate.
  */
-data class Patchprobe(val patch: String?, val wandMs: Long, val laufMs: Long, val netzMs: Long?)
+data class Patchprobe(
+    val patch: String?,
+    val wandMs: Long,
+    val laufMs: Long,
+    val netzMs: Long?,
+    val update: Updatestand = Updatestand.KEINS,
+)
 
 /** Patchdatum `JJJJ-MM-TT` als Tage seit 1970-01-01 (rein, ohne `java.time`). */
 object Patchdatum {
@@ -115,14 +121,17 @@ object PatchstandBewerter {
 /**
  * Gemerkter Zustand des Wächters, abgelegt im **Merkmal** der Wächter-Gesundheit (`Gesundheit.gemeldet`; kein
  * eigener Speicher): letzter Patchstand und die zuletzt gemeldete Alters-Meldung (Stufe und Woche – wöchentlich
- * entprellt, Hersteller liefern Patches teils spät).
+ * entprellt, Hersteller liefern Patches teils spät); N16: der zuletzt gemeldete Update-Stand ([update]: Stufe und
+ * Eingang, `x` = nicht lesbar, `null` = keins).
  */
-data class Patchmerkmal(val patch: String?, val alter: String?) {
-    fun text(): String = listOfNotNull(patch?.let { "$P$it" }, alter?.let { "$A$it" }).joinToString(TRENNER)
+data class Patchmerkmal(val patch: String?, val alter: String?, val update: String? = null) {
+    fun text(): String = listOfNotNull(patch?.let { "$P$it" }, alter?.let { "$A$it" }, update?.let { "$U$it" })
+        .joinToString(TRENNER)
 
     companion object {
         private const val P = "p="
         private const val A = "a="
+        private const val U = "u="
         private const val TRENNER = "|"
 
         fun lesen(text: String?): Patchmerkmal {
@@ -130,6 +139,7 @@ data class Patchmerkmal(val patch: String?, val alter: String?) {
             return Patchmerkmal(
                 patch = teile.firstOrNull { it.startsWith(P) }?.removePrefix(P),
                 alter = teile.firstOrNull { it.startsWith(A) }?.removePrefix(A),
+                update = teile.firstOrNull { it.startsWith(U) }?.removePrefix(U),
             )
         }
     }
@@ -142,6 +152,11 @@ data class Patchmerkmal(val patch: String?, val alter: String?) {
  * [Mitteilung] über [mitteilen]; HINWEIS postet nie (E-59).
  *
  * **W-07:** Ist der Patchstand nicht lesbar oder kein gültiges Datum, ist das ein **Ausfall**, nie ein Erfolg.
+ *
+ * **N16 Systemupdate:** Ein wartendes Update (`getPendingSystemUpdate`, Anstoß auch durch `onSystemUpdatePending`)
+ * steht als ZUSTAND „Systemupdate wartet seit <Datum>“ (HINWEIS, einmal je Eingang); wartet es 30 Tage oder länger
+ * bei gestützter Zeit, folgt einmal eine WARNUNG samt [Mitteilung] ([SystemupdateBewerter]). Ist der Update-Stand
+ * nicht lesbar, steht das einmal als Zustand – der Patchstand bleibt die Hauptmessung, kein Ausfall.
  *
  * @param marke Hochwassermarke (`Uhrstand.markeMs`; `null` = unbekannt): die Zeit ist `max(Wanduhr, Marke)`, eine
  *   zurückgestellte Uhr lässt den Patch nicht jünger erscheinen. Eine Marke nicht lesbar ⇒ nur Wanduhr.
@@ -176,9 +191,10 @@ class PatchstandWaechter(
         val woche = Math.floorDiv(jetztMs, WOCHE_MS)
         val alterMerkmal = stufe?.let { "${it.name}@$woche" }
         val meldeAlter = alterMerkmal != null && alterMerkmal != alt.alter
+        val update = updateMerkmal(p, jetztMs)
         // Der Stand wird vor den Meldungen gemerkt (ein Absturz dazwischen meldet nicht doppelt).
-        u.gesundheit.gemeldetSetzen(waechter, Patchmerkmal(patch, alterMerkmal).text())
-        var meldungen = 0
+        u.gesundheit.gemeldetSetzen(waechter, Patchmerkmal(patch, alterMerkmal, update).text())
+        var meldungen = if (update != alt.update) updateMelden(p, jetztMs, alt.update) else 0
         if (wechsel == Patchwechsel.UPDATE || wechsel == Patchwechsel.ZURUECK) {
             meldungen += wechselMelden(wechsel, alt.patch.orEmpty(), patch, p)
         }
@@ -187,8 +203,62 @@ class PatchstandWaechter(
         }
         u.gesundheit.erfolg(waechter)
         val text = "Sicherheitspatch $patch, Alter $alter Tage, Wechsel ${wechsel.name}, " +
-            "Netzzeit ${p.netzMs != null}"
+            "Netzzeit ${p.netzMs != null}, Update ${updateKurz(p.update)}"
         return Laufbericht(waechter, text, meldungen)
+    }
+
+    /** N16: Merkmal des Update-Stands – Stufe und Eingang, `x` = nicht lesbar, `null` = keins wartet. */
+    private fun updateMerkmal(p: Patchprobe, jetztMs: Long): String? {
+        val seit = p.update.seitMs
+        return when {
+            !p.update.lesbar -> UPDATE_UNLESBAR
+            seit == null -> null
+            else -> "${updateStufe(p, seit, jetztMs).name}@$seit"
+        }
+    }
+
+    private fun updateStufe(p: Patchprobe, seit: Long, jetztMs: Long): Meldestufe =
+        SystemupdateBewerter.stufe(SystemupdateBewerter.wartetTage(seit, jetztMs), PatchstandBewerter.gestuetzt(p))
+
+    private fun updateKurz(s: Updatestand): String = when {
+        !s.lesbar -> "nicht lesbar"
+        s.seitMs == null -> "keins"
+        else -> "wartet seit ${Kalendertag.text(s.seitMs)}"
+    }
+
+    /** N16: Zustandszeile zum geänderten Update-Stand, bei WARNUNG zusätzlich die Mitteilung. */
+    private fun updateMelden(p: Patchprobe, jetztMs: Long, vorher: String?): Int {
+        val seit = p.update.seitMs
+        when {
+            !p.update.lesbar -> zeile("Systemupdate-Stand nicht lesbar (getPendingSystemUpdate)", p)
+            seit == null -> {
+                if (vorher == null || vorher == UPDATE_UNLESBAR) return 0
+                zeile("Systemupdate wartet nicht mehr (installiert oder zurückgezogen)", p)
+            }
+            else -> updateWartet(p, seit, jetztMs)
+        }
+        return 1
+    }
+
+    private fun updateWartet(p: Patchprobe, seit: Long, jetztMs: Long) {
+        val tage = SystemupdateBewerter.wartetTage(seit, jetztMs)
+        val datum = Kalendertag.text(seit)
+        val art = if (p.update.sicherheit == true) "Sicherheitsupdate" else "Systemupdate"
+        val zeitHinweis = if (PatchstandBewerter.gestuetzt(p)) "" else " (Uhr nicht durch Netzzeit bestätigt)"
+        zeile("$art wartet seit $datum ($tage Tage)$zeitHinweis", p)
+        if (updateStufe(p, seit, jetztMs) == Meldestufe.WARNUNG) {
+            mitteilen(
+                Mitteilung(
+                    Meldestufe.WARNUNG,
+                    SCHLUESSEL_UPDATE,
+                    "$art wartet seit $tage Tagen",
+                    "Seit $datum liegt ein $art bereit, das noch nicht installiert ist. Installieren Sie es in den " +
+                        "Systemeinstellungen (System › Softwareupdates).",
+                    ziel = Meldeziel.waechter(waechter.name),
+                    aktion = "Ansehen",
+                ),
+            )
+        }
     }
 
     private fun wechselMelden(w: Patchwechsel, alt: String, neu: String, p: Patchprobe): Int {
@@ -243,5 +313,7 @@ class PatchstandWaechter(
         const val WOCHE_MS: Long = 7 * PatchstandBewerter.TAG_MS
         const val SCHLUESSEL_ALTER: String = "patchstand_alt"
         const val SCHLUESSEL_ROLLBACK: String = "patchstand_zurueck"
+        const val SCHLUESSEL_UPDATE: String = "patchstand_update"
+        const val UPDATE_UNLESBAR: String = "x"
     }
 }

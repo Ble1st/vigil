@@ -1,4 +1,5 @@
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -6,16 +7,40 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.PublicKey
+import java.security.Signature
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.security.spec.X509EncodedKeySpec
+import java.time.Instant
+import java.util.Base64
 import java.util.zip.ZipInputStream
 import kotlin.system.exitProcess
 
 /**
  * PC-Prüfung eines Vigil-Protokoll-Exports (V-03, Bericht 2026-10-09 §5, Konzept §5c): liest einen Export
  * (ZIP mit protokoll.jsonl + kopf.json, `kern/protokoll/Exportformat`) oder eine reine protokoll.jsonl-Datei
- * und prüft die SHA-256-Kette 1:1 wie `kern/protokoll/Kettenpruefung` – ohne Schlüssel: die Signaturprüfung
- * (ECDSA P-256, Keystore-Schlüsselpaar `vigil_protokoll_sig`, E-45) bleibt am Gerät, der private Schlüssel
- * verlässt es nie. Gleiches JSON wie die App (kotlinx, streng wie `Kette.json`).
+ * und prüft die SHA-256-Kette 1:1 wie `kern/protokoll/Kettenpruefung`. Gleiches JSON wie die App (kotlinx, streng
+ * wie `Kette.json`). Der private Schlüssel verlässt das Gerät nie.
+ *
+ * **N13 Echtheit:** Trägt der Export `schluessel.json` (öffentlicher Schlüssel + Attestierungskette von
+ * `vigil_protokoll_sig`, `daten/export/Schluesselbeleg`), prüft das Werkzeug zusätzlich – nur mit JDK-Mitteln
+ * (`java.security`, X.509), offline:
+ * * jede `sig` (ECDSA P-256/SHA-256 über den Rumpf) und die Export-Signatur (`signatur.json` über
+ *   „vigil-export/1\nmanifest\n“ + manifest.json) gegen den exportierten Schlüssel, dazu SHA-256 und Größe jeder
+ *   Datei gegen das Manifest (das Manifest prüft es auch ohne Schlüssel);
+ * * die Attestierungskette: Signaturen entlang der Kette, Wurzel gegen die gepinnten Google-Wurzeln (dieselben wie
+ *   `GoogleAttestierung` in :daten; `--wurzel <pem>` nimmt ausdrücklich weitere an, z. B. die Testwurzel des
+ *   Selbsttests), Leaf-Schlüssel = exportierter Schlüssel, `attestationSecurityLevel` TEE/StrongBox, zeitliche
+ *   Gültigkeit **zum Erzeugungszeitpunkt** des Schlüssels (`creationDateTime`, sonst erste Zeile; die kurzlebigen
+ *   Zwischenzertifikate laufen nach Wochen ab, „heute abgelaufen“ ist darum nur Info);
+ * * als Bericht (ohne Einfluss auf den Befund): RootOfTrust (`deviceLocked`, `verifiedBootState`), Patchlevel,
+ *   etwaige Geräte-IDs in der Attestierung;
+ * * optional die Sperrliste: liegt `attestation-status.json` (Googles Liste, von Hand von
+ *   https://android.googleapis.com/attestation/status geladen) neben dem Export, wird jede Seriennummer der Kette
+ *   dagegen geprüft; fehlt sie, meldet das Werkzeug „Sperrliste nicht geprüft“.
  *
  * Schema und Kette aus `kern/protokoll/Kette.kt` (E-45, seit 0.9.3):
  * * Zeile = {n, wandMs, laufMs, typ, inhalt, prev} plus **genau eines** der Auth-Felder `sig` (ECDSA,
@@ -35,9 +60,12 @@ import kotlin.system.exitProcess
  *   (SHA-256-Kette, letzter Hash gegen den Vermerk). Diese Archiv-Hinweise ändern den Befund und den Exit-Code
  *   **nicht**: die alte Kette ist „unprüfbar archiviert“ (kein Schlüssel für ihre Signaturen/MACs).
  *
- * Aufruf: tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>
+ * Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>
  * Selbsttest mit den Fixtures: tools/testdaten/protokoll/README.md (`tools/protokoll-pruefen-selbsttest.sh`).
- * Exit: 0 INTAKT · 1 Lesefehler · 2 Aufruf · 3 ABBRUCH · 4 BRUCH; die letzte Zeile beginnt mit dem Befund.
+ * Exit: 0 INTAKT · 1 Lesefehler · 2 Aufruf · 3 ABBRUCH · 4 BRUCH (auch: `sig`, Export-Signatur oder Manifest passt
+ * nicht) · 5 UNBELEGT (Kette intakt, aber `schluessel.json` vorhanden und die Echtheit nicht belegt: Attestierung
+ * fehlt/scheitert, Wurzel nicht gepinnt, Schlüssel gesperrt). Ein Export ohne `schluessel.json` (vor N13) endet wie
+ * bisher mit INTAKT, der Befund sagt dann „Echtheit nicht geprüft“. Die letzte Zeile beginnt mit dem Befund.
  */
 
 val ANFANG = "0".repeat(64)
@@ -138,8 +166,16 @@ fun hash(z: Zeile): String {
     return d.digest().joinToString("") { "%02x".format(it) }
 }
 
-/** Eingabe: Zeilen, Kopf (falls vorhanden) und die archivierten Ketten (ZIP-Name → Bytes, nur bei ZIP). */
-class Eingabe(val zeilen: List<String>, val kopf: Pair<Long, String>?, val archiv: Map<String, ByteArray>)
+/**
+ * Eingabe: Zeilen, Kopf (falls vorhanden), die archivierten Ketten (ZIP-Name → Bytes) und alle Dateien des ZIP
+ * (für Manifest, Export-Signatur und `schluessel.json`; leer bei reiner JSONL).
+ */
+class Eingabe(
+    val zeilen: List<String>,
+    val kopf: Pair<Long, String>?,
+    val archiv: Map<String, ByteArray>,
+    val dateien: Map<String, ByteArray> = emptyMap(),
+)
 
 /** Liest ZIP-Export (protokoll.jsonl + kopf.json + archiv-Ordner, am Magic "PK" erkannt) oder reine JSONL-Datei. */
 fun liesEingabe(pfad: String): Eingabe {
@@ -148,19 +184,22 @@ fun liesEingabe(pfad: String): Eingabe {
         var jsonl: ByteArray? = null
         var kopfBytes: ByteArray? = null
         val archiv = mutableMapOf<String, ByteArray>()
+        val dateien = linkedMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            generateSequence { zip.nextEntry }.forEach { eintrag ->
+            generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach { eintrag ->
+                val inhalt = zip.readBytes()
+                require(eintrag.name !in dateien) { "doppelte Datei im ZIP: ${eintrag.name}" }
+                dateien[eintrag.name] = inhalt
                 when {
-                    eintrag.name == "protokoll.jsonl" -> jsonl = zip.readBytes()
-                    eintrag.name == "kopf.json" -> kopfBytes = zip.readBytes()
-                    eintrag.name.startsWith("archiv/") && !eintrag.isDirectory ->
-                        archiv[eintrag.name.removePrefix("archiv/")] = zip.readBytes()
+                    eintrag.name == "protokoll.jsonl" -> jsonl = inhalt
+                    eintrag.name == "kopf.json" -> kopfBytes = inhalt
+                    eintrag.name.startsWith("archiv/") -> archiv[eintrag.name.removePrefix("archiv/")] = inhalt
                 }
             }
         }
         val zeilenBytes = jsonl ?: throw IllegalArgumentException("ZIP ohne protokoll.jsonl")
         val kopf = kopfBytes?.let { kopf(String(it, Charsets.UTF_8)) }
-        return Eingabe(String(zeilenBytes, Charsets.UTF_8).split('\n'), kopf, archiv)
+        return Eingabe(String(zeilenBytes, Charsets.UTF_8).split('\n'), kopf, archiv, dateien)
     }
     return Eingabe(String(bytes, Charsets.UTF_8).split('\n'), null, emptyMap())
 }
@@ -207,10 +246,384 @@ fun pruefen(zeilen: List<String>, kopf: Pair<Long, String>?): String {
     }
 }
 
+// --- N13 Echtheit: Schlüssel, Signaturen, Manifest, Attestierungskette, Sperrliste ---
+
+/**
+ * Gepinnte Google-Hardware-Attestation-Wurzeln: SHA-256 über den DER-`SubjectPublicKeyInfo`, **übernommen aus**
+ * `daten/src/main/kotlin/de/ble1st/vigil/daten/schluessel/Attestierung.kt`
+ * (`GoogleAttestierung.WURZEL_PUBLIC_KEY_SHA256`,
+ * Herkunft dort: RSA-4096-Wurzel `f92009e853b6b045` und EC-Wurzel „Key Attestation CA1“). Gleiches Format
+ * (`:`-getrennt); `daten/SchluesselbelegTest` prüft, dass beide Listen gleich sind. Nie aus dem Netz.
+ */
+val GOOGLE_WURZELN: Set<String> = listOf(
+    "fe:b2:ea:75:51:ee:31:6e:d4:bb:44:3c:82:93:b8:84:db:fd:ea:40:b6:03:ee:3e:4f:4a:89:7e:45:80:fb:ae",
+    "3e:e4:45:12:a1:af:2b:eb:39:c8:89:49:0c:60:ea:3f:82:e4:3f:5d:5a:55:32:f5:ab:94:19:f6:76:cd:07:ec",
+).map { it.replace(":", "") }.toSet()
+
+val ATTEST_OID = "1.3.6.1.4.1.11129.2.1.17"
+val VERFAHREN = "SHA256withECDSA"
+val SCHLUESSEL_DATEI = "schluessel.json"
+val SPERRLISTE = "attestation-status.json"
+val UHR_TOLERANZ_MS = 24L * 60 * 60 * 1000
+
+/** Tags der `AuthorizationList` (AOSP `KeyDescription`). */
+val TAG_ERZEUGT = 701
+val TAG_ROOT_OF_TRUST = 704
+val TAG_OS_PATCH = 706
+val TAG_VENDOR_PATCH = 718
+val TAG_BOOT_PATCH = 719
+val ID_TAGS = mapOf(
+    710 to "Marke", 711 to "Gerät", 712 to "Produkt", 713 to "Seriennummer", 714 to "IMEI", 715 to "MEID",
+    716 to "Hersteller", 717 to "Modell", 723 to "zweite IMEI",
+)
+val STUFEN = mapOf(0 to "Software", 1 to "TEE", 2 to "StrongBox")
+val BOOTZUSTAENDE = listOf("Verified", "SelfSigned", "Unverified", "Failed")
+
+fun sha256(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+fun signaturOk(schluessel: PublicKey, daten: ByteArray, sigB64: String): Boolean = runCatching {
+    Signature.getInstance(VERFAHREN).run {
+        initVerify(schluessel)
+        update(daten)
+        verify(Base64.getDecoder().decode(sigB64))
+    }
+}.getOrDefault(false)
+
+fun objekt(b: ByteArray?): JsonObject? =
+    b?.let { runCatching { JSON.parseToJsonElement(String(it, Charsets.UTF_8)).jsonObject }.getOrNull() }
+
+/** Ein DER-Element: erstes Tag-Byte, Tag-Nummer (Langform aufgelöst) und Inhalt. */
+class Tlv(val tag: Int, val nummer: Int, val wert: ByteArray)
+
+/** Alle DER-Elemente in [b] hintereinander; wirft bei kaputtem DER (Aufrufer fangen das ab). */
+fun derAlle(b: ByteArray): List<Tlv> {
+    val aus = mutableListOf<Tlv>()
+    var i = 0
+    while (i < b.size) {
+        val tag = b[i++].toInt() and 0xFF
+        var nummer = tag and 0x1F
+        if (nummer == 0x1F) {
+            nummer = 0
+            var gelesen = 0
+            do {
+                val x = b[i++].toInt() and 0xFF
+                nummer = (nummer shl 7) or (x and 0x7F)
+                require(++gelesen <= 4) { "DER-Tag zu lang" }
+            } while (x and 0x80 != 0)
+        }
+        var laenge = b[i++].toInt() and 0xFF
+        if (laenge and 0x80 != 0) {
+            val n = laenge and 0x7F
+            require(n in 1..4) { "DER-Länge" }
+            laenge = 0
+            repeat(n) { laenge = (laenge shl 8) or (b[i++].toInt() and 0xFF) }
+        }
+        require(laenge >= 0 && i + laenge <= b.size) { "DER-Länge zeigt hinaus" }
+        aus += Tlv(tag, nummer, b.copyOfRange(i, i + laenge))
+        i += laenge
+    }
+    return aus
+}
+
+fun derZahl(t: Tlv): Long {
+    require(t.wert.size in 1..8) { "DER-Zahl" }
+    return t.wert.fold(if (t.wert[0] < 0) -1L else 0L) { acc, x -> (acc shl 8) or (x.toLong() and 0xFF) }
+}
+
+/** Die gelesene `KeyDescription` (nur, was der Bericht braucht). */
+class Attestierungsangaben(
+    val version: Long,
+    val stufe: Int,
+    val keyMintStufe: Int,
+    val challengeBytes: Int,
+    val uniqueIdBytes: Int,
+    val software: List<Tlv>,
+    val hardware: List<Tlv>,
+)
+
+fun keyDescription(leaf: X509Certificate): Attestierungsangaben? = runCatching {
+    val huelle = derAlle(leaf.getExtensionValue(ATTEST_OID)).single()
+    require(huelle.tag == 0x04)
+    val folge = derAlle(huelle.wert).single()
+    require(folge.tag == 0x30)
+    val f = derAlle(folge.wert)
+    Attestierungsangaben(
+        version = derZahl(f[0]),
+        stufe = derZahl(f[1]).toInt(),
+        keyMintStufe = derZahl(f[3]).toInt(),
+        challengeBytes = f[4].wert.size,
+        uniqueIdBytes = f[5].wert.size,
+        software = derAlle(f[6].wert),
+        hardware = derAlle(f[7].wert),
+    )
+}.getOrNull()
+
+/** Der Inhalt von `EXPLICIT [nummer]` aus einer AuthorizationList; `null` = fehlt oder fremd. */
+fun eintrag(liste: List<Tlv>, nummer: Int): Tlv? =
+    liste.firstOrNull { it.tag and 0xC0 == 0x80 && it.nummer == nummer }
+        ?.let { runCatching { derAlle(it.wert).single() }.getOrNull() }
+
+/** `EXPLICIT [nummer] INTEGER` als Zahl; `null` = fehlt oder fremd. */
+fun eintragZahl(liste: List<Tlv>, nummer: Int): Long? =
+    eintrag(liste, nummer)?.let { runCatching { derZahl(it) }.getOrNull() }
+
+fun zeit(ms: Long): String = Instant.ofEpochMilli(ms).toString()
+
+/** Seriennummer wie in Googles Sperrliste: Hex, klein, ohne führende Nullen. */
+fun serie(c: X509Certificate): String = c.serialNumber.toString(16).lowercase()
+
+/**
+ * Ergebnis der Echtheitsprüfung: [bruch] = Manipulation belegt (Signatur/Manifest passt nicht) ⇒ BRUCH;
+ * [unbelegt] = Gründe, warum die Echtheit nicht belegt ist ⇒ UNBELEGT; [zusammenfassung] für den Befund.
+ */
+class Echtheit(val bruch: String?, val unbelegt: List<String>, val zusammenfassung: String)
+
+/** SHA-256 und Größe jeder Datei gegen manifest.json; `null` = stimmt oder kein Manifest. */
+fun manifestPruefen(dateien: Map<String, ByteArray>): String? {
+    val roh = dateien["manifest.json"]
+    if (roh == null) {
+        if (dateien.isNotEmpty()) println("Manifest: fehlt – Dateien nicht gegen das Manifest geprüft")
+        return null
+    }
+    val liste = objekt(roh)?.get("dateien") as? JsonArray ?: return "manifest.json unlesbar"
+    val genannt = mutableSetOf<String>()
+    for (e in liste) {
+        val o = e as? JsonObject ?: return "manifest.json unlesbar"
+        val name = text(o, "name") ?: return "manifest.json unlesbar"
+        genannt += name
+        val b = dateien[name] ?: return "Datei $name aus dem Manifest fehlt"
+        if (sha256(b) != text(o, "sha256") || b.size.toLong() != zahl(o, "bytes")) {
+            return "Datei $name passt nicht zum Manifest (SHA-256/Größe)"
+        }
+    }
+    val fremd = dateien.keys - genannt - setOf("manifest.json", "signatur.json")
+    if (fremd.isNotEmpty()) return "Datei ${fremd.sorted().first()} steht nicht im Manifest"
+    println("Manifest: ${genannt.size} Dateien, SHA-256 und Größe stimmen")
+    return null
+}
+
+/** Zeilen-`sig` und Export-Signatur gegen den exportierten Schlüssel; liefert Bruch-Grund oder null. */
+fun signaturenPruefen(
+    schluessel: PublicKey,
+    zeilen: List<Zeile>,
+    dateien: Map<String, ByteArray>,
+    unbelegt: MutableList<String>,
+): String? {
+    var ok = 0
+    for (z in zeilen) {
+        val sig = z.sig ?: continue
+        val rumpf = "vigil-protokoll/1\n${z.n}\n${z.wandMs}\n${z.laufMs}\n${z.typ}\n${z.prev}\n${z.inhalt}"
+        if (!signaturOk(schluessel, rumpf.toByteArray(Charsets.UTF_8), sig)) {
+            return "Zeile n=${z.n}: Signatur passt nicht zum exportierten Schlüssel"
+        }
+        ok++
+    }
+    val alt = zeilen.count { it.mac != null }
+    println("Signaturen: $ok von ${zeilen.size} Zeilen mit dem exportierten Schlüssel geprüft, gültig")
+    if (alt > 0) unbelegt += "$alt Zeilen tragen einen alten mac (nicht prüfbar)"
+    val manifest = dateien["manifest.json"]
+    val signatur = objekt(dateien["signatur.json"])
+    when {
+        manifest == null || signatur == null -> unbelegt += "Manifest oder signatur.json fehlt"
+        text(signatur, "manifestSha256") != sha256(manifest) -> return "signatur.json passt nicht zum Manifest"
+        text(signatur, "signatur") == null ->
+            unbelegt += "Export unsigniert (${text(signatur, "grund") ?: "ohne Grund"})"
+        !signaturOk(schluessel, "vigil-export/1\nmanifest\n".toByteArray() + manifest, text(signatur, "signatur")!!) ->
+            return "Export-Signatur (signatur.json) passt nicht zum exportierten Schlüssel"
+        else -> println("Export-Signatur: gültig (über Format-Kennung + manifest.json)")
+    }
+    return null
+}
+
+/** Bericht zur Attestierungs-Erweiterung (RootOfTrust, Patchlevel, Geräte-IDs) – ändert den Befund nicht. */
+fun attestierungBerichten(a: Attestierungsangaben) {
+    val uniqueId = if (a.uniqueIdBytes == 0) "leer" else "${a.uniqueIdBytes} Bytes"
+    println(
+        "  Attestierung v${a.version}: Stufe ${STUFEN[a.stufe] ?: a.stufe}, " +
+            "KeyMint ${STUFEN[a.keyMintStufe] ?: a.keyMintStufe}, " +
+            "Challenge ${a.challengeBytes} Bytes (Vigil-eigen, Zufall), uniqueId $uniqueId",
+    )
+    val rot = eintrag(a.hardware, TAG_ROOT_OF_TRUST)?.let { runCatching { derAlle(it.wert) }.getOrNull() }
+    if (rot != null && rot.size >= 3) {
+        val gesperrt = rot[1].wert.singleOrNull()?.let { it != 0.toByte() }
+        val zustand = rot[2].wert.singleOrNull()?.toInt()?.let { BOOTZUSTAENDE.getOrNull(it) }
+        println(
+            "  RootOfTrust: deviceLocked=${gesperrt ?: "?"}, " +
+                "verifiedBootState=${zustand ?: "?"} (Bericht, kein Urteil)",
+        )
+    } else {
+        println("  RootOfTrust: fehlt oder unlesbar")
+    }
+    val patch = listOf(TAG_OS_PATCH to "System", TAG_VENDOR_PATCH to "Vendor", TAG_BOOT_PATCH to "Boot")
+        .joinToString(", ") { (tag, name) -> "$name ${eintragZahl(a.hardware, tag) ?: "?"}" }
+    println("  Patchlevel: $patch")
+    val ids = ID_TAGS.filterKeys { eintrag(a.hardware, it) != null || eintrag(a.software, it) != null }.values
+    println("  Geräte-IDs in der Attestierung: ${if (ids.isEmpty()) "keine" else ids.joinToString()}")
+}
+
+/** Attestierungskette prüfen (Signaturen, Wurzel, Leaf = Schlüssel, Stufe, Gültigkeit) – Gründe in [unbelegt]. */
+fun kettePruefen(
+    kette: List<X509Certificate>,
+    schluessel: PublicKey,
+    zusatzWurzeln: Set<String>,
+    ersatzzeit: Long,
+    unbelegt: MutableList<String>,
+): String {
+    if (kette.isEmpty()) {
+        unbelegt += "keine Attestierungskette im Export (Software-Schlüssel/Emulator?)"
+        return "ohne Kette"
+    }
+    println("Attestierungskette: ${kette.size} Zertifikate")
+    kette.forEachIndexed { i, c ->
+        println(
+            "  [$i] ${c.subjectX500Principal.name} – Serie ${serie(c)}, " +
+                "gültig ${zeit(c.notBefore.time)} bis ${zeit(c.notAfter.time)}",
+        )
+    }
+    val signaturfehler = (1 until kette.size).firstOrNull { i ->
+        runCatching { kette[i - 1].verify(kette[i].publicKey) }.isFailure
+    }
+    if (signaturfehler != null) unbelegt += "Zertifikat ${signaturfehler - 1} ist nicht vom nächsten signiert"
+    val wurzel = kette.last()
+    if (runCatching { wurzel.verify(wurzel.publicKey) }.isFailure) unbelegt += "Wurzel ist nicht selbstsigniert"
+    val wurzelSha = sha256(wurzel.publicKey.encoded)
+    val wurzelArt = when (wurzelSha) {
+        in GOOGLE_WURZELN -> "gepinnte Google-Wurzel"
+        in zusatzWurzeln -> "per --wurzel angenommene Wurzel (NICHT Google)"
+        else -> {
+            unbelegt += "Wurzel nicht gepinnt (Public-Key-SHA-256 $wurzelSha; " +
+                "neue Google-Wurzel ⇒ Werkzeug aktualisieren)"
+            "fremde Wurzel"
+        }
+    }
+    println("  Wurzel: $wurzelArt")
+    val leaf = kette.first()
+    if (!leaf.publicKey.encoded.contentEquals(schluessel.encoded)) {
+        unbelegt += "Leaf-Schlüssel der Kette ≠ exportierter Schlüssel (fremder Schlüssel)"
+    }
+    val angaben = keyDescription(leaf)
+    if (angaben == null) {
+        unbelegt += "Leaf ohne lesbare Attestierungs-Erweiterung"
+    } else {
+        if (angaben.stufe !in setOf(1, 2)) {
+            unbelegt += "Attestierung nicht in Hardware (Stufe ${STUFEN[angaben.stufe] ?: angaben.stufe})"
+        }
+        attestierungBerichten(angaben)
+    }
+    // Gültigkeit zum Erzeugungszeitpunkt (creationDateTime; so prüft auch das Gerät bei der Erzeugung).
+    val erzeugt = angaben?.let { a -> eintragZahl(a.software, TAG_ERZEUGT) ?: eintragZahl(a.hardware, TAG_ERZEUGT) }
+    val t = erzeugt ?: ersatzzeit
+    println("  Erzeugt: ${zeit(t)}${if (erzeugt == null) " (geschätzt: keine creationDateTime)" else ""}")
+    when {
+        kette.any { t > it.notAfter.time } -> unbelegt += "Kette zum Erzeugungszeitpunkt ${zeit(t)} abgelaufen"
+        kette.any { t + UHR_TOLERANZ_MS < it.notBefore.time } ->
+            unbelegt += "Kette zum Erzeugungszeitpunkt ${zeit(t)} noch nicht gültig"
+    }
+    val jetzt = System.currentTimeMillis()
+    val heuteAbgelaufen = kette.count { jetzt > it.notAfter.time }
+    if (heuteAbgelaufen > 0) {
+        println(
+            "  Hinweis: $heuteAbgelaufen Zertifikat(e) heute abgelaufen – " +
+                "bei kurzlebigen Zwischenzertifikaten normal (Info)",
+        )
+    }
+    return wurzelArt
+}
+
+/** Sperrliste neben dem Export (Googles `attestation/status`-JSON: `entries` → Seriennummer → status/reason). */
+fun sperrlistePruefen(exportDatei: File, kette: List<X509Certificate>, unbelegt: MutableList<String>) {
+    val datei = File(exportDatei.absoluteFile.parentFile, SPERRLISTE)
+    if (!datei.isFile) {
+        println(
+            "Sperrliste nicht geprüft: keine $SPERRLISTE neben dem Export " +
+                "(von Hand laden: https://android.googleapis.com/attestation/status)",
+        )
+        return
+    }
+    val eintraege = objekt(runCatching { datei.readBytes() }.getOrNull())?.get("entries") as? JsonObject
+    if (eintraege == null) {
+        unbelegt += "Sperrliste $SPERRLISTE unlesbar"
+        return
+    }
+    val gesperrt = eintraege.mapKeys { it.key.lowercase().trimStart('0') }
+    val treffer = kette.mapIndexedNotNull { i, c ->
+        gesperrt[serie(c).trimStart('0')]?.let { e ->
+            val o = e as? JsonObject
+            val status = o?.let { text(it, "status") } ?: "?"
+            "Zertifikat $i (Serie ${serie(c)}) gesperrt: $status/${o?.let { text(it, "reason") } ?: "?"}"
+        }
+    }
+    unbelegt += treffer
+    println("Sperrliste: ${eintraege.size} Einträge, ${kette.size} Zertifikate geprüft, ${treffer.size} gesperrt")
+}
+
+fun echtheitPruefen(exportDatei: File, eingabe: Eingabe, zeilen: List<Zeile>, zusatzWurzeln: Set<String>): Echtheit {
+    val dateien = eingabe.dateien
+    manifestPruefen(dateien)?.let { return Echtheit(it, emptyList(), "") }
+    val roh = dateien[SCHLUESSEL_DATEI]
+        ?: return Echtheit(null, emptyList(), "Echtheit nicht geprüft (Export ohne $SCHLUESSEL_DATEI)")
+    val unbelegt = mutableListOf<String>()
+    val beleg = objekt(roh)
+    val schluessel = beleg?.let { text(it, "publicKey") }?.let { b64 ->
+        runCatching {
+            KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(b64)))
+        }.getOrNull()
+    } ?: return Echtheit(null, listOf("$SCHLUESSEL_DATEI unlesbar"), "")
+    val id = sha256(schluessel.encoded)
+    println("Schlüssel: ${text(beleg, "alias") ?: "?"}, ID $id")
+    if (text(beleg, "id") != id) unbelegt += "Schlüssel-ID in $SCHLUESSEL_DATEI passt nicht zum Schlüssel"
+    signaturenPruefen(schluessel, zeilen, dateien, unbelegt)?.let { return Echtheit(it, unbelegt, "") }
+    val fabrik = CertificateFactory.getInstance("X.509")
+    val kette = runCatching {
+        (beleg["kette"] as? JsonArray).orEmpty().map { e ->
+            val b64 = (e as JsonPrimitive).content
+            fabrik.generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(b64))) as X509Certificate
+        }
+    }.getOrNull()
+    if (kette == null) return Echtheit(null, unbelegt + "Attestierungskette unlesbar", "")
+    val ersatz = zeilen.firstOrNull { it.n == 1L }?.wandMs
+        ?: objekt(dateien["manifest.json"])?.let { zahl(it, "erstelltWandMs") }
+        ?: System.currentTimeMillis()
+    val wurzelArt = kettePruefen(kette, schluessel, zusatzWurzeln, ersatz, unbelegt)
+    if (kette.isNotEmpty()) sperrlistePruefen(exportDatei, kette, unbelegt)
+    return Echtheit(
+        null,
+        unbelegt,
+        "Echtheit belegt: ${zeilen.count { it.sig != null }} Signaturen + Export-Signatur, " +
+            "attestierter Schlüssel, $wurzelArt",
+    )
+}
+
+/** `--wurzel <pem>`: zusätzliche Wurzeln (SHA-256 des Public Keys) – ausdrücklich angenommen, nie Google. */
+fun wurzelnLesen(pfade: List<String>): Set<String> = pfade.flatMap { p ->
+    File(p).inputStream().use { CertificateFactory.getInstance("X.509").generateCertificates(it) }
+        .map { sha256(it.publicKey.encoded) }
+}.toSet()
+
 // --- Aufruf ---
 
-val pfad = args.singleOrNull() ?: run {
-    System.err.println("Aufruf: tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>")
+val AUFRUF = "Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>"
+val wurzelPfade = mutableListOf<String>()
+val positionen = mutableListOf<String>()
+run {
+    var i = 0
+    while (i < args.size) {
+        if (args[i] == "--wurzel" && i + 1 < args.size) {
+            wurzelPfade += args[i + 1]
+            i += 2
+        } else {
+            positionen += args[i++]
+        }
+    }
+}
+val pfad = positionen.singleOrNull()?.takeUnless { it.startsWith("--") } ?: run {
+    System.err.println(AUFRUF)
+    exitProcess(2)
+}
+val zusatzWurzeln = try {
+    wurzelnLesen(wurzelPfade)
+} catch (e: Exception) {
+    System.err.println("protokoll-pruefen: --wurzel nicht lesbar: ${e.message}")
     exitProcess(2)
 }
 val eingabe = try {
@@ -226,7 +639,8 @@ val gelesen = roh.mapNotNull { zeileLesen(it) }
 println("protokoll-pruefen: $pfad – ${roh.size} Zeilen" + (kopf?.let { ", Kopf n=${it.first}" } ?: ", ohne Kopf"))
 println(
     "Format: ${gelesen.count { it.sig != null }} Zeilen mit sig (ECDSA), " +
-        "${gelesen.count { it.mac != null }} Zeilen mit mac (Alt, vor E-45); Signaturen werden am PC nicht geprüft",
+        "${gelesen.count { it.mac != null }} Zeilen mit mac (Alt, vor E-45)" +
+        if (SCHLUESSEL_DATEI in eingabe.dateien) "" else "; ohne $SCHLUESSEL_DATEI keine Signaturprüfung am PC",
 )
 gelesen.filter { it.typ == "KUERZUNG" }.forEach {
     vermerk(it.inhalt)?.let { v ->
@@ -259,6 +673,29 @@ gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(WECHSEL_PRAEFIX)
         println("  Archiv $archivName nicht im Export enthalten (nicht geprüft)")
     }
 }
-val befund = pruefen(zeilen, kopf)
+val kettenbefund = pruefen(zeilen, kopf)
+// N13: Echtheit nur, wenn die Kette nicht schon gebrochen ist (sonst zählt der Bruch).
+val echtheit = if (kettenbefund.startsWith("BRUCH")) {
+    null
+} else {
+    echtheitPruefen(File(pfad), eingabe, gelesen, zusatzWurzeln)
+}
+val befund = when {
+    echtheit == null -> kettenbefund
+    echtheit.bruch != null -> "BRUCH – ${echtheit.bruch} (Verkettung allein: ${kettenbefund.substringBefore(" –")})"
+    kettenbefund.startsWith("ABBRUCH") -> kettenbefund +
+        if (echtheit.unbelegt.isEmpty()) "; ${echtheit.zusammenfassung}" else "; Echtheit nicht belegt"
+    echtheit.unbelegt.isNotEmpty() ->
+        "UNBELEGT – ${kettenbefund.removePrefix("INTAKT – ")}, " +
+            "aber Echtheit nicht belegt: ${echtheit.unbelegt.joinToString("; ")}"
+    else -> "$kettenbefund; ${echtheit.zusammenfassung}"
+}
 println(befund)
-exitProcess(if (befund.startsWith("INTAKT")) 0 else if (befund.startsWith("ABBRUCH")) 3 else 4)
+exitProcess(
+    when {
+        befund.startsWith("INTAKT") -> 0
+        befund.startsWith("ABBRUCH") -> 3
+        befund.startsWith("UNBELEGT") -> 5
+        else -> 4
+    },
+)

@@ -20,12 +20,17 @@ class FakeLaufzeitgeraet(
 ) : Laufzeitgeraet {
     val aufrufe: MutableList<Pair<String, Boolean>> = mutableListOf()
 
+    /** Restriktionen, die Android still verwirft (Setzen „gelingt“, Rücklesen zeigt keine Änderung; N18). */
+    var verworfen: Set<String> = emptySet()
+
     override fun ist(restriktion: String): Boolean = restriktion in aktiv
 
     override fun setzen(restriktion: String, an: Boolean): Result<Unit> {
         aufrufe += restriktion to an
         if (restriktion in schlaegtFehl) return Result.failure(IllegalStateException("Setzen fehlgeschlagen"))
-        if (an) aktiv += restriktion else aktiv -= restriktion
+        if (restriktion !in verworfen) {
+            if (an) aktiv += restriktion else aktiv -= restriktion
+        }
         return Result.success(Unit)
     }
 

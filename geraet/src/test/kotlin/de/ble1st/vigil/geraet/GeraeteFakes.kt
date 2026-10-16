@@ -6,12 +6,25 @@ import android.app.admin.DevicePolicyManager
  * [DpmZugriff] im Speicher: verhält sich wie ein gehorsames System (Setzen ändert den gelesenen Wert). Schalter
  * für Fehlerbilder: [deviceOwner], [hauptfaden], [funktionen], [dhcpAntwortet], [eingabeAbgelehnt],
  * [usbAbschaltbar], [frpUnterstuetzt], [threadNetzwerkUnterstuetztWert], [appFunktionenUnterstuetztWert],
- * [lesenWirft], [dnsCode], [eingabeTastaturAbgelehnt], [rechteIgnoriert]; Anzeigetexte: [orgName], [sperrText].
+ * [lesenWirft], [dnsCode], [eingabeTastaturAbgelehnt], [rechteIgnoriert], [restriktionAbgelehnt],
+ * [restriktionVerworfen], [backupUnlesbar]; Anzeigetexte: [orgName], [sperrText].
  */
 class FakeDpmZugriff : DpmZugriff {
     var deviceOwner = true
     var hauptfaden = false
-    var funktionen = mutableSetOf("android.hardware.wifi", "android.hardware.bluetooth", "android.hardware.telephony")
+    var funktionen = mutableSetOf(
+        "android.hardware.wifi",
+        "android.hardware.bluetooth",
+        "android.hardware.telephony",
+        "android.hardware.telephony.euicc",
+    )
+
+    /** Restriktionsschlüssel, deren Setzen Android mit einer Ausnahme ablehnt (z. B. flag-gebundenes NFC). */
+    val restriktionAbgelehnt = mutableSetOf<String>()
+
+    /** Restriktionsschlüssel, die Android still verwirft (Setzen „gelingt“, Rücklesen fehlt). */
+    val restriktionVerworfen = mutableSetOf<String>()
+    var backupUnlesbar = false
     var dhcpAntwortet = true
 
     /** Android lehnt jede **neue** Liste ab (Listen gleich dem aktuellen Stand und `null` gehen durch). */
@@ -31,6 +44,8 @@ class FakeDpmZugriff : DpmZugriff {
     val restriktionen = sortedSetOf<String>()
     var keyguard = 0
     var kamera = false
+    var bildschirmaufnahme = false
+    var backup: Boolean = true
     var sicherheitslog = false
     var netzlog = false
     var frp = false
@@ -71,6 +86,8 @@ class FakeDpmZugriff : DpmZugriff {
     override fun restriktionen(): Set<String> = lies(restriktionen.toSet())
 
     override fun restriktionSetzen(schluessel: String, an: Boolean) {
+        require(schluessel !in restriktionAbgelehnt) { "Restriktion $schluessel abgelehnt" }
+        if (schluessel in restriktionVerworfen) return
         if (an) restriktionen += schluessel else restriktionen -= schluessel
     }
 
@@ -94,6 +111,18 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun kameraAusSetzen(aus: Boolean) {
         kamera = aus
+    }
+
+    override fun bildschirmaufnahmeAus() = lies(bildschirmaufnahme)
+
+    override fun bildschirmaufnahmeAusSetzen(aus: Boolean) {
+        bildschirmaufnahme = aus
+    }
+
+    override fun backupDienst(): Boolean? = if (backupUnlesbar) null else lies(backup)
+
+    override fun backupDienstSetzen(an: Boolean) {
+        backup = an
     }
 
     override fun sicherheitsprotokoll() = lies(sicherheitslog)

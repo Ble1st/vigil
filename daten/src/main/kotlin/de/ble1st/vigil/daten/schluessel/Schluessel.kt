@@ -8,6 +8,7 @@ import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.Signature
+import java.security.cert.Certificate
 import javax.crypto.Mac
 import javax.crypto.SecretKey
 
@@ -40,6 +41,12 @@ interface Schluesselquelle {
 
     /** Der öffentliche Schlüssel des Paares [alias] (aus dem Zertifikat); `null` = keiner oder nicht lesbar. */
     fun oeffentlich(alias: String): PublicKey?
+
+    /**
+     * **N13:** die Attestierungskette des Paares [alias] (Leaf zuerst, wie Keystore sie liefert); leer = keine
+     * oder nicht lesbar. Nur für den Export (`schluessel.json`), geprüft wird sie am PC.
+     */
+    fun kette(alias: String): List<Certificate> = emptyList()
 
     /** Erzeugt den Schlüssel neu und prüft ihn mit einer Probe-Rechnung; wirft, wenn keiner nutzbar ist. */
     fun erzeugen(vorgabe: Schluesselvorgabe): Key

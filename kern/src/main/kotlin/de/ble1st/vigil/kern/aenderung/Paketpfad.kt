@@ -178,7 +178,13 @@ internal class Paketpfad(
         val belegt = schritte.filter { it.second == Schrittergebnis.GESETZT || it.second == Schrittergebnis.NUR_SOLL }
         return when (a) {
             is Auftrag.Pakete -> belegt.mapTo(sortedSetOf()) { Appmerker.schluessel(it.first, Appregel.AUSFUEHREN) }
-            is Auftrag.Rechte -> if (belegt.isEmpty()) emptySet() else merker(a)
+            // Gewählte Rechte: nur die, deren Rücklesen den Zielzustand belegt (Teilablehnung lässt den Rest stehen).
+            is Auftrag.Rechte -> when {
+                a.rechte != null -> belegteRechte[a.paket].orEmpty()
+                    .mapTo(sortedSetOf()) { Appmerker.schluessel(a.paket, Appregel.RECHT, it) }
+                belegt.isEmpty() -> emptySet()
+                else -> merker(a)
+            }
             is Auftrag.Vertrauen -> emptySet()
         }
     }
@@ -197,14 +203,38 @@ internal class Paketpfad(
         }
     }
 
+    /**
+     * Rechte entziehen (`DENIED`) bzw. zurückgeben (`DEFAULT`). Bei **gewählten** Rechten wird jedes einzeln
+     * zurückgelesen: Android darf einzelne Rechte ablehnen (`setPermissionGrantState` ⇒ `false`, z. B. nicht
+     * angefordert), das Gerät meldet dann nur einen Teilerfolg. Ein gewähltes Recht, das nicht im Zielzustand steht,
+     * macht den Schritt zur ABWEICHUNG (nie „GESETZT“ ohne Beleg), ein nicht lesbares zu UNLESBAR – der Merker des
+     * Rechts bleibt dann stehen. Ohne Auswahl („alle gefährlichen“) bleibt der Teilerfolg des Geräts toleriert.
+     */
     private fun rechte(a: Auftrag.Rechte): List<Pair<String, Schrittergebnis>> {
         val r = runCatching { u.geraet.rechte(a.paket, a.rechte, a.entziehen) }.getOrElse { Result.failure(it) }
         umgestellt[a.paket] = r.getOrNull().orEmpty()
-        return listOf(a.paket to if (r.isSuccess) Schrittergebnis.GESETZT else Schrittergebnis.FEHLER)
+        val gewaehlt = a.rechte
+        if (r.isFailure || gewaehlt == null) {
+            return listOf(a.paket to if (r.isSuccess) Schrittergebnis.GESETZT else Schrittergebnis.FEHLER)
+        }
+        val ist = gewaehlt.associateWith { recht ->
+            runCatching { u.geraet.rechtVerweigert(a.paket, recht) }.getOrNull()
+        }
+        belegteRechte[a.paket] = ist.filterValues { it == a.entziehen }.keys
+        return listOf(
+            a.paket to when {
+                ist.values.all { it == a.entziehen } -> Schrittergebnis.GESETZT
+                ist.values.any { it != null && it != a.entziehen } -> Schrittergebnis.ABWEICHUNG
+                else -> Schrittergebnis.UNLESBAR
+            },
+        )
     }
 
     /** Die vom letzten [rechte] umgestellten Rechte (für die Liste „entzogen“). */
     private val umgestellt = mutableMapOf<String, Set<String>>()
+
+    /** Gewählte Rechte, deren Rücklesen nach dem letzten [rechte] den Zielzustand belegt (Merker, Liste). */
+    private val belegteRechte = mutableMapOf<String, Set<String>>()
 
     private fun listen(s: Appstand, a: Auftrag.Appauftrag, ok: Set<String>): Appstand = when (a) {
         is Auftrag.Pakete -> if (a.pausieren) {
@@ -215,7 +245,9 @@ internal class Paketpfad(
         is Auftrag.Rechte -> {
             val alt = s.entzogen[a.paket].orEmpty()
             val geaendert = umgestellt.remove(a.paket).orEmpty()
-            val neu = if (a.entziehen) alt + geaendert else alt - geaendert - a.rechte.orEmpty()
+            // Zurückgeben: nur was das Rücklesen als nicht mehr verweigert belegt, verlässt die Liste.
+            val frei = belegteRechte.remove(a.paket).orEmpty()
+            val neu = if (a.entziehen) alt + geaendert else alt - geaendert - frei
             s.copy(entzogen = (s.entzogen - a.paket) + (if (neu.isEmpty()) emptyMap() else mapOf(a.paket to neu)))
         }
         is Auftrag.Vertrauen ->

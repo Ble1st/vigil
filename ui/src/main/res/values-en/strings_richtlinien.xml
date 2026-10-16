@@ -109,4 +109,24 @@
     <string name="rl_lockscreen_info_text">Vigil sets your lock screen text (device owner info; replaces the owner text from Settings) and restores it if it differs. Anyone can read the text on the locked device. Purely cosmetic – never locks you out. Set the text under Settings › Lock screen display.</string>
     <string name="rl_trust_agents_disabled">Block Smart Lock and trust agents</string>
     <string name="rl_trust_agents_disabled_text">Trusted places, trusted devices and on-body detection no longer keep the device unlocked – unlock only with PIN, pattern, password or biometrics. Smart Lock stops working; biometrics remain a separate policy.</string>
+    <string name="rl_default_apps_locked">Lock default apps</string>
+    <string name="rl_default_apps_locked_text">Default apps for SMS, phone, browser, home screen and assistant can no longer be changed in Settings – another app cannot quietly make itself the SMS app or launcher. Complements the default-apps guard: prevent instead of only report. Vigil\'s kiosk home screen is not affected. Relax the policy to switch.</string>
+    <string name="rl_vpn_config_locked">Lock VPN setup</string>
+    <string name="rl_vpn_config_locked_text">No VPN can be set up, changed or started – a foreign VPN cannot intercept your traffic. Note: switching this on ends a running VPN you set up yourself (Android 12 and later); VPN apps only work again after relaxing the policy.</string>
+    <string name="rl_network_reset_locked">Block network reset</string>
+    <string name="rl_network_reset_locked_text">“Reset Wi-Fi, mobile and pairings” is blocked – whoever holds the unlocked device cannot wipe the network settings.</string>
+    <string name="rl_sim_globally_locked">Block eSIM download</string>
+    <string name="rl_sim_globally_locked_text">No new eSIM profile can be downloaded on the device – nobody takes over your number with a foreign profile. Existing SIMs keep working. Relax the policy to change carriers. Not supported without eSIM hardware.</string>
+    <string name="rl_content_capture_disabled">Block AI screen capture and assist content</string>
+    <string name="rl_content_capture_disabled_text">Screen content goes neither to the system\'s content capture (AI services) nor to the assistant – no screenshot, no app name. Complements “Content suggestions off”. Features such as Circle to Search may stop working.</string>
+    <string name="rl_backup_service_disabled">Backup service off</string>
+    <string name="rl_backup_service_disabled_text">Android\'s backup service (such as Google backup) stays off – app data does not leave the device through cloud backup. For a device owner this is the default anyway; Vigil reads the state back and restores it. Switching off allows backup again.</string>
+    <string name="rl_screen_capture_disabled">Block screen capture</string>
+    <string name="rl_screen_capture_disabled_text">Screenshots and screen recordings are blocked on the whole device – also for malware and abused accessibility services, assist requests included. Your own screenshots no longer work either.</string>
+    <string name="rl_nearfield_radio_disabled">Near-field radios off (Wi-Fi Direct, UWB, NFC)</string>
+    <string name="rl_nearfield_radio_disabled_text">Wi-Fi Direct and ultra-wideband (UWB) are blocked, NFC too where Android accepts the restriction (Android 15 and later, depending on the device). Less radio attack surface; contactless payment and nearby transfers stop working. Only Wi-Fi Direct and UWB count as “on” – only the device shows whether NFC is blocked.</string>
+    <string name="rl_add_wifi_config_locked">No new Wi-Fi networks</string>
+    <string name="rl_add_wifi_config_locked_text">New Wi-Fi networks cannot be added; known networks keep working, so you cannot lock yourself out. Protects against a planted evil twin. For a hotel Wi-Fi, relax the policy temporarily.</string>
+    <string name="rl_keyguard_secure_notifications_disabled">No notifications on the lock screen</string>
+    <string name="rl_keyguard_secure_notifications_disabled_text">The lock screen shows no notifications at all – not even that a banking app or messenger has something. Stronger than “Hide notification content”; everything is there after unlocking.</string>
 </resources>

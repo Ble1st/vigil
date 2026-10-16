@@ -70,6 +70,12 @@ interface DpmZugriff {
 
     fun kameraAusSetzen(aus: Boolean)
 
+    /** N5: `getScreenCaptureDisabled(admin)` – Screenshots/Bildschirmaufnahme gesperrt. */
+    fun bildschirmaufnahmeAus(): Boolean
+
+    /** N5: `setScreenCaptureDisabled(admin, aus)`; als Device Owner für alle Nutzer. */
+    fun bildschirmaufnahmeAusSetzen(aus: Boolean)
+
     fun sicherheitsprotokoll(): Boolean
 
     fun sicherheitsprotokollSetzen(an: Boolean)
@@ -148,6 +154,9 @@ interface DpmZugriff {
 
     /** Backup-Status (M7): `isBackupServiceEnabled`; `null` = nicht lesbar (Standard der Fakes). */
     fun backupDienst(): Boolean? = null
+
+    /** N21: `setBackupServiceEnabled(admin, an)` (nur Device Owner); Rücklesen über [backupDienst]. */
+    fun backupDienstSetzen(an: Boolean)
 
     fun dnsModus(): Int
 

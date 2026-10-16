@@ -58,8 +58,9 @@ import java.time.Instant
  *   Mobilfunkweg; `soll true` rechnet nur den Plan mit `wifi_state` im Soll (nie am Emulator setzen, E-53);
  * * `funk_aus_jetzt [--es funk WLAN|BT] [--ez direkt true]` – Funk-Auto-Aus mit abgelaufener Leerlauf-Marke bzw.
  *   `direkt` das Abschalten selbst (Device-Owner-Ausnahme belegen; danach `svc wifi enable`);
- * * `automatik_werte [--ez sim true] [--es schwellen 15,30] [--ez wlan true] [--ez bt true] [--ei funk_minuten 15]`
- *   – Automatik-Einstellungen **ohne PIN** (Debug; `src/main`: Seite Automatik, Dl. 4);
+ * * `automatik_werte [--ez sim true] [--es schwellen 15,30] [--ez wlan true] [--ez bt true] [--ei funk_minuten 15]
+ *   [--ez hotspot true] [--ez mikrofon true]` – Automatik-Einstellungen **ohne PIN** (Debug; `src/main`: Seite
+ *   Automatik, Dl. 4; `mikrofon` = N18 Mikrofon bei Sperre stummschalten);
  * * `reaktion_setzen --es art <ART> --es aktionen "MELDEN,SPERREN" [--ez standard true]` – E-13 über den
  *   Änderungspfad (Oberfläche, simulierte PIN wie `setzen`).
  */
@@ -326,6 +327,8 @@ class NetzDebugBefehle(
             funkAusWlan = if (i.hasExtra("wlan")) i.getBooleanExtra("wlan", false) else w.funkAusWlan,
             funkAusBt = if (i.hasExtra("bt")) i.getBooleanExtra("bt", false) else w.funkAusBt,
             funkAusMinuten = i.getIntExtra("funk_minuten", w.funkAusMinuten),
+            hotspotBeiSperre = schalter(i, "hotspot", w.hotspotBeiSperre),
+            mikrofonBeiSperre = schalter(i, "mikrofon", w.mikrofonBeiSperre),
         )
         Log.i(TAG, "automatik_werte (Debug, ohne PIN): ${d.daten.werte.schreiben(neu)} werte=$neu")
         Log.i(TAG, "automatik_werte selbstheilung: ${d.automatik.selbstheilung()}")
@@ -340,4 +343,8 @@ class NetzDebugBefehle(
         private const val MINUTE_MS = 60_000L
         private const val OFFLINE_STANDARD = 30
     }
+
+    /** Bool-Extra, falls vorhanden – sonst der bisherige Wert. */
+    private fun schalter(i: Intent, name: String, bisher: Boolean): Boolean =
+        if (i.hasExtra(name)) i.getBooleanExtra(name, false) else bisher
 }

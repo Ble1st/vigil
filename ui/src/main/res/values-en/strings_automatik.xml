@@ -40,6 +40,8 @@
 
     <string name="au_diebstahl_hotspot">Do not stop the hotspot when locking</string>
     <string name="au_diebstahl_hotspot_text">A running hotspot keeps running when the display turns off. It then remains a possible access path to the locked device, and its on/off state can be changed while locked. Changing this requires your PIN.</string>
+    <string name="au_diebstahl_mikrofon">Mute the microphone when locked</string>
+    <string name="au_diebstahl_mikrofon_text">Recordings while the device is locked are prevented: Vigil mutes the microphone together with the theft lock and unmutes it on unlock. Answering calls stays possible (the microphone stays on during a call), the voice assistant on the lock screen does not. Changing this requires your PIN.</string>
 
     <string name="au_inaktivitaet">Inactivity restart</string>
     <string name="au_inaktivitaet_schalter">Restart after a long time without unlocking</string>

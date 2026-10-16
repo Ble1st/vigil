@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui
 
+import de.ble1st.vigil.ui.einstellungen.ChecklisteAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.EingabeAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.EinstellungenAbhaengigkeiten
 import de.ble1st.vigil.ui.einstellungen.InfoAbhaengigkeiten
@@ -41,4 +42,5 @@ interface Oberflaeche :
     WochenberichtAbhaengigkeiten,
     UpdateAbhaengigkeiten,
     InfoAbhaengigkeiten,
-    FristAbhaengigkeiten
+    FristAbhaengigkeiten,
+    ChecklisteAbhaengigkeiten

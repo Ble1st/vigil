@@ -40,6 +40,8 @@
 
     <string name="au_diebstahl_hotspot">Hotspot bei Sperre nicht beenden</string>
     <string name="au_diebstahl_hotspot_text">Ein laufender Hotspot läuft beim Ausschalten des Displays weiter. Er bleibt dann ein möglicher Zugriffsweg auf das gesperrte Gerät, und sein Ein/Aus lässt sich dann auch bei Sperre ändern. Ändern verlangt deine PIN.</string>
+    <string name="au_diebstahl_mikrofon">Mikrofon bei Sperre stummschalten</string>
+    <string name="au_diebstahl_mikrofon_text">Aufnahmen bei gesperrtem Gerät werden unterbunden: Vigil schaltet das Mikrofon zusammen mit der Diebstahl-Sperre stumm und gibt es beim Entsperren wieder frei. Anrufe annehmen bleibt möglich (während eines Anrufs bleibt das Mikrofon an), der Sprachassistent am Sperrbildschirm nicht. Ändern verlangt deine PIN.</string>
 
     <string name="au_inaktivitaet">Inaktivitäts-Neustart</string>
     <string name="au_inaktivitaet_schalter">Neustart nach langer Zeit ohne Entsperren</string>

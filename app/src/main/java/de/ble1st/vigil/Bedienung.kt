@@ -48,6 +48,7 @@ import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.takt.Fristtakte
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.einstellungen.Betriebsbild
+import de.ble1st.vigil.ui.einstellungen.Checklistenlage
 import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
 import de.ble1st.vigil.ui.einstellungen.Eingabelage
 import de.ble1st.vigil.ui.einstellungen.Einstellungslage
@@ -68,6 +69,7 @@ import de.ble1st.vigil.ui.waechter.Automatikstand
 import de.ble1st.vigil.ui.waechter.Kioskbild
 import de.ble1st.vigil.ui.waechter.Notfallantwort
 import de.ble1st.vigil.ui.waechter.Waechterlage
+import de.ble1st.vigil.waechter.GeraetepruefungLeser
 import de.ble1st.vigil.waechter.KontenLeser
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -353,6 +355,18 @@ class Bedienung(
 
     override suspend fun pinMitCode(code: CharArray, neu: CharArray, wiederholung: CharArray): PinNeuMitCode =
         strang<PinNeuMitCode>(PinNeuMitCode.NichtSpeicherbar) { d.nachweis.pinMitCode(code, neu, wiederholung) }
+
+    // --- N20: Gerät prüfen ---
+
+    override suspend fun checklistenlage(): Checklistenlage? = strang(null) {
+        val b = GeraetepruefungLeser(app).lesen()
+        val erledigt = d.daten.checkliste.lesen().getOrNull()
+            ?.filterValues { it.erledigt }?.mapValues { it.value.wandMs }
+        Checklistenlage(b.passwoerterSichtbar, b.entwickleroptionen, b.usbDebugging, erledigt)
+    }
+
+    override suspend fun checklisteAbhaken(schluessel: String, erledigt: Boolean): Boolean =
+        strang(false) { d.daten.checkliste.abhaken(schluessel, erledigt, d.uhr.wandMs()).isSuccess }
 
     // --- Kachel-Entschärfen ---
 

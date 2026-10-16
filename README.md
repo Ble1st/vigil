@@ -6,7 +6,7 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 
 - Android 15+ (`minSdk 35`), `compileSdk`/`targetSdk 37`, Paket `de.ble1st.vigil`
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
-- Gradle 9.7.1, AGP 9.4.0 (Kotlin eingebaut), Kotlin 2.4.20, Version Catalog `gradle/libs.versions.toml`
+- Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
 ## Module (12, Plan §2.1 / E-15)
 
@@ -56,12 +56,26 @@ Pflicht-Build, Update-Probe, `r8test` + `pruefeR8test` (apkanalyzer) in einem La
 ## Protokoll offline prüfen (V-03)
 
 Der Export (`vigil-export-JJJJMMTT-HHMM.zip` mit `protokoll.jsonl` + `kopf.json`) lässt sich am PC **ohne
-Schlüssel** gegen Kürzung und Veränderung prüfen: `tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>`
-(Kotlin-Script `tools/protokoll-pruefen.kts`, läuft über die gecachten Kotlin-Compiler-Jars, **ohne Gradle**).
-Es prüft die SHA-256-Vorgänger-Kette ab `n=1` (Hash über Rumpf + Auth-Feld `sig` bzw. bei Alt-Ketten `mac`),
-vergleicht den Kopf, erkennt den Kürzungsvermerk und – bei einem Schlüsselwechsel – das mitgelieferte Archiv.
-Ausgabe INTAKT/ABBRUCH/BRUCH (Exit 0/3/4). Die **ECDSA-Signatur** (E-45) jeder Zeile bleibt geräteseitig
-(Konzept §5c): der PC-Befund belegt die Verkettung, nicht die Echtheit.
+privaten Schlüssel** gegen Kürzung und Veränderung prüfen:
+`tools/protokoll-pruefen.sh [--wurzel <pem>]… <export.zip | protokoll.jsonl>` (Kotlin-Script
+`tools/protokoll-pruefen.kts`, nur JDK-Kryptografie, läuft über die gecachten Kotlin-Compiler-Jars, **ohne Gradle**,
+offline). Es prüft die SHA-256-Vorgänger-Kette ab `n=1` (Hash über Rumpf + Auth-Feld `sig` bzw. bei Alt-Ketten
+`mac`), vergleicht den Kopf, erkennt den Kürzungsvermerk und – bei einem Schlüsselwechsel – das mitgelieferte Archiv.
+
+**Echtheit (N13):** Exporte ab N13 tragen `schluessel.json` (öffentlicher Schlüssel von `vigil_protokoll_sig`
+und seine Attestierungskette, Base64-DER, im Manifest). Damit prüft das Werkzeug zusätzlich jede **ECDSA-`sig`**,
+die Export-Signatur und das Manifest gegen den exportierten Schlüssel, und die Kette: Signaturen bis zur Wurzel,
+Wurzel gegen die **gepinnten Google-Wurzeln** (dieselben wie in der App), Leaf-Schlüssel = exportierter Schlüssel,
+Attestierung in TEE/StrongBox, Gültigkeit zum Erzeugungszeitpunkt. RootOfTrust (Bootloader gesperrt, Boot-Zustand),
+Patchlevel und etwaige Geräte-IDs stehen als Bericht dabei. Googles Sperrliste prüft es, wenn
+`attestation-status.json` (von Hand geladen von `https://android.googleapis.com/attestation/status`) **neben**
+dem Export liegt; sonst meldet es „Sperrliste nicht geprüft“. Google empfiehlt genau diese Prüfung außerhalb
+des Geräts. Ältere Exporte ohne `schluessel.json` bleiben lesbar; der Befund lautet dann „Echtheit nicht geprüft“.
+
+Befund (letzte Zeile) und Exit: INTAKT 0 · ABBRUCH 3 · BRUCH 4 (Kette, `sig`, Export-Signatur oder Manifest passt
+nicht) · UNBELEGT 5 (Kette intakt, aber die Echtheit ist trotz `schluessel.json` nicht belegt: Wurzel nicht gepinnt,
+fremder Schlüssel, Kette abgelaufen, Software-Attestierung, gesperrt) · 1 Werkzeugfehler · 2 Aufruf. `--wurzel`
+nimmt ausdrücklich eine weitere Wurzel an (Selbsttest); der Befund nennt sie dann „NICHT Google“.
 
 Selbsttest mit synthetischen, korrekt verketteten und manipulierten Fixtures (`tools/testdaten/protokoll/`,
 Erklärung dort in `README.md`):
@@ -69,6 +83,7 @@ Erklärung dort in `README.md`):
 ```sh
 tools/protokoll-pruefen-selbsttest.sh                                      # alle Fixtures gegen erwartet.txt
 tools/protokoll-pruefen.sh tools/testdaten/protokoll/manipuliert-zeile.zip   # ⇒ BRUCH – Zeile 4, Exit 4
+tools/protokoll-pruefen.sh tools/testdaten/protokoll/echt-intakt.zip         # ⇒ UNBELEGT (Testwurzel), Exit 5
 ```
 
 ## Emulator

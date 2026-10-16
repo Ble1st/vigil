@@ -41,17 +41,17 @@ class MassnahmenTest {
     fun `jede Katalog-ID hat genau eine Massnahme mit passender Wirkungsart`() {
         val luecken = Massnahmenluecken.pruefen(tabelle)
         assertTrue(luecken.toString(), luecken.vollstaendig)
-        assertEquals(54, tabelle.alle().size)
+        assertEquals(64, tabelle.alle().size)
         assertEquals(Katalog.ids, tabelle.alle().map { it.id }.toSet())
         val je = tabelle.alle().groupingBy { it.wirkung }.eachCount()
-        assertEquals(mapOf(Wirkungsart.RESTRIKTION to 18, Wirkungsart.KEYGUARD_BIT to 5,
-            Wirkungsart.DPM_METHODE to 22, Wirkungsart.APP_LOGIK to 9), je)
+        assertEquals(mapOf(Wirkungsart.RESTRIKTION to 25, Wirkungsart.KEYGUARD_BIT to 6,
+            Wirkungsart.DPM_METHODE to 24, Wirkungsart.APP_LOGIK to 9), je)
     }
 
     @Test
     fun `E-65 Restriktion zu Katalog-ID fuer jede Restriktions-Massnahme`() {
         val restriktionen = tabelle.alle().filter { it.wirkung == Wirkungsart.RESTRIKTION }
-        assertEquals(18, restriktionen.size)
+        assertEquals(25, restriktionen.size)
         assertEquals(KatalogId("usb_file_transfer"), tabelle.idFuerRestriktion("no_usb_file_transfer"))
         assertEquals(KatalogId("cellular_2g"), tabelle.idFuerRestriktion("no_cellular_2g"))
         assertEquals(KatalogId("location_enforce"), tabelle.idFuerRestriktion("no_config_location"))

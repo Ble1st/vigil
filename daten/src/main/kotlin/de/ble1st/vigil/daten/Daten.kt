@@ -2,11 +2,13 @@ package de.ble1st.vigil.daten
 
 import android.content.Context
 import de.ble1st.vigil.daten.export.Exporteur
+import de.ble1st.vigil.daten.export.Schluesselbeleg
 import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
 import de.ble1st.vigil.daten.protokoll.Schluesselausweg
 import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
+import de.ble1st.vigil.daten.schluessel.Bootattestierung
 import de.ble1st.vigil.daten.schluessel.KanarienSchluessel
 import de.ble1st.vigil.daten.schluessel.KeystorePfeffer
 import de.ble1st.vigil.daten.schluessel.KeystoreProtokollSchluessel
@@ -16,8 +18,10 @@ import de.ble1st.vigil.daten.speicher.AppSpeicher
 import de.ble1st.vigil.daten.speicher.BerichtSpeicher
 import de.ble1st.vigil.daten.speicher.Besitzlisten
 import de.ble1st.vigil.daten.speicher.Betriebsspeicher
+import de.ble1st.vigil.daten.speicher.Bootgrundlinienspeicher
 import de.ble1st.vigil.daten.speicher.Bootspur
 import de.ble1st.vigil.daten.speicher.BremseSpeicher
+import de.ble1st.vigil.daten.speicher.Checklistenspeicher
 import de.ble1st.vigil.daten.speicher.DateiNeustartMerker
 import de.ble1st.vigil.daten.speicher.DateiReaktionsSpeicher
 import de.ble1st.vigil.daten.speicher.DateiSollSpeicher
@@ -103,7 +107,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val geraetemerker: Merkerliste = Merkerliste(File(orte.zustand, "geraetemerker.json"))
     val einfuehrung: EinfuehrungSpeicher = EinfuehrungSpeicher(File(orte.zustand, "einfuehrung.json"))
     val export: ExportSpeicher = ExportSpeicher(File(orte.zustand, "export.json"))
-    val exporteur: Exporteur = Exporteur(protokollDatei, protokollSchluessel)
+    val exporteur: Exporteur = Exporteur(protokollDatei, protokollSchluessel) { Schluesselbeleg.datei(quelle) }
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
@@ -112,6 +116,9 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     /** F1: Merker der befristeten Lockerungen (nur IDs und Zeiten). */
     val fristen: Fristspeicher = Fristspeicher(File(orte.zustand, "fristen.json"))
     val zubehoer: Zubehoerliste = Zubehoerliste(File(orte.zustand, "zubehoer.json"))
+
+    /** N20: Checkliste „Gerät prüfen“ (nur Ja/Nein + Zeitstempel). */
+    val checkliste: Checklistenspeicher = Checklistenspeicher(File(orte.zustand, "checkliste.json"))
 
     /** #46–#48: Vigil-Kiosk (aktiv, Strenge, Notruf-Bestätigung L2C, Wachhund-Marken; M6). */
     val kiosk: KioskSpeicher = KioskSpeicher(File(orte.zustand, "kiosk.json"))
@@ -148,6 +155,12 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val kanarie: KanarienSchluessel = KanarienSchluessel()
     val vorNeustart: VorNeustartProtokoll = VorNeustartProtokoll(File(orte.waechter, "sicherheit_vor_neustart.json"))
     val grundlinien: GrundlinienSpeicher = GrundlinienSpeicher(File(orte.waechter, "grundlinien.json"))
+
+    /** N12 Boot-Integrität: TOFU-Grundlinie (eigene Datei, nicht im Backup, nicht im Export). */
+    val bootgrundlinie: Bootgrundlinienspeicher = Bootgrundlinienspeicher(File(orte.waechter, "bootgrundlinie.json"))
+
+    /** N12: frische Key-Attestierung je Messung (kurzlebiger Schlüssel `vigil_boot_attest`). */
+    val bootattestierung: Bootattestierung = Bootattestierung(zufall)
     val sicherheitsprotokoll: SicherheitsprotokollSpeicher =
         SicherheitsprotokollSpeicher(File(orte.waechter, "sicherheitsprotokoll.json"))
 

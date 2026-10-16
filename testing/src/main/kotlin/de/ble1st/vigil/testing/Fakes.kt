@@ -20,6 +20,8 @@ import de.ble1st.vigil.kern.sicherheit.Bremsstand
 import de.ble1st.vigil.kern.sicherheit.PinAblage
 import de.ble1st.vigil.kern.sicherheit.PinStand
 import de.ble1st.vigil.kern.sicherheit.Zeitpunkt
+import de.ble1st.vigil.kern.waechter.Bootgrundlinie
+import de.ble1st.vigil.kern.waechter.Bootgrundlinienablage
 import java.io.IOException
 
 /** Fakten-Port mit festen Werten; `wirft` simuliert einen Sammler, der gar nichts lesen kann. */
@@ -188,6 +190,27 @@ class FakeBremsAblage(var stand: Bremsstand = Bremsstand()) :
 
     override fun schreiben(stand: Bremsstand): Result<Unit> {
         this.stand = stand
+        return Result.success(Unit)
+    }
+}
+
+/** N12: Boot-Grundlinie im Speicher; [wirft] = unlesbare Datei, [schreibfehler] = nicht schreibbar. */
+class FakeBootgrundlinienablage(
+    var g: Bootgrundlinie? = null,
+    var wirft: Boolean = false,
+    var schreibfehler: Boolean = false,
+) : Bootgrundlinienablage {
+    var schreibvorgaenge: Int = 0
+
+    override fun lesen(): Bootgrundlinie? {
+        check(!wirft) { "Boot-Grundlinie unlesbar" }
+        return g
+    }
+
+    override fun schreiben(g: Bootgrundlinie): Result<Unit> {
+        if (schreibfehler) return Result.failure(IOException("nicht schreibbar"))
+        schreibvorgaenge++
+        this.g = g
         return Result.success(Unit)
     }
 }

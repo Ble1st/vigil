@@ -42,6 +42,13 @@ abstract class VigilAdminEmpfaenger : AdminNutzerEmpfaenger() {
 
     override fun onLockTaskModeExiting(context: Context, intent: Intent) = einreihen(context, Signal.SPERRMODUS_AUS)
 
+    /**
+     * N16: Android meldet ein wartendes Systemupdate (Device Owner, API 26); [receivedTime] ist die Wanduhr beim
+     * ersten Eintreffen (`-1` = keins mehr). Der Patchstand-Wächter liest den Stand selbst (`getPendingSystemUpdate`).
+     */
+    override fun onSystemUpdatePending(context: Context, intent: Intent, receivedTime: Long) =
+        einreihen(context, Signal.SYSTEMUPDATE, mapOf(UPDATE_SEIT to receivedTime.toString()))
+
     override fun onTransferOwnershipComplete(context: Context, bundle: PersistableBundle?) =
         einreihen(context, Signal.UEBERTRAGUNG_FERTIG)
 
@@ -49,6 +56,9 @@ abstract class VigilAdminEmpfaenger : AdminNutzerEmpfaenger() {
         /** Zusatz des Signals `NETZPROTOKOLL` (#58): Anzahl und Batch-Token für `retrieveNetworkLogs`. */
         const val NETZ_ANZAHL: String = "anzahl"
         const val NETZ_TOKEN: String = "token"
+
+        /** Zusatz des Signals `SYSTEMUPDATE` (N16): Wanduhr in ms, seit der das Update wartet. */
+        const val UPDATE_SEIT: String = "seit"
     }
 }
 

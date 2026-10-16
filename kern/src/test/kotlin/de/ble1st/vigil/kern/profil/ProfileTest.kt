@@ -25,7 +25,7 @@ class ProfileTest {
     private val frp = KatalogId("frp_policy")
 
     @Test
-    fun `Alltag ist Warden-Produktiv, Festung acht mehr`() {
+    fun `Alltag ist Warden-Produktiv plus N6 und N21, Festung dreizehn mehr`() {
         assertEquals(ALLTAG, Profile.ALLTAG.size)
         assertEquals(ALLTAG + FESTUNG_ZUSAETZLICH, Profile.FESTUNG.size)
         assertTrue(Profile.ALLTAG.containsAll(ids("debugging", "factory_reset", "frp_policy", "lockscreen_lockdown")))
@@ -112,7 +112,7 @@ class ProfileTest {
         }
 
     private companion object {
-        const val ALLTAG = 16
-        const val FESTUNG_ZUSAETZLICH = 9
+        const val ALLTAG = 18
+        const val FESTUNG_ZUSAETZLICH = 13
     }
 }

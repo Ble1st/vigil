@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -136,6 +137,8 @@ fun EinstellungenInhalt(
                     },
                 ),
             )
+            Trennlinie()
+            GeraetPruefenZeile(z.checklisteOffen, wege.geraetPruefen)
         }
         ListenAbschnitt(titel = stringResource(R.string.einst_protokoll)) {
             Wertzeile(
@@ -161,6 +164,21 @@ fun EinstellungenInhalt(
             }
         }
     }
+}
+
+/** N20: Erinnerung an offene Punkte direkt in der Zeile (kein eigener Wächter, keine Mitteilung). */
+@Composable
+private fun GeraetPruefenZeile(offen: Int?, oeffnen: () -> Unit) {
+    NavigationsZeile(
+        stringResource(R.string.seite_geraet_pruefen),
+        onClick = oeffnen,
+        untertitel = when (offen) {
+            null -> stringResource(R.string.einst_geraet_pruefen_text)
+            0 -> stringResource(R.string.checkliste_alles)
+            else -> pluralStringResource(R.plurals.checkliste_offen, offen, offen)
+        },
+        modifier = Modifier.testTag("einst_geraet_pruefen"),
+    )
 }
 
 /** Wiederherstellungscodes (Plan §3.4 `Codes`): neue Codes mit frischer PIN, Anzeige einmal, sicheres Fenster. */

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- N20 „Gerät prüfen“ (Checkliste) und MTE-Zeile der Seite Info. -->
+<resources>
+    <string name="checkliste_text">Einige Schutzmaßnahmen kann Vigil nicht selbst setzen. Was Vigil lesen kann, prüft es hier; den Rest hakst du selbst ab. Vigil ändert auf dieser Seite nichts am Gerät.</string>
+    <string name="checkliste_laedt">Die Checkliste wird gelesen.</string>
+    <string name="checkliste_alles">Alles erledigt</string>
+    <plurals name="checkliste_offen">
+        <item quantity="one">%d Punkt offen</item>
+        <item quantity="other">%d Punkte offen</item>
+    </plurals>
+    <string name="checkliste_offen_text">Offen zählt auch, was Vigil nicht lesen kann.</string>
+    <string name="checkliste_gelesen">Vom Gerät gelesen</string>
+    <string name="checkliste_selbst">Selbstauskunft</string>
+    <string name="checkliste_selbst_text">Diese Einstellungen kann keine App lesen. Hake einen Punkt ab, wenn du ihn geprüft hast; Vigil speichert nur Ja/Nein und das Datum.</string>
+    <string name="checkliste_speicher_unlesbar">Die gespeicherten Haken sind nicht lesbar. Alle Punkte gelten als offen; erneutes Abhaken speichert sie neu.</string>
+    <string name="checkliste_an">an</string>
+    <string name="checkliste_aus">aus</string>
+    <string name="checkliste_abgehakt">Abgehakt am %1$s.</string>
+    <string name="checkliste_oeffnen">In den Einstellungen öffnen</string>
+    <string name="checkliste_oeffnen_beschreibung">%1$s: in den Einstellungen öffnen</string>
+    <string name="checkliste_oeffnen_fehler">Die Einstellungen ließen sich nicht öffnen. Bitte von Hand öffnen.</string>
+    <string name="checkliste_speichern_fehler">Nicht gespeichert. Bitte erneut versuchen.</string>
+    <string name="checkliste_passwoerter">Passwörter anzeigen</string>
+    <string name="checkliste_passwoerter_text">Sollte aus sein: sonst zeigt die Tastatur jedes getippte Zeichen kurz an – auch deine PIN, für jeden, der mitschaut. Zu finden unter Datenschutz.</string>
+    <string name="checkliste_entwickler">Entwickleroptionen</string>
+    <string name="checkliste_entwickler_text">Sollten aus sein: sie öffnen Wege wie USB-Debugging und das Ändern von Systemverhalten.</string>
+    <string name="checkliste_adb">USB-Debugging</string>
+    <string name="checkliste_adb_text">Nur zur Übersicht: diesen Wert überwacht schon der Wächter „USB-Debugging“; er zählt hier nicht als offener Punkt.</string>
+    <string name="checkliste_sim_pin">SIM-PIN aktiv</string>
+    <string name="checkliste_sim_pin_text">Ohne SIM-PIN kann ein Dieb deine SIM in ein anderes Telefon stecken und SMS-Codes empfangen. Zu finden unter Sicherheit › SIM-Kartensperre.</string>
+    <string name="checkliste_diebstahl">Diebstahlerkennung (Theft Detection Lock)</string>
+    <string name="checkliste_diebstahl_text">Google-Funktion: sperrt den Bildschirm, wenn das Telefon aus der Hand gerissen wird. Zu finden unter Sicherheit › Diebstahlschutz.</string>
+    <string name="checkliste_offline">Offline-Gerätesperre (Offline Device Lock)</string>
+    <string name="checkliste_offline_text">Google-Funktion: sperrt den Bildschirm, wenn das Telefon länger vom Netz getrennt wird. Zu finden unter Sicherheit › Diebstahlschutz.</string>
+    <string name="checkliste_identitaet">Identitätsprüfung (Identity Check)</string>
+    <string name="checkliste_identitaet_text">Google-Funktion: verlangt außerhalb vertrauter Orte Fingerabdruck oder Gesicht für heikle Einstellungen. Zu finden unter Sicherheit › Diebstahlschutz.</string>
+    <string name="checkliste_play_protect">Play Protect an</string>
+    <string name="checkliste_play_protect_text">Prüft installierte Apps auf bekannte Schadsoftware. Zu finden unter Sicherheit › App-Sicherheit oder im Play Store › Profil › Play Protect.</string>
+    <string name="checkliste_codes">Wiederherstellungscodes verwahrt</string>
+    <string name="checkliste_codes_text">Die Vigil-Wiederherstellungscodes sind ausgedruckt oder notiert und getrennt vom Telefon verwahrt – nicht als Foto oder Notiz auf dem Gerät.</string>
+    <string name="info_mte">Speicher-Tagging (MTE)</string>
+    <string name="info_mte_erzwungen">unterstützt, per Richtlinie erzwungen</string>
+    <string name="info_mte_unterstuetzt">unterstützt</string>
+    <string name="info_mte_nicht">nicht unterstützt</string>
+    <string name="info_mte_text">MTE erkennt Speicherfehler in der Hardware (ab Armv8.5). Vigil liest das nur und setzt nichts. Der Core-M6 (QCM4490, Armv8.2) hat kein MTE.</string>
+</resources>

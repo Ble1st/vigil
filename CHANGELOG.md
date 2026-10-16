@@ -1,5 +1,141 @@
 # Änderungen
 
+## Unveröffentlicht nach 0.9.8 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate – 16.10.2026
+
+- **Roborazzi-Referenzbilder und Gate:** `tools/pruefen.sh` führt jetzt `verifyRoborazziDebug` aus (bisher wurde
+  nur aufgenommen, nie verglichen). Dabei fielen 16 seit 0.9.7/0.9.8 veraltete Referenzen auf (Suche und Filter im
+  Katalog, Pro-App-Menü, Automatik „Hotspot bei Sperre“, Einstellungen „Anzeige auf dem Sperrbildschirm“, Info
+  „Datenschutz“, Protokoll „löschen“, Festung mit `trust_agents_disabled`) sowie **zwei leere Referenzen**
+  (`einfuehrung_abschluss_hell`, `kachel_neustart_hell` – nur Fensterhintergrund). Ursache der leeren Bilder: im
+  Klassenlauf blieb das **erste** Capture einer Seite etwa jedes zehnte Mal weiß (View gelayoutet, Compose-Inhalt
+  noch nicht gezeichnet; einzeln nie, nach einer Recomposition nie). `zeichneFrame()` (`ui` Test-Helfer)
+  invalidiert jetzt die Compose-View und tickt einen weiteren Frame mit Zeitfortschritt auf dem Haupt-Looper;
+  Frame-Ticks allein und `pixelCopyRenderMode=hardware` halfen nicht. Alle 94 Referenzen neu aufgenommen und nach
+  Durchsicht der Vergleichsbilder (nur erwartete Inhalte) übernommen; drei Klassenläufe und zwei volle Läufe ohne
+  leeres Bild.
+- **Pro-App-Menü, gewählte Rechte (Teilablehnung):** Lehnt Android beim Entziehen (`setPermissionGrantState`
+  DENIED) oder Zurückgeben (DEFAULT) einzelne der gewählten Rechte ab, galt der Schritt bisher als „GESETZT“ und
+  die Merker **aller** gewählten Rechte wurden gelöscht. Jetzt liest der Änderungspfad (`kern/aenderung/Paketpfad`)
+  jedes gewählte Recht zurück (`getPermissionGrantState`): nicht im Zielzustand ⇒ ABWEICHUNG, nicht lesbar ⇒
+  UNLESBAR, das Ergebnis ist nicht bestätigt, und nur belegte Rechte verlieren ihren Merker bzw. verlassen beim
+  Zurückgeben die Liste „entzogen“. Bleibt ein Recht trotz DEFAULT verweigert, bleibt es in der Liste (der
+  „Zurückgeben“-Knopf verschwindet nicht). Weiterhin nie `GRANTED`, Sensorrechte werden nie zurückgegeben.
+
+- **Neue Katalog-Richtlinien aus der Feature-Recherche (N2–N21).** Zehn IDs, keine aussperr-relevant, Ist immer
+  am Gerät zurückgelesen (Lesefehler ⇒ ungeprüft), Fremdrestriktionen und -bits bleiben erhalten:
+  Alltag `content_capture_disabled` (N6, `DISALLOW_CONTENT_CAPTURE` + `DISALLOW_ASSIST_CONTENT`, beide nötig) und
+  `backup_service_disabled` (N21, `setBackupServiceEnabled`; Ist = `isBackupServiceEnabled` gelesen `false`, beim
+  Device Owner ohnehin Standard; der Sicherheitsprotokoll-Tag `BACKUP_SERVICE_TOGGLED` warnt schon bei fremder
+  Verwaltung); Festung `default_apps_locked` (N2, `DISALLOW_CONFIG_DEFAULT_APPS` – der Kiosk-Startbildschirm über
+  `addPersistentPreferredActivity` ist nicht betroffen), `vpn_config_locked` (N3, `DISALLOW_CONFIG_VPN`, beendet ein
+  laufendes Nutzer-VPN – Hinweis im Richtlinientext, keine Prüfregel), `network_reset_locked` (N9) und
+  `sim_globally_locked` (N10, nur mit eSIM-Hardware); Unterwegs `screen_capture_disabled` (N5,
+  `setScreenCaptureDisabled`), `nearfield_radio_disabled` (N7: Wi-Fi Direct und UWB als Kern; NFC
+  `no_near_field_communication_radio` ist flag-gebunden und wird fehlertolerant mitgesetzt, ohne die ID zu
+  blockieren), `add_wifi_config_locked` (N8, befristete Lockerung F1 möglich) und
+  `keyguard_secure_notifications_disabled` (N11, Keyguard-Bit `KEYGUARD_DISABLE_SECURE_NOTIFICATIONS`). Texte und
+  Suchstichwörter de/en. Katalog jetzt 64 IDs (Kern 33: Alltag 18, Festung +13, Einzelschalter 2; Unterwegs 11;
+  Experte unverändert 20); Maßnahmen 25 Restriktionen, 6 Keyguard-Bits, 24 DPM-Methoden, 9 App-Logik.
+- **N13 Echtheit am PC:** Der Export enthält `schluessel.json` mit dem öffentlichen Schlüssel von `vigil_protokoll_sig`
+  und seiner Attestierungskette (Base64-DER, im Manifest, keine Geräte-IDs – es wird nie eine ID-Attestation
+  angefordert). `tools/protokoll-pruefen.kts` prüft damit offline und nur mit JDK-Mitteln: jede `sig`, die
+  Export-Signatur und das Manifest; die Kette (Signaturen, gepinnte Google-Wurzeln wie in der App, Leaf =
+  exportierter Schlüssel, TEE/StrongBox, Gültigkeit zum Erzeugungszeitpunkt – RKP-Zwischenzertifikate sind
+  kurzlebig); als Bericht RootOfTrust und Patchlevel; optional Googles Sperrliste (`attestation-status.json` neben dem
+  Export). Neuer Befund **UNBELEGT (Exit 5)**: Kette intakt, Echtheit nicht belegt (fremder Schlüssel, Software-Kette,
+  fremde Wurzel, abgelaufen, gesperrt); ohne `schluessel.json` bleibt es bei INTAKT „Echtheit nicht geprüft“. Option
+  `--wurzel <pem>` (Befund nennt sie „NICHT Google“). Selbsttest um 9 Fixtures mit echter Test-PKI erweitert
+  (`erzeugen.py`, Python `cryptography`), neuer Test `SchluesselbelegTest`; README-Abschnitt „Protokoll offline prüfen“
+  und PRIVACY.md angepasst, Konzept §5c ergänzt.
+- **N18 Mikrofon bei Sperre stumm:** neuer Automatik-Wert `mikrofonBeiSperre` („Mikrofon bei Sperre stummschalten“,
+  Seite Automatik, Standard aus, Ändern mit PIN, gespeichert in `werte.json`). Bei stehender Diebstahl-Sperre setzt
+  Vigil zusätzlich `no_unmute_microphone` (`DISALLOW_UNMUTE_MICROPHONE`, Besitzliste der Sperre, eigener Auftrag)
+  und nimmt es beim Entsperren mit der Besitzliste zurück. Während eines Anrufs (Prüfung wie C-03/05, unlesbar zählt
+  wie Anruf, Klingeln eingeschlossen) wird nicht stummgeschaltet bzw. sofort freigegeben; neues Signal `AUDIOMODUS`
+  (`AudioManager.OnModeChangedListener`, API 31) ⇒ `Eingang.AnrufWechsel` holt das Stummschalten nach dem Anrufende
+  nach. Fehlt die Restriktion nach dem Setzen: nur Abweichung im Protokoll, kein Ausfall; scheitert die Freigabe:
+  Ausfall (Warnung) und erneuter Versuch beim nächsten Lauf. Boot mit Sperre setzt fail-closed (F-06). Keine
+  Katalog-ID. VoIP-Anrufe ohne `READ_PHONE_STATE` gelten nicht als Anruf (C-05) – das Mikrofon bleibt dort am
+  Sperrbildschirm stumm (gewollt, sonst könnte jede App die Sperre aushebeln). Eigenschaftstest mit 600 Läufen: nie
+  stumm während eines Anrufs, nie stumm bei ausgeschaltetem Wert, nach `ENTSPERRT` alles frei.
+- **N1 Support-Meldung:** Tippt man auf eine von Vigil gesperrte Einstellung, zeigt Android statt „Vom Administrator
+  deaktiviert“ jetzt „Gesperrt durch Vigil – lockern in Vigil › Richtlinien (PIN).“ (`setShortSupportMessage`,
+  ≤ 200 Zeichen); die lange Meldung nennt die befristete Lockerung und die Wiederherstellungscodes. Text de/en in der
+  Systemsprache, gesetzt beim Dienststart, im Boot-Abgleich (Schritt 9 von jetzt 10) und bei `ACTION_LOCALE_CHANGED`
+  (neues Signal `SPRACHE`). Immer an, keine Katalog-ID, keine Nutzerdaten; Rücklesen nur im Log (kein fail-closed).
+  Neue Datei `geraet/Supportmeldung.kt` (eigene Schnittstelle `anbringen`, nie `setzen`).
+- **N16 Systemupdate-Hinweis (Patchstand-Wächter):** `onSystemUpdatePending` stößt den Wächter `PATCHSTAND` sofort an;
+  der Leser fragt zusätzlich `getPendingSystemUpdate` ab. Ein wartendes Update steht als Zustand „Systemupdate wartet
+  seit <Datum> (N Tage)“ im Protokoll (HINWEIS, einmal je Eingang); nach 30 Tagen mit Netzzeit-gestützter Uhr einmal
+  WARNUNG samt Mitteilung. Nicht lesbarer Update-Stand: einmal Zustand, kein Ausfall. Bewertung rein in `:kern`
+  (`SystemupdateBewerter`, `Kalendertag`), keine neue Ereignisart.
+- **N14 Rückrufe der Policy-Engine (API 34):** `PolicyUpdateReceiver` (`RichtlinienEmpfaenger`, nur System,
+  `BIND_DEVICE_ADMIN`) reiht `onPolicyChanged`/`onPolicySetResult` ein. Überstimmte, aufgehobene oder abgelehnte
+  Richtlinien schreiben eine Zustandszeile des Soll-Abgleichs (nur Policy-Identifier und Grund) und stoßen den
+  Soll-Abgleich sofort an; die Meldung bleibt dessen `SOLL_ABWEICHUNG`. Erfolgsrückrufe ohne Zeile; Schleifenschutz
+  30 min je Richtlinie/Code, Abgleich höchstens einmal je Minute. Rückrufe liefert Android nur für Richtlinien der
+  Policy-Engine (Nutzer-Restriktionen, Lock Task, Rechte, Pakete, Kamera, Keyguard, …), nicht für Settings-Schalter.
+- **N12 Boot-Integrität (`:kern`/`:daten`/`:waechter`, TOFU wie GrapheneOS Auditor):** neuer Wächter
+  `BOOT_INTEGRITAET`. Je Lauf (Dienststart, 6-h-Takt) eine frische Key-Attestierung über den kurzlebigen TEE-Schlüssel
+  `vigil_boot_attest` mit neuer Challenge (die Kette eines bestehenden Schlüssels zeigt nur den Zustand seiner
+  Erzeugung); Kette gegen die gepinnte Google-Wurzel samt Gültigkeit geprüft, Schlüssel danach gelöscht. Gelesen
+  werden `RootOfTrust` (`verifiedBootKey`, `deviceLocked`, `verifiedBootState`, `verifiedBootHash`) und die drei
+  Patchlevel. Der erste saubere Lauf setzt die Grundlinie `waechter/bootgrundlinie.json` (nicht im Backup, nicht im
+  Export). GEFAHR bei anderem Boot-Schlüssel, entsperrtem Bootloader oder `verifiedBootState` ≠ VERIFIED; WARNUNG bei
+  Patchlevel-Rückgang oder Boot-Hash-Wechsel ohne gestiegenen Patchlevel. Ein OTA schreibt die Grundlinie fort (nur
+  Protokollzeile). Nicht attestierbar ⇒ Ausfall. Grundlinie übernehmen nur mit PIN (Wächter-Detail). Keine neue
+  Ereignisart: Befund als ZUSTAND plus Mitteilung, Hashes nur als Prüfwert. `PRIVACY.md` um eine Zeile ergänzt.
+- **N20 Gerät prüfen:** neue Seite Einstellungen › „Gerät prüfen“. Vigil liest „Passwörter anzeigen“
+  (`Settings.System.TEXT_SHOW_PASSWORD`), die Entwickleroptionen (`DEVELOPMENT_SETTINGS_ENABLED`, W-12) und zur
+  Übersicht USB-Debugging (verweist auf den Wächter) und meldet sie als Befund. Selbstauskunft zum Abhaken: SIM-PIN,
+  Theft Detection Lock, Offline Device Lock, Identity Check, Play Protect, Wiederherstellungscodes getrennt verwahrt.
+  Gespeichert werden nur Ja/Nein und ein Zeitstempel (`zustand/checkliste.json`). Je Punkt ein Erklärtext und ein
+  Standard-Intent „In den Einstellungen öffnen“ (abgefangen, wenn die Seite fehlt). Die Einstellungen-Zeile erinnert
+  an offene Punkte („n Punkte offen“); was nicht lesbar ist, zählt als offen.
+- **MTE-Anzeige:** Info › Betrieb zeigt „Speicher-Tagging (MTE)“ (Richtlinienstatus `isMtePolicyEnforced` und
+  CPU-Merkmal `mte` aus `/proc/cpuinfo`), nur lesend; keine Katalog-ID, weil der Core-M6 (QCM4490) kein MTE hat und
+  `setMtePolicy` dort eine `UnsupportedOperationException` würfe (bericht C-06).
+- **Werkzeuge/Umgebung:** `tools/emulator.sh` startet mit `-gpu swangle_indirect` (die anderen Modi stürzen mit
+  SIGSEGV ab); Android-Emulator 36.5.11 → 37.2.12, Platform-Tools 37.0.1, Command-line Tools 12.0.
+
+**Abhängigkeiten:** Abgleich aller Versionen gegen Maven Central, Google Maven und services.gradle.org (nur stabile
+Versionen, keine
+Alpha/Beta/RC). Kein fachlicher Code geändert.
+
+| Abhängigkeit | alt | neu | Hinweis |
+|---|---|---|---|
+| Gradle-Wrapper | 9.7.1 | **9.8.1** | `distributionSha256Sum` und `gradle-wrapper.jar.sha256` auf die offiziellen Werte; eingebettetes Kotlin der Build-Logik 2.4.0 → 2.4.10, `kotlin-dsl` 6.7.3 → 6.7.6 |
+| AGP (application/library/lint) | 9.4.0 | **9.4.1** | Patch; Lint 32.4.1 bringt keine neuen Befunde |
+| Kotlin (KGP, Compose-Compiler, Serialization-Plugin) | 2.4.20 | **2.4.21** | Patch; Compose-Compiler kommt weiter aus dem Kotlin-Plugin |
+| JUnit (JVM-Module) | 5.14.4 | **6.1.3** | Major der BOM, Jupiter-API unverändert (Catalog-Schlüssel `junit5*` bleiben); 767 `:kern`- und 65 Konsist-Tests grün |
+| kotest-property | 6.2.5 | **6.2.6** | Patch |
+| Konsist | 0.17.3 | **0.18.1** | baut auf Kotlin 2.4.21 auf (passt zu Kotlin oben); keine API-Anpassung nötig |
+
+Unverändert, weil bereits neueste stabile Version: Compose BOM 2026.09.00 (Material 3 daraus), core-ktx 1.19.1,
+activity-compose 1.13.0, lifecycle 2.11.0, fragment 1.9.1, navigation 2.10.2, work 2.12.0, biometric 1.1.0,
+coroutines 1.11.0, serialization 1.11.0, JUnit 4.13.2, Robolectric 4.17 (android-all 17-robolectric-15733970-i7),
+Roborazzi 1.76.0, baselineprofile/benchmark 1.5.0, profileinstaller 1.4.1, androidx.test.ext 1.3.0,
+espresso 3.7.0, Spotless 8.10.4, ktlint 1.8.0. detekt bleibt 1.23.8 (2.0 nur als Alpha).
+
+- `gradle/verification-metadata.xml` frisch erzeugt (Abschnitt 1 der Lieferketten-Doku, leere Komponentenliste als
+  Start, damit Altversionen entfallen): **880 Komponenten** (vorher 883, −3), 1473 Prüfsummen (vorher 1477).
+  Negativproben bestanden: verfälschte Prüfsumme von `kotlinx-serialization-json-jvm` **und** eines reinen
+  Plugin-Artefakts (`com.android.tools.build:gradle:9.4.1`) brechen jeweils mit „Dependency verification failed“.
+- Roborazzi: Die gerenderten Bilder sind mit alten und neuen Versionen auf demselben Quellstand pixelidentisch –
+  die Abweichungen (siehe oben) stammen nicht aus dem Update.
+- **Emulatortest 16.10.2026 (1 Kern, 4 GB, API 35, Debug + r8test) – grün**, Bericht
+  `docs/GERAETETEST-EMULATOR-2026-10-16.md`: N1 (Support-Meldung rückgelesen), zehn neue Katalog-IDs (gesetzt und
+  in `dumpsys` belegt; `sim_globally_locked` ohne eUICC NICHT_UNTERSTUETZT), N13 (`schluessel.json`, PC-Prüfung
+  UNBELEGT Exit 5 bei Software-Attestierung), N18 (`no_unmute_microphone` bei Sperre gesetzt, beim Entsperren mit
+  der Besitzliste zurück), N20 (Seite „Gerät prüfen“, Haken persistent, Sprung in die Systemeinstellungen), MTE-Zeile;
+  r8test: Install über Debug, Neustart, Boot-Abgleich 10/0, 24 Restriktionen bleiben, kein App-Log. Befunde:
+  **B-1** Die Policy-Engine sendet `DEVICE_POLICY_SET_RESULT` beim Gerätestart vor der Nutzerentsperrung; der
+  N14-Empfänger ist nicht `directBootAware`, diese Boot-Rückrufe gehen verloren (Hinweis, Boot-Abgleich deckt es; im
+  KDoc vermerkt). **B-2** Boot-Integrität (N12) fällt am Emulator dauerhaft aus (Software-Keystore, fail-closed) –
+  positiver Nachweis nur am Core-M6. **B-3 (alt)** Wächtername in der Ausfall-Zeile der Startseite und die
+  Export-Erinnerung erscheinen deutsch in englischer Oberfläche (nicht behoben).
+- Debug-Receiver `AutomatikDebugReceiver automatik_werte`: neue Extras `--ez hotspot` und `--ez mikrofon`.
+
 ## 0.9.8 – Bericht-Umsetzung (Policies, Wächter, Funk/Sperre), Kiosk K-01…K-06, Pro-App-Menü, Richtliniensuche, F1–F3, Emulator-Befunde BF-01…BF-11 (versionCode 21) – 13.10.2026
 
 - **Emulator-Gerätetest 2026-10-13 (BF-01…BF-11):**

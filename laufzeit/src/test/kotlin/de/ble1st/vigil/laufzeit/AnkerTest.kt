@@ -51,9 +51,9 @@ class AnkerTest {
         val dienst = ctl.get()
         // 4 Empfänger: System, Pakete, Datenträger sowie exportiert USER_PRESENT/SIM_STATE_CHANGED (Fix 0.8.4);
         // 5 Settings- + 4 Kennungs-Beobachter, dazu AppOps (Overlay), Konten, Datenträger und (M5 Dl. 3) der
-        // Netz-Rückruf, soweit Robolectric die jeweilige Anmeldung kennt (M4 Dl. 3).
+        // Netz-Rückruf und (N18) der Audio-Modus, soweit Robolectric die jeweilige Anmeldung kennt (M4 Dl. 3).
         assertEquals("4 Empfänger", 4, dienst.angemeldet.first)
-        assertTrue("9 bis 13 Beobachter: ${dienst.angemeldet.second}", dienst.angemeldet.second in 9..13)
+        assertTrue("9 bis 14 Beobachter: ${dienst.angemeldet.second}", dienst.angemeldet.second in 9..14)
         val geraetename = Settings.Global.getUriFor(Settings.Global.DEVICE_NAME)
         assertEquals(1, shadowOf(dienst.contentResolver).getContentObservers(geraetename).size)
         assertEquals(Anker.AKTIONEN, unsereAktionen().toSet())

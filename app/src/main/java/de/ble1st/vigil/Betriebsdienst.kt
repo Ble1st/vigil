@@ -19,7 +19,9 @@ import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.ui.einstellungen.Betriebsbild
+import de.ble1st.vigil.ui.einstellungen.Speichertagging
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
+import de.ble1st.vigil.waechter.MteLeser
 
 /**
  * **Betriebsreife im Start-Ablauf** (M7): Signatur-Selbstprüfung #59 (E-98), Absturz-Erfassung #60 und Backup-Status;
@@ -142,6 +144,8 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
             selbstschutzImSoll = runCatching { SELBSTSCHUTZ in d.daten.soll.lesen().ids }.getOrDefault(false),
             prozessenden = d.daten.betrieb.lesen().getOrNull()?.enden?.reversed().orEmpty(),
             erweiterterSchutz = runCatching { erweiterterSchutz() }.getOrDefault(ErweiterterSchutz.UNLESBAR),
+            mte = runCatching { Speichertagging.valueOf(MteLeser().lesen().name) }
+                .getOrDefault(Speichertagging.UNLESBAR),
         )
     }
 

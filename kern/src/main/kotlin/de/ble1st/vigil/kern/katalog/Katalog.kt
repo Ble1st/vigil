@@ -21,12 +21,18 @@ import de.ble1st.vigil.kern.modell.Zuordnung.UNTERWEGS
 import de.ble1st.vigil.kern.pruefstelle.Relevanz
 
 /**
- * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **27 Kern** (Alltag 16 = Warden „Produktiv“, Festung +9,
- * Einzelschalter 2), **7 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt), **20 Experte** (E-10: ≤ 20,
+ * Der Richtlinien-Katalog (Plan §4.1, Konzept §2.2): **33 Kern** (Alltag 18 = Warden „Produktiv“ + 2, Festung +13,
+ * Einzelschalter 2), **11 Zusatz** Unterwegs (= Warden Reise + Grenzübertritt + 4), **20 Experte** (E-10: ≤ 20,
  * Standard aus; mit `organization_name` und `lockscreen_info` ist die Grenze erreicht). IDs wie in Warden
  * `data/HardeningPolicy.kt`, außer `config_date_time` (Plan §4.1; Warden `date_time`).
  * Neue IDs nur mit Nutzerentscheidung (Prozessregel). Neu (F2): `trust_agents_disabled` (Smart Lock /
  * Trust Agents sperren, Keyguard-Bit `KEYGUARD_DISABLE_TRUST_AGENTS`) in Festung – Komfortverlust, nie aussperrend.
+ * Neu (Feature-Recherche 16.10.2026, Abschnitt A): Alltag `content_capture_disabled` (N6) und
+ * `backup_service_disabled` (N21); Festung `default_apps_locked` (N2), `vpn_config_locked` (N3),
+ * `network_reset_locked` (N9) und `sim_globally_locked` (N10); Unterwegs `screen_capture_disabled` (N5),
+ * `nearfield_radio_disabled` (N7), `add_wifi_config_locked` (N8) und `keyguard_secure_notifications_disabled` (N11).
+ * Keine davon ist aussperr-relevant (keine Prüfregel); dass `vpn_config_locked` ein laufendes Nutzer-VPN beendet,
+ * steht nur als Hinweis im Richtlinientext, nicht als Prüfregel.
  *
  * Abweichend von Warden-Festung: `location_enforce` ist Experte (E-6), `unknown_sources_global` gestrichen
  * (Review #52), `forensik_schutz` Einzelschalter (W1 §2.2). Neu aus dem Bericht 09.10.: `thread_network` (V-04,
@@ -44,7 +50,7 @@ object Katalog {
     const val EXPERTE_HOECHSTENS: Int = 20
 
     val alle: List<Richtlinie> = listOf(
-        // Alltag (16)
+        // Alltag (18)
         eintrag("usb_file_transfer", ALLTAG, RESTRIKTION, EMPFOHLEN),
         eintrag("usb_autolock_on_screen_off", ALLTAG, APP_LOGIK, EMPFOHLEN),
         eintrag("failed_attempts_guard", ALLTAG, APP_LOGIK, EMPFOHLEN),
@@ -61,7 +67,11 @@ object Katalog {
         eintrag("debugging", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("factory_reset", ALLTAG, RESTRIKTION, AUSSPERRGEFAHR),
         eintrag("frp_policy", ALLTAG, DPM_METHODE, AUSSPERRGEFAHR, brauchtKonto = true),
-        // Festung zusätzlich (9)
+        // N6: Bildschirminhalt nicht an KI-Erfassung und Assistent (CONTENT_CAPTURE + ASSIST_CONTENT).
+        eintrag("content_capture_disabled", ALLTAG, RESTRIKTION, EMPFOHLEN),
+        // N21: Backup-Dienst aus (bei Device Owner ohnehin Standard) – als Soll mit Rücklesen und Rückbau.
+        eintrag("backup_service_disabled", ALLTAG, DPM_METHODE, EMPFOHLEN),
+        // Festung zusätzlich (13)
         eintrag("accessibility_ime_allowlist", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("app_allowlist_suspension", FESTUNG, APP_LOGIK, AUSSPERRGEFAHR),
         eintrag("cellular_2g", FESTUNG, RESTRIKTION, EMPFOHLEN),
@@ -72,10 +82,18 @@ object Katalog {
         eintrag("self_protection", FESTUNG, DPM_METHODE, AUSSPERRGEFAHR),
         // F2: Smart Lock / Trust Agents – ein Trust Agent hält das Gerät sonst ohne PIN entsperrt.
         eintrag("trust_agents_disabled", FESTUNG, KEYGUARD_BIT, KOMFORTVERLUST),
+        // N2: Standard-Apps (SMS, Telefon, Browser, Launcher, Assistent) nicht umstellbar (API 34).
+        eintrag("default_apps_locked", FESTUNG, RESTRIKTION, EMPFOHLEN),
+        // N3: VPN-Konfiguration gesperrt; ab API 31 endet dabei ein laufendes Nutzer-VPN (nur Hinweis, keine Regel).
+        eintrag("vpn_config_locked", FESTUNG, RESTRIKTION, KOMFORTVERLUST),
+        // N9: „Netzwerkeinstellungen zurücksetzen“ gesperrt.
+        eintrag("network_reset_locked", FESTUNG, RESTRIKTION, EMPFOHLEN),
+        // N10: kein eSIM-Download (DISALLOW_SIM_GLOBALLY, API 35).
+        eintrag("sim_globally_locked", FESTUNG, RESTRIKTION, KOMFORTVERLUST),
         // Einzelschalter außerhalb jeder Stufe (2)
         eintrag("forensik_schutz", EINZELSCHALTER, APP_LOGIK, KOMFORTVERLUST),
         eintrag("usb_otg", EINZELSCHALTER, RESTRIKTION, KOMFORTVERLUST),
-        // Zusatz Unterwegs (7)
+        // Zusatz Unterwegs (11)
         eintrag("wifi_min_security", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
         eintrag("strong_auth_timeout", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
         eintrag("biometric_lockdown", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
@@ -83,6 +101,14 @@ object Katalog {
         eintrag("keyguard_disable_secure_camera", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("keyguard_disable_shortcuts", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         eintrag("max_time_to_lock", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        // N5: Screenshots und Bildschirmaufnahme geräteweit gesperrt.
+        eintrag("screen_capture_disabled", UNTERWEGS, DPM_METHODE, KOMFORTVERLUST),
+        // N7: Nahfeld-Funk aus (Wi-Fi Direct, UWB; NFC nur, wo das Gerät die Restriktion annimmt).
+        eintrag("nearfield_radio_disabled", UNTERWEGS, RESTRIKTION, KOMFORTVERLUST),
+        // N8: keine neuen WLAN-Profile; bekannte Netze bleiben (befristete Lockerung F1 passt).
+        eintrag("add_wifi_config_locked", UNTERWEGS, RESTRIKTION, KOMFORTVERLUST),
+        // N11: Sperrbildschirm zeigt gar keine Benachrichtigungen (stärker als keyguard_hide_notifications).
+        eintrag("keyguard_secure_notifications_disabled", UNTERWEGS, KEYGUARD_BIT, KOMFORTVERLUST),
         // Experte (20)
         eintrag("usb_data_signaling", EXPERTE, DPM_METHODE, AUSSPERRGEFAHR),
         eintrag("safe_boot", EXPERTE, RESTRIKTION, AUSSPERRGEFAHR),

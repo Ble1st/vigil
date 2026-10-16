@@ -55,6 +55,9 @@ class AndroidSchluesselquelle(context: Context) : Schluesselquelle {
     override fun oeffentlich(alias: String): PublicKey? =
         runCatching { speicher().getCertificate(alias)?.publicKey }.getOrNull()
 
+    override fun kette(alias: String): List<Certificate> =
+        runCatching { speicher().getCertificateChain(alias).orEmpty().toList() }.getOrDefault(emptyList())
+
     override fun erzeugen(vorgabe: Schluesselvorgabe): Key {
         val entsperrt = vorgabe.nurEntsperrt && keyguard?.isDeviceSecure == true
         var letzter: Throwable? = null

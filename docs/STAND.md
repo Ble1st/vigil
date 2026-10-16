@@ -24,6 +24,19 @@ W-15 (`Netzweg.NETZVERLUST_FREIGABE_MIN` = 60), V-1/V-2/V-6/F-03/F-06 (Diebstahl
 `Dienste.systemwaechter()`), F1 befristete Lockerung (`kern/frist`, `Fristspeicher`, `Fristlauf`/`Fristtakte`,
 Auswahl und Liste auf der Richtlinienseite). **Nicht** am Gerät geprüft.
 
+**Feature-Recherche umgesetzt (16.10.2026, „Unveröffentlicht nach 0.9.8“, Details `CHANGELOG.md`;
+Recherche `docs/analyse-2026-10-16/feature-recherche.md`):** N1 Support-Meldung (`geraet/Supportmeldung`,
+Boot-Schritt 9/10, Signal `SPRACHE`), N2/N3/N5–N11/N21 zehn neue Katalog-IDs (Katalog **64**: Kern 33, Unterwegs 11,
+Experte 20), N12 Boot-Integritäts-Wächter (`Waechter.BOOT_INTEGRITAET`, TOFU-Grundlinie `waechter/bootgrundlinie.json`,
+frische TEE-Attestierung je Lauf), N13 Echtheit am PC (`schluessel.json` im Export, `tools/protokoll-pruefen` Exit 5
+UNBELEGT), N14 `PolicyUpdateReceiver` (`RichtlinienEmpfaenger`), N16 Systemupdate-Hinweis im Patchstand-Wächter,
+N18 Mikrofon bei Sperre (`Einstellwerte.mikrofonBeiSperre`, Signal `AUDIOMODUS`), N20 Seite „Gerät prüfen“
+(Checkliste `zustand/checkliste.json`, Befunde `TEXT_SHOW_PASSWORD`/Entwickleroptionen), MTE-Anzeige (Info › Betrieb).
+Nicht umgesetzt (Entscheidung nötig): N4 Always-on-VPN, N15 Advanced Protection (API 36), N17 IOC-Import (E-7),
+N19 Reset-Token (Sicherheitsinvariante), N22 Common-Criteria-Modus (destruktive Rücknahme). Dazu: Roborazzi-Gate
+(`verifyRoborazziDebug` in `tools/pruefen.sh`, leere Erstbilder behoben), Abhängigkeiten auf neuestem stabilen Stand,
+Rechte-Teilablehnung im Paketpfad. Am Emulator geprüft (1 Kern/4 GB, Debug + r8test, grün: `GERAETETEST-EMULATOR-2026-10-16.md`, Befunde B-1 N14 Direct Boot, B-3 Übersetzung); **nicht** am Core-M6 (Boot-Integrität, N13-Echtheit, eSIM, MTE nur dort belegbar).
+
 ## Statuschronik (ausführlich, bisheriger Kopf – unverändert übernommen)
 
 **Stand:** 11.10.2026 · Version **0.9.6 (versionCode 19; Update-Probe 0.9.6-probe, vc 20)** · **Meilenstein M7
@@ -1253,7 +1266,7 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   | `signatur.json` | HMAC-SHA256 über `"vigil-export/1\nmanifest\n" + manifest.json` mit `vigil_protokoll_mac`, dazu `manifestSha256` (Prüfwert ohne Keystore – belegt nur heiles Manifest); ohne rechnenden Schlüssel `mac = null` + Grund |
 
   **Beweiskraft:** die Signatur beweist die Unverändertheit **gegenüber diesem Gerät** (nur dessen Keystore-Schlüssel
-  rechnet sie nach); eine Prüfung auf anderem Gerät/PC ist kein Ziel (V1, E-7). Die eigene Format-Kennung verhindert
+  rechnet sie nach); eine Prüfung auf anderem Gerät/PC war in V1 kein Ziel (E-7) – seit N13 (16.10.2026) belegt `tools/protokoll-pruefen` Verkettung **und** Echtheit am PC über `schluessel.json` (öffentlicher Schlüssel + Attestierungskette). Die eigene Format-Kennung verhindert
   Verwechslung mit Zeilen-MACs. Nach dem Export: `letzterExportWandMs`, Zähler, letzte exportierte Laufnummer
   (`zustand/export.json`, additiv), Zeile SICHERHEIT „Export geschrieben (signiert, n Zeilen bis Laufnummer …,
   k Archive, Manifest …)“. **Abweichung Plan §2.7/§4.6:** dort stand ECDSA-Schlüssel `vigil_export_signatur` mit

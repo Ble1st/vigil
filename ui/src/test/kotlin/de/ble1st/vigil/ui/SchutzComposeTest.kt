@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Katalog auf Robolectric: genau 27 Kern sichtbar, Experte eingeklappt (≤ 20), aufklappbar; Schalter „ADB-Sperre jetzt“
+ * Katalog auf Robolectric: genau 33 Kern sichtbar, Experte eingeklappt (≤ 20), aufklappbar; Schalter „ADB-Sperre jetzt“
  * mit zustandsabhängigem Text in Einführung und Stufen-Seite (0.8.1-Nachtest Befund 5).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -44,7 +44,7 @@ class SchutzComposeTest {
         regel.onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun `Katalog - 27 Kern sichtbar, Zusatz sichtbar, Experte eingeklappt und hoechstens 20`() {
+    fun `Katalog - 33 Kern sichtbar, Zusatz sichtbar, Experte eingeklappt und hoechstens 20`() {
         val ui = TestOberflaeche().apply { wahl = Richtlinienwahl(Stufe.ALLTAG) }
         val vm = SchutzViewModel(ui)
         regel.setContent { VigilTheme(dunkel = false) { KatalogSeite(vm, {}) {} } }
@@ -52,7 +52,7 @@ class SchutzComposeTest {
 
         val kern = Katalog.auf(Ebene.KERN)
         val experte = Katalog.auf(Ebene.EXPERTE)
-        assertEquals(27, kern.size)
+        assertEquals(33, kern.size)
         assertTrue(experte.size <= Katalog.EXPERTE_HOECHSTENS)
         kern.forEach { assertTrue("Kern fehlt: $it", vorhanden("rl_${it.wert}")) }
         Katalog.auf(Ebene.ZUSATZ).forEach { assertTrue("Zusatz fehlt: $it", vorhanden("rl_${it.wert}")) }

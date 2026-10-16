@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- N1 Support-Meldung: zeigt Android in einer von Vigil gesperrten Einstellung (kurz, höchstens 200 Zeichen) und in
+     den Details der Geräteverwaltung (lang). Nie Nutzerdaten. -->
+<resources>
+    <string name="support_kurz">Gesperrt durch Vigil – lockern in Vigil › Richtlinien (PIN).</string>
+    <string name="support_lang">Diese Einstellung hat Vigil gesperrt, die Sicherheits-App dieses Geräts. Lockern geht nur in Vigil › Richtlinien mit deiner PIN – auf Wunsch befristet (15 Minuten bis 24 Stunden); danach schaltet Vigil die Sperre selbst wieder ein. PIN vergessen? Mit einem Wiederherstellungscode setzt du in Vigil eine neue PIN.</string>
+</resources>

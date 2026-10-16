@@ -2,9 +2,16 @@
 
 Synthetische Protokoll-Exporte im aktuellen Zeilenformat (E-45: `sig`, ECDSA) und im Alt-Format (`mac`, vor
 0.9.3), korrekt SHA-256-verkettet wie `kern/protokoll/Kette.kt` – plus manipulierte Varianten. Die
-`sig`-/`mac`-Werte sind **Platzhalter** (keine gültigen Signaturen, keine Schlüssel, keine echten Nutzdaten):
-das PC-Werkzeug prüft ohnehin nur Laufnummern, Verkettung (SHA-256 über Rumpf + Auth-Feld) und Kopf; die
-Signaturprüfung bleibt am Gerät.
+`sig`-/`mac`-Werte der Dateien ohne `echt-` sind **Platzhalter** (keine gültigen Signaturen, keine echten
+Nutzdaten): ohne `schluessel.json` prüft das PC-Werkzeug nur Laufnummern, Verkettung (SHA-256 über Rumpf +
+Auth-Feld) und Kopf.
+
+**N13 Echtheit (`echt-*`, `gesperrt/`):** Exporte mit `schluessel.json`, Manifest und Export-Signatur und
+**echten** ECDSA-Signaturen einer synthetischen Test-PKI (`erzeugen.py`, Schlüssel fest aus kleinen Zahlen
+abgeleitet, nur für Tests): Leaf mit Attestierungs-Erweiterung (KeyDescription v200, TEE, RootOfTrust,
+Patchlevel, `creationDateTime` 2026-10-13) ← kurzlebiges Zwischenzertifikat ← `testwurzel.pem`. Die Testwurzel
+ist **nicht** gepinnt; der Selbsttest übergibt sie mit `--wurzel`. `daten/SchluesselbelegTest` liest
+`echt-intakt.zip` mit der App-eigenen `Attestierungspruefung` (Gleichlauf Generator ↔ App).
 
 | Datei | Inhalt | Erwartung |
 |---|---|---|
@@ -19,13 +26,23 @@ Signaturprüfung bleibt am Gerät.
 | `manipuliert-sig.zip` | `sig` von Zeile 3 ausgetauscht | BRUCH, Exit 4 |
 | `beide-auth-felder.zip` | Zeile mit `sig` **und** `mac` | BRUCH, Exit 4 |
 | `anfang-fehlt.zip` | Anfang gekürzt ohne Vermerk | BRUCH, Exit 4 |
+| `echt-intakt.zip` | Signaturen, Manifest, Kette bis zur Testwurzel | INTAKT, Exit 0 (ohne `--wurzel`: UNBELEGT, Exit 5) |
+| `echt-bootloader-offen.zip` | wie oben, `deviceLocked=false`, Unverified | INTAKT, Exit 0 (nur Bericht) |
+| `echt-manipuliert-sig.zip` | Inhalt Zeile 3 umgeschrieben, Hashes/Kopf neu gerechnet | BRUCH, Exit 4 (sig) |
+| `echt-manifest-veraendert.zip` | Lagebericht nach dem Manifest verändert | BRUCH, Exit 4 |
+| `echt-fremder-schluessel.zip` | Zeilen + `schluessel.json` von fremdem Schlüssel, echte Kette | UNBELEGT, Exit 5 |
+| `echt-abgelaufen.zip` | Zwischenzertifikat zum Erzeugungszeitpunkt abgelaufen | UNBELEGT, Exit 5 |
+| `echt-wurzel-fremd.zip` | Kette endet bei einer nicht gepinnten Wurzel | UNBELEGT, Exit 5 |
+| `echt-software.zip` | `attestationSecurityLevel` Software | UNBELEGT, Exit 5 |
+| `gesperrt/echt-gesperrt.zip` | `attestation-status.json` daneben sperrt das Zwischenzertifikat | UNBELEGT, Exit 5 |
 
 Prüfen:
 
 ```bash
 tools/protokoll-pruefen-selbsttest.sh                       # alle Fixtures gegen erwartet.txt
 tools/protokoll-pruefen.sh tools/testdaten/protokoll/manipuliert-zeile.zip
-python3 tools/testdaten/protokoll/erzeugen.py               # Fixtures neu erzeugen (deterministisch)
+python3 tools/testdaten/protokoll/erzeugen.py               # Fixtures neu erzeugen (deterministisch, braucht
+                                                            # das Python-Paket cryptography >= 44)
 ```
 
 Das Werkzeug braucht Java und den Gradle-Cache (`~/.gradle/caches`) mit den Kotlin-Compiler-Jars; es startet

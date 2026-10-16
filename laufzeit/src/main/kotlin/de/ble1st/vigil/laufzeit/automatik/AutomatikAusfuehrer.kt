@@ -241,7 +241,8 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
 
     /**
      * N10: eine Verweigerung ist ein geplanter Schutz (z. B. L7 während des Selbstupdates oder die
-     * Notfall-Sperre) – sie zählt nicht als Wächter-Ausfall.
+     * Notfall-Sperre) – sie zählt nicht als Wächter-Ausfall. N18: ein Befehl mit `ausfallBeiFehler = false` meldet
+     * nur Erfolg an die Gesundheit (die Abweichung schreibt der Pfad ins Protokoll).
      */
     private fun laufzeit(b: Automatikbefehl.Laufzeit, w: Waechter): String {
         val r = u.aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, u.fakten)
@@ -250,7 +251,8 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
             is Ergebnis.Verweigert -> true
             else -> false
         }
-        gesund(w, ok, "Laufzeitwirkung: ${text(r)}")
+        // N18: eine Zugabe (Mikrofon) ohne Wirkung ist nur die Abweichungszeile des Pfads, kein Ausfall.
+        if (ok || b.ausfallBeiFehler) gesund(w, ok, "Laufzeitwirkung: ${text(r)}")
         return "${b.auftrag.besitzer} ${if (b.auftrag.an) "setzen" else "zurücknehmen"} " +
             "${b.auftrag.ziele.sorted()}: ${text(r)} besitz=${u.besitz.liste(b.auftrag.besitzer).getOrNull()}"
     }
@@ -314,6 +316,7 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
             Signal.ZEIT_GEAENDERT, Signal.ZEITZONE_GEAENDERT -> Eingang.Zeitwechsel
             Signal.SIM_ZUSTAND -> Eingang.SimWechsel
             Signal.NETZ -> Eingang.Netzwechsel
+            Signal.AUDIOMODUS -> Eingang.AnrufWechsel
             else -> null
         }
     }

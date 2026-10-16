@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- N20 "Check device" (checklist) and the MTE row of the Info page. -->
+<resources>
+    <string name="checkliste_text">Some protections cannot be set by Vigil itself. What Vigil can read, it checks here; you tick off the rest yourself. Vigil changes nothing on the device on this page.</string>
+    <string name="checkliste_laedt">Reading the checklist.</string>
+    <string name="checkliste_alles">All done</string>
+    <plurals name="checkliste_offen">
+        <item quantity="one">%d item open</item>
+        <item quantity="other">%d items open</item>
+    </plurals>
+    <string name="checkliste_offen_text">Anything Vigil cannot read also counts as open.</string>
+    <string name="checkliste_gelesen">Read from the device</string>
+    <string name="checkliste_selbst">Self-assessment</string>
+    <string name="checkliste_selbst_text">No app can read these settings. Tick an item once you have checked it; Vigil stores only yes/no and the date.</string>
+    <string name="checkliste_speicher_unlesbar">The saved ticks cannot be read. All items count as open; ticking them again saves them anew.</string>
+    <string name="checkliste_an">on</string>
+    <string name="checkliste_aus">off</string>
+    <string name="checkliste_abgehakt">Ticked on %1$s.</string>
+    <string name="checkliste_oeffnen">Open in Settings</string>
+    <string name="checkliste_oeffnen_beschreibung">%1$s: open in Settings</string>
+    <string name="checkliste_oeffnen_fehler">Settings could not be opened. Please open them manually.</string>
+    <string name="checkliste_speichern_fehler">Not saved. Please try again.</string>
+    <string name="checkliste_passwoerter">Show passwords</string>
+    <string name="checkliste_passwoerter_text">Should be off: otherwise the keyboard briefly shows every typed character – your PIN too, for anyone looking over your shoulder. Found under Privacy.</string>
+    <string name="checkliste_entwickler">Developer options</string>
+    <string name="checkliste_entwickler_text">Should be off: they open paths such as USB debugging and changes to system behaviour.</string>
+    <string name="checkliste_adb">USB debugging</string>
+    <string name="checkliste_adb_text">For overview only: the "USB debugging" guard already monitors this value; it does not count as an open item here.</string>
+    <string name="checkliste_sim_pin">SIM PIN active</string>
+    <string name="checkliste_sim_pin_text">Without a SIM PIN a thief can put your SIM into another phone and receive SMS codes. Found under Security › SIM card lock.</string>
+    <string name="checkliste_diebstahl">Theft Detection Lock</string>
+    <string name="checkliste_diebstahl_text">Google feature: locks the screen when the phone is snatched from your hand. Found under Security › Theft protection.</string>
+    <string name="checkliste_offline">Offline Device Lock</string>
+    <string name="checkliste_offline_text">Google feature: locks the screen when the phone is kept offline for a while. Found under Security › Theft protection.</string>
+    <string name="checkliste_identitaet">Identity Check</string>
+    <string name="checkliste_identitaet_text">Google feature: asks for fingerprint or face for sensitive settings outside trusted places. Found under Security › Theft protection.</string>
+    <string name="checkliste_play_protect">Play Protect on</string>
+    <string name="checkliste_play_protect_text">Scans installed apps for known malware. Found under Security › App security or in the Play Store › Profile › Play Protect.</string>
+    <string name="checkliste_codes">Recovery codes stored</string>
+    <string name="checkliste_codes_text">The Vigil recovery codes are printed or written down and kept apart from the phone – not as a photo or note on the device.</string>
+    <string name="info_mte">Memory tagging (MTE)</string>
+    <string name="info_mte_erzwungen">supported, enforced by policy</string>
+    <string name="info_mte_unterstuetzt">supported</string>
+    <string name="info_mte_nicht">not supported</string>
+    <string name="info_mte_text">MTE detects memory errors in hardware (Armv8.5 and later). Vigil only reads this and sets nothing. The Core-M6 (QCM4490, Armv8.2) has no MTE.</string>
+</resources>

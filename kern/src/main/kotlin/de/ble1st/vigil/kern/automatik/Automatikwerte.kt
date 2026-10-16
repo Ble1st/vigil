@@ -22,6 +22,9 @@ object Automatikwerte {
         if (alt.hotspotBeiSperre != neu.hotspotBeiSperre) {
             add("Hotspot bei Sperre behalten ${anAus(neu.hotspotBeiSperre)}")
         }
+        if (alt.mikrofonBeiSperre != neu.mikrofonBeiSperre) {
+            add("Mikrofon bei Sperre stummschalten ${anAus(neu.mikrofonBeiSperre)}")
+        }
     }.sorted()
 
     /** Alarme, deren Zeitpunkt vom geänderten Wert abhängt – sie werden verworfen und mit dem neuen Wert geplant. */

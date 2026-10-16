@@ -74,6 +74,16 @@ object Suchindex {
         "organization_name" to R.string.suche_organization_name,
         "lockscreen_info" to R.string.suche_lockscreen_info,
         "trust_agents_disabled" to R.string.suche_trust_agents_disabled,
+        "default_apps_locked" to R.string.suche_default_apps_locked,
+        "vpn_config_locked" to R.string.suche_vpn_config_locked,
+        "network_reset_locked" to R.string.suche_network_reset_locked,
+        "sim_globally_locked" to R.string.suche_sim_globally_locked,
+        "content_capture_disabled" to R.string.suche_content_capture_disabled,
+        "backup_service_disabled" to R.string.suche_backup_service_disabled,
+        "screen_capture_disabled" to R.string.suche_screen_capture_disabled,
+        "nearfield_radio_disabled" to R.string.suche_nearfield_radio_disabled,
+        "add_wifi_config_locked" to R.string.suche_add_wifi_config_locked,
+        "keyguard_secure_notifications_disabled" to R.string.suche_keyguard_secure_notifications_disabled,
     )
 
     /** Kurzname der Gruppe (Chips, Trefferzeile). */

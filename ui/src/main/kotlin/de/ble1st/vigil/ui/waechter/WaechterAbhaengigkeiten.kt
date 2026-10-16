@@ -104,11 +104,14 @@ object Waechterlogik {
 
     val KB: List<Waechter> = Waechter.entries - ABLAEUFE.toSet() - AUTOMATEN.toSet() - FREMDE_HAND.toSet()
 
-    /** Wächter ohne Mengen-Grundlinie: ohne Eintrag „läuft“ statt „noch keine Grundlinie“ (Befund 11). */
+    /**
+     * Wächter ohne Mengen-Grundlinie: ohne Eintrag „läuft“ statt „noch keine Grundlinie“ (Befund 11). Die
+     * Boot-Integrität (N12) führt ihre Grundlinie in einer eigenen Datei, nicht in `grundlinien.json`.
+     */
     val OHNE_GRUNDLINIE: Set<Waechter> =
         setOf(
             Waechter.UHR, Waechter.SICHERHEITSPROTOKOLL, Waechter.AUTO_REVOKE, Waechter.FEHLVERSUCHE,
-            Waechter.BOOT_SPUR, Waechter.DNS_GESUNDHEIT, Waechter.PATCHSTAND,
+            Waechter.BOOT_SPUR, Waechter.DNS_GESUNDHEIT, Waechter.PATCHSTAND, Waechter.BOOT_INTEGRITAET,
         ) + AUTOMATEN
 
     const val LETZTE: Int = 10

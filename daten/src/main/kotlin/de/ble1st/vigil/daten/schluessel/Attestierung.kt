@@ -1,5 +1,7 @@
 package de.ble1st.vigil.daten.schluessel
 
+import de.ble1st.vigil.kern.waechter.Bootmerkmale
+import de.ble1st.vigil.kern.waechter.Integritaetsprobe
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.cert.Certificate
@@ -146,6 +148,20 @@ object Attestierungspruefung {
     private const val BITS_PRO_TAGBYTE: Int = 7
     private const val MAX_TAGBYTES: Int = 4
 
+    // N12: weitere Felder der KeyDescription und der AuthorizationList (AOSP `KeyDescription`, `RootOfTrust`).
+    private const val TAG_BOOLEAN: Byte = 0x01
+    private const val TAG_INTEGER: Byte = 0x02
+    private const val NULLBYTE: Byte = 0x00
+    private const val INDEX_HARDWARE: Int = 7
+    private const val INDEX_BOOT_HASH: Int = 3
+    private const val TAG_OS_PATCH: Int = 706
+    private const val TAG_VENDOR_PATCH: Int = 718
+    private const val TAG_BOOT_PATCH: Int = 719
+    private const val MAX_INTEGER_BYTES: Int = 8
+
+    /** `attestationSecurityLevel` TEE (1) und StrongBox (2); Software (0) zählt nicht. */
+    private val HARDWARE_STUFEN: Set<Int> = setOf(1, 2)
+
     /** Toleranz für `notBefore` bei nachgehender Geräteuhr: ein Tag. */
     const val UHR_TOLERANZ_MS: Long = 24L * 60 * 60 * 1000
 
@@ -221,6 +237,92 @@ object Attestierungspruefung {
             ?.value?.singleOrNull()?.toInt()
             ?.let(::bootzustandVon)
     }.getOrNull()
+
+    /**
+     * **N12:** prüft die Kette wie [befund] (mit [jetztMs] auch die Gültigkeit) und liest daraus die Boot-Merkmale
+     * ([bootmerkmale]). Nur eine attestierte Kette mit Hardware-Stufe (`attestationSecurityLevel` TEE oder
+     * StrongBox) und vollständigem `RootOfTrust` liefert Merkmale – sonst `merkmale = null` mit kurzem Grund
+     * (der Wächter wertet das als Ausfall, nie als Erfolg). Wirft nie.
+     */
+    fun integritaetsprobe(
+        kette: List<Certificate>,
+        challenge: ByteArray,
+        wurzeln: Set<String> = GoogleAttestierung.WURZEL_PUBLIC_KEY_SHA256,
+        jetztMs: Long? = null,
+    ): Integritaetsprobe = runCatching {
+        val b = befund(kette, challenge, wurzeln, jetztMs)
+        val leaf = kette.firstOrNull() as? X509Certificate
+        val merkmale = leaf?.let(::bootmerkmale)
+        when {
+            !b.attestiert -> Integritaetsprobe(null, "Kette nicht attestiert${b.gueltigkeit?.let {
+                ", $it"
+            }.orEmpty()}")
+            leaf == null || attestierungsstufe(leaf) !in HARDWARE_STUFEN ->
+                Integritaetsprobe(null, "Attestierung nicht in Hardware")
+            merkmale == null -> Integritaetsprobe(null, "RootOfTrust fehlt oder unlesbar")
+            else -> Integritaetsprobe(merkmale)
+        }
+    }.getOrDefault(Integritaetsprobe(null, "Kette unlesbar"))
+
+    /**
+     * **N12:** `RootOfTrust` (`verifiedBootKey`, `deviceLocked`, `verifiedBootState`, `verifiedBootHash`) und die
+     * Patchlevel (Tags 706 `osPatchLevel`, 718 `vendorPatchLevel`, 719 `bootPatchLevel`) aus `hardwareEnforced`.
+     * `null`, wenn RootOfTrust fehlt oder eines der ersten drei Felder unlesbar ist; `verifiedBootHash` (erst ab
+     * Attestierung v3) und die Patchlevel dürfen fehlen. Prüft die Kette **nicht** – nur zusammen mit
+     * [integritaetsprobe] verwenden.
+     */
+    fun bootmerkmale(leaf: X509Certificate): Bootmerkmale? = runCatching {
+        val hw = hardwareListe(leaf).orEmpty()
+        val rot = hw.firstOrNull { it.tagNummer == TAG_ROOT_OF_TRUST }
+            ?.let { DerLeser(it.value).readTlv() }
+            ?.takeIf { it.tag == TAG_SEQUENCE }
+            ?.let { DerLeser(it.value).alle() }
+        val schluessel = rot?.getOrNull(0)?.takeIf { it.tag == TAG_OCTET_STRING }?.value
+        val gesperrt = rot?.getOrNull(1)?.takeIf {
+            it.tag == TAG_BOOLEAN
+        }?.value?.singleOrNull()?.let { it != NULLBYTE }
+        val zustand = rot?.getOrNull(2)?.takeIf { it.tag == TAG_ENUMERATED }
+            ?.value?.singleOrNull()?.toInt()?.let(::bootzustandVon)
+        val hash = rot?.getOrNull(INDEX_BOOT_HASH)?.takeIf { it.tag == TAG_OCTET_STRING }?.value
+        if (schluessel == null || gesperrt == null || zustand == null) {
+            null
+        } else {
+            Bootmerkmale(
+                bootSchluessel = hex(schluessel),
+                gesperrt = gesperrt,
+                zustand = zustand.kennung,
+                bootHash = hash?.let(::hex),
+                osPatch = ganzzahl(hw, TAG_OS_PATCH),
+                vendorPatch = ganzzahl(hw, TAG_VENDOR_PATCH),
+                bootPatch = ganzzahl(hw, TAG_BOOT_PATCH),
+            )
+        }
+    }.getOrNull()
+
+    /** `attestationSecurityLevel` (0 Software, 1 TEE, 2 StrongBox) – das zweite Feld der `KeyDescription`. */
+    private fun attestierungsstufe(leaf: X509Certificate): Int? = keyDescription(leaf)?.getOrNull(1)
+        ?.takeIf { it.tag == TAG_ENUMERATED }?.value?.singleOrNull()?.toInt()
+
+    /** Die Felder der `KeyDescription`-`SEQUENCE`; `null` ohne Erweiterung oder bei fremdem Format. */
+    private fun keyDescription(leaf: X509Certificate): List<Tlv>? = leaf.getExtensionValue(ERWEITERUNG_OID)
+        ?.let(::auspackenOctetString)
+        ?.let { DerLeser(it).readTlv() }
+        ?.takeIf { it.tag == TAG_SEQUENCE }
+        ?.let { DerLeser(it.value).alle() }
+
+    /** Die Einträge von `hardwareEnforced` (achtes Feld der `KeyDescription`). */
+    private fun hardwareListe(leaf: X509Certificate): List<Tlv>? = keyDescription(leaf)
+        ?.getOrNull(INDEX_HARDWARE)
+        ?.takeIf { it.tag == TAG_SEQUENCE }
+        ?.let { DerLeser(it.value).alle() }
+
+    /** `EXPLICIT [tag] INTEGER` aus einer `AuthorizationList` als positive Zahl; `null` = fehlt oder fremd. */
+    private fun ganzzahl(liste: List<Tlv>, tag: Int): Long? = liste.firstOrNull { it.tagNummer == tag }
+        ?.let { DerLeser(it.value).readTlv() }
+        ?.takeIf { it.tag == TAG_INTEGER && it.value.size in 1..MAX_INTEGER_BYTES && it.value[0] >= 0 }
+        ?.value?.fold(0L) { acc, b -> (acc shl BITS_PRO_BYTE) or (b.toLong() and MASKE_UNSIGNED_BYTE.toLong()) }
+
+    private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
 
     /** ASN.1-`VerifiedBootState` (0 Verified, 1 SelfSigned, 2 Unverified, 3 Failed) = Reihenfolge von [Bootzustand]. */
     private fun bootzustandVon(state: Int): Bootzustand? = Bootzustand.entries.getOrNull(state)

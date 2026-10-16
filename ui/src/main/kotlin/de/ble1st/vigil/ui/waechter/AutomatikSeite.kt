@@ -203,6 +203,16 @@ private fun DiebstahlAbschnitt(s: Automatikstand, aktiv: Boolean, b: Automatikbe
                 aktiv = aktiv,
                 modifier = Modifier.testTag("au_diebstahl_hotspot"),
             )
+            // N18: Mikrofon bei Sperre stumm (Verschärfung und Lockern wie jede Automatik-Einstellung mit PIN).
+            Trennlinie()
+            SchalterZeile(
+                titel = stringResource(R.string.au_diebstahl_mikrofon),
+                beschreibung = stringResource(R.string.au_diebstahl_mikrofon_text),
+                an = w.mikrofonBeiSperre,
+                onAenderung = { b.werte(w.copy(mikrofonBeiSperre = it)) },
+                aktiv = aktiv,
+                modifier = Modifier.testTag("au_diebstahl_mikrofon"),
+            )
         }
     }
 }

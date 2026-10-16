@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# PC-Prüfung eines Vigil-Protokoll-Exports (V-03, Bericht 2026-10-09 §5, Konzept §5c): SHA-256-Kette ohne
-# Schlüssel prüfen (die ECDSA-Signaturprüfung, E-45, bleibt am Gerät; alte Ketten tragen mac statt sig) –
-# Ausgabe INTAKT / ABBRUCH / BRUCH, siehe tools/protokoll-pruefen.kts. Es gibt keinen kotlinc im PATH: das Skript läuft über den Gradle-gecachten
+# PC-Prüfung eines Vigil-Protokoll-Exports (V-03, Bericht 2026-10-09 §5, Konzept §5c): SHA-256-Kette prüfen und –
+# trägt der Export schluessel.json (N13) – die Echtheit: jede sig und die Export-Signatur gegen den exportierten
+# Schlüssel, dessen Attestierungskette gegen die gepinnten Google-Wurzeln, optional die Sperrliste
+# (attestation-status.json neben dem Export). Ausgabe INTAKT / ABBRUCH / BRUCH / UNBELEGT, siehe
+# tools/protokoll-pruefen.kts. Es gibt keinen kotlinc im PATH: das Skript läuft über den Gradle-gecachten
 # Kotlin-Compiler (java -cp … org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -script tools/protokoll-pruefen.kts).
 # Der Compiler meldet auf stderr JVM-Warnungen (jansi/Unsafe ab JDK 24) – harmlos, der Befund steht auf stdout.
 #
-# Aufruf: tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>
+# Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>
+#   --wurzel: zusätzliche Vertrauenswurzel (z. B. die Testwurzel des Selbsttests) – ausdrücklich, nie Google.
 # Exit: 0 INTAKT · 1 Werkzeugfehler (kein Java/Compiler im Cache, Datei nicht lesbar) · 2 Aufruf falsch ·
-#       3 ABBRUCH (Ende nicht bestätigt/unterbrochen) · 4 BRUCH (Kette gebrochen)
+#       3 ABBRUCH (Ende nicht bestätigt/unterbrochen) · 4 BRUCH (Kette gebrochen, sig/Export-Signatur/Manifest
+#       passt nicht) · 5 UNBELEGT (Kette intakt, Echtheit trotz schluessel.json nicht belegt)
 # Selbsttest mit den Fixtures: tools/protokoll-pruefen-selbsttest.sh (tools/testdaten/protokoll/README.md).
 set -euo pipefail
 
@@ -18,8 +22,17 @@ CACHE="$HOME/.gradle/caches/modules-2/files-2.1"
 
 fehler() { local code="$1"; shift; echo "protokoll-pruefen: Fehler: $*" >&2; exit "$code"; }
 
-[[ $# -eq 1 ]] || fehler 2 "Aufruf: tools/protokoll-pruefen.sh <export.zip | protokoll.jsonl>"
-[[ -f "$1" ]] || fehler 2 "Datei nicht gefunden: $1"
+AUFRUF="Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>"
+ARGUMENTE=("$@")
+DATEI=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --wurzel) [[ $# -ge 2 && -f "$2" ]] || fehler 2 "--wurzel braucht eine PEM-Datei"; shift 2 ;;
+        *) [[ -z "$DATEI" ]] || fehler 2 "$AUFRUF"; DATEI="$1"; shift ;;
+    esac
+done
+[[ -n "$DATEI" ]] || fehler 2 "$AUFRUF"
+[[ -f "$DATEI" ]] || fehler 2 "Datei nicht gefunden: $DATEI"
 [[ -f "$SKRIPT" ]] || fehler 1 "Skript fehlt: $SKRIPT"
 [[ -f "$KATALOG" ]] || fehler 1 "Version Catalog fehlt: $KATALOG"
 
@@ -120,12 +133,12 @@ SKRIPT_CP="$SKRIPT_CP:$(jarOderFehler org.jetbrains.kotlinx/kotlinx-serializatio
 # Befund ausgibt, darf nicht als „INTAKT“ (Exit 0) durchgehen – dann Werkzeugfehler (Exit 1).
 set +e
 AUS="$("$JAVA_BIN" -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect \
-    -script "$SKRIPT" -cp "$SKRIPT_CP" -- "$1")"
+    -script "$SKRIPT" -cp "$SKRIPT_CP" -- "${ARGUMENTE[@]}")"
 RC=$?
 set -e
 [[ -z "$AUS" ]] || printf '%s\n' "$AUS"
 LETZTE="$(printf '%s\n' "$AUS" | tail -1)"
 case "$LETZTE" in
-    INTAKT*|ABBRUCH*|BRUCH*) exit "$RC" ;;
+    INTAKT*|ABBRUCH*|BRUCH*|UNBELEGT*) exit "$RC" ;;
     *) fehler 1 "das Prüfskript lieferte keinen Befund (Exit $RC) – Compilerfehler? Aufruf mit stderr prüfen" ;;
 esac

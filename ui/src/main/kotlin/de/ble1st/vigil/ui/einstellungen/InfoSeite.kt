@@ -53,7 +53,15 @@ data class Betriebsbild(
     val erweiterterSchutz: ErweiterterSchutz = ErweiterterSchutz.UNLESBAR,
     /** V-02: gespeicherter Attestierungszustand (Attestierungsablage); `null` = nicht gelesen. */
     val attestierung: Schluesselattestierung? = null,
+    /** Speicher-Tagging (MTE), nur gelesen (`MteLeser` in `:waechter`); Vorgabe: nicht lesbar. */
+    val mte: Speichertagging = Speichertagging.UNLESBAR,
 )
+
+/**
+ * Speicher-Tagging (MTE) für die Seite Info – gleiche Namen wie `Mtestand` in `:waechter` (`:app` übersetzt per
+ * Name). Vigil setzt `setMtePolicy` nie (feature-recherche C-06: der Core-M6 hat kein MTE).
+ */
+enum class Speichertagging { ERZWUNGEN, UNTERSTUETZT, NICHT_UNTERSTUETZT, UNLESBAR }
 
 /** Was die Seite `Info` braucht; `:app` implementiert es. */
 interface InfoAbhaengigkeiten : EinstellungenAbhaengigkeiten {
@@ -160,6 +168,19 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
         )
         Trennlinie()
         Wertzeile(stringResource(R.string.info_erweiterter_schutz), b.erweiterterSchutz.text)
+        Trennlinie()
+        Wertzeile(
+            stringResource(R.string.info_mte),
+            stringResource(
+                when (b.mte) {
+                    Speichertagging.ERZWUNGEN -> R.string.info_mte_erzwungen
+                    Speichertagging.UNTERSTUETZT -> R.string.info_mte_unterstuetzt
+                    Speichertagging.NICHT_UNTERSTUETZT -> R.string.info_mte_nicht
+                    Speichertagging.UNLESBAR -> R.string.nicht_lesbar
+                },
+            ),
+        )
+        Text(stringResource(R.string.info_mte_text), style = MaterialTheme.typography.bodyMedium)
         Trennlinie()
         Wertzeile(stringResource(R.string.info_keystore), b.keystoreStufe ?: stringResource(R.string.nicht_lesbar))
         Trennlinie()

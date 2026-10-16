@@ -80,4 +80,14 @@
     <string name="suche_organization_name">organization; name; owner; lock screen; company; device owner</string>
     <string name="suche_lockscreen_info">lock screen; text; finder; contact; message; return; phone number</string>
     <string name="suche_trust_agents_disabled">smart lock; trust agents; trusted devices; trusted places; auto unlock; unlock</string>
+    <string name="suche_default_apps_locked">default apps; sms app; launcher; home app; browser; default browser; roles</string>
+    <string name="suche_vpn_config_locked">vpn; vpn setup; tunnel; traffic interception; stalkerware</string>
+    <string name="suche_network_reset_locked">network reset; reset network settings; network settings; mobile network</string>
+    <string name="suche_sim_globally_locked">esim; e-sim; sim; sim card; phone number; carrier switch; esim download</string>
+    <string name="suche_content_capture_disabled">ai; artificial intelligence; content capture; assistant; assist; circle to search</string>
+    <string name="suche_backup_service_disabled">backup; cloud backup; google backup; data backup; cloud</string>
+    <string name="suche_screen_capture_disabled">screenshot; screen capture; screen recording; recording; capture</string>
+    <string name="suche_nearfield_radio_disabled">nfc; near field; wi-fi direct; wifi direct; uwb; ultra wideband; contactless; radio</string>
+    <string name="suche_add_wifi_config_locked">wifi; wi-fi; new network; add wifi; evil twin; hotel wifi</string>
+    <string name="suche_keyguard_secure_notifications_disabled">lock screen; notifications; lockscreen; all notifications; hide notifications</string>
 </resources>

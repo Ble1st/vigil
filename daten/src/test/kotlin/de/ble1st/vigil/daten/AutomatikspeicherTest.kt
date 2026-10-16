@@ -79,6 +79,7 @@ class AutomatikspeicherTest {
         val w = WerteSpeicher(datei("werte.json"))
         val neu = Einstellwerte(
             inaktivitaetMinuten = 10, neustartMinute = 180, usbHardware = true, hotspotBeiSperre = true,
+            mikrofonBeiSperre = true,
         )
         w.schreiben(neu).getOrThrow()
         assertEquals(neu, WerteSpeicher(datei("werte.json")).lesen())

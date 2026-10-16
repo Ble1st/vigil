@@ -10,3 +10,13 @@ manipuliert-zeile.zip 4 BRUCH
 manipuliert-sig.zip 4 BRUCH
 beide-auth-felder.zip 4 BRUCH
 anfang-fehlt.zip 4 BRUCH
+# N13 Echtheit (echte ECDSA-Signaturen, Test-PKI, --wurzel testwurzel.pem)
+echt-intakt.zip 0 INTAKT
+echt-bootloader-offen.zip 0 INTAKT
+echt-manipuliert-sig.zip 4 BRUCH
+echt-manifest-veraendert.zip 4 BRUCH
+echt-fremder-schluessel.zip 5 UNBELEGT
+echt-abgelaufen.zip 5 UNBELEGT
+echt-wurzel-fremd.zip 5 UNBELEGT
+echt-software.zip 5 UNBELEGT
+gesperrt/echt-gesperrt.zip 5 UNBELEGT

@@ -1,0 +1,12 @@
+{
+  "entries": {
+    "1a2b3c4d5e6f7081": {
+      "status": "REVOKED",
+      "reason": "KEY_COMPROMISE"
+    },
+    "c35747a084470c3135aeefe2b8d40cd6": {
+      "status": "SUSPENDED",
+      "reason": "SOFTWARE_FLAW"
+    }
+  }
+}

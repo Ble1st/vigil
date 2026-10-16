@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
 import android.hardware.usb.UsbManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -30,7 +31,8 @@ import android.provider.Settings
  * (M4 Dl. 2) und AppOps „Über anderen Apps einblenden“ (`startWatchingMode`, #5; meldet laut Emulatortest M4 Dl. 2
  * auch fremde Änderungen live – verbindlich bleibt die Nachholung über Pakete, Dienststart und 6 h, E-64); seit
  * Dl. 3 die Kennungen (#17: Gerätename, Privates DNS, Captive Portal), Konten (#18, `OnAccountsUpdateListener`) und
- * Datenträger (#19, `StorageVolumeCallback`); seit M5 Dl. 3 das Standardnetz (#39/#40, `NetworkCallback`).
+ * Datenträger (#19, `StorageVolumeCallback`); seit M5 Dl. 3 das Standardnetz (#39/#40, `NetworkCallback`); seit N18
+ * der Audio-Modus (`OnModeChangedListener`: Anruf begonnen/beendet für die Mikrofon-Sperre).
  * **Nicht exportiert** sind alle Empfänger außer [EXPORTIERTE_AKTIONEN]: `USER_PRESENT` und `SIM_STATE_CHANGED`
  * kommen nicht vom Systemprozess (uid 1000), sondern vom SystemUI (uid 10183) bzw. Telefon-Prozess (uid 1001) –
  * einem nicht exportierten Empfänger werden sie nie zugestellt (Befund Core-M6, 10.10.2026: `ENTSPERRT` blieb
@@ -53,10 +55,11 @@ class Anker(
     private var konten: OnAccountsUpdateListener? = null
     private var volumes: StorageManager.StorageVolumeCallback? = null
     private var netz: ConnectivityManager.NetworkCallback? = null
+    private var audiomodus: AudioManager.OnModeChangedListener? = null
 
     val empfaengerZahl: Int get() = empfaenger.size
     val beobachterZahl: Int
-        get() = beobachter.size + listOfNotNull(appOps, konten, volumes, netz).size
+        get() = beobachter.size + listOfNotNull(appOps, konten, volumes, netz, audiomodus).size
 
     fun anmelden(context: Context) {
         if (empfaenger.isNotEmpty() || beobachter.isNotEmpty() || appOps != null) return
@@ -70,6 +73,20 @@ class Anker(
         kontenBeobachten(context)
         datentraegerBeobachten(context)
         netzBeobachten(context)
+        audiomodusBeobachten(context)
+    }
+
+    /**
+     * N18: Audio-Modus (`addOnModeChangedListener`, API 31, ohne Berechtigung; Rückruf auf einem Binder-Faden, nur
+     * einreihen) – das einzige Anrufende-Signal ohne `READ_PHONE_STATE`. Ob ein Anruf läuft, liest der Automat selbst.
+     */
+    private fun audiomodusBeobachten(context: Context) {
+        val am = context.getSystemService(AudioManager::class.java) ?: return
+        val l = AudioManager.OnModeChangedListener { modus ->
+            ziel(Systemereignis(Signal.AUDIOMODUS, wand(), lauf(), mapOf("modus" to modus.toString())))
+        }
+        val ok = runCatching { am.addOnModeChangedListener(Runnable::run, l) }.isSuccess
+        if (ok) audiomodus = l
     }
 
     /**
@@ -133,6 +150,10 @@ class Anker(
             runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
         netz = null
+        audiomodus?.let { l ->
+            runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(l) }
+        }
+        audiomodus = null
     }
 
     /**
@@ -189,6 +210,7 @@ class Anker(
             Intent.ACTION_TIMEZONE_CHANGED to Signal.ZEITZONE_GEAENDERT,
             Intent.ACTION_SHUTDOWN to Signal.HERUNTERFAHREN,
             SIM_ZUSTAND to Signal.SIM_ZUSTAND,
+            Intent.ACTION_LOCALE_CHANGED to Signal.SPRACHE,
         )
 
         /** Alle Aktionen, die der Anker anmeldet (Tests, Debug). */

@@ -6,6 +6,7 @@
 activity de.ble1st.vigil.MainActivity                                   # LAUNCHER (unvermeidlich)
 activity-alias de.ble1st.vigil.KioskStartAlias                          # HOME, nur solange der Kiosk läuft
 receiver de.ble1st.vigil.VigilDeviceAdminReceiver                       # BIND_DEVICE_ADMIN
+receiver de.ble1st.vigil.laufzeit.anker.RichtlinienEmpfaenger            # BIND_DEVICE_ADMIN, PolicyUpdateReceiver (N14)
 service de.ble1st.vigil.laufzeit.VigilAdminService                      # BIND_DEVICE_ADMIN
 service de.ble1st.vigil.laufzeit.kachel.UsbUebertragungKachel           # BIND_QUICK_SETTINGS_TILE
 service de.ble1st.vigil.laufzeit.kachel.NeustartKachel                  # BIND_QUICK_SETTINGS_TILE

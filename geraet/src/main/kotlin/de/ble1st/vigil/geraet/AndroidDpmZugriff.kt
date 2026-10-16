@@ -104,6 +104,10 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
 
     override fun kameraAusSetzen(aus: Boolean) = dpm.setCameraDisabled(admin, aus)
 
+    override fun bildschirmaufnahmeAus(): Boolean = dpm.getScreenCaptureDisabled(admin)
+
+    override fun bildschirmaufnahmeAusSetzen(aus: Boolean) = dpm.setScreenCaptureDisabled(admin, aus)
+
     override fun sicherheitsprotokoll(): Boolean = dpm.isSecurityLoggingEnabled(admin)
 
     override fun sicherheitsprotokollSetzen(an: Boolean) = dpm.setSecurityLoggingEnabled(admin, an)
@@ -211,6 +215,8 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
         (paket in dpm.getUserControlDisabledPackages(admin)) to dpm.isUninstallBlocked(admin, paket)
 
     override fun backupDienst(): Boolean = dpm.isBackupServiceEnabled(admin)
+
+    override fun backupDienstSetzen(an: Boolean) = dpm.setBackupServiceEnabled(admin, an)
 
     /**
      * Zwei DPM-Aufrufe, nicht atomar (Befund 7). Scheitert der zweite, wird der erste **best effort** auf den

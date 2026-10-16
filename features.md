@@ -209,3 +209,11 @@ Bluetooth-, IOC-, Play-Protect-Wächter).
 
 **Zum Gegenlesen:** `kern/.../aenderung/Kioskpfad.kt` (`fortsetzen`, `absturzschleifeLoesen`) wurde bei der Integration nach einem Skriptfehler aus einer
 älteren Sicherung rekonstruiert und von mir gelesen; die Kiosk-Tests sind grün. Es gibt kein Git-Repository, ein Diff ist nicht möglich.
+
+### 7.1 Nachtrag 16.10.2026 – Feature-Recherche (`docs/analyse-2026-10-16/feature-recherche.md`)
+
+Umgesetzt (Details `CHANGELOG.md` „Unveröffentlicht nach 0.9.8“): N1, N2, N3, N5, N6, N7, N8, N9, N10, N11, N12, N13,
+N14, N16, N18, N20, N21, MTE-Anzeige. Damit sind aus Abschnitt 2 dieser Datei zusätzlich erledigt: **F4** teilweise
+(Durchsetzung statt Erkennung: Mikrofon bei Sperre stumm, N18), **F10-light** (N8 „keine neuen WLANs“ statt
+SSID-Allowlist), Rest von **F3** (N16 OTA-Hinweis). Weiter offen mit Nutzerentscheidung: F5–F9, N4, N15, N17, N19, N22.
+

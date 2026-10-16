@@ -48,16 +48,18 @@ class Bootumgebung(
     val sicherheitsprotokollAn: () -> Boolean? = { null },
     /** #48 (M6): Kiosk laut Zustand aktiv ⇒ fortsetzen (Prüfstelle Kiosk-Boot) und den Kiosk-Bildschirm zeigen. */
     val kiosk: (() -> String)? = null,
+    /** N1: Support-Meldung (kurz/lang) anbringen; scheitert nie (kein fail-closed, nur Logtext). */
+    val supportmeldung: (() -> String)? = null,
 )
 
 /**
- * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 9 – Lockdown/Zero-Trust/Kiosk
+ * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 10 – Lockdown/Zero-Trust/Kiosk
  * sind M5/M6-Hooks): (1) Daten und Migration, (2) Selbsttest, (3) Selbstschutz nachziehen (nur wenn im Soll),
  * (4) Soll-Abgleich, (5) Boot-Spur-Wächter #35–#37 (M5 Dl. 2), (6) Vor-Neustart-Sicherheitsprotokoll holen,
  * (7) Takte und – seit M5 –
  * Automaten-Termine neu planen (Alarme überleben keinen Neustart; gesperrt ⇒ Diebstahl-/USB-Sperre setzen),
  * (8) Kiosk fortsetzen (#48, M6: Prüfstelle Kiosk-Boot, Freigabe/Restriktionen nachziehen, Kiosk-Bildschirm),
- * (9) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
+ * (9) Support-Meldung anbringen (N1), (10) `GESTARTET` (nur nach einem Neustart, nicht nach einem App-Update).
  */
 object Bootschritte {
     val SELBSTSCHUTZ: KatalogId = KatalogId("self_protection")
@@ -76,6 +78,7 @@ object Bootschritte {
             if (planung.ok) text else throw Schrittausfall(text)
         },
         Bootschritt("Kiosk fortsetzen") { u.kiosk?.invoke() ?: "nicht verdrahtet" },
+        Bootschritt("Support-Meldung") { u.supportmeldung?.invoke() ?: "nicht verdrahtet" },
         Bootschritt("Gestartet") { anlass ->
             if (anlass != BootEmpfaenger.NEUSTART) {
                 "kein Neustart ($anlass)"

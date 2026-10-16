@@ -152,4 +152,12 @@ enum class Waechter(val titel: String) {
      * Ausfall.
      */
     PATCHSTAND("Sicherheitspatch"),
+
+    /**
+     * N12 Boot-Integrität (TOFU wie GrapheneOS Auditor): je Lauf frische Key-Attestierung, `RootOfTrust` und
+     * Patchlevel gegen die beim ersten Lauf gespeicherte Grundlinie (`waechter/bootgrundlinie.json`).
+     * Schlüsselwechsel, entsperrter Bootloader oder nicht verifizierter Boot ⇒ GEFAHR; Patchlevel-Rückgang oder
+     * Boot-Hash-Wechsel ohne Update ⇒ WARNUNG; nicht attestierbar ⇒ Ausfall.
+     */
+    BOOT_INTEGRITAET("Boot-Integrität"),
 }

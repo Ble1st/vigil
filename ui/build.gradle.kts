@@ -11,7 +11,7 @@ android {
     namespace = "de.ble1st.vigil.ui"
 }
 
-// Referenzbilder der Seiten (hell/dunkel) im Repo; in CI nur aufnehmen, nicht vergleichen (M3 Dl. 1).
+// Referenzbilder der Seiten (hell/dunkel) im Repo; tools/pruefen.sh vergleicht sie (verifyRoborazziDebug).
 // Aufnehmen: ./gradlew :ui:recordRoborazziDebug
 roborazzi {
     outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))

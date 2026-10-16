@@ -31,6 +31,8 @@ data class EinstellungenZustand(
     val ergebnis: Ergebnis.Ausgefuehrt? = null,
     val laeuft: Boolean = false,
     val eingabe: Eingabelage? = null,
+    /** N20: offene Punkte der Checkliste „Gerät prüfen“ für die Einstellungen-Zeile; `null` = nicht gelesen. */
+    val checklisteOffen: Int? = null,
 )
 
 /**
@@ -43,6 +45,7 @@ data class EinstellungenZustand(
 class EinstellungenViewModel(
     private val abh: EinstellungenAbhaengigkeiten,
     private val eingabeQuelle: EingabeAbhaengigkeiten? = null,
+    private val checkliste: ChecklisteAbhaengigkeiten? = null,
 ) : ViewModel() {
     private val zustand = MutableStateFlow(EinstellungenZustand())
     val stand: StateFlow<EinstellungenZustand> = zustand.asStateFlow()
@@ -186,6 +189,7 @@ class EinstellungenViewModel(
     private suspend fun neuLesen() {
         val l = abh.einstellungslage()
         val e = if (mitEingabe) eingabeQuelle?.eingabelage() else null
-        zustand.update { it.copy(lage = l, eingabe = e) }
+        val offen = checkliste?.checklistenlage()?.offen
+        zustand.update { it.copy(lage = l, eingabe = e, checklisteOffen = offen) }
     }
 }

@@ -13,6 +13,7 @@ import de.ble1st.vigil.daten.speicher.Merkerliste
 import de.ble1st.vigil.geraet.AndroidDpmZugriff
 import de.ble1st.vigil.geraet.AndroidFunk
 import de.ble1st.vigil.geraet.AndroidGeraetezustand
+import de.ble1st.vigil.geraet.AndroidSupportmeldung
 import de.ble1st.vigil.geraet.AndroidSystemlage
 import de.ble1st.vigil.geraet.DpmGeraet
 import de.ble1st.vigil.geraet.DpmReaktionsgeraet
@@ -77,6 +78,7 @@ import de.ble1st.vigil.kern.waechter.Appquellen
 import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
 import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
 import de.ble1st.vigil.kern.waechter.BiometrieWaechter
+import de.ble1st.vigil.kern.waechter.BootintegritaetWaechter
 import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.Bootspurquellen
 import de.ble1st.vigil.kern.waechter.DatentraegerWaechter
@@ -134,6 +136,7 @@ import de.ble1st.vigil.laufzeit.takt.Fristlauf
 import de.ble1st.vigil.laufzeit.takt.GesundheitFristmeldung
 import de.ble1st.vigil.laufzeit.takt.Kettenwaechter
 import de.ble1st.vigil.laufzeit.takt.Nachlesen
+import de.ble1st.vigil.laufzeit.takt.Richtlinienrueckruf
 import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
@@ -145,6 +148,7 @@ import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
 import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
 import de.ble1st.vigil.waechter.BootLeser
+import de.ble1st.vigil.waechter.BootintegritaetLeser
 import de.ble1st.vigil.waechter.DatentraegerLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
 import de.ble1st.vigil.waechter.KennungenLeser
@@ -479,8 +483,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         ),
         UhrWaechter(UhrLeser(app), daten.uhrmarke, waechterumgebung),
         PatchstandWaechter(
-            leser = PatchstandLeser(),
+            leser = PatchstandLeser(app) { AndroidDpmZugriff.admin(app) },
             marke = { daten.uhrmarke.stand()?.markeMs },
+            u = waechterumgebung,
+            mitteilen = melder::mitteilen,
+        ),
+        BootintegritaetWaechter(
+            leser = BootintegritaetLeser(daten.bootattestierung),
+            ablage = daten.bootgrundlinie,
             u = waechterumgebung,
             mitteilen = melder::mitteilen,
         ),
@@ -711,6 +721,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Startschritt("Auswege") { auswege.pruefen().text },
             Startschritt("Takte") { Takte.planen(app) },
             Startschritt("Export-Erinnerung") { export.erinnerungPruefen() },
+            // N1: Support-Meldung in gesperrten Einstellungen (immer an, scheitert nie).
+            Startschritt("Support-Meldung") { support.anbringen("Dienststart") },
         )
     }
 
@@ -731,6 +743,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
         automatik = { automatik.boot() + "; " + fristlauf.laufen() },
         kiosk = { kiosk.fortsetzen("Neustart") },
+        supportmeldung = { support.anbringen("Boot-Abgleich") },
         sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },
     )
 
@@ -771,6 +784,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(nutzer.leser)
         // #58: onNetworkLogsAvailable ⇒ Stapel abholen (nur Metadaten, ≤ 7 Tage).
         verteiler.anmelden(netz.leser)
+        // N1: Sprachwechsel ⇒ Support-Meldung neu; N14: Rückruf der Policy-Engine ⇒ Zeile und Soll-Abgleich.
+        verteiler.anmelden(support.leser)
+        verteiler.anmelden(Richtlinienrueckruf({ abgleich.laufen() }, { b -> ereignisse.befund(b) }, uhr))
         // E-59: Kanäle anlegen (ohne Device Owner möglich).
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
         // Betriebsstart (Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte, Export-Erinnerung) erst
@@ -853,6 +869,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
 
     /** M6 Dl. 3: Ausweg-Bewerter (#67) – Zustand, nie Ausfall. */
     val auswege: Auswegdienst by lazy { Auswegdienst(this, app) }
+
+    /** N1: Support-Meldung (Dienststart, Boot-Abgleich, Sprachwechsel). */
+    val support: Supportdienst by lazy { Supportdienst(app, AndroidSupportmeldung(app)) }
 
     /** M6 Dl. 3: Netzprotokoll (#58, E-14) – Abruf, Ablage ≤ 7 Tage, Anzeige. */
     val netz: Netzdienst by lazy { Netzdienst(this, app) }

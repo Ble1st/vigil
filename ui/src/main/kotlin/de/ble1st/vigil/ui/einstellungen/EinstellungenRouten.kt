@@ -31,6 +31,10 @@ data object FrpKonten
 @Serializable
 data object Anzeige
 
+/** N20: Checkliste „Gerät prüfen“ (gelesene Befunde und Selbstauskunft). */
+@Serializable
+data object GeraetPruefen
+
 /** Maßnahmenwerte (E-43). */
 @Serializable
 data object Massnahmenwerte
@@ -45,6 +49,8 @@ class Einstellungswege(
     val frpKonten: () -> Unit = {},
     /** 0.9.7: Anzeige auf dem Sperrbildschirm (Organisationsname, eigener Text). */
     val anzeige: () -> Unit = {},
+    /** N20: Checkliste „Gerät prüfen“. */
+    val geraetPruefen: () -> Unit = {},
     /** M7: Selbstupdate aus Datei (#63). */
     val update: () -> Unit = {},
     /** M3-Befund 2: „PIN prüfen“ öffnet die Nachweis-Seite (PIN testen, ohne etwas zu ändern). */

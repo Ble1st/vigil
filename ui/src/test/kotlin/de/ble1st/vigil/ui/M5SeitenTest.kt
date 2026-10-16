@@ -160,6 +160,23 @@ class M5SeitenTest {
     }
 
     @Test
+    fun `Automatik - Mikrofon bei Sperre ein und aus nur mit PIN (N18)`() {
+        val ui = ui()
+        val vm = AutomatikViewModel(ui).also { it.laden() }
+        val w = vm.stand.value.stand!!.werte!!
+        assertFalse(w.mikrofonBeiSperre)
+        vm.werte(w.copy(mikrofonBeiSperre = true))
+        assertFalse(ui.werte!!.mikrofonBeiSperre)
+        vm.fluss.pinEingeben()
+        assertTrue(ui.werte!!.mikrofonBeiSperre)
+        assertEquals(R.string.au_gespeichert, vm.stand.value.meldung)
+        vm.werte(ui.werte!!.copy(mikrofonBeiSperre = false))
+        assertTrue(ui.werte!!.mikrofonBeiSperre)
+        vm.fluss.pinEingeben()
+        assertFalse(ui.werte!!.mikrofonBeiSperre)
+    }
+
+    @Test
     fun `Automatik - USB-Hardware ohne Faehigkeit des Geraets nicht einschaltbar`() {
         val ui = ui().apply { automatik = automatik!!.copy(usbAbschaltbar = false) }
         val vm = AutomatikViewModel(ui).also { it.laden() }

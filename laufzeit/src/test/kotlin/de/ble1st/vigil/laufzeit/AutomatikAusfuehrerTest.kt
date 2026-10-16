@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.aenderung.Pfadumgebung
 import de.ble1st.vigil.kern.automatik.Alarmart
 import de.ble1st.vigil.kern.automatik.Automatiklage
 import de.ble1st.vigil.kern.automatik.Eingang
+import de.ble1st.vigil.kern.automatik.Mikrofonsperre
 import de.ble1st.vigil.kern.automatik.Sperrautomaten
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.reaktion.Neustartentscheidung
@@ -14,6 +15,8 @@ import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.waechter.Gesundheit
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.alarm.Alarmplaner
+import de.ble1st.vigil.laufzeit.anker.Signal
+import de.ble1st.vigil.laufzeit.anker.Systemereignis
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
 import de.ble1st.vigil.laufzeit.automatik.Automatikumgebung
 import de.ble1st.vigil.laufzeit.automatik.Lagequelle
@@ -27,6 +30,7 @@ import de.ble1st.vigil.testing.FakeSollSpeicher
 import de.ble1st.vigil.testing.FakeTerminablage
 import de.ble1st.vigil.testing.FakeUhr
 import de.ble1st.vigil.testing.FakeZubehoerablage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -118,5 +122,46 @@ class AutomatikAusfuehrerTest {
         b.verarbeiten(Eingang.BildschirmAus, lage())
         assertTrue(usbAutosperre().faellt)
         assertTrue(usbAutosperre().ausfall.orEmpty().contains("Besitzliste"))
+    }
+
+    private fun diebstahl() = ablage.stand.von(Waechter.DIEBSTAHL_SPERRE)
+
+    private fun diebstahlLage(anruf: Boolean? = false) = lage().copy(
+        soll = setOf(Sperrautomaten.DIEBSTAHL_ID),
+        anruf = anruf,
+        werte = Einstellwerte(mikrofonBeiSperre = true),
+        besitz = mapOf(
+            de.ble1st.vigil.kern.automatik.Besitzer.DIEBSTAHL_SPERRE to
+                besitz.je[de.ble1st.vigil.kern.automatik.Besitzer.DIEBSTAHL_SPERRE].orEmpty(),
+        ),
+    )
+
+    @Test
+    fun `N18 - Mikrofon ohne Wirkung ist kein Ausfall, gescheitertes Freigeben schon`() {
+        val a = ausfuehrer(selbsttest = true)
+        laufzeitgeraet.verworfen = setOf(Mikrofonsperre.RESTRIKTION)
+        val texte = a.verarbeiten(Eingang.BildschirmAus, diebstahlLage())
+        assertTrue("$texte", texte.any { it.contains("TEILABBRUCH") && it.contains(Mikrofonsperre.RESTRIKTION) })
+        assertFalse("Abweichung des Mikrofons ist kein Ausfall der Sperre", diebstahl().faellt)
+        // Entsperren räumt die Besitzliste; die nächste Sperre wirkt. Ein Anruf beginnt, das Freigeben scheitert ⇒
+        // Ausfall (Warnung: der Nutzer wäre stumm).
+        laufzeitgeraet.verworfen = emptySet()
+        a.verarbeiten(Eingang.Entsperrt, diebstahlLage().copy(gesperrt = false))
+        a.verarbeiten(Eingang.BildschirmAus, diebstahlLage())
+        assertTrue(Mikrofonsperre.RESTRIKTION in laufzeitgeraet.aktiv)
+        laufzeitgeraet.schlaegtFehl = setOf(Mikrofonsperre.RESTRIKTION)
+        a.verarbeiten(Eingang.AnrufWechsel, diebstahlLage(anruf = true))
+        assertTrue(diebstahl().faellt)
+        // Nächster Anlass: freigegeben, Ausfall abgelöst.
+        laufzeitgeraet.schlaegtFehl = emptySet()
+        a.verarbeiten(Eingang.AnrufWechsel, diebstahlLage(anruf = true))
+        assertFalse(Mikrofonsperre.RESTRIKTION in laufzeitgeraet.aktiv)
+        assertFalse(diebstahl().faellt)
+    }
+
+    @Test
+    fun `N18 - der Audio-Modus wird zum Eingang AnrufWechsel`() {
+        val e = Systemereignis(Signal.AUDIOMODUS, 1L, 1L, mapOf("modus" to "2"))
+        assertEquals(Eingang.AnrufWechsel, AutomatikAusfuehrer.eingang(e))
     }
 }

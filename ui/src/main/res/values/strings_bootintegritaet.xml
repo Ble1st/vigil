@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_boot_integritaet">Boot-Integrität</string>
+    <string name="w_b_boot_integritaet">Prüft bei jedem Start und alle 6 Stunden mit einer frischen Hardware-Bestätigung (Key-Attestierung im TEE, kein Netz, keine Rechte), womit das Gerät gestartet ist: Boot-Schlüssel, Bootloader-Sperre, Prüfstatus des Systemstarts, Systemabbild und Patchlevel. Beim ersten Lauf merkt sich Vigil diesen Stand als Grundlinie (Vertrauen beim ersten Mal, wie GrapheneOS Auditor). Gefahr: anderer Boot-Schlüssel, entsperrter Bootloader oder nicht verifizierter Start. Warnung: ein Patchlevel ist älter als zuvor, oder das Systemabbild hat sich ohne Update geändert. Ein normales Update schreibt die Grundlinie fort und steht nur im Protokoll. Ist keine Bestätigung möglich, gilt das als Ausfall, nie als in Ordnung. Was tun: Hast du selbst nichts verändert, behandle das Gerät als manipuliert – nicht entsperren, keine Passwörter eingeben, Gerät vom Hersteller neu aufsetzen lassen. Hast du bewusst ein anderes System eingespielt, übernimm den neuen Stand hier mit PIN als Grundlinie.</string>
+</resources>

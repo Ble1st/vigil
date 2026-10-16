@@ -1,7 +1,8 @@
 # Versionen festgelegt in M0 (07.10.2026): jeweils aktuelle stabile Version, keine Alpha/Beta/RC
 # (Plan §2.3). Abgefragt bei Maven Central bzw. Google Maven am 07.10.2026.
+# Abhängigkeits-Update 16.10.2026: erneut gegen Maven Central/Google Maven abgeglichen (CHANGELOG).
 [versions]
-agp = "9.4.0"
+agp = "9.4.1"
 # Android-SDK-Stufen: eine Quelle für alle Module (Convention-Plugins in build-logic/…/Gemeinsam.kt) sowie die
 # eigenständigen :testapk und :benchmark (`libs.versions.androidCompileSdk.get().toInt()`).
 androidCompileSdk = "37"
@@ -9,7 +10,7 @@ androidMinSdk = "35"
 androidTargetSdk = "37"
 # Kotlin-Version des Compose-Compiler-Plugins; AGP 9 kompiliert Android-Module damit (kein kotlin-android-Plugin).
 # :kern, :testing, :pruefung-architektur nutzen org.jetbrains.kotlin.jvm in derselben Version.
-kotlin = "2.4.20"
+kotlin = "2.4.21"
 coreKtx = "1.19.1"
 # material3 kommt aus der BOM.
 composeBom = "2026.09.00"
@@ -22,12 +23,13 @@ work = "2.12.0"
 biometric = "1.1.0"
 coroutines = "1.11.0"
 serialization = "1.11.0"
-# JUnit 5 (Plan §6.1) für die JVM-Module; Android-Module testen mit JUnit 4 unter Robolectric.
-junit5 = "5.14.4"
+# JUnit Jupiter (Plan §6.1: „JUnit 5“-Programmiermodell; seit 16.10.2026 JUnit-6-BOM, Jupiter-API unverändert)
+# für die JVM-Module; Android-Module testen mit JUnit 4 unter Robolectric.
+junit5 = "6.1.3"
 junit4 = "4.13.2"
 # Eigenschaftstests: kotest-property eigenständig in JUnit-5-Tests (Plan §6.1, statt jqwik).
-kotest = "6.2.5"
-konsist = "0.17.3"
+kotest = "6.2.6"
+konsist = "0.18.1"
 # Robolectric 4.17 kennt SDK 37 (in Warden belegt); android-all-JAR wird über Gradle aufgelöst (offline).
 robolectric = "4.17"
 robolectricAndroidAll = "17-robolectric-15733970-i7"

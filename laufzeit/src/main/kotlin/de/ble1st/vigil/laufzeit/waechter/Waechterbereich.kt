@@ -140,6 +140,8 @@ class Waechterbereich(
             Signal.DATENTRAEGER_AUS to listOf(Waechter.DATENTRAEGER),
             Signal.ZEIT_GEAENDERT to listOf(Waechter.UHR),
             Signal.ZEITZONE_GEAENDERT to listOf(Waechter.UHR),
+            // N16: `onSystemUpdatePending` – der Patchstand-Wächter liest `getPendingSystemUpdate` sofort.
+            Signal.SYSTEMUPDATE to listOf(Waechter.PATCHSTAND),
         )
     }
 }

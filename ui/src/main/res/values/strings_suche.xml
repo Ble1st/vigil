@@ -80,4 +80,14 @@
     <string name="suche_organization_name">organisation; name; besitzer; sperrbildschirm; firma; gerät gehört</string>
     <string name="suche_lockscreen_info">sperrbildschirm; text; finder; kontakt; nachricht; rückgabe; telefonnummer</string>
     <string name="suche_trust_agents_disabled">smart lock; trust agents; vertrauenswürdige geräte; vertrauenswürdige orte; automatisch entsperren; entsperren</string>
+    <string name="suche_default_apps_locked">standard apps; standard-apps; sms app; launcher; startbildschirm; browser; standardbrowser; rollen</string>
+    <string name="suche_vpn_config_locked">vpn; vpn einrichten; tunnel; netzabfang; stalkerware</string>
+    <string name="suche_network_reset_locked">netzwerk zurücksetzen; netzwerk reset; netzeinstellungen zurücksetzen; netzeinstellungen; mobilfunk</string>
+    <string name="suche_sim_globally_locked">esim; e-sim; sim; sim-karte; rufnummer; anbieterwechsel; esim download</string>
+    <string name="suche_content_capture_disabled">ki; künstliche intelligenz; bildschirmerfassung; inhaltserfassung; assistent; assist; circle to search</string>
+    <string name="suche_backup_service_disabled">backup; sicherung; datensicherung; google sicherung; cloud</string>
+    <string name="suche_screen_capture_disabled">screenshot; bildschirmfoto; bildschirmaufnahme; aufnahme; mitschnitt</string>
+    <string name="suche_nearfield_radio_disabled">nfc; nahfeld; wi-fi direct; wifi direct; uwb; ultrabreitband; kontaktlos; funk</string>
+    <string name="suche_add_wifi_config_locked">wlan; neues wlan; wlan hinzufügen; evil twin; hotel wlan; netzwerk hinzufügen</string>
+    <string name="suche_keyguard_secure_notifications_disabled">sperrbildschirm; benachrichtigungen; mitteilungen; lockscreen; alle benachrichtigungen</string>
 </resources>

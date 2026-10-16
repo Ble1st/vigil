@@ -243,6 +243,7 @@ class FakeProtokollDatei : ProtokollDatei {
  * Apps am Gerät im Speicher (Port `Paketgeraet`): merkt jeden Aufruf. [nichtPausierbar] lehnt Android ab,
  * [gewaehrt] sind die gewährten gefährlichen Rechte je Paket; [wirft] simuliert einen Port, der bei jedem Aufruf
  * scheitert. Ein Entzug setzt die Rechte auf „verweigert“, ein Zurückgeben gibt sie dem Nutzer zurück (nie erteilt).
+ * [nichtEntziehbar] lehnt Android beim Entzug still ab (Teilerfolg wie `setPermissionGrantState` ⇒ `false`).
  */
 class FakePaketgeraet(
     val pausiert: MutableSet<String> = mutableSetOf(),
@@ -252,6 +253,7 @@ class FakePaketgeraet(
 ) : Paketgeraet {
     val aufrufe: MutableList<String> = mutableListOf()
     val verweigert: MutableMap<String, Set<String>> = mutableMapOf()
+    var nichtEntziehbar: Set<String> = emptySet()
 
     /** Jeder Rechte-Aufruf als (Paket, entziehen). */
     val rechteAufrufe: MutableList<Pair<String, Boolean>> = mutableListOf()
@@ -268,13 +270,16 @@ class FakePaketgeraet(
 
     override fun pausiert(paket: String): Boolean? = if (wirft) null else paket in pausiert
 
+    override fun rechtVerweigert(paket: String, recht: String): Boolean? =
+        if (wirft) null else recht in verweigert[paket].orEmpty()
+
     override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean): Result<Set<String>> {
         if (wirft) return Result.failure(IllegalStateException("Gerät nicht erreichbar"))
         rechteAufrufe += paket to entziehen
         aufrufe += "${if (entziehen) "entziehen" else "zurueckgeben"}:$paket"
         return Result.success(
             if (entziehen) {
-                val weg = rechte ?: gewaehrt[paket].orEmpty()
+                val weg = (rechte ?: gewaehrt[paket].orEmpty()) - nichtEntziehbar
                 gewaehrt[paket] = gewaehrt[paket].orEmpty() - weg
                 verweigert[paket] = verweigert[paket].orEmpty() + weg
                 weg

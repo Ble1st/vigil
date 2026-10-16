@@ -32,13 +32,21 @@ data class Exportbericht(
  * Lagebericht und die archivierten Ketten (E-38/E-45) mit Manifest und Signatur (E-45: ECDSA statt HMAC,
  * [Exportformat]) als ZIP in ein vom Nutzer gewähltes SAF-Ziel. Protokoll und Kopf werden unter der Sperre der
  * Protokolldatei gelesen, damit Zeile und Kopf zueinander passen. Die Einführung nutzt denselben Exporteur.
+ * **N13:** [beleg] liefert `schluessel.json` ([Schluesselbeleg]: öffentlicher Schlüssel + Attestierungskette);
+ * `null` ⇒ die Datei fehlt (wie vor N13).
  */
-class Exporteur(private val datei: JsonlProtokollDatei, private val schluessel: ProtokollSchluessel) {
+class Exporteur(
+    private val datei: JsonlProtokollDatei,
+    private val schluessel: ProtokollSchluessel,
+    private val beleg: () -> ByteArray? = { null },
+) {
     fun schreiben(ziel: OutputStream, lagebericht: ByteArray?, wandMs: Long): Result<Exportbericht> = runCatching {
         val (zeilen, kopf) = datei.rohdaten()
         val inhalt = linkedMapOf(Exportformat.PROTOKOLL to zeilen)
         if (kopf != null) inhalt[Exportformat.KOPF] = kopf
         if (lagebericht != null) inhalt[Exportformat.LAGE] = lagebericht
+        // N13: öffentlicher Schlüssel + Attestierungskette (für die PC-Prüfung), im Manifest wie jede Datei.
+        runCatching(beleg).getOrNull()?.let { inhalt[Schluesselbeleg.DATEI] = it }
         datei.archive().forEach { f -> inhalt[Exportformat.archivname(f.name)] = f.readBytes() }
         val alle = Exportformat.zusammenstellen(inhalt, wandMs, schluessel)
         ZipOutputStream(ziel).use { zip ->

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_boot_integritaet">Boot integrity</string>
+    <string name="w_b_boot_integritaet">Checks at every start and every 6 hours, with a fresh hardware confirmation (key attestation in the TEE, no network, no permissions), what the device booted: boot key, bootloader lock, verified boot state, system image and patch levels. On the first run Vigil remembers this state as the baseline (trust on first use, like GrapheneOS Auditor). Danger: a different boot key, an unlocked bootloader or an unverified boot. Warning: a patch level is older than before, or the system image changed without an update. A normal update advances the baseline and is only logged. If no confirmation is possible this counts as a failure, never as fine. What to do: if you changed nothing yourself, treat the device as tampered with – do not unlock it, do not enter passwords, have the manufacturer reinstall it. If you deliberately installed a different system, accept the new state here as the baseline with your PIN.</string>
+</resources>

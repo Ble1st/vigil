@@ -109,4 +109,24 @@
     <string name="rl_lockscreen_info_text">Vigil setzt deinen Sperrbildschirm-Text (Device-Owner-Info, ersetzt den Besitzer-Text der Einstellungen) und stellt ihn wieder her, wenn er abweicht. Der Text ist auf dem gesperrten Gerät für jeden sichtbar. Rein kosmetisch – nie aussperrend. Den Text stellst du unter Einstellungen › Anzeige auf dem Sperrbildschirm ein.</string>
     <string name="rl_trust_agents_disabled">Smart Lock und Trust Agents sperren</string>
     <string name="rl_trust_agents_disabled_text">Vertrauenswürdige Orte, Geräte und „am Körper“ halten das Gerät nicht mehr entsperrt – Entsperren nur mit PIN, Muster, Passwort oder Biometrie. Smart Lock fällt aus; Biometrie bleibt eine eigene Richtlinie.</string>
+    <string name="rl_default_apps_locked">Standard-Apps festschreiben</string>
+    <string name="rl_default_apps_locked_text">Die Standard-Apps für SMS, Telefon, Browser, Startbildschirm und Assistent lassen sich in den Einstellungen nicht mehr umstellen – eine fremde App kann sich nicht unbemerkt als SMS-App oder Launcher eintragen. Ergänzt den Wächter für Standard-Apps: verhindern statt nur melden. Den Kiosk-Startbildschirm von Vigil betrifft das nicht. Zum Wechseln die Richtlinie lockern.</string>
+    <string name="rl_vpn_config_locked">VPN-Einrichtung sperren</string>
+    <string name="rl_vpn_config_locked_text">Kein VPN lässt sich einrichten, ändern oder starten – ein fremdes VPN kann deinen Datenverkehr nicht abgreifen. Achtung: Beim Einschalten endet ein laufendes, selbst eingerichtetes VPN (ab Android 12); VPN-Apps arbeiten erst nach einer Lockerung wieder.</string>
+    <string name="rl_network_reset_locked">Netzwerk-Reset sperren</string>
+    <string name="rl_network_reset_locked_text">„WLAN, Mobilfunk und Kopplungen zurücksetzen“ ist gesperrt – wer das entsperrte Gerät in der Hand hat, kann die Netzeinstellungen nicht leeren.</string>
+    <string name="rl_sim_globally_locked">eSIM-Download sperren</string>
+    <string name="rl_sim_globally_locked_text">Auf dem Gerät lässt sich kein neues eSIM-Profil laden – niemand übernimmt deine Rufnummer über ein fremdes Profil. Vorhandene SIMs bleiben nutzbar. Für einen Anbieterwechsel die Richtlinie lockern. Ohne eSIM-Hardware nicht unterstützt.</string>
+    <string name="rl_content_capture_disabled">KI-Bildschirmerfassung und Assist-Inhalt sperren</string>
+    <string name="rl_content_capture_disabled_text">Bildschirminhalte gehen weder an die Inhaltserfassung des Systems (KI-Dienste) noch an den Assistenten – kein Screenshot, kein App-Name. Ergänzt „Inhaltsvorschläge aus“. Funktionen wie „Circle to Search“ können ausfallen.</string>
+    <string name="rl_backup_service_disabled">Backup-Dienst aus</string>
+    <string name="rl_backup_service_disabled_text">Der Android-Sicherungsdienst (etwa die Google-Sicherung) bleibt aus – App-Daten verlassen das Gerät nicht über die Cloud-Sicherung. Bei einem Device Owner ist das ohnehin Standard; Vigil liest den Zustand zurück und stellt ihn wieder her. Ausschalten gibt die Sicherung frei.</string>
+    <string name="rl_screen_capture_disabled">Bildschirmaufnahme sperren</string>
+    <string name="rl_screen_capture_disabled_text">Screenshots und Bildschirmaufnahmen sind auf dem ganzen Gerät gesperrt – auch für Schad-Apps und missbrauchte Bedienungshilfen, Assist-Anfragen gleich mit. Eigene Screenshots gehen dann ebenfalls nicht.</string>
+    <string name="rl_nearfield_radio_disabled">Nahfeld-Funk aus (Wi-Fi Direct, UWB, NFC)</string>
+    <string name="rl_nearfield_radio_disabled_text">Wi-Fi Direct und Ultrabreitband (UWB) sind gesperrt, NFC ebenfalls, wo Android die Sperre annimmt (ab Android 15, je nach Gerät). Weniger Funk-Angriffsfläche; kontaktloses Bezahlen und Nahübertragungen fallen aus. Als „an“ zählen nur Wi-Fi Direct und UWB – ob NFC gesperrt ist, zeigt allein das Gerät.</string>
+    <string name="rl_add_wifi_config_locked">Keine neuen WLANs</string>
+    <string name="rl_add_wifi_config_locked_text">Neue WLAN-Netze lassen sich nicht hinzufügen; bekannte Netze bleiben nutzbar, du sperrst dich also nicht aus. Schützt vor einem untergeschobenen „Evil Twin“. Für ein Hotel-WLAN die Richtlinie befristet lockern.</string>
+    <string name="rl_keyguard_secure_notifications_disabled">Keine Benachrichtigungen auf dem Sperrbildschirm</string>
+    <string name="rl_keyguard_secure_notifications_disabled_text">Der Sperrbildschirm zeigt gar keine Benachrichtigungen – auch nicht, dass eine Bank-App oder ein Messenger etwas meldet. Stärker als „Benachrichtigungsinhalte verbergen“; nach dem Entsperren ist alles da.</string>
 </resources>

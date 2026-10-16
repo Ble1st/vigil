@@ -1,8 +1,9 @@
 # Lieferkette: Abhängigkeitsprüfung (Gradle Dependency Verification)
 
-**Stand 2026-10-13 · Status: `gradle/verification-metadata.xml` erzeugt** (SHA-256, 883 Komponenten, 1477 Prüfsummen,
-keine trusted-/ignored-Ausnahmen). Erzeugt mit dem Befehl aus Abschnitt 1 (`--no-configuration-cache` ergänzt),
-Pflichtlauf `tools/pruefen.sh` danach grün. **Negativprobe bestanden:** eine absichtlich verfälschte Prüfsumme
+**Stand 2026-10-16 · Status: `gradle/verification-metadata.xml` erzeugt** (SHA-256, 880 Komponenten, 1473 Prüfsummen,
+keine trusted-/ignored-Ausnahmen; Abhängigkeits-Update 16.10.2026, vorher 883/1477). Erzeugt mit dem Befehl aus
+Abschnitt 1 (`--no-configuration-cache --continue` ergänzt, Start mit leerer `<components>`-Liste, damit Altversionen
+entfallen), Pflichtlauf `tools/pruefen.sh` danach grün. **Negativprobe bestanden:** eine absichtlich verfälschte Prüfsumme
 (kotlinx-serialization-json) bricht den Build mit „Dependency verification failed“. Die Datei ist „trust on first
 use“ – vor dem ersten Commit das Diff gegen die erwarteten Artefakte durchsehen.
 
@@ -66,7 +67,8 @@ XML-Datei Zeile für Zeile durchsehen (nur die erwarteten Artefakte), dann einch
 ## Offene Punkte (zu klären, nicht geprüft)
 
 * `build-logic/`: Die Plugin-Abhängigkeiten (u. a. `org.gradle.kotlin.kotlin-dsl`) stehen in der Wurzel-XML,
-  ein strikter Lauf (`--dependency-verification=strict`) ist grün. Ob die Prüfung dort auch bei einer
-  verfälschten Prüfsumme eines reinen Plugin-Artefakts greift, wurde nicht einzeln geprüft.
+  ein strikter Lauf (`--dependency-verification=strict`) ist grün. **Geklärt 2026-10-16:** eine verfälschte
+  Prüfsumme des reinen Plugin-Artefakts `com.android.tools.build:gradle:9.4.1` bricht schon `help` mit
+  „Dependency verification failed for configuration ':build-logic:konvention:…'“.
 * Der Wrapper-Download wird bereits über `distributionSha256Sum` abgesichert; die XML deckt die Distribution
   nicht ab.

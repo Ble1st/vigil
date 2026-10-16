@@ -7,7 +7,7 @@ import de.ble1st.vigil.ui.R
 
 /**
  * Klartext je Katalog-ID (Plan §3.4 `Richtlinie/{id}`): Name und Erklärung aus `strings_richtlinien.xml`, dazu die
- * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 54 IDs einen Eintrag hat.
+ * API-Herkunft (technischer Name, nicht übersetzt). Ein Test prüft, dass jede der 64 IDs einen Eintrag hat.
  */
 object Richtlinientexte {
     /** Name, Erklärung und API-Herkunft einer ID. */
@@ -178,6 +178,57 @@ object Richtlinientexte {
             R.string.rl_trust_agents_disabled,
             R.string.rl_trust_agents_disabled_text,
             "Keyguard-Bit KEYGUARD_DISABLE_TRUST_AGENTS",
+        ),
+        "default_apps_locked" to Text(
+            R.string.rl_default_apps_locked,
+            R.string.rl_default_apps_locked_text,
+            "UserManager.DISALLOW_CONFIG_DEFAULT_APPS (API 34)",
+        ),
+        "vpn_config_locked" to Text(
+            R.string.rl_vpn_config_locked,
+            R.string.rl_vpn_config_locked_text,
+            "UserManager.DISALLOW_CONFIG_VPN",
+        ),
+        "network_reset_locked" to Text(
+            R.string.rl_network_reset_locked,
+            R.string.rl_network_reset_locked_text,
+            "UserManager.DISALLOW_NETWORK_RESET",
+        ),
+        "sim_globally_locked" to Text(
+            R.string.rl_sim_globally_locked,
+            R.string.rl_sim_globally_locked_text,
+            "UserManager.DISALLOW_SIM_GLOBALLY (API 35)",
+        ),
+        "content_capture_disabled" to Text(
+            R.string.rl_content_capture_disabled,
+            R.string.rl_content_capture_disabled_text,
+            "UserManager.DISALLOW_CONTENT_CAPTURE, UserManager.DISALLOW_ASSIST_CONTENT (API 35)",
+        ),
+        "backup_service_disabled" to Text(
+            R.string.rl_backup_service_disabled,
+            R.string.rl_backup_service_disabled_text,
+            "DevicePolicyManager.setBackupServiceEnabled",
+        ),
+        "screen_capture_disabled" to Text(
+            R.string.rl_screen_capture_disabled,
+            R.string.rl_screen_capture_disabled_text,
+            "DevicePolicyManager.setScreenCaptureDisabled",
+        ),
+        "nearfield_radio_disabled" to Text(
+            R.string.rl_nearfield_radio_disabled,
+            R.string.rl_nearfield_radio_disabled_text,
+            "UserManager.DISALLOW_WIFI_DIRECT, UserManager.DISALLOW_ULTRA_WIDEBAND_RADIO, " +
+                "UserManager.DISALLOW_NEAR_FIELD_COMMUNICATION_RADIO (API 35, Flag)",
+        ),
+        "add_wifi_config_locked" to Text(
+            R.string.rl_add_wifi_config_locked,
+            R.string.rl_add_wifi_config_locked_text,
+            "UserManager.DISALLOW_ADD_WIFI_CONFIG",
+        ),
+        "keyguard_secure_notifications_disabled" to Text(
+            R.string.rl_keyguard_secure_notifications_disabled,
+            R.string.rl_keyguard_secure_notifications_disabled_text,
+            "Keyguard-Bit KEYGUARD_DISABLE_SECURE_NOTIFICATIONS",
         ),
         "max_time_to_lock" to Text(
             R.string.rl_max_time_to_lock,

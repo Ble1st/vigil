@@ -253,7 +253,7 @@ verworfen (Warden-Falle `AuditEventType`, `data/AuditLog.kt:14`).
 
 **Protokollkette.** Jede Zeile: `n`, Zeit (Wand + `elapsedRealtime`), Typ, Text, `prev` (SHA-256 der Vorzeile), `mac`
 (HMAC-SHA256, Keystore). Reihenfolge: Zeile schreiben → `fsync` → Kopf (`last_n`, `last_mac`) mit `commit()`. Die
-SHA-Kette ist am PC ohne Schlüssel prüfbar (Kontinuität), der HMAC nur am Gerät (Echtheit). Kürzung schreibt eine
+SHA-Kette ist am PC ohne Schlüssel prüfbar (Kontinuität), der HMAC nur am Gerät (Echtheit) – seit N13 (16.10.2026) belegt `tools/protokoll-pruefen` die Echtheit auch am PC über den exportierten öffentlichen Schlüssel und seine Attestierungskette (`schluessel.json`). Kürzung schreibt eine
 signierte Kürzungszeile; Lücken nach Stromausfall erscheinen als „Abbruch erkannt“ (Warnung), nicht als Manipulation.
 
 **Test-Strategie.** Vier Ebenen: (a) `:kern` als JVM-Tests mit Testvektoren (JSON) und Eigenschaftstests (Lockerung ⇒

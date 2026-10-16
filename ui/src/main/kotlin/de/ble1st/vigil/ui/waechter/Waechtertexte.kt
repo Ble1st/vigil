@@ -53,5 +53,6 @@ object Waechtertexte {
         Waechter.SELBSTUPDATE -> R.string.w_b_selbstupdate
         Waechter.DNS_GESUNDHEIT -> R.string.w_b_dns_gesundheit
         Waechter.PATCHSTAND -> R.string.w_b_patchstand
+        Waechter.BOOT_INTEGRITAET -> R.string.w_b_boot_integritaet
     }
 }

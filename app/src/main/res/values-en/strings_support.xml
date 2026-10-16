@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_kurz">Locked by Vigil – relax it in Vigil › Policies (PIN).</string>
+    <string name="support_lang">Vigil, the security app on this device, locked this setting. You can relax it only in Vigil › Policies with your PIN – optionally for a limited time (15 minutes to 24 hours), after which Vigil turns the lock back on. Forgot your PIN? Set a new one in Vigil with a recovery code.</string>
+</resources>

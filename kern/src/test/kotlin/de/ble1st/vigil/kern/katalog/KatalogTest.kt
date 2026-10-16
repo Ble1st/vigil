@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 
 class KatalogTest {
     @Test
-    fun `Zahlen laut Plan - 27 Kern, 7 Zusatz, hoechstens 20 Experte`() {
+    fun `Zahlen laut Plan - 33 Kern, 11 Zusatz, hoechstens 20 Experte`() {
         assertEquals(KERN, Katalog.auf(Ebene.KERN).size)
         assertEquals(ZUSATZ, Katalog.auf(Ebene.ZUSATZ).size)
         assertEquals(EXPERTE, Katalog.auf(Ebene.EXPERTE).size)
@@ -89,6 +89,35 @@ class KatalogTest {
     }
 
     @Test
+    fun `Feature-Recherche N2 bis N21 - Zuordnung, Wirkung, Risiko, nie aussperr-relevant`() {
+        val erwartet = mapOf(
+            "content_capture_disabled" to Triple(Zuordnung.ALLTAG, Wirkungsart.RESTRIKTION, Risiko.EMPFOHLEN),
+            "backup_service_disabled" to Triple(Zuordnung.ALLTAG, Wirkungsart.DPM_METHODE, Risiko.EMPFOHLEN),
+            "default_apps_locked" to Triple(Zuordnung.FESTUNG, Wirkungsart.RESTRIKTION, Risiko.EMPFOHLEN),
+            "vpn_config_locked" to Triple(Zuordnung.FESTUNG, Wirkungsart.RESTRIKTION, Risiko.KOMFORTVERLUST),
+            "network_reset_locked" to Triple(Zuordnung.FESTUNG, Wirkungsart.RESTRIKTION, Risiko.EMPFOHLEN),
+            "sim_globally_locked" to Triple(Zuordnung.FESTUNG, Wirkungsart.RESTRIKTION, Risiko.KOMFORTVERLUST),
+            "screen_capture_disabled" to Triple(Zuordnung.UNTERWEGS, Wirkungsart.DPM_METHODE, Risiko.KOMFORTVERLUST),
+            "nearfield_radio_disabled" to Triple(Zuordnung.UNTERWEGS, Wirkungsart.RESTRIKTION, Risiko.KOMFORTVERLUST),
+            "add_wifi_config_locked" to Triple(Zuordnung.UNTERWEGS, Wirkungsart.RESTRIKTION, Risiko.KOMFORTVERLUST),
+            "keyguard_secure_notifications_disabled" to
+                Triple(Zuordnung.UNTERWEGS, Wirkungsart.KEYGUARD_BIT, Risiko.KOMFORTVERLUST),
+        )
+        erwartet.forEach { (id, z) ->
+            val t = checkNotNull(Katalog.finde(KatalogId(id))) { id }
+            assertEquals(z, Triple(t.zuordnung, t.wirkung, t.risiko), id)
+            assertTrue(t.pruefregeln.isEmpty(), id)
+            assertFalse(t.aussperrRelevant, id)
+            assertFalse(t.brauchtKonto, id)
+        }
+        assertEquals(ALLTAG, Katalog.mit(Zuordnung.ALLTAG).size)
+        assertEquals(FESTUNG, Katalog.mit(Zuordnung.FESTUNG).size)
+        assertEquals(EINZELSCHALTER, Katalog.mit(Zuordnung.EINZELSCHALTER).size)
+        assertEquals(ZUSATZ, Katalog.mit(Zuordnung.UNTERWEGS).size)
+        assertEquals(KERN, ALLTAG + FESTUNG + EINZELSCHALTER)
+    }
+
+    @Test
     fun `jede relevante ID ausser den reinen Laufzeit-Restriktionen steht im Katalog`() {
         val nurLaufzeit = ids("airplane_mode", "cellular_config")
         assertEquals(Relevanz.AUSSPERR_RELEVANT - nurLaufzeit, Relevanz.AUSSPERR_RELEVANT intersect Katalog.ids)
@@ -139,8 +168,11 @@ class KatalogTest {
     }
 
     private companion object {
-        const val KERN = 27
-        const val ZUSATZ = 7
+        const val KERN = 33
+        const val ZUSATZ = 11
         const val EXPERTE = 20
+        const val ALLTAG = 18
+        const val FESTUNG = 13
+        const val EINZELSCHALTER = 2
     }
 }

@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 /**
  * `vigil.jvm`: reines Kotlin/JVM-Modul (:kern, :testing, :pruefung-architektur) – Compiler-Grenze gegen
- * Android. JUnit 5 + kotest-property. Lint über com.android.lint.
+ * Android. JUnit Jupiter (JUnit-6-BOM) + kotest-property. Lint über com.android.lint.
  *
  * Damit der Pflicht-Build `pruefeModulgraph testDebugUnitTest lintDebug detekt assembleDebug` auch die
  * JVM-Module prüft, gibt es hier gleichnamige Sammeltasks `testDebugUnitTest` (→ `test`) und

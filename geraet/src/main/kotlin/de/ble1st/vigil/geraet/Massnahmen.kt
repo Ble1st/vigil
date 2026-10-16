@@ -201,8 +201,8 @@ interface Geraetemassnahme : Massnahme {
 }
 
 /**
- * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 54 Einträge (18
- * Nutzerrestriktionen, 5 Keyguard-Bits, 22 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
+ * Die Maßnahmen-Tabelle (Plan §4.1, §6.4 Regel 4): **genau eine Maßnahme je Katalog-ID**, 64 Einträge (25
+ * Nutzerrestriktionen, 6 Keyguard-Bits, 24 DPM-Methoden, 9 App-Logik). Für jede ID gilt: `an` = Verschärfung.
  *
  * Vertrag je Maßnahme: [Massnahme.setzen] führt nur den Systemaufruf aus (keine eigene Prüfung des Ergebnisses –
  * das **Rücklesen macht der Änderungspfad** mit [Massnahme.ist]); [Massnahme.ist] liest den Ist frisch vom System,
@@ -225,6 +225,13 @@ interface Geraetemassnahme : Massnahme {
  * [DHCP_WARTEN_MS]**, nie auf dem Hauptfaden; kommt keine Antwort, ist der Ist `null` = „ungeprüft“ (der Pfad
  * meldet `UNLESBAR`, der Soll bleibt offen, der Abgleich versucht es später erneut). Kein Merker als Ersatz –
  * Warden zeigte so „aktiv“, ohne es gelesen zu haben (O-05).
+ *
+ * **Feature-Recherche 16.10.2026 (N2–N21):** alle zehn neuen IDs lesen ihren Ist vom Gerät, nie über den
+ * Schreiberfolg. Zusammengesetzt sind `content_capture_disabled` (N6: `no_content_capture` **und**
+ * `no_assist_content`, beide ab minSdk 35 vorhanden – „an“ verlangt beide) und `nearfield_radio_disabled` (N7, siehe
+ * [nahfeld]). `backup_service_disabled` (N21) ist „an“, wenn `isBackupServiceEnabled` gelesen `false` liefert –
+ * auch ohne Zutun von Vigil (bei einem Device Owner ist Backup Standard aus); nicht lesbar ⇒ `null`. „Aus“ gibt den
+ * Dienst frei (`setBackupServiceEnabled(true)`), einen Zustand „nicht gesteuert“ kennt die API nicht.
  */
 class Massnahmentabelle(
     private val z: DpmZugriff,
@@ -253,7 +260,7 @@ class Massnahmentabelle(
     )
 
     private val liste: List<Geraetemassnahme> = listOf(
-        // Nutzerrestriktionen (18)
+        // Nutzerrestriktionen (25)
         restriktion("usb_file_transfer", UserManager.DISALLOW_USB_FILE_TRANSFER),
         restriktion("unknown_sources", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES),
         restriktion("credentials", UserManager.DISALLOW_CONFIG_CREDENTIALS),
@@ -275,13 +282,34 @@ class Massnahmentabelle(
         restriktion("uninstall_apps", UserManager.DISALLOW_UNINSTALL_APPS),
         restriktion("apps_control", UserManager.DISALLOW_APPS_CONTROL),
         restriktion("config_date_time", UserManager.DISALLOW_CONFIG_DATE_TIME),
-        // Keyguard-Bits (5; ihre Bits überschneiden sich nicht – Test KEYGUARD_BITS)
+        // N2 (API 34): sperrt nur die Einstellungen/Rollen-Oberfläche – der Kiosk-Startbildschirm setzt seine Vorgabe
+        // über die DPM-API `addPersistentPreferredActivity` (Device Owner), die die Restriktion nicht prüft.
+        restriktion("default_apps_locked", UserManager.DISALLOW_CONFIG_DEFAULT_APPS),
+        // N3: ab API 31 beendet das Setzen ein laufendes, vom Nutzer eingerichtetes VPN (Hinweis im Richtlinientext).
+        restriktion("vpn_config_locked", UserManager.DISALLOW_CONFIG_VPN),
+        // N6: Inhaltserfassung (KI) und Assist-Inhalt; beide ab minSdk 35 vorhanden, „an“ verlangt beide Schlüssel.
+        restriktion(
+            "content_capture_disabled",
+            UserManager.DISALLOW_CONTENT_CAPTURE,
+            zusatz = listOf(UserManager.DISALLOW_ASSIST_CONTENT),
+        ),
+        nahfeld("nearfield_radio_disabled"),
+        restriktion("add_wifi_config_locked", UserManager.DISALLOW_ADD_WIFI_CONFIG, PackageManager.FEATURE_WIFI),
+        restriktion("network_reset_locked", UserManager.DISALLOW_NETWORK_RESET),
+        // N10: nur mit eUICC sinnvoll (sperrt den eSIM-Download) – ohne eSIM-Hardware „nicht unterstützt“.
+        restriktion(
+            "sim_globally_locked",
+            UserManager.DISALLOW_SIM_GLOBALLY,
+            PackageManager.FEATURE_TELEPHONY_EUICC,
+        ),
+        // Keyguard-Bits (6; ihre Bits überschneiden sich nicht – Test KEYGUARD_BITS)
         keyguard("keyguard_hide_notifications"),
         keyguard("biometric_lockdown"),
         keyguard("keyguard_disable_secure_camera"),
         keyguard("keyguard_disable_shortcuts"),
         keyguard("trust_agents_disabled"),
-        // DPM-Methoden (20)
+        keyguard("keyguard_secure_notifications_disabled"),
+        // DPM-Methoden (24)
         dpm("security_logging", z::sicherheitsprotokoll, z::sicherheitsprotokollSetzen),
         dpm("dhcp_hostname", { dhcpIst() }, { an -> z.dhcpSetzen(if (an) DHCP_BEIDE else 0) }, WLAN),
         dpm("nearby_streaming", z::nearbyGesperrt, z::nearbySetzen),
@@ -301,6 +329,10 @@ class Massnahmentabelle(
             { an -> z.starkeAuthMsSetzen(if (an) werte().starkeAuthMs else 0L) },
         ),
         dpm("camera_dpm", z::kameraAus, z::kameraAusSetzen),
+        // N5: Screenshots/Bildschirmaufnahme geräteweit (Device Owner = alle Nutzer).
+        dpm("screen_capture_disabled", z::bildschirmaufnahmeAus, z::bildschirmaufnahmeAusSetzen),
+        // N21: Ist = gelesen `isBackupServiceEnabled == false`; nicht lesbar ⇒ null (fail-closed).
+        dpm("backup_service_disabled", { z.backupDienst()?.not() }, { an -> z.backupDienstSetzen(!an) }),
         dpm(
             "max_time_to_lock",
             { z.sperrzeitMs() == werte().sperrzeitMs },
@@ -567,6 +599,33 @@ class Massnahmentabelle(
         unterstuetztWenn = { (funktion == null || z.hatFunktion(funktion)) && unterstuetzt() },
     )
 
+    /**
+     * N7 Nahfeld-Funk: `no_wifi_direct` (API 33) und `no_ultra_wideband_radio` (API 34) sind der **Kern** – „an“ heißt,
+     * beide sind am Gerät zurückgelesen gesetzt. NFC (`no_near_field_communication_radio`, API 35) ist `@FlaggedApi`
+     * (`enable_nfc_user_restriction`) und deshalb nur als Zeichenkette geführt: Android nimmt den Schlüssel nur an, wo
+     * das Flag aktiv ist; sonst verwirft der DPM ihn still oder wirft. Das darf die ID nicht blockieren: Beim
+     * Einschalten wird NFC **zuerst** und fehlertolerant gesetzt, der Ist zählt nur den Kern. Hat das Gerät NFC
+     * angenommen, steht der Schlüssel in den gelesenen Restriktionen (Anzeige/E-65 über [idFuerRestriktion]); ein
+     * fremdes Entfernen allein von NFC ist keine Abweichung der ID, das Sicherheitsprotokoll meldet es aber
+     * (`USER_RESTRICTION_REMOVED`, E-65). Beim Ausschalten fällt NFC nur, wenn es gelesen gesetzt ist (oder unlesbar)
+     * – ein Fehler dabei ist dann ein Fehler des Setzens, nie ein stilles „aus“.
+     */
+    private fun nahfeld(id: String) = Eintrag(
+        KatalogId(id).also { katalogId -> (NAHFELD_KERN + NFC_RESTRIKTION).forEach { restriktionen[it] = katalogId } },
+        Wirkungsart.RESTRIKTION,
+        lesen = { z.restriktionen().containsAll(NAHFELD_KERN) },
+        schreiben = { an ->
+            if (an) {
+                runCatching { z.restriktionSetzen(NFC_RESTRIKTION, true) }
+                NAHFELD_KERN.forEach { z.restriktionSetzen(it, true) }
+            } else {
+                NAHFELD_KERN.forEach { z.restriktionSetzen(it, false) }
+                val gesetzt = runCatching { NFC_RESTRIKTION in z.restriktionen() }.getOrDefault(true)
+                if (gesetzt) z.restriktionSetzen(NFC_RESTRIKTION, false)
+            }
+        },
+    )
+
     private fun keyguard(id: String, bit: Int = KEYGUARD_BITS.getValue(id)) = Eintrag(
         KatalogId(id),
         Wirkungsart.KEYGUARD_BIT,
@@ -641,14 +700,26 @@ class Massnahmentabelle(
             WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN or
                 WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE
 
-        /** Die fünf Keyguard-Bits der Tabelle (überschneidungsfrei, sonst schaltete eine ID die andere mit). */
+        /** Die sechs Keyguard-Bits der Tabelle (überschneidungsfrei, sonst schaltete eine ID die andere mit). */
         val KEYGUARD_BITS: Map<String, Int> = mapOf(
             "keyguard_hide_notifications" to DevicePolicyManager.KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
             "biometric_lockdown" to DevicePolicyManager.KEYGUARD_DISABLE_BIOMETRICS,
             "keyguard_disable_secure_camera" to DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA,
             "keyguard_disable_shortcuts" to DevicePolicyManager.KEYGUARD_DISABLE_SHORTCUTS_ALL,
             "trust_agents_disabled" to DevicePolicyManager.KEYGUARD_DISABLE_TRUST_AGENTS,
+            // N11: gar keine Benachrichtigungen auf dem Sperrbildschirm (Bit 4; UNREDACTED oben ist Bit 8).
+            "keyguard_secure_notifications_disabled" to DevicePolicyManager.KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
         )
+
+        /** N7: Kern des Nahfeld-Funks – beide Schlüssel ab minSdk 35 vorhanden und nicht flag-gebunden. */
+        val NAHFELD_KERN: List<String> =
+            listOf(UserManager.DISALLOW_WIFI_DIRECT, UserManager.DISALLOW_ULTRA_WIDEBAND_RADIO)
+
+        /**
+         * N7: `UserManager.DISALLOW_NEAR_FIELD_COMMUNICATION_RADIO` (API 35, `@FlaggedApi`) – bewusst als Literal, die
+         * Konstante ist flag-gebunden; fehlertolerant gesetzt ([nahfeld]).
+         */
+        const val NFC_RESTRIKTION: String = "no_near_field_communication_radio"
 
         /** C-06: Profiltypen, die `add_user` mitsperrt (API 26/34/35; minSdk 35, daher ohne Weiche). */
         private val PROFIL_RESTRIKTIONEN: List<String> = listOf(

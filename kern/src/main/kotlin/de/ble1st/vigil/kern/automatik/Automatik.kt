@@ -87,6 +87,12 @@ sealed interface Eingang {
      */
     data object SperrePruefen : Eingang
 
+    /**
+     * N18: der Audio-Modus hat gewechselt (`AudioManager.OnModeChangedListener`) – Anruf begonnen oder beendet. Nur der
+     * Anlass; ob ein Anruf läuft, liest die Lage selbst ([Automatiklage.anruf], dieselbe Prüfung wie C-03/C-05).
+     */
+    data object AnrufWechsel : Eingang
+
     /** `USB_DEVICE_ATTACHED` bzw. `USB_ACCESSORY_ATTACHED`. */
     data class UsbAngesteckt(val zubehoer: Zubehoer) : Eingang
 
@@ -116,8 +122,16 @@ sealed interface Automatikbefehl {
     /** Wer den Befehl erzeugt hat (Gesundheit je Automat). */
     val automat: Automat
 
-    /** Laufzeitwirkung über den einen Änderungspfad (Herkunft REAKTION, Besitzliste, nie Soll). */
-    data class Laufzeit(override val automat: Automat, val auftrag: Auftrag.Laufzeit) : Automatikbefehl
+    /**
+     * Laufzeitwirkung über den einen Änderungspfad (Herkunft REAKTION, Besitzliste, nie Soll). [ausfallBeiFehler] =
+     * `false`: eine nicht wirksame Wirkung steht nur als Abweichung im Protokoll (Zeile des Pfads), sie ist kein
+     * Ausfall des Automaten (N18: das Mikrofon ist eine Zugabe zur Diebstahl-Sperre, die übrigen Ziele wirken).
+     */
+    data class Laufzeit(
+        override val automat: Automat,
+        val auftrag: Auftrag.Laufzeit,
+        val ausfallBeiFehler: Boolean = true,
+    ) : Automatikbefehl
 
     /**
      * Reaktion `NEUSTART_BFU` über `kern/reaktion` (nur AFU, 1×/10 min, nie bei Anruf); [folge] = Alarm für

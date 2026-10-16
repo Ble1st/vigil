@@ -136,4 +136,6 @@
     <string name="anzeige_verworfen_text">At least one of the saved texts did not follow the rules and is treated as empty (system default). Enter it again; no other setting is affected.</string>
     <string name="anzeige_lehnt_ab_titel">The device did not accept the change</string>
     <string name="anzeige_lehnt_ab_text">Your setting is saved, but the device holds a different value. Vigil retries at the next reconciliation.</string>
+    <string name="seite_geraet_pruefen">Check device</string>
+    <string name="einst_geraet_pruefen_text">Checklist for what Vigil cannot set</string>
 </resources>

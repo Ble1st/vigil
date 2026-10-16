@@ -216,6 +216,21 @@ class SeitenBilderTest {
         AnzeigeInhalt(EinstellungenZustand(l), {}) {}
     }
 
+    /** N20: Checkliste „Gerät prüfen“ – ein Befund an, Entwickleroptionen aus, zwei Punkte abgehakt. */
+    @Test fun geraetPruefenSeite() = bild("geraet_pruefen") {
+        val l = de.ble1st.vigil.ui.einstellungen.Checklistenlage(
+            passwoerterSichtbar = true,
+            entwickleroptionen = false,
+            usbDebugging = false,
+            erledigt = mapOf("sim_pin" to 1_760_000_000_000L, "codes_verwahrt" to 1_760_000_000_000L),
+        )
+        de.ble1st.vigil.ui.einstellungen.GeraetPruefenInhalt(
+            de.ble1st.vigil.ui.einstellungen.ChecklisteZustand(l, gelesen = true),
+            {},
+            { _, _ -> },
+        ) {}
+    }
+
     @Test fun urteil() = bild("urteil") {
         VigilKarte { UrteilInhalt(listOf(Pruefcode.L1_ADB_BESTAETIGEN, Pruefcode.FAKTEN_UNLESBAR), "") }
     }

@@ -19,6 +19,7 @@ Privates Projekt (`de.ble1st.vigil`). Kontakt über das Repository.
 | Ereignisse (z. B. „neue Bedienungshilfe“, „Konto hinzugefügt“) | Schutz des Geräts, Meldungen, Protokoll | App-Namen; Paketnamen nur im Meldungs-Detail |
 | Konten (Wächter #18) | Konten-Änderungen erkennen | nur Typ + Prüfwert (HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Kontoname |
 | Kennungen: Gerätename, Bluetooth-Name (Wächter #17) | Kennungs-Änderungen erkennen | nur Prüfwert – nie im Klartext |
+| Boot-Integrität (Wächter N12) | fremdes System, entsperrten Bootloader oder Downgrade erkennen | aus einer frischen Hardware-Bestätigung (Key-Attestierung, kurzlebiger Schlüssel `vigil_boot_attest`, sofort gelöscht): Boot-Schlüssel- und Systemabbild-Hash (je Firmware für alle Geräte gleich, keine Gerätekennung), Bootloader-Sperre, Prüfstatus und Patchlevel – im Klartext nur in `waechter/bootgrundlinie.json` (intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert |
 | USB-Zubehör (Forensik-Schutz #26/#27) | vertrautes Zubehör erkennen | Schlüssel `vendorId:productId` bzw. `Hersteller|Modell` (nie eine Seriennummer): Klartext nur in der app-internen Zubehör-Liste zur Wiedererkennung; im Protokoll nur als Prüfwert |
 | Netzprotokoll (Wächter #58, nur Experte, Standard **aus**) | Netzaktivität des Geräts sichtbar machen | Zeitpunkt, **Paketname** der verursachenden App, Art (DNS-Anfrage oder Verbindung), **Zielhost** (angefragter DNS-Name bzw. Zieladresse) und **Port**; keine Nutzdaten, Antwortadressen einer DNS-Anfrage nur gezählt. Aufbewahrung **höchstens 7 Tage**, höchstens 5 000 Einträge; nicht Teil von Protokollkette und Export |
 | Anzeige auf dem Sperrbildschirm (Experte, Standard **aus**): Organisationsname, eigener Sperrbildschirm-Text (seit 0.9.7) | von dir eingegebener Text, den Vigil am Gerät setzt und wiederherstellt | Klartext **nur** im Soll-Speicher (`zustand/werte.json`, intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert (Länge + HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Text |
@@ -68,8 +69,12 @@ Paketnamen stehen im Klartext in Meldungen und – im Experten-Netzprotokoll –
   (`NET_CAPABILITY_VALIDATED`) und verbindet sich nicht.
 - Das Protokoll ist hash-gekettet; jede Zeile trägt eine **ECDSA-Signatur** (P-256, Keystore-Schlüsselpaar
   `vigil_protokoll_sig`, nicht exportierbar; seit Version 0.9.3 – frühere Ketten nutzten HMAC und liegen nur
-  als archivierte Kette vor); der Export ist zusätzlich signiert. Log-Ausgaben werden im Release-Build
-  entfernt (R8).
+  als archivierte Kette vor); der Export ist zusätzlich signiert. Seit N13 enthält der Export
+  (`schluessel.json`) den **öffentlichen** Schlüssel dieses Paars und seine Attestierungskette, damit ein PC die
+  Echtheit prüfen kann – ohne Gerätekennung: Vigil fordert keine ID-Attestierung an (keine Seriennummer, IMEI oder
+  Modell-ID in der Bestätigung), die Kette nennt nur Vigils eigene Challenge und App-Kennung, Boot-Zustand,
+  Patchlevel und Erzeugungszeit, ihre Zertifikate lassen aber den Hersteller erkennen und sind von Google
+  ausgestellt. Log-Ausgaben werden im Release-Build entfernt (R8).
 
 ## Speicherdauer
 
@@ -103,6 +108,6 @@ des eigenen Geräts); bei rein privater Nutzung die Haushaltsausnahme (Art. 2 Ab
 | Protokoll | verkettete, ECDSA-signierte Zeilen | interner Speicher | 2 000 Zeilen (Kürzung) |
 | Netzprotokoll (Experte, Standard aus) | Zeitpunkt, Paketname, Zielhost, Port | interner Speicher (`waechter/netzprotokoll.jsonl`) | ≤ 7 Tage, ≤ 5 000 Einträge; Löschung mit „Protokoll löschen“ |
 | Prüfung des Privaten-DNS-Anbieters | TLS-Handshake zum gewählten DNS-Anbieter (Port 853), keine Nutzdaten gespeichert | Netz, vom System ausgelöst | nur beim Setzen der Richtlinie |
-| Export | Kopie von Protokoll + Lagebericht | vom Nutzer gewähltes Ziel | Nutzer bestimmt |
+| Export | Kopie von Protokoll + Lagebericht, öffentlicher Protokollschlüssel + Attestierungskette (N13) | vom Nutzer gewähltes Ziel | Nutzer bestimmt |
 | PIN und Codes | gehashte Werte + Keystore-Pepper | Keystore + interner Speicher | bis Änderung/Deinstallation |
 | Anzeige auf dem Sperrbildschirm (Organisationsname, Text) | von dir eingegebener Text (Klartext), im Protokoll nur Länge + Prüfwert | interner Speicher (`zustand/werte.json`), am Gerät über `DevicePolicyManager` | bis Änderung/Leeren bzw. Deinstallation |

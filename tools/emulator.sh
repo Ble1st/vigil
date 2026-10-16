@@ -46,7 +46,8 @@ warten() {
 
 starten() { # $1 = headless|fenster, Rest = zusätzliche Emulator-Argumente
   local modus="$1"; shift
-  local -a arg=(-avd "$AVD" -no-audio -no-boot-anim -gpu swiftshader_indirect -port "$PORT")
+  # -gpu swangle_indirect: swiftshader_indirect/guest/off stürzen mit SIGSEGV im gfx-Thread ab (13.10.2026, auch Emulator 37.2.12).
+  local -a arg=(-avd "$AVD" -no-audio -no-boot-anim -gpu swangle_indirect -port "$PORT")
   [ "$modus" = headless ] && arg+=(-no-window)
   setsid nohup "$EMU" "${arg[@]}" "$@" > "$LOG" 2>&1 &
   echo "Emulator $AVD gestartet auf $SERIAL (Log: $LOG)"

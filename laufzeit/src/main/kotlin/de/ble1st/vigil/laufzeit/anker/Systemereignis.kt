@@ -24,8 +24,17 @@ enum class Signal {
     DATENTRAEGER_EIN,
     DATENTRAEGER_AUS,
 
+    /** N1: Systemsprache gewechselt (`ACTION_LOCALE_CHANGED`) – Support-Meldung in der neuen Sprache anbringen. */
+    SPRACHE,
+
     /** Standardnetz verfügbar/verloren (`ConnectivityManager.registerDefaultNetworkCallback`, #39/#40). */
     NETZ,
+
+    /**
+     * N18: Audio-Modus gewechselt (`AudioManager.addOnModeChangedListener`, API 31, ohne Berechtigung) – Anruf
+     * begonnen/beendet (Klingeln, Gespräch, VoIP). Zusatz `modus` (Zahl). Nur der Anlass für die Mikrofon-Sperre.
+     */
+    AUDIOMODUS,
 
     // Beobachter (ContentObserver, AppOps)
     BEDIENUNGSHILFEN,
@@ -60,6 +69,16 @@ enum class Signal {
     /** W-11 `onUserAdded`: ein weiterer Nutzer (oder ein Profil) wurde auf dem Gerät angelegt. */
     NUTZER_NEU,
     UEBERTRAGUNG_FERTIG,
+
+    /** N16 `onSystemUpdatePending`: ein Systemupdate (OTA) wartet; Zusatz `seit` (Wanduhr ms laut Android). */
+    SYSTEMUPDATE,
+
+    /**
+     * N14 `PolicyUpdateReceiver` (API 34): Android meldet eine geänderte Richtlinie (`onPolicyChanged`) oder das
+     * Ergebnis eines Setzens (`onPolicySetResult`). Zusatz: `richtlinie` (Policy-Identifier, kein Nutzerdatum),
+     * `ergebnis` (`PolicyUpdateResult`-Code), `art` (`geaendert`/`ergebnis`).
+     */
+    RICHTLINIE,
 
     /** #47 Wachhund (M6): der Prozessanker wurde gebunden – jeder Prozessstart unter Device Owner. */
     ANKER_GEBUNDEN,

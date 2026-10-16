@@ -19,6 +19,7 @@ import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.ui.Oberflaeche
 import de.ble1st.vigil.ui.einstellungen.Anzeige
 import de.ble1st.vigil.ui.einstellungen.AnzeigeSeite
+import de.ble1st.vigil.ui.einstellungen.ChecklisteViewModel
 import de.ble1st.vigil.ui.einstellungen.Codes
 import de.ble1st.vigil.ui.einstellungen.CodesSeite
 import de.ble1st.vigil.ui.einstellungen.Einstellungen
@@ -27,6 +28,8 @@ import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
 import de.ble1st.vigil.ui.einstellungen.FrpKonten
 import de.ble1st.vigil.ui.einstellungen.FrpKontenSeite
+import de.ble1st.vigil.ui.einstellungen.GeraetPruefen
+import de.ble1st.vigil.ui.einstellungen.GeraetPruefenSeite
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.InfoSeite
 import de.ble1st.vigil.ui.einstellungen.InfoViewModel
@@ -260,13 +263,14 @@ private fun Ziele(
                 werte = { nav.navigate(Massnahmenwerte) },
                 frpKonten = { nav.navigate(FrpKonten) },
                 anzeige = { nav.navigate(Anzeige) },
+                geraetPruefen = { nav.navigate(GeraetPruefen) },
                 info = { nav.navigate(Info) },
                 update = { nav.navigate(Update) },
                 pinPruefen = { nav.navigate(Nachweis) },
                 export = { nav.navigate(Export) },
                 zusatz = zusatz.mapIndexed { i, z -> z.titel to { nav.navigate(Zusatzseite.route(i)) } },
             )
-            EinstellungenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck, wege)
+            EinstellungenSeite(viewModel { EinstellungenViewModel(abh, checkliste = abh) }, zurueck, wege)
         }
         composable<Codes> { CodesSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<PinAendern> { PinAendernSeite(viewModel { PinAendernViewModel(abh) }, zurueck) }
@@ -274,6 +278,7 @@ private fun Ziele(
         composable<Massnahmenwerte> { WerteSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<FrpKonten> { FrpKontenSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
         composable<Anzeige> { AnzeigeSeite(viewModel { EinstellungenViewModel(abh) }, zurueck) }
+        composable<GeraetPruefen> { GeraetPruefenSeite(viewModel { ChecklisteViewModel(abh) }, zurueck) }
         composable<Update> { UpdateSeite(viewModel { UpdateViewModel(abh) }, zurueck) }
         composable<Info> { InfoSeite(viewModel { InfoViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }

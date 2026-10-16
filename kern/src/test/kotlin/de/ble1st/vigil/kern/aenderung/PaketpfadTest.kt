@@ -338,6 +338,59 @@ class PaketpfadTest {
     }
 
     @Test
+    fun `gewaehlte Rechte - Android lehnt eines ab, Schritt ist ABWEICHUNG und dessen Merker bleibt`() {
+        val w = welt()
+        val mikro = "android.permission.RECORD_AUDIO"
+        w.pakete.gewaehrt["org.a"] = setOf(kamera, mikro)
+        w.pakete.nichtEntziehbar = setOf(mikro)
+        val auftrag = Auftrag.Rechte("org.a", setOf(kamera, mikro), entziehen = true, herkunft = Herkunft.OBERFLAECHE)
+        val e = w.ausfuehren(auftrag)
+        assertFalse((e as Ergebnis.Ausgefuehrt).sollBestaetigt) { "Teilablehnung ist nie ein bestätigter Erfolg" }
+        assertEquals(mapOf("org.a" to setOf(kamera)), w.apps.stand.entzogen)
+        assertEquals(setOf("org.a#RECHT#$mikro"), w.apps.stand.offen)
+        val schritt = w.protokoll.zeilen.single { it.art == Zeilenart.SCHRITT }
+        assertEquals(Schrittergebnis.ABWEICHUNG.name, schritt.ergebnis)
+    }
+
+    @Test
+    fun `gewaehlte Rechte - Ruecklesen nicht moeglich ist UNLESBAR, Merker bleibt`() {
+        val w = welt()
+        var lesbar = true
+        val fake = w.pakete
+        val geraet = object : Paketgeraet by fake {
+            override fun rechtVerweigert(paket: String, recht: String): Boolean? =
+                if (lesbar) fake.rechtVerweigert(paket, recht) else null
+        }
+        fake.gewaehrt["org.a"] = setOf(kamera)
+        val pfad = Paketpfad(w.protokoll, w.uhr, w.pin, SelbsttestStand { true }, Paketumgebung(geraet, w.apps))
+        lesbar = false
+        val auftrag = Auftrag.Rechte("org.a", setOf(kamera), entziehen = true, herkunft = Herkunft.REAKTION)
+        pfad.ausfuehren(auftrag, Freigabe.KEINE, FaktenQuelle { Beispiele.fakten() })
+        assertEquals(setOf("org.a#RECHT#$kamera"), w.apps.stand.offen)
+        val schritt = w.protokoll.zeilen.single { it.art == Zeilenart.SCHRITT }
+        assertEquals(Schrittergebnis.UNLESBAR.name, schritt.ergebnis)
+    }
+
+    @Test
+    fun `Zurueckgeben - bleibt ein Recht verweigert, bleibt es in der Liste entzogen`() {
+        val w = welt()
+        val kontakte = "android.permission.READ_CONTACTS"
+        w.pakete.verweigert["org.a"] = setOf(kontakte)
+        w.apps.stand = Appstand(entzogen = mapOf("org.a" to setOf(kontakte)))
+        val geraet = object : Paketgeraet by w.pakete {
+            // Android nimmt das DEFAULT an, das Recht bleibt aber verweigert (kein Beleg).
+            override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean) =
+                Result.success(emptySet<String>())
+        }
+        val pfad = Paketpfad(w.protokoll, w.uhr, w.pin, SelbsttestStand { true }, Paketumgebung(geraet, w.apps))
+        val auftrag = Auftrag.Rechte("org.a", setOf(kontakte), entziehen = false, herkunft = Herkunft.OBERFLAECHE)
+        val e = pfad.ausfuehren(auftrag, Freigabe(w.nachweis()), FaktenQuelle { Beispiele.fakten() })
+        assertFalse((e as Ergebnis.Ausgefuehrt).sollBestaetigt)
+        assertEquals(mapOf("org.a" to setOf(kontakte)), w.apps.stand.entzogen)
+        assertEquals(setOf("org.a#RECHT#$kontakte"), w.apps.stand.offen)
+    }
+
+    @Test
     fun `Merker steht schon vor der Wirkung im Speicher`() {
         val w = welt()
         var beiWirkung: Set<String>? = null

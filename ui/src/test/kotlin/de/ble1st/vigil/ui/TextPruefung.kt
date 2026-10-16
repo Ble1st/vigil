@@ -1,5 +1,7 @@
 package de.ble1st.vigil.ui
 
+import android.os.Looper
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -8,23 +10,38 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 /**
- * Vor einem Roborazzi-Capture aufrufen: Der Pixel-Draw der Compose-Ansicht läuft über den in Robolectric
- * pausierten Haupt-Looper – ohne Flush entsteht ein Race, bei dem das Capture ein einfarbiges (leeres)
- * Bild liefert, obwohl die Semantik vollständig aufgebaut ist. Manueller Frame-Tick + Looper-Flush +
- * Idle stellt den Draw sicher.
+ * Vor einem Roborazzi-Capture aufrufen. Belegt (16.10.2026, Robolectric 4.17, Roborazzi 1.76): Im Klassenlauf blieb
+ * das **erste** Bild einer Seite etwa jedes zehnte Mal einfarbig (nur der Fensterhintergrund), obwohl Semantik und
+ * View-Layout vollständig waren – die Compose-Ansicht hatte ihren Inhalt noch nicht in den Zeichenpuffer gebracht;
+ * jedes Bild nach einer Recomposition war in über 100 Läufen nie leer, einzeln gestartete Tests ebenfalls nie.
+ * Weder Frame-Ticks allein noch `pixelCopyRenderMode=hardware` halfen; ein `invalidate()` der Compose-View mit
+ * einem weiteren Frame (Haupt-Looper mit Zeitfortschritt, damit der Choreographer-Callback läuft) stellt den
+ * Draw zuverlässig her (zwei Klassenläufe ohne leeres Bild).
  */
 fun ComposeContentTestRule.zeichneFrame() {
     waitForIdle()
+    frame()
+    val ansicht = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+    runOnIdle { ansicht.invalidate() }
+    frame()
+}
+
+/** Ein Frame der Compose-Uhr und eine Frame-Dauer auf dem pausierten Haupt-Looper. */
+private fun ComposeContentTestRule.frame() {
     mainClock.autoAdvance = false
     mainClock.advanceTimeByFrame()
     mainClock.autoAdvance = true
     waitForIdle()
-    Robolectric.flushForegroundThreadScheduler()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME_MS))
     waitForIdle()
 }
+
+/** Dauer eines Frames bei 60 Hz, aufgerundet. */
+private const val FRAME_MS: Long = 17
 
 /**
  * Prüft für jeden Textknoten (Plan §3.1: 200 % Schrift ohne Abschneiden): keine Zeilenbegrenzung

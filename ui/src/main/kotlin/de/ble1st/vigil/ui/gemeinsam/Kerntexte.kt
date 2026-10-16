@@ -66,6 +66,7 @@ object Kerntexte {
         Waechter.SELBSTUPDATE -> R.string.kt_w_selbstupdate
         Waechter.DNS_GESUNDHEIT -> R.string.kt_w_dns_gesundheit
         Waechter.PATCHSTAND -> R.string.kt_w_patchstand
+        Waechter.BOOT_INTEGRITAET -> R.string.kt_w_boot_integritaet
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
