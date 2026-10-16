@@ -16,6 +16,7 @@ import de.ble1st.vigil.kern.ports.SollSpeicher
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.anker.Richtlinienabfluss
 import de.ble1st.vigil.laufzeit.anker.Verteiler
 import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
@@ -55,7 +56,8 @@ class Bootumgebung(
 /**
  * Die Schritte des Boot-Abgleichs in Vigil (Plan §5.4 #49; Warden 11 Schritte, hier 10 – Lockdown/Zero-Trust/Kiosk
  * sind M5/M6-Hooks): (1) Daten und Migration, (2) Selbsttest, (3) Selbstschutz nachziehen (nur wenn im Soll),
- * (4) Soll-Abgleich, (5) Boot-Spur-Wächter #35–#37 (M5 Dl. 2), (6) Vor-Neustart-Sicherheitsprotokoll holen,
+ * (4) Soll-Abgleich, (4a) Policy-Engine-Rückrufe aus dem Direktstart (N14 B-1), (5) Boot-Spur-Wächter #35–#37
+ * (M5 Dl. 2), (6) Vor-Neustart-Sicherheitsprotokoll holen,
  * (7) Takte und – seit M5 –
  * Automaten-Termine neu planen (Alarme überleben keinen Neustart; gesperrt ⇒ Diebstahl-/USB-Sperre setzen),
  * (8) Kiosk fortsetzen (#48, M6: Prüfstelle Kiosk-Boot, Freigabe/Restriktionen nachziehen, Kiosk-Bildschirm),
@@ -69,6 +71,10 @@ object Bootschritte {
         Bootschritt("Selbsttest") { u.selbsttest() },
         Bootschritt("Selbstschutz") { selbstschutz(u) },
         Bootschritt("Soll-Abgleich") { sollAbgleichText(u.abgleich.laufen()) },
+        // N14 B-1: Rückrufe der Policy-Engine aus dem Direktstart (vor der Entsperrung gepuffert) jetzt bewerten.
+        Bootschritt("Richtlinien-Rückrufe aus dem Direktstart") {
+            Richtlinienabfluss.abfliessen(Richtlinienabfluss.puffer(u.context), u.verteiler)
+        },
         Bootschritt("Boot-Spur") { u.bootspur() },
         Bootschritt("Vor-Neustart-Sicherheitsprotokoll", protokollieren = true) { anlass -> vorNeustart(u, anlass) },
         Bootschritt("Takte planen") {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seite Automatik, Abschnitt Diebstahl-Sperre: Kamera bei Sperre abschalten (kern/automatik/Kamerasperre). -->
+    <string name="au_diebstahl_kamera">Kamera bei Sperre abschalten</string>
+    <string name="au_diebstahl_kamera_text">Fotos und Videos bei gesperrtem Gerät werden unterbunden: Vigil schaltet die Kamera zusammen mit der Diebstahl-Sperre für alle Apps ab und beim Entsperren wieder an. Die Kamera-Schnelltaste am Sperrbildschirm und Videoanrufe bei gesperrtem Gerät gehen dann nicht – entsperre dafür. Ist „Kamera sperren“ dauerhaft eingeschaltet, bleibt die Kamera ohnehin aus. Ändern verlangt deine PIN.</string>
+</resources>

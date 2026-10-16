@@ -1,0 +1,163 @@
+package de.ble1st.vigil.laufzeit
+
+import android.app.Application
+import android.app.admin.PolicyUpdateReceiver
+import android.app.admin.PolicyUpdateResult
+import android.app.admin.TargetUser
+import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
+import android.os.UserManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ble1st.vigil.daten.speicher.Richtlinienpuffer
+import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.laufzeit.anker.Direktstart
+import de.ble1st.vigil.laufzeit.anker.RichtlinienEmpfaenger
+import de.ble1st.vigil.laufzeit.anker.Richtlinienabfluss
+import de.ble1st.vigil.laufzeit.anker.Signal
+import de.ble1st.vigil.laufzeit.anker.Systemereignis
+import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
+import de.ble1st.vigil.laufzeit.takt.Richtlinienrueckruf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Application, die jeden Zugriff auf Laufzeit bzw. Strang zählt: im Direktstart darf der Empfänger keinen davon
+ * auslösen (kein CE-Speicher, keine Dienste). Der Strang führt sofort aus.
+ */
+class DirektWirt : Application(), LaufzeitWirt {
+    var zugriffe: Int = 0
+    val signale: MutableList<Systemereignis> = java.util.concurrent.CopyOnWriteArrayList()
+    private val echt: Laufzeit by lazy {
+        Laufzeit(VigilStrang(), Verteiler({ it() }) {}) { error("im Direktstart-Test nicht gebraucht") }
+            .also { l -> l.verteiler.anmelden { signale += it } }
+    }
+    override val laufzeit: Laufzeit
+        get() {
+            zugriffe++
+            return echt
+        }
+}
+
+/** N14 Befund B-1: Puffern im Direktstart, normaler Weg entsperrt, Abfluss nach der Entsperrung, Start-Verschiebung. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = DirektWirt::class)
+class DirektstartTest {
+    private val app = ApplicationProvider.getApplicationContext<DirektWirt>()
+    private val puffer: Richtlinienpuffer get() = Richtlinienabfluss.puffer(app)
+
+    private fun entsperrt(an: Boolean) = shadowOf(app.getSystemService(UserManager::class.java)).setUserUnlocked(an)
+
+    private fun rueckruf(code: Int, name: String = "userRestriction_no_debugging_features") =
+        RichtlinienEmpfaenger().onPolicySetResult(
+            app,
+            name,
+            Bundle().apply { putString(PolicyUpdateReceiver.EXTRA_PACKAGE_NAME, "com.beispiel.privat") },
+            TargetUser.LOCAL_USER,
+            PolicyUpdateResult(code),
+        )
+
+    @Before
+    fun leer() {
+        puffer.entnehmen()
+    }
+
+    @Test
+    fun `Direktstart - nur der DE-Puffer, kein Zugriff auf Laufzeit oder Strang, nie Zusatzangaben`() {
+        entsperrt(false)
+        rueckruf(PolicyUpdateResult.RESULT_POLICY_SET)
+        rueckruf(PolicyUpdateResult.RESULT_FAILURE_CONFLICTING_ADMIN_POLICY, "cameraDisabled </>")
+        assertEquals(0, app.zugriffe)
+        assertTrue(puffer.datei.path.startsWith(app.createDeviceProtectedStorageContext().filesDir.path))
+        val text = puffer.datei.readText()
+        assertFalse(text, text.contains("beispiel"))
+        val inhalt = puffer.entnehmen().getOrThrow()
+        val namen = inhalt.eintraege.map { it.richtlinie }
+        assertEquals(listOf("userRestriction_no_debugging_features", "cameraDisabled"), namen)
+        val codes = inhalt.eintraege.map { it.code }
+        assertEquals(listOf(RichtlinienEmpfaenger.GESETZT, RichtlinienEmpfaenger.KONFLIKT), codes)
+        assertTrue(inhalt.eintraege.all { it.art == RichtlinienEmpfaenger.ERGEBNIS && it.wandMs > 0 })
+    }
+
+    @Test
+    fun `entsperrt - der bisherige Weg, direkt eingereiht, Puffer unberuehrt`() {
+        entsperrt(true)
+        rueckruf(PolicyUpdateResult.RESULT_POLICY_SET)
+        assertTrue(app.zugriffe > 0)
+        val fertig = CountDownLatch(1)
+        app.strang.einreihen { fertig.countDown() }
+        assertTrue(fertig.await(10, TimeUnit.SECONDS))
+        assertEquals(Signal.RICHTLINIE, app.signale.single().signal)
+        assertFalse(puffer.datei.exists())
+    }
+
+    @Test
+    fun `Abfluss - gepufferte Rueckrufe werden wie normale bewertet, mit ursprunglichen Zeiten, danach leer`() {
+        puffer.anhaengen(Richtlinienpuffer.Eintrag("ergebnis", "lockTask", RichtlinienEmpfaenger.GESETZT, 11L, 12L))
+        puffer.anhaengen(
+            Richtlinienpuffer.Eintrag("geaendert", "cameraDisabled", RichtlinienEmpfaenger.AUFGEHOBEN, 21L, 22L),
+        )
+        val befunde = mutableListOf<Waechterbefund>()
+        var abgleiche = 0
+        val uhr = object : Uhr {
+            override fun wandMs(): Long = 5_000L
+
+            override fun laufMs(): Long = 1_000L
+        }
+        val verteiler = Verteiler({ it() }) {}
+        val gesehen = mutableListOf<Systemereignis>()
+        verteiler.anmelden { gesehen += it }
+        val abgleich = {
+            abgleiche++
+            Abgleichbericht(null, null, null)
+        }
+        verteiler.anmelden(Richtlinienrueckruf(abgleich, { befunde += it }, uhr))
+        val text = Richtlinienabfluss.abfliessen(puffer, verteiler)
+        assertEquals("2 abgeflossen, davon 1 nicht „gesetzt“", text)
+        assertEquals(listOf(11L, 21L), gesehen.map { it.wandMs })
+        assertEquals("ja", gesehen.first().zusatz[Richtlinienabfluss.DIREKTSTART])
+        // Nur der aufgehobene Rückruf schreibt eine Zeile und stößt den Soll-Abgleich an.
+        assertTrue(befunde.single().text.contains("cameraDisabled aufgehoben"))
+        assertEquals(22L, befunde.single().laufMs)
+        assertEquals(1, abgleiche)
+        assertEquals("keine", Richtlinienabfluss.abfliessen(puffer, verteiler))
+    }
+
+    @Test
+    fun `Abfluss - unlesbarer Puffer ist ein gescheiterter Schritt, danach wieder leer`() {
+        puffer.datei.parentFile?.mkdirs()
+        puffer.datei.writeText("kaputt")
+        val verteiler = Verteiler({ it() }) {}
+        assertTrue(runCatching { Richtlinienabfluss.abfliessen(puffer, verteiler) }.isFailure)
+        assertEquals("keine", Richtlinienabfluss.abfliessen(puffer, verteiler))
+    }
+
+    @Test
+    fun `Application-Start - im Direktstart verschoben bis USER_UNLOCKED, genau einmal`() {
+        entsperrt(false)
+        var gestartet = 0
+        Direktstart.nachEntsperren(app) { gestartet++ }
+        assertEquals(0, gestartet)
+        entsperrt(true)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, gestartet)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, gestartet)
+        // Entsperrt: sofort, ohne Empfänger.
+        Direktstart.nachEntsperren(app) { gestartet++ }
+        assertEquals(2, gestartet)
+    }
+}

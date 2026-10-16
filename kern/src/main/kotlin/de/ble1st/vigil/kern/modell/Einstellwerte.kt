@@ -56,6 +56,9 @@ enum class Wertmangel {
  *   Hotspot, ein Fremdzugriffsweg bleibt zu; Lockern braucht wie jede Automatik-Einstellung die PIN).
  * @property mikrofonBeiSperre N18: die Diebstahl-Sperre #29 setzt zusätzlich `no_unmute_microphone` (das Mikrofon ist
  *   global stumm) – nicht während eines Anrufs, dann nachgeholt (`kern/automatik/Mikrofonsperre`). Standard aus.
+ * @property kameraBeiSperre Die Diebstahl-Sperre #29 schaltet zusätzlich die Kamera global ab (`camera_dpm` als
+ *   Laufzeitwirkung, `setCameraDisabled`) und beim Entsperren wieder an (`kern/automatik/Kamerasperre`); steht
+ *   `camera_dpm` selbst im Soll, ist die Kamera ohnehin aus und die Einstellung wirkungslos. Standard aus.
  * @property frpKonten E-54 (M7 Dl. 2): Google-**Konto-IDs** für `frp_policy` (`FactoryResetProtectionPolicy`,
  *   numerisch – nicht die E-Mail [Wissen]); ohne Eintrag lässt die Stufe `frp_policy` aus. Höchstens [FRP_KONTEN_MAX].
  * @property organisationsname 0.9.7 (Offen 22): Soll-Wert für `organization_name` – der Name im System-Satz „Dieses
@@ -83,6 +86,7 @@ data class Einstellwerte(
     val funkAusMinuten: Int = FUNK_AUS_STANDARD,
     val hotspotBeiSperre: Boolean = false,
     val mikrofonBeiSperre: Boolean = false,
+    val kameraBeiSperre: Boolean = false,
     val frpKonten: List<String> = emptyList(),
     val organisationsname: String = "",
     val sperrbildschirmText: String = "",
@@ -149,6 +153,7 @@ data class Einstellwerte(
         funkAusMinuten = wahl(basis.funkAusMinuten, neu.funkAusMinuten, funkAusMinuten),
         hotspotBeiSperre = wahl(basis.hotspotBeiSperre, neu.hotspotBeiSperre, hotspotBeiSperre),
         mikrofonBeiSperre = wahl(basis.mikrofonBeiSperre, neu.mikrofonBeiSperre, mikrofonBeiSperre),
+        kameraBeiSperre = wahl(basis.kameraBeiSperre, neu.kameraBeiSperre, kameraBeiSperre),
         frpKonten = wahl(basis.frpKonten, neu.frpKonten, frpKonten),
         organisationsname = wahl(basis.organisationsname, neu.organisationsname, organisationsname),
         sperrbildschirmText = wahl(basis.sperrbildschirmText, neu.sperrbildschirmText, sperrbildschirmText),
@@ -186,7 +191,7 @@ data class Einstellwerte(
         "neustartMinute=$neustartMinute, usbHardware=$usbHardware, fehlversuchSchwelle=$fehlversuchSchwelle, " +
         "simNotschalter=$simNotschalter, offlineSchwellen=$offlineSchwellen, funkAusWlan=$funkAusWlan, " +
         "funkAusBt=$funkAusBt, funkAusMinuten=$funkAusMinuten, hotspotBeiSperre=$hotspotBeiSperre, " +
-        "mikrofonBeiSperre=$mikrofonBeiSperre, frpKonten=${frpKonten.size} Konten, " +
+        "mikrofonBeiSperre=$mikrofonBeiSperre, kameraBeiSperre=$kameraBeiSperre, frpKonten=${frpKonten.size} Konten, " +
         "organisationsname=${Anzeigetexte.vermerk(organisationsname)}, " +
         "sperrbildschirmText=${Anzeigetexte.vermerk(sperrbildschirmText)})"
 

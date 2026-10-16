@@ -4,6 +4,7 @@ import android.os.Looper
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.LaufzeitAnwendung
 import de.ble1st.vigil.laufzeit.Sitzungsende
+import de.ble1st.vigil.laufzeit.anker.Direktstart
 import de.ble1st.vigil.laufzeit.kachel.KachelWirt
 import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
 import de.ble1st.vigil.laufzeit.takt.FristWirt
@@ -43,6 +44,12 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
 
     override fun onCreate() {
         super.onCreate()
+        // N14 B-1: startet Android den Prozess im Direktstart (Policy-Engine-Rückruf vor der Entsperrung), entsteht
+        // nichts aus dem CE-Speicher – der Start folgt bei ACTION_USER_UNLOCKED.
+        Direktstart.nachEntsperren(this, ::starten)
+    }
+
+    private fun starten() {
         // V-M3-06: Display aus oder Hintergrund beendet jede Frische – eine Sitzung ist nie Nachweis. Ohne gebaute
         // Dienste gibt es noch keinen Nachweis, der verfallen könnte.
         Sitzungsende { if (bau.isInitialized()) dienste.frischePin.verfallen() }.anmelden(this)

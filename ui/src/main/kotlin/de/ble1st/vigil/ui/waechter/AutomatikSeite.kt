@@ -213,6 +213,16 @@ private fun DiebstahlAbschnitt(s: Automatikstand, aktiv: Boolean, b: Automatikbe
                 aktiv = aktiv,
                 modifier = Modifier.testTag("au_diebstahl_mikrofon"),
             )
+            // Kamera bei Sperre aus (Kamerasperre; Verschärfung und Lockern wie jede Automatik-Einstellung mit PIN).
+            Trennlinie()
+            SchalterZeile(
+                titel = stringResource(R.string.au_diebstahl_kamera),
+                beschreibung = stringResource(R.string.au_diebstahl_kamera_text),
+                an = w.kameraBeiSperre,
+                onAenderung = { b.werte(w.copy(kameraBeiSperre = it)) },
+                aktiv = aktiv,
+                modifier = Modifier.testTag("au_diebstahl_kamera"),
+            )
         }
     }
 }

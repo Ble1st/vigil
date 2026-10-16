@@ -150,6 +150,8 @@ class WerteSpeicher(datei: File) {
         val hotspotBeiSperre: Boolean = false,
         /** N18: Mikrofon bei Sperre stummschalten; fehlt in älteren Dateien ⇒ aus. */
         val mikrofonBeiSperre: Boolean = false,
+        /** Kamera bei Sperre abschalten (`kern/automatik/Kamerasperre`); fehlt in älteren Dateien ⇒ aus. */
+        val kameraBeiSperre: Boolean = false,
         /** E-54 (M7 Dl. 2); fehlt in älteren Dateien ⇒ leer. */
         val frpKonten: List<String> = emptyList(),
         /**
@@ -182,6 +184,7 @@ class WerteSpeicher(datei: File) {
             funkAusMinuten = funkAusMinuten,
             hotspotBeiSperre = hotspotBeiSperre,
             mikrofonBeiSperre = mikrofonBeiSperre,
+            kameraBeiSperre = kameraBeiSperre,
             frpKonten = frpKonten,
             organisationsname = Anzeigetexte.gelesenerName(organisationsname).orEmpty(),
             sperrbildschirmText = Anzeigetexte.gelesenerText(sperrbildschirmText).orEmpty(),
@@ -207,6 +210,7 @@ class WerteSpeicher(datei: File) {
                 w.funkAusMinuten,
                 w.hotspotBeiSperre,
                 w.mikrofonBeiSperre,
+                w.kameraBeiSperre,
                 w.frpKonten,
                 w.organisationsname,
                 w.sperrbildschirmText,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Automation page, theft lock section: turn off the camera when locked (kern/automatik/Kamerasperre). -->
+    <string name="au_diebstahl_kamera">Turn off the camera when locked</string>
+    <string name="au_diebstahl_kamera_text">Photos and videos while the device is locked are prevented: Vigil turns off the camera for all apps together with the theft lock and turns it back on when you unlock. The camera shortcut on the lock screen and video calls while locked then don\'t work – unlock for them. If “Block camera” is permanently on, the camera stays off anyway. Changing this requires your PIN.</string>
+</resources>

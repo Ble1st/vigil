@@ -25,6 +25,9 @@ object Automatikwerte {
         if (alt.mikrofonBeiSperre != neu.mikrofonBeiSperre) {
             add("Mikrofon bei Sperre stummschalten ${anAus(neu.mikrofonBeiSperre)}")
         }
+        if (alt.kameraBeiSperre != neu.kameraBeiSperre) {
+            add("Kamera bei Sperre abschalten ${anAus(neu.kameraBeiSperre)}")
+        }
     }.sorted()
 
     /** Alarme, deren Zeitpunkt vom geänderten Wert abhängt – sie werden verworfen und mit dem neuen Wert geplant. */
