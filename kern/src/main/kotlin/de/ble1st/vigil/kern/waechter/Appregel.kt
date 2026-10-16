@@ -30,6 +30,15 @@ enum class Appregel(val waehlbar: Set<Appzustand>, val l3: Boolean) {
 
     /** Vertrauen: `ERLAUBT` = vertraut (Lockerung, mit PIN), `STANDARD` = Vertrauen entzogen (Verschärfung). */
     VERTRAUEN(setOf(Appzustand.ERLAUBT, Appzustand.STANDARD), l3 = false),
+
+    /** Mobilfunkdaten: `VERBOTEN` = gemessene Netze gesperrt (Verschärfung), `STANDARD` = aufgehoben (PIN). */
+    MOBILDATEN(setOf(Appzustand.VERBOTEN, Appzustand.STANDARD), l3 = true),
+
+    /**
+     * Browser härten (nur `Browserhaertung.PAKETE`): `VERBOTEN` = Profil gesetzt, `STANDARD` = zurückgenommen
+     * (PIN).
+     */
+    BROWSER(setOf(Appzustand.VERBOTEN, Appzustand.STANDARD), l3 = true),
     ;
 
     /** Lockert der Wechsel nach [ziel] (frischer Nachweis, nur Oberfläche), statt zu verschärfen? */
@@ -37,6 +46,7 @@ enum class Appregel(val waehlbar: Set<Appzustand>, val l3: Boolean) {
         AUSFUEHREN -> ziel == Appzustand.ERLAUBT
         RECHT -> ziel == Appzustand.STANDARD
         VERTRAUEN -> ziel == Appzustand.ERLAUBT
+        MOBILDATEN, BROWSER -> ziel == Appzustand.STANDARD
     }
 }
 

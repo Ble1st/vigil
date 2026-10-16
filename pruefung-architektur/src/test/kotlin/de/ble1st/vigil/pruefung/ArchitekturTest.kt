@@ -414,6 +414,9 @@ class ArchitekturTest {
         )
         assertTrue(PAKETWIRKUNG.containsMatchIn(nurCode("u.geraet.pausieren(pakete, true)")))
         assertFalse(PAKETWIRKUNG.containsMatchIn(nurCode("// geraet.pausieren(x)\noverride fun pausieren(a: Int)")))
+        assertTrue(PAKETWIRKUNG.containsMatchIn(nurCode("u.geraet.mobildatenSchreiben(neu)")))
+        assertTrue(PAKETWIRKUNG.containsMatchIn(nurCode("z.appRestriktionenSetzen(paket, werte)")))
+        assertTrue(SYSTEMAUFRUF_PAKETE.containsMatchIn(nurCode("dpm.setApplicationRestrictions(admin, p, b)")))
     }
 
     /**
@@ -746,12 +749,28 @@ class ArchitekturTest {
          */
         const val SELBSTGEWAEHRUNG = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Selbstgewaehrung.kt"
 
-        /** Die dünne DPM-Hülle: einzige Stelle für `setPackagesSuspended`/`setPermissionGrantState` an fremden Apps. */
+        /**
+         * Die dünne DPM-Hülle: einzige Stelle für `setPackagesSuspended`/`setPermissionGrantState` an fremden Apps,
+         * seit dem Pro-App-Menü auch `setMeteredDataDisabledPackages` (Mobilfunkdaten je App) und
+         * `setApplicationRestrictions` (Browser härten, Managed Configuration).
+         */
         const val DPM_HUELLE = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/AndroidDpmZugriff.kt"
 
         /** Aufruf am Port `Paketgeraet` bzw. an der Hülle: `x.pausieren(`, `x.rechte(`, `x.rechtSetzen(`. */
-        val SYSTEMAUFRUF_PAKETE = Regex("""\b(setPackagesSuspended|setPermissionGrantState)\s*\(""")
-        val PAKETWIRKUNG = Regex("""\.\s*(pausieren|rechte|rechtSetzen)\s*\(""")
+        val SYSTEMAUFRUF_PAKETE = Regex(
+            """\b(setPackagesSuspended|setPermissionGrantState|setMeteredDataDisabledPackages|""" +
+                """setApplicationRestrictions)\s*\(""",
+        )
+
+        /**
+         * Positivliste der Paketwirkung: `x.pausieren(`, `x.rechte(`, `x.rechtSetzen(`, Mobilfunkdaten
+         * (`x.mobildatenSchreiben(`, Hülle `x.mobildatenListeSetzen(`) und Browser-Härtung (`x.browserSchreiben(`,
+         * Hülle `x.appRestriktionenSetzen(`) – nur in [PAKETWIRKUNG_ERLAUBT].
+         */
+        val PAKETWIRKUNG = Regex(
+            """\.\s*(pausieren|rechte|rechtSetzen|mobildatenSchreiben|mobildatenListeSetzen|browserSchreiben|""" +
+                """appRestriktionenSetzen)\s*\(""",
+        )
         val PAKETWIRKUNG_ERLAUBT = listOf(
             "/kern/src/main/kotlin/de/ble1st/vigil/kern/aenderung/Paketpfad.kt",
             "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Pakete.kt",

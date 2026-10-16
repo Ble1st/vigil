@@ -90,7 +90,7 @@ class PaketpfadTest {
         assertEquals("Wirkung fehlgeschlagen: org.b", e.abbruch)
         assertEquals(setOf("org.a"), w.apps.stand.pausiert)
         val ergebnisse = w.protokoll.zeilen.filter { it.art == Zeilenart.SCHRITT }.associate { it.text to it.ergebnis }
-        assertEquals(Schrittergebnis.FEHLER.name, ergebnisse["org.b pausieren"])
+        assertEquals(Schrittergebnis.FEHLER.name, ergebnisse["org.b pausieren – von Android abgelehnt"])
         assertEquals(Schrittergebnis.GESETZT.name, ergebnisse["org.a pausieren"])
     }
 

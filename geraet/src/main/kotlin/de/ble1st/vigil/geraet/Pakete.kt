@@ -3,9 +3,10 @@ package de.ble1st.vigil.geraet
 import de.ble1st.vigil.kern.ports.Paketgeraet
 
 /**
- * **Apps am Gerät** (Port `Paketgeraet`, M4 Dl. 3): Pausieren (`setPackagesSuspended`) und gefährliche Rechte
- * entziehen bzw. zurückgeben (`setPermissionGrantState` **DENIED/DEFAULT, nie GRANTED**). Aufgerufen nur vom
- * Änderungspfad (`kern/aenderung/Paketpfad`) – Zero-Trust #12, Berechtigungs-Wächter #15, Reaktionen
+ * **Apps am Gerät** (Port `Paketgeraet`, M4 Dl. 3): Pausieren (`setPackagesSuspended`), gefährliche Rechte
+ * entziehen bzw. zurückgeben (`setPermissionGrantState` **DENIED/DEFAULT, nie GRANTED**), Mobilfunkdaten sperren
+ * (`setMeteredDataDisabledPackages`) und Browser härten (`setApplicationRestrictions`, Pro-App-Menü). Aufgerufen
+ * nur vom Änderungspfad (`kern/aenderung/Paketpfad`) – Zero-Trust #12, Berechtigungs-Wächter #15, Reaktionen
  * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN`. Die Prüfstelle (L3: kritische und Notfall-Pakete) hat **vorher** erlaubt;
  * Android lehnt zusätzlich eigene Schutzpakete ab (Admin, Launcher, Installer, Standard-Dialer …).
  *
@@ -60,6 +61,26 @@ class Pakete(private val z: DpmZugriff) : Paketgeraet {
                 if (entziehen) "verweigert" else "zurückgegeben"
         }
         angenommen
+    }
+
+    /** Mobilfunkdaten-Sperrliste; `null` = nicht lesbar (nie „leer“). */
+    override fun mobildatenListe(): Set<String>? = runCatching { z.mobildatenListe().toSortedSet() }.getOrNull()
+
+    /** Ganze Liste schreiben (Vereinigung/Differenz bildet `Paketpfad`); Ergebnis: von Android abgelehnte Pakete. */
+    override fun mobildatenSchreiben(pakete: Set<String>): Result<Set<String>> = runCatching {
+        pruefen()
+        z.mobildatenListeSetzen(pakete.sorted()).toSortedSet()
+    }
+
+    /** App-Restriktionen als Werte; `null` = nicht lesbar. */
+    override fun browserRestriktionen(paket: String): Map<String, Any>? =
+        runCatching { z.appRestriktionen(paket) }.getOrNull()
+
+    /** Ganzes Bündel schreiben; nicht übersetzbare Werte (z. B. [Fremdwert]) ⇒ Fehler **vor** dem Setzen. */
+    override fun browserSchreiben(paket: String, werte: Map<String, Any>): Result<Unit> = runCatching {
+        pruefen()
+        Browserbuendel.pruefen(werte)
+        z.appRestriktionenSetzen(paket, werte)
     }
 
     companion object {

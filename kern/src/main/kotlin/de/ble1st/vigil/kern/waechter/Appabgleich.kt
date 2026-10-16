@@ -30,8 +30,9 @@ data class Appabgleichsbericht(
 
 /**
  * **App-Abgleich** (Pro-App-Menü Paket 2; läuft im Lauf der App-Prüfung – Dienststart, 6 h, Paket-Signale): liest
- * das **Ist** je Paket (pausiert, Recht verweigert) über [Appistleser] und vergleicht es mit dem Soll
- * (`Appstand.pausiert`, `Appstand.entzogen`) und dem Merker `Appstand.offen`. **Nur verschärfend – nie lockern:**
+ * das **Ist** je Paket (pausiert, Recht verweigert, Mobilfunkdaten gesperrt, Browser gehärtet) über [Appistleser] und
+ * vergleicht es mit dem Soll (`Appstand.pausiert`, `entzogen`, `mobildatenGesperrt`, `browserGehaertet`) und dem
+ * Merker `Appstand.offen`. **Nur verschärfend – nie lockern:**
  *
  * * Soll verboten, Ist erlaubt (von Hand entpausiert, Recht neu erteilt, Vorgang halb gelaufen) ⇒ die Verschärfung
  *   wird über den einen Pfad **erneut gesetzt** ([verschaerfen], Herkunft Reaktion: Prüfstelle L3, Selbsttest,
@@ -94,6 +95,14 @@ class AppAbgleich(
     private fun pruefungen(stand: Appstand, je: Map<String, App>): List<Pruefung> {
         val eigen = q.eigenesPaket
         val liste = mutableListOf<Pruefung>()
+        // Die Mobilfunkdaten-Liste ist eine Liste für alle Pakete: einmal je Lauf lesen, nur wenn gebraucht.
+        mobilliste = lazy { runCatching { ist.mobildatenListe() }.getOrNull() }
+        stand.mobildatenGesperrt.filter { it in je && it != eigen }.forEach { p ->
+            liste += Pruefung(p, Appregel.MOBILDATEN, null, soll = true, ist = mobilGesperrt(p))
+        }
+        stand.browserGehaertet.filter { it in je && it != eigen }.forEach { p ->
+            liste += Pruefung(p, Appregel.BROWSER, null, soll = true, ist = gehaertet(p))
+        }
         stand.pausiert.filter { it in je && it != eigen }.forEach { p ->
             liste += Pruefung(p, Appregel.AUSFUEHREN, null, soll = true, ist = pausiert(p))
         }
@@ -111,6 +120,18 @@ class AppAbgleich(
 
     private fun pausiert(paket: String): Boolean? = runCatching { ist.pausiert(paket) }.getOrNull()
 
+    private var mobilliste: Lazy<Set<String>?> = lazyOf(null)
+
+    private fun mobilGesperrt(paket: String): Boolean? = mobilliste.value?.let { paket in it }
+
+    /** Hält der Browser das volle Profil? `null` = nicht lesbar (oder kein unterstützter Browser). */
+    private fun gehaertet(paket: String): Boolean? =
+        runCatching { ist.browserRestriktionen(paket) }.getOrNull()?.let { Browserhaertung.gehaertet(paket, it) }
+
+    /** Steht **irgendein** Profilschlüssel (eine Härtung lief halb)? `null` = nicht lesbar. */
+    private fun teilweiseGehaertet(paket: String): Boolean? =
+        runCatching { ist.browserRestriktionen(paket) }.getOrNull()?.let { Browserhaertung.restVorhanden(paket, it) }
+
     private fun verweigert(paket: String, recht: String): Boolean? =
         runCatching { ist.rechtVerweigert(paket, recht) }.getOrNull()
 
@@ -125,6 +146,12 @@ class AppAbgleich(
                 Pruefung(app.paket, m.regel, r, soll = false, ist = verweigert(app.paket, r))
             }
         }
+        m.regel == Appregel.MOBILDATEN && app.paket !in stand.mobildatenGesperrt ->
+            listOf(Pruefung(app.paket, m.regel, null, soll = false, ist = mobilGesperrt(app.paket)))
+        // Halb gelaufene Härtung: schon ein Profilschlüssel genügt zum Nachziehen ins Soll – der nächste Lauf setzt
+        // dann das volle Profil (verschärfend), statt einen Rest stehen zu lassen.
+        m.regel == Appregel.BROWSER && app.paket !in stand.browserGehaertet ->
+            listOf(Pruefung(app.paket, m.regel, null, soll = false, ist = teilweiseGehaertet(app.paket)))
         else -> emptyList()
     }
 
@@ -133,10 +160,11 @@ class AppAbgleich(
     /** Eine Verschärfung je Paket über den Pfad (Herkunft Reaktion); nie eine Lockerung. */
     private fun erneutSetzen(liste: List<Pruefung>): Ausgang {
         val paket = liste.first().paket
-        val auftrag: Auftrag.Appauftrag = if (liste.first().regel == Appregel.AUSFUEHREN) {
-            Auftrag.Pakete(setOf(paket), pausieren = true, herkunft = Herkunft.REAKTION)
-        } else {
-            Auftrag.Rechte(paket, liste.mapNotNullTo(sortedSetOf()) { it.recht }, true, Herkunft.REAKTION)
+        val auftrag: Auftrag.Appauftrag = when (liste.first().regel) {
+            Appregel.AUSFUEHREN -> Auftrag.Pakete(setOf(paket), pausieren = true, herkunft = Herkunft.REAKTION)
+            Appregel.MOBILDATEN -> Auftrag.Mobildaten(paket, sperren = true, herkunft = Herkunft.REAKTION)
+            Appregel.BROWSER -> Auftrag.Browser(paket, haerten = true, herkunft = Herkunft.REAKTION)
+            else -> Auftrag.Rechte(paket, liste.mapNotNullTo(sortedSetOf()) { it.recht }, true, Herkunft.REAKTION)
         }
         return when (val e = runCatching { verschaerfen(auftrag) }.getOrNull()) {
             is Ergebnis.Ausgefuehrt -> if (e.abbruch == null && e.sollBestaetigt) Ausgang.OK else Ausgang.GESCHEITERT
@@ -152,6 +180,8 @@ class AppAbgleich(
      */
     private fun speichern(nachziehen: List<Pruefung>, loeschen: Set<String>): Boolean {
         val pausieren = nachziehen.filter { it.regel == Appregel.AUSFUEHREN }.mapTo(sortedSetOf()) { it.paket }
+        val mobil = nachziehen.filter { it.regel == Appregel.MOBILDATEN }.mapTo(sortedSetOf()) { it.paket }
+        val browser = nachziehen.filter { it.regel == Appregel.BROWSER }.mapTo(sortedSetOf()) { it.paket }
         val rechte = nachziehen.filter { it.regel == Appregel.RECHT }
             .groupBy({ it.paket }, { it.recht.orEmpty() }).mapValues { (_, r) -> r.toSortedSet() }
         runCatching {
@@ -163,12 +193,15 @@ class AppAbgleich(
                     pausiert = s.pausiert + pausieren,
                     freigegeben = s.freigegeben - pausieren,
                     entzogen = entzogen,
+                    mobildatenGesperrt = s.mobildatenGesperrt + mobil,
+                    browserGehaertet = s.browserGehaertet + browser,
                     offen = s.offen - loeschen,
                 )
             }
         }
         val neu = runCatching { q.stand() }.getOrNull() ?: return false
         return neu.offen.none { it in loeschen } && neu.pausiert.containsAll(pausieren) &&
+            neu.mobildatenGesperrt.containsAll(mobil) && neu.browserGehaertet.containsAll(browser) &&
             rechte.all { (p, r) -> neu.entzogen[p].orEmpty().containsAll(r) }
     }
 

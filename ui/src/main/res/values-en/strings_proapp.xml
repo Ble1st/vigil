@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps: per-app menu – block mobile data per app and harden browsers (managed configuration) -->
+    <string name="proapp_mobildaten">Mobile data</string>
+    <string name="proapp_mobildaten_regel">Network over mobile data</string>
+    <string name="proapp_mobildaten_hinweis">Only on mobile data and metered Wi-Fi; on your home Wi-Fi the app still has network access. Blocking needs no PIN, allowing again needs the PIN.</string>
+    <string name="proapp_mobildaten_sperren">Block mobile data</string>
+    <string name="proapp_mobildaten_freigeben">Allow mobile data (with PIN)</string>
+    <string name="proapp_zustand_gesperrt">Blocked</string>
+    <string name="proapp_browser">Harden browser</string>
+    <string name="proapp_browser_regel">Hardening profile</string>
+    <string name="proapp_browser_hinweis">Vigil sets a fixed profile: no password manager, no autofill for addresses and cards, no sign-in and sync in the browser, no usage statistics, no search suggestions, HTTPS only, third-party cookies blocked, notifications blocked, location only on request, no developer tools. Incognito, Safe Browsing and translation stay your choice.</string>
+    <string name="proapp_browser_hinweis_wirkung">Only works with Chromium browsers (Chrome, Vanadium, Brave, Vivaldi, Edge …) – the Firefox family has no such policies on Android. Restart the browser afterwards; chrome://policy shows what it applied. Hardening needs no PIN, undoing it needs the PIN.</string>
+    <string name="proapp_browser_haerten">Harden browser</string>
+    <string name="proapp_browser_zuruecknehmen">Undo hardening (with PIN)</string>
+    <string name="proapp_zustand_gehaertet">Hardened</string>
+    <!-- System apps in the per-app menu -->
+    <string name="proapp_filter_system">System</string>
+    <string name="proapp_system_app">System app</string>
+    <string name="proapp_system_titel">System apps (%1$d)</string>
+    <string name="proapp_system_pausieren">System app – suspending it can disrupt device functions; emergency, telephony and system packages are protected.</string>
+    <string name="proapp_system_rechte">System app: Vigil does not deny permissions here – Android refuses that for system permissions, and a revoked permission of a system component can silently break device functions.</string>
+</resources>

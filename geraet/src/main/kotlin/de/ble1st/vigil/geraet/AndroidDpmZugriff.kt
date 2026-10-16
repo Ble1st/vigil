@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import android.os.UserManager
 import android.provider.Settings
@@ -351,6 +352,33 @@ class AndroidDpmZugriff(context: Context) : DpmZugriff {
             DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
         }
         return dpm.setPermissionGrantState(admin, paket, recht, zustand)
+    }
+
+    override fun mobildatenListe(): List<String> = dpm.getMeteredDataDisabledPackages(admin)
+
+    override fun mobildatenListeSetzen(pakete: List<String>): List<String> =
+        dpm.setMeteredDataDisabledPackages(admin, pakete)
+
+    override fun appRestriktionen(paket: String): Map<String, Any> {
+        val b = dpm.getApplicationRestrictions(admin, paket)
+        // Bundle.get(String): der Typ fremder Schlüssel ist vorher unbekannt, typisierte Getter bräuchten ihn.
+        @Suppress("DEPRECATION")
+        return Browserbuendel.lesen(b.keySet()) { k -> b.get(k) }
+    }
+
+    override fun appRestriktionenSetzen(paket: String, werte: Map<String, Any>) {
+        val b = Bundle()
+        Browserbuendel.uebertragen(
+            werte,
+            object : Buendelziel {
+                override fun wahrheit(schluessel: String, wert: Boolean) = b.putBoolean(schluessel, wert)
+
+                override fun zahl(schluessel: String, wert: Int) = b.putInt(schluessel, wert)
+
+                override fun text(schluessel: String, wert: String) = b.putString(schluessel, wert)
+            },
+        )
+        dpm.setApplicationRestrictions(admin, paket, b)
     }
 
     override fun bootZaehler(): Long = runCatching {

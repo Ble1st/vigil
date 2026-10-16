@@ -49,11 +49,15 @@ class AppregisterTest {
                 Appeintrag("org.p", Appregel.RECHT, kamera, Appzustand.VERBOTEN, Regelquelle.APP),
                 Appeintrag("org.p", Appregel.RECHT, kontakte, Appzustand.STANDARD, Regelquelle.GLOBAL),
                 Appeintrag("org.p", Appregel.VERTRAUEN, null, Appzustand.STANDARD, Regelquelle.GLOBAL),
+                Appeintrag("org.p", Appregel.MOBILDATEN, null, Appzustand.STANDARD, Regelquelle.GLOBAL),
             ),
             p,
         )
         assertEquals(Appzustand.ERLAUBT, Appregister.eintraege(stand, "org.f").first().zustand)
-        assertEquals(Appzustand.ERLAUBT, Appregister.eintraege(stand, "org.v").last().zustand)
+        assertEquals(
+            Appzustand.ERLAUBT,
+            Appregister.eintraege(stand, "org.v").single { it.regel == Appregel.VERTRAUEN }.zustand,
+        )
         val leer = Appregister.eintraege(stand, "org.x")
         assertTrue(leer.all { it.zustand == Appzustand.STANDARD && it.quelle == Regelquelle.GLOBAL })
     }
@@ -69,6 +73,7 @@ class AppregisterTest {
             entzogen = pakete.filter { it.rechte.isNotEmpty() }.associate { it.name to it.rechte },
             signaturen = mapOf("org.sig" to "AB"),
             offen = setOf("org.x#AUSFUEHREN"),
+            mobildatenGesperrt = pakete.filter { it.vertraut != it.pausiert }.mapTo(sortedSetOf()) { it.name },
         )
         val namen = pakete.map { it.name }.toSet()
         val eintraege = namen.flatMap { Appregister.eintraege(stand, it) }
@@ -142,14 +147,44 @@ class AppregisterTest {
     }
 
     @Test
+    fun `Mobilfunkdaten und Browser - Zeilen, Auftraege, verlustfreie Abbildung`() {
+        val chrome = "com.android.chrome"
+        val m = sicht().zeile(Appregel.MOBILDATEN)
+        assertEquals(Appzustand.STANDARD, m.zustand)
+        assertEquals(setOf(Appzustand.VERBOTEN), m.waehlbar)
+        val gesperrt = sicht().copy(mobildatenSoll = true, mobildatenIst = false).zeile(Appregel.MOBILDATEN)
+        assertEquals(setOf(Appzustand.STANDARD), gesperrt.waehlbar)
+        assertTrue(gesperrt.abweichend && gesperrt.ueberschrieben)
+        // nur am Gerät gesperrt (halber Vorgang): Anzeige ohne Aktion
+        assertTrue(sicht().copy(mobildatenIst = true).zeile(Appregel.MOBILDATEN).waehlbar.isEmpty())
+        assertTrue(sicht(geschuetzt = true).zeile(Appregel.MOBILDATEN).waehlbar.isEmpty())
+        // „Browser härten“ nur bei unterstützten Browsern
+        assertTrue(Appregister.zeilen(sicht()).none { it.regel == Appregel.BROWSER })
+        val b = sicht().copy(paket = chrome, browserSoll = true, browserIst = true).zeile(Appregel.BROWSER)
+        assertEquals(Appzustand.VERBOTEN, b.zustand)
+        assertEquals(setOf(Appzustand.STANDARD), b.waehlbar)
+        assertEquals(null, Appregister.auftrag("org.a", Appregel.BROWSER, null, Appzustand.VERBOTEN))
+        assertEquals(
+            Auftrag.Mobildaten("org.a", sperren = true, herkunft = Herkunft.OBERFLAECHE),
+            Appregister.auftrag("org.a", Appregel.MOBILDATEN, null, Appzustand.VERBOTEN),
+        )
+        val stand = Appstand(mobildatenGesperrt = setOf(chrome, "org.a"), browserGehaertet = setOf(chrome))
+        val e = Appregister.eintraege(stand, chrome)
+        assertEquals(stand, Appregister.anwenden(stand, e))
+        assertEquals(Appstand(mobildatenGesperrt = setOf("org.a")), Appregister.anwenden(stand, e.map {
+            it.copy(zustand = Appzustand.STANDARD, quelle = Regelquelle.GLOBAL)
+        }))
+    }
+
+    @Test
     fun `Vertrauen und Reihenfolge der Zeilen`() {
         val z = Appregister.zeilen(sicht(vertraut = true))
         assertEquals(
-            listOf(Appregel.AUSFUEHREN, Appregel.RECHT, Appregel.RECHT, Appregel.VERTRAUEN),
+            listOf(Appregel.AUSFUEHREN, Appregel.RECHT, Appregel.RECHT, Appregel.VERTRAUEN, Appregel.MOBILDATEN),
             z.map { it.regel },
         )
         assertEquals(listOf(kamera, kontakte).sorted(), z.mapNotNull { it.parameter })
-        val v = z.last()
+        val v = z.single { it.regel == Appregel.VERTRAUEN }
         assertEquals(Appzustand.ERLAUBT, v.zustand)
         assertEquals(setOf(Appzustand.STANDARD), v.waehlbar)
         assertEquals(setOf(Appzustand.ERLAUBT), sicht().zeile(Appregel.VERTRAUEN).waehlbar)
@@ -198,7 +233,8 @@ class AppregisterTest {
         // Jeder wählbare Zielzustand hat einen Auftrag, dessen `lockert` zur Regel passt.
         Appregel.entries.forEach { r ->
             r.waehlbar.forEach { z ->
-                val a = Appregister.auftrag("org.a", r, kontakte.takeIf { r == Appregel.RECHT }, z)!!
+                val paket = if (r == Appregel.BROWSER) "com.android.chrome" else "org.a"
+                val a = Appregister.auftrag(paket, r, kontakte.takeIf { r == Appregel.RECHT }, z)!!
                 assertEquals(r.lockert(z), a.lockert) { "$r $z" }
             }
         }

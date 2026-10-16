@@ -11,6 +11,12 @@ import de.ble1st.vigil.kern.ports.Appstand
  * @property pausiertIst Android meldet sie als pausiert (`null` = nicht lesbar).
  * @property geschuetzt die Prüfstelle (L3) verweigert jede Verschärfung (Notfall, Telefon, Startbildschirm …): die
  *   Seite bietet dann keine Verschärfung an, statt eine Ablehnung zu erzeugen.
+ * @property mobildatenSoll Vigil sperrt ihr Mobilfunkdaten (`Appstand.mobildatenGesperrt`).
+ * @property mobildatenIst Android führt sie in `getMeteredDataDisabledPackages` (`null` = nicht lesbar).
+ * @property browserSoll Vigil hat sie als Browser gehärtet (`Appstand.browserGehaertet`).
+ * @property browserIst das gelesene Bündel hält das volle Profil (`null` = nicht lesbar oder kein Browser).
+ * @property system vorinstallierte System-App (`FLAG_SYSTEM`/`FLAG_UPDATED_SYSTEM_APP`): Pausieren und
+ *   Mobilfunkdaten ja (L3 schützt die kritischen Pakete), **Rechte verweigern nein** – siehe [Appregister].
  */
 data class Appsicht(
     val paket: String,
@@ -22,6 +28,11 @@ data class Appsicht(
     val gewaehrt: Set<String>,
     val entzogen: Set<String>,
     val geschuetzt: Boolean = false,
+    val mobildatenSoll: Boolean = false,
+    val mobildatenIst: Boolean? = null,
+    val browserSoll: Boolean = false,
+    val browserIst: Boolean? = null,
+    val system: Boolean = false,
 )
 
 /**
@@ -97,7 +108,18 @@ object Appregister {
                 )
             }
             add(Appeintrag(paket, Appregel.VERTRAUEN, null, vertrauen.first, vertrauen.second))
+            add(einschraenkung(paket, Appregel.MOBILDATEN, paket in stand.mobildatenGesperrt))
+            if (Browserhaertung.unterstuetzt(paket)) {
+                add(einschraenkung(paket, Appregel.BROWSER, paket in stand.browserGehaertet))
+            }
         }
+    }
+
+    /** Eine Ja/Nein-Einschränkung (Mobilfunkdaten, Browser): im Soll ⇒ VERBOTEN/APP, sonst STANDARD/GLOBAL. */
+    private fun einschraenkung(paket: String, regel: Appregel, imSoll: Boolean): Appeintrag = if (imSoll) {
+        Appeintrag(paket, regel, null, Appzustand.VERBOTEN, Regelquelle.APP)
+    } else {
+        Appeintrag(paket, regel, null, Appzustand.STANDARD, Regelquelle.GLOBAL)
     }
 
     /**
@@ -111,6 +133,8 @@ object Appregister {
             freigegeben = stand.freigegeben - pakete,
             vertraut = stand.vertraut - pakete,
             entzogen = stand.entzogen - pakete,
+            mobildatenGesperrt = stand.mobildatenGesperrt - pakete,
+            browserGehaertet = stand.browserGehaertet - pakete,
         )
         eintraege.filter { it.quelle == Regelquelle.APP }.forEach { e -> neu = einzeln(neu, e) }
         return neu
@@ -123,11 +147,23 @@ object Appregister {
         e.regel == Appregel.VERTRAUEN && e.zustand == Appzustand.ERLAUBT -> s.copy(vertraut = s.vertraut + e.paket)
         e.regel == Appregel.RECHT && e.zustand == Appzustand.VERBOTEN && e.parameter != null ->
             s.copy(entzogen = s.entzogen + (e.paket to s.entzogen[e.paket].orEmpty() + e.parameter))
+        e.zustand == Appzustand.VERBOTEN -> einschraenkungAnwenden(s, e)
         else -> s
     }
 
-    /** Die Zeilen der Detailseite: Ausführen, je Recht, Vertrauen – aus dem Register, nicht aus festen Knöpfen. */
-    fun zeilen(s: Appsicht): List<Appregelzeile> = listOf(ausfuehren(s)) + rechte(s) + vertrauen(s)
+    /** Mobilfunkdaten/Browser: VERBOTEN ⇒ Paket in die passende Soll-Menge. */
+    private fun einschraenkungAnwenden(s: Appstand, e: Appeintrag): Appstand = when (e.regel) {
+        Appregel.MOBILDATEN -> s.copy(mobildatenGesperrt = s.mobildatenGesperrt + e.paket)
+        Appregel.BROWSER -> s.copy(browserGehaertet = s.browserGehaertet + e.paket)
+        else -> s
+    }
+
+    /**
+     * Die Zeilen der Detailseite: Ausführen, je Recht, Vertrauen, Mobilfunkdaten und – nur bei unterstützten
+     * Chromium-Browsern – Browser härten; aus dem Register, nicht aus festen Knöpfen.
+     */
+    fun zeilen(s: Appsicht): List<Appregelzeile> =
+        listOf(ausfuehren(s)) + rechte(s) + vertrauen(s) + mobildaten(s) + listOfNotNull(browser(s))
 
     /** Zeilen mit Soll/Ist-Widerspruch (Konflikt-Chip). */
     fun abweichungen(s: Appsicht): List<Appregelzeile> = zeilen(s).filter { it.abweichend }
@@ -167,8 +203,11 @@ object Appregister {
         val waehlbar = when {
             // Zurückgeben ist eine Lockerung: auch für vertraute und geschützte Apps, nie für Sensorrechte.
             entzogen -> if (sensor) emptySet() else setOf(Appzustand.STANDARD)
-            // E-73: einer vertrauten App entzieht Vigil nichts; L3: geschützte Pakete nie.
-            s.geschuetzt || s.vertraut -> emptySet()
+            // E-73: einer vertrauten App entzieht Vigil nichts; L3: geschützte Pakete nie. System-Apps: kein
+            // Verweigern – Android lehnt system-feste und rollengebundene Rechte ab (`setPermissionGrantState` ⇒
+            // false, Teilerfolg), ein verweigertes Recht einer Systemkomponente (Kamera, Kontakte-Provider) bricht
+            // Gerätefunktionen still, und der Abgleich würde das Verweigern bei jedem Lauf erneut versuchen.
+            s.geschuetzt || s.vertraut || s.system -> emptySet()
             else -> setOf(Appzustand.VERBOTEN)
         }
         Appregelzeile(
@@ -195,8 +234,41 @@ object Appregister {
     )
 
     /**
+     * Mobilfunkdaten: Soll gesperrt ⇒ VERBOTEN (aufheben mit PIN); ein Eintrag nur am Gerät (halber Vorgang, fremd)
+     * zeigt VERBOTEN geerbt ohne Aktion – der Abgleich zieht ihn mit Merker nach, Vigil hebt nur eigene Sperren auf.
+     */
+    private fun mobildaten(s: Appsicht): Appregelzeile =
+        jaNein(Appregel.MOBILDATEN, s.mobildatenSoll, s.mobildatenIst, s.geschuetzt)
+
+    /** Browser härten, nur für `Browserhaertung.PAKETE`; Ist = volles Profil gelesen. */
+    private fun browser(s: Appsicht): Appregelzeile? = if (Browserhaertung.unterstuetzt(s.paket)) {
+        jaNein(Appregel.BROWSER, s.browserSoll, s.browserIst, s.geschuetzt)
+    } else {
+        null
+    }
+
+    private fun jaNein(regel: Appregel, soll: Boolean, ist: Boolean?, geschuetzt: Boolean): Appregelzeile {
+        val verboten = soll || ist == true
+        return Appregelzeile(
+            regel = regel,
+            parameter = null,
+            zustand = if (verboten) Appzustand.VERBOTEN else Appzustand.STANDARD,
+            quelle = if (soll) Regelquelle.APP else Regelquelle.GLOBAL,
+            waehlbar = when {
+                soll -> setOf(Appzustand.STANDARD)
+                verboten || geschuetzt -> emptySet()
+                else -> setOf(Appzustand.VERBOTEN)
+            },
+            zuruecksetzen = Appzustand.STANDARD.takeIf { soll },
+            // Soll gesperrt/gehärtet, Android meldet es nicht (mehr): der Abgleich setzt nach.
+            abweichend = soll && ist == false,
+        )
+    }
+
+    /**
      * Der Auftrag für „[regel] von [paket] auf [ziel]“ (Herkunft Oberfläche); `null` = nicht setzbar (Zielzustand
-     * nicht wählbar, `RECHT` ohne Parameter, ein Sensorrecht zurückgeben).
+     * nicht wählbar, `RECHT` ohne Parameter, ein Sensorrecht zurückgeben, `BROWSER` bei einem nicht unterstützten
+     * Paket).
      */
     fun auftrag(
         paket: String,
@@ -208,6 +280,9 @@ object Appregister {
         ziel !in regel.waehlbar -> null
         regel == Appregel.AUSFUEHREN -> Auftrag.Pakete(setOf(paket), ziel == Appzustand.VERBOTEN, herkunft)
         regel == Appregel.VERTRAUEN -> Auftrag.Vertrauen(paket, ziel == Appzustand.ERLAUBT, herkunft)
+        regel == Appregel.MOBILDATEN -> Auftrag.Mobildaten(paket, ziel == Appzustand.VERBOTEN, herkunft)
+        regel == Appregel.BROWSER ->
+            Auftrag.Browser(paket, ziel == Appzustand.VERBOTEN, herkunft).takeIf { Browserhaertung.unterstuetzt(paket) }
         parameter == null -> null
         ziel == Appzustand.STANDARD && parameter in SENSORRECHTE -> null
         else -> Auftrag.Rechte(paket, setOf(parameter), entziehen = ziel == Appzustand.VERBOTEN, herkunft = herkunft)

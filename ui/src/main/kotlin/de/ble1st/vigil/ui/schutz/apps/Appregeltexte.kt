@@ -15,6 +15,14 @@ object Appregeltexte {
         Appzustand.STANDARD -> R.string.apps_zustand_standard
     }
 
+    /** Zustand einer Zeile: Mobilfunkdaten „Gesperrt“, Browser „Gehärtet“ statt des allgemeinen „Verboten“. */
+    @StringRes
+    fun zustand(regel: Appregel, z: Appzustand): Int = when {
+        regel == Appregel.MOBILDATEN && z == Appzustand.VERBOTEN -> R.string.proapp_zustand_gesperrt
+        regel == Appregel.BROWSER && z == Appzustand.VERBOTEN -> R.string.proapp_zustand_gehaertet
+        else -> zustand(z)
+    }
+
     /** „Überschrieben“ (App-Eintrag über der globalen Regel) oder „Geerbt“. */
     @StringRes
     fun quelle(z: Appregelzeile): Int =
@@ -26,6 +34,8 @@ object Appregeltexte {
      */
     @StringRes
     fun aktion(z: Appregelzeile, ziel: Appzustand): Int? = when {
+        // Mobilfunkdaten und Browser: eigene, eindeutige Beschriftung statt „Zurücksetzen“.
+        z.regel == Appregel.MOBILDATEN || z.regel == Appregel.BROWSER -> aktionDerRegel(z.regel, ziel)
         ziel == z.zuruecksetzen && z.ueberschrieben ->
             if (z.regel.lockert(ziel)) R.string.apps_zuruecksetzen_pin else R.string.apps_zuruecksetzen
         else -> aktionDerRegel(z.regel, ziel)
@@ -48,6 +58,19 @@ object Appregeltexte {
             Appzustand.STANDARD -> R.string.apps_vertrauen_weg
             Appzustand.VERBOTEN -> null
         }
+        Appregel.MOBILDATEN, Appregel.BROWSER -> aktionProApp(regel, ziel)
+    }
+
+    /** Mobilfunkdaten und Browser: VERBOTEN = sperren/härten, STANDARD = freigeben/zurücknehmen (PIN). */
+    @StringRes
+    private fun aktionProApp(regel: Appregel, ziel: Appzustand): Int? {
+        val mobil = regel == Appregel.MOBILDATEN
+        return when (ziel) {
+            Appzustand.VERBOTEN -> if (mobil) R.string.proapp_mobildaten_sperren else R.string.proapp_browser_haerten
+            Appzustand.STANDARD ->
+                if (mobil) R.string.proapp_mobildaten_freigeben else R.string.proapp_browser_zuruecknehmen
+            Appzustand.ERLAUBT -> null
+        }
     }
 
     fun zeilenTag(z: Appregelzeile): String =
@@ -61,5 +84,7 @@ object Appregeltexte {
         Appregel.AUSFUEHREN -> if (ziel == Appzustand.ERLAUBT) "freigeben" else "pausieren"
         Appregel.VERTRAUEN -> "vertrauen"
         Appregel.RECHT -> "${zeilenTag(z)}_${ziel.name}"
+        Appregel.MOBILDATEN -> "mobildaten_${ziel.name}"
+        Appregel.BROWSER -> "browser_${ziel.name}"
     }
 }

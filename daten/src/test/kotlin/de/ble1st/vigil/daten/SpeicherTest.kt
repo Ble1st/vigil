@@ -256,6 +256,8 @@ class SpeicherTest {
             entzogen = mapOf("org.s" to setOf("android.permission.CAMERA")),
             signaturen = mapOf("org.v" to "ab12"),
             offen = setOf("org.p#AUSFUEHREN", "org.s#RECHT#android.permission.CAMERA"),
+            mobildatenGesperrt = setOf("org.m"),
+            browserGehaertet = setOf("com.android.chrome"),
         )
         a.schreiben(stand).getOrThrow()
         assertEquals(stand, AppSpeicher(f).lesen())
@@ -275,6 +277,7 @@ class SpeicherTest {
         val stand = AppSpeicher(f).lesen()
         assertEquals(setOf("org.p"), stand.pausiert)
         assertEquals(setOf("org.a"), stand.freigegeben)
+        assertTrue(stand.mobildatenGesperrt.isEmpty() && stand.browserGehaertet.isEmpty())
         assertEquals(emptySet<String>(), stand.offen)
         assertEquals(mapOf("org.s" to setOf("android.permission.CAMERA")), stand.entzogen)
     }

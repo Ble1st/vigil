@@ -131,6 +131,26 @@ sealed interface Auftrag {
         override val pakete: Set<String> get() = setOf(paket)
         override val lockert: Boolean get() = vertraut
     }
+
+    /**
+     * **Mobilfunkdaten** einer App **sperren** (`setMeteredDataDisabledPackages`: kein Netz auf gemessenen Netzen –
+     * Mobilfunk, als gebührenpflichtig markiertes WLAN; im Heim-WLAN hat die App weiter Netz) oder die Sperre
+     * **aufheben** (Lockerung, nur Oberfläche mit frischem Nachweis). Prüfstelle L3 wie beim Pausieren.
+     */
+    data class Mobildaten(val paket: String, val sperren: Boolean, override val herkunft: Herkunft) : Appauftrag {
+        override val pakete: Set<String> get() = setOf(paket)
+        override val lockert: Boolean get() = !sperren
+    }
+
+    /**
+     * Einen Chromium-Browser **härten** (festes Policy-Profil `waechter/Browserhaertung` als Managed Configuration,
+     * `setApplicationRestrictions`) oder die Härtung **zurücknehmen** (Lockerung, nur Oberfläche mit frischem
+     * Nachweis; fremde Schlüssel im Bündel bleiben).
+     */
+    data class Browser(val paket: String, val haerten: Boolean, override val herkunft: Herkunft) : Appauftrag {
+        override val pakete: Set<String> get() = setOf(paket)
+        override val lockert: Boolean get() = !haerten
+    }
 }
 
 /**

@@ -118,7 +118,8 @@ private fun Liste(z: AppsZustand, lage: Appslage, a: Appsaktionen) {
         )
         return
     }
-    ListenAbschnitt(titel = stringResource(R.string.apps_dritt, sichtbar.size)) {
+    val titel = if (z.filter == Appsfilter.SYSTEM) R.string.proapp_system_titel else R.string.apps_dritt
+    ListenAbschnitt(titel = stringResource(titel, sichtbar.size)) {
         Appslogik.sortiert(sichtbar).forEachIndexed { i, app ->
             if (i > 0) Trennlinie()
             Column(
@@ -132,6 +133,7 @@ private fun Liste(z: AppsZustand, lage: Appslage, a: Appsaktionen) {
             ) {
                 Text(app.name, style = MaterialTheme.typography.titleMedium)
                 Statusbadge(app)
+                if (app.system) SystemKennung(app.paket)
                 if (app.befunde.isNotEmpty()) {
                     Text(
                         app.befunde.map { stringResource(Kerntexte.appbefund(it)) }.joinToString(" · "),
@@ -141,6 +143,16 @@ private fun Liste(z: AppsZustand, lage: Appslage, a: Appsaktionen) {
             }
         }
     }
+}
+
+/** Kennzeichnung einer vorinstallierten System-App in Liste und Detail (Wort, nicht nur Farbe). */
+@Composable
+private fun SystemKennung(paket: String) {
+    Text(
+        stringResource(R.string.proapp_system_app),
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.testTag("system_$paket"),
+    )
 }
 
 @Composable
@@ -157,6 +169,7 @@ private fun Statusbadge(app: Appzeile) {
 @Composable
 private fun AppDetail(app: Appzeile, z: AppsZustand, a: Appsaktionen) {
     Statusbadge(app)
+    if (app.system) SystemKennung(app.paket)
     Text(app.paket, style = VigilTypo.code)
     Wert(R.string.apps_quelle, quelle(app))
     if (app.befunde.isNotEmpty()) {

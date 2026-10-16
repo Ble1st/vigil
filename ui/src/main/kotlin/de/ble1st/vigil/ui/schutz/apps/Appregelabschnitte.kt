@@ -35,7 +35,8 @@ typealias Regelsetzer = (regel: Appregel, parameter: String?, ziel: Appzustand) 
 /**
  * Die dynamische Detailseite einer App **aus dem Register** (`kern/waechter/Appregister`): je Regel eine Zeile mit
  * Zustand (Erlaubt/Verboten/Standard, Wort + Form), Quelle (Geerbt/Überschrieben), Konflikt-Chip bei Abweichung und
- * den Aktionen, die jetzt möglich sind. Geschützte Apps (L3) bekommen keine Verschärfung angeboten.
+ * den Aktionen, die jetzt möglich sind. Geschützte Apps (L3) bekommen keine Verschärfung angeboten. Seit dem
+ * Pro-App-Menü auch **Mobilfunkdaten** (jede App) und **Browser härten** (nur Chromium-Browser).
  */
 @Composable
 fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
@@ -43,9 +44,7 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
     ListenAbschnitt(titel = stringResource(R.string.apps_aktivitaet)) {
         zeilen.filter { it.regel == Appregel.AUSFUEHREN }.forEach { z ->
             Regelzeile(z, stringResource(R.string.apps_regel_ausfuehren), laeuft, setzen)
-            if (app.geschuetzt) Hinweis(R.string.apps_geschuetzt, "geschuetzt")
-            if (z.zustand == Appzustand.VERBOTEN && !app.vonVigilPausiert) Hinweis(R.string.apps_fremd_pausiert)
-            Hinweis(R.string.apps_regel_ausfuehren_hinweis)
+            Ausfuehrenhinweise(app, z)
         }
     }
     ListenAbschnitt(titel = stringResource(R.string.apps_rechte)) {
@@ -64,6 +63,7 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
             Regelzeile(z, AppBewerter.kurz(recht), laeuft, setzen, code = true, info = stand)
         }
         if (app.vertraut) Hinweis(R.string.apps_vertraut_rechte)
+        if (app.system) Hinweis(R.string.proapp_system_rechte, "system_rechte")
         if (rechte.isNotEmpty()) Hinweis(R.string.apps_regel_recht_hinweis)
     }
     ListenAbschnitt(titel = stringResource(R.string.apps_regel_vertrauen)) {
@@ -72,6 +72,36 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
         }
         Hinweis(R.string.apps_regel_vertrauen_hinweis)
     }
+    ProAppAbschnitte(zeilen, laeuft, setzen)
+}
+
+/** Pro-App-Menü: Mobilfunkdaten (jede App) und „Browser härten“ (nur wenn das Register eine Browser-Zeile liefert). */
+@Composable
+private fun ProAppAbschnitte(zeilen: List<Appregelzeile>, laeuft: Boolean, setzen: Regelsetzer) {
+    ListenAbschnitt(titel = stringResource(R.string.proapp_mobildaten)) {
+        zeilen.filter { it.regel == Appregel.MOBILDATEN }.forEach { z ->
+            Regelzeile(z, stringResource(R.string.proapp_mobildaten_regel), laeuft, setzen)
+        }
+        Hinweis(R.string.proapp_mobildaten_hinweis, "mobildaten_hinweis")
+    }
+    // Nur bei unterstützten Chromium-Browsern liefert das Register eine Browser-Zeile.
+    val browser = zeilen.filter { it.regel == Appregel.BROWSER }
+    if (browser.isNotEmpty()) {
+        ListenAbschnitt(titel = stringResource(R.string.proapp_browser)) {
+            browser.forEach { z -> Regelzeile(z, stringResource(R.string.proapp_browser_regel), laeuft, setzen) }
+            Hinweis(R.string.proapp_browser_hinweis)
+            Hinweis(R.string.proapp_browser_hinweis_wirkung, "browser_hinweis")
+        }
+    }
+}
+
+/** Hinweise unter „Ausführen“: geschützt (L3), System-App (Warnung vor dem Pausieren), fremd pausiert. */
+@Composable
+private fun Ausfuehrenhinweise(app: Appzeile, z: Appregelzeile) {
+    if (app.geschuetzt) Hinweis(R.string.apps_geschuetzt, "geschuetzt")
+    if (app.system && !app.geschuetzt) Hinweis(R.string.proapp_system_pausieren, "system_hinweis")
+    if (z.zustand == Appzustand.VERBOTEN && !app.vonVigilPausiert) Hinweis(R.string.apps_fremd_pausiert)
+    Hinweis(R.string.apps_regel_ausfuehren_hinweis)
 }
 
 @Composable
@@ -97,7 +127,7 @@ private fun Regelzeile(
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
     ) {
         Text(titel, style = if (code) VigilTypo.code else MaterialTheme.typography.titleSmall)
-        StatusBadge(stufe = stufe(z.zustand), text = stringResource(Appregeltexte.zustand(z.zustand)))
+        StatusBadge(stufe = stufe(z.zustand), text = stringResource(Appregeltexte.zustand(z.regel, z.zustand)))
         Text(stringResource(Appregeltexte.quelle(z)), style = MaterialTheme.typography.bodySmall)
         // Rechte: was Android meldet (von Vigil entzogen, gewährt, nur angefordert) – getrennt vom Soll-Zustand.
         info?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }

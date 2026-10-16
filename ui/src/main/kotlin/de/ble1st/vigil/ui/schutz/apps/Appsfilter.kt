@@ -15,13 +15,26 @@ enum class Appsfilter(@param:StringRes val titel: Int) {
     PAUSIERT(R.string.apps_filter_pausiert),
     AUFFAELLIG(R.string.apps_filter_auffaellig),
     VERTRAUT(R.string.apps_filter_vertraut),
+
+    /** Nur die vorinstallierten System-Apps (sonst ausgeblendet, damit die Liste die eigenen Apps zeigt). */
+    SYSTEM(R.string.proapp_filter_system),
 }
 
 /** Reine Regeln für Filter und Suche der Apps-Liste (Tests ohne Android). */
 object Appsliste {
-    /** Passt [a] zum Filter? Abweichung = Vorgabe und Gerät widersprechen sich in mindestens einer Regel. */
+    /**
+     * Passt [a] zum Filter? Abweichung = Vorgabe und Gerät widersprechen sich in mindestens einer Regel.
+     * **System-Apps** sind standardmäßig ausgeblendet (hunderte Pakete ohne eigenes Zutun); sie erscheinen unter
+     * „System“ und – damit kein Eingriff unsichtbar bleibt – unter „Pausiert“ und „Abweichung“.
+     */
     fun passt(a: Appzeile, filter: Appsfilter): Boolean = when (filter) {
-        Appsfilter.ALLE -> true
+        Appsfilter.SYSTEM -> a.system
+        Appsfilter.PAUSIERT, Appsfilter.ABWEICHUNG -> passtOhneSystemregel(a, filter)
+        else -> !a.system && passtOhneSystemregel(a, filter)
+    }
+
+    private fun passtOhneSystemregel(a: Appzeile, filter: Appsfilter): Boolean = when (filter) {
+        Appsfilter.ALLE, Appsfilter.SYSTEM -> true
         Appsfilter.ABWEICHUNG -> abweichend(a)
         Appsfilter.PAUSIERT -> Appslogik.status(a) == Appstatus.PAUSIERT
         Appsfilter.AUFFAELLIG -> a.befunde.isNotEmpty()
