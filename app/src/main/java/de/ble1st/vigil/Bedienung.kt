@@ -482,6 +482,10 @@ class Bedienung(
     override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.grundlinieUebernehmen(w, pin) }
 
+    /** 16.10.2026: einen Eintrag (Installer-Herkunft je App) mit frischer PIN als bekannt bestätigen. */
+    override suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.eintragBestaetigen(w, schluessel, pin) }
+
     override suspend fun gelesen(): Set<Long> = strang(emptySet()) { d.daten.oberflaeche.gelesen() }
 
     override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean =

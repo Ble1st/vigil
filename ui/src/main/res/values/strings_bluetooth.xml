@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_bluetooth_kopplung">Bluetooth-Kopplung</string>
+    <string name="w_b_bluetooth_kopplung">Merkt sich, welche Bluetooth-Geräte mit diesem Gerät gekoppelt sind, und prüft sofort bei jeder Kopplungsänderung sowie alle 6 Stunden. Ein neu gekoppeltes Gerät ist eine Warnung (jemand mit kurzem Zugriff kann Tastatur, Kopfhörer oder Auto koppeln), ein entkoppeltes ein Hinweis. Vigil speichert weder Gerätenamen noch Adressen, nur einen gesalzenen Prüfwert je Gerät; angezeigt wird eine Kurzkennung. Ist Bluetooth aus, bleibt die Grundlinie unverändert.</string>
+    <string name="kt_mt_bluetooth_hinzu">Neues Bluetooth-Gerät gekoppelt</string>
+    <string name="kt_mt_bluetooth_weg">Bluetooth-Gerät entkoppelt</string>
+    <string name="ea_bluetooth_kopplung">Bluetooth-Gerät gekoppelt oder entkoppelt</string>
+    <string name="w_bt_titel">Gekoppelte Geräte (%1$d, gesetzt %2$s)</string>
+    <string name="w_bt_geraet">Gerät ‹%1$s›</string>
+    <string name="w_bt_geraet_neu">Gerät ‹%1$s› – neu gekoppelt, nicht übernommen</string>
+    <string name="w_bt_keine">Keine gekoppelten Geräte.</string>
+    <string name="w_bt_erklaerung">Die Kurzkennung ist ein gesalzener Prüfwert der Geräteadresse – sie verrät weder Name noch Adresse und ist nur auf diesem Gerät gleich. Den Namen eines Geräts siehst du in den Einstellungen unter Verbundene Geräte.</string>
+</resources>

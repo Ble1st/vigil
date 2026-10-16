@@ -70,6 +70,13 @@ class Waechterbereich(
     fun uebernehmen(w: Waechter, nachweis: String): Boolean =
         runCatching { je[w]?.uebernehmen(nachweis) == true }.getOrDefault(false)
 
+    /**
+     * Einen Eintrag als bekannt bestätigen (Installer-Herkunft je App, 16.10.2026) – nur nach geprüfter PIN
+     * (`:app/Dienste.eintragBestaetigen`); [nachweis] wie bei [uebernehmen] ohne Standardwert.
+     */
+    fun bestaetigen(w: Waechter, schluessel: String, nachweis: String): Boolean =
+        runCatching { je[w]?.bestaetigen(schluessel, nachweis) == true }.getOrDefault(false)
+
     /** Wächter, deren Grundlinie sich übernehmen lässt (Mengen-Wächter #1–#6, #8, #11). */
     fun uebernehmbar(w: Waechter): Boolean = je[w]?.uebernehmbar == true
 
@@ -106,7 +113,7 @@ class Waechterbereich(
         /** Paket-Signale: Zero-Trust **zuerst** (sofort pausieren), dann App-Prüfung und die übrigen. */
         private val PAKET_NEU = listOf(
             Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.BERECHTIGUNGEN, Waechter.OVERLAY,
-            Waechter.INSTALL_ERLAUBNIS,
+            Waechter.INSTALL_ERLAUBNIS, Waechter.INSTALLER_HERKUNFT, Waechter.TRACKER_SCAN,
         )
 
         /**
@@ -131,7 +138,7 @@ class Waechterbereich(
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(
                 Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS,
-                Waechter.STANDARD_APPS,
+                Waechter.STANDARD_APPS, Waechter.INSTALLER_HERKUNFT,
             ),
             Signal.SICHERHEITSPROTOKOLL to listOf(Waechter.SICHERHEITSPROTOKOLL),
             Signal.KENNUNG to listOf(Waechter.KENNUNGEN),
@@ -142,6 +149,8 @@ class Waechterbereich(
             Signal.ZEITZONE_GEAENDERT to listOf(Waechter.UHR),
             // N16: `onSystemUpdatePending` – der Patchstand-Wächter liest `getPendingSystemUpdate` sofort.
             Signal.SYSTEMUPDATE to listOf(Waechter.PATCHSTAND),
+            // 16.10.2026: neue/entfernte Bluetooth-Kopplung sofort (Bond-State-Broadcast im Anker).
+            Signal.BLUETOOTH_KOPPLUNG to listOf(Waechter.BLUETOOTH_KOPPLUNG),
         )
     }
 }

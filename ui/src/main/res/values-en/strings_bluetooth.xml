@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_bluetooth_kopplung">Bluetooth pairing</string>
+    <string name="w_b_bluetooth_kopplung">Remembers which Bluetooth devices are paired with this device, and checks immediately on every pairing change and every 6 hours. A newly paired device is a warning (someone with brief access can pair a keyboard, headphones or a car), an unpaired one is a notice. Vigil stores neither device names nor addresses, only a salted check value per device; a short ID is shown. While Bluetooth is off the baseline stays unchanged.</string>
+    <string name="kt_mt_bluetooth_hinzu">New Bluetooth device paired</string>
+    <string name="kt_mt_bluetooth_weg">Bluetooth device unpaired</string>
+    <string name="ea_bluetooth_kopplung">Bluetooth device paired or unpaired</string>
+    <string name="w_bt_titel">Paired devices (%1$d, set %2$s)</string>
+    <string name="w_bt_geraet">Device ‹%1$s›</string>
+    <string name="w_bt_geraet_neu">Device ‹%1$s› – newly paired, not adopted</string>
+    <string name="w_bt_keine">No paired devices.</string>
+    <string name="w_bt_erklaerung">The short ID is a salted check value of the device address – it reveals neither name nor address and only matches on this device. You can see a device\'s name in Settings under Connected devices.</string>
+</resources>

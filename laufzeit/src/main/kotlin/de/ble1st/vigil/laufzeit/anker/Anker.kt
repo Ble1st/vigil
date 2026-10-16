@@ -3,6 +3,7 @@ package de.ble1st.vigil.laufzeit.anker
 import android.accounts.AccountManager
 import android.accounts.OnAccountsUpdateListener
 import android.app.AppOpsManager
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
@@ -211,6 +212,7 @@ class Anker(
             Intent.ACTION_SHUTDOWN to Signal.HERUNTERFAHREN,
             SIM_ZUSTAND to Signal.SIM_ZUSTAND,
             Intent.ACTION_LOCALE_CHANGED to Signal.SPRACHE,
+            BluetoothDevice.ACTION_BOND_STATE_CHANGED to Signal.BLUETOOTH_KOPPLUNG,
         )
 
         /** Alle Aktionen, die der Anker anmeldet (Tests, Debug). */
@@ -224,8 +226,13 @@ class Anker(
          * Systemprozess (uid 1000) stammen: `USER_PRESENT` (SystemUI, uid 10183) und `SIM_STATE_CHANGED`
          * (Telefon-Prozess, uid 1001). Beide sind geschützte Broadcasts – nur das System darf sie senden,
          * daher ist die exportierte Registrierung sicher (Fix 0.8.4, Befund Core-M6).
+         *
+         * Seit 16.10.2026 auch `BOND_STATE_CHANGED`: Android sendet ihn aus dem Bluetooth-Prozess (uid `bluetooth`,
+         * 1002, nicht 1000) und nur an Empfänger mit `BLUETOOTH_CONNECT` (Vigil hält es, E-67). Auch er ist ein
+         * geschützter Broadcast – exportiert ist sicher; der Empfänger reiht nur ein, ohne Gerätedaten.
          */
-        private val EXPORTIERTE_AKTIONEN: Set<String> = setOf(Intent.ACTION_USER_PRESENT, SIM_ZUSTAND)
+        private val EXPORTIERTE_AKTIONEN: Set<String> =
+            setOf(Intent.ACTION_USER_PRESENT, SIM_ZUSTAND, BluetoothDevice.ACTION_BOND_STATE_CHANGED)
 
         /** `UsbManager.ACTION_USB_STATE` ist versteckt; der Text ist seit API 12 fest. */
         private const val USB_STATE = "android.hardware.usb.action.USB_STATE"

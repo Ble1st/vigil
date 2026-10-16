@@ -7,8 +7,9 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **30 Ereignisarten** von Vigil (Plan §5.5) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
- * Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und ab M4/M5 einen Erzeuger.
+ * Die **33 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag drei Wächter-Arten dazu:
+ * `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`) – genau diese, neue nur mit Nutzerentscheidung. Jede
+ * hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -61,6 +62,23 @@ enum class Ereignisart(
     BILDSCHIRM_AUS(Meldestufe.HINWEIS),
     ENTSPERRT(Meldestufe.HINWEIS),
     GESTARTET(Meldestufe.HINWEIS),
+
+    // Wächter-Erweiterung (16.10.2026, Nutzerauftrag): Lieferkette, Funk-Kopplung, Tracker.
+
+    /**
+     * Installer-Herkunft einer Nutzer-App: fremde Herkunft (nicht auf der Positivliste) als HINWEIS, ein
+     * **gewechselter** Installer (Lieferketten-Signal) als WARNUNG. [BEFUND] trennt die beiden im Entprell-Schlüssel.
+     */
+    INSTALLER_AUFFAELLIG(Meldestufe.WARNUNG, listOf(PAKET, BEFUND)),
+
+    /**
+     * Bluetooth-Kopplung: neu gekoppelt (WARNUNG) bzw. entkoppelt (HINWEIS). [KENNUNG] ist nur der gekürzte
+     * Prüfwert der Geräteadresse – nie MAC oder Gerätename im Klartext.
+     */
+    BLUETOOTH_KOPPLUNG(Meldestufe.WARNUNG, listOf(RICHTUNG, KENNUNG)),
+
+    /** Tracker-Scan: nach Neuinstallation/Update enthält eine App neue bekannte Tracker-Bibliotheken (HINWEIS). */
+    TRACKER_NEU(Meldestufe.HINWEIS, listOf(PAKET), fein = listOf(BEFUND)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */

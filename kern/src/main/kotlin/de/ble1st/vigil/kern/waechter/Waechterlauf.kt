@@ -58,6 +58,14 @@ interface Waechterlauf {
     /** Kann dieser Wächter eine Grundlinie übernehmen (Mengen-Wächter)? Steuert den Knopf im Wächter-Detail. */
     val uebernehmbar: Boolean get() = false
 
+    /**
+     * **Einen** Eintrag der Grundlinie als bekannt bestätigen (16.10.2026, Installer-Herkunft „als bekannt
+     * bestätigen“): wie [uebernehmen], aber nur für [schluessel] (z. B. ein Paket) – nur mit frischer PIN
+     * (`:app/Dienste.eintragBestaetigen` über `Nachweisstelle.mitPin`). `false` = unbekannt, nicht lesbar oder für
+     * diesen Wächter nicht vorgesehen.
+     */
+    fun bestaetigen(schluessel: String, nachweis: String = MIT_PIN): Boolean = false
+
     companion object {
         const val MIT_PIN: String = "mit PIN"
     }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_installer_herkunft">Installer source</string>
+    <string name="w_b_installer_herkunft">Remembers for every installed app who installed it (app store, F-Droid client, package installer or adb). Known sources are F-Droid, Droid-ify, Neo Store, Obtainium, Aurora Store, Google Play and Vigil itself. Any other source – including an app from a file or via adb – is a notice; if a different installer reinstalls an app than when it was first seen, that is a warning. Confirm an app whose source you know as known here, with your PIN. System apps are not checked.</string>
+    <string name="kt_mt_installer_auffaellig">Installer source: %1$s</string>
+    <string name="ea_installer_auffaellig">App from an unknown source or installer changed</string>
+    <string name="w_zustand_installer_wechsel">%1$d installer changes open</string>
+    <string name="w_zustand_installer_fremd">%1$d apps from unknown sources</string>
+    <string name="w_installer_offen">Open</string>
+    <string name="w_installer_offen_keine">No open apps – all sources are known or confirmed.</string>
+    <string name="w_installer_fremd">unknown source: %1$s</string>
+    <string name="w_installer_wechsel">Installer changed: %1$s → %2$s</string>
+    <string name="w_installer_keiner">none (file or adb)</string>
+    <string name="w_installer_bestaetigen">Confirm as known (with PIN)</string>
+    <string name="w_installer_bestaetigen_hinweis">Confirming means: this app\'s current source counts as known from now on. If the installer changes again later, Vigil reports it again.</string>
+    <string name="w_installer_bestaetigt">Source confirmed as known.</string>
+    <string name="w_installer_alle">All user apps (%1$d)</string>
+    <string name="w_installer_eintrag">%1$s – %2$s</string>
+    <string name="w_installer_bestaetigt_eintrag">%1$s – %2$s (confirmed)</string>
+</resources>

@@ -160,4 +160,24 @@ enum class Waechter(val titel: String) {
      * Boot-Hash-Wechsel ohne Update ⇒ WARNUNG; nicht attestierbar ⇒ Ausfall.
      */
     BOOT_INTEGRITAET("Boot-Integrität"),
+
+    /**
+     * Installer-Herkunft je Nutzer-App (16.10.2026): Installer gegen eine feste Positivliste (F-Droid, Droid-ify,
+     * Neo Store, Obtainium, Aurora, Play, Vigil) – fremde Herkunft ⇒ HINWEIS; Grundlinie je Paket beim ersten Sehen,
+     * gewechselter Installer ⇒ WARNUNG (Lieferkette). „Als bekannt bestätigen“ je App mit PIN (`INSTALLER_AUFFAELLIG`).
+     */
+    INSTALLER_HERKUNFT("Installer-Herkunft"),
+
+    /**
+     * Bluetooth-Kopplung (16.10.2026): Grundlinie der gekoppelten Geräte (nur gekürzte Prüfwerte, nie MAC/Name);
+     * neu gekoppelt ⇒ WARNUNG, entkoppelt ⇒ HINWEIS (`BLUETOOTH_KOPPLUNG`). Sofort über `BOND_STATE_CHANGED`, dazu 6 h.
+     */
+    BLUETOOTH_KOPPLUNG("Bluetooth-Kopplung"),
+
+    /**
+     * Tracker-Scan (16.10.2026): Typ-Deskriptoren der DEX-Dateien jeder Nutzer-App gegen eine mitgelieferte
+     * Signaturliste (offline, kein Import, E-7); Ergebnis je Paket zwischengespeichert, neue Tracker nach einem
+     * Update ⇒ HINWEIS (`TRACKER_NEU`). Zu große oder unlesbare Apps stehen sichtbar als „nicht geprüft“.
+     */
+    TRACKER_SCAN("Tracker-Scan"),
 }

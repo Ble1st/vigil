@@ -8,6 +8,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.AUTOFILL_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BEDIENUNGSHILFE_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BILDSCHIRM_AUS
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BIOMETRIE_NEU
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BLUETOOTH_KOPPLUNG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_AUS
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_EIN
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DISPLAYSPERRE_SCHWAECHER
@@ -16,6 +17,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCH
 import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCHE_SCHWELLE
 import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.GESTARTET
+import de.ble1st.vigil.kern.ereignis.Ereignisart.INSTALLER_AUFFAELLIG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KENNUNG_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KONTO_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NOTFALL_PIN
@@ -27,6 +29,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.SICHERHEITSPROTOKOLL
 import de.ble1st.vigil.kern.ereignis.Ereignisart.SIM_ENTNOMMEN_GESPERRT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.SOLL_ABWEICHUNG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.STANDARD_APP_GEAENDERT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.TRACKER_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.UHR_VERSTELLT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.UNERWARTETER_NEUSTART
 import de.ble1st.vigil.kern.ereignis.Ereignisart.USB_BEI_SPERRE
@@ -45,7 +48,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 30 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 33 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -91,6 +94,9 @@ object Reaktionstabelle {
         SIM_ENTNOMMEN_GESPERRT, OFFLINE_SEIT -> MIT_KIOSK
         ABGESICHERTER_START, UNERWARTETER_NEUSTART -> NACH_NEUSTART
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET -> GRUND
+        // 16.10.2026: Herkunft und Tracker tragen ein Paket (Pausieren/Rechte wählbar), die Kopplung nicht.
+        INSTALLER_AUFFAELLIG, TRACKER_NEU -> MIT_PAKET
+        BLUETOOTH_KOPPLUNG -> VOLL
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -101,7 +107,7 @@ object Reaktionstabelle {
         NUTZER_CA_NEU, SICHERHEITSPROTOKOLL, STANDARD_APP_GEAENDERT, KENNUNG_GEAENDERT, KONTO_GEAENDERT,
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
-        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET,
+        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
         -> setOf(Reaktion(MELDEN))
     }
 

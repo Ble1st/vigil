@@ -82,6 +82,12 @@ enum class Signal {
 
     /** #47 Wachhund (M6): der Prozessanker wurde gebunden – jeder Prozessstart unter Device Owner. */
     ANKER_GEBUNDEN,
+
+    /**
+     * Bluetooth-Kopplung (16.10.2026): `BluetoothDevice.ACTION_BOND_STATE_CHANGED` – **ohne** Zusatz (keine Adresse,
+     * kein Name im Signal); der Wächter liest die gekoppelten Geräte selbst.
+     */
+    BLUETOOTH_KOPPLUNG,
 }
 
 /**

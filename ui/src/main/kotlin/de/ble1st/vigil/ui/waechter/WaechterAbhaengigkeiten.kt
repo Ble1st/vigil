@@ -47,6 +47,13 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
     /** Grundlinie := Ist, nur mit frischer PIN im selben Vorgang (`Dienste.grundlinieUebernehmen`, E-49). */
     suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort
 
+    /**
+     * Einen Eintrag als bekannt bestätigen (Installer-Herkunft je App, 16.10.2026), nur mit frischer PIN
+     * (`Dienste.eintragBestaetigen`). Standard: nicht möglich.
+     */
+    suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
+        Pinantwort.NichtPruefbar
+
     /** Laufnummern der als gelesen markierten Meldungen (nur lokal, `zustand/oberflaeche.json`; nie Protokoll). */
     suspend fun gelesen(): Set<Long>
 

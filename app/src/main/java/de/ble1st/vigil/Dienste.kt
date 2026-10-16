@@ -78,6 +78,7 @@ import de.ble1st.vigil.kern.waechter.Appquellen
 import de.ble1st.vigil.kern.waechter.AutoRevokeWaechter
 import de.ble1st.vigil.kern.waechter.BerechtigungsWaechter
 import de.ble1st.vigil.kern.waechter.BiometrieWaechter
+import de.ble1st.vigil.kern.waechter.BluetoothWaechter
 import de.ble1st.vigil.kern.waechter.BootintegritaetWaechter
 import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.Bootspurquellen
@@ -87,6 +88,7 @@ import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Fremddienststand
 import de.ble1st.vigil.kern.waechter.Gesundheit
+import de.ble1st.vigil.kern.waechter.InstallerHerkunftWaechter
 import de.ble1st.vigil.kern.waechter.KennungenWaechter
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.kern.waechter.KontenWaechter
@@ -97,6 +99,8 @@ import de.ble1st.vigil.kern.waechter.RestriktionLage
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Sperrstufe
+import de.ble1st.vigil.kern.waechter.TrackerWaechter
+import de.ble1st.vigil.kern.waechter.Trackerscan
 import de.ble1st.vigil.kern.waechter.UhrWaechter
 import de.ble1st.vigil.kern.waechter.Verwaltung
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -108,6 +112,7 @@ import de.ble1st.vigil.kern.waechter.Waechter.INSTALL_ERLAUBNIS
 import de.ble1st.vigil.kern.waechter.Waechter.NUTZER_CA
 import de.ble1st.vigil.kern.waechter.Waechter.OVERLAY
 import de.ble1st.vigil.kern.waechter.Waechter.STANDARD_APPS
+import de.ble1st.vigil.kern.waechter.Waechter.TRACKER_SCAN
 import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
 import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
@@ -141,12 +146,14 @@ import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.waechter.AdbLeser
+import de.ble1st.vigil.waechter.ApkTrackerScanner
 import de.ble1st.vigil.waechter.AppLeser
 import de.ble1st.vigil.waechter.AppOpsLeser
 import de.ble1st.vigil.waechter.AutoRevokeLeser
 import de.ble1st.vigil.waechter.AutofillLeser
 import de.ble1st.vigil.waechter.BedienungshilfenLeser
 import de.ble1st.vigil.waechter.BenachrichtigungszugriffLeser
+import de.ble1st.vigil.waechter.BluetoothLeser
 import de.ble1st.vigil.waechter.BootLeser
 import de.ble1st.vigil.waechter.BootintegritaetLeser
 import de.ble1st.vigil.waechter.DatentraegerLeser
@@ -160,6 +167,7 @@ import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.UhrLeser
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * **Verdrahtung von Hand** (Plan §2.2: `VigilApp` als Kompositionswurzel, kein DI-Framework). Ein schlanker
@@ -389,7 +397,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val waechter: Waechterbereich by lazy { Waechterbereich(waechterlaeufe()) { paket -> paketVergessen(paket) } }
 
     private fun waechterlaeufe(): List<Waechterlauf> =
-        zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + listOf(
+        zugriffswaechter() + appwaechter() + systemwaechter() + fremdhandwaechter() + herkunftwaechter() + listOf(
             AdbWaechter(
                 AdbLeser(app),
                 waechterumgebung,
@@ -408,6 +416,32 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
             ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
         )
+
+    /**
+     * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
+     * Bluetooth-Kopplung. Der Tracker-Scan arbeitet höchstens [Trackerscan.BUDGET_MS] je Lauf auf dem Strang; den
+     * Rest setzt er eine Minute später fort ([trackerFortsetzen]), statt den Strang zu blockieren.
+     */
+    private fun herkunftwaechter(): List<Waechterlauf> = listOf(
+        InstallerHerkunftWaechter(appquellen.leser, app.packageName, waechterumgebung),
+        BluetoothWaechter(BluetoothLeser(app), waechterumgebung),
+        TrackerWaechter(
+            appquellen.leser, ApkTrackerScanner(), app.packageName, waechterumgebung, fortsetzen = ::trackerFortsetzen,
+        ),
+    )
+
+    private val trackerGeplant = AtomicBoolean(false)
+
+    /** Tracker-Scan-Rückstand: einmal (nicht mehrfach) eine Minute später auf dem Strang weiterprüfen. */
+    private fun trackerFortsetzen() {
+        if (!trackerGeplant.compareAndSet(false, true)) return
+        Handler(Looper.getMainLooper()).postDelayed({
+            strang.einreihen {
+                trackerGeplant.set(false)
+                waechter.laufen(TRACKER_SCAN)
+            }
+        }, TRACKER_PAUSE_MS)
+    }
 
     /** #1–#6: Bedienungshilfen, Benachrichtigungszugriff, Admins, Autofill, Overlay, Install-Erlaubnis. */
     private fun zugriffswaechter(): List<Waechterlauf> {
@@ -578,6 +612,13 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =
         nachweis.mitPin(pin) { waechter.uebernehmen(w, Waechterlauf.MIT_PIN) }
+
+    /**
+     * Einen Eintrag eines Wächters als bekannt bestätigen (Installer-Herkunft je App, 16.10.2026) – wie
+     * [grundlinieUebernehmen] nur mit frischer PIN im selben Vorgang, auf dem Strang aufrufen.
+     */
+    fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { waechter.bestaetigen(w, schluessel, Waechterlauf.MIT_PIN) }
 
     /**
      * E-70: Wächter-Gesamtlauf (wie Dienststart/6 h, ohne die täglichen) auf dem Strang einreihen – nach dem
@@ -941,6 +982,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     private companion object {
         const val TAG = "Vigil"
         const val TAKT_TAG = "VigilTakt"
+        const val TRACKER_PAUSE_MS = 60_000L
         val DEBUGGING = KatalogId("debugging")
         val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"

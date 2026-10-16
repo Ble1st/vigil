@@ -37,6 +37,10 @@ enum class Appquelle {
  * @property angefordert angeforderte gefährliche Rechte (Grundlage „neue Rechte bei Update“, #13).
  * @property gewaehrt davon gewährte (Berechtigungs-Wächter #15).
  * @property signatur W-10: SHA-256 des Signaturzertifikats (Hex); `null` = nicht lesbar (oder System-App).
+ * @property herkunft Installer-Herkunft (`getInstallSourceInfo`: installierend, anstoßend, Ursprung) für den Wächter
+ *   Installer-Herkunft – derselbe Leseaufruf wie [installer]/[quelle], kein zweiter Leser.
+ * @property aktualisiertMs `PackageInfo.lastUpdateTime` (Schlüssel des Tracker-Scan-Zwischenspeichers).
+ * @property apks Pfade der APK-Dateien (Basis + Splits) für den Tracker-Scan; leer = unbekannt.
  */
 data class App(
     val paket: String,
@@ -52,6 +56,9 @@ data class App(
     val angefordert: Set<String> = emptySet(),
     val gewaehrt: Set<String> = emptySet(),
     val signatur: String? = null,
+    val herkunft: Installerherkunft = Installerherkunft(),
+    val aktualisiertMs: Long = 0L,
+    val apks: List<String> = emptyList(),
 )
 
 /** Befunde der App-Prüfung #13/#14 (Warden `ScannedApp.suspicionFlags`, `checkRequestedPermissions`). */

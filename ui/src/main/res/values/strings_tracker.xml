@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kt_w_tracker_scan">Tracker-Scan</string>
+    <string name="w_b_tracker_scan">Sucht im Code jeder Nutzer-App nach bekannten Tracker-Bibliotheken (Analyse, Werbung, Absturzberichte, Profilbildung, Standort, Identifikation) – offline, nur lesend, anhand einer eigenen Liste allgemein bekannter SDK-Paketnamen. Gescannt werden nur neue oder aktualisierte Apps, höchstens 10 Sekunden je Lauf; den Rest prüft Vigil kurz danach weiter. Kommen bei einer Neuinstallation oder einem Update neue Tracker hinzu, gibt es einen Hinweis. Ein Fund heißt nur: die Bibliothek steckt in der App – nicht, dass sie Daten sendet. Apps über 150 MB oder nicht lesbare Apps stehen als „nicht geprüft“ da, nie als „ohne Tracker“.</string>
+    <string name="kt_mt_tracker_neu">Neue Tracker in %1$s</string>
+    <string name="ea_tracker_neu">Neue Tracker in einer App</string>
+    <string name="kt_tk_analytics">Analyse</string>
+    <string name="kt_tk_werbung">Werbung</string>
+    <string name="kt_tk_crash">Absturzberichte</string>
+    <string name="kt_tk_profiling">Profilbildung</string>
+    <string name="kt_tk_standort">Standort</string>
+    <string name="kt_tk_identifikation">Identifikation</string>
+    <string name="w_zustand_tracker">%1$d Apps mit Trackern</string>
+    <string name="w_zustand_tracker_keine">keine bekannten Tracker (%1$d Apps)</string>
+    <string name="w_zustand_tracker_laeuft">Prüfung läuft (%1$d ausstehend)</string>
+    <string name="w_zustand_tracker_ungeprueft">%1$d Apps nicht geprüft</string>
+    <string name="w_tk_bilanz_titel">Ergebnis</string>
+    <string name="w_tk_bilanz">%1$d von %2$d Nutzer-Apps enthalten bekannte Tracker (%3$d verschiedene Signaturen).</string>
+    <string name="w_tk_nicht_geprueft">Nicht geprüft: %1$d zu groß oder Zeitlimit, %2$d nicht lesbar, %3$d ausstehend.</string>
+    <string name="w_tk_apps">Apps mit Trackern</string>
+    <string name="w_tk_ungeprueft_titel">Nicht geprüft</string>
+    <string name="w_tk_zu_gross">zu groß oder Zeitlimit</string>
+    <string name="w_tk_unlesbar">nicht lesbar</string>
+    <string name="w_tk_ausstehend">ausstehend</string>
+    <string name="w_tk_quelle">Quelle: eigene Liste von %1$d allgemein bekannten SDK-Paketnamen in Vigil (keine Online-Datenbank). Erkannt wird nur, dass die Bibliothek im Code steckt, nicht ob sie aktiv ist.</string>
+</resources>
