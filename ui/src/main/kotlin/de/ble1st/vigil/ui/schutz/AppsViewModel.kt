@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
  *   Sperrliste (`null` = nicht lesbar).
  * @property browserGehaertet Vigil hat den Browser gehärtet (Soll); [browserIst] das Rücklesen des Bündels hält das
  *   volle Profil (`null` = nicht lesbar oder kein unterstützter Browser).
+ * @property system vorinstallierte System-App: in der Liste nur unter den Filtern „System“, „Pausiert“ und
+ *   „Abweichung“ (`Appsliste`), gekennzeichnet; Pausieren mit Warnhinweis, kein Rechte-Verweigern.
  */
 data class Appzeile(
     val paket: String,
@@ -55,6 +57,7 @@ data class Appzeile(
     val mobildatenIst: Boolean? = null,
     val browserGehaertet: Boolean = false,
     val browserIst: Boolean? = null,
+    val system: Boolean = false,
 )
 
 /** Lage der Apps-Seite; [zeroTrustAn] = `app_allowlist_suspension` im Soll (sonst Hinweisband). */

@@ -19,7 +19,10 @@ import de.ble1st.vigil.ui.schutz.Appsaktionen
 import de.ble1st.vigil.ui.schutz.Appslage
 import de.ble1st.vigil.ui.schutz.Appslogik
 import de.ble1st.vigil.ui.schutz.Appzeile
+import de.ble1st.vigil.ui.schutz.apps.Appsfilter
+import de.ble1st.vigil.ui.schutz.apps.Appsliste
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -101,5 +104,30 @@ class ProAppComposeTest {
         assertTrue(m.mobildatenGesperrt && m.mobildatenIst == true)
         val b = Appslogik.nach(l, Auftrag.Browser(chrome.paket, true, Herkunft.OBERFLAECHE)).apps.last()
         assertTrue(b.browserGehaertet && b.browserIst == true)
+    }
+
+    @Test
+    fun `System-Apps - ohne Filter ausgeblendet, unter System, Pausiert und Abweichung sichtbar`() {
+        val sys = normal.copy(paket = "com.google.android.youtube", system = true)
+        val pausiert = sys.copy(paket = "com.example.werbung", pausiert = true, vonVigilPausiert = true)
+        assertFalse(Appsliste.passt(sys, Appsfilter.ALLE))
+        assertTrue(Appsliste.passt(sys, Appsfilter.SYSTEM))
+        assertFalse(Appsliste.passt(normal, Appsfilter.SYSTEM))
+        assertTrue(Appsliste.passt(pausiert, Appsfilter.PAUSIERT))
+        assertFalse(Appsliste.passt(sys.copy(vertraut = true), Appsfilter.VERTRAUT))
+        val abw = sys.copy(mobildatenGesperrt = true, mobildatenIst = false)
+        assertTrue(Appsliste.passt(abw, Appsfilter.ABWEICHUNG))
+        assertEquals(listOf(normal), Appsliste.gefiltert(listOf(normal, sys), Appsfilter.ALLE, ""))
+    }
+
+    @Test
+    fun `System-App - Kennung, Warnhinweis vor dem Pausieren, kein Verweigern`() {
+        detail(normal.copy(paket = "com.google.android.youtube", system = true))
+        regel.onNodeWithTag("system_com.google.android.youtube").assertExists()
+        regel.onNodeWithTag("system_hinweis").performScrollTo()
+        regel.onNode(hasTestTag("system_hinweis") and hasText("Notruf", substring = true)).assertExists()
+        regel.onNodeWithTag("pausieren").performScrollTo()
+        regel.onNodeWithTag("regel_RECHT_CAMERA_VERBOTEN").assertDoesNotExist()
+        regel.onNodeWithTag("system_rechte").performScrollTo()
     }
 }

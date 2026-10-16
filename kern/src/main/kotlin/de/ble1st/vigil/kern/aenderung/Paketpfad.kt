@@ -164,7 +164,8 @@ internal class Paketpfad(
         val text = if (gespeichert) "" else "App-Liste nicht gespeichert"
         // Jede Schrittzeile wird versucht; ein Ausfall wird vermerkt, ändert aber nichts an der Wirkung.
         val zeilenOk = schritte.map { (paket, ergebnis) ->
-            val abw = abweichendeSchluessel.remove(paket)?.let { " – abweichend: ${schluesselText(it)}" }.orEmpty()
+            val abw = abweichendeSchluessel.remove(paket)?.let { " – abweichend: ${schluesselText(it)}" }
+                ?: if (androidAbgelehnt.remove(paket)) " – von Android abgelehnt" else ""
             zeile(vorgang, a, Zeilenart.SCHRITT, ergebnis.name, "$paket ${wirkung(a)}$abw${zusatz(text)}").isSuccess
         }.all { it }
         val fehler = schritte.firstOrNull { it.second == Schrittergebnis.FEHLER }?.first
@@ -216,6 +217,9 @@ internal class Paketpfad(
     private fun pausieren(a: Auftrag.Pakete): List<Pair<String, Schrittergebnis>> {
         val r = runCatching { u.geraet.pausieren(a.pakete, a.pausieren) }.getOrElse { Result.failure(it) }
         val nicht = r.getOrNull() ?: return a.pakete.sorted().map { it to Schrittergebnis.FEHLER }
+        // Android lässt manche (System-)Pakete nicht pausieren (Rückgabe von `setPackagesSuspended`): FEHLER mit
+        // klarer Schrittzeile statt eines stummen Fehlschlags.
+        androidAbgelehnt += nicht
         return a.pakete.sorted().map { p ->
             val ist = runCatching { u.geraet.pausiert(p) }.getOrNull()
             p to when {
@@ -308,6 +312,9 @@ internal class Paketpfad(
 
     /** Profilschlüssel, die nach dem letzten [browser] nicht im Zielzustand stehen (für die Schrittzeile). */
     private val abweichendeSchluessel = mutableMapOf<String, Set<String>>()
+
+    /** Pakete, die Android beim letzten [pausieren] abgelehnt hat (für die Schrittzeile). */
+    private val androidAbgelehnt = mutableSetOf<String>()
 
     /** Die vom letzten [rechte] umgestellten Rechte (für die Liste „entzogen“). */
     private val umgestellt = mutableMapOf<String, Set<String>>()

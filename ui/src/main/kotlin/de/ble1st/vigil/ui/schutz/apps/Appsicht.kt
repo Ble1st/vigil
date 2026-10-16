@@ -18,4 +18,5 @@ fun Appzeile.alsSicht(): Appsicht = Appsicht(
     mobildatenIst = mobildatenIst,
     browserSoll = browserGehaertet,
     browserIst = browserIst,
+    system = system,
 )

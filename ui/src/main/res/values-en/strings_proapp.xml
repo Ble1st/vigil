@@ -14,4 +14,10 @@
     <string name="proapp_browser_haerten">Harden browser</string>
     <string name="proapp_browser_zuruecknehmen">Undo hardening (with PIN)</string>
     <string name="proapp_zustand_gehaertet">Hardened</string>
+    <!-- System apps in the per-app menu -->
+    <string name="proapp_filter_system">System</string>
+    <string name="proapp_system_app">System app</string>
+    <string name="proapp_system_titel">System apps (%1$d)</string>
+    <string name="proapp_system_pausieren">System app – suspending it can disrupt device functions; emergency, telephony and system packages are protected.</string>
+    <string name="proapp_system_rechte">System app: Vigil does not deny permissions here – Android refuses that for system permissions, and a revoked permission of a system component can silently break device functions.</string>
 </resources>

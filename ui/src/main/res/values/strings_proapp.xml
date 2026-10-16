@@ -14,4 +14,10 @@
     <string name="proapp_browser_haerten">Browser härten</string>
     <string name="proapp_browser_zuruecknehmen">Härtung zurücknehmen (mit PIN)</string>
     <string name="proapp_zustand_gehaertet">Gehärtet</string>
+    <!-- System-Apps im Pro-App-Menü -->
+    <string name="proapp_filter_system">System</string>
+    <string name="proapp_system_app">System-App</string>
+    <string name="proapp_system_titel">System-Apps (%1$d)</string>
+    <string name="proapp_system_pausieren">System-App – Pausieren kann Gerätefunktionen stören; Notruf-, Telefonie- und Systempakete sind geschützt.</string>
+    <string name="proapp_system_rechte">System-App: Vigil verweigert hier keine Rechte – Android lehnt das für Systemrechte ab, und ein entzogenes Recht einer Systemkomponente kann Gerätefunktionen still stören.</string>
 </resources>

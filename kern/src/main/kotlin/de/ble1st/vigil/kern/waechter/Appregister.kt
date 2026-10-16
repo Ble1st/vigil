@@ -15,6 +15,8 @@ import de.ble1st.vigil.kern.ports.Appstand
  * @property mobildatenIst Android führt sie in `getMeteredDataDisabledPackages` (`null` = nicht lesbar).
  * @property browserSoll Vigil hat sie als Browser gehärtet (`Appstand.browserGehaertet`).
  * @property browserIst das gelesene Bündel hält das volle Profil (`null` = nicht lesbar oder kein Browser).
+ * @property system vorinstallierte System-App (`FLAG_SYSTEM`/`FLAG_UPDATED_SYSTEM_APP`): Pausieren und
+ *   Mobilfunkdaten ja (L3 schützt die kritischen Pakete), **Rechte verweigern nein** – siehe [Appregister].
  */
 data class Appsicht(
     val paket: String,
@@ -30,6 +32,7 @@ data class Appsicht(
     val mobildatenIst: Boolean? = null,
     val browserSoll: Boolean = false,
     val browserIst: Boolean? = null,
+    val system: Boolean = false,
 )
 
 /**
@@ -200,8 +203,11 @@ object Appregister {
         val waehlbar = when {
             // Zurückgeben ist eine Lockerung: auch für vertraute und geschützte Apps, nie für Sensorrechte.
             entzogen -> if (sensor) emptySet() else setOf(Appzustand.STANDARD)
-            // E-73: einer vertrauten App entzieht Vigil nichts; L3: geschützte Pakete nie.
-            s.geschuetzt || s.vertraut -> emptySet()
+            // E-73: einer vertrauten App entzieht Vigil nichts; L3: geschützte Pakete nie. System-Apps: kein
+            // Verweigern – Android lehnt system-feste und rollengebundene Rechte ab (`setPermissionGrantState` ⇒
+            // false, Teilerfolg), ein verweigertes Recht einer Systemkomponente (Kamera, Kontakte-Provider) bricht
+            // Gerätefunktionen still, und der Abgleich würde das Verweigern bei jedem Lauf erneut versuchen.
+            s.geschuetzt || s.vertraut || s.system -> emptySet()
             else -> setOf(Appzustand.VERBOTEN)
         }
         Appregelzeile(

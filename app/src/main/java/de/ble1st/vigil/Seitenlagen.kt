@@ -72,9 +72,10 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
     }
 
     /**
-     * Dritt-Apps (ohne System und Vigil) mit Appstand, Pausier-Rücklesen und Befunden der App-Prüfung. Ausnahme:
-     * vorinstallierte **Chromium-Browser** (`Browserhaertung.PAKETE`, z. B. Chrome im Google-Image, Vanadium unter
-     * GrapheneOS) stehen auch als System-App in der Liste – sonst ließe sich gerade der Standardbrowser nicht härten.
+     * Alle Apps außer Vigil mit Appstand, Pausier-Rücklesen und Befunden der App-Prüfung. **System-Apps** stehen mit
+     * `system = true` in der Liste (die Seite blendet sie ohne Filter „System“ aus): auch vorinstallierte Apps lassen
+     * sich pausieren, ihre Mobilfunkdaten sperren und – bei Chromium-Browsern wie Chrome im Google-Image oder
+     * Vanadium – härten; die Prüfstelle L3 schützt dabei unverändert die kritischen Pakete.
      */
     fun apps(): Appslage {
         val stand = d.daten.apps.lesen()
@@ -83,11 +84,7 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
         val mobil = d.pakete.mobildatenListe()
         // Pro-App-Menü: L3 (öffentliche Prüfstelle) urteilt, ob die App überhaupt pausiert/eingeschränkt werden darf.
         val f = runCatching { d.fakten.fakten() }.getOrNull()
-        val sichtbar = alle.filter {
-            (!it.system || Browserhaertung.unterstuetzt(it.paket)) &&
-                it.paket != app.packageName
-        }
-        val zeilen = sichtbar.map { a ->
+        val zeilen = alle.filter { it.paket != app.packageName }.map { a ->
             Appzeile(
                 paket = a.paket,
                 name = a.name,
@@ -107,6 +104,7 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
                 mobildatenIst = mobil?.let { a.paket in it },
                 browserGehaertet = a.paket in stand.browserGehaertet,
                 browserIst = browserIst(a.paket),
+                system = a.system,
             )
         }
         return Appslage(zeilen, ZERO_TRUST in d.daten.soll.lesen().ids)

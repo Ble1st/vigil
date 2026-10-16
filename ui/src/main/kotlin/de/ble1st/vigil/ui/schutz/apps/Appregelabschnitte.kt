@@ -44,9 +44,7 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
     ListenAbschnitt(titel = stringResource(R.string.apps_aktivitaet)) {
         zeilen.filter { it.regel == Appregel.AUSFUEHREN }.forEach { z ->
             Regelzeile(z, stringResource(R.string.apps_regel_ausfuehren), laeuft, setzen)
-            if (app.geschuetzt) Hinweis(R.string.apps_geschuetzt, "geschuetzt")
-            if (z.zustand == Appzustand.VERBOTEN && !app.vonVigilPausiert) Hinweis(R.string.apps_fremd_pausiert)
-            Hinweis(R.string.apps_regel_ausfuehren_hinweis)
+            Ausfuehrenhinweise(app, z)
         }
     }
     ListenAbschnitt(titel = stringResource(R.string.apps_rechte)) {
@@ -65,6 +63,7 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
             Regelzeile(z, AppBewerter.kurz(recht), laeuft, setzen, code = true, info = stand)
         }
         if (app.vertraut) Hinweis(R.string.apps_vertraut_rechte)
+        if (app.system) Hinweis(R.string.proapp_system_rechte, "system_rechte")
         if (rechte.isNotEmpty()) Hinweis(R.string.apps_regel_recht_hinweis)
     }
     ListenAbschnitt(titel = stringResource(R.string.apps_regel_vertrauen)) {
@@ -94,6 +93,15 @@ private fun ProAppAbschnitte(zeilen: List<Appregelzeile>, laeuft: Boolean, setze
             Hinweis(R.string.proapp_browser_hinweis_wirkung, "browser_hinweis")
         }
     }
+}
+
+/** Hinweise unter „Ausführen“: geschützt (L3), System-App (Warnung vor dem Pausieren), fremd pausiert. */
+@Composable
+private fun Ausfuehrenhinweise(app: Appzeile, z: Appregelzeile) {
+    if (app.geschuetzt) Hinweis(R.string.apps_geschuetzt, "geschuetzt")
+    if (app.system && !app.geschuetzt) Hinweis(R.string.proapp_system_pausieren, "system_hinweis")
+    if (z.zustand == Appzustand.VERBOTEN && !app.vonVigilPausiert) Hinweis(R.string.apps_fremd_pausiert)
+    Hinweis(R.string.apps_regel_ausfuehren_hinweis)
 }
 
 @Composable

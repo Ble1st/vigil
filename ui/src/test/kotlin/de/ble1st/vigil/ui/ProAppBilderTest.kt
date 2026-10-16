@@ -12,6 +12,7 @@ import de.ble1st.vigil.ui.schutz.AppsInhalt
 import de.ble1st.vigil.ui.schutz.AppsZustand
 import de.ble1st.vigil.ui.schutz.Appsaktionen
 import de.ble1st.vigil.ui.schutz.Appslage
+import de.ble1st.vigil.ui.schutz.apps.Appsfilter
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,5 +57,29 @@ class ProAppBilderTest {
             browserIst = true,
         )
         AppsInhalt(AppsZustand(Appslage(listOf(chrome), true), true, detail = chrome.paket), {}, Appsaktionen())
+    }
+
+    @Test fun systemListe() = bild("apps_system") {
+        val sys = M4Beispiele.app.copy(
+            pausiert = false,
+            vonVigilPausiert = false,
+            befunde = emptySet(),
+            entzogen = emptySet(),
+            system = true,
+        )
+        val lage = Appslage(
+            listOf(
+                sys.copy(paket = "com.android.chrome", name = "Chrome"),
+                sys.copy(
+                    paket = "com.google.android.youtube",
+                    name = "YouTube",
+                    pausiert = true,
+                    vonVigilPausiert = true,
+                ),
+                M4Beispiele.app,
+            ),
+            true,
+        )
+        AppsInhalt(AppsZustand(lage, true, filter = Appsfilter.SYSTEM), {}, Appsaktionen())
     }
 }
