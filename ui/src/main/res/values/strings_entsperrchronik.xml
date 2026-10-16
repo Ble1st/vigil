@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Entsperr-Chronik: Keyguard-Tags des Sicherheitsprotokolls (#9), Seite im Bereich Protokoll. -->
+<resources>
+    <string name="seite_entsperrchronik">Entsperr-Chronik</string>
+    <string name="ec_text">Wann wurde dein Gerät entsperrt, wie oft ging ein Versuch schief? Quelle ist das Sicherheitsprotokoll des Geräts. Die Chronik bleibt auf diesem Gerät.</string>
+    <string name="ec_aus">Sicherheitsprotokoll ist aus</string>
+    <string name="ec_aus_text">Die Chronik braucht die Richtlinie „Sicherheitsprotokoll“ (security_logging). Vor dem Einschalten gibt es keine Daten – Android protokolliert nichts rückwirkend.</string>
+    <string name="ec_hinweis">Android liefert das Sicherheitsprotokoll in Stapeln; neue Einträge erscheinen mit Verzögerung. Vigil behält höchstens %1$d Tage. Nachts heißt 23–6 Uhr Ortszeit.</string>
+    <string name="ec_tage">Tage (%1$d)</string>
+    <string name="ec_keine">Noch keine Einträge.</string>
+    <plurals name="ec_nachts">
+        <item quantity="one">%1$d nachts</item>
+        <item quantity="other">%1$d nachts</item>
+    </plurals>
+    <plurals name="ec_fehlversuche">
+        <item quantity="one">%1$d Fehlversuch</item>
+        <item quantity="other">%1$d Fehlversuche</item>
+    </plurals>
+    <plurals name="ec_entsperrungen">
+        <item quantity="one">%1$d Entsperrung</item>
+        <item quantity="other">%1$d Entsperrungen</item>
+    </plurals>
+    <plurals name="ec_eintraege">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <string name="ec_spanne">erste %1$s, letzte %2$s</string>
+    <string name="ec_tag_leer">An diesem Tag gibt es keine Einträge (mehr).</string>
+    <string name="ec_nachts_kurz">nachts</string>
+    <string name="ec_fehlversuch">Fehlversuch</string>
+    <string name="ec_art_entsperrt">Entsperrt</string>
+    <string name="ec_art_versuch_ok">Versuch erfolgreich</string>
+    <string name="ec_art_versuch_fehl">Versuch fehlgeschlagen</string>
+    <string name="ec_art_gesperrt">Gesperrt</string>
+    <string name="ec_methode_pin">Displaysperre (PIN, Muster oder Passwort)</string>
+    <string name="ec_methode_biometrie">Biometrie</string>
+    <string name="ec_methode_unbekannt">Methode unbekannt</string>
+</resources>

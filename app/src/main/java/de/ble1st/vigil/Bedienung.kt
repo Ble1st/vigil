@@ -57,7 +57,9 @@ import de.ble1st.vigil.ui.nachweis.Biometriezugang
 import de.ble1st.vigil.ui.nachweis.Kachellage
 import de.ble1st.vigil.ui.nachweis.Neustartantwort
 import de.ble1st.vigil.ui.protokoll.Archivzeile
+import de.ble1st.vigil.ui.protokoll.Entsperrlage
 import de.ble1st.vigil.ui.protokoll.Exportbild
+import de.ble1st.vigil.ui.protokoll.Netzverkehrlage
 import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
 import de.ble1st.vigil.ui.schutz.Appslage
 import de.ble1st.vigil.ui.schutz.Schutzlage
@@ -668,6 +670,27 @@ class Bedienung(
     // --- Info (M7, #59/#60, Backup, #62) ---
 
     override suspend fun betriebsbild(): Betriebsbild? = strang(null) { d.betrieb.bild() }
+
+    // --- Auswerter: Netzverkehr und Entsperr-Chronik ---
+
+    override suspend fun netzverkehr(): Netzverkehrlage? = strang(null) { d.netz.verkehr.lage() }
+
+    /** Grundlinie nur mit frischer PIN im selben Vorgang (sie bestimmt, was künftig als „neu“ gilt). */
+    override suspend fun netzGrundlinieMitPin(pin: CharArray): Pinantwort = strang(Pinantwort.NichtPruefbar) {
+        d.nachweis.mitPin(pin) {
+            d.netz.verkehr.grundlinieSetzen("PIN").onFailure { Log.w(TAG, "Grundlinie: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    /** „Domains aufzeichnen“ nur mit frischer PIN (an: mehr Daten über dich; aus: weniger Sicht). */
+    override suspend fun netzAufzeichnenMitPin(pin: CharArray, an: Boolean): Pinantwort =
+        strang(Pinantwort.NichtPruefbar) {
+            d.nachweis.mitPin(pin) {
+                d.netz.verkehr.aufzeichnenSetzen(an).onFailure { Log.w(TAG, "Aufzeichnen: ${it.javaClass.simpleName}") }
+            }
+        }
+
+    override suspend fun entsperrlage(): Entsperrlage? = strang(null) { d.entsperrchronik.lage() }
 
     private companion object {
         const val TAG = "Vigil"

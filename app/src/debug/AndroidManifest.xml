@@ -46,5 +46,11 @@
             android:name=".debug.ExportDebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- Auswerter (Netzverkehr, Entsperr-Chronik): synthetische Stapel/Keyguard-Einträge einspeisen, Grundlinie,
+             Pflege, Stand. Nur mit DUMP (adb-Shell). -->
+        <receiver
+            android:name=".debug.AuswerterDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

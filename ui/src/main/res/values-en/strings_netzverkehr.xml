@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Network traffic" analysis: domains per app from the network log (#58), page in the Log section. -->
+<resources>
+    <string name="seite_netzverkehr">Network traffic</string>
+    <string name="nv_text">This shows which domains (host names) each app looked up – taken from the device\'s network log. The list stays on this device: not in the export, not in a backup, not in the log.</string>
+    <string name="nv_aus">Network log is off</string>
+    <string name="nv_aus_text">Without the policy “Network log” (network_logging, expert) Android delivers no data. Before you switch it on there is nothing to analyse.</string>
+    <string name="nv_zur_richtlinie">Go to the policy “Network log”</string>
+    <string name="nv_aufzeichnung_aus">Recording off</string>
+    <string name="nv_aufzeichnung_aus_text">Vigil stores no new domains. What was collected so far stays until it is 30 days old or until “Delete log”.</string>
+    <string name="nv_schalter">Record domains</string>
+    <string name="nv_schalter_standard">Default: on while the network log is in the target state. Changing it needs your PIN.</string>
+    <string name="nv_schalter_gesetzt">Set by you. Changing it needs your PIN.</string>
+    <string name="nv_grundlinie">Baseline</string>
+    <string name="nv_grundlinie_hand">Baseline of %1$s, set by you.</string>
+    <string name="nv_grundlinie_auto">Baseline of %1$s, set automatically after the learning phase.</string>
+    <string name="nv_lernphase">Learning phase until %1$s. After that Vigil sets the baseline itself.</string>
+    <string name="nv_lernphase_offen">No domains yet. The learning phase starts with the first batch and lasts %1$d days.</string>
+    <string name="nv_neu_gesamt">New since baseline: %1$s in %2$s.</string>
+    <plurals name="nv_app_anzahl">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="nv_neu_letzter">
+        <item quantity="one">Last batch (%2$s): %1$d new domain.</item>
+        <item quantity="other">Last batch (%2$s): %1$d new domains.</item>
+    </plurals>
+    <string name="nv_grundlinie_erklaerung">The baseline freezes the domains each app has looked up so far; everything after that is “new”. If you set none, everything seen in the first %1$d days after the first batch becomes the baseline.</string>
+    <string name="nv_grundlinie_setzen">Set baseline now</string>
+    <string name="nv_apps">Apps (%1$d)</string>
+    <string name="nv_keine">No domains recorded yet. Android delivers the network log in batches (roughly every 1,200 events).</string>
+    <plurals name="nv_domains">
+        <item quantity="one">%1$d domain</item>
+        <item quantity="other">%1$d domains</item>
+    </plurals>
+    <plurals name="nv_davon_neu">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="nv_ohne_name">
+        <item quantity="one">%1$d connection without a name</item>
+        <item quantity="other">%1$d connections without a name</item>
+    </plurals>
+    <plurals name="nv_ohne_name_detail">
+        <item quantity="one">%1$d connection without a DNS name (address not stored)</item>
+        <item quantity="other">%1$d connections without a DNS name (addresses not stored)</item>
+    </plurals>
+    <string name="nv_ohne_paket">Not assigned to an app</string>
+    <string name="nv_grenzen">What this list does not show</string>
+    <string name="nv_grenze_quelle">Android logs DNS lookups through the system resolver and TCP connections. UDP traffic (such as QUIC) and content are not in it.</string>
+    <string name="nv_grenze_cache">Apps with their own name cache or long-lived connections often look a domain up only once – the count is a lower bound, not a page view counter.</string>
+    <string name="nv_grenze_doh">If an app resolves names itself (its own DNS over HTTPS, as some browsers do, or hard-coded addresses), Android sees no name: Vigil only counts such connections as “without a name”. The same applies to a VPN that resolves DNS outside the system.</string>
+    <string name="nv_grenze_private_dns">Private DNS (DNS over TLS in the Android settings) hides nothing: the lookup still goes through the system resolver and the name stays visible.</string>
+    <string name="nv_grenze_fenster">“Without a name” means: there was no matching DNS answer in the same batch – an answer from an earlier batch can be the reason too. Vigil keeps at most 30 days, 300 domains per app and 150 apps; anything that drops out and comes back counts as new again.</string>
+    <string name="nv_grenze_geraet">Domains never leave the device. “Delete log” removes them together with the network log.</string>
+    <string name="nv_nur_neue">New only</string>
+    <string name="nv_ohne_grundlinie">No baseline yet – so nothing is marked as new.</string>
+    <string name="nv_keine_neuen">No new domains since the baseline.</string>
+    <string name="nv_keine_domains">No domains recorded.</string>
+    <string name="nv_neu">new</string>
+    <string name="nv_domain_zeile">Last %1$s · first %2$s · %3$d×</string>
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unlock history: keyguard tags of the security log (#9), page in the Log section. -->
+<resources>
+    <string name="seite_entsperrchronik">Unlock history</string>
+    <string name="ec_text">When was your device unlocked, how often did an attempt fail? The source is the device\'s security log. The history stays on this device.</string>
+    <string name="ec_aus">Security log is off</string>
+    <string name="ec_aus_text">The history needs the policy “Security log” (security_logging). Before you switch it on there is no data – Android logs nothing retroactively.</string>
+    <string name="ec_hinweis">Android delivers the security log in batches; new entries appear with a delay. Vigil keeps at most %1$d days. Night means 11 pm to 6 am local time.</string>
+    <string name="ec_tage">Days (%1$d)</string>
+    <string name="ec_keine">No entries yet.</string>
+    <plurals name="ec_nachts">
+        <item quantity="one">%1$d at night</item>
+        <item quantity="other">%1$d at night</item>
+    </plurals>
+    <plurals name="ec_fehlversuche">
+        <item quantity="one">%1$d failed attempt</item>
+        <item quantity="other">%1$d failed attempts</item>
+    </plurals>
+    <plurals name="ec_entsperrungen">
+        <item quantity="one">%1$d unlock</item>
+        <item quantity="other">%1$d unlocks</item>
+    </plurals>
+    <plurals name="ec_eintraege">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="ec_spanne">first %1$s, last %2$s</string>
+    <string name="ec_tag_leer">There are no (longer any) entries for this day.</string>
+    <string name="ec_nachts_kurz">at night</string>
+    <string name="ec_fehlversuch">Failed attempt</string>
+    <string name="ec_art_entsperrt">Unlocked</string>
+    <string name="ec_art_versuch_ok">Attempt succeeded</string>
+    <string name="ec_art_versuch_fehl">Attempt failed</string>
+    <string name="ec_art_gesperrt">Locked</string>
+    <string name="ec_methode_pin">Screen lock (PIN, pattern or password)</string>
+    <string name="ec_methode_biometrie">Biometrics</string>
+    <string name="ec_methode_unbekannt">Method unknown</string>
+</resources>

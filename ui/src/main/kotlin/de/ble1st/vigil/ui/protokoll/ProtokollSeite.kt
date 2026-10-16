@@ -56,6 +56,8 @@ fun ProtokollSeite(
     export: (() -> Unit)? = null,
     sicherheitsprotokoll: (() -> Unit)? = null,
     wochenbericht: (() -> Unit)? = null,
+    netzverkehr: (() -> Unit)? = null,
+    entsperrchronik: (() -> Unit)? = null,
 ) {
     LifecycleResumeEffect(vm) {
         vm.laden()
@@ -65,7 +67,7 @@ fun ProtokollSeite(
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
     val a = Protokollaktionen(vm::typ, vm::stufe, vm::mehr, vm::detail, vm::laden, vm::loeschenDialog, vm::loeschen)
-    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht)
+    ProtokollInhalt(z, zurueck, a, sicherheitsprotokoll, export, wochenbericht, netzverkehr, entsperrchronik)
     // E-108/M1: nach der Bestätigung folgt die frische PIN im selben Vorgang.
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
@@ -79,9 +81,12 @@ fun ProtokollInhalt(
     sicherheitsprotokoll: (() -> Unit)? = null,
     export: (() -> Unit)? = null,
     wochenbericht: (() -> Unit)? = null,
+    netzverkehr: (() -> Unit)? = null,
+    entsperrchronik: (() -> Unit)? = null,
 ) {
     VigilSeite(titel = stringResource(R.string.seite_protokoll), zurueck = zurueck) {
-        if (sicherheitsprotokoll != null || export != null || wochenbericht != null) {
+        val wege = listOf(sicherheitsprotokoll, export, wochenbericht, netzverkehr, entsperrchronik)
+        if (wege.any { it != null }) {
             ListenAbschnitt {
                 sicherheitsprotokoll?.let {
                     NavigationsZeile(titel = stringResource(R.string.seite_sicherheitsprotokoll), onClick = it)
@@ -91,6 +96,11 @@ fun ProtokollInhalt(
                 // M6 Dl. 3: Wochenbericht (#54) – aktueller Bericht und Verlauf.
                 wochenbericht?.let {
                     NavigationsZeile(titel = stringResource(R.string.seite_wochenbericht), onClick = it)
+                }
+                // Auswerter: Domains je App (Netzprotokoll) und Entsperr-Chronik (Sicherheitsprotokoll).
+                netzverkehr?.let { NavigationsZeile(titel = stringResource(R.string.seite_netzverkehr), onClick = it) }
+                entsperrchronik?.let {
+                    NavigationsZeile(titel = stringResource(R.string.seite_entsperrchronik), onClick = it)
                 }
             }
         }
