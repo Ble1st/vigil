@@ -1,5 +1,21 @@
 # Änderungen
 
+## Unveröffentlicht nach 1.0.0 – Emulatortest Runde 3 – 16.10.2026
+
+- **Emulatortest Runde 3 (4 Kerne/6 GB, API 35, Debug + r8test aus dem Release-Lauf 1.0.0) – grün**, Bericht
+  `docs/GERAETETEST-EMULATOR-2026-10-16-RUNDE3.md`: B-1, B-3, B-5, B-6, B-8 behoben bestätigt (neue UID in
+  `dumpsys netpolicy` gesperrt, `com.android.shell` „Protected“, „Google Play services (+1 more)“, Play-Dienste in
+  1,1 s gescannt mit 5 Signaturen, Sprachzeile de/en); B-7 teilweise (8 von 9 Rückrufen unterdrückt). Regression:
+  Boot-Abgleich 11/0, Direktstart-Puffer „1 abgeflossen“, r8test 41/41 Restriktionen, kein App-Log. Release-APK
+  `vigil-1.0.0-vc22.apk`: `apksigner` Verifies (v3, CN=Ble1st), versionCode 22, nicht debuggable. Offene Befunde:
+  **N-1 (Fehler, gering)** – vor `setCameraDisabled` wird `CAMERA_DISABLED_POLICY` vermerkt, API 35 meldet den Rückruf
+  aber als `userRestriction_no_camera`, deshalb bleibt je Sperrzyklus eine Zeile „Richtlinie userRestriction_no_camera
+  aufgehoben“; **N-2 (Hinweis)** – nach dem Neustart steht die Diebstahl-Sperre ~17 s (Prozessstart erst nach der
+  Entsperrung), der 6-h-Lauf bei stehender Sperre meldet „am Gerät an, nicht im Soll: wifi_state“; **N-3
+  (Fehler-Kandidat, alt)** – nach jedem Neustart `SOLL_ABWEICHUNG` WARNUNG für `accessibility_ime_allowlist`
+  („repariert“), für `dhcp_hostname` greift die Schonfrist, für diese ID nicht; **N-4 (Hinweis)** –
+  `android.uid.networkstack` erscheint als „Cell Broadcast Service (+2 more)“ (erstes Paket nach Sortierung).
+
 ## 1.0.0 – Rechte-Teilablehnung, Abhängigkeiten, Roborazzi-Gate, Feature-Runde 2 (Wächter, Kamera, Pro-App, Auswerter, Leihnutzer), Emulatortests (versionCode 22) – 16.10.2026
 
 - **Roborazzi-Referenzbilder und Gate:** `tools/pruefen.sh` führt jetzt `verifyRoborazziDebug` aus (bisher wurde
