@@ -73,10 +73,9 @@ Aufzählung `Waechter` jetzt 45 Einträge (+3).
 - **Invarianten (neu, durch Konsist bzw. Eigenschaftstest gesichert):** Direktstart: nur `RichtlinienEmpfaenger` ist
   directBootAware und schreibt vor der Entsperrung ausschließlich in den DE-Puffer; die Application startet erst bei
   `ACTION_USER_UNLOCKED` (Konsist `DirektstartRegelnTest`). `camera_dpm` im Soll ⇒ Kamerasperre wirkungslos, nie
-  Rücknahme (Eigenschaftstest `KamerasperreTest`). **VORSCHLAG, nicht beschlossen – E-14a:** abgeleitete Auswertung
+  Rücknahme (Eigenschaftstest `KamerasperreTest`). **E-14a (beschlossen 16.10.2026):** abgeleitete Auswertung
   Netzverkehr ≤ 30 Tage, nur Hostnamen + Zähler, nie Adressen/Ports, nie Export/Backup, gelöscht mit „Protokoll
-  löschen“ (Konsist `AuswerterRegelnTest` sichert ≤ 30); lehnt der Autor ab, wird `Netzverkehr.AUFBEWAHRUNG_TAGE`
-  auf 7 gesetzt oder der Schalter-Standard auf aus.
+  löschen“ (Konsist `AuswerterRegelnTest` sichert ≤ 30).
 - **Neue bzw. erweiterte Konsist-Regeln:** `DirektstartRegelnTest` (Richtlinien-Empfänger reiht nur ein oder
   puffert; einzige `directBootAware`-Komponente der Projekt-Manifeste; `VigilApplication.onCreate` greift vor der
   Entsperrung auf nichts zu), `AuswerterRegelnTest` (Aufbewahrung ≤ 30 als Konstante, Speicher nur durch das

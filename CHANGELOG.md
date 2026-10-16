@@ -266,8 +266,8 @@ Entscheidungen gesammelt in `docs/changelog-teile/ENTSCHEIDUNGEN.md`):**
   Namen), Detail je App (zuletzt gesehen zuerst, Markierung „neu“, Filter „Nur neue“), Hinweise zu den Grenzen.
   Kein Ereignis je Domain, keine Domain im Log/Protokoll. **Datenschutz:** `netzverkehr.json` ist nicht im Export
   (Konsist `AuswerterRegelnTest`), nicht im Backup und wird mit „Protokoll löschen“ (E-108) zusammen mit dem
-  Netzprotokoll entfernt. Die 30 Tage gehen über die 7 Tage von E-14 hinaus – Vorschlag E-14a, Entscheidung des
-  Autors offen.
+  Netzprotokoll entfernt. Die 30 Tage gehen über die 7 Tage von E-14 hinaus – neue Invariante **E-14a**, vom Autor am
+  16.10.2026 beschlossen (Entscheidung 2 in `docs/changelog-teile/ENTSCHEIDUNGEN.md`).
 - **Entsperr-Chronik:** Die Ablage des Wächters `SICHERHEITSPROTOKOLL` ist in `Dienste` mit
   `Entsperrdienst.ablage(...)` umhüllt – alles, was der Wächter sichert (laufend und vor dem Neustart), geht auch an
   `kern/auswertung/Entsperrchronik`: `KEYGUARD_DISMISSED` = entsperrt, `KEYGUARD_DISMISS_AUTH_ATTEMPT` = Versuch

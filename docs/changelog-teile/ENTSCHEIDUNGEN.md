@@ -5,6 +5,9 @@ und die Empfehlung des Agenten, der die Funktion gebaut hat. Umgesetzt ist jewei
 heißt also Nacharbeit. Annahmen ohne Entscheidungsbedarf (reine Gerätetests, Merge-Hinweise) stehen nur in den
 Teilberichten.
 
+**Entscheidung des Autors am 16.10.2026: alle 23 Punkte so bestätigt, wie sie umgesetzt sind.** Offen bleiben damit nur die
+als spätere Arbeit markierten Punkte (7, 16, 17 am Core-M6 prüfen; 22/23 als eigener Übersetzungsauftrag).
+
 | Nr | Teil | Frage | Empfehlung des Agenten (so umgesetzt) |
 |---|---|---|---|
 | 1 | waechter, nutzer | Vier neue Ereignisarten (34 statt 30) trotz KONZEPT §6.5 („keine neue Ereignisart ohne Nutzerentscheidung“) | Nutzerauftrag vom 16.10.2026 als diese Entscheidung werten; bitte bestätigen. |
