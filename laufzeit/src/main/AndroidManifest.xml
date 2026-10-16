@@ -34,9 +34,11 @@
             android:exported="false" />
 
         <!-- N14 (API 34): Rückrufe der Policy-Engine (onPolicyChanged/onPolicySetResult). Exportiert, aber nur das System
-             darf senden (BIND_DEVICE_ADMIN, wie der Device-Admin-Empfänger); reiht nur ein. -->
+             darf senden (BIND_DEVICE_ADMIN, wie der Device-Admin-Empfänger); reiht nur ein. B-1: directBootAware –
+             die Engine sendet beim Start vor der Entsperrung; dann schreibt der Empfänger nur in den DE-Puffer. -->
         <receiver
             android:name=".anker.RichtlinienEmpfaenger"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <intent-filter>

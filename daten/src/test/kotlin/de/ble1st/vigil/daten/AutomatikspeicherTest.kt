@@ -79,10 +79,15 @@ class AutomatikspeicherTest {
         val w = WerteSpeicher(datei("werte.json"))
         val neu = Einstellwerte(
             inaktivitaetMinuten = 10, neustartMinute = 180, usbHardware = true, hotspotBeiSperre = true,
-            mikrofonBeiSperre = true,
+            mikrofonBeiSperre = true, kameraBeiSperre = true,
         )
         w.schreiben(neu).getOrThrow()
         assertEquals(neu, WerteSpeicher(datei("werte.json")).lesen())
+        // Ältere Datei ohne das Feld ⇒ Kamera bei Sperre aus.
+        val alt = datei("werte.json").readText().replace("\"kameraBeiSperre\":true,", "")
+        check(!alt.contains("kameraBeiSperre")) { alt }
+        datei("werte.json").writeText(alt)
+        assertEquals(neu.copy(kameraBeiSperre = false), WerteSpeicher(datei("werte.json")).lesen())
         assertTrue(w.schreiben(Einstellwerte(inaktivitaetMinuten = 7)).isFailure)
         assertTrue(w.schreiben(Einstellwerte(neustartMinute = 61)).isFailure)
     }

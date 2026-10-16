@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import de.ble1st.vigil.daten.speicher.Richtlinienpuffer
 import de.ble1st.vigil.laufzeit.LaufzeitWirt
 
 /**
@@ -29,11 +30,21 @@ import de.ble1st.vigil.laufzeit.LaufzeitWirt
  * fremde Stelle (anderer Admin, Rollen-Inhaber, Advanced Protection) den von Vigil gesetzten Wert überstimmt oder
  * aufhebt.
  *
- * **Befund Emulatortest 16.10.2026 (API 35, r8test):** beim Gerätestart setzt die Policy-Engine die Richtlinien
+ * **Befund Emulatortest 16.10.2026 (API 35, r8test, B-1):** beim Gerätestart setzt die Policy-Engine die Richtlinien
  * **vor** der Nutzerentsperrung neu und sucht dabei den Empfänger (`DevicePolicyEngine: Couldn't find any receivers
- * that handle ACTION_DEVICE_POLICY_SET_RESULT`, 7 s vor `onUserUnlocking 0`). Der Empfänger ist bewusst **nicht**
- * `directBootAware` (der Strang braucht den CE-Speicher) – diese Boot-Rückrufe gehen also verloren; den Zustand nach
- * dem Start prüft ohnehin der Boot-Abgleich. Rückrufe nach der Entsperrung kommen an.
+ * that handle ACTION_DEVICE_POLICY_SET_RESULT`, 7 s vor `onUserUnlocking 0`). Der Empfänger war nicht
+ * `directBootAware` – diese Boot-Rückrufe gingen verloren.
+ *
+ * **Behoben am 16.10.2026:** der Empfänger ist `directBootAware`. Ist der Nutzer noch gesperrt
+ * ([Direktstart.entsperrt] `false`, CE-Speicher zu), läuft **nur** das Schreiben in den Puffer im Device-Protected-
+ * Speicher ([Richtlinienabfluss.puffer], `:daten/Richtlinienpuffer`: Identifier, Code, Art, Zeitstempel – wie bisher
+ * nie Zusatzangaben oder Zielnutzer; höchstens 50 Einträge). Kein Strang, keine Laufzeit, kein CE-Zugriff – auch die
+ * Application verschiebt ihren Start bis zur Entsperrung ([Direktstart.nachEntsperren]). Nach der Entsperrung leert
+ * der Boot-Abgleich (`BOOT_COMPLETED`) den Puffer und gibt die Einträge als normale Rückrufe an den
+ * [Richtlinienrueckruf][de.ble1st.vigil.laufzeit.takt.Richtlinienrueckruf] (Schritt „Richtlinien-Rückrufe aus dem
+ * Direktstart“). Bei entsperrtem Gerät bleibt der bisherige Weg: direkt einreihen. Das Puffern **ist** im
+ * Direktstart das Einreihen (Konsist „Richtlinien-Empfänger reiht nur ein oder puffert“: kein Warten, kein
+ * Blockieren, kein Zugriff auf die Laufzeit vor der Prüfung – eine Datei mit höchstens 50 Einträgen).
  */
 class RichtlinienEmpfaenger : PolicyUpdateReceiver() {
     override fun onPolicySetResult(
@@ -53,8 +64,15 @@ class RichtlinienEmpfaenger : PolicyUpdateReceiver() {
     ) = einreihen(context, GEAENDERT, policyIdentifier, policyUpdateResult.resultCode)
 
     private fun einreihen(context: Context, art: String, richtlinie: String, code: Int) {
+        val wand = System.currentTimeMillis()
+        val lauf = SystemClock.elapsedRealtime()
+        // B-1: im Direktstart nur in den DE-Puffer – nichts, was den CE-Speicher oder die Laufzeit berührt.
+        if (!Direktstart.entsperrt(context)) {
+            puffern(context, Richtlinienpuffer.Eintrag(art, name(richtlinie), code, wand, lauf))
+            return
+        }
         val zusatz = mapOf(ART to art, RICHTLINIE to name(richtlinie), ERGEBNIS_CODE to "$code")
-        val e = Systemereignis(Signal.RICHTLINIE, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
+        val e = Systemereignis(Signal.RICHTLINIE, wand, lauf, zusatz)
         // Nur einreihen: die Laufzeit entsteht erst auf dem Strang (ANR-Schutz wie im Device-Admin-Empfänger).
         val wirt = context.applicationContext as? LaufzeitWirt
         if (wirt == null) {
@@ -62,6 +80,12 @@ class RichtlinienEmpfaenger : PolicyUpdateReceiver() {
             return
         }
         wirt.strang.einreihen { wirt.laufzeit.verteiler.verteilen(e) }
+    }
+
+    /** Direktstart: anhängen und sofort zurück (kein Strang, keine Laufzeit). Scheitert es, bleibt nur das Log. */
+    private fun puffern(context: Context, e: Richtlinienpuffer.Eintrag) {
+        val r = runCatching { Richtlinienabfluss.puffer(context).anhaengen(e).getOrThrow() }
+        Log.i(TAG, "Direktstart: Rückruf ${e.art} ${e.richtlinie} (${e.code}) gepuffert: ${r.isSuccess}")
     }
 
     companion object {

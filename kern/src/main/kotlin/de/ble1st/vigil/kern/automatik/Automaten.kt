@@ -117,7 +117,9 @@ object Sperrautomaten {
 
     /**
      * **#29 Diebstahl-Sperre** (Warden `LockscreenLockdownManager`, WD-04). Das Mikrofon (N18) setzt die
-     * [Mikrofonsperre] als eigenen Auftrag mit demselben Besitzer – das Entsperren nimmt es hier mit zurück.
+     * [Mikrofonsperre] als eigenen Auftrag mit demselben Besitzer – das Entsperren nimmt es hier mit zurück; ebenso
+     * die Kamera ([Kamerasperre], Katalog-ID `camera_dpm` als Ziel – steht sie im Soll, gibt der Pfad nur den Besitz
+     * ab, die Kamera bleibt aus).
      */
     val DIEBSTAHL: Sperrautomat = Sperrautomat(
         Automat.DIEBSTAHL_SPERRE, Besitzer.DIEBSTAHL_SPERRE, DIEBSTAHL_ID, keyguardPruefen = true,
@@ -439,9 +441,10 @@ object Automaten {
         // galt beim ersten Bildschirm-aus nach langer Offline-Zeit noch die alte Offline-Marke).
         val netz = Netzautomaten.auf(e, l)
         val neuerStand = netz.filterIsInstance<Automatikbefehl.Stand>().lastOrNull()?.stand ?: l.netz
-        // N18: das Mikrofon direkt nach der Diebstahl-Sperre (eigener Auftrag, gleicher Besitzer).
+        // N18: das Mikrofon direkt nach der Diebstahl-Sperre (eigener Auftrag, gleicher Besitzer), dann die Kamera.
         val befehle = Sperrautomaten.USB.auf(e, l) + Sperrautomaten.DIEBSTAHL.auf(e, l.copy(netz = neuerStand)) +
-            Mikrofonsperre.auf(e, l) + usb + Inaktivitaet.auf(e, l) + TaeglicherNeustart.auf(e, l) + netz
+            Mikrofonsperre.auf(e, l) + Kamerasperre.auf(e, l) + usb + Inaktivitaet.auf(e, l) +
+            TaeglicherNeustart.auf(e, l) + netz
         return forensik to befehle
     }
 }
