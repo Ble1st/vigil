@@ -8,7 +8,8 @@ import java.io.File
 
 /**
  * Port [Appablage] (M4 Dl. 3): Freigabeliste (Zero-Trust), vertraute Apps, von Vigil pausierte Pakete, entzogene
- * Rechte und die Merker „Ist nicht bestätigt“ (`offen`, Paket 2) in `zustand/apps.json`, atomar mit `fsync`.
+ * Rechte, die Merker „Ist nicht bestätigt“ (`offen`, Paket 2) sowie Mobilfunkdaten-Sperren und gehärtete Browser
+ * (Pro-App-Menü) in `zustand/apps.json`, atomar mit `fsync`.
  * Geschrieben **nur vom Änderungspfad** (`kern/aenderung/Paketpfad`) und – bereinigend – von der App-Pflege der
  * Wächter (`Appquellen.aendern`: Deinstalliertes vergessen, Merker löschen, Soll nachziehen).
  * Fehlt die Datei, ist alles leer; unlesbar ⇒ wirft (Zero-Trust fällt dann aus, statt eine freigegebene App erneut
@@ -32,6 +33,9 @@ class AppSpeicher(datei: File) : Appablage {
         val signaturen: Map<String, String> = emptyMap(),
         /** Paket 2: Merker `Appstand.offen`; fehlt das Feld (Altbestand), ist es leer – keine Migration. */
         val offen: List<String> = emptyList(),
+        /** Pro-App-Menü: Mobilfunkdaten gesperrt bzw. Browser gehärtet; fehlt das Feld (Altbestand), ist es leer. */
+        val mobildatenGesperrt: List<String> = emptyList(),
+        val browserGehaertet: List<String> = emptyList(),
     ) {
         fun alsKern() = Appstand(
             freigegeben.toSortedSet(),
@@ -40,6 +44,8 @@ class AppSpeicher(datei: File) : Appablage {
             entzogen.mapValues { it.value.toSortedSet() },
             signaturen,
             offen.toSortedSet(),
+            mobildatenGesperrt.toSortedSet(),
+            browserGehaertet.toSortedSet(),
         )
 
         companion object {
@@ -50,6 +56,8 @@ class AppSpeicher(datei: File) : Appablage {
                 s.entzogen.toSortedMap().mapValues { it.value.sorted() },
                 s.signaturen.toSortedMap(),
                 s.offen.sorted(),
+                s.mobildatenGesperrt.sorted(),
+                s.browserGehaertet.sorted(),
             )
         }
     }

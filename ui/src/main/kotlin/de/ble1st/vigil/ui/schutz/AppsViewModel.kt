@@ -32,6 +32,10 @@ import kotlinx.coroutines.launch
  * @property geschuetzt die Prüfstelle (L3) verweigert jede Verschärfung (Notfall-, Telefon-, Startbildschirm-,
  *   Tastatur-, Installer-Paket): die Seite bietet dann kein Pausieren und Verweigern an (Quelle: `Fakten.kritische`,
  *   gefüllt in `:app/Seitenlagen`; Standard `false`).
+ * @property mobildatenGesperrt Vigil sperrt ihr Mobilfunkdaten (Soll); [mobildatenIst] das Rücklesen der
+ *   Sperrliste (`null` = nicht lesbar).
+ * @property browserGehaertet Vigil hat den Browser gehärtet (Soll); [browserIst] das Rücklesen des Bündels hält das
+ *   volle Profil (`null` = nicht lesbar oder kein unterstützter Browser).
  */
 data class Appzeile(
     val paket: String,
@@ -47,6 +51,10 @@ data class Appzeile(
     val gewaehrt: Set<String>,
     val entzogen: Set<String>,
     val geschuetzt: Boolean = false,
+    val mobildatenGesperrt: Boolean = false,
+    val mobildatenIst: Boolean? = null,
+    val browserGehaertet: Boolean = false,
+    val browserIst: Boolean? = null,
 )
 
 /** Lage der Apps-Seite; [zeroTrustAn] = `app_allowlist_suspension` im Soll (sonst Hinweisband). */
@@ -107,6 +115,14 @@ object Appslogik {
         } else {
             z.copy(entzogen = z.entzogen - a.rechte.orEmpty())
         }
+        else -> nachProApp(z, a)
+    }
+
+    /** Mobilfunkdaten und Browser-Härtung (Pro-App-Menü). */
+    private fun nachProApp(z: Appzeile, a: Auftrag): Appzeile = when {
+        a is Auftrag.Mobildaten && z.paket == a.paket ->
+            z.copy(mobildatenGesperrt = a.sperren, mobildatenIst = a.sperren)
+        a is Auftrag.Browser && z.paket == a.paket -> z.copy(browserGehaertet = a.haerten, browserIst = a.haerten)
         else -> z
     }
 

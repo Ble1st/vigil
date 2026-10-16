@@ -46,6 +46,9 @@ import de.ble1st.vigil.kern.profil.Profile
  *   (Erwartung `VERWEIGERT codes=[KACHEL_NUR_IN_APP]`); `--ez oeffnen true` öffnet die `KachelEntschaerfenActivity`
  *   (wie die Kachel bei „an“ bzw. die Neustart-Kachel) – Ersatz, falls `cmd statusbar click-tile` fehlt.
  *
+ * * `mobildaten`/`browser`/`proapp_lesen` – `--es paket <pkg> [--ez ziel false]`: Pro-App-Menü ohne Oberfläche
+ *   (Mobilfunkdaten sperren/freigeben, Browser härten/zurücknehmen, Rücklesen), siehe [ProAppDebugBefehle].
+ *
  * Geschützt mit `android.permission.DUMP` (hat nur die adb-Shell). Gearbeitet wird auf dem einen Strang der
  * App (`Dienste.strang`), mit `goAsync`.
  */
@@ -61,6 +64,7 @@ class AenderungDebugReceiver : BroadcastReceiver() {
             bestaetigen = intent.getBooleanExtra("bestaetigen", false),
             unlesbar = intent.getStringExtra("unlesbar"),
             oeffnen = intent.getBooleanExtra("oeffnen", false),
+            paket = intent.getStringExtra("paket"),
         )
         val app = context.applicationContext
         d.strang.einreihen {
@@ -77,6 +81,7 @@ class AenderungDebugReceiver : BroadcastReceiver() {
         val bestaetigen: Boolean,
         val unlesbar: String?,
         val oeffnen: Boolean,
+        val paket: String? = null,
     )
 
     private fun ausfuehren(d: Dienste, befehl: String, b: Befehlsdaten) {
@@ -101,6 +106,10 @@ class AenderungDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "abgleich ${soll.ids.map { it.wert }}: ${text(r)}")
             }
             "stufe" -> stufe(d, b)
+            // Pro-App-Menü: Mobilfunkdaten je App und Browser härten ohne Oberfläche (ProAppDebugBefehle).
+            "mobildaten" -> ProAppDebugBefehle(d).mobildaten(requireNotNull(b.paket) { "--es paket fehlt" }, b.ziel)
+            "browser" -> ProAppDebugBefehle(d).browser(requireNotNull(b.paket) { "--es paket fehlt" }, b.ziel)
+            "proapp_lesen" -> ProAppDebugBefehle(d).lesen(b.paket)
             else -> Log.i(TAG, "unbekannter Befehl „$befehl“ – $BEFEHLE")
         }
     }
@@ -248,7 +257,8 @@ class AenderungDebugReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "VigilDebug"
         const val VERSUCHE = 3
-        const val BEFEHLE = "setzen | ruecklesen | fakten | selbsttest | abgleich | stufe | kachel"
+        const val BEFEHLE = "setzen | ruecklesen | fakten | selbsttest | abgleich | stufe | kachel | mobildaten | " +
+            "browser | proapp_lesen"
 
         /**
          * Wie `docs/STAND.md` „Nie am Emulator setzen“: sperren adb, Installation, Netz oder den abgesicherten Start.

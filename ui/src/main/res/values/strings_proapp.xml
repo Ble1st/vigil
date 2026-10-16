@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps: Pro-App-Menü – Mobilfunkdaten je App sperren und Browser härten (Managed Configuration) -->
+    <string name="proapp_mobildaten">Mobilfunkdaten</string>
+    <string name="proapp_mobildaten_regel">Netz über Mobilfunk</string>
+    <string name="proapp_mobildaten_hinweis">Nur auf Mobilfunk und gemessenen WLANs; im Heim-WLAN hat die App weiter Netz. Sperren geht ohne PIN, Freigeben nur mit PIN.</string>
+    <string name="proapp_mobildaten_sperren">Mobilfunkdaten sperren</string>
+    <string name="proapp_mobildaten_freigeben">Mobilfunkdaten freigeben (mit PIN)</string>
+    <string name="proapp_zustand_gesperrt">Gesperrt</string>
+    <string name="proapp_browser">Browser härten</string>
+    <string name="proapp_browser_regel">Härtungsprofil</string>
+    <string name="proapp_browser_hinweis">Vigil setzt ein festes Profil: kein Passwortspeicher, kein Autofill für Adressen und Karten, keine Anmeldung und Synchronisation im Browser, keine Nutzungsstatistik, keine Suchvorschläge, nur HTTPS, Drittanbieter-Cookies gesperrt, Benachrichtigungen blockiert, Standort nur auf Nachfrage, keine Entwicklertools. Inkognito, Safe Browsing und Übersetzen bleiben deine Wahl.</string>
+    <string name="proapp_browser_hinweis_wirkung">Wirkt nur bei Chromium-Browsern (Chrome, Vanadium, Brave, Vivaldi, Edge …) – die Firefox-Familie kennt auf Android keine solchen Vorgaben. Starte den Browser danach neu; unter chrome://policy siehst du, was er übernommen hat. Härten geht ohne PIN, Zurücknehmen nur mit PIN.</string>
+    <string name="proapp_browser_haerten">Browser härten</string>
+    <string name="proapp_browser_zuruecknehmen">Härtung zurücknehmen (mit PIN)</string>
+    <string name="proapp_zustand_gehaertet">Gehärtet</string>
+</resources>

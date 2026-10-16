@@ -33,6 +33,9 @@ object Appbindung {
             vertraut = vertraut,
             pausiert = stand.pausiert.filterTo(sortedSetOf()) { it in installiert },
             entzogen = stand.entzogen.filterKeys { it in installiert },
+            // Mobilfunkdaten-Sperre und Browser-Härtung verlassen mit der App das Soll (wie die Pausierung).
+            mobildatenGesperrt = stand.mobildatenGesperrt.filterTo(sortedSetOf()) { it in installiert },
+            browserGehaertet = stand.browserGehaertet.filterTo(sortedSetOf()) { it in installiert },
             // Paket 2: Merker einer deinstallierten App (oder unlesbare Schlüssel) verfallen mit ihr.
             offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket in installiert },
             signaturen = signaturen.toSortedMap(),
@@ -41,14 +44,16 @@ object Appbindung {
 
     /**
      * BF-07: eine **deinstallierte** App (Daten entfernt) sofort vergessen – Freigabe, Vertrauen, Pausierung,
-     * entzogene Rechte, Merker und Signaturdigest –, ohne auf die nächste Paketliste zu warten. Eine Neuinstallation
-     * beginnt so ohne Altlast (kein stilles Wiederentziehen eines Rechts).
+     * entzogene Rechte, Mobilfunkdaten-Sperre, Browser-Härtung, Merker und Signaturdigest –, ohne auf die nächste
+     * Paketliste zu warten. Eine Neuinstallation beginnt so ohne Altlast (kein stilles Wiederentziehen eines Rechts).
      */
     fun vergessen(stand: Appstand, paket: String): Appstand = stand.copy(
         freigegeben = stand.freigegeben - paket,
         vertraut = stand.vertraut - paket,
         pausiert = stand.pausiert - paket,
         entzogen = stand.entzogen - paket,
+        mobildatenGesperrt = stand.mobildatenGesperrt - paket,
+        browserGehaertet = stand.browserGehaertet - paket,
         offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket != paket },
         signaturen = (stand.signaturen - paket).toSortedMap(),
     )

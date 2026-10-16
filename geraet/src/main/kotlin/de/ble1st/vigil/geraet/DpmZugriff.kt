@@ -256,6 +256,27 @@ interface DpmZugriff {
      */
     fun rechtSetzen(paket: String, recht: String, verweigern: Boolean): Boolean
 
+    /** `getMeteredDataDisabledPackages(admin)`: die Mobilfunkdaten-Sperrliste dieses Admins. */
+    fun mobildatenListe(): List<String>
+
+    /**
+     * `setMeteredDataDisabledPackages(admin, pakete)` – ersetzt die **ganze** Liste. Rückgabe: Pakete, die Android
+     * nicht sperren konnte.
+     */
+    fun mobildatenListeSetzen(pakete: List<String>): List<String>
+
+    /**
+     * `getApplicationRestrictions(admin, paket)` als Werte ([Browserbuendel.lesen]: `Boolean`/`Int`/`String`,
+     * alles andere als [Fremdwert]).
+     */
+    fun appRestriktionen(paket: String): Map<String, Any>
+
+    /**
+     * `setApplicationRestrictions(admin, paket, Bundle)` – ersetzt das **ganze** Bündel; [werte] werden mit
+     * [Browserbuendel.uebertragen] übersetzt (wirft vor dem Setzen bei nicht übersetzbaren Werten).
+     */
+    fun appRestriktionenSetzen(paket: String, werte: Map<String, Any>)
+
     /**
      * `Settings.Global.BOOT_COUNT` (Neustart-Zähler), −1 = unbekannt. Nicht-abstrakt (Standard −1): der Guard des
      * DNS-Rollback-Merkers ([DnsRollbackMerker]) erkennt damit „derselbe Boot“ sicher; ohne Zähler entscheidet er

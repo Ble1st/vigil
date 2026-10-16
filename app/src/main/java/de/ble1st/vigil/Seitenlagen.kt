@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Urteil
 import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 import de.ble1st.vigil.kern.waechter.AppBewerter
+import de.ble1st.vigil.kern.waechter.Browserhaertung
 import de.ble1st.vigil.kern.waechter.SicherheitslogBewerter
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.einstellungen.Eingabeart
@@ -70,13 +71,23 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
         }
     }
 
-    /** Dritt-Apps (ohne System und Vigil) mit Appstand, Pausier-Rücklesen und Befunden der App-Prüfung. */
+    /**
+     * Dritt-Apps (ohne System und Vigil) mit Appstand, Pausier-Rücklesen und Befunden der App-Prüfung. Ausnahme:
+     * vorinstallierte **Chromium-Browser** (`Browserhaertung.PAKETE`, z. B. Chrome im Google-Image, Vanadium unter
+     * GrapheneOS) stehen auch als System-App in der Liste – sonst ließe sich gerade der Standardbrowser nicht härten.
+     */
     fun apps(): Appslage {
         val stand = d.daten.apps.lesen()
         val alle = AppLeser(app).lesen()
+        // Eine Liste für alle Pakete: einmal lesen; `null` = nicht lesbar (nie „nicht gesperrt“).
+        val mobil = d.pakete.mobildatenListe()
         // Pro-App-Menü: L3 (öffentliche Prüfstelle) urteilt, ob die App überhaupt pausiert/eingeschränkt werden darf.
         val f = runCatching { d.fakten.fakten() }.getOrNull()
-        val zeilen = alle.filter { !it.system && it.paket != app.packageName }.map { a ->
+        val sichtbar = alle.filter {
+            (!it.system || Browserhaertung.unterstuetzt(it.paket)) &&
+                it.paket != app.packageName
+        }
+        val zeilen = sichtbar.map { a ->
             Appzeile(
                 paket = a.paket,
                 name = a.name,
@@ -92,9 +103,20 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
                 entzogen = stand.entzogen[a.paket].orEmpty(),
                 geschuetzt = f != null &&
                     Pruefstelle.bewerten(Anfrage.PaketeSperren(setOf(a.paket)), f) !is Urteil.Erlaubt,
+                mobildatenGesperrt = a.paket in stand.mobildatenGesperrt,
+                mobildatenIst = mobil?.let { a.paket in it },
+                browserGehaertet = a.paket in stand.browserGehaertet,
+                browserIst = browserIst(a.paket),
             )
         }
         return Appslage(zeilen, ZERO_TRUST in d.daten.soll.lesen().ids)
+    }
+
+    /** Rücklesen der Härtung (nur unterstützte Browser): volles Profil gesetzt? `null` = nicht lesbar/kein Browser. */
+    private fun browserIst(paket: String): Boolean? = if (Browserhaertung.unterstuetzt(paket)) {
+        d.pakete.browserRestriktionen(paket)?.let { Browserhaertung.gehaertet(paket, it) }
+    } else {
+        null
     }
 
     /** Installierte Tastaturen und Bedienungshilfen mit `FLAG_SYSTEM`, aktive Tastatur, ID im Soll. */

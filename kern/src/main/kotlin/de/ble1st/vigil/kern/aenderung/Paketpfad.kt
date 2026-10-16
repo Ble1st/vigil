@@ -20,8 +20,12 @@ import de.ble1st.vigil.kern.selbsttest.SelbsttestStand
 import de.ble1st.vigil.kern.sicherheit.FrischePin
 import de.ble1st.vigil.kern.waechter.Appmerker
 import de.ble1st.vigil.kern.waechter.Appregel
+import de.ble1st.vigil.kern.waechter.Browserhaertung
 
-/** Die Ports für Aufträge an Apps (M4 Dl. 3): das Gerät (Pausieren, Rechte) und die App-Listen. */
+/**
+ * Die Ports für Aufträge an Apps (M4 Dl. 3): das Gerät (Pausieren, Rechte, Mobilfunkdaten, Browser-Härtung) und die
+ * App-Listen.
+ */
 data class Paketumgebung(val geraet: Paketgeraet, val apps: Appablage) {
     companion object {
         /** Nicht verdrahtet: jede Wirkung scheitert ehrlich, die Listen sind leer und nicht schreibbar. */
@@ -32,6 +36,10 @@ data class Paketumgebung(val geraet: Paketgeraet, val apps: Appablage) {
                 override fun pausiert(paket: String): Boolean? = null
 
                 override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean) = fehlt<Set<String>>()
+
+                override fun mobildatenSchreiben(pakete: Set<String>) = fehlt<Set<String>>()
+
+                override fun browserSchreiben(paket: String, werte: Map<String, Any>) = fehlt<Unit>()
             },
             object : Appablage {
                 override fun lesen(): Appstand = Appstand()
@@ -61,6 +69,11 @@ data class Paketumgebung(val geraet: Paketgeraet, val apps: Appablage) {
  * gelöscht, wenn das Rücklesen den Zielzustand belegt – nach FEHLER/ABWEICHUNG/UNLESBAR bleibt er stehen und der
  * Abgleich (`waechter/Appabgleich`) löst ihn auf, **nie** durch Lockern. Protokoll ohne Klartext: Kopfzeile ohne
  * Paketliste ab mehr als [MAX_NAMEN] Paketen, Rechte als Kurzname (`CAMERA`), keine Anzeigenamen.
+ *
+ * **Mobilfunkdaten** ([Auftrag.Mobildaten]) und **Browser-Härtung** ([Auftrag.Browser]) ersetzen bei Android jeweils
+ * eine **ganze** Liste bzw. ein ganzes Bündel. Der Pfad liest deshalb zuerst den Ist-Stand, bildet Vereinigung bzw.
+ * Differenz (Fremdwerte bleiben erhalten) und schreibt dann vollständig; ist der Ist-Stand nicht lesbar, schreibt er
+ * **nichts** (FEHLER) – ein Schreiben ins Blaue könnte fremde Einträge löschen. Danach Rücklesen je Paket.
  */
 internal class Paketpfad(
     protokoll: Protokoll,
@@ -98,6 +111,8 @@ internal class Paketpfad(
     /** Stufen 1 und 2 vor der Kopfzeile: die Ablehnung oder `null`, wenn der Auftrag ausgeführt werden darf. */
     private fun vorpruefung(a: Auftrag.Appauftrag, freigabe: Freigabe, fakten: FaktenQuelle): Ablehnung? = when {
         a.pakete.isEmpty() || a.pakete.any { it.isBlank() } -> Ablehnung("keine gültigen Pakete")
+        a is Auftrag.Browser && !Browserhaertung.unterstuetzt(a.paket) ->
+            Ablehnung("kein unterstützter Chromium-Browser: ${a.paket}")
         a.lockert -> nachweis(a, freigabe)
         a is Auftrag.Vertrauen -> null
         // E-73: einer vertrauten App entzieht Vigil nichts (auch keine Reaktion).
@@ -140,11 +155,7 @@ internal class Paketpfad(
         val vorgemerkt = merker(a)
         // Merker vor der Wirkung (nie halb gesetzt ohne Vermerk); scheitert das Schreiben, meldet der Pfad es unten.
         if (stand != null && vorgemerkt.isNotEmpty()) u.apps.schreiben(stand.copy(offen = stand.offen + vorgemerkt))
-        val schritte: List<Pair<String, Schrittergebnis>> = when (a) {
-            is Auftrag.Pakete -> pausieren(a)
-            is Auftrag.Rechte -> rechte(a)
-            is Auftrag.Vertrauen -> listOf(a.paket to Schrittergebnis.NUR_SOLL)
-        }
+        val schritte = schritte(a)
         val ok = schritte.filter { it.second in WIRKSAM }.map { it.first }.toSet()
         val bestaetigt = bestaetigt(a, schritte)
         val gespeichert = stand != null && u.apps.schreiben(
@@ -153,7 +164,8 @@ internal class Paketpfad(
         val text = if (gespeichert) "" else "App-Liste nicht gespeichert"
         // Jede Schrittzeile wird versucht; ein Ausfall wird vermerkt, ändert aber nichts an der Wirkung.
         val zeilenOk = schritte.map { (paket, ergebnis) ->
-            zeile(vorgang, a, Zeilenart.SCHRITT, ergebnis.name, "$paket ${wirkung(a)}${zusatz(text)}").isSuccess
+            val abw = abweichendeSchluessel.remove(paket)?.let { " – abweichend: ${schluesselText(it)}" }.orEmpty()
+            zeile(vorgang, a, Zeilenart.SCHRITT, ergebnis.name, "$paket ${wirkung(a)}$abw${zusatz(text)}").isSuccess
         }.all { it }
         val fehler = schritte.firstOrNull { it.second == Schrittergebnis.FEHLER }?.first
         return Ergebnis.Ausgefuehrt(
@@ -164,6 +176,15 @@ internal class Paketpfad(
         )
     }
 
+    /** Wirkung und Rücklesen je Auftragsart: je Paket ein Schrittergebnis. */
+    private fun schritte(a: Auftrag.Appauftrag): List<Pair<String, Schrittergebnis>> = when (a) {
+        is Auftrag.Pakete -> pausieren(a)
+        is Auftrag.Rechte -> rechte(a)
+        is Auftrag.Vertrauen -> listOf(a.paket to Schrittergebnis.NUR_SOLL)
+        is Auftrag.Mobildaten -> listOf(a.paket to mobildaten(a))
+        is Auftrag.Browser -> listOf(a.paket to browser(a))
+    }
+
     /** Die Merker-Schlüssel dieses Auftrags (Vertrauen wirkt nicht am Gerät: keiner). */
     private fun merker(a: Auftrag.Appauftrag): Set<String> = when (a) {
         is Auftrag.Pakete -> a.pakete.mapTo(sortedSetOf()) { Appmerker.schluessel(it, Appregel.AUSFUEHREN) }
@@ -171,6 +192,8 @@ internal class Paketpfad(
             a.rechte?.mapTo(sortedSetOf()) { Appmerker.schluessel(a.paket, Appregel.RECHT, it) }
                 ?: sortedSetOf(Appmerker.schluessel(a.paket, Appregel.RECHT))
         is Auftrag.Vertrauen -> emptySet()
+        is Auftrag.Mobildaten -> sortedSetOf(Appmerker.schluessel(a.paket, Appregel.MOBILDATEN))
+        is Auftrag.Browser -> sortedSetOf(Appmerker.schluessel(a.paket, Appregel.BROWSER))
     }
 
     /** Merker, deren Zielzustand belegt ist: Schritt GESETZT (Rücklesen) bzw. NUR_SOLL. */
@@ -186,6 +209,7 @@ internal class Paketpfad(
                 else -> merker(a)
             }
             is Auftrag.Vertrauen -> emptySet()
+            is Auftrag.Mobildaten, is Auftrag.Browser -> if (belegt.isEmpty()) emptySet() else merker(a)
         }
     }
 
@@ -230,6 +254,61 @@ internal class Paketpfad(
         )
     }
 
+    /**
+     * Mobilfunkdaten sperren bzw. freigeben: Liste lesen, Paket hinzufügen bzw. entfernen, **vollständig**
+     * schreiben, zurücklesen. Andere Einträge der Liste bleiben (Vigil ist zwar der einzige Admin, aber ein älterer
+     * Vorgang, ein Fremd-Eintrag aus `adb` oder ein Paket, das Android später ablehnt, gehen so nie verloren).
+     * Meldet Android das Paket als **nicht** gesperrt (Rückgabe des Setzers), ist der Schritt eine ABWEICHUNG –
+     * auch wenn die Liste es enthält.
+     */
+    private fun mobildaten(a: Auftrag.Mobildaten): Schrittergebnis {
+        val p = a.paket
+        // Ohne gelesene Liste kein Schreiben (FEHLER): Android ersetzt die ganze Liste.
+        val nicht = runCatching { u.geraet.mobildatenListe() }.getOrNull()?.let { alt ->
+            val neu = (if (a.sperren) alt + p else alt - p).toSortedSet()
+            runCatching { u.geraet.mobildatenSchreiben(neu) }.getOrElse { Result.failure(it) }.getOrNull()
+        }
+        val ist = if (nicht == null) null else runCatching { u.geraet.mobildatenListe() }.getOrNull()
+        return when {
+            nicht == null -> Schrittergebnis.FEHLER
+            a.sperren && p in nicht -> Schrittergebnis.ABWEICHUNG
+            ist == null -> Schrittergebnis.UNLESBAR
+            (p in ist) == a.sperren -> Schrittergebnis.GESETZT
+            else -> Schrittergebnis.ABWEICHUNG
+        }
+    }
+
+    /**
+     * Browser härten bzw. zurücknehmen: Bündel lesen, Profil darüberlegen bzw. dessen Schlüssel entfernen
+     * (`Browserhaertung.haerten`/`zuruecknehmen`, fremde Schlüssel bleiben), vollständig schreiben, zurücklesen.
+     * GESETZT nur, wenn **jeder** Profilschlüssel den Soll-Wert hat (Härten) bzw. keiner mehr steht (Zurücknehmen);
+     * die abweichenden Schlüssel stehen in der Schrittzeile (Policy-Namen, kein Klartext des Nutzers).
+     */
+    private fun browser(a: Auftrag.Browser): Schrittergebnis {
+        val p = a.paket
+        val profil = Browserhaertung.profil(p)
+        val alt = profil?.let { runCatching { u.geraet.browserRestriktionen(p) }.getOrNull() }
+        if (profil == null || alt == null) return Schrittergebnis.FEHLER
+        val neu = if (a.haerten) Browserhaertung.haerten(alt, profil) else Browserhaertung.zuruecknehmen(alt, profil)
+        val r = runCatching { u.geraet.browserSchreiben(p, neu) }.getOrElse { Result.failure(it) }
+        val ist = if (r.isSuccess) runCatching { u.geraet.browserRestriktionen(p) }.getOrNull() else null
+        val abweichend = when {
+            ist == null -> null
+            a.haerten -> Browserhaertung.abweichungen(ist, profil)
+            else -> profil.keys.filterTo(sortedSetOf()) { it in ist }
+        }
+        if (!abweichend.isNullOrEmpty()) abweichendeSchluessel[p] = abweichend
+        return when {
+            r.isFailure -> Schrittergebnis.FEHLER
+            abweichend == null -> Schrittergebnis.UNLESBAR
+            abweichend.isEmpty() -> Schrittergebnis.GESETZT
+            else -> Schrittergebnis.ABWEICHUNG
+        }
+    }
+
+    /** Profilschlüssel, die nach dem letzten [browser] nicht im Zielzustand stehen (für die Schrittzeile). */
+    private val abweichendeSchluessel = mutableMapOf<String, Set<String>>()
+
     /** Die vom letzten [rechte] umgestellten Rechte (für die Liste „entzogen“). */
     private val umgestellt = mutableMapOf<String, Set<String>>()
 
@@ -252,6 +331,12 @@ internal class Paketpfad(
         }
         is Auftrag.Vertrauen ->
             s.copy(vertraut = if (a.vertraut) s.vertraut + a.paket else s.vertraut - a.paket)
+        is Auftrag.Mobildaten -> s.copy(
+            mobildatenGesperrt = if (a.sperren) s.mobildatenGesperrt + ok else s.mobildatenGesperrt - ok,
+        )
+        is Auftrag.Browser -> s.copy(
+            browserGehaertet = if (a.haerten) s.browserGehaertet + ok else s.browserGehaertet - ok,
+        )
     }
 
     /** Schrittzeile: „an“ = verschärfend (Pausieren, Entziehen), „aus“ = Lockerung – wie bei Katalog-IDs. */
@@ -284,7 +369,13 @@ internal class Paketpfad(
             is Auftrag.Rechte -> (if (a.entziehen) "Rechte entziehen" else "Rechte zurückgeben") +
                 (a.rechte?.let { " ${rechteText(it)}" } ?: " (alle gefährlichen)")
             is Auftrag.Vertrauen -> if (a.vertraut) "vertrauen" else "Vertrauen entziehen"
+            is Auftrag.Mobildaten -> if (a.sperren) "Mobilfunkdaten sperren" else "Mobilfunkdaten freigeben"
+            is Auftrag.Browser -> if (a.haerten) "Browser härten" else "Browser-Härtung zurücknehmen"
         }
+
+        /** Policy-Namen (kein Geheimnis); ab mehr als [MAX_NAMEN] nur die Anzahl. */
+        private fun schluesselText(schluessel: Set<String>): String =
+            if (schluessel.size <= MAX_NAMEN) schluessel.sorted().toString() else "(${schluessel.size} Schlüssel)"
 
         /** Kurznamen (`CAMERA`), nie die langen Android-Namen; ab mehr als [MAX_NAMEN] nur die Anzahl. */
         private fun rechteText(rechte: Set<String>): String =

@@ -330,6 +330,29 @@ class FakeDpmZugriff : DpmZugriff {
     override fun neustarten() {
         neustarts++
     }
+
+    /** Mobilfunkdaten-Sperrliste; [mobildatenAbgelehnt] lehnt Android ab (Rückgabe, nicht gespeichert). */
+    val mobildaten = sortedSetOf<String>()
+    val mobildatenAbgelehnt = mutableSetOf<String>()
+
+    override fun mobildatenListe(): List<String> = lies(mobildaten.toList())
+
+    override fun mobildatenListeSetzen(pakete: List<String>): List<String> {
+        val nicht = pakete.filter { it in mobildatenAbgelehnt }
+        mobildaten.clear()
+        mobildaten += pakete - nicht.toSet()
+        return nicht
+    }
+
+    /** App-Restriktionen je Paket (wie gespeichert). */
+    val appRestriktionen = mutableMapOf<String, Map<String, Any>>()
+
+    override fun appRestriktionen(paket: String): Map<String, Any> = lies(appRestriktionen[paket].orEmpty())
+
+    override fun appRestriktionenSetzen(paket: String, werte: Map<String, Any>) {
+        Browserbuendel.pruefen(werte)
+        appRestriktionen[paket] = werte.toSortedMap()
+    }
 }
 
 /** Gerätemerker im Speicher; [wirft] simuliert eine unlesbare Datei. */

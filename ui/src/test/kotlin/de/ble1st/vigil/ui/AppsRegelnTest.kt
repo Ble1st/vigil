@@ -138,7 +138,7 @@ class AppsRegelnTest {
     fun `Detailseite kommt aus dem Register - Zeilen je Recht, Sensorrecht ohne Aktion`() {
         val zeilen = Appregister.zeilen(M4Beispiele.app.alsSicht())
         assertEquals(
-            listOf(Appregel.AUSFUEHREN, Appregel.RECHT, Appregel.RECHT, Appregel.VERTRAUEN),
+            listOf(Appregel.AUSFUEHREN, Appregel.RECHT, Appregel.RECHT, Appregel.VERTRAUEN, Appregel.MOBILDATEN),
             zeilen.map { it.regel },
         )
         val cam = zeilen.single { it.parameter == kamera }

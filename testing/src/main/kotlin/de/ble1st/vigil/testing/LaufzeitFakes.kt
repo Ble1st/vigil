@@ -290,6 +290,40 @@ class FakePaketgeraet(
             },
         )
     }
+
+    /** Die Mobilfunkdaten-Liste des Admins (`getMeteredDataDisabledPackages`). */
+    val mobildaten: MutableSet<String> = sortedSetOf()
+
+    /** Pakete, die Android beim Sperren der Mobilfunkdaten ablehnt (Rückgabe des Setzers, nicht in der Liste). */
+    var mobildatenAbgelehnt: Set<String> = emptySet()
+
+    /** Mobilfunkdaten-Liste bzw. Browser-Bündel nicht lesbar (Rücklesen `null`). */
+    var mobildatenUnlesbar: Boolean = false
+    var browserUnlesbar: Boolean = false
+
+    /** App-Restriktionen je Paket (`getApplicationRestrictions`). */
+    val restriktionen: MutableMap<String, Map<String, Any>> = mutableMapOf()
+
+    override fun mobildatenListe(): Set<String>? = if (wirft || mobildatenUnlesbar) null else mobildaten.toSortedSet()
+
+    override fun mobildatenSchreiben(pakete: Set<String>): Result<Set<String>> {
+        if (wirft) return Result.failure(IllegalStateException("Gerät nicht erreichbar"))
+        aufrufe += "mobildaten:${pakete.sorted()}"
+        val nicht = pakete.filterTo(sortedSetOf()) { it in mobildatenAbgelehnt }
+        mobildaten.clear()
+        mobildaten += pakete - nicht
+        return Result.success(nicht)
+    }
+
+    override fun browserRestriktionen(paket: String): Map<String, Any>? =
+        if (wirft || browserUnlesbar) null else restriktionen[paket].orEmpty()
+
+    override fun browserSchreiben(paket: String, werte: Map<String, Any>): Result<Unit> {
+        if (wirft) return Result.failure(IllegalStateException("Gerät nicht erreichbar"))
+        aufrufe += "browser:$paket:${werte.size}"
+        restriktionen[paket] = werte.toSortedMap()
+        return Result.success(Unit)
+    }
 }
 
 /** App-Listen im Speicher; [kaputt] = Datei unlesbar, [schreibenScheitert] = nicht schreibbar. */
