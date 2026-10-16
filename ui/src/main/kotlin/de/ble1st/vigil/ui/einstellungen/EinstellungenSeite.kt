@@ -139,6 +139,13 @@ fun EinstellungenInhalt(
             )
             Trennlinie()
             GeraetPruefenZeile(z.checklisteOffen, wege.geraetPruefen)
+            Trennlinie()
+            NavigationsZeile(
+                stringResource(R.string.seite_leihnutzer),
+                onClick = wege.leihnutzer,
+                untertitel = stringResource(R.string.einst_leihnutzer_text),
+                modifier = Modifier.testTag("einst_leihnutzer"),
+            )
         }
         ListenAbschnitt(titel = stringResource(R.string.einst_protokoll)) {
             Wertzeile(

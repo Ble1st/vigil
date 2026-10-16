@@ -13,15 +13,16 @@ import org.junit.jupiter.api.Test
 
 class EreignisTest {
     @Test
-    fun `genau die 30 Ereignisarten aus Plan 5_5`() {
+    fun `genau die 31 Ereignisarten aus Plan 5_5 und Leihnutzer`() {
         val plan = """
             BEDIENUNGSHILFE_NEU ZUGRIFF_NEU GERAETEADMIN_NEU AUTOFILL_NEU OVERLAY_NEU APP_AUFFAELLIG ADB_AN
             NUTZER_CA_NEU SICHERHEITSPROTOKOLL STANDARD_APP_GEAENDERT KENNUNG_GEAENDERT KONTO_GEAENDERT
             DATENTRAEGER_EIN DATENTRAEGER_AUS UHR_VERSTELLT SOLL_ABWEICHUNG PROTOKOLL_BRUCH USB_BEI_SPERRE
             FEHLVERSUCH FEHLVERSUCHE_SCHWELLE DISPLAYSPERRE_SCHWAECHER BIOMETRIE_NEU ABGESICHERTER_START
             UNERWARTETER_NEUSTART SIM_ENTNOMMEN_GESPERRT OFFLINE_SEIT NOTFALL_PIN BILDSCHIRM_AUS ENTSPERRT GESTARTET
+            LEIHNUTZER
         """.trim().split(Regex("\\s+")).toSet()
-        assertEquals(30, plan.size)
+        assertEquals(31, plan.size)
         assertEquals(plan, Ereignisart.entries.map { it.name }.toSet())
         Ereignisart.entries.forEach { assertTrue(it.pflicht.containsAll(it.schluessel)) { "$it" } }
     }

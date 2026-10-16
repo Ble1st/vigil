@@ -21,6 +21,17 @@ data class Exportlage(
 @Serializable
 data class Erinnerungsstand(val faelligkeit: String? = null, val erinnertWandMs: Long? = null)
 
+/**
+ * Die Export-Erinnerung **typisiert** für die Oberfläche (Befund B-3: der Klartext aus [Exporterinnerung.text] ist
+ * deutsch; `:ui` rendert diesen Wert mit de/en-Ressourcen). Der Wochenbericht und die Benachrichtigung nutzen weiter
+ * den Klartext (beides ist deutscher Text wie das Protokoll).
+ *
+ * @property nie noch nie exportiert (nur bei [Exportgrund.ALT] bedeutsam).
+ * @property tage die Frist in Tagen ([Exporterinnerung.TAGE]).
+ * @property prozent Füllstand bis zur Kürzungsgrenze; `null` = nicht lesbar.
+ */
+data class Exporthinweis(val grund: Exportgrund, val nie: Boolean, val tage: Long, val prozent: Int?)
+
 /** Warum ein Export fällig ist. */
 enum class Exportgrund {
     /** Kein Grund. */
@@ -77,7 +88,12 @@ object Exporterinnerung {
     /** Stand nach einer Benachrichtigung. */
     fun gemeldet(l: Exportlage): Erinnerungsstand = Erinnerungsstand(faelligkeit(l), l.jetztWandMs)
 
-    /** Klartext für Benachrichtigung und Seite. */
+    /** Der typisierte Hinweis für Startseite und Seite Export (B-3). */
+    fun hinweis(
+        l: Exportlage
+    ): Exporthinweis = Exporthinweis(grund(l), l.letzterExportWandMs == null, TAGE, fuellstand(l))
+
+    /** Klartext für Benachrichtigung und Wochenbericht (deutsch; die Oberfläche nimmt [hinweis]). */
     fun text(l: Exportlage): String = when (grund(l)) {
         Exportgrund.KEINER -> "Kein Export fällig."
         Exportgrund.ALT -> if (l.letzterExportWandMs == null) {

@@ -24,9 +24,9 @@ data class Reaktionszeile(val art: Ereignisart, val jetzt: Set<Reaktion>, val ei
  * (`Reaktionstabelle.erlaubt`, E-13/E-81) – eine Aktion außerhalb erscheint gar nicht, die Auswahl nimmt sie nicht an.
  */
 object Reaktionenlogik {
-    /** Gruppen der Tabelle: Schadsoftware (K-B), Gerät in fremder Hand (K-C), Zustandswechsel. */
+    /** Gruppen der Tabelle: Schadsoftware (K-B), Gerät in fremder Hand (K-C), Zustandswechsel (+ Leihnutzer). */
     val ZUSTANDSWECHSEL: List<Ereignisart> =
-        listOf(Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT, Ereignisart.GESTARTET)
+        listOf(Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT, Ereignisart.GESTARTET, Ereignisart.LEIHNUTZER)
     val FREMDE_HAND: List<Ereignisart> = listOf(
         Ereignisart.USB_BEI_SPERRE, Ereignisart.FEHLVERSUCH, Ereignisart.FEHLVERSUCHE_SCHWELLE,
         Ereignisart.DISPLAYSPERRE_SCHWAECHER, Ereignisart.BIOMETRIE_NEU, Ereignisart.ABGESICHERTER_START,
@@ -93,6 +93,7 @@ object Reaktionstexte {
         Ereignisart.BILDSCHIRM_AUS -> R.string.ea_bildschirm_aus
         Ereignisart.ENTSPERRT -> R.string.ea_entsperrt
         Ereignisart.GESTARTET -> R.string.ea_gestartet
+        Ereignisart.LEIHNUTZER -> R.string.ea_leihnutzer
     }
 
     @StringRes

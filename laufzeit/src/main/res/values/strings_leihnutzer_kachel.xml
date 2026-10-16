@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leihnutzer-Kachel (Schnelleinstellungen). -->
+<resources>
+    <string name="kachel_leihnutzer">Leihnutzer</string>
+    <string name="kachel_leihnutzer_untertitel">mit PIN</string>
+</resources>

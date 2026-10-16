@@ -87,7 +87,8 @@ class Alarme(context: Context) : Alarmplaner {
 class AlarmEmpfaenger : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val art = Alarme.art(intent) ?: return
-        val wirt = context.applicationContext as? LaufzeitWirt ?: return
+        // Leihnutzer (Nebennutzer): kein Betrieb, der Alarm verfällt.
+        val wirt = (context.applicationContext as? LaufzeitWirt)?.takeIf { it.betrieb } ?: return
         Log.i(TAG, "Alarm ${art.name}")
         val ende = goAsync()
         wirt.strang.einreihen {

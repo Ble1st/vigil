@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.automatik.Simzustand
 import de.ble1st.vigil.kern.automatik.UsbForensik
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.waechter.BiometrieWaechter
 import de.ble1st.vigil.kern.waechter.Bootlage
 import de.ble1st.vigil.kern.waechter.BootspurBewerter
@@ -61,6 +62,7 @@ internal class SimulatorFremdhand(
         Ereignisart.OFFLINE_SEIT -> offline()
         Ereignisart.NOTFALL_PIN -> notfall()
         Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT, Ereignisart.GESTARTET -> gezaehlt(art)
+        Ereignisart.LEIHNUTZER -> leihnutzer()
         else -> null
     }
 
@@ -152,6 +154,19 @@ internal class SimulatorFremdhand(
     private fun notfall(): String {
         verarbeiten(Ereignis(Ereignisart.NOTFALL_PIN, d.uhr.wandMs(), d.uhr.laufMs(), "Nachweis (Simulator)"))
         return "stumm – keine Benachrichtigung erwartet (E-81), nur Protokoll und Reaktion"
+    }
+
+    /** Leihnutzer: nur das Ereignis „gestartet“ (Hinweis, Protokoll) – kein Nutzer wird angelegt, kein Wechsel. */
+    private fun leihnutzer(): String {
+        val e = Ereignis(
+            Ereignisart.LEIHNUTZER,
+            d.uhr.wandMs(),
+            d.uhr.laufMs(),
+            "Leihnutzer (Simulator)",
+            mapOf(SCHRITT to "gestartet"),
+        )
+        verarbeiten(e)
+        return "Hinweis – nur Protokoll, keine Meldung, Reaktion nur Melden"
     }
 
     /** E-63: Zustandswechsel werden nur gezählt (keine Protokollzeile, keine Meldung). */

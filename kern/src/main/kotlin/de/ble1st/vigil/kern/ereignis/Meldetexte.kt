@@ -201,12 +201,25 @@ object Meldetexte {
             Ereignisart.BILDSCHIRM_AUS -> zustandswechsel("Bildschirm aus", e)
             Ereignisart.ENTSPERRT -> zustandswechsel("Gerät entsperrt", e)
             Ereignisart.GESTARTET -> zustandswechsel("Gerät gestartet", e)
+            Ereignisart.LEIHNUTZER -> leihnutzertext(n[SCHRITT])
         }
     }
 
     /** Zustandswechsel (E-63, nur gezählt): Titel, Quelle als Text, nichts zu tun. */
     private fun zustandswechsel(titel: String, e: Ereignis): Meldetext =
         Meldetext(titel, "$titel (${e.quelle}) – nur gezählt, keine Meldung.", "Nichts zu tun.", null)
+
+    /** `LEIHNUTZER` (Hinweis, nur Protokoll): angelegt bzw. gestartet – vom Eigentümer mit PIN. */
+    private fun leihnutzertext(schritt: String?): Meldetext = Meldetext(
+        if (schritt == "angelegt") "Leihnutzer angelegt" else "Leihnutzer gestartet",
+        if (schritt == "angelegt") {
+            "Vigil hat mit deiner PIN einen Leihnutzer angelegt. Android verwirft ihn samt Daten beim Abmelden."
+        } else {
+            "Vigil hat mit deiner PIN in den Leihnutzer gewechselt."
+        },
+        "Nichts – zurück über den Nutzerwechsel oder einen Neustart.",
+        null,
+    )
 
     /** `KONTO_GEAENDERT`: hinzu (Warnung) oder weg (Gefahr nur bei Google-Konto und FRP im Soll). */
     private fun kontotext(n: Map<String, String>): Meldetext = if (n[RICHTUNG] == "hinzu") {

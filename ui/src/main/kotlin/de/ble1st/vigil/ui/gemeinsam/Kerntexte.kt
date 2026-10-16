@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
+import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Ausweg
@@ -166,6 +167,10 @@ object Kerntexte {
         Ereignisart.BILDSCHIRM_AUS -> Lokaltext(R.string.kt_mt_bildschirm_aus)
         Ereignisart.ENTSPERRT -> Lokaltext(R.string.kt_mt_entsperrt)
         Ereignisart.GESTARTET -> Lokaltext(R.string.kt_mt_gestartet)
+        Ereignisart.LEIHNUTZER -> Lokaltext(
+            if (e.nutzlast[SCHRITT] ==
+                "angelegt") R.string.kt_mt_leihnutzer_angelegt else R.string.kt_mt_leihnutzer_gestartet,
+        )
     }
 }
 

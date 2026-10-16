@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest user: ephemeral secondary user (travel, repair shop, lending), page Settings › Guest user, tile. -->
+<resources>
+    <string name="seite_leihnutzer">Guest user</string>
+    <string name="einst_leihnutzer_text">An empty user for borders, repair shops or lending – gone when signed out</string>
+    <string name="ln_text">A guest user is a separate, empty user on this device. Your apps, accounts and data are not visible there. Android discards the guest user with all its data as soon as it ends – when signing out, when switching back or at the next restart at the latest. Good for crossing a border, the repair shop or lending the device.</string>
+    <string name="ln_laedt">Reading the state.</string>
+    <string name="ln_status_keiner">No guest user</string>
+    <string name="ln_status_vorhanden">Guest user exists (not active) – “Start” switches into it, a restart discards it</string>
+    <string name="ln_status_aktiv">Guest user active</string>
+    <string name="ln_status_fremd">There is already another user on this device</string>
+    <string name="ln_status_unlesbar">State not readable</string>
+    <string name="ln_name">Name of the guest user</string>
+    <string name="ln_name_hinweis">At most %1$d characters, one line. Empty = “Gast”.</string>
+    <string name="ln_knopf">Start guest user (with PIN)</string>
+    <string name="ln_knopf_wechseln">Switch to guest user (with PIN)</string>
+    <string name="ln_nicht_moeglich">Not possible – Vigil changed nothing: %1$s</string>
+    <string name="ln_detail">System reason: %1$s</string>
+    <string name="ln_gestartet_neu">Guest user created – Android is switching to it now.</string>
+    <string name="ln_gestartet">Android is switching to the guest user now.</string>
+    <string name="ln_ohne_wechsel">Guest user created, but Android did not switch. Try “Switch to guest user” – otherwise Android discards it at the next restart.</string>
+    <string name="ln_rueckweg_titel">Back to you</string>
+    <string name="ln_rueckweg">Go back with the user switcher on the lock screen or in Quick Settings (“Multiple users” must be on in the system settings) – or simply restart. Signing out discards all data of the guest user. Back in your own user, the device asks for your screen lock.</string>
+    <string name="ln_schutz">In the guest user, Vigil only sets a fixed basic protection: no apps from files, no developer options, no own certificates. The guest user changes nothing about your protection.</string>
+    <string name="ln_add_user">“Add users” stays blocked: Vigil creates the guest user as device administrator – the block keeps applying to everyone else.</string>
+    <string name="ln_h_unlesbar">the device state is not readable.</string>
+    <string name="ln_h_kein_do">Vigil is not device owner.</string>
+    <string name="ln_h_nicht_hauptnutzer">this only works in your own user, not in the guest user.</string>
+    <string name="ln_h_kein_mehrnutzer">this device does not support additional users.</string>
+    <string name="ln_h_limit">the maximum number of users is reached.</string>
+    <string name="ln_h_anderer">there is already another user. Vigil does not create another one.</string>
+    <string name="ln_h_wechsel_gesperrt">user switching is blocked – you could not get back.</string>
+    <string name="ln_h_kiosk">the kiosk is running – end it first.</string>
+    <string name="ln_h_name">the name is invalid (too long, several lines or control characters).</string>
+    <string name="ln_h_system">Android refused to create the user.</string>
+    <string name="ln_h_wechsel">Android refused the switch.</string>
+    <string name="ln_gast_titel">This is a guest user</string>
+    <string name="ln_gast_text">Vigil only protects the essentials here. Everything in this user disappears when signing out.</string>
+    <string name="ea_leihnutzer">Guest user created/started</string>
+    <string name="kt_mt_leihnutzer_angelegt">Guest user created</string>
+    <string name="kt_mt_leihnutzer_gestartet">Guest user started</string>
+</resources>

@@ -11,6 +11,7 @@ service de.ble1st.vigil.laufzeit.VigilAdminService                      # BIND_D
 service de.ble1st.vigil.laufzeit.kachel.UsbUebertragungKachel           # BIND_QUICK_SETTINGS_TILE
 service de.ble1st.vigil.laufzeit.kachel.NeustartKachel                  # BIND_QUICK_SETTINGS_TILE
 service de.ble1st.vigil.laufzeit.kachel.KioskKachel                     # BIND_QUICK_SETTINGS_TILE
+service de.ble1st.vigil.laufzeit.kachel.LeihnutzerKachel                # BIND_QUICK_SETTINGS_TILE, öffnet nur die App-Seite
 # Bibliotheken (je mit System-Berechtigung geschützt)
 service androidx.work.impl.background.systemjob.SystemJobService        # BIND_JOB_SERVICE
 receiver androidx.work.impl.diagnostics.DiagnosticsReceiver             # DUMP

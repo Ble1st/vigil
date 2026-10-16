@@ -33,6 +33,9 @@ import de.ble1st.vigil.ui.einstellungen.GeraetPruefenSeite
 import de.ble1st.vigil.ui.einstellungen.Info
 import de.ble1st.vigil.ui.einstellungen.InfoSeite
 import de.ble1st.vigil.ui.einstellungen.InfoViewModel
+import de.ble1st.vigil.ui.einstellungen.Leihnutzer
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerSeite
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerViewModel
 import de.ble1st.vigil.ui.einstellungen.Massnahmenwerte
 import de.ble1st.vigil.ui.einstellungen.PinAendern
 import de.ble1st.vigil.ui.einstellungen.PinAendernSeite
@@ -150,6 +153,7 @@ fun VigilNavigation(
             z == Meldeziel.WOCHENBERICHT -> nav.navigate(Wochenbericht)
             z == Meldeziel.UPDATE -> nav.navigate(Update)
             z == Meldeziel.INFO -> nav.navigate(Info)
+            z == Meldeziel.LEIHNUTZER -> nav.navigate(Leihnutzer)
         }
     }
     CompositionLocalProvider(
@@ -306,6 +310,7 @@ private fun Ziele(
                 pinPruefen = { nav.navigate(Nachweis) },
                 export = { nav.navigate(Export) },
                 zusatz = zusatz.mapIndexed { i, z -> z.titel to { nav.navigate(Zusatzseite.route(i)) } },
+                leihnutzer = { nav.navigate(Leihnutzer) },
             )
             EinstellungenSeite(viewModel { EinstellungenViewModel(abh, checkliste = abh) }, zurueck, wege)
         }
@@ -319,6 +324,7 @@ private fun Ziele(
         composable<Update> { UpdateSeite(viewModel { UpdateViewModel(abh) }, zurueck) }
         composable<Info> { InfoSeite(viewModel { InfoViewModel(abh) }, zurueck) }
         composable<Nachweis> { NachweisSeite(viewModel { NachweisViewModel(abh) }, zurueck) }
+        composable<Leihnutzer> { LeihnutzerSeite(viewModel { LeihnutzerViewModel(abh) }, zurueck) }
         zusatz.forEachIndexed { i, z -> composable(Zusatzseite.route(i)) { z.inhalt(zurueck) } }
     }
 }

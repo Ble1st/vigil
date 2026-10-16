@@ -7,7 +7,8 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **30 Ereignisarten** von Vigil (Plan §5.5) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
+ * Die **31 Ereignisarten** von Vigil (Plan §5.5; 31. Art `LEIHNUTZER` seit dem Leihnutzer, Auftrag 16.10.2026) –
+ * genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
  * Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und ab M4/M5 einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
@@ -61,6 +62,9 @@ enum class Ereignisart(
     BILDSCHIRM_AUS(Meldestufe.HINWEIS),
     ENTSPERRT(Meldestufe.HINWEIS),
     GESTARTET(Meldestufe.HINWEIS),
+
+    // Leihnutzer (ephemerer Nebennutzer, vom Eigentümer mit PIN gestartet): Spur im Protokoll, nie eine Meldung.
+    LEIHNUTZER(Meldestufe.HINWEIS, listOf(SCHRITT)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -95,3 +99,6 @@ const val HERKUNFT: String = "herkunft"
 const val FRIST: String = "frist"
 const val OFFEN: String = "offen"
 const val ABGELAUFEN: String = "abgelaufen"
+
+/** Leihnutzer: welcher Schritt geschah („angelegt“, „gestartet“ – `kern/nutzer/Leihnutzerstart`). Nie der Name. */
+const val SCHRITT: String = "schritt"

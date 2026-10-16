@@ -59,7 +59,7 @@ class ViewModelTest {
         assertEquals(StatusStufe.WARNUNG, a(rot).stufe)
         assertEquals(R.string.start_satz_auswege, a(rot).satz)
         assertEquals(StatusStufe.GEFAHR, a(rot.copy(protokoll = Kettenbefund.Bruch(1, "x"))).stufe)
-        assertEquals(StatusStufe.AUSFALL, a(rot.copy(ausfaelle = listOf("Uhr"))).stufe)
+        assertEquals(StatusStufe.AUSFALL, a(rot.copy(ausfaelle = listOf(WaechterUhr))).stufe)
         assertEquals(R.string.start_aussage_einfuehrung, a(rot.copy(einfuehrungOffen = true)).text)
         assertEquals(R.string.start_satz_signatur, a(rot.copy(fremdeSignatur = true)).satz)
         assertEquals(StatusStufe.GEFAHR, a(basis.copy(fremdeSignatur = true)).stufe)
@@ -137,3 +137,6 @@ class ViewModelTest {
         assertEquals(Schritt.EXPORT, vm.stand.value.schritt)
     }
 }
+
+/** B-3: der Wächter selbst (nicht sein deutscher Titel) in `Lage.ausfaelle`. */
+private val WaechterUhr = de.ble1st.vigil.kern.waechter.Waechter.UHR

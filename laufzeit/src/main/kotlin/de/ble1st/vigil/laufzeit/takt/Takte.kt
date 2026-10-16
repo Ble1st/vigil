@@ -160,8 +160,12 @@ abstract class VigilWorker(context: Context, params: WorkerParameters) : Corouti
      * stauten sich Wiederholungen endlos hinter einem hängenden Lauf; **Ausnahme** in [lauf] ⇒ `failure` mit Log
      * (ein deterministischer Fehler wird durch Wiederholen nicht besser; der periodische Takt läuft dennoch weiter).
      */
+    @Suppress("ReturnCount") // kein Wirt, kein Betrieb (Leihnutzer), Lauf
     override suspend fun doWork(): Result {
-        val l = (applicationContext as? LaufzeitWirt)?.laufzeit ?: return Result.failure()
+        val wirt = applicationContext as? LaufzeitWirt ?: return Result.failure()
+        // Leihnutzer: im Nebennutzer läuft kein Takt (es gibt nichts abzugleichen) – erledigt, kein Fehler.
+        if (!wirt.betrieb) return Result.success()
+        val l = wirt.laufzeit
         return when (val r = l.strang.wartenMitStatus(fristMs) { lauf(l) }) {
             is Wartergebnis.Fertig -> {
                 Log.i(LOG, "$name: ${r.wert}")

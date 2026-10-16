@@ -36,6 +36,7 @@ import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
+import de.ble1st.vigil.ui.gemeinsam.exporthinweisText
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -185,7 +186,11 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
     ListenAbschnitt(titel = stringResource(R.string.ex_stand)) {
         if (b.grund != Exportgrund.KEINER) {
             StatusBadge(StatusStufe.WARNUNG, text = stringResource(R.string.ex_faellig))
-            Text(b.hinweis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("ex_hinweis"))
+            Text(
+                exporthinweisText(b.hinweis),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("ex_hinweis"),
+            )
         }
         Wertzeile(
             stringResource(R.string.einst_letzter_export),

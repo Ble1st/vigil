@@ -25,6 +25,14 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
         Dienste(this, strang)
     }
 
+    /**
+     * Leihnutzer: läuft dieser Prozess in einem Nebennutzer (Vigil dort nur Profile Owner)? Dann gibt es keine [Dienste]
+     * – nur [Nebennutzer] (Grundschutz, Kacheln nicht verfügbar, Seite „Das ist ein Leihnutzer“).
+     */
+    val nebennutzer: Boolean by lazy { Nebennutzer.erkennen(this) }
+
+    private val leih: Nebennutzer by lazy { Nebennutzer(this, strang) }
+
     /** Alle Dienste des Prozesses; der erste Zugriff baut sie (Activities greifen erst nach dem Start zu). */
     val dienste: Dienste get() = bau.value
 
@@ -34,10 +42,13 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
         private set
 
     /** Die Kacheln in `:laufzeit` erreichen die Dienste nur über diese Schnittstelle (M3 Dl. 3). */
-    override val kacheln: Kachelbedienung by lazy { Kacheldienst(dienste, this) }
+    override val kacheln: Kachelbedienung by lazy { if (nebennutzer) leih.kacheln else Kacheldienst(dienste, this) }
 
     /** Prozessanker, Device-Admin-Empfänger, Boot-Empfänger und Worker erreichen die Laufzeit hierüber (M4). */
-    override val laufzeit: Laufzeit get() = dienste.laufzeit
+    override val laufzeit: Laufzeit get() = if (nebennutzer) leih.laufzeit else dienste.laufzeit
+
+    /** Leihnutzer: im Nebennutzer kein Betrieb (Boot-Abgleich, Takte, Alarme entfallen). */
+    override val betrieb: Boolean get() = !nebennutzer
 
     /** F1: Rücknahme befristeter Lockerungen für den `FristArbeit`-Worker (erst nach dem Bau der Dienste). */
     override val fristlauf: Fristlauf get() = dienste.fristlauf
@@ -53,6 +64,11 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
         // V-M3-06: Display aus oder Hintergrund beendet jede Frische – eine Sitzung ist nie Nachweis. Ohne gebaute
         // Dienste gibt es noch keinen Nachweis, der verfallen könnte.
         Sitzungsende { if (bau.isInitialized()) dienste.frischePin.verfallen() }.anmelden(this)
+        // Leihnutzer: nur der Grundschutz, kein Betriebsstart (kein Protokoll, kein Soll, keine Fristen).
+        if (nebennutzer) {
+            strang.einreihen { leih.einrichten("Prozessstart") }
+            return
+        }
         strang.einreihen {
             dienste.startenAufStrang()
             // F1: offene Fristen überleben den Prozess – die verzögerte Arbeit auf den nächsten Termin setzen.

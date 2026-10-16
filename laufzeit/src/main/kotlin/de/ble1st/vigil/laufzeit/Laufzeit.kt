@@ -230,6 +230,12 @@ interface LaufzeitWirt {
 
     /** Der eine Strang des Prozesses – billig, ohne Datei- oder Keystore-Zugriff erreichbar. */
     val strang: VigilStrang get() = laufzeit.strang
+
+    /**
+     * Leihnutzer: `false`, wenn dieser Prozess in einem Nebennutzer läuft (Vigil dort nur Profile Owner) – dann gibt es
+     * keinen Betrieb (kein Boot-Abgleich, keine Takte, keine Alarme), nur den Grundschutz. Billig, ohne Binder.
+     */
+    val betrieb: Boolean get() = true
 }
 
 /**

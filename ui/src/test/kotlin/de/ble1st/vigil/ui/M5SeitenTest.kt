@@ -68,7 +68,7 @@ class M5SeitenTest {
         )
         assertFalse(Reaktionenlogik.richtlinieMoeglich(Ereignisart.NOTFALL_PIN))
         assertTrue(Reaktionenlogik.stumm(Ereignisart.NOTFALL_PIN))
-        assertEquals(30, Reaktionenlogik.SCHADSOFTWARE.size + Reaktionenlogik.FREMDE_HAND.size +
+        assertEquals(31, Reaktionenlogik.SCHADSOFTWARE.size + Reaktionenlogik.FREMDE_HAND.size +
             Reaktionenlogik.ZUSTANDSWECHSEL.size)
     }
 
@@ -121,11 +121,11 @@ class M5SeitenTest {
         val l = de.ble1st.vigil.ui.start.Lage(true, false, Stufe.ALLTAG, 0, 1L,
             de.ble1st.vigil.kern.protokoll.Kettenbefund.Intakt(3))
         assertEquals(de.ble1st.vigil.design.StatusStufe.OK, de.ble1st.vigil.ui.start.StartViewModel.aussage(l).stufe)
-        val a = de.ble1st.vigil.ui.start.StartViewModel.aussage(l.copy(ausfaelle = listOf("Uhr")))
+        val a = de.ble1st.vigil.ui.start.StartViewModel.aussage(l.copy(ausfaelle = listOf(WaechterUhr)))
         assertEquals(de.ble1st.vigil.design.StatusStufe.AUSFALL, a.stufe)
         assertEquals(R.string.start_aussage_ausfall, a.text)
         val bruch = l.copy(
-            ausfaelle = listOf("Uhr"),
+            ausfaelle = listOf(WaechterUhr),
             protokoll = de.ble1st.vigil.kern.protokoll.Kettenbefund.Bruch(1, "x"),
         )
         val g = de.ble1st.vigil.ui.start.StartViewModel.aussage(bruch)
@@ -269,3 +269,6 @@ class M5SeitenTest {
         assertNotNull(vm.stand.value.auswahl)
     }
 }
+
+/** B-3: der Wächter selbst (nicht sein deutscher Titel) in `Lage.ausfaelle`. */
+private val WaechterUhr = de.ble1st.vigil.kern.waechter.Waechter.UHR

@@ -61,6 +61,9 @@ object Meldeziel {
 
     /** Seite „Info“ (Selbstprüfung #59, Prozessenden #60, M7). */
     const val INFO: String = "Info"
+
+    /** Seite „Leihnutzer“ (Schnelleinstellungs-Kachel „Leihnutzer“ öffnet sie; Start dort mit PIN). */
+    const val LEIHNUTZER: String = "Leihnutzer"
     private const val WAECHTER = "Waechter/"
 
     fun waechter(id: String): String = WAECHTER + id

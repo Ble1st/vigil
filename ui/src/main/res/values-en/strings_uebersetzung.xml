@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Finding B-3: texts that used to reach the UI as German core text (start page, export, info, guards). -->
+<resources>
+    <string name="ue_export_keiner">No export due.</string>
+    <string name="ue_export_nie">The log has never been exported. Export it to a memory card or another destination.</string>
+    <string name="ue_export_alt">The last export is older than %1$d days. Export the log again.</string>
+    <string name="ue_export_voll">Since the last export the log is %1$d %% full up to the trimming limit – export it before old lines are trimmed.</string>
+    <string name="ue_export_voll_unbekannt">The log is filling up to the trimming limit – export it before old lines are trimmed.</string>
+    <string name="ue_ausweg_nur">only %1$d verifiable</string>
+</resources>

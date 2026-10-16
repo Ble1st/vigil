@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
+import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerGastSeite
 import de.ble1st.vigil.ui.navigation.Meldungsziel
 
 /**
@@ -26,7 +28,13 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) uebernehmen(intent)
-        val bedienung = (application as VigilApplication).dienste.bedienung
+        val anwendung = application as VigilApplication
+        // Leihnutzer: Vigil hat hier keinen Betrieb – nur der Hinweis, was dieser Nutzer ist und wie es zurückgeht.
+        if (anwendung.nebennutzer) {
+            setContent { VigilTheme { LeihnutzerGastSeite() } }
+            return
+        }
+        val bedienung = anwendung.dienste.bedienung
         setContent { VigilApp(bedienung, ziel) }
     }
 

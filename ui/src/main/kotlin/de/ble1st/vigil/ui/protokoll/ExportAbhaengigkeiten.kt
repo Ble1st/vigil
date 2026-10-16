@@ -2,6 +2,7 @@ package de.ble1st.vigil.ui.protokoll
 
 import android.net.Uri
 import de.ble1st.vigil.kern.bericht.Exportgrund
+import de.ble1st.vigil.kern.bericht.Exporthinweis
 import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
@@ -17,7 +18,7 @@ data class Archivzeile(val name: String, val bytes: Long)
  * Was die Seite „Export“ zeigt (M6 Dl. 2).
  *
  * @property offeneZeilen Zeilen seit dem letzten Export; [fuellstand] ihr Anteil an der Kürzungsgrenze in %.
- * @property hinweis Klartext der Export-Erinnerung (#55).
+ * @property hinweis die Export-Erinnerung (#55), typisiert (B-3) – gerendert mit `exporthinweisText`.
  * @property schluesselFehlt E-38/E-45-Lage: Protokollschlüssel signiert nicht bei nicht leerem Protokoll.
  * @property ausweg Ergebnis des letzten E-38/E-45-Auswegs in diesem Prozess (`null` = keiner).
  */
@@ -27,7 +28,7 @@ data class Exportbild(
     val offeneZeilen: Long?,
     val fuellstand: Int?,
     val grund: Exportgrund,
-    val hinweis: String,
+    val hinweis: Exporthinweis,
     val schluesselFehlt: Boolean,
     val archive: List<Archivzeile>,
     val kette: Kettenbefund?,
