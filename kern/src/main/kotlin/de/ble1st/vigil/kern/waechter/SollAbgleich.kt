@@ -39,6 +39,19 @@ data class Abgleichbefund(
  * Eigenschaft **PA1**: Der Auftrag enthält nur Soll-IDs, und der Änderungspfad plant daraus nie eine Lockerung.
  */
 object SollAbgleich {
+    /**
+     * N-2 (Emulatortest Runde 3): Besitzlisten-Einträge in Katalog-IDs übersetzen. Eine Besitzliste führt die
+     * Laufzeitziele so, wie der Pfad sie setzt – Katalog-IDs (`camera_dpm`, `usb_file_transfer`) **und** rohe
+     * Restriktionsschlüssel (`no_change_wifi_state`, Diebstahl-Sperre mit Mobilfunkweg). Setzt auch eine
+     * Katalog-Maßnahme diesen Schlüssel (`wifi_state` ⇒ `DISALLOW_CHANGE_WIFI_STATE`), liest sich die ID am Gerät
+     * „an“; ohne Übersetzung meldete der Abgleich bei stehender Sperre „am Gerät an, nicht im Soll: wifi_state“.
+     * Ein Eintrag, der weder Katalog-ID noch bekannter Schlüssel ist, fällt weg.
+     */
+    fun besitzIds(eintraege: Collection<String>, idFuerRestriktion: (String) -> KatalogId?): Set<KatalogId> =
+        eintraege.flatMapTo(sortedSetOf()) { e ->
+            listOfNotNull(runCatching { KatalogId(e) }.getOrNull(), runCatching { idFuerRestriktion(e) }.getOrNull())
+        }
+
     fun bewerten(
         soll: Soll,
         ist: (KatalogId) -> Boolean?,

@@ -34,4 +34,36 @@ class GemeinsameUidTest {
         assertNull(lage.uidPakete("com.google.uid.shared:20999"))
         assertNull(lage.uidPakete("com.google.android.gms"))
     }
+
+    /** N-4: `android.uid.networkstack` wird vom Netzstack vertreten, nicht vom alphabetisch ersten Paket. */
+    @Test
+    fun `Anzeigepaket - Wort der sharedUserId vor Startsymbol vor Alphabet`() {
+        val netz = listOf(
+            "com.google.android.cellbroadcastservice",
+            "com.android.networkstack.tethering",
+            "com.android.networkstack",
+        )
+        assertEquals("com.android.networkstack", GemeinsameUid.anzeigePaket("android.uid.networkstack:1073", netz))
+        // Allgemeine Teile (android, uid, shared, google) zeichnen kein Paket aus ⇒ Startsymbol entscheidet.
+        val gms = listOf("com.google.android.gsf", "com.google.android.gms")
+        assertEquals(
+            "com.google.android.gsf",
+            GemeinsameUid.anzeigePaket("com.google.uid.shared:10144", gms) { it == "com.google.android.gsf" },
+        )
+        // Ohne Startsymbol das alphabetisch erste.
+        assertEquals("com.google.android.gms", GemeinsameUid.anzeigePaket("com.google.uid.shared:10144", gms))
+        assertNull(GemeinsameUid.anzeigePaket("android.uid.foo:1", emptyList()))
+    }
+
+    @Test
+    fun `Anzeigereihenfolge stellt das vertretende Paket nach vorn, die uebrigen bleiben sortiert`() {
+        val lage = Paketlage(app)
+        val cbs = "com.google.android.cellbroadcastservice"
+        val tethering = "com.android.networkstack.tethering"
+        val netz = "com.android.networkstack"
+        assertEquals(
+            listOf(netz, tethering, cbs),
+            lage.anzeigeReihenfolge("android.uid.networkstack:1073", listOf(cbs, tethering, netz)),
+        )
+    }
 }

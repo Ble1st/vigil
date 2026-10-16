@@ -100,6 +100,13 @@ class MikrofonsperreTest {
         entsperrt.gesperrt = false
         entsperrt.auf(Eingang.Boot)
         assertFalse(mik in entsperrt.aktiv)
+        // N-2: lesbar „gesperrt“ beim Boot ⇒ erst nach der Keyguard-Nachprüfung.
+        val nachpruefung = Welt()
+        nachpruefung.gesperrt = true
+        nachpruefung.auf(Eingang.Boot)
+        assertFalse(mik in nachpruefung.aktiv)
+        nachpruefung.auf(Eingang.SperrePruefen)
+        assertTrue(mik in nachpruefung.aktiv)
     }
 
     @Test

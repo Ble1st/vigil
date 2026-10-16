@@ -54,14 +54,17 @@ class Netzverkehrdienst(private val d: Dienste, app: Context) {
     /**
      * Anzeige: Stand, Schalter, App-Namen (unbekannt ⇒ fehlt, die Seite zeigt den Paketnamen). B-5: ein Schlüssel mit
      * gemeinsamer UID (`com.google.uid.shared:10144`) wird **nur zur Anzeige** in seine Pakete aufgelöst – Name des
-     * ersten Pakets, die Seite ergänzt „(+n weitere)“. Gespeichert bleibt der UID-Name: Android ordnet den Verkehr der
-     * UID zu, nicht einem Paket; ihn auf ein Paket umzubuchen oder je Paket zu verdoppeln wäre eine falsche Zuordnung.
+     * vertretenden Pakets (N-4: `Paketlage.anzeigeReihenfolge`, es steht vorn), die Seite ergänzt „(+n weitere)“.
+     * Gespeichert bleibt der UID-Name: Android ordnet den Verkehr der UID zu, nicht einem Paket; ihn auf ein Paket
+     * umzubuchen oder je Paket zu verdoppeln wäre eine falsche Zuordnung.
      */
     fun lage(): Netzverkehrlage {
         val stand = d.daten.netzverkehr.lesen().getOrNull()
         val soll = imSoll()
         val schluessel = stand?.apps?.keys.orEmpty().filter { it != Netzverkehr.OHNE_PAKET }
-        val gemeinsam = schluessel.mapNotNull { k -> pakete.uidPakete(k)?.let { k to it } }.toMap()
+        val gemeinsam = schluessel
+            .mapNotNull { k -> pakete.uidPakete(k)?.let { k to pakete.anzeigeReihenfolge(k, it) } }
+            .toMap()
         return Netzverkehrlage(
             imSoll = soll,
             aufzeichnen = Netzverkehr.aufzeichnen(stand ?: Netzverkehrstand(), soll == true),

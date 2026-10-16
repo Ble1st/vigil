@@ -173,6 +173,25 @@ class TakteUndBootTest {
         assertEquals(Ereignisart.SOLL_ABWEICHUNG, ereignisse.single().art)
     }
 
+    /** N-3 (Emulatortest Runde 3): die Eingabe-Freigabe liest nach dem Start „aus“ – gleiche Schonfrist wie DHCP. */
+    @Test
+    fun `N-3 Eingabe-Freigabe nach dem Start - nachgezogen ohne Warnung, spaeter Abweichung`() {
+        val ime = KatalogId("accessibility_ime_allowlist")
+        uhr.lauf = 60_000L
+        val soll = Soll(Richtlinienwahl(stufe = null, ein = setOf(ime)), setOf(ime))
+        val geraet = FakeGeraet(zustand = mutableMapOf(ime to false))
+        val nachlesen = Nachlesen(setOf(dhcp, ime), {}, pauseMs = 1)
+        val b = abgleich(geraet, soll, nachlesen).laufen()
+        assertEquals(setOf(ime), b.nachStart)
+        assertEquals(listOf(ime to true), geraet.aufrufe)
+        assertTrue(ereignisse.isEmpty())
+        assertTrue(befunde.any { it.art == Befundart.ZUSTAND && it.text.contains("accessibility_ime_allowlist") })
+        geraet.zustand[ime] = false
+        uhr.lauf = Nachlesen.BOOT_FRIST_MS + 1
+        abgleich(geraet, soll, nachlesen).laufen()
+        assertEquals(Ereignisart.SOLL_ABWEICHUNG, ereignisse.single().art)
+    }
+
     @Test
     fun `Soll-Abgleich repariert nur durch Einschalten und meldet SOLL_ABWEICHUNG mit den IDs`() {
         val soll = Soll(Richtlinienwahl(stufe = null, ein = setOf(usb, kamera, dhcp)), setOf(usb, kamera, dhcp))

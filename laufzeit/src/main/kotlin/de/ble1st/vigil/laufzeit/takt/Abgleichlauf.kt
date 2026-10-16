@@ -40,6 +40,11 @@ data class Abgleichbericht(
  * erneut gelesen (an ⇒ in Ordnung, nicht lesbar ⇒ nur Zustand). Liest es dann **innerhalb von [bootFristMs] nach dem
  * Start** immer noch „aus“, zieht der Abgleich es nach (nur Einschalten, wie sonst) und schreibt nur eine
  * Zustandszeile – **kein** `SOLL_ABWEICHUNG`, keine Meldung. Außerhalb der Frist gilt die Abweichung wie bei jeder ID.
+ *
+ * N-3 (Emulatortest Runde 3): dasselbe Bild zeigte `accessibility_ime_allowlist` – die Eingabe-Freigabe las nach
+ * jedem Neustart erst „aus“ und wurde als WARNUNG „repariert“; sie steht seitdem ebenfalls in [ids] (`:app/Dienste`).
+ * Die Liste bleibt bewusst eng: nur IDs, deren Rücklesen nach dem Start nachweislich verzögert ist – eine allgemeine
+ * Schonfrist verdeckte eine echte Manipulation in den ersten Minuten nach dem Start.
  */
 class Nachlesen(
     val ids: Set<KatalogId>,

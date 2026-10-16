@@ -36,9 +36,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * V-06: App Functions (`setAppFunctionsPolicy`, Cross-App-Orchestrierung) sind erst ab API 36 steuerbar.
  *
  * @param vermerken B-7 (Emulatortest Runde 2): bekommt **vor** jedem Setzen einer Nutzer-Restriktion, der Kamera-
- *   oder der Keyguard-Richtlinie deren Policy-Identifier (`DevicePolicyIdentifiers`), damit der N14-Rückruf das Echo
- *   der eigenen Änderung von einer fremden unterscheidet (`:laufzeit/EigeneRichtlinien`). Ein Fehler im Vermerk
- *   hält das Setzen nie auf.
+ *   oder der Keyguard-Richtlinie deren Policy-Identifier (`DevicePolicyIdentifiers`; Kamera: beide Kennungen, N-1),
+ *   damit der N14-Rückruf das Echo der eigenen Änderung von einer fremden unterscheidet
+ *   (`:laufzeit/EigeneRichtlinien`). Ein Fehler im Vermerk hält das Setzen nie auf.
  */
 @Suppress("TooManyFunctions") // eine Methode je Systemaufruf (Schnittstelle DpmZugriff)
 class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Unit = {}) : DpmZugriff {
@@ -120,7 +120,7 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
     override fun kameraAus(): Boolean = dpm.getCameraDisabled(admin)
 
     override fun kameraAusSetzen(aus: Boolean) {
-        vermerk { DevicePolicyIdentifiers.CAMERA_DISABLED_POLICY }
+        KAMERA_KENNUNGEN.forEach { kennung -> vermerk { kennung() } }
         dpm.setCameraDisabled(admin, aus)
     }
 
@@ -544,7 +544,22 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
         /** Klassenname des Device-Admin-Empfängers in `:app` (fest seit dem Provisioning). */
         const val ADMIN_KLASSE: String = "de.ble1st.vigil.VigilDeviceAdminReceiver"
         private const val GMS = "com.google.android.gms"
+        private const val NO_CAMERA = "no_camera"
 
         fun admin(context: Context): ComponentName = ComponentName(context.packageName, ADMIN_KLASSE)
+
+        /**
+         * N-1 (Emulatortest Runde 3): Für die Kamera gibt es **zwei** Kennungen. `setCameraDisabled` eines Device
+         * Owners legt die Policy-Engine ab API 34 als Nutzer-Restriktion `no_camera` ab und meldet den Rückruf als
+         * `userRestriction_no_camera`; ältere Pfade (und ein Profil-Owner) melden `cameraDisabled`. Beide werden
+         * vermerkt, damit das Echo in jedem Fall als eigene Änderung erkannt wird. Die übrigen vermerkten Setter haben
+         * keinen Doppelnamen: Nutzer-Restriktionen kommen genau als `userRestriction_<schlüssel>` zurück, die
+         * Keyguard-Merkmale als `keyguardDisabledFeatures` (eigene Richtlinie, keine Restriktion).
+         */
+        internal val KAMERA_KENNUNGEN: List<() -> String> = listOf(
+            { DevicePolicyIdentifiers.CAMERA_DISABLED_POLICY },
+            // `UserManager.DISALLOW_CAMERA` ist @hide – der Schlüssel lautet `no_camera`.
+            { DevicePolicyIdentifiers.getIdentifierForUserRestriction(NO_CAMERA) },
+        )
     }
 }

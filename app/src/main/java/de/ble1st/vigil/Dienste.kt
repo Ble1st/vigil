@@ -98,6 +98,7 @@ import de.ble1st.vigil.kern.waechter.Pruefsalz
 import de.ble1st.vigil.kern.waechter.RestriktionLage
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
+import de.ble1st.vigil.kern.waechter.SollAbgleich
 import de.ble1st.vigil.kern.waechter.Sperrstufe
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
 import de.ble1st.vigil.kern.waechter.Trackerscan
@@ -377,7 +378,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         daten.soll, geraet, aenderungen, fakten, ::eigeneLaufzeit, gesundheit, verteiler::ereignis,
         { b -> ereignisse.befund(b) }, uhr,
         // M4-Dl.-2-Befund 6: DHCP liest kurz nach dem Start „aus“ – nachlesen, in der Boot-Frist ohne Meldung.
-        Nachlesen(setOf(DHCP_ID), warten = { ms -> Thread.sleep(ms) }),
+        // N-3 (Emulatortest Runde 3): ebenso die Eingabe-Freigabe – `getPermittedInputMethods`/
+        // `getPermittedAccessibilityServices` lasen nach jedem Neustart erst „aus“ (Warnung nach jedem Neustart).
+        Nachlesen(setOf(DHCP_ID, EINGABE_ID), warten = { ms -> Thread.sleep(ms) }),
         // #40: vom Netzweg ausgesetzte Soll-IDs (WLAN-Sperre ohne Mobilfunkweg) nie „reparieren“.
         ausgesetzt = { daten.besitz.liste(Besitzer.NETZWEG).getOrThrow().mapTo(sortedSetOf()) { KatalogId(it) } },
     )
@@ -893,9 +896,13 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     private fun mitDetail(e: Element): Map<String, String> =
         Mengenwaechter.standardNutzlast(e) + (DETAIL to e.schluessel)
 
-    /** Eigene Laufzeitwirkungen (Besitzlisten, M5) – der Soll-Abgleich meldet sie nie als „zuviel“. */
-    private fun eigeneLaufzeit(): Set<KatalogId> = daten.besitz.lesen().getOrThrow().values.flatten()
-        .mapNotNullTo(sortedSetOf()) { runCatching { KatalogId(it) }.getOrNull() }
+    /**
+     * Eigene Laufzeitwirkungen (Besitzlisten, M5) – der Soll-Abgleich meldet sie nie als „zuviel“. N-2: rohe
+     * Restriktionsschlüssel der Besitzlisten (`no_change_wifi_state`) zählen auch als die Katalog-ID, die sie setzt
+     * (`wifi_state`), sonst meldete der Abgleich bei stehender Diebstahl-Sperre „nicht im Soll: wifi_state“.
+     */
+    private fun eigeneLaufzeit(): Set<KatalogId> =
+        SollAbgleich.besitzIds(daten.besitz.lesen().getOrThrow().values.flatten(), massnahmen::idFuerRestriktion)
 
     /**
      * Beim Start, vor allem anderen auf dem Strang: (1) Protokollkette prüfen (`DatenStart`, E-35/E-37) und das
@@ -1034,6 +1041,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         val FRP_ID = KatalogId("frp_policy")
         val USB_OTG_ID = KatalogId("usb_otg")
         val DHCP_ID = KatalogId("dhcp_hostname")
+        val EINGABE_ID = KatalogId("accessibility_ime_allowlist")
         val SAFE_BOOT_ID = KatalogId("safe_boot")
     }
 }

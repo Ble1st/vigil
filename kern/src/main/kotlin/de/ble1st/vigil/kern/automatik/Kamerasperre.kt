@@ -23,8 +23,9 @@ import de.ble1st.vigil.kern.modell.KatalogId
  *    Abweichung noch wird sie wieder eingeschaltet.
  *
  * Zustände (je Eingang aus der frischen Lage; `camera_dpm` im Soll ⇒ nie ein Befehl):
- * * **Setzen** – Diebstahl-Sperre im Soll, Wert an, noch nicht eigen und gesperrt: bei `BILDSCHIRM_AUS`/Boot wie die
- *   Sperre selbst auch bei unlesbarem Sperrzustand (fail-closed, V-6/F-06), sonst nur bei `gesperrt == true` – so
+ * * **Setzen** – Diebstahl-Sperre im Soll, Wert an, noch nicht eigen und gesperrt: bei `BILDSCHIRM_AUS` wie die
+ *   Sperre selbst auch bei unlesbarem Sperrzustand (fail-closed, V-6/F-06), beim Boot **nur** bei unlesbarem
+ *   (N-2: lesbar „gesperrt“ prüft der Sperr-Automat erst nach), sonst nur bei `gesperrt == true` – so
  *   wird ein gescheitertes Abschalten bei Display an, nach der Keyguard-Nachprüfung und im 6-h-Takt nachgeholt.
  * * **Freigeben** (nur das Eigene) – der Wert ist aus, oder das Gerät ist entsperrt, aber die Kamera steht noch aus
  *   (ein gescheitertes Wiedereinschalten beim Entsperren wird so beim nächsten Lauf wiederholt – sonst hätte der
@@ -70,7 +71,9 @@ object Kamerasperre {
 
     private fun setzen(e: Eingang, l: Automatiklage): Boolean {
         val gesperrt = when (e) {
-            Eingang.BildschirmAus, Eingang.Boot -> l.gesperrt != false
+            Eingang.BildschirmAus -> l.gesperrt != false
+            // N-2: beim Boot nur fail-closed (unlesbar); ein lesbares „gesperrt“ prüft der Sperr-Automat erst nach.
+            Eingang.Boot -> l.gesperrt == null
             else -> l.gesperrt == true
         }
         return gesperrt && l.werte.kameraBeiSperre && Sperrautomaten.DIEBSTAHL_ID in l.soll

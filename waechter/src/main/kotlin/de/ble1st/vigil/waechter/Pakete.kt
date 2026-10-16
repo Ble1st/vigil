@@ -41,6 +41,17 @@ class Paketlage(context: Context, private val freigegeben: () -> Set<String> = {
             .getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * N-4 (Emulatortest Runde 3): [pakete] einer gemeinsamen UID in Anzeigereihenfolge – das vertretende Paket
+     * ([GemeinsameUid.anzeigePaket], Startsymbol über den Package Manager) zuerst, danach die übrigen sortiert.
+     */
+    fun anzeigeReihenfolge(name: String, pakete: List<String>): List<String> {
+        val erstes = GemeinsameUid.anzeigePaket(name, pakete) { p ->
+            runCatching { pm.getLaunchIntentForPackage(p) != null }.getOrDefault(false)
+        } ?: return pakete.sorted()
+        return listOf(erstes) + (pakete.sorted() - erstes)
+    }
+
     /** Ein Lauf liest die Freigaben einmal: Prüfer für „Dritt-App“. */
     fun fremdPruefer(): (String) -> Boolean {
         val frei = runCatching(freigegeben).getOrDefault(emptySet())
@@ -76,6 +87,25 @@ object Komponenten {
 object GemeinsameUid {
     private val FORM = Regex("""^[A-Za-z0-9_.]+:(\d{1,10})$""")
 
+    /** Namensteile, die kein Paket auszeichnen (`android.uid.…`, `com.google.uid.shared`). */
+    private val ALLGEMEIN = setOf("android", "com", "org", "net", "uid", "shared", "google")
+
     /** Die UID aus [name]; `null` = kein Name mit gemeinsamer UID. */
     fun uid(name: String): Int? = FORM.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
+
+    /**
+     * N-4 (Emulatortest Runde 3): das Paket, dessen Name eine Zeile mit gemeinsamer UID vertritt. Das alphabetisch
+     * erste Paket war irreführend (`android.uid.networkstack:1073` ⇒ „Cell Broadcast Service“, der Verkehr stammt vom
+     * Netzstack). Reihenfolge: 1. ein Paket, dessen Namensteil ein kennzeichnendes Wort der sharedUserId enthält
+     * (`networkstack` ⇒ `com.android.networkstack`), 2. sonst eines mit Startsymbol ([startbar]), 3. sonst das
+     * alphabetisch erste; bei Gleichstand immer das alphabetisch erste. `null` nur ohne Pakete.
+     */
+    fun anzeigePaket(name: String, pakete: List<String>, startbar: (String) -> Boolean = { false }): String? {
+        val sortiert = pakete.filter { it.isNotBlank() }.sorted()
+        if (sortiert.isEmpty()) return null
+        val woerter = name.substringBefore(':').split('.').filter { it.isNotBlank() && it !in ALLGEMEIN }
+        return sortiert.firstOrNull { p -> p.split('.').any { teil -> woerter.any { w -> teil.contains(w) } } }
+            ?: sortiert.firstOrNull { p -> runCatching { startbar(p) }.getOrDefault(false) }
+            ?: sortiert.first()
+    }
 }

@@ -12,8 +12,9 @@ import de.ble1st.vigil.kern.waechter.pruefwert
  * [ziele] als Laufzeitwirkung setzen (der Pfad setzt nur, was weder im Soll steht noch schon gesetzt ist, und trägt
  * es **vor** der Wirkung in die Besitzliste ein); bei `ENTSPERRT` – und bei `BILDSCHIRM_AN` ohne Sperrbildschirm
  * (Sperrverzögerung, Smart Lock: dann kommt nie ein `USER_PRESENT`) – **nur das Gemerkte** zurücknehmen, auch wenn
- * die Richtlinie inzwischen aus ist. Beim Boot: gesperrt (oder unlesbar, F-06) ⇒ setzen, sonst Gemerktes zurück.
- * Der Soll ändert sich nie.
+ * die Richtlinie inzwischen aus ist. Beim Boot: unlesbar (F-06) ⇒ setzen, gesperrt ⇒ mit [keyguardPruefen] erst
+ * nach der Nachprüfung setzen (N-2: der Boot-Eingang kommt nach dem Direktstart erst mit der ersten Entsperrung),
+ * sonst Gemerktes zurück. Der Soll ändert sich nie.
  *
  * **V-6 ([keyguardPruefen]):** Bei „Display aus“ **ohne** bestätigte Displaysperre (`gesperrt == false`, etwa
  * Sperrverzögerung oder gar keine Sperre) wird nicht sofort gesetzt, sondern nach [KEYGUARD_WARTEN_MS] erneut
@@ -35,19 +36,24 @@ class Sperrautomat(
         Eingang.BildschirmAn -> if (l.gesperrt == false) zuruecknehmen(l) else emptyList()
         // F-06: Beim Boot ist ein nicht lesbarer Sperrzustand fail-closed ein „gesperrt“ (das Gerät ist nach dem Start
         // gesperrt); das Gesetzte nimmt das nächste Entsperren bzw. Display-an ohne Sperre wieder zurück.
-        Eingang.Boot -> when (l.gesperrt) {
-            false -> zuruecknehmen(l)
-            else -> setzen(l)
-        }
+        // N-2 (Emulatortest Runde 3): seit dem Direktstart läuft der Boot-Eingang erst nach der ersten Entsperrung,
+        // der Keyguard liest dann noch kurz „gesperrt“ (im Abgang). Ein lesbares „gesperrt“ wird deshalb wie bei V-6
+        // nach [KEYGUARD_WARTEN_MS] nachgeprüft und nur dann gesetzt; unlesbar bleibt sofort (fail-closed).
+        Eingang.Boot -> boot(l)
         else -> emptyList()
     }
 
+    private fun boot(l: Automatiklage): List<Automatikbefehl> = when (l.gesperrt) {
+        false -> zuruecknehmen(l)
+        true -> if (keyguardPruefen && sollId in l.soll) warten() else setzen(l)
+        null -> setzen(l)
+    }
+
     private fun bildschirmAus(l: Automatiklage): List<Automatikbefehl> =
-        if (keyguardPruefen && l.gesperrt == false && sollId in l.soll) {
-            listOf(Automatikbefehl.Warten(automat, KEYGUARD_WARTEN_MS, Eingang.SperrePruefen))
-        } else {
-            setzen(l)
-        }
+        if (keyguardPruefen && l.gesperrt == false && sollId in l.soll) warten() else setzen(l)
+
+    private fun warten(): List<Automatikbefehl> =
+        listOf(Automatikbefehl.Warten(automat, KEYGUARD_WARTEN_MS, Eingang.SperrePruefen))
 
     private fun setzen(l: Automatiklage): List<Automatikbefehl> {
         val z = ziele(l)

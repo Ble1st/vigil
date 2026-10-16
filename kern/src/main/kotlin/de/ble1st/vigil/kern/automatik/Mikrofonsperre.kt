@@ -56,7 +56,9 @@ object Mikrofonsperre {
 
     private fun setzen(e: Eingang, l: Automatiklage): Boolean {
         val gesperrt = when (e) {
-            Eingang.BildschirmAus, Eingang.Boot -> l.gesperrt != false
+            Eingang.BildschirmAus -> l.gesperrt != false
+            // N-2: beim Boot nur fail-closed (unlesbar); ein lesbares „gesperrt“ prüft der Sperr-Automat erst nach.
+            Eingang.Boot -> l.gesperrt == null
             else -> l.gesperrt == true
         }
         return gesperrt && l.anruf == false && l.werte.mikrofonBeiSperre && Sperrautomaten.DIEBSTAHL_ID in l.soll

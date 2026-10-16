@@ -1,6 +1,37 @@
 # Änderungen
 
-## Unveröffentlicht nach 1.0.0 – Emulatortest Runde 3 – 16.10.2026
+## 1.0.1 – Befunde Emulatortest Runde 3 (N-1…N-4) behoben (versionCode 23) – 16.10.2026
+
+### Befunde Emulatortest Runde 3 (N-1…N-4) behoben (16.10.2026)
+
+- **N-1 Kamera-Rückruf (`geraet/AndroidDpmZugriff`):** vor `setCameraDisabled` werden **beide** Kennungen vermerkt –
+  `cameraDisabled` (`CAMERA_DISABLED_POLICY`) und `userRestriction_no_camera` (so meldet die Policy-Engine ab API 34 den
+  Rückruf eines Device Owners; `UserManager.DISALLOW_CAMERA` ist @hide, Schlüssel `no_camera`). Die übrigen vermerkten
+  Setter haben keinen Doppelnamen (Restriktionen genau `userRestriction_<schlüssel>`, Keyguard
+  `keyguardDisabledFeatures`). Test `KameraVermerkTest` (Robolectric).
+- **N-2a Soll-Abgleich besitz-bewusst für rohe Restriktionen (`kern/waechter/SollAbgleich.besitzIds`,
+  `:app/Dienste.eigeneLaufzeit`):** Besitzlisten führen Katalog-IDs **und** rohe Restriktionsschlüssel
+  (Diebstahl-Sperre: `no_change_wifi_state` mit Mobilfunkweg). Ein Schlüssel, den auch eine Katalog-Maßnahme setzt
+  (`wifi_state` ⇒ `DISALLOW_CHANGE_WIFI_STATE`), zählt jetzt als diese ID – bei stehender Sperre keine Zustandszeile
+  „am Gerät an, nicht im Soll: wifi_state“ mehr. Der Befund nannte `no_config_wifi`; die tatsächlich abgebildete
+  Restriktion ist `no_change_wifi_state` (`no_config_wifi` hat keine Katalog-ID). Test in `SollAbgleichTest`.
+- **N-2b Boot-Eingang (`kern/automatik/Sperrautomat`, `Kamerasperre`, `Mikrofonsperre`):** seit dem Direktstart läuft
+  der Boot-Eingang erst nach der ersten Entsperrung; `isKeyguardLocked` liest dann noch kurz „gesperrt“ (Keyguard im
+  Abgang) und die Diebstahl-Sperre stand ~17 s. Jetzt wird ein **lesbares** „gesperrt“ beim Boot wie bei V-6 nach
+  `KEYGUARD_WARTEN_MS` (10 s, `Eingang.SperrePruefen`) nachgeprüft und nur dann gesetzt; Kamera/Mikrofon setzen beim
+  Boot nur noch bei **unlesbarem** Zustand sofort (fail-closed, F-06 unverändert), sonst nach der Nachprüfung. Ohne
+  Keyguard-Nachprüfung (USB-Auto-Sperre) bleibt der Boot sofort. Tests `AutomatikTest`, `KamerasperreTest`,
+  `MikrofonsperreTest`.
+- **N-3 Schonfrist für `accessibility_ime_allowlist` (`:app/Dienste`, `laufzeit/takt/Nachlesen`):** die Eingabe-
+  Freigabe steht jetzt wie `dhcp_hostname` in der Nachlese-Liste (zweimal 3 s nachlesen, in den ersten 10 Minuten nach
+  dem Start ohne `SOLL_ABWEICHUNG` nachziehen, nur Zustandszeile). Die Liste bleibt bewusst eng (nur nachweislich
+  verzögert rücklesbare IDs) – eine allgemeine Schonfrist verdeckte eine echte Manipulation kurz nach dem Start.
+  Test `TakteUndBootTest`.
+- **N-4 Anzeigepaket bei gemeinsamer UID (`waechter/GemeinsameUid.anzeigePaket`, `Paketlage.anzeigeReihenfolge`,
+  `:app/Netzverkehrdienst`):** das vertretende Paket ist 1. eines, dessen Namensteil ein kennzeichnendes Wort der
+  sharedUserId enthält (`android.uid.networkstack` ⇒ `com.android.networkstack`; `android`, `com`, `uid`, `shared`,
+  `google` zählen nicht), 2. sonst eines mit Startsymbol, 3. sonst das alphabetisch erste. Es steht in der Paketliste
+  der Zeile vorn, das Detail zeigt weiter alle. Test `GemeinsameUidTest`.
 
 - **Emulatortest Runde 3 (4 Kerne/6 GB, API 35, Debug + r8test aus dem Release-Lauf 1.0.0) – grün**, Bericht
   `docs/GERAETETEST-EMULATOR-2026-10-16-RUNDE3.md`: B-1, B-3, B-5, B-6, B-8 behoben bestätigt (neue UID in

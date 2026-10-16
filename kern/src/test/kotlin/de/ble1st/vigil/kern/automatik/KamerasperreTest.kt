@@ -110,6 +110,13 @@ class KamerasperreTest {
         entsperrt.gesperrt = false
         entsperrt.auf(Eingang.Boot)
         assertFalse(entsperrt.aus)
+        // N-2: lesbar „gesperrt“ beim Boot ⇒ erst nach der Keyguard-Nachprüfung.
+        val nachpruefung = Welt()
+        nachpruefung.gesperrt = true
+        nachpruefung.auf(Eingang.Boot)
+        assertFalse(nachpruefung.aus)
+        nachpruefung.auf(Eingang.SperrePruefen)
+        assertTrue(nachpruefung.aus)
     }
 
     @Test

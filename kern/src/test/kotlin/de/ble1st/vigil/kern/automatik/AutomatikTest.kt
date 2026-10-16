@@ -142,6 +142,15 @@ class AutomatikTest {
         val setzen = Sperrautomaten.DIEBSTAHL.auf(Eingang.Boot, l.copy(gesperrt = null)).single()
         assertTrue((setzen as Automatikbefehl.Laufzeit).auftrag.an)
         assertTrue(Sperrautomaten.DIEBSTAHL.auf(Eingang.Boot, l.copy(gesperrt = false)).isEmpty())
+        // N-2: lesbar „gesperrt“ beim Boot ⇒ erst die Keyguard-Nachprüfung, dann (noch gesperrt) setzen.
+        val warten = Sperrautomaten.DIEBSTAHL.auf(Eingang.Boot, l.copy(gesperrt = true)).single()
+        assertTrue(warten is Automatikbefehl.Warten && warten.dann == Eingang.SperrePruefen)
+        val nach = Sperrautomaten.DIEBSTAHL.auf(Eingang.SperrePruefen, l.copy(gesperrt = true)).single()
+        assertTrue((nach as Automatikbefehl.Laufzeit).auftrag.an)
+        assertTrue(Sperrautomaten.DIEBSTAHL.auf(Eingang.SperrePruefen, l.copy(gesperrt = false)).isEmpty())
+        // Ohne Keyguard-Nachprüfung (USB) setzt der Boot bei „gesperrt“ sofort.
+        val usb = Welt(setOf(Sperrautomaten.USB_AUTOSPERRE_ID), emptySet(), emptySet()).lage()
+        assertTrue(Sperrautomaten.USB.auf(Eingang.Boot, usb.copy(gesperrt = true)).single() is Automatikbefehl.Laufzeit)
     }
 
     /** V-2: Mit „Hotspot bei Sperre behalten“ fehlt `no_config_tethering` in den Zielen. */

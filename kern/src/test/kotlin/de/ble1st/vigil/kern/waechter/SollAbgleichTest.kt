@@ -47,6 +47,21 @@ class SollAbgleichTest {
         assertEquals(Auftrag.Abgleich(setOf(usb)), b.auftrag)
     }
 
+    /** N-2 (Emulatortest Runde 3): die Diebstahl-Sperre besitzt `no_change_wifi_state`, Katalog-ID `wifi_state`. */
+    @Test
+    fun `N-2 - Besitz einer rohen Restriktion erklaert die zugehoerige Katalog-ID, nie zuviel`() {
+        val wifi = id("wifi_state")
+        val abbildung: (String) -> KatalogId? = { if (it == "no_change_wifi_state") wifi else null }
+        val besitz = SollAbgleich.besitzIds(listOf("no_change_wifi_state", "camera_dpm", "no_airplane_mode"), abbildung)
+        // Rohe Einträge bleiben (sie sind gültige IDs, treffen nur nie eine Katalog-ID), die Übersetzung kommt dazu.
+        assertTrue(wifi in besitz && kamera in besitz)
+        val mit = SollAbgleich.bewerten(soll("usb_file_transfer"), { true }, setOf(usb, wifi, kamera), besitz)
+        assertTrue(mit.zuviel.isEmpty() && mit.abweichend.isEmpty())
+        // Ohne Übersetzung (nur die rohen Einträge) stünde `wifi_state` als „zuviel“ – der Befund von Runde 3.
+        val ohne = SollAbgleich.bewerten(soll("usb_file_transfer"), { true }, setOf(usb, wifi), emptySet())
+        assertEquals(setOf(wifi), ohne.zuviel)
+    }
+
     @Test
     fun `BF-01 - offene Soll-ID, die das Geraet inzwischen an hat, wird als bestaetigt gemeldet`() {
         val offen = soll("usb_file_transfer", "camera_dpm").copy(offen = setOf(usb, kamera))
