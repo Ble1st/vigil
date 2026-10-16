@@ -29,6 +29,8 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.KioskStrenge
 import de.ble1st.vigil.kern.modell.PinNachweis
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.nutzer.Leihnutzerstart
+import de.ble1st.vigil.kern.nutzer.Nutzerlage
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Kette
@@ -52,6 +54,7 @@ import de.ble1st.vigil.ui.einstellungen.Checklistenlage
 import de.ble1st.vigil.ui.einstellungen.Codeserneuerung
 import de.ble1st.vigil.ui.einstellungen.Eingabelage
 import de.ble1st.vigil.ui.einstellungen.Einstellungslage
+import de.ble1st.vigil.ui.einstellungen.Leihnutzerantwort
 import de.ble1st.vigil.ui.einstellungen.Updatebild
 import de.ble1st.vigil.ui.nachweis.Biometriezugang
 import de.ble1st.vigil.ui.nachweis.Kachellage
@@ -126,14 +129,14 @@ class Bedienung(
             netzwegAusgesetzt = d.daten.besitz.lesen().getOrNull()?.get(Besitzer.NETZWEG)?.isNotEmpty() == true,
             offlineMinuten = runCatching { offlineMinuten() }.getOrNull(),
             ausfaelle = runCatching { d.gesundheit.stand() }.getOrNull()?.let { g ->
-                Waechter.entries.filter { g.von(it).faellt }.map { it.titel }
+                Waechter.entries.filter { g.von(it).faellt }
             }.orEmpty(),
             exportFaellig = runCatching { d.export.faellig() != Exportgrund.KEINER }.getOrDefault(false),
-            exportHinweis = runCatching { Exporterinnerung.text(d.export.exportlage()) }.getOrNull(),
+            exportHinweis = runCatching { Exporterinnerung.hinweis(d.export.exportlage()) }.getOrNull(),
             schluesselFehlt = runCatching { d.export.schluesselFehlt() }.getOrDefault(false),
             // M6-Gesamttest Befund 1: der Ausweg-Bewerter wertet erst nach der Einführung (keine PIN, keine Codes).
-            auswegZeile = if (einf?.abgeschlossen == true) {
-                runCatching { d.auswege.ansehen().lagezeile }.getOrNull()
+            auswegPruefbar = if (einf?.abgeschlossen == true) {
+                runCatching { d.auswege.ansehen().let { a -> a.pruefbar.takeIf { a.lagezeile != null } } }.getOrNull()
             } else {
                 null
             },
@@ -639,7 +642,7 @@ class Bedienung(
             offeneZeilen = l.offeneZeilen,
             fuellstand = Exporterinnerung.fuellstand(l),
             grund = Exporterinnerung.grund(l),
-            hinweis = Exporterinnerung.text(l),
+            hinweis = Exporterinnerung.hinweis(l),
             schluesselFehlt = d.export.schluesselFehlt(),
             archive = d.daten.protokollDatei.archive().map { Archivzeile(it.name, it.length()) },
             kette = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
@@ -668,6 +671,17 @@ class Bedienung(
     // --- Info (M7, #59/#60, Backup, #62) ---
 
     override suspend fun betriebsbild(): Betriebsbild? = strang(null) { d.betrieb.bild() }
+
+    // --- Leihnutzer (ephemerer Nebennutzer) ---
+
+    override suspend fun leihnutzerlage(): Nutzerlage = strang(Leihnutzerstart.UNLESBAR) { d.leihnutzer.lage() }
+
+    /** Frische PIN im selben Vorgang (`Nachweisstelle.mitPin`), dann Anlegen/Wechseln (`kern/nutzer`). */
+    override suspend fun leihnutzerMitPin(pin: CharArray, name: String): Leihnutzerantwort =
+        strang(Leihnutzerantwort(Pinantwort.NichtPruefbar, null)) {
+            val (a, e) = d.leihnutzer.startenMitPin(pin, name)
+            Leihnutzerantwort(a, e)
+        }
 
     private companion object {
         const val TAG = "Vigil"

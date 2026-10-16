@@ -39,6 +39,10 @@ data object GeraetPruefen
 @Serializable
 data object Massnahmenwerte
 
+/** Leihnutzer: ephemerer Nebennutzer (Reise, Werkstatt, Verleihen), Start mit PIN. */
+@Serializable
+data object Leihnutzer
+
 /** Wege aus den Einstellungen zu den Unterseiten. */
 class Einstellungswege(
     val pinAendern: () -> Unit = {},
@@ -59,4 +63,6 @@ class Einstellungswege(
     val export: () -> Unit = {},
     /** Zusatzseiten des Debug-Builds (Titel → öffnen); im Release leer. */
     val zusatz: List<Pair<String, () -> Unit>> = emptyList(),
+    /** Leihnutzer (ephemerer Nebennutzer). */
+    val leihnutzer: () -> Unit = {},
 )

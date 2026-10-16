@@ -110,7 +110,7 @@ class ErinnerungNachEinfuehrungTest {
         assertTrue(fertig.await(30, TimeUnit.SECONDS))
         assertEquals(Berichtdienst.EINFUEHRUNG_OFFEN, text)
         val lage = kotlinx.coroutines.runBlocking { app.dienste.bedienung.lage() }
-        assertEquals(null, lage.auswegZeile)
+        assertEquals(null, lage.auswegPruefbar)
         assertEquals(false, lage.auswegRot)
         assertEquals(emptyList<Any>(), app.dienste.daten.berichte.berichte().orEmpty())
     }

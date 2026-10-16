@@ -96,7 +96,7 @@ class ArchitekturTest {
 
     @Test
     fun `kein Loeschcode im ganzen Code`() = erwarteLeer(
-        "kein wipeData/wipeDevice (E-8: kein eigener Löschcode)",
+        "kein wipeData/wipeDevice/Nutzer entfernen (E-8: kein eigener Löschcode)",
         alleOhnePruefmodul().filter { d -> LOESCHAUFRUFE.any { d.text.contains(it) } }.map { it.path },
     )
 
@@ -328,7 +328,7 @@ class ArchitekturTest {
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() {
         assertTrue(OFFEN.isEmpty()) { "OFFEN muss leer sein: $OFFEN" }
-        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "30 Ereignisarten erwartet: ${ereignisarten().size}" }
+        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "31 Ereignisarten erwartet: ${ereignisarten().size}" }
         erwarteLeer("jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)", ohneErzeuger(ereignisarten()))
     }
 
@@ -661,7 +661,8 @@ class ArchitekturTest {
         )
 
         // Zusammengesetzt, damit dieser Test sich nicht selbst findet.
-        val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device")
+        // Leihnutzer: auch kein Entfernen von Nutzern – ein ephemerer Leihnutzer verschwindet durch Android selbst.
+        val LOESCHAUFRUFE = listOf("wipe" + "Data", "wipe" + "Device", "remove" + "User")
         val LOESCHNAMEN = listOf("loesch", "wipe")
 
         /**
@@ -671,7 +672,7 @@ class ArchitekturTest {
         const val TAG_TABELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt"
         const val BEOBACHTETER_TAG = "WIPE_FAILURE"
         const val MIN_BEGRUENDUNG = 20
-        const val ANZAHL_EREIGNISARTEN = 30
+        const val ANZAHL_EREIGNISARTEN = 31
 
         /**
          * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung), M4 Dl. 2
@@ -689,6 +690,8 @@ class ArchitekturTest {
             "ABGESICHERTER_START", "UNERWARTETER_NEUSTART", "NOTFALL_PIN",
             // M5 Dl. 3: #38 SIM-Notschalter, #39 Offline (kern/automatik/Netzautomaten)
             "SIM_ENTNOMMEN_GESPERRT", "OFFLINE_SEIT",
+            // Leihnutzer (16.10.2026): kern/nutzer/Leihnutzerstart
+            "LEIHNUTZER",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -713,7 +716,7 @@ class ArchitekturTest {
 
         /** Seit M5 Dl. 3 leer: alle 30 Arten haben einen Produktionserzeuger. */
         val OFFEN: List<String> = emptyList()
-        const val ANZAHL_ARTEN = 30
+        const val ANZAHL_ARTEN = 31
         const val ANZAHL_ALARME = 5
         const val ALARM_DATEI = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Automatik.kt"
         const val OFFLINE_CODE = 4207

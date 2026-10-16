@@ -97,5 +97,17 @@
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
         </service>
+        <!-- Leihnutzer: eine Aktion (kein Schalter) – öffnet die Seite „Leihnutzer“ der App, der Start verlangt dort die
+             frische PIN. Nur das System darf binden. -->
+        <service
+            android:name=".kachel.LeihnutzerKachel"
+            android:exported="true"
+            android:icon="@drawable/vigil_kachel_leihnutzer"
+            android:label="@string/kachel_leihnutzer"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

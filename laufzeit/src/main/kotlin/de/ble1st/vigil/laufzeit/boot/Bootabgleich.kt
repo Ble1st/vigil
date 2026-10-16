@@ -95,6 +95,8 @@ class BootEmpfaenger : BroadcastReceiver() {
         }
         // WorkManager nie auf dem Hauptfaden starten (M5-Gesamttest Befund 2): auf dem Strang einreihen.
         val app = context.applicationContext
+        // Leihnutzer: im Nebennutzer kein Boot-Abgleich (dort gibt es keinen Soll, Vigil ist nur Profile Owner).
+        if ((app as? LaufzeitWirt)?.betrieb == false) return
         val ende = goAsync()
         val wirt = app as? LaufzeitWirt
         if (wirt != null) {

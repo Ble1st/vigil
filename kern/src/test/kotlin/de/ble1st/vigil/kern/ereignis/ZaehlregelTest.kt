@@ -72,8 +72,13 @@ class ZaehlregelTest {
             // BT_AUS gehört zur Grundmenge jeder Art außer der Ausnahmeliste (E-81: NOTFALL_PIN nur still).
             val ausnahme = art in Reaktionstabelle.AUSNAHMEN_GRUNDMENGE
             assertEquals(!ausnahme, Reaktionstabelle.GRUNDMENGE.all { it in Reaktionstabelle.erlaubt(art) })
-            val zweite = if (ausnahme) Aktion.SPERREN else Aktion.BT_AUS
-            val aktionen = if (mehr) setOf(Aktion.MELDEN, zweite) else setOf(Aktion.MELDEN)
+            // Ausnahmen: eine andere erlaubte Aktion (SPERREN); LEIHNUTZER erlaubt nur MELDEN ⇒ keine zweite.
+            val zweite = if (ausnahme) {
+                (Reaktionstabelle.erlaubt(art) - Aktion.MELDEN).firstOrNull()
+            } else {
+                Aktion.BT_AUS
+            }
+            val aktionen = if (mehr && zweite != null) setOf(Aktion.MELDEN, zweite) else setOf(Aktion.MELDEN)
             w.pfad.reaktionsSpeicher.belegung = Belegung().mit(art, aktionen.mapTo(mutableSetOf()) { Reaktion(it) })
             val e = w.ereignis(art).copy(stufe = stufe)
             val v = w.ereignisse.verarbeiten(e)

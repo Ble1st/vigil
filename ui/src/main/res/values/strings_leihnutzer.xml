@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leihnutzer: ephemerer Nebennutzer (Reise, Werkstatt, Verleihen), Seite Einstellungen › Leihnutzer, Kachel. -->
+<resources>
+    <string name="seite_leihnutzer">Leihnutzer</string>
+    <string name="einst_leihnutzer_text">Ein leerer Nutzer für Grenze, Werkstatt oder zum Verleihen – verschwindet beim Abmelden</string>
+    <string name="ln_text">Ein Leihnutzer ist ein eigener, leerer Nutzer auf diesem Gerät. Deine Apps, Konten und Daten sind dort nicht sichtbar. Android verwirft den Leihnutzer samt allen Daten, sobald er beendet wird – beim Abmelden, beim Wechsel zurück oder spätestens beim nächsten Neustart. Gut für den Grenzübertritt, die Werkstatt oder zum Verleihen.</string>
+    <string name="ln_laedt">Die Lage wird gelesen.</string>
+    <string name="ln_status_keiner">Kein Leihnutzer vorhanden</string>
+    <string name="ln_status_vorhanden">Leihnutzer vorhanden (nicht aktiv) – „Starten“ wechselt in ihn, ein Neustart verwirft ihn</string>
+    <string name="ln_status_aktiv">Leihnutzer aktiv</string>
+    <string name="ln_status_fremd">Es gibt schon einen anderen Nutzer auf dem Gerät</string>
+    <string name="ln_status_unlesbar">Stand nicht lesbar</string>
+    <string name="ln_name">Name des Leihnutzers</string>
+    <string name="ln_name_hinweis">Höchstens %1$d Zeichen, einzeilig. Leer = „Gast“.</string>
+    <string name="ln_knopf">Leihnutzer starten (mit PIN)</string>
+    <string name="ln_knopf_wechseln">Zum Leihnutzer wechseln (mit PIN)</string>
+    <string name="ln_nicht_moeglich">Nicht möglich – Vigil änderte nichts: %1$s</string>
+    <string name="ln_detail">Grund des Systems: %1$s</string>
+    <string name="ln_gestartet_neu">Leihnutzer angelegt – Android wechselt jetzt in ihn.</string>
+    <string name="ln_gestartet">Android wechselt jetzt in den Leihnutzer.</string>
+    <string name="ln_ohne_wechsel">Leihnutzer angelegt, aber Android hat nicht gewechselt. Versuche „Zum Leihnutzer wechseln“ – sonst verwirft Android ihn beim nächsten Neustart.</string>
+    <string name="ln_rueckweg_titel">Zurück zu dir</string>
+    <string name="ln_rueckweg">Zurück über den Nutzerwechsel am Sperrbildschirm oder in den Schnelleinstellungen (dafür muss „Mehrere Nutzer“ in den Systemeinstellungen an sein) – oder einfach durch einen Neustart. Beim Abmelden werden alle Daten des Leihnutzers verworfen. Zurück im eigenen Nutzer fragt das Gerät deine Displaysperre ab.</string>
+    <string name="ln_schutz">Im Leihnutzer setzt Vigil nur einen festen Grundschutz: keine Apps aus Dateien, keine Entwickleroptionen, keine eigenen Zertifikate. An deinem Schutz ändert der Leihnutzer nichts.</string>
+    <string name="ln_add_user">„Nutzer hinzufügen“ bleibt gesperrt: Den Leihnutzer legt Vigil als Geräteverwaltung an – die Sperre gilt weiter für alle anderen.</string>
+    <string name="ln_h_unlesbar">die Lage des Geräts ist nicht lesbar.</string>
+    <string name="ln_h_kein_do">Vigil ist nicht Device Owner.</string>
+    <string name="ln_h_nicht_hauptnutzer">das geht nur im eigenen Nutzer, nicht im Leihnutzer.</string>
+    <string name="ln_h_kein_mehrnutzer">dieses Gerät unterstützt keine weiteren Nutzer.</string>
+    <string name="ln_h_limit">die Höchstzahl an Nutzern ist erreicht.</string>
+    <string name="ln_h_anderer">es gibt schon einen anderen Nutzer. Vigil legt keinen weiteren an.</string>
+    <string name="ln_h_wechsel_gesperrt">der Nutzerwechsel ist gesperrt – du kämst nicht zurück.</string>
+    <string name="ln_h_kiosk">der Kiosk läuft – beende ihn zuerst.</string>
+    <string name="ln_h_name">der Name ist ungültig (zu lang, mehrzeilig oder mit Steuerzeichen).</string>
+    <string name="ln_h_system">Android hat das Anlegen abgelehnt.</string>
+    <string name="ln_h_wechsel">Android hat den Wechsel abgelehnt.</string>
+    <string name="ln_gast_titel">Das ist ein Leihnutzer</string>
+    <string name="ln_gast_text">Vigil schützt hier nur das Nötigste. Alles in diesem Nutzer verschwindet beim Abmelden.</string>
+    <string name="ea_leihnutzer">Leihnutzer angelegt/gestartet</string>
+    <string name="kt_mt_leihnutzer_angelegt">Leihnutzer angelegt</string>
+    <string name="kt_mt_leihnutzer_gestartet">Leihnutzer gestartet</string>
+</resources>

@@ -18,6 +18,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.GESTARTET
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KENNUNG_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KONTO_GEAENDERT
+import de.ble1st.vigil.kern.ereignis.Ereignisart.LEIHNUTZER
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NOTFALL_PIN
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NUTZER_CA_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT
@@ -45,7 +46,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 30 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 31 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -59,7 +60,10 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * `PAKETE_PAUSIEREN`/`RECHTE_ENTZIEHEN` nur bei Arten mit Paket in der Nutzlast.
  * * `NOTFALL_PIN` (M5 Dl. 2, PN-1; **E-81**): nur `MELDEN` (stumm, `Meldekanal.STUMM`), `SPERREN`, `NEUSTART_BFU` –
  *   der Angreifer darf nichts sehen (kein Funk aus, keine Richtlinie, keine Stufe); Standard Melden + Neustart; nie
- *   Löschen. Einzige Art der Ausnahmeliste.
+ *   Löschen.
+ * * `LEIHNUTZER` (Leihnutzer angelegt/gestartet): nur `MELDEN` (HINWEIS, also nur Protokoll) – der Eigentümer startet
+ *   ihn selbst mit PIN; eine Reaktion während des Nutzerwechsels (Richtlinie ein, Stufe, Funk aus) änderte den
+ *   Hauptnutzer, während jemand anderes das Gerät hält. Zweite Art der Ausnahmeliste.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -74,8 +78,11 @@ object Reaktionstabelle {
     /** E-81: Notfall-PIN – still, ohne sichtbare Wirkung außer Sperren und Neustart. */
     private val STILL = setOf(MELDEN, SPERREN, NEUSTART_BFU)
 
+    /** Leihnutzer: nur die Spur im Protokoll. */
+    private val NUR_SPUR = setOf(MELDEN)
+
     /** E-81: Arten, die die Grundmenge **nicht** haben (ausdrückliche Ausnahmeliste, Eigenschaft PE-Z). */
-    val AUSNAHMEN_GRUNDMENGE: Set<Ereignisart> = setOf(NOTFALL_PIN)
+    val AUSNAHMEN_GRUNDMENGE: Set<Ereignisart> = setOf(NOTFALL_PIN, LEIHNUTZER)
 
     /** Die Grundmenge (für jede Art außer [AUSNAHMEN_GRUNDMENGE]). */
     val GRUNDMENGE: Set<Aktion> = GRUND
@@ -91,6 +98,7 @@ object Reaktionstabelle {
         SIM_ENTNOMMEN_GESPERRT, OFFLINE_SEIT -> MIT_KIOSK
         ABGESICHERTER_START, UNERWARTETER_NEUSTART -> NACH_NEUSTART
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET -> GRUND
+        LEIHNUTZER -> NUR_SPUR
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -101,7 +109,7 @@ object Reaktionstabelle {
         NUTZER_CA_NEU, SICHERHEITSPROTOKOLL, STANDARD_APP_GEAENDERT, KENNUNG_GEAENDERT, KONTO_GEAENDERT,
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
-        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET,
+        BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER,
         -> setOf(Reaktion(MELDEN))
     }
 

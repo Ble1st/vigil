@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kachel Leihnutzer: Person mit Pfeil (Wechsel). Eigene Zeichnung im 24-dp-Raster, einfarbig. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10,12C12.2,12 14,10.2 14,8C14,5.8 12.2,4 10,4C7.8,4 6,5.8 6,8C6,10.2 7.8,12 10,12Z M10,14C7.3,14 2,15.3 2,18V19C2,19.6 2.4,20 3,20H13.5C13.2,19.4 13,18.7 13,18C13,16.5 13.6,15.2 14.6,14.3C13,14.1 11.4,14 10,14Z M19.3,14.3L21.6,16.6C22,17 22,17.6 21.6,18L19.3,20.3C18.9,20.7 18.3,20.4 18.3,19.9V18.8H16C15.4,18.8 15,18.4 15,17.8C15,17.2 15.4,16.8 16,16.8H18.3V14.7C18.3,14.2 18.9,13.9 19.3,14.3Z" />
+</vector>

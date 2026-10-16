@@ -250,6 +250,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /** W-11: neue Nutzer und Profile (`onUserAdded`) als Fakt und GEFAHR-Meldung. */
     val nutzer: Nutzerbetrieb by lazy { Nutzerbetrieb(this) }
 
+    /** Leihnutzer (ephemerer Nebennutzer, Einstellungen › Leihnutzer): Lage und Start mit PIN. */
+    val leihnutzer: Leihnutzerdienst by lazy { Leihnutzerdienst(this, app) }
+
     val aenderungen: Aenderungen = Aenderungen(
         geraet, daten.soll, daten.protokoll, uhr, frischePin, Pfadumgebung(daten.reaktionen, selbsttest),
         Paketumgebung(pakete, daten.apps),

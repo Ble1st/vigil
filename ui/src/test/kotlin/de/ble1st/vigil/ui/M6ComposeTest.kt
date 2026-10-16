@@ -169,7 +169,7 @@ object M6Beispiele {
         offeneZeilen = 12,
         fuellstand = 1,
         grund = Exportgrund.KEINER,
-        hinweis = "Export aktuell.",
+        hinweis = de.ble1st.vigil.kern.bericht.Exporthinweis(Exportgrund.KEINER, false, 30, 1),
         schluesselFehlt = false,
         archive = emptyList(),
         kette = Kettenbefund.Intakt(48),

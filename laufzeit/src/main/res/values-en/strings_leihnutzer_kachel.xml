@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest user tile (Quick Settings). -->
+<resources>
+    <string name="kachel_leihnutzer">Guest user</string>
+    <string name="kachel_leihnutzer_untertitel">with PIN</string>
+</resources>

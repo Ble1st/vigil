@@ -24,6 +24,9 @@ interface Kachelbedienung {
 
     /** M6: nach erfolgreichem Verschärfen zu öffnen (Kiosk-Kachel ⇒ `KioskActivity`), sonst `null`. */
     fun nachVerschaerfen(art: Kachelart): Intent? = null
+
+    /** Leihnutzer-Kachel: Intent auf die Seite „Leihnutzer“ der App (Start dort mit PIN); `null` = nicht verfügbar. */
+    fun leihnutzer(): Intent? = null
 }
 
 /** Die Application stellt die [Kachelbedienung] bereit (Verdrahtung von Hand, Plan §2.2). */

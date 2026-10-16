@@ -58,7 +58,7 @@ import de.ble1st.vigil.waechter.KennungenLeser
  * echten Pfad (das Gerät hat sie ohnehin). Auf dem Strang aufrufen.
  */
 internal class Simulator(private val context: Context, private val d: Dienste) {
-    /** Alle 30 Arten (M5 Dl. 4): K-B, K-C ([SimulatorFremdhand]) und die nur gezählten Zustandswechsel. */
+    /** Alle 31 Arten (M5 Dl. 4): K-B, K-C ([SimulatorFremdhand]), die nur gezählten Zustandswechsel, Leihnutzer. */
     val arten: List<Ereignisart> = Ereignisart.entries
 
     /** Debug-Fakt „gesperrt“ für die K-C-Fälle (Schalter auf der Seite; der Emulator hat keinen Sperrbildschirm). */

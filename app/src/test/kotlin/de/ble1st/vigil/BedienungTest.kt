@@ -28,8 +28,8 @@ class BedienungTest {
         assertFalse(l.deviceOwner)
         assertTrue(l.einfuehrungOffen)
         assertNull(l.letzterExportWandMs)
-        assertNull(l.auswegZeile)
-        assertTrue(l.ausfaelle.none { it.isBlank() })
+        assertNull(l.auswegPruefbar)
+        assertTrue(l.ausfaelle.distinct().size == l.ausfaelle.size)
     }
 
     @Test

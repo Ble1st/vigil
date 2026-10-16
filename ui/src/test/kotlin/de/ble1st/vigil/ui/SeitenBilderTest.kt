@@ -18,6 +18,8 @@ import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
 import de.ble1st.vigil.kern.modell.Stufe
+import de.ble1st.vigil.kern.nutzer.Leihnutzerstatus
+import de.ble1st.vigil.kern.nutzer.Nutzerlage
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.einstellungen.AnzeigeInhalt
@@ -25,6 +27,9 @@ import de.ble1st.vigil.ui.einstellungen.EinstellungenInhalt
 import de.ble1st.vigil.ui.einstellungen.EinstellungenZustand
 import de.ble1st.vigil.ui.einstellungen.Einstellungswege
 import de.ble1st.vigil.ui.einstellungen.InfoInhalt
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerGastSeite
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerInhalt
+import de.ble1st.vigil.ui.einstellungen.LeihnutzerZustand
 import de.ble1st.vigil.ui.einstellungen.PinAendernInhalt
 import de.ble1st.vigil.ui.einstellungen.PinAendernZustand
 import de.ble1st.vigil.ui.einstellungen.PinPhase
@@ -386,6 +391,27 @@ class SeitenBilderTest {
     @Test fun meldungen200() = bild200("meldungen") {
         MeldungenInhalt(MeldungenZustand(Waechterlogik.meldungen(M4Beispiele.zeilen), true), {}, Meldungsaktionen())
     }
+
+    private val nutzerlage = Nutzerlage(
+        deviceOwner = true,
+        hauptnutzer = true,
+        mehrnutzer = true,
+        nutzerAnzahl = 1,
+        hoechstens = null,
+        status = Leihnutzerstatus.KEINER,
+        nutzerwechselGesperrt = false,
+        kioskAktiv = false,
+        addUserImSoll = true,
+    )
+
+    @Test fun leihnutzer() = bild("leihnutzer") { LeihnutzerInhalt(LeihnutzerZustand(nutzerlage), {}, {}) {} }
+
+    @Test fun leihnutzerGesperrt() = bild("leihnutzer_gesperrt") {
+        LeihnutzerInhalt(LeihnutzerZustand(nutzerlage.copy(status = Leihnutzerstatus.FREMD, nutzerAnzahl = 2)), {
+        }, {}) {}
+    }
+
+    @Test fun leihnutzerGast() = bild("leihnutzer_gast") { LeihnutzerGastSeite() }
 
     @Test fun protokoll200() = bild200("protokoll") {
         ProtokollInhalt(

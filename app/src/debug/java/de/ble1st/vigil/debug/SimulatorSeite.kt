@@ -43,7 +43,7 @@ fun SimulatorSeite(zurueck: () -> Unit) {
     var laeuft by remember { mutableStateOf(false) }
     VigilSeite(titel = "Simulator (Debug)", zurueck = zurueck) {
         Text(
-            "Synthetische Fälle durch die echten Bewerter und Automaten (alle 30 Arten). " +
+            "Synthetische Fälle durch die echten Bewerter und Automaten (alle 31 Arten). " +
                 "Gleiche Art binnen 60 s ⇒ " +
                 "entprellt; höchstens 10 je Art und Stunde (Flutschutz). HINWEIS meldet nie (E-59). Die " +
                 "Reaktionstabelle ist echt; einen Neustart (USB bei Sperre mit Forensik-Schutz, " +

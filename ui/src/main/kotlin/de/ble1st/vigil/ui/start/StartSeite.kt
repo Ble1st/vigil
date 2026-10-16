@@ -32,6 +32,8 @@ import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
+import de.ble1st.vigil.ui.gemeinsam.anzeigename
+import de.ble1st.vigil.ui.gemeinsam.exporthinweisText
 import de.ble1st.vigil.ui.nachweis.CODES_KNAPP
 import de.ble1st.vigil.ui.navigation.Seite
 
@@ -123,8 +125,10 @@ private fun LageKarte(l: Lage) {
         ExportZeilen(l)
         Zeile(stringResource(R.string.lage_protokoll), protokollText(l.protokoll))
         if (l.adbSperreOffen) Zeile(stringResource(R.string.lage_adb), stringResource(R.string.lage_adb_offen))
-        l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w) }
-        l.auswegZeile?.let { Zeile(stringResource(R.string.lage_ausweg), it) }
+        l.ausfaelle.forEach { w -> Zeile(stringResource(R.string.lage_ausfall), w.anzeigename()) }
+        l.auswegPruefbar?.let {
+            Zeile(stringResource(R.string.lage_ausweg), stringResource(R.string.ue_ausweg_nur, it))
+        }
         if (l.fremdeSignatur) {
             Zeile(stringResource(R.string.lage_signatur), stringResource(R.string.lage_signatur_fremd))
         }
@@ -157,7 +161,11 @@ private fun ExportZeilen(l: Lage) {
             if (l.exportFaellig) " – " + stringResource(R.string.lage_export_faellig) else "",
     )
     l.exportHinweis?.takeIf { l.exportFaellig }?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("lage_export_hinweis"))
+        Text(
+            exporthinweisText(it),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("lage_export_hinweis"),
+        )
     }
     if (l.schluesselFehlt) {
         Zeile(stringResource(R.string.lage_schluessel), stringResource(R.string.lage_schluessel_fehlt))
