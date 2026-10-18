@@ -1,5 +1,28 @@
 # Änderungen
 
+## 1.0.2 – Hängende Restriktionen nach Netzweg-Freigabe (Core-M6: WLAN und Mobilfunk-Einstellungen gesperrt) (versionCode 24) – 18.10.2026
+
+- **Befund am Core-M6 (18.10.2026, 1.0.1):** WLAN ließ sich nicht einschalten, die Mobilfunk-Einstellungen öffneten
+  sich nicht (Seite schloss sofort). Ursache: `no_change_wifi_state` und `no_config_mobile_networks` – das Paar, das
+  die Diebstahl-Sperre nur mit Mobilfunk-Datenweg setzt – standen weiter in den geräteweiten Restriktionen, obwohl
+  Vigil sie am 17.10. um 21:12 freigegeben hatte („kein Mobilfunk-Datenweg (SIM nicht bereit)“, kurz vor dem
+  Herunterfahren). Die Policy-Engine führte beide als „von niemandem gesetzt“, der Nutzerdienst hatte sie über den
+  Neustart hinweg wirksam; Vigil las nur `getUserRestrictions(admin)` zurück und hielt sie für aufgehoben. Am Emulator
+  nie aufgetreten (ohne SIM setzt Vigil das Paar nicht). Keine fehlenden System-Apps als Ursache (Settings, Telefon,
+  Telefonie, Carrier-Config, Netzstack, WLAN-Module vorhanden; 76 für Nutzer 0 deinstallierte Pakete, darunter
+  `com.qualcomm.qti.ims`, stammen aus einer früheren Entrümpelung – VoLTE am Gerät prüfen).
+- **Fix (`geraet/AndroidDpmZugriff`, `geraet/Laufzeitrestriktionen`):** `DpmZugriff.restriktionenWirksam()` liest die
+  am Nutzer wirksamen Restriktionen (`UserManager.getUserRestrictions()`). Laufzeit-Restriktionen gelten als gesetzt,
+  wenn Vigil sie setzt **oder** sie wirksam sind (ein hängender Rest gilt nicht mehr als zurückgenommen, er bleibt in
+  der Besitzliste). Wirkt eine Restriktion nach `clearUserRestriction` weiter, ohne dass Vigil sie setzt, wird sie
+  sofort einmal gesetzt und wieder aufgehoben (zieht den Nutzerdienst nach).
+- **Bereinigung hängender Reste (`kern/aenderung/Laufzeitpfad.resteBereinigen`, Startschritt „Restriktions-Reste“
+  und Boot-Abgleich):** nur Vigils eigene Laufzeit-Restriktionen ohne Katalog-ID (Diebstahl-Sperre, Netzweg-Paar,
+  Mikrofon), die am Gerät wirken, von Vigil nicht gesetzt sind, in **keiner** Besitzliste stehen und nicht im Soll
+  sind; Auffrischen = setzen + aufheben (wirkt nur auf den Device-Policy-Anteil, Basis-Restriktionen bleiben). Eine
+  Protokollzeile nur, wenn es Reste gab; unlesbar ⇒ nichts anfassen. Am Core-M6 werden die beiden Reste damit beim
+  ersten Start von 1.0.2 entfernt. Tests `RestriktionsResteTest`, `MikrofonsperreGeraetTest`.
+
 ## 1.0.1 – Befunde Emulatortest Runde 3 (N-1…N-4) behoben (versionCode 23) – 16.10.2026
 
 ### Befunde Emulatortest Runde 3 (N-1…N-4) behoben (16.10.2026)

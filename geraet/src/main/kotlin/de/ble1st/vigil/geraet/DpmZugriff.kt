@@ -57,6 +57,23 @@ interface DpmZugriff {
     fun restriktionSetzen(schluessel: String, an: Boolean)
 
     /**
+     * Am Nutzer **wirksame** Restriktionen (`UserManager.getUserRestrictions()`: Basis, Device Policy lokal und
+     * geräteweit); `null` = nicht lesbar. Core-M6 (18.10.2026): nach einer Freigabe beim Herunterfahren führte die
+     * Policy-Engine `no_change_wifi_state`/`no_config_mobile_networks` als „von niemandem gesetzt“, der Nutzerdienst
+     * hatte sie aber weiter wirksam – [restriktionen] allein sah den Rest nicht.
+     */
+    fun restriktionenWirksam(): Set<String>? = null
+
+    /**
+     * Einen hängenden Rest auffrischen: einmal setzen und wieder aufheben, damit Android die Restriktion neu auflöst
+     * und den Nutzerdienst nachzieht. Wirkt nur auf den Device-Policy-Anteil (Basis-Restriktionen bleiben).
+     */
+    fun restriktionAuffrischen(schluessel: String) {
+        restriktionSetzen(schluessel, true)
+        restriktionSetzen(schluessel, false)
+    }
+
+    /**
      * Thread-Netzwerk (Matter/IoT-Funk) sperrbar: `UserManager.DISALLOW_THREAD_NETWORK` gibt es erst ab API 36 –
      * auf API 35 wäre die Restriktion eine wirkungslose Leiche (V-04, Bericht 09.10.).
      */

@@ -85,6 +85,17 @@ class FakeDpmZugriff : DpmZugriff {
 
     override fun restriktionen(): Set<String> = lies(restriktionen.toSet())
 
+    /** Am Nutzer wirksam, ohne dass dieser Admin sie setzt (hängender Rest / Basis); Auffrischen entfernt sie. */
+    val haengend: MutableSet<String> = mutableSetOf()
+
+    override fun restriktionenWirksam(): Set<String> = lies(restriktionen.toSet() + haengend)
+
+    override fun restriktionAuffrischen(schluessel: String) {
+        restriktionSetzen(schluessel, true)
+        restriktionSetzen(schluessel, false)
+        haengend -= schluessel
+    }
+
     override fun restriktionSetzen(schluessel: String, an: Boolean) {
         require(schluessel !in restriktionAbgelehnt) { "Restriktion $schluessel abgelehnt" }
         if (schluessel in restriktionVerworfen) return

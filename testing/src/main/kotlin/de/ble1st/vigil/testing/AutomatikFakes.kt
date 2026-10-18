@@ -23,7 +23,7 @@ class FakeLaufzeitgeraet(
     /** Restriktionen, die Android still verwirft (Setzen „gelingt“, Rücklesen zeigt keine Änderung; N18). */
     var verworfen: Set<String> = emptySet()
 
-    override fun ist(restriktion: String): Boolean = restriktion in aktiv
+    override fun ist(restriktion: String): Boolean = restriktion in aktiv || restriktion in fremdWirksam
 
     override fun setzen(restriktion: String, an: Boolean): Result<Unit> {
         aufrufe += restriktion to an
@@ -35,6 +35,21 @@ class FakeLaufzeitgeraet(
     }
 
     override fun katalogId(restriktion: String): KatalogId? = ids[restriktion]
+
+    /** Am Gerät wirksam, aber nicht von Vigil gesetzt (hängende Reste, Basis-Restriktionen). */
+    val fremdWirksam: MutableSet<String> = sortedSetOf()
+
+    /** Reste, die Auffrischen nicht entfernt (Basis-Restriktion des Systems). */
+    var basis: Set<String> = emptySet()
+
+    override fun nichtEigenWirksam(): Set<String> = fremdWirksam.toSortedSet()
+
+    override fun auffrischen(restriktion: String): Result<Unit> {
+        aufrufe += restriktion to true
+        aufrufe += restriktion to false
+        if (restriktion !in basis) fremdWirksam -= restriktion
+        return Result.success(Unit)
+    }
 }
 
 /** Besitzlisten im Speicher; [lesenWirft]/[schreibenScheitert] simulieren eine kaputte Datei. */

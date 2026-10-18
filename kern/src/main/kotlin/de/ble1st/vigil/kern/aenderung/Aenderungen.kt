@@ -106,6 +106,9 @@ class Aenderungen(
     private val paketpfad = Paketpfad(protokoll, uhr, frischePin, umgebung.selbsttest, pakete, kennung)
     private val laufzeitpfad = Laufzeitpfad(geraet, soll, protokoll, uhr, umgebung.selbsttest, laufzeit, kennung)
 
+    /** Core-M6 (1.0.2): hängende Reste eigener Laufzeit-Restriktionen bereinigen (Dienststart, Boot-Abgleich). */
+    fun restriktionsResteBereinigen(): String = laufzeitpfad.resteBereinigen()
+
     /** M6: der Vigil-Kiosk (#46–#48) – Restriktionen über den [laufzeitpfad] (Besitzer `kiosk`). */
     val kiosk: Kioskpfad = Kioskpfad(protokoll, uhr, frischePin, umgebung.selbsttest, kiosk, kennung) { a, f ->
         laufzeitpfad.ausfuehren(a, f)

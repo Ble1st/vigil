@@ -3,6 +3,8 @@ package de.ble1st.vigil.kern.aenderung
 import de.ble1st.vigil.kern.automatik.Besitzablage
 import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.automatik.Laufzeitgeraet
+import de.ble1st.vigil.kern.automatik.Mikrofonsperre
+import de.ble1st.vigil.kern.automatik.Sperrautomaten
 import de.ble1st.vigil.kern.katalog.Katalog
 import de.ble1st.vigil.kern.modell.Aenderung
 import de.ble1st.vigil.kern.modell.Anfrage
@@ -107,6 +109,48 @@ class Laufzeitpfad(
             a.an -> setzen(vorgang, a, besitz, sollIds, fakten)
             else -> zuruecknehmen(vorgang, a, besitz, sollIds)
         }
+    }
+
+    /**
+     * **Hängende Reste bereinigen** (Core-M6, 18.10.2026, Release 1.0.2): Die Netzweg-Freigabe beim Herunterfahren
+     * („SIM nicht bereit“) nahm `no_change_wifi_state` und `no_config_mobile_networks` zurück; die Policy-Engine
+     * führte sie danach als „von niemandem gesetzt“, der Nutzerdienst hatte sie über den Neustart hinweg weiter
+     * wirksam – WLAN ließ sich nicht einschalten, die Mobilfunk-Einstellungen nicht öffnen.
+     *
+     * Bereinigt wird nur, was **alle** Bedingungen erfüllt: eine von Vigils eigenen Laufzeit-Restriktionen
+     * ([RESTE_KANDIDATEN]), am Gerät wirksam, von Vigil nicht (mehr) gesetzt, in **keiner** Besitzliste und weder
+     * selbst noch über ihre Katalog-ID im Soll. Auffrischen = einmal setzen und aufheben; es wirkt nur auf den
+     * Device-Policy-Anteil, eine Basis-Restriktion des Systems bleibt (dann „nicht bereinigt“). Unlesbar ⇒ nichts
+     * anfassen. Eine Zeile nur, wenn es Reste gab.
+     */
+    fun resteBereinigen(): String {
+        val kandidaten = runCatching { u.geraet.nichtEigenWirksam() }.getOrNull()?.intersect(RESTE_KANDIDATEN)
+        val besitz = runCatching { Besitzer.ALLE.flatMap { u.besitz.liste(it).getOrThrow() }.toSet() }.getOrNull()
+        val sollIds = runCatching { soll.lesen().ids }.getOrNull()
+        val reste = if (besitz == null || sollIds == null) {
+            null
+        } else {
+            kandidaten?.filter { z -> z !in besitz && id(z)?.let { it in sollIds } != true }?.toSortedSet()
+        }
+        return when {
+            kandidaten == null -> "Restriktions-Reste: nicht lesbar"
+            kandidaten.isEmpty() -> "Restriktions-Reste: keine"
+            besitz == null -> "Restriktions-Reste: Besitzlisten nicht lesbar"
+            sollIds == null -> "Restriktions-Reste: Soll nicht lesbar"
+            reste.isNullOrEmpty() -> "Restriktions-Reste: keine"
+            else -> auffrischen(reste)
+        }
+    }
+
+    private fun auffrischen(reste: Set<String>): String {
+        val bereinigt = reste.filter { z ->
+            runCatching { u.geraet.auffrischen(z) }.getOrElse { Result.failure(it) }.isSuccess && ist(z) == false
+        }
+        val offen = reste - bereinigt.toSet()
+        val text = "Restriktions-Reste (am Gerät wirksam, von Vigil nicht gesetzt, in keiner Besitzliste): " +
+            "bereinigt ${bereinigt.sorted()}" + if (offen.isEmpty()) "" else ", nicht bereinigt ${offen.sorted()}"
+        vorgangszeile(kennung.naechste(), if (offen.isEmpty()) "AUSGEFUEHRT" else "TEILWEISE", text)
+        return text
     }
 
     private fun setzen(
@@ -327,6 +371,13 @@ class Laufzeitpfad(
         log.kopf(vorgang, Herkunft.REAKTION, ergebnis, text).isSuccess
 
     companion object {
+        /**
+         * Vigils eigene Laufzeit-Restriktionen ohne Katalog-ID (Diebstahl-Sperre samt Netzweg-Paar, Mikrofon) – nur
+         * sie bereinigt [resteBereinigen]; alles andere (Basis-Restriktionen des Systems, Katalog-Maßnahmen) nie.
+         */
+        val RESTE_KANDIDATEN: Set<String> = Sperrautomaten.DIEBSTAHL_RESTRIKTIONEN +
+            Sperrautomaten.NETZWEG_RESTRIKTIONEN + Mikrofonsperre.RESTRIKTION
+
         /** #40: die einzigen Soll-IDs, deren Laufzeitwirkung der Netzweg aussetzen darf. */
         val NETZWEG_AUSSETZBAR: Set<KatalogId> = setOf(KatalogId("wifi_state"))
 

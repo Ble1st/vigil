@@ -36,6 +36,20 @@ class MikrofonsperreGeraetTest {
         assertEquals(false, geraet.ist(mik))
     }
 
+    /** Core-M6 (1.0.2): ein hängender Rest gilt nicht als zurückgenommen und wird über Auffrischen entfernt. */
+    @Test
+    fun `haengender Rest - wirksam, nicht eigen, Auffrischen entfernt ihn`() {
+        val wlan = "no_change_wifi_state"
+        z.haengend += wlan
+        assertEquals(true, geraet.ist(wlan))
+        assertEquals(setOf(wlan), geraet.nichtEigenWirksam())
+        assertTrue(geraet.auffrischen(wlan).isSuccess)
+        assertEquals(false, geraet.ist(wlan))
+        assertEquals(emptySet<String>(), geraet.nichtEigenWirksam())
+        z.deviceOwner = false
+        assertTrue(geraet.auffrischen(wlan).isFailure)
+    }
+
     @Test
     fun `still verworfen - Setzen gelingt, Ruecklesen zeigt die Abweichung`() {
         z.restriktionVerworfen += mik

@@ -1,6 +1,6 @@
 # Stand Vigil
 
-**Kurzstatus (16.10.2026):** Version **1.0.1** (versionCode 23; Update-Probe 1.0.1-probe, vc 24; 1.0.0/vc 22 am 16.10.2026 mit Feature-Runde 2, 1.0.1 mit den Befunden N-1…N-4 aus Emulatortest Runde 3 – Kamera-Doppelkennung, Besitz-Abbildung `wifi_state`, Boot-Nachprüfung der Diebstahl-Sperre, Schonfrist `accessibility_ime_allowlist`, Anzeigepaket gemeinsamer UID; Prüfung der Fixes am Core-M6 durch den Nutzer, Details `CHANGELOG.md` „1.0.1“), Meilenstein **M7
+**Kurzstatus (18.10.2026):** Version **1.0.2** (versionCode 24; Update-Probe 1.0.2-probe, vc 25; 1.0.2 behebt hängende Restriktionen `no_change_wifi_state`/`no_config_mobile_networks` nach Netzweg-Freigabe beim Herunterfahren – am Core-M6 WLAN und Mobilfunk-Einstellungen gesperrt; 1.0.0/vc 22 am 16.10.2026 mit Feature-Runde 2, 1.0.1 mit den Befunden N-1…N-4 aus Emulatortest Runde 3 – Kamera-Doppelkennung, Besitz-Abbildung `wifi_state`, Boot-Nachprüfung der Diebstahl-Sperre, Schonfrist `accessibility_ime_allowlist`, Anzeigepaket gemeinsamer UID; Prüfung der Fixes am Core-M6 durch den Nutzer, Details `CHANGELOG.md` „1.0.1“), Meilenstein **M7
 Betriebsreife am Emulator abgeschlossen**; letzte Arbeit: 0.9.4–0.9.7 (E-111 Privates DNS, Bugfind H1/M1–M7/N1–N24,
 API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Verhalten am echten Gerät noch ungeprüft). Nächster Schritt **M9** (Release 1.0, Core-M6-Provisionierung) – Details je Stand unter
 „Offen“ und „Nächste Schritte“ am Ende, ausführliche Chronik direkt darunter, Erledigtes unter „Erledigt“.

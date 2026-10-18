@@ -792,6 +792,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Startschritt("Kiosk") { kiosk.fortsetzen("Dienststart") },
             // Automaten (M5): Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
             Startschritt("Automatik") { automatik.boot() },
+            // Core-M6 (1.0.2): hängende Reste eigener Laufzeit-Restriktionen (z. B. nach Freigabe beim Herunterfahren).
+            Startschritt("Restriktions-Reste") { aenderungen.restriktionsResteBereinigen() },
             // Wächter K-B einmal gegen die Grundlinien, offene Ausfälle der Abläufe nachprüfen.
             Startschritt("Wächter") { laufzeit.dienststart() },
             Startschritt("Auswege") { auswege.pruefen().text },
@@ -817,7 +819,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler = verteiler,
         uhr = uhr,
         sicherheit = waechter.lauf(Waechter.SICHERHEITSPROTOKOLL) as? Sicherheitslogwaechter,
-        automatik = { automatik.boot() + "; " + fristlauf.laufen() },
+        automatik = { automatik.boot() + "; " + aenderungen.restriktionsResteBereinigen() + "; " + fristlauf.laufen() },
         kiosk = { kiosk.fortsetzen("Neustart") },
         supportmeldung = { support.anbringen("Boot-Abgleich") },
         sicherheitsprotokollAn = { runCatching { SICHERHEITSPROTOKOLL_ID in daten.soll.lesen().ids }.getOrNull() },

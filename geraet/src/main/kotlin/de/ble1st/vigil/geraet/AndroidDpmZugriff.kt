@@ -100,8 +100,25 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
 
     override fun restriktionSetzen(schluessel: String, an: Boolean) {
         vermerk { DevicePolicyIdentifiers.getIdentifierForUserRestriction(schluessel) }
-        if (an) dpm.addUserRestriction(admin, schluessel) else dpm.clearUserRestriction(admin, schluessel)
+        if (an) {
+            dpm.addUserRestriction(admin, schluessel)
+            return
+        }
+        dpm.clearUserRestriction(admin, schluessel)
+        // Core-M6 (18.10.2026): wirkt die Restriktion nach dem Aufheben weiter, obwohl Vigil sie nicht mehr setzt,
+        // hat der Nutzerdienst die Auflösung nicht übernommen – einmal setzen und aufheben zieht ihn nach.
+        val wirksam = restriktionenWirksam() ?: return
+        if (schluessel in wirksam && schluessel !in restriktionen()) {
+            vermerk { DevicePolicyIdentifiers.getIdentifierForUserRestriction(schluessel) }
+            dpm.addUserRestriction(admin, schluessel)
+            dpm.clearUserRestriction(admin, schluessel)
+        }
     }
+
+    override fun restriktionenWirksam(): Set<String>? = runCatching {
+        val b = app.getSystemService(UserManager::class.java).userRestrictions
+        b.keySet().filterTo(sortedSetOf()) { b.getBoolean(it, false) }
+    }.getOrNull()
 
     /** B-7: eigene Änderung vermerken; scheitert es, wird trotzdem gesetzt (nur das Protokoll wird lauter). */
     private fun vermerk(identifier: () -> String) {

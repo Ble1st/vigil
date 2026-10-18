@@ -283,6 +283,18 @@ interface Laufzeitgeraet {
 
     /** E-65: die Katalog-ID, die diese Restriktion als Richtlinie setzt (dann gilt ihr Soll), sonst `null`. */
     fun katalogId(restriktion: String): KatalogId?
+
+    /**
+     * Restriktionen, die am Gerät **wirken**, aber nicht (mehr) von Vigil gesetzt sind – Kandidaten für hängende
+     * Reste (Core-M6, 18.10.2026); `null` = nicht lesbar. Enthält auch Basis-Restriktionen des Systems, deshalb
+     * schneidet der Laufzeitpfad mit Vigils eigenen Laufzeit-Restriktionen.
+     */
+    fun nichtEigenWirksam(): Set<String>? = emptySet()
+
+    /** Einen hängenden Rest auffrischen (einmal setzen und aufheben); nur der Laufzeitpfad ruft das. */
+    fun auffrischen(
+        restriktion: String
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("nicht verdrahtet"))
 }
 
 /** Port: die gespeicherten Termine (`:daten/Terminspeicher`). */
