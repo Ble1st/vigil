@@ -1,7 +1,6 @@
 package de.ble1st.vigil.ui
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -57,22 +56,24 @@ class M4ComposeTest {
     }
 
     @Test
-    fun `Apps - Sensorrecht hat keinen Zurueckgeben-Knopf`() {
-        val nurKamera = M4Beispiele.app.copy(entzogen = setOf(M4Beispiele.KAMERA))
-        val lage = M4Beispiele.apps.copy(apps = listOf(nurKamera))
-        val z = AppsZustand(lage, gelesen = true, detail = nurKamera.paket)
+    fun `Apps - zurueckgegebenes Sensorrecht zeigt Weg zu den App-Einstellungen`() {
+        val zurueck = M4Beispiele.app.copy(entzogen = emptySet(), zurueckgegeben = setOf(M4Beispiele.KAMERA))
+        val lage = M4Beispiele.apps.copy(apps = listOf(zurueck))
+        val z = AppsZustand(lage, gelesen = true, detail = zurueck.paket)
         regel.setContent { VigilTheme(dunkel = false) { AppsInhalt(z, {}, Appsaktionen()) } }
         regel.onNodeWithTag("rechte_zurueck").assertDoesNotExist()
-        regel.onNodeWithTag("sensor_hinweis").performScrollTo().assertTextContains("CAMERA", true)
+        regel.onNodeWithTag("selbst_erteilen_hinweis").performScrollTo().assertTextContains("CAMERA", true)
+        regel.onNodeWithTag("app_einstellungen").performScrollTo().assertIsEnabled()
         regel.onNodeWithTag("freigeben").performScrollTo().assertIsEnabled()
     }
 
     @Test
-    fun `Apps - Zurueckgeben-Knopf nennt nur Nicht-Sensorrechte`() {
+    fun `Apps - Zurueckgeben-Knopf nennt auch Sensorrechte`() {
         val z = AppsZustand(M4Beispiele.apps, gelesen = true, detail = M4Beispiele.app.paket)
         regel.setContent { VigilTheme(dunkel = false) { AppsInhalt(z, {}, Appsaktionen()) } }
         regel.onNodeWithTag("rechte_zurueck").performScrollTo().assertTextContains("READ_CONTACTS", true)
-            .assert(hasText("CAMERA", substring = true).not())
+            .assertTextContains("CAMERA", true)
+        regel.onNodeWithTag("selbst_erteilen_hinweis").assertDoesNotExist()
     }
 
     @Test

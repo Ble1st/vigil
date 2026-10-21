@@ -13,7 +13,7 @@
     <string name="apps_regel_ausfuehren_hinweis">Verboten heißt pausiert: die App startet nicht. Pausieren geht ohne PIN, Freigeben nur mit PIN.</string>
     <string name="apps_regel_vertrauen">Vertrauen</string>
     <string name="apps_regel_vertrauen_hinweis">Vertraute Apps lässt die App-Prüfung in Ruhe. Vertrauen geben geht nur mit PIN, entziehen ohne.</string>
-    <string name="apps_regel_recht_hinweis">Je Recht: Verweigern geht ohne PIN. Entzogene Sensorrechte (Kamera, Mikrofon, Standort) gibt Vigil nie zurück – das geht nur in den Android-Einstellungen. Andere entzogene Rechte gibt Vigil nur mit PIN zurück.</string>
+    <string name="apps_regel_recht_hinweis">Je Recht: Verweigern geht ohne PIN. Zurückgeben geht nur mit PIN – auch für Sensorrechte (Kamera, Mikrofon, Standort). Vigil hebt dabei nur seine Sperre auf und erteilt nichts: erteilen kannst du das Recht danach selbst in den Android-Einstellungen. Der Berechtigungs-Wächter entzieht ein zurückgegebenes Recht nicht erneut.</string>
     <string name="apps_zustand_erlaubt">Erlaubt</string>
     <string name="apps_zustand_verboten">Verboten</string>
     <string name="apps_zustand_standard">Standard</string>

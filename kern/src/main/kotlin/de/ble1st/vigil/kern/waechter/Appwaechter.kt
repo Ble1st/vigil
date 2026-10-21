@@ -368,7 +368,7 @@ class BerechtigungsWaechter(
             }
             apps == null -> u.ausfall(waechter, "Apps nicht lesbar")
             stand == null -> u.ausfall(waechter, "App-Listen nicht lesbar")
-            else -> durchgehen(apps, stand.vertraut, stand.entzogen)
+            else -> durchgehen(apps, stand.vertraut, Berechtigungen.erledigt(stand))
         }
     }
 
@@ -414,6 +414,16 @@ object Berechtigungen {
         !it.system && it.paket != eigen && it.paket !in vertraut && offen(it, entzogen).isNotEmpty() &&
             AppBewerter.verdaechtig(it)
     }.sortedBy { it.paket }
+
+    /**
+     * Rechte je Paket, die der Wächter nicht (mehr) anfasst: von Vigil verweigerte **und** vom Nutzer mit PIN
+     * zurückgegebene (`Appstand.zurueckgegeben`). Ohne die zweite Menge entzöge der nächste Lauf ein eben
+     * zurückgegebenes Recht einer weiter verdächtigen App sofort wieder – die Rückgabe wäre wirkungslos.
+     */
+    fun erledigt(stand: Appstand): Map<String, Set<String>> =
+        (stand.entzogen.keys + stand.zurueckgegeben.keys).associateWith { p ->
+            stand.entzogen[p].orEmpty() + stand.zurueckgegeben[p].orEmpty()
+        }
 
     /** Gewährte und angeforderte gefährliche Rechte, die Vigil noch nicht verweigert hat (E-73). */
     fun offen(a: App, entzogen: Map<String, Set<String>>): Set<String> =

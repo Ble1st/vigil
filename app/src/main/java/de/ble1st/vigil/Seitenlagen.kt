@@ -105,6 +105,7 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
                 browserGehaertet = a.paket in stand.browserGehaertet,
                 browserIst = browserIst(a.paket),
                 system = a.system,
+                zurueckgegeben = stand.zurueckgegeben[a.paket].orEmpty(),
             )
         }
         return Appslage(zeilen, ZERO_TRUST in d.daten.soll.lesen().ids)

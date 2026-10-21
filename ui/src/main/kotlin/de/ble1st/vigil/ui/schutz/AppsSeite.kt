@@ -1,5 +1,11 @@
 package de.ble1st.vigil.ui.schutz
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -188,7 +195,11 @@ private fun AppDetail(app: Appzeile, z: AppsZustand, a: Appsaktionen) {
     Aktionen(app, z.laeuft, a)
 }
 
-/** Sammelaktion „alle zurückgeben“ und der Hinweis auf entzogene Sensorrechte; Einzelaktionen stehen in den Regeln. */
+/**
+ * Sammelaktion „alle zurückgeben“ und – für zurückgegebene, noch nicht erteilte Rechte – der Weg zu den
+ * App-Einstellungen von Android: Vigil erteilt nie (`GRANTED`), der Nutzer erteilt dort selbst. Einzelaktionen stehen
+ * in den Regeln.
+ */
 @Composable
 private fun Aktionen(app: Appzeile, laeuft: Boolean, a: Appsaktionen) {
     val zurueck = Appslogik.zurueckgebbar(app)
@@ -201,13 +212,36 @@ private fun Aktionen(app: Appzeile, laeuft: Boolean, a: Appsaktionen) {
             Text(stringResource(R.string.apps_rechte_zurueck, zurueck.joinToString { AppBewerter.kurz(it) }))
         }
     }
-    val selbst = Appslogik.nurSelbst(app)
+    val selbst = Appslogik.selbstErteilen(app)
     if (selbst.isNotEmpty()) {
         Text(
-            stringResource(R.string.apps_sensor_selbst, selbst.joinToString { AppBewerter.kurz(it) }),
+            stringResource(R.string.apps_rechte_selbst_erteilen, selbst.joinToString { AppBewerter.kurz(it) }),
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.testTag("sensor_hinweis"),
+            modifier = Modifier.testTag("selbst_erteilen_hinweis"),
         )
+        val kontext = LocalContext.current
+        OutlinedButton(
+            onClick = { appEinstellungenOeffnen(kontext, app.paket) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("app_einstellungen"),
+        ) {
+            Text(stringResource(R.string.apps_app_einstellungen))
+        }
+    }
+}
+
+/**
+ * Öffnet die App-Info von Android für [paket] (dort erteilt der Nutzer Rechte selbst). Fehlt die Seite oder verbietet
+ * eine Richtlinie den Start, passiert nichts – nie ein Absturz.
+ */
+private fun appEinstellungenOeffnen(kontext: Context, paket: String) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", paket, null))
+    if (kontext !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        kontext.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // keine App-Info-Seite auf diesem Gerät
+    } catch (_: SecurityException) {
+        // Start verboten (Richtlinie)
     }
 }
 

@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
  *
  * @property pausiert Android meldet die App als pausiert (`null` = nicht lesbar).
  * @property vonVigilPausiert Vigil hat sie pausiert (Zero-Trust/Reaktion) – nur dann bietet die Seite „Freigeben“.
- * @property entzogen von Vigil entzogene Rechte (nur diese lassen sich zurückgeben – Sensorrechte nie, s. [Appslogik]).
+ * @property entzogen von Vigil entzogene Rechte (nur diese lassen sich zurückgeben, auch Sensorrechte –
+ *   s. [Appslogik]).
  * @property geschuetzt die Prüfstelle (L3) verweigert jede Verschärfung (Notfall-, Telefon-, Startbildschirm-,
  *   Tastatur-, Installer-Paket): die Seite bietet dann kein Pausieren und Verweigern an (Quelle: `Fakten.kritische`,
  *   gefüllt in `:app/Seitenlagen`; Standard `false`).
@@ -38,6 +39,8 @@ import kotlinx.coroutines.launch
  *   volle Profil (`null` = nicht lesbar oder kein unterstützter Browser).
  * @property system vorinstallierte System-App: in der Liste nur unter den Filtern „System“, „Pausiert“ und
  *   „Abweichung“ (`Appsliste`), gekennzeichnet; Pausieren mit Warnhinweis, kein Rechte-Verweigern.
+ * @property zurueckgegeben vom Nutzer zurückgegebene Rechte (`Appstand.zurueckgegeben`): der Berechtigungs-Wächter
+ *   entzieht sie nicht erneut; erteilen muss der Nutzer sie selbst in Android.
  */
 data class Appzeile(
     val paket: String,
@@ -58,6 +61,7 @@ data class Appzeile(
     val browserGehaertet: Boolean = false,
     val browserIst: Boolean? = null,
     val system: Boolean = false,
+    val zurueckgegeben: Set<String> = emptySet(),
 )
 
 /** Lage der Apps-Seite; [zeroTrustAn] = `app_allowlist_suspension` im Soll (sonst Hinweisband). */
@@ -80,12 +84,6 @@ enum class Appstatus(@param:StringRes val wort: Int) {
 
 /** Reine Regeln der Apps-Seite (Tests ohne Android). */
 object Appslogik {
-    /**
-     * **Sensorrechte gibt Vigil nie zurück** (Plan §4.1, Konsist „Sensorrechte nie GRANTED“): für sie zeigt die Seite
-     * gar keinen Knopf – der Nutzer erteilt sie selbst in den Android-Einstellungen. Die Menge steht im Register.
-     */
-    val SENSORRECHTE: Set<String> = Appregister.SENSORRECHTE
-
     fun status(a: Appzeile): Appstatus = when {
         a.pausiert == true -> Appstatus.PAUSIERT
         a.vertraut -> Appstatus.VERTRAUT
@@ -95,11 +93,18 @@ object Appslogik {
         else -> Appstatus.UNAUFFAELLIG
     }
 
-    /** Rechte mit „Zurückgeben“-Knopf: von Vigil entzogen und **kein** Sensorrecht. */
-    fun zurueckgebbar(a: Appzeile): Set<String> = (a.entzogen - SENSORRECHTE).toSortedSet()
+    /**
+     * Rechte mit „Zurückgeben“-Knopf: alle von Vigil entzogenen, **auch Sensorrechte**. Zurückgeben heißt `DEFAULT`
+     * (Vigils Festlegung fällt weg), nie `GRANTED` (Plan §4.1, Konsist „Sensorrechte nie GRANTED“) – ohne Rückgabe
+     * bliebe ein entzogenes Recht in den Android-Einstellungen gesperrt.
+     */
+    fun zurueckgebbar(a: Appzeile): Set<String> = a.entzogen.toSortedSet()
 
-    /** Von Vigil entzogene Sensorrechte: nur Hinweis, kein Knopf. */
-    fun nurSelbst(a: Appzeile): Set<String> = (a.entzogen intersect SENSORRECHTE).toSortedSet()
+    /**
+     * Zurückgegebene, aber (noch) nicht erteilte Rechte: Hinweis und Knopf zu den App-Einstellungen von Android –
+     * erteilen kann sie nur der Nutzer selbst.
+     */
+    fun selbstErteilen(a: Appzeile): Set<String> = (a.zurueckgegeben - a.entzogen - a.gewaehrt).toSortedSet()
 
     fun freigebbar(a: Appzeile): Boolean = a.pausiert == true && a.vonVigilPausiert
 
@@ -114,9 +119,11 @@ object Appslogik {
         }
         a is Auftrag.Vertrauen && z.paket == a.paket -> z.copy(vertraut = a.vertraut)
         a is Auftrag.Rechte && z.paket == a.paket -> if (a.entziehen) {
-            z.copy(entzogen = z.entzogen + (a.rechte ?: z.angefordert))
+            val rechte = a.rechte ?: z.angefordert
+            z.copy(entzogen = z.entzogen + rechte, zurueckgegeben = z.zurueckgegeben - rechte)
         } else {
-            z.copy(entzogen = z.entzogen - a.rechte.orEmpty())
+            val rechte = a.rechte ?: z.entzogen
+            z.copy(entzogen = z.entzogen - rechte, zurueckgegeben = z.zurueckgegeben + (rechte intersect z.entzogen))
         }
         else -> nachProApp(z, a)
     }
@@ -200,7 +207,7 @@ class AppsViewModel(private val abh: AppsAbhaengigkeiten) : ViewModel() {
 
     fun suche(text: String) = zustand.update { it.copy(suche = text) }
 
-    /** Nur die zurückgebbaren Rechte (ohne Sensorrechte); leer ⇒ kein Auftrag. */
+    /** Alle von Vigil entzogenen Rechte (auch Sensorrechte, `DEFAULT`); leer ⇒ kein Auftrag. */
     fun rechteZurueck(a: Appzeile) {
         val rechte = Appslogik.zurueckgebbar(a)
         if (rechte.isEmpty()) return

@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.0.3 – Entzogene Sensorrechte zurückgeben (versionCode 25) – 21.10.2026
+
+- **Befund:** Hatte der Berechtigungs-Wächter (#15) oder eine Reaktion einer App Kamera, Mikrofon, Standort oder
+  Körpersensoren entzogen, gab es keinen Rückweg. Vigil bot für Sensorrechte keinen „Zurückgeben“-Knopf an und verwies
+  auf die Android-Einstellungen – dort ist ein von Vigil verweigertes Recht (`DENIED`, `POLICY_FIXED`) aber gesperrt.
+- **Fix (E-112, `kern/waechter/Appregister`, `ui/schutz/AppsSeite`):** Sensorrechte lassen sich wie alle anderen
+  entzogenen Rechte mit frischer PIN zurückgeben – einzeln in den Regeln („Zurücksetzen“) oder gesammelt
+  („Rechte zurückgeben“). Zurückgeben heißt `PERMISSION_GRANT_STATE_DEFAULT`: Vigils Festlegung fällt weg, das Recht
+  bleibt entzogen, bis du es selbst erteilst. **Erteilt wird weiterhin nie** (Plan §4.1, Konsist „Sensorrechte nie
+  GRANTED“ unverändert). Für zurückgegebene, noch nicht erteilte Rechte zeigt die App-Seite einen Hinweis und den
+  Knopf „App-Einstellungen öffnen“ (App-Info von Android); die Rechtezeile sagt „von dir zurückgegeben, nicht erteilt“.
+- **Kein erneuter Entzug (`Appstand.zurueckgegeben`, `kern/waechter/Appwaechter.Berechtigungen.erledigt`):** Bisher
+  entzog der Wächter #15 ein zurückgegebenes Recht einer weiter verdächtigen App beim nächsten Lauf sofort wieder
+  (auch bei Nicht-Sensorrechten). Zurückgegebene Rechte stehen jetzt je Paket in `zustand/apps.json`
+  (`zurueckgegeben`, Altbestand ohne Feld = leer) und sind vom Wächter ausgenommen. Wie Vertrauen und Freigabe gilt
+  der Eintrag nur für das Signaturzertifikat der App (W-10) und verfällt mit der Deinstallation; ein erneuter Entzug
+  desselben Rechts (Oberfläche oder Reaktion auf ein Ereignis) hebt ihn auf.
+- Tests: `PaketpfadTest`, `AppWaechterTest`, `AppbindungTest`, `AppregisterTest`, `SpeicherTest`, `AppsRegelnTest`,
+  `M4SeitenTest`, `M4ComposeTest`; Roborazzi `app_detail*` neu aufgenommen, neu `app_detail_zurueckgegeben`.
+
 ## 1.0.2 – Hängende Restriktionen nach Netzweg-Freigabe (Core-M6: WLAN und Mobilfunk-Einstellungen gesperrt) (versionCode 24) – 18.10.2026
 
 - **Befund am Core-M6 (18.10.2026, 1.0.1):** WLAN ließ sich nicht einschalten, die Mobilfunk-Einstellungen öffneten

@@ -27,7 +27,11 @@ class AppregisterTest {
         gewaehrt: Set<String> = emptySet(),
         entzogen: Set<String> = emptySet(),
         geschuetzt: Boolean = false,
-    ) = Appsicht("org.a", pausiertSoll, pausiertIst, freigegeben, vertraut, angefordert, gewaehrt, entzogen, geschuetzt)
+        zurueckgegeben: Set<String> = emptySet(),
+    ) = Appsicht(
+        "org.a", pausiertSoll, pausiertIst, freigegeben, vertraut, angefordert, gewaehrt, entzogen, geschuetzt,
+        zurueckgegeben = zurueckgegeben,
+    )
 
     private fun Appsicht.zeile(regel: Appregel, parameter: String? = null) =
         Appregister.zeilen(this).single { it.regel == regel && it.parameter == parameter }
@@ -124,12 +128,18 @@ class AppregisterTest {
     }
 
     @Test
-    fun `Einzelrechte - Sensorrecht nur verweigern, vertraute App ohne Verweigern`() {
+    fun `Einzelrechte - Sensorrecht zurueckgebbar, vertraute App ohne Verweigern`() {
+        // Plan §4.1: nie erteilen – zurückgeben (DEFAULT) aber ja, sonst bliebe das Recht in Android gesperrt.
         val z = sicht(entzogen = setOf(kamera)).zeile(Appregel.RECHT, kamera)
         assertEquals(Appzustand.VERBOTEN, z.zustand)
-        assertTrue(z.nurSelbst)
-        assertTrue(z.waehlbar.isEmpty())
-        assertNull(z.zuruecksetzen)
+        assertEquals(setOf(Appzustand.STANDARD), z.waehlbar)
+        assertEquals(Appzustand.STANDARD, z.zuruecksetzen)
+
+        // Zurückgegeben: Standard, aber als App-Eintrag (der Wächter #15 lässt es in Ruhe); erneut verweigerbar.
+        val zurueck = sicht(zurueckgegeben = setOf(kamera)).zeile(Appregel.RECHT, kamera)
+        assertEquals(Appzustand.STANDARD, zurueck.zustand)
+        assertEquals(Regelquelle.APP, zurueck.quelle)
+        assertEquals(setOf(Appzustand.VERBOTEN), zurueck.waehlbar)
 
         val offen = sicht().zeile(Appregel.RECHT, kamera)
         assertEquals(Appzustand.STANDARD, offen.zustand)
@@ -207,7 +217,13 @@ class AppregisterTest {
         assertEquals(Auftrag.Rechte("org.a", setOf(kontakte), entziehen = true, herkunft = o), verweigern)
         val zurueck = Appregister.auftrag("org.a", Appregel.RECHT, kontakte, Appzustand.STANDARD)
         assertTrue(zurueck!!.lockert)
-        assertNull(Appregister.auftrag("org.a", Appregel.RECHT, kamera, Appzustand.STANDARD)) { "Sensorrecht nie" }
+        assertEquals(
+            Auftrag.Rechte("org.a", setOf(kamera), entziehen = false, herkunft = o),
+            Appregister.auftrag("org.a", Appregel.RECHT, kamera, Appzustand.STANDARD),
+        )
+        assertNull(Appregister.auftrag("org.a", Appregel.RECHT, kamera, Appzustand.ERLAUBT)) {
+            "Sensorrecht nie erteilen"
+        }
         assertNull(Appregister.auftrag("org.a", Appregel.RECHT, kontakte, Appzustand.ERLAUBT)) { "nie erteilen" }
         assertNull(Appregister.auftrag("org.a", Appregel.RECHT, null, Appzustand.VERBOTEN))
 

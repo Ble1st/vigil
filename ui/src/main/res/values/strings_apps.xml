@@ -21,13 +21,15 @@
     <string name="apps_recht_entzogen">von Vigil entzogen</string>
     <string name="apps_recht_gewaehrt">gewährt</string>
     <string name="apps_recht_angefordert">angefordert</string>
+    <string name="apps_recht_zurueckgegeben">von dir zurückgegeben, nicht erteilt</string>
     <string name="apps_ausgefuehrt">Ausgeführt.</string>
     <string name="apps_nichts">Nichts geändert.</string>
     <string name="apps_freigeben">Freigeben (mit PIN)</string>
     <string name="apps_vertrauen">Vertrauen geben (mit PIN)</string>
     <string name="apps_vertrauen_weg">Vertrauen entziehen</string>
     <string name="apps_rechte_zurueck">Rechte zurückgeben (mit PIN): %1$s</string>
-    <string name="apps_sensor_selbst">Entzogene Sensorrechte (%1$s) gibt Vigil nie zurück. Erteile sie bei Bedarf selbst in den Android-Einstellungen.</string>
+    <string name="apps_rechte_selbst_erteilen">Zurückgegeben: %1$s. Vigil entzieht sie nicht erneut, erteilt sie aber auch nicht – das machst du bei Bedarf selbst in den App-Einstellungen von Android.</string>
+    <string name="apps_app_einstellungen">App-Einstellungen öffnen</string>
 
     <!-- Eingabe -->
     <string name="eingabe_nicht_lesbar">Die Eingabe-Dienste sind gerade nicht lesbar.</string>

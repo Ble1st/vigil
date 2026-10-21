@@ -313,6 +313,26 @@ class PaketpfadTest {
         assertInstanceOf(Ergebnis.BrauchtFrischePin::class.java, w.ausfuehren(zurueck))
         assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, w.ausfuehren(zurueck, Freigabe(w.nachweis())))
         assertTrue(w.apps.stand.entzogen.isEmpty())
+        assertEquals(mapOf("org.a" to setOf(kontakte)), w.apps.stand.zurueckgegeben)
+    }
+
+    @Test
+    fun `Sensorrecht zurueckgeben - DEFAULT mit PIN, gemerkt als zurueckgegeben, Entzug hebt es auf`() {
+        val w = welt()
+        w.pakete.gewaehrt["org.a"] = setOf(kamera)
+        w.ausfuehren(Auftrag.Rechte("org.a", null, entziehen = true, herkunft = Herkunft.REAKTION))
+        assertEquals(mapOf("org.a" to setOf(kamera)), w.apps.stand.entzogen)
+        val zurueck = Auftrag.Rechte("org.a", setOf(kamera), entziehen = false, herkunft = Herkunft.OBERFLAECHE)
+        assertInstanceOf(Ergebnis.BrauchtFrischePin::class.java, w.ausfuehren(zurueck))
+        assertInstanceOf(Ergebnis.Ausgefuehrt::class.java, w.ausfuehren(zurueck, Freigabe(w.nachweis())))
+        assertTrue(w.apps.stand.entzogen.isEmpty())
+        assertEquals(mapOf("org.a" to setOf(kamera)), w.apps.stand.zurueckgegeben)
+        // Der Nutzer erteilt es in Android; eine Reaktion (Ereignis) darf erneut entziehen – dann gilt die Ausnahme
+        // nicht mehr.
+        w.pakete.gewaehrt["org.a"] = setOf(kamera)
+        w.ausfuehren(Auftrag.Rechte("org.a", null, entziehen = true, herkunft = Herkunft.REAKTION))
+        assertEquals(mapOf("org.a" to setOf(kamera)), w.apps.stand.entzogen)
+        assertTrue(w.apps.stand.zurueckgegeben.isEmpty())
     }
 
     @Test

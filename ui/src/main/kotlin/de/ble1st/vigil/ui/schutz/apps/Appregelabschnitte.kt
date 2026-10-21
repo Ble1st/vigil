@@ -58,6 +58,7 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
             val stand = when (recht) {
                 in app.entzogen -> R.string.apps_recht_entzogen
                 in app.gewaehrt -> R.string.apps_recht_gewaehrt
+                in app.zurueckgegeben -> R.string.apps_recht_zurueckgegeben
                 else -> R.string.apps_recht_angefordert
             }
             Regelzeile(z, AppBewerter.kurz(recht), laeuft, setzen, code = true, info = stand)

@@ -64,6 +64,19 @@ class AppbindungTest {
     }
 
     @Test
+    fun `zurueckgegebene Rechte - an den Digest gebunden, mit der App vergessen`() {
+        val k = "android.permission.CAMERA"
+        val stand = Appstand(zurueckgegeben = mapOf("org.z" to setOf(k), "org.weg" to setOf(k)))
+        val neu = Appbindung.pflegen(stand, listOf(app("org.z", "aa")))
+        assertEquals(mapOf("org.z" to setOf(k)), neu.zurueckgegeben)
+        assertEquals(mapOf("org.z" to "aa"), neu.signaturen)
+        // Gleicher Name, anderes Zertifikat ⇒ keine Ausnahme vom Wächter #15.
+        assertTrue(Appbindung.gebunden(neu, listOf(app("org.z", "ZZ"))).zurueckgegeben.isEmpty())
+        assertEquals(neu.zurueckgegeben, Appbindung.gebunden(neu, listOf(app("org.z", "aa"))).zurueckgegeben)
+        assertTrue(Appbindung.vergessen(neu, "org.z").zurueckgegeben.isEmpty())
+    }
+
+    @Test
     fun `Merker einer deinstallierten App und unlesbare Schluessel verfallen, andere bleiben`() {
         val stand = Appstand(
             offen = setOf("org.v#AUSFUEHREN", "org.weg#AUSFUEHREN", "org.v#RECHT#x.R", "kaputt"),

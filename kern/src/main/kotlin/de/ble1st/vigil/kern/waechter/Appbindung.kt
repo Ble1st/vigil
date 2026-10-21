@@ -3,9 +3,10 @@ package de.ble1st.vigil.kern.waechter
 import de.ble1st.vigil.kern.ports.Appstand
 
 /**
- * **Vertrauen und Freigabe gelten für ein Zertifikat, nicht für einen Namen** (W-10; rein): „vertraut“ und
- * „freigegeben“ standen nur nach Paketname in [Appstand]. Wird eine vertraute App deinstalliert und ein anderes Paket
- * mit demselben Namen installiert, ließen App-Prüfung, Zero-Trust und Berechtigungs-Wächter es in Ruhe. Deshalb
+ * **Vertrauen und Freigabe gelten für ein Zertifikat, nicht für einen Namen** (W-10; rein; ebenso die vom Nutzer
+ * zurückgegebenen Rechte): „vertraut“ und „freigegeben“ standen nur nach Paketname in [Appstand]. Wird eine
+ * vertraute App deinstalliert und ein anderes Paket mit demselben Namen installiert, ließen App-Prüfung, Zero-Trust
+ * und Berechtigungs-Wächter es in Ruhe. Deshalb
  *
  * * [pflegen]: Eintrag **bei Deinstallation löschen** (Paket nicht mehr in der App-Liste) und den
  *   **Signaturdigest nachtragen** (Altbestand und neue Einträge; Vertrauen und Freigabe entstehen im Änderungspfad
@@ -29,7 +30,8 @@ object Appbindung {
         val installiert = je.keys
         val vertraut = stand.vertraut.filterTo(sortedSetOf()) { it in installiert }
         val freigegeben = stand.freigegeben.filterTo(sortedSetOf()) { it in installiert }
-        val gebunden = vertraut + freigegeben
+        val zurueckgegeben = stand.zurueckgegeben.filterKeys { it in installiert }
+        val gebunden = vertraut + freigegeben + zurueckgegeben.keys
         val signaturen = stand.signaturen.filterKeys { it in gebunden }.toMutableMap()
         gebunden.forEach { p ->
             if (p !in signaturen) je[p]?.signatur?.let { signaturen[p] = it }
@@ -39,6 +41,7 @@ object Appbindung {
             vertraut = vertraut,
             pausiert = stand.pausiert.filterTo(sortedSetOf()) { it in installiert },
             entzogen = stand.entzogen.filterKeys { it in installiert },
+            zurueckgegeben = zurueckgegeben,
             // B-1: die Mobilfunkdaten-Sperre bleibt (gilt nach Neuinstallation wieder); die Browser-Härtung
             // verlässt mit der App das Soll (wie die Pausierung).
             mobildatenGesperrt = stand.mobildatenGesperrt,
@@ -61,12 +64,16 @@ object Appbindung {
         vertraut = stand.vertraut - paket,
         pausiert = stand.pausiert - paket,
         entzogen = stand.entzogen - paket,
+        zurueckgegeben = stand.zurueckgegeben - paket,
         browserGehaertet = stand.browserGehaertet - paket,
         offen = stand.offen.filterTo(sortedSetOf()) { Appmerker.lesen(it)?.paket != paket },
         signaturen = (stand.signaturen - paket).toSortedMap(),
     )
 
-    /** Der wirksame Stand: Vertrauen und Freigabe nur bei passendem Digest (kein Eintrag ⇒ Altbestand, gilt). */
+    /**
+     * Der wirksame Stand: Vertrauen, Freigabe und zurückgegebene Rechte nur bei passendem Digest (kein Eintrag ⇒
+     * Altbestand, gilt). Ein fremdes Paket mit demselben Namen bekommt so keine Ausnahme vom Wächter #15.
+     */
     fun gebunden(stand: Appstand, apps: List<App>): Appstand {
         val je = apps.associateBy { it.paket }
 
@@ -78,6 +85,7 @@ object Appbindung {
         return stand.copy(
             vertraut = stand.vertraut.filterTo(sortedSetOf(), ::passt),
             freigegeben = stand.freigegeben.filterTo(sortedSetOf(), ::passt),
+            zurueckgegeben = stand.zurueckgegeben.filterKeys(::passt),
         )
     }
 }

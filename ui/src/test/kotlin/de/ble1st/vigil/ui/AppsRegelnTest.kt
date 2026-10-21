@@ -83,13 +83,17 @@ class AppsRegelnTest {
     }
 
     @Test
-    fun `Sensorrecht nur verweigern - nie zurueckgeben, nie erlauben`() {
+    fun `Sensorrecht verweigern und zurueckgeben - nie erlauben`() {
         val (ui, vm) = vm(M4Beispiele.app, normal)
-        vm.regel(M4Beispiele.app, Appregel.RECHT, kamera, Appzustand.STANDARD)
         vm.regel(M4Beispiele.app, Appregel.RECHT, kamera, Appzustand.ERLAUBT)
         assertTrue(ui.auftraege.isEmpty())
+        vm.regel(M4Beispiele.app, Appregel.RECHT, kamera, Appzustand.STANDARD)
+        assertEquals(
+            Auftrag.Rechte(M4Beispiele.app.paket, setOf(kamera), entziehen = false, herkunft = Herkunft.OBERFLAECHE),
+            ui.auftraege.single().first,
+        )
         vm.regel(normal, Appregel.RECHT, kamera, Appzustand.VERBOTEN)
-        assertEquals(1, ui.auftraege.size)
+        assertEquals(2, ui.auftraege.size)
     }
 
     @Test
@@ -135,14 +139,14 @@ class AppsRegelnTest {
     }
 
     @Test
-    fun `Detailseite kommt aus dem Register - Zeilen je Recht, Sensorrecht ohne Aktion`() {
+    fun `Detailseite kommt aus dem Register - Zeilen je Recht, Sensorrecht zurueckgebbar`() {
         val zeilen = Appregister.zeilen(M4Beispiele.app.alsSicht())
         assertEquals(
             listOf(Appregel.AUSFUEHREN, Appregel.RECHT, Appregel.RECHT, Appregel.VERTRAUEN, Appregel.MOBILDATEN),
             zeilen.map { it.regel },
         )
         val cam = zeilen.single { it.parameter == kamera }
-        assertTrue(cam.nurSelbst && cam.waehlbar.isEmpty())
+        assertEquals(setOf(Appzustand.STANDARD), cam.waehlbar)
         val kon = zeilen.single { it.parameter == kontakte }
         assertEquals(setOf(Appzustand.STANDARD), kon.waehlbar)
         assertEquals(setOf(Appzustand.ERLAUBT), zeilen.first().waehlbar) // pausiert von Vigil: Freigeben

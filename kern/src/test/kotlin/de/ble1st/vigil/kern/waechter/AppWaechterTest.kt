@@ -311,6 +311,23 @@ class AppWaechterTest {
     }
 
     @Test
+    fun `Berechtigungs-Waechter - zurueckgegebenes Sensorrecht wird nicht erneut entzogen`() {
+        val welt = Welt(listOf(app("org.sideload", quelle = Appquelle.SIDELOAD, gewaehrt = setOf(KAMERA, MIKRO))))
+        welt.pfad.pakete.gewaehrt.putAll(welt.apps.associate { it.paket to it.gewaehrt })
+        welt.guardAn = true
+        welt.guard.laufen()
+        assertEquals(setOf(KAMERA, MIKRO), welt.pfad.apps.stand.entzogen["org.sideload"])
+        val zurueck = Auftrag.Rechte("org.sideload", setOf(KAMERA), entziehen = false, herkunft = Herkunft.OBERFLAECHE)
+        val r = welt.pfad.ausfuehren(zurueck, Freigabe(welt.pfad.nachweis()))
+        assertTrue(r is Ergebnis.Ausgefuehrt) { "$r" }
+        assertEquals(setOf(KAMERA), welt.pfad.apps.stand.zurueckgegeben["org.sideload"])
+        val aufrufe = welt.pfad.pakete.aufrufe.size
+        welt.guard.laufen()
+        assertEquals(aufrufe, welt.pfad.pakete.aufrufe.size, "zurückgegeben: kein erneuter Entzug")
+        assertEquals(setOf(MIKRO), welt.pfad.apps.stand.entzogen["org.sideload"])
+    }
+
+    @Test
     fun `E-73 nie erteilte Rechte verdaechtiger Apps festnageln, vertraute nie, nur einmal`() {
         val welt = Welt(
             listOf(

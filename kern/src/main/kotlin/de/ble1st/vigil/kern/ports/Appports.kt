@@ -81,6 +81,10 @@ interface Paketgeraet : Appistleser {
  *   (`setMeteredDataDisabledPackages`; Soll für den App-Abgleich).
  * @property browserGehaertet Chromium-Browser, denen Vigil das feste Härtungsprofil
  *   (`waechter/Browserhaertung`) als Managed Configuration gesetzt hat (Soll für den App-Abgleich).
+ * @property zurueckgegeben vom Nutzer mit frischer PIN zurückgegebene Rechte je Paket (`DEFAULT`, auch Sensorrechte).
+ *   Der Berechtigungs-Wächter #15 entzieht sie nicht erneut – sonst nähme er beim nächsten Lauf zurück, was der
+ *   Nutzer eben freigegeben hat. Gebunden an den Signaturdigest wie Vertrauen und Freigabe (W-10); ein Entzug
+ *   desselben Rechts (Oberfläche oder Reaktion) hebt den Eintrag auf.
  */
 data class Appstand(
     val freigegeben: Set<String> = emptySet(),
@@ -91,6 +95,7 @@ data class Appstand(
     val offen: Set<String> = emptySet(),
     val mobildatenGesperrt: Set<String> = emptySet(),
     val browserGehaertet: Set<String> = emptySet(),
+    val zurueckgegeben: Map<String, Set<String>> = emptyMap(),
 )
 
 /** Port: der gespeicherte [Appstand]. [lesen] wirft bei unlesbarer Datei (fehlt sie, ist alles leer). */

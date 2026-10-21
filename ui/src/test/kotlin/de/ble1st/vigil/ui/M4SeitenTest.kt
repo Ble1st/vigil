@@ -140,21 +140,27 @@ class M4SeitenTest {
     }
 
     @Test
-    fun `Apps - Rechte zurueck nur ohne Sensorrechte, Vertrauen als Auftrag`() {
+    fun `Apps - Rechte zurueck auch fuer Sensorrechte, Vertrauen als Auftrag`() {
         val ui = ui()
         val vm = AppsViewModel(ui).also { it.laden() }
         vm.rechteZurueck(M4Beispiele.app)
         assertEquals(
-            Auftrag.Rechte(M4Beispiele.app.paket, setOf(M4Beispiele.KONTAKTE), false, Herkunft.OBERFLAECHE),
+            Auftrag.Rechte(
+                M4Beispiele.app.paket, setOf(M4Beispiele.KAMERA, M4Beispiele.KONTAKTE), false, Herkunft.OBERFLAECHE,
+            ),
             ui.auftraege.single().first,
         )
-        // Nur ein Sensorrecht entzogen ⇒ kein Auftrag.
-        vm.rechteZurueck(M4Beispiele.app.copy(entzogen = setOf(M4Beispiele.KAMERA)))
+        // Nichts entzogen ⇒ kein Auftrag.
+        vm.rechteZurueck(M4Beispiele.app.copy(entzogen = emptySet()))
         assertEquals(1, ui.auftraege.size)
         vm.vertrauen(M4Beispiele.app, true)
         assertEquals(Auftrag.Vertrauen(M4Beispiele.app.paket, true, Herkunft.OBERFLAECHE), ui.auftraege.last().first)
         assertEquals(Appstatus.PAUSIERT, Appslogik.status(M4Beispiele.app))
-        assertEquals(setOf(M4Beispiele.KAMERA), Appslogik.nurSelbst(M4Beispiele.app))
+        // Zurückgegeben und nicht erteilt ⇒ Hinweis „selbst erteilen“; erteilt oder wieder entzogen ⇒ keiner.
+        val zurueck = M4Beispiele.app.copy(entzogen = emptySet(), zurueckgegeben = setOf(M4Beispiele.KAMERA))
+        assertEquals(setOf(M4Beispiele.KAMERA), Appslogik.selbstErteilen(zurueck))
+        assertTrue(Appslogik.selbstErteilen(zurueck.copy(gewaehrt = setOf(M4Beispiele.KAMERA))).isEmpty())
+        assertTrue(Appslogik.selbstErteilen(M4Beispiele.app.copy(zurueckgegeben = M4Beispiele.app.entzogen)).isEmpty())
     }
 
     @Test

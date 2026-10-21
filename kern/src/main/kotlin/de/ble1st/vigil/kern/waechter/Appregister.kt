@@ -17,6 +17,8 @@ import de.ble1st.vigil.kern.ports.Appstand
  * @property browserIst das gelesene Bündel hält das volle Profil (`null` = nicht lesbar oder kein Browser).
  * @property system vorinstallierte System-App (`FLAG_SYSTEM`/`FLAG_UPDATED_SYSTEM_APP`): Pausieren und
  *   Mobilfunkdaten ja (L3 schützt die kritischen Pakete), **Rechte verweigern nein** – siehe [Appregister].
+ * @property zurueckgegeben vom Nutzer zurückgegebene Rechte (`Appstand.zurueckgegeben`): der Wächter #15 lässt sie in
+ *   Ruhe; die Seite zeigt sie als „überschrieben“ (Standard).
  */
 data class Appsicht(
     val paket: String,
@@ -33,6 +35,7 @@ data class Appsicht(
     val browserSoll: Boolean = false,
     val browserIst: Boolean? = null,
     val system: Boolean = false,
+    val zurueckgegeben: Set<String> = emptySet(),
 )
 
 /**
@@ -41,7 +44,6 @@ data class Appsicht(
  * @property waehlbar Zustände, die der Nutzer jetzt setzen kann (ohne den aktuellen); leer = nur Anzeige.
  * @property zuruecksetzen Zielzustand von „Zurücksetzen“ bei einem **Überschrieben**-Eintrag; `null` = nicht möglich.
  * @property abweichend Soll und Ist am Gerät stimmen nicht überein (Konflikt-Chip).
- * @property nurSelbst entzogenes Sensorrecht: Vigil gibt es nie zurück (der Nutzer erteilt es in Android selbst).
  */
 data class Appregelzeile(
     val regel: Appregel,
@@ -51,7 +53,6 @@ data class Appregelzeile(
     val waehlbar: Set<Appzustand>,
     val zuruecksetzen: Appzustand?,
     val abweichend: Boolean,
-    val nurSelbst: Boolean = false,
 ) {
     /** „Überschrieben“: ein App-Eintrag liegt über der globalen Regel; sonst „geerbt“. */
     val ueberschrieben: Boolean get() = quelle == Regelquelle.APP
@@ -66,7 +67,10 @@ data class Appregelzeile(
  */
 object Appregister {
     /**
-     * Sensorrechte (Plan §4.1): nur verweigern, nie erteilen oder zurückgeben – die Seite zeigt dafür „nur selbst“.
+     * Sensorrechte (Plan §4.1): Vigil **erteilt** sie nie (`GRANTED` verbietet Android einem Device Owner ab targetSdk
+     * 35 ohnehin). Zurückgeben (`DEFAULT`) ist dagegen erlaubt wie bei jedem anderen Recht: es hebt nur Vigils
+     * Festlegung (`POLICY_FIXED`) auf – das Recht bleibt entzogen, bis der Nutzer es in Android selbst erteilt. Ohne
+     * Rückgabe könnte er das nie: ein festgelegtes Recht ist in den Android-Einstellungen gesperrt.
      */
     val SENSORRECHTE: Set<String> = setOf(
         "android.permission.CAMERA",
@@ -199,10 +203,11 @@ object Appregister {
 
     private fun rechte(s: Appsicht): List<Appregelzeile> = (s.angefordert + s.entzogen).sorted().map { r ->
         val entzogen = r in s.entzogen
-        val sensor = r in SENSORRECHTE
+        // Zurückgegeben (und nicht wieder entzogen): ein App-Eintrag über der globalen Regel des Wächters #15.
+        val zurueck = !entzogen && r in s.zurueckgegeben
         val waehlbar = when {
-            // Zurückgeben ist eine Lockerung: auch für vertraute und geschützte Apps, nie für Sensorrechte.
-            entzogen -> if (sensor) emptySet() else setOf(Appzustand.STANDARD)
+            // Zurückgeben ist eine Lockerung: auch für vertraute und geschützte Apps, auch für Sensorrechte.
+            entzogen -> setOf(Appzustand.STANDARD)
             // E-73: einer vertrauten App entzieht Vigil nichts; L3: geschützte Pakete nie. System-Apps: kein
             // Verweigern – Android lehnt system-feste und rollengebundene Rechte ab (`setPermissionGrantState` ⇒
             // false, Teilerfolg), ein verweigertes Recht einer Systemkomponente (Kamera, Kontakte-Provider) bricht
@@ -214,12 +219,11 @@ object Appregister {
             regel = Appregel.RECHT,
             parameter = r,
             zustand = if (entzogen) Appzustand.VERBOTEN else Appzustand.STANDARD,
-            quelle = if (entzogen) Regelquelle.APP else Regelquelle.GLOBAL,
+            quelle = if (entzogen || zurueck) Regelquelle.APP else Regelquelle.GLOBAL,
             waehlbar = waehlbar,
-            zuruecksetzen = Appzustand.STANDARD.takeIf { entzogen && !sensor },
+            zuruecksetzen = Appzustand.STANDARD.takeIf { entzogen },
             // Soll verweigert, Android meldet es als gewährt: der Abgleich verschärft nach.
             abweichend = entzogen && r in s.gewaehrt,
-            nurSelbst = entzogen && sensor,
         )
     }
 
@@ -267,8 +271,7 @@ object Appregister {
 
     /**
      * Der Auftrag für „[regel] von [paket] auf [ziel]“ (Herkunft Oberfläche); `null` = nicht setzbar (Zielzustand
-     * nicht wählbar, `RECHT` ohne Parameter, ein Sensorrecht zurückgeben, `BROWSER` bei einem nicht unterstützten
-     * Paket).
+     * nicht wählbar, `RECHT` ohne Parameter, `BROWSER` bei einem nicht unterstützten Paket).
      */
     fun auftrag(
         paket: String,
@@ -284,7 +287,6 @@ object Appregister {
         regel == Appregel.BROWSER ->
             Auftrag.Browser(paket, ziel == Appzustand.VERBOTEN, herkunft).takeIf { Browserhaertung.unterstuetzt(paket) }
         parameter == null -> null
-        ziel == Appzustand.STANDARD && parameter in SENSORRECHTE -> null
         else -> Auftrag.Rechte(paket, setOf(parameter), entziehen = ziel == Appzustand.VERBOTEN, herkunft = herkunft)
     }
 }

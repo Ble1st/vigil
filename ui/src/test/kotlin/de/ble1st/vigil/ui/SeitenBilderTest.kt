@@ -279,6 +279,15 @@ class SeitenBilderTest {
         AppsInhalt(AppsZustand(M4Beispiele.apps, true, detail = M4Beispiele.app.paket), {}, Appsaktionen())
     }
 
+    /** Kamera zurückgegeben, nicht erteilt: Hinweis „selbst erteilen“ und Knopf zu den App-Einstellungen. */
+    @Test fun appDetailZurueckgegeben() = bild("app_detail_zurueckgegeben") {
+        val app = M4Beispiele.app.copy(
+            entzogen = setOf(M4Beispiele.KONTAKTE),
+            zurueckgegeben = setOf(M4Beispiele.KAMERA),
+        )
+        AppsInhalt(AppsZustand(M4Beispiele.apps.copy(apps = listOf(app)), true, detail = app.paket), {}, Appsaktionen())
+    }
+
     @Test fun eingabe() = bild("eingabe") { EingabeInhalt(M4Beispiele.eingabe, emptySet(), false, {}) { _, _ -> } }
 
     // --- M5 Dl. 4: Reaktionen, Automatik ---

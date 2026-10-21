@@ -340,7 +340,13 @@ internal class Paketpfad(
             // Zurückgeben: nur was das Rücklesen als nicht mehr verweigert belegt, verlässt die Liste.
             val frei = belegteRechte.remove(a.paket).orEmpty()
             val neu = if (a.entziehen) alt + geaendert else alt - geaendert - frei
-            s.copy(entzogen = (s.entzogen - a.paket) + (if (neu.isEmpty()) emptyMap() else mapOf(a.paket to neu)))
+            // Zurückgegeben merkt sich, was der Wächter #15 nicht wieder entziehen darf; ein Entzug hebt es auf.
+            val zurueck = s.zurueckgegeben[a.paket].orEmpty()
+            val zurueckNeu = if (a.entziehen) zurueck - geaendert else zurueck + ((geaendert + frei) intersect alt)
+            s.copy(
+                entzogen = s.entzogen.mitEintrag(a.paket, neu),
+                zurueckgegeben = s.zurueckgegeben.mitEintrag(a.paket, zurueckNeu),
+            )
         }
         is Auftrag.Vertrauen ->
             s.copy(vertraut = if (a.vertraut) s.vertraut + a.paket else s.vertraut - a.paket)
@@ -351,6 +357,10 @@ internal class Paketpfad(
             browserGehaertet = if (a.haerten) s.browserGehaertet + ok else s.browserGehaertet - ok,
         )
     }
+
+    /** [paket] → [rechte] ersetzen; leer ⇒ Eintrag weg (keine leeren Listen in `apps.json`). */
+    private fun Map<String, Set<String>>.mitEintrag(paket: String, rechte: Set<String>): Map<String, Set<String>> =
+        (this - paket) + (if (rechte.isEmpty()) emptyMap() else mapOf(paket to rechte))
 
     /** Schrittzeile: „an“ = verschärfend (Pausieren, Entziehen), „aus“ = Lockerung – wie bei Katalog-IDs. */
     private fun zeile(vorgang: Long, a: Auftrag.Appauftrag, art: Zeilenart, ergebnis: String, text: String) =

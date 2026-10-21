@@ -21,13 +21,15 @@
     <string name="apps_recht_entzogen">revoked by Vigil</string>
     <string name="apps_recht_gewaehrt">granted</string>
     <string name="apps_recht_angefordert">requested</string>
+    <string name="apps_recht_zurueckgegeben">returned by you, not granted</string>
     <string name="apps_ausgefuehrt">Done.</string>
     <string name="apps_nichts">Nothing changed.</string>
     <string name="apps_freigeben">Approve (with PIN)</string>
     <string name="apps_vertrauen">Trust (with PIN)</string>
     <string name="apps_vertrauen_weg">Revoke trust</string>
     <string name="apps_rechte_zurueck">Return permissions (with PIN): %1$s</string>
-    <string name="apps_sensor_selbst">Vigil never returns revoked sensor permissions (%1$s). Grant them yourself in the Android settings if needed.</string>
+    <string name="apps_rechte_selbst_erteilen">Returned: %1$s. Vigil will not revoke them again, but it does not grant them either – do that yourself in the Android app settings if needed.</string>
+    <string name="apps_app_einstellungen">Open app settings</string>
 
     <!-- Input -->
     <string name="eingabe_nicht_lesbar">The input services are not readable right now.</string>
