@@ -69,7 +69,7 @@ class RichtlinienpufferTest {
 
     @Test
     fun `unlesbare Datei - Anhaengen beginnt neu und zaehlt, Entnehmen ist ein Fehler und leert`() {
-        datei.parentFile.mkdirs()
+        datei.parentFile?.mkdirs()
         datei.writeText("kaputt")
         val p = Richtlinienpuffer(datei)
         p.anhaengen(eintrag(1)).getOrThrow()

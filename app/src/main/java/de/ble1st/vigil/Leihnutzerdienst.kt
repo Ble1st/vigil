@@ -39,7 +39,7 @@ class Leihnutzerdienst(private val d: Dienste, app: Context) {
             // Vor dem Anlegen merken: `onUserAdded` kommt danach auf demselben Strang an.
             erwartetLaufMs = d.uhr.laufMs()
             ergebnis = start.starten(name)
-            Log.i(TAG, "Leihnutzer: ${ergebnis?.javaClass?.simpleName}")
+            Log.i(TAG, "Leihnutzer: ${ergebnis.javaClass.simpleName}")
         }
         return a to ergebnis
     }

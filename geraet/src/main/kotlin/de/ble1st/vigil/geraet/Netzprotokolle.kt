@@ -42,7 +42,7 @@ class Netzprotokolle(context: Context) {
                     ziel = e.inetAddress?.hostAddress.orEmpty(),
                     port = e.port,
                     ohneName = e.inetAddress?.let { a ->
-                        if (a.isLoopbackAddress || a.isAnyLocalAddress) null else a.hostAddress !in aufgeloest
+                        if (a.isLoopbackAddress || a.isAnyLocalAddress) null else a.hostAddress.orEmpty() !in aufgeloest
                     },
                 )
                 else -> null

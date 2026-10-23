@@ -91,7 +91,7 @@ class Installierer(context: Context, private val ruecksender: (Int, Paketstand) 
     }
 
     private fun stand(info: PackageInfo): Paketstand? {
-        val paket = info.packageName ?: return null
+        val paket = info.packageName
         val signing = info.signingInfo
         val signer = signing?.apkContentsSigners?.toList().orEmpty()
         // E-103: v3-Lineage (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer); ohne Rotation leer.

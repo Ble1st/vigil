@@ -722,6 +722,7 @@ class Massnahmentabelle(
         const val NFC_RESTRIKTION: String = "no_near_field_communication_radio"
 
         /** C-06: Profiltypen, die `add_user` mitsperrt (API 26/34/35; minSdk 35, daher ohne Weiche). */
+        @Suppress("DEPRECATION") // DISALLOW_ADD_MANAGED_PROFILE: in SDK 37 veraltet, bleibt Teil der C-06-Sperre
         private val PROFIL_RESTRIKTIONEN: List<String> = listOf(
             UserManager.DISALLOW_ADD_MANAGED_PROFILE,
             "no_add_clone_profile",

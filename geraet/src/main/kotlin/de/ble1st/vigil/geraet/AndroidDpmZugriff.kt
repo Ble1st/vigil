@@ -474,6 +474,7 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
     private class ZeitSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
         override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin)
 
+        @Suppress("DEPRECATION") // setAutoTimeRequired: einziger Weg, nur die Sperre aufzuheben (siehe oben, 0.9.6)
         override fun schalten(an: Boolean) {
             if (an) dpm.setAutoTimeEnabled(admin, true) else dpm.setAutoTimeRequired(admin, false)
         }

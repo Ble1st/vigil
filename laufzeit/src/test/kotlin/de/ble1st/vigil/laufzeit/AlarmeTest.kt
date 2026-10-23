@@ -44,7 +44,7 @@ class AlarmeTest {
         assertEquals(2, geplant.size)
         assertEquals(
             setOf(AlarmManager.ELAPSED_REALTIME_WAKEUP, AlarmManager.RTC_WAKEUP),
-            geplant.map { it.type }.toSet(),
+            geplant.map { it.getType() }.toSet(),
         )
         // Neu planen ersetzt (derselbe PendingIntent), statt zu verdoppeln.
         a.planen(Alarmart.INAKTIVITAET, 3_000_000L)
@@ -76,7 +76,7 @@ class AlarmeTest {
         val geplant = Alarmart.entries.filter { a.geplant(it) }.toSet()
         val b = Terminheilung.auf(l, geplant).filterIsInstance<Automatikbefehl.Planen>().single()
         a.planen(b.termin.art, b.termin.zeitpunktMs)
-        assertEquals(9_000_000L, schatten.scheduledAlarms.single().triggerAtTime)
+        assertEquals(9_000_000L, schatten.scheduledAlarms.single().triggerAtMs)
         assertTrue(Terminheilung.auf(l, Alarmart.entries.filter { a.geplant(it) }.toSet()).isEmpty())
     }
 

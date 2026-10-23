@@ -198,7 +198,7 @@ class PatchstandWaechter(
         if (wechsel == Patchwechsel.UPDATE || wechsel == Patchwechsel.ZURUECK) {
             meldungen += wechselMelden(wechsel, alt.patch.orEmpty(), patch, p)
         }
-        if (meldeAlter && stufe != null) {
+        if (meldeAlter) {
             meldungen += alterMelden(stufe, patch, alter, p)
         }
         u.gesundheit.erfolg(waechter)

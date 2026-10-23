@@ -1,5 +1,22 @@
 # Änderungen
 
+## Unveröffentlicht nach 1.0.3 – Compilerwarnungen bereinigt
+
+- **Anlass:** Der Pflichtlauf meldete 73 Kotlin-Compilerwarnungen (rund 40 Stellen, Rest je Variante doppelt). Jetzt
+  ohne `w:`-Meldung aus eigenem Code; kein geändertes App-Verhalten, Roborazzi-Referenzen unverändert.
+- **Build (`app/build.gradle.kts`):** Zusatzquellen von `r8test` (release) und `updateProbe` (debug) über
+  `directories +=` statt des veralteten `srcDir(…)`.
+- **Code:** überflüssige `?.`, Null-Prüfungen und Elvis entfernt, wo der Compiler den Typ schon kennt
+  (`Nachweisstelle`, `Fristpfad`, `Patchstand`, `Installierer`, `AutomatikViewModel`, `Leihnutzerdienst`,
+  `HerkunftDebugBefehle`); `Netzprotokolle` mit `hostAddress.orEmpty()`; `Schluesselbeleg.lesen` nutzt eine feste
+  `Json`-Instanz; `testing/Eigenschaft` mit `@OptIn(ExperimentalKotest::class)` für `seed`.
+- **Bewusst genutzte veraltete Android-APIs** eng mit `@Suppress("DEPRECATION")` und Begründung markiert:
+  `setAutoTimeRequired` (0.9.6-Fix `auto_time`), `DISALLOW_ADD_MANAGED_PROFILE` (C-06), `unsafeCheckOpNoThrow`
+  (`AppOpsLeser`).
+- **Tests:** Compose-Testregeln auf `androidx.compose.ui.test.junit4.v2` (StandardTestDispatcher) umgestellt
+  (`ui`, `design`; `app` nutzte v2 schon); `AlarmeTest` liest `getType()`/`triggerAtMs` statt der veralteten Felder;
+  `daten`-Tests mit `parentFile?.mkdirs()`.
+
 ## 1.0.3 – Entzogene Sensorrechte zurückgeben (versionCode 25) – 21.10.2026
 
 - **Befund:** Hatte der Berechtigungs-Wächter (#15) oder eine Reaktion einer App Kamera, Mikrofon, Standort oder

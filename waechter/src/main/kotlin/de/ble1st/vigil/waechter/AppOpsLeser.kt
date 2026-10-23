@@ -36,7 +36,10 @@ class AppOpsLeser(
 
     private fun erlaubt(ops: AppOpsManager, pm: PackageManager, p: PackageInfo): Boolean {
         val uid = p.applicationInfo?.uid ?: return false
-        return when (ops.unsafeCheckOpNoThrow(op, uid, p.packageName)) {
+
+        @Suppress("DEPRECATION") // unsafeCheckOpNoThrow: in SDK 37 veraltet, bewusst beibehalten
+        val modus = ops.unsafeCheckOpNoThrow(op, uid, p.packageName)
+        return when (modus) {
             AppOpsManager.MODE_ALLOWED -> true
             AppOpsManager.MODE_DEFAULT -> recht in p.requestedPermissions.orEmpty() &&
                 pm.checkPermission(recht, p.packageName) == PackageManager.PERMISSION_GRANTED

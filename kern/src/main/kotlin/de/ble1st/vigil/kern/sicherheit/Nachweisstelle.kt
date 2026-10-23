@@ -309,7 +309,7 @@ class Nachweisstelle(
     fun notfallEntfernen(): Boolean {
         val stand = ablage.lesen().getOrNull()
         val ok = stand != null && (stand.notfall == null || ablage.schreiben(stand.mit(notfall = null)).isSuccess)
-        if (ok && stand?.notfall != null) notieren("Notfall-PIN entfernt")
+        if (ok && stand.notfall != null) notieren("Notfall-PIN entfernt")
         return ok
     }
 
@@ -483,9 +483,9 @@ class Nachweisstelle(
         val v = vorpruefung
         val j = jetzt()
         val frisch = v != null && v.boot == j.boot && j.laufMs >= v.laufMs && j.laufMs - v.laufMs <= VORPRUEFUNG_MS
-        val gueltig = frisch && v != null && v.platz in satz.plaetze.indices && v.hash != null &&
+        val gueltig = frisch && v.platz in satz.plaetze.indices && v.hash != null &&
             satz.plaetze[v.platz]?.kodieren() == v.hash && MessageDigest.isEqual(v.summe, codeSumme(code))
-        return if (gueltig && v != null) {
+        return if (gueltig) {
             val rest = Codesatz(satz.plaetze.mapIndexed { i, h -> if (i == v.platz) null else h })
             Codepruefung(Pinpruefung.PASST, rest, v.platz)
         } else {

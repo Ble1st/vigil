@@ -116,12 +116,12 @@ android {
     }
 
     sourceSets.getByName("r8test") {
-        java.srcDir("src/release/java")
-        kotlin.srcDir("src/release/java")
+        java.directories += "src/release/java"
+        kotlin.directories += "src/release/java"
     }
     sourceSets.getByName("updateProbe") {
-        java.srcDir("src/debug/java")
-        kotlin.srcDir("src/debug/java")
+        java.directories += "src/debug/java"
+        kotlin.directories += "src/debug/java"
         manifest.srcFile("src/debug/AndroidManifest.xml")
     }
 }

@@ -273,6 +273,7 @@ class MassnahmenTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // DISALLOW_ADD_MANAGED_PROFILE: wie in Massnahmen bewusst weiter gesetzt
     fun `C-06 add_user sperrt auch Profiltypen, ohne neue Katalog-ID`() {
         val a = m("add_user")
         assertTrue(a.setzen(true).isSuccess)

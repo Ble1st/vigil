@@ -272,7 +272,7 @@ class Fristpfad internal constructor(
             // Kopfzeile vor der Wirkung; erst danach wird der Nachweis verbraucht (wie im Änderungspfad).
             log.kopf(vorgang, Herkunft.OBERFLAECHE, Vorgangsentscheidung.AUSFUEHREN.name, "$text: ${merkertext(e)}")
                 .isFailure -> Fristantwort.Fehler("Protokoll nicht schreibbar")
-            n == null || !frischePin.einloesen(n, e.ids, bindung(e)) -> brauchtPin(vorgang, e)
+            !frischePin.einloesen(n, e.ids, bindung(e)) -> brauchtPin(vorgang, e)
             else -> speichern(liste.mapNotNull { if (it.nr == nr) neu(it) else it })
         }
     }

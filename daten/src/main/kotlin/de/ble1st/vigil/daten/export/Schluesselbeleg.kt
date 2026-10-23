@@ -43,6 +43,7 @@ data class Schluesselbeleg(
         const val DATEI: String = "schluessel.json"
 
         private val json = Json { encodeDefaults = true }
+        private val lesenJson = Json { ignoreUnknownKeys = true }
 
         /** Der Beleg zu [oeffentlich] und [kette]. */
         fun von(oeffentlich: PublicKey, kette: List<Certificate>, alias: String): Schluesselbeleg = Schluesselbeleg(
@@ -67,7 +68,7 @@ data class Schluesselbeleg(
         fun text(b: Schluesselbeleg): ByteArray = json.encodeToString(serializer(), b).toByteArray(Charsets.UTF_8)
 
         fun lesen(bytes: ByteArray): Schluesselbeleg? = runCatching {
-            Json { ignoreUnknownKeys = true }.decodeFromString(serializer(), String(bytes, Charsets.UTF_8))
+            lesenJson.decodeFromString(serializer(), String(bytes, Charsets.UTF_8))
         }.getOrNull()
     }
 }

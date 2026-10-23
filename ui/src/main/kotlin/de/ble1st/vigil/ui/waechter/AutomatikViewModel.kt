@@ -92,7 +92,7 @@ class AutomatikViewModel(private val abh: AutomatikAbhaengigkeiten) : ViewModel(
         when {
             w == null || !bereit() || w.usbHardware == an -> Unit
             !an -> werte(w.copy(usbHardware = false))
-            s?.usbAbschaltbar != true -> zustand.update { it.copy(meldung = R.string.au_usb_hw_nicht_moeglich) }
+            s.usbAbschaltbar != true -> zustand.update { it.copy(meldung = R.string.au_usb_hw_nicht_moeglich) }
             else -> {
                 start(Phase.WERTE)
                 fluss.mitWortUndPin(listOf(Pruefcode.L1_ADB_BESTAETIGEN)) { pin ->

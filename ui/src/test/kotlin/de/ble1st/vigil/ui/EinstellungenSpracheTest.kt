@@ -1,6 +1,6 @@
 package de.ble1st.vigil.ui
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.ui.einstellungen.EinstellungenInhalt

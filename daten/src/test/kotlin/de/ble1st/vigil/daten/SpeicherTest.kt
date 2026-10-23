@@ -269,7 +269,7 @@ class SpeicherTest {
     @Test
     fun `App-Listen - Altbestand ohne Merker liest sich leer, keine Migration`() {
         val f = datei("apps.json")
-        f.parentFile.mkdirs()
+        f.parentFile?.mkdirs()
         // Datei im Format vor Paket 2: kein Feld „offen“.
         f.writeText(
             """{"v":1,"freigegeben":["org.a"],"vertraut":["org.v"],"pausiert":["org.p"],""" +

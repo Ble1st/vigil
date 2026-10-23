@@ -53,7 +53,7 @@ internal class HerkunftDebugBefehle(private val context: Context, private val d:
     }
 
     private fun scan(paket: String) {
-        val app = AppLeser(context).lesen()?.firstOrNull { it.paket == paket }
+        val app = AppLeser(context).lesen().firstOrNull { it.paket == paket }
         if (app == null) {
             Log.w(TAG, "tracker_scan $paket: App nicht gefunden")
             return

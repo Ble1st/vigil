@@ -87,7 +87,7 @@ class AttestierungsablageTest {
 
     @Test
     fun `V1-Datei bleibt lesbar - Migration traegt die Attestierungsfelder additiv nach`() {
-        datei().parentFile.mkdirs()
+        datei().parentFile?.mkdirs()
         datei().writeText(
             """{"eintraege":{"vigil_protokoll_mac":{"alias":"vigil_protokoll_mac"}},"v":1}""",
         )
@@ -107,7 +107,7 @@ class AttestierungsablageTest {
 
     @Test
     fun `zu neues Schema (v3) oder fehlendes v - unlesbar, merken verweigert`() {
-        datei().parentFile.mkdirs()
+        datei().parentFile?.mkdirs()
         datei().writeText("""{"eintraege":{"vigil_protokoll_mac":{"alias":"vigil_protokoll_mac"}},"v":3}""")
         val a = ablage()
         assertNull(a.lesen("vigil_protokoll_mac"))
@@ -119,7 +119,7 @@ class AttestierungsablageTest {
 
     @Test
     fun `kaputte Datei - lesen null, merken verweigert (fail-closed, kein Ueberschreiben)`() {
-        datei().parentFile.mkdirs()
+        datei().parentFile?.mkdirs()
         datei().writeText("{kein json")
         val a = ablage()
         assertNull(a.lesen("vigil_protokoll_mac"))

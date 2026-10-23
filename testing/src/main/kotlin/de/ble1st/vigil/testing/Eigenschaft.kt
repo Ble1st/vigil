@@ -1,5 +1,6 @@
 package de.ble1st.vigil.testing
 
+import io.kotest.common.ExperimentalKotest
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.checkAll
@@ -14,6 +15,7 @@ object Eigenschaft {
     const val DURCHLAEUFE: Int = 2_000
     private const val STARTWERT: Long = 20_261_007L
 
+    @OptIn(ExperimentalKotest::class)
     private fun konfig(durchlaeufe: Int) = PropTestConfig(seed = STARTWERT, iterations = durchlaeufe)
 
     fun <A> fuerAlle(a: Arb<A>, durchlaeufe: Int = DURCHLAEUFE, pruefe: (A) -> Unit) {
