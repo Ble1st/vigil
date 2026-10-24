@@ -1,5 +1,6 @@
 package de.ble1st.vigil.kern.bericht
 
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
@@ -87,10 +88,11 @@ object Berichtsformen {
         }
     }
 
+    /** H-3 (Emulator-Nachtest 6): Laufzeitwirkungen mit Anzeigenamen ([Besitzer.wirkung]) statt Zählschlüssel. */
     private fun gezaehlt(b: Wochenbericht): List<String> {
         val z = b.gezaehlt.map { (art, n) -> "${zustandswechsel(art)}: $n" } +
             b.entprellt.map { (art, n) -> "Entprellt (${b.artTitel[art] ?: art.name}): $n" } +
-            b.wirkungen.map { (k, n) -> "Laufzeitwirkung $k: $n" }
+            b.wirkungen.map { (k, n) -> "Laufzeitwirkung ${Besitzer.wirkung(k)}: $n" }
         return z.ifEmpty { listOf("Nichts gezählt.") }
     }
 

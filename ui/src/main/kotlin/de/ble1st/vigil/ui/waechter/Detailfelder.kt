@@ -1,14 +1,17 @@
 package de.ble1st.vigil.ui.waechter
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import de.ble1st.vigil.kern.ereignis.ANZAHL
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.FRIST
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.KENNUNG
 import de.ble1st.vigil.kern.ereignis.MINUTEN
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
@@ -59,4 +62,16 @@ object Detailfelder {
     /** Beschriftung des Felds [schluessel]; `null` = unbekannt (Rohkennung anzeigen). */
     @StringRes
     fun feld(schluessel: String): Int? = FELDER[schluessel]
+
+    /**
+     * Die Zeilen der Detaildaten von [e] („Beschriftung: Wert“) in der Sprache von [r]; [kern] übersetzt den Wert
+     * (deutsch: unverändert). **H-1 (Emulator-Nachtest 6, 24.10.2026):** auch die Werte selbst gehen durch die
+     * Übersetzung – feste Kern-Werte wie `richtung = hinzu|weg`, `frist = offen|abgelaufen`, `schritt =
+     * angelegt|gestartet` haben eine Vorlage („Direction: added“ statt „Direction: hinzu“); `NachtestSechsTest`
+     * prüft jeden Nutzlast-Wert jeder Ereignisart der Erzeuger.
+     */
+    fun zeilen(e: Ereignis, r: Resources, kern: (String) -> String): List<String> =
+        Meldetexte.anzeigeNutzlast(e).map { (k, v) ->
+            r.getString(R.string.m_daten_feld, feld(k)?.let(r::getString) ?: k, kern(v))
+        }
 }

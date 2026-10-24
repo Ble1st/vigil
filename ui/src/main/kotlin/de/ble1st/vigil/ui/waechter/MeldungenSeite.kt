@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -229,11 +230,9 @@ private fun MeldungDetail(m: Meldung, onSchliessen: () -> Unit) {
                     stringResource(R.string.m_daten_quelle, quelleText(m.ereignis.quelle)),
                     stringResource(R.string.m_daten_zeit, zeit(m.wandMs)),
                 )
-                // E-1: Einzelheiten ohne wiederholtes Paket, Altform der App-Prüfung als Klartext (Meldetexte).
-                val felder = Meldetexte.anzeigeNutzlast(m.ereignis).map { (k, v) ->
-                    val name = Detailfelder.feld(k)?.let { stringResource(it) } ?: k
-                    stringResource(R.string.m_daten_feld, name, kern(v))
-                }
+                // E-1: Einzelheiten ohne wiederholtes Paket, Altform der App-Prüfung als Klartext (Meldetexte);
+                // H-1: auch die Werte übersetzt (Detailfelder.zeilen).
+                val felder = Detailfelder.zeilen(m.ereignis, LocalResources.current, kern)
                 Text((kopf + felder).joinToString("\n"), style = VigilTypo.code)
             }
         },

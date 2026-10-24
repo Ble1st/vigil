@@ -1,5 +1,54 @@
 # Änderungen
 
+## 1.1.0 (in Arbeit) – Feature-Runde 1.1.0 (Nutzerauftrag 25.10.2026) und Restbefunde Emulator-Nachtest 6
+
+Version und versionCode setzt der Teil „Rufumleitung“ (1.1.0, vc 32; Update-Probe vc 33); die übrigen Teile der
+Runde ergänzen hier. Teilberichte mit Prüfanweisungen: `docs/changelog-teile/1.1.0-*.md`.
+
+### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – Sprache der Anzeige
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 6 (1.0.9)“ (API 35). Am Emulator **noch
+nicht** nachgeprüft; Prüfanweisungen dort am Ende („Umsetzung in 1.1.0“).
+
+- **H-1 Englische Meldungsdetails mit deutschen Nutzlast-Werten (niedrig).** **Befund:** „Time window: offen“
+  (SIM-Notschalter), „Direction: hinzu“ (Konto). **Ursache:** die Detaildaten übersetzten nur die Beschriftung; der
+  Wert lief durch die Kern-Übersetzung, für die festen Kern-Werte (`frist = offen|abgelaufen`, `richtung =
+  hinzu|weg`, `schritt = angelegt|gestartet`) gab es keine Vorlage. Bei der systematischen Prüfung aller
+  Nutzlast-Werte aller Ereignisarten fielen zusätzlich die Befunde der Kettenprüfung (`PROTOKOLL_BRUCH`, „Zeile 3:
+  Vorgänger-Hash passt nicht“; ebenso die Abbruch-Zeile „Protokoll: Schreiben unterbrochen (Abbruch an Zeile …)“)
+  auf. **Fix:** Vorlagen für alle festen Werte und alle Gründe der Kettenprüfung; das Meldungsdetail baut seine
+  Zeilen über `Detailfelder.zeilen` (dieselbe Funktion prüft der Test). Deutsch unverändert („Frist: offen“).
+  **Beobachtung mitgenommen:** Benachrichtigungen „Permissions revoked“/„New app paused“ en „Detail: Package: …“
+  (mit Doppelpunkt wie alle übrigen; nur die englische Ressource `km_bn_paket`, `:kern` unverändert).
+- **H-2 Wochenbericht en „Notices of the week“ mit deutschen Automaten-Zeilen (niedrig).** **Befund:** „Offline
+  watchdog (state): Wieder online nach 30 min ohne Netz“, „SIM emergency switch (state): SIM aus Slot 1 erneut
+  entnommen – …“, „… SIM-Notschalter: Reaktion abgebrochen – …“. **Ursache:** die Zustandszeilen der Automaten
+  (`Automatikbefehl.Zeile`, z. B. `Netzautomaten.kt`) und die Zeilen des `AutomatikAusfuehrer` hatten keine Vorlagen
+  und keine Erzeuger-Probe – die Schutztests kannten nur die Wächter in `kern/waechter`. **Fix:** Vorlagen für jede
+  Zeile jedes Automaten mit jedem Grund (SIM-Notschalter, Offline, Netzweg mit allen Gründen des Mobilfunkwegs,
+  Inaktivitäts- und täglicher Neustart samt Neustart-Gründen und -Anlässen), Funk-Auto-Aus, Termine,
+  Laufzeitwirkung mit allen Abbruch-Gründen, die Ablehnungsgründe des Änderungspfads, Kachel-, Kiosk- und
+  Nutzer-Zeilen in `:app`; die neuen Vorlagen stehen vorn in `KERNMUSTER` (sonst verdeckte „{} nicht lesbar“
+  „… ausgesetzt: Anruf läuft oder nicht lesbar“).
+- **H-3 Wochenbericht „Runtime effect diebstahl_sperre setzen: 2“ (sehr niedrig).** **Ursache:** der Bericht schrieb
+  den Zählschlüssel der Laufzeitwirkung (`Laufzeitpfad.zaehlschluessel`, gespeichert) in die Zeile. **Fix:**
+  `Besitzer.wirkung` liefert den Anzeigenamen („Laufzeitwirkung Diebstahl-Sperre gesetzt: 2“, „… Kiosk-Sperren
+  zurückgenommen“, Netzweg „WLAN-Sperre ausgesetzt (Netzweg)“); `Berichtsformen` nutzt ihn (`:kern`, nur der
+  Berichtstext – der Zählschlüssel und das Protokoll bleiben gleich), die Seite schreibt gespeicherte Berichte bis
+  1.0.9 (Altform) in beiden Sprachen um; englisch „Runtime effect Theft lock set: 2“. Referenzbilder
+  `wochenbericht_hell/dunkel` neu (das Beispiel trägt die Altform).
+- **Neue Schutztests** (`ui/…/NachtestSechsTest.kt`; `Erzeugerproben.alle()`/`zustaende()` erweitert):
+  `NachtestSechsNutzlastTest` – die gemeldeten Werte; jeder Nutzlast-Wert jeder Ereignisart über die echten
+  Erzeuger bzw. ihre Konstanten (Konten, Bluetooth, SIM-Frist, Leihnutzer, ADB-Phase, Sicherheitsprotokoll-Herkunft,
+  Gerätestart, Rollen, alle Befunde der Kettenprüfung aus dem Quelltext, Einzelheiten von USB/App/Tracker) in
+  Meldungsdetail und Benachrichtigung englisch, deutsch wörtlich; jedes beschriftete Nutzlast-Feld ist als roh, frei
+  oder aufgezählt eingeordnet (ein neues Feld ohne Einordnung wird rot). `NachtestSechsLaufzeitTest` – die
+  gemeldeten Zeilen; die Automaten werden **getrieben** (jede Zeile mit jedem Grund, Neustart-Anlässe in der
+  Boot-Spur) und im Wochenbericht (Hinweis, Zustand, Ausfall) geprüft; jede `Automatikbefehl.Zeile`/`Neustart` im
+  Quelltext von `kern/automatik` muss eine getriebene Probe haben; die Zeilen-Literale von `:laufzeit`, `:app`,
+  `:daten` und die Ablehnungsgründe des Änderungspfads englisch. `NachtestSechsWirkungTest` – jeder Besitzer und
+  jede Richtung, Neu- und Altform, en/de. `WochenberichtTest` (`:kern`) für `Besitzer.wirkung`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

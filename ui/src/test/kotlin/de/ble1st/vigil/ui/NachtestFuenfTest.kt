@@ -151,6 +151,9 @@ internal object Erzeugerproben {
         }
         addAll(fremdhand())
         addAll(sonstige())
+        // H-1/H-2 (Nachtest 6, `NachtestSechsTest.kt`): jeder Nutzlast-Wert der Erzeuger, die Ereignisse der Automaten.
+        addAll(Nutzlastproben.alle())
+        addAll(Laufzeitproben.ereignisse())
         // Jede Art auch ohne freien Text (Titel und Wochenbericht-Zeile jeder Art).
         Ereignisart.entries.forEach { add(ereignis(it, Waechter.SOLL_ABGLEICH, mapOf(NAME to "Photo"))) }
     }
@@ -246,11 +249,18 @@ internal object Erzeugerproben {
         }.distinct()
     }
 
-    /** `u.zustand(waechter, "…")`/`u.ausfall(waechter, "…")` der Wächter-Quelltexte, Platzhalter mit einem Wert. */
+    /**
+     * `u.zustand(waechter, "…")`/`u.ausfall(waechter, "…")` der Wächter-Quelltexte, Platzhalter mit einem Wert; seit
+     * H-2 (Nachtest 6) dazu jede Zeile der getriebenen Automaten samt Gründen und die Zeilen der Laufzeit- und
+     * App-Erzeuger ([Laufzeitproben]).
+     */
     fun zustaende(): List<String> =
-        File("../kern/src/main/kotlin/de/ble1st/vigil/kern/waechter").listFiles().orEmpty()
-            .filter { it.extension == "kt" }
-            .flatMap { f -> AUFRUF.findAll(f.readText()).map { mitWerten(it.groupValues[1]) }.toList() }.distinct()
+        (
+            File("../kern/src/main/kotlin/de/ble1st/vigil/kern/waechter").listFiles().orEmpty()
+                .filter { it.extension == "kt" }
+                .flatMap { f -> AUFRUF.findAll(f.readText()).map { mitWerten(it.groupValues[1]) }.toList() } +
+                Laufzeitproben.texte() + Laufzeitproben.quelltexte()
+            ).distinct()
 
     private val AUFRUF = Regex("""\b(?:u\.)?(?:zustand|ausfall)\(\s*waechter\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)""")
 

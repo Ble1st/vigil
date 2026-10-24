@@ -1,5 +1,11 @@
 # Stand Vigil
 
+**Feature-Runde 1.1.0 (25.10.2026, in Arbeit, Details `CHANGELOG.md` „1.1.0 (in Arbeit)“):** Restbefunde des
+Emulator-Nachtests 6 (`GERAETETEST-EMULATOR-2026-10-24.md`, H-1…H-3) behoben – Nutzlast-Werte im Meldungsdetail
+übersetzt (H-1, `Detailfelder.zeilen`), alle Zeilen der Automaten und der Laufzeit mit Vorlagen und getriebenen
+Erzeuger-Proben (H-2), Laufzeitwirkungen im Wochenbericht mit Anzeigenamen (H-3, `Besitzer.wirkung`); **nicht** am
+Emulator nachgeprüft.
+
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
 Sprach-Durchgang – „; “ als Listentrenner der Kern-Übersetzung (Ausweg-Benachrichtigung ganz englisch, G-1),
@@ -160,6 +166,19 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – 1.1.0 (in Arbeit) – 25.10.2026
+
+- Nachtest 6 (1.0.9): G-1…G-3 am Emulator bestätigt, kein Absturz, keine Rückschritte; neu H-1, H-2 (niedrig), H-3
+  (sehr niedrig), nur Sprache/Wortlaut.
+- **H-1:** feste Nutzlast-Werte (`richtung`, `frist`, `schritt`) und Befunde der Kettenprüfung als Vorlagen;
+  Meldungsdetail über `Detailfelder.zeilen`; en „Detail: Package: …“ in Mitteilungen.
+- **H-2:** Vorlagen für jede Zeile der Automaten (SIM, Offline, Netzweg, Neustarts) samt Gründen, für den
+  `AutomatikAusfuehrer`, die Ablehnungsgründe des Änderungspfads und Kachel/Kiosk/Nutzer in `:app`; vorn in
+  `KERNMUSTER`.
+- **H-3:** `Besitzer.wirkung` (`:kern`, nur Berichtstext), Altform gespeicherter Berichte in der Seite umgeschrieben.
+- Schutz: `NachtestSechsTest` (getriebene Automaten, Quelltext-Abgleich, jeder Nutzlast-Wert), `Erzeugerproben`
+  erweitert; Prüfanweisungen im Bericht, Abschnitt „Umsetzung in 1.1.0“.
 
 ### Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) – Version 1.0.9 – 24.10.2026
 

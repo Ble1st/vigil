@@ -283,7 +283,7 @@ class NachtestVierTrennerTest {
         assertEquals("Events: 75 (danger 4 · warning 39 · notice 32)", englisch(zeile))
         // E-1 bleibt: „Paket {}“ schluckt die folgenden Teile nicht.
         assertEquals(
-            "Package com.x · Source: no installer (installed manually)",
+            "Package: com.x · Source: no installer (installed manually)",
             englisch("Paket com.x · Quelle: kein Installer (von Hand installiert)"),
         )
     }

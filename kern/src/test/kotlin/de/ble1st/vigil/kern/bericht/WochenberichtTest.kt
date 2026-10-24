@@ -1,5 +1,6 @@
 package de.ble1st.vigil.kern.bericht
 
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
@@ -180,7 +181,8 @@ class WochenberichtTest {
         val texte = form.abschnitte.associate { it.titel to it.zeilen }
         assertTrue(texte.getValue(Berichtsformen.PROTOKOLL).contains("Stufe: ALLTAG"))
         assertTrue(texte.getValue(Berichtsformen.KIOSK).first().contains("gestartet: 1 · beendet: 1"))
-        assertTrue(texte.getValue(Berichtsformen.GEZAEHLT).contains("Laufzeitwirkung kiosk setzen: 2"))
+        // H-3 (Emulator-Nachtest 6): Anzeigename statt Zählschlüssel „kiosk setzen“.
+        assertTrue(texte.getValue(Berichtsformen.GEZAEHLT).contains("Laufzeitwirkung Kiosk-Sperren gesetzt: 2"))
         // Hinweise der Woche: nur die HINWEIS-Art (Uhr), nicht die GEFAHR (ADB).
         val hinweise = texte.getValue(Berichtsformen.HINWEISE)
         assertEquals(1, hinweise.size)
@@ -206,5 +208,24 @@ class WochenberichtTest {
         val doppelt = b.copy(hinweise = listOf(gruppe))
         val h = Berichtsformen.aus(doppelt, vonHand = true).abschnitte.single { it.titel == Berichtsformen.HINWEISE }
         assertEquals(listOf("Sicherheitsprotokoll: ADB-Shell (2×)"), h.zeilen)
+    }
+
+    /**
+     * H-3 (Emulator-Nachtest 6, 24.10.2026): jede gezählte Laufzeitwirkung mit Anzeigenamen; der Zählschlüssel
+     * (`Laufzeitpfad.zaehlschluessel`) bleibt gespeichert, unbekannte Schlüssel bleiben stehen.
+     */
+    @Test
+    fun `H-3 Laufzeitwirkungen im Bericht mit Anzeigenamen, unbekannte Schluessel unveraendert`() {
+        val schluessel = Besitzer.ALLE.flatMap { listOf("$it ${Besitzer.SETZEN}", "$it ${Besitzer.ZURUECKNEHMEN}") }
+        val namen = schluessel.map(Besitzer::wirkung)
+        assertEquals(schluessel.size, namen.toSet().size)
+        namen.forEach { assertFalse("_" in it || it.endsWith(Besitzer.SETZEN)) { it } }
+        assertEquals("Diebstahl-Sperre gesetzt", Besitzer.wirkung("diebstahl_sperre setzen"))
+        assertEquals("WLAN-Sperre ausgesetzt (Netzweg)", Besitzer.wirkung("netzweg zurücknehmen"))
+        assertEquals("fremd setzen", Besitzer.wirkung("fremd setzen"))
+        val f = fakten().copy(wirkungen = mapOf("usb_autosperre zurücknehmen" to 4L))
+        val b = Wochenberichte.erstellen(kette(emptyList()), f)
+        val gezaehlt = Berichtsformen.aus(b, vonHand = true).abschnitte.single { it.titel == Berichtsformen.GEZAEHLT }
+        assertEquals(listOf("Laufzeitwirkung USB-Auto-Sperre zurückgenommen: 4"), gezaehlt.zeilen)
     }
 }

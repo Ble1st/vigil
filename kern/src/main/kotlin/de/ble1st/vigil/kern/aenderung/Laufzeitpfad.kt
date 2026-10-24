@@ -382,7 +382,8 @@ class Laufzeitpfad(
         val NETZWEG_AUSSETZBAR: Set<KatalogId> = setOf(KatalogId("wifi_state"))
 
         /** E-77-Zählschlüssel: „‹Besitzer› setzen|zurücknehmen“. */
-        fun zaehlschluessel(a: Auftrag.Laufzeit): String = "${a.besitzer} ${if (a.an) "setzen" else "zurücknehmen"}"
+        fun zaehlschluessel(a: Auftrag.Laufzeit): String =
+            "${a.besitzer} ${if (a.an) Besitzer.SETZEN else Besitzer.ZURUECKNEHMEN}"
 
         fun beschreibung(a: Auftrag.Laufzeit): String =
             "Laufzeit ${a.besitzer} ${if (a.an) "setzen" else "zurücknehmen"} ${a.ziele.sorted()}"

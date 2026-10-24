@@ -27,6 +27,7 @@ import de.ble1st.vigil.design.VigilAbstand
 import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.bericht.Berichtsform
 import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.ui.R
@@ -177,11 +178,12 @@ object Berichttexte {
     fun zeile(t: String, k: (String) -> String): String = zeile(t, null, k)
 
     /**
-     * Die Zeile [t] in der Sprache von [k]. [abschnitt] (Überschrift, deutsch): im Abschnitt „Wächter“ gibt es keine
+     * Die Zeile [roh] in der Sprache von [k]. [abschnitt] (Überschrift, deutsch): im Abschnitt „Wächter“ gibt es keine
      * Zählzeilen – „Zustand – Quelle: Grundlinie gesetzt: 3“ endet nur zufällig auf eine Zahl (G-2).
      */
     @Suppress("ReturnCount") // je Zeilenform (Zustand, Zählzeile, ganz, Quelle: Text) ein eigener Ausgang
-    fun zeile(t: String, abschnitt: String?, k: (String) -> String): String {
+    fun zeile(roh: String, abschnitt: String?, k: (String) -> String): String {
+        val t = wirkung(roh)
         val anzahl = ANZAHL.find(t)
         val rumpf = anzahl?.let { t.substring(0, it.range.first) } ?: t
         val rest = anzahl?.value.orEmpty()
@@ -211,6 +213,17 @@ object Berichttexte {
         return "${k(teile.first)}: ${k(teile.second)}$rest"
     }
 
+    /**
+     * **H-3 (Emulator-Nachtest 6, 24.10.2026):** gespeicherte Berichte bis 1.0.9 tragen den Zählschlüssel der
+     * Laufzeitwirkung („Laufzeitwirkung diebstahl_sperre setzen: 2“) – in beiden Sprachen auf den Anzeigenamen
+     * umschreiben wie ein neuer Bericht ([Besitzer.wirkung]: „Laufzeitwirkung Diebstahl-Sperre gesetzt: 2“).
+     */
+    private fun wirkung(t: String): String = WIRKUNG_ALT.matchEntire(t)?.let { m ->
+        "Laufzeitwirkung ${Besitzer.wirkung(m.groupValues[1])}: ${m.groupValues[2]}"
+    } ?: t
+
+    private val WIRKUNG_ALT =
+        Regex("""Laufzeitwirkung ([a-z_]+ (?:${Besitzer.SETZEN}|${Besitzer.ZURUECKNEHMEN})): (\d+)""")
     private const val ZUSTAND = " (Zustand): "
     private const val ZUSTAND_WORT = "Zustand"
 }

@@ -261,6 +261,42 @@ object Besitzer {
 
     /** Alle Besitzer (der Ausführer liest jede Liste in die Lage). */
     val ALLE: List<String> = listOf(USB_AUTOSPERRE, DIEBSTAHL_SPERRE, NETZWEG, KIOSK)
+
+    /**
+     * **H-3 (Emulator-Nachtest 6, 24.10.2026): Anzeigename einer gezählten Laufzeitwirkung** (Wochenbericht „Nur
+     * gezählt“) statt des Zählschlüssels „‹Besitzer› setzen|zurücknehmen“ (`Laufzeitpfad.zaehlschluessel`, im
+     * Zählerstand gespeichert – nie ändern): „Diebstahl-Sperre gesetzt“, „WLAN-Sperre ausgesetzt (Netzweg)“. Beim
+     * Netzweg heißt „zurücknehmen“ aussetzen und „setzen“ wieder wirksam. Ein unbekannter Schlüssel bleibt stehen.
+     */
+    fun wirkung(schluessel: String): String {
+        val besitzer = schluessel.substringBeforeLast(' ')
+        val an = when (schluessel.substringAfterLast(' ')) {
+            SETZEN -> true
+            ZURUECKNEHMEN -> false
+            else -> null
+        }
+        // Anzeigenamen der Besitzer mit Restriktionen (der Netzweg setzt aus statt zu setzen).
+        val name = when (besitzer) {
+            USB_AUTOSPERRE -> "USB-Auto-Sperre"
+            DIEBSTAHL_SPERRE -> "Diebstahl-Sperre"
+            KIOSK -> "Kiosk-Sperren"
+            else -> null
+        }
+        return when {
+            an == null -> schluessel
+            besitzer == NETZWEG -> if (an) NETZWEG_WIEDER else NETZWEG_AUSGESETZT
+            name == null -> schluessel
+            an -> "$name gesetzt"
+            else -> "$name zurückgenommen"
+        }
+    }
+
+    private const val NETZWEG_WIEDER = "WLAN-Sperre wieder wirksam (Netzweg)"
+    private const val NETZWEG_AUSGESETZT = "WLAN-Sperre ausgesetzt (Netzweg)"
+
+    /** Die Verben des Zählschlüssels (`Laufzeitpfad.zaehlschluessel`). */
+    const val SETZEN: String = "setzen"
+    const val ZURUECKNEHMEN: String = "zurücknehmen"
 }
 
 /** Port: die Besitzlisten (`:daten/Besitzlisten`). Unlesbar ⇒ Fehler (dann wird nichts gelockert). */
