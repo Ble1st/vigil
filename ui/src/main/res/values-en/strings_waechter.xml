@@ -51,11 +51,11 @@
     <string name="w_b_install_erlaubnis">Reports when a foreign app may “Install unknown apps”.</string>
     <string name="w_b_adb">Reports enabled USB debugging. Before the end of setup only as a notice, afterwards as danger.</string>
     <string name="w_b_nutzer_ca">Reports new user certificates (CA) – they allow encrypted traffic to be read.</string>
-    <string name="w_b_sicherheitsprotokoll">Evaluates Android’s security log (only with “Security Log” in target).</string>
+    <string name="w_b_sicherheitsprotokoll">Evaluates Android’s security log (only with “Security log” in target).</string>
     <string name="w_b_standard_apps">Reports a change of the default app for SMS, phone, browser, assistant or home screen.</string>
     <string name="w_b_zero_trust">Suspends every newly installed app until you approve it with your PIN (only with Zero Trust in target; never retroactively).</string>
     <string name="w_b_app_pruefung">Checks third-party apps for conspicuities: installed without an app store, without a launcher icon, special permissions, new permissions after an update.</string>
-    <string name="w_b_berechtigungen">Revokes dangerous permissions from conspicuous apps (only with the permission watchdog in target). Never grants a permission.</string>
+    <string name="w_b_berechtigungen">Revokes dangerous permissions from suspicious apps (only with the permission watchdog in target). Never grants a permission.</string>
     <string name="w_b_auto_revoke">Shows whether Android itself revokes permissions of unused apps (state only).</string>
     <string name="w_b_kennungen">Notes changes to device name, Bluetooth name and visibility, private DNS and captive portal (notice).</string>
     <string name="w_b_konten">Reports added and removed accounts.</string>
@@ -97,7 +97,7 @@
     <string name="m_passiert">What happened</string>
     <string name="m_was_tun">What to do</string>
     <string name="m_daten">Detail data</string>
-    <!-- B-7: baseline in the guard detail (Grundlinientexte.kt) -->
+    <!-- B-7: baseline in the watchdog detail (Grundlinientexte.kt) -->
     <string name="w_gl_adb">USB debugging on</string>
     <string name="w_gl_entwickler">Developer options on</string>
     <string name="w_gl_sperre_ja">Screen lock set up</string>

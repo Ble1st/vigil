@@ -11,6 +11,7 @@
     <!-- Public version (lock screen): without package names, without details. -->
     <string name="melder_oeffentlich_gefahr">Vigil: Danger detected</string>
     <string name="melder_oeffentlich_warnung">Vigil: Warning</string>
+    <string name="melder_oeffentlich_bericht">Vigil: Report</string>
     <string name="melder_oeffentlich_text">Unlock to see details.</string>
 
     <string name="melder_ausfall">Failure: %1$s</string>

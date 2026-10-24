@@ -13,23 +13,27 @@ import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.ports.Appstand
 
-/** Woher eine App kam (Warden `AppScanner.isSideloadInstaller`, `TRUSTED_STORES`). */
-enum class Appquelle {
+/**
+ * Woher eine App kam (Warden `AppScanner.isSideloadInstaller`, `TRUSTED_STORES`). [text] ist der Klartext in den
+ * Einzelheiten einer Meldung ([Appdetail]; E-1, Emulator-Nachtest 3 24.10.2026: vorher der Enum-Name `sideload`) –
+ * wörtlich wie die Seite Apps (`apps_quelle_*`).
+ */
+enum class Appquelle(val text: String) {
     /** Ein bekannter App-Store (Play, F-Droid, …). */
-    STORE,
+    STORE("App-Store"),
 
     /** Von Hand: kein Installer, Paketinstaller/adb, oder Android meldet „lokale/heruntergeladene Datei“. */
-    SIDELOAD,
+    SIDELOAD("von Hand installiert"),
 
     /** Ein anderer, unbekannter Installer (z. B. Umzugs-App) – bewusst **kein** Sideload (Warden). */
-    ANDERE,
+    ANDERE("anderer Installer"),
 
     /**
      * B-2 (Emulatortest 23.10.2026): vorinstallierte System-App (Systemabbild, `FLAG_SYSTEM`) ohne Installer bzw. nur
      * von Paketinstaller/adb aktualisiert – vorher als „von Hand installiert“ angezeigt. Kein Befund (System-Apps
      * haben nie Befunde, [AppBewerter]); ein Update über einen App-Store bleibt [STORE].
      */
-    SYSTEM,
+    SYSTEM("vorinstalliert (System)"),
 }
 
 /**
@@ -68,15 +72,67 @@ data class App(
     val apks: List<String> = emptyList(),
 )
 
-/** Befunde der App-Prüfung #13/#14 (Warden `ScannedApp.suspicionFlags`, `checkRequestedPermissions`). */
-enum class Appbefund(val text: String) {
-    SIDELOAD("wurde ohne App-Store installiert"),
-    KEIN_STARTSYMBOL("hat kein Startsymbol"),
-    BEDIENUNGSHILFE("bringt eine Bedienungshilfe mit"),
-    OVERLAY("fordert „Über anderen Apps einblenden“ an"),
-    ADMIN("bringt einen Geräteadministrator mit"),
-    INSTALLIEREN("fordert „Unbekannte Apps installieren“ an"),
-    NEUE_RECHTE("fordert nach einem Update neue gefährliche Rechte an"),
+/**
+ * Befunde der App-Prüfung #13/#14 (Warden `ScannedApp.suspicionFlags`, `checkRequestedPermissions`). [text] steht im
+ * Satz der Meldung und im Entprell-Schlüssel (`befund`) – nie ändern; [kurz] ist der Stichpunkt in den Einzelheiten
+ * ([Appdetail], E-1: vorher der Enum-Name).
+ */
+enum class Appbefund(val text: String, val kurz: String) {
+    SIDELOAD("wurde ohne App-Store installiert", "ohne App-Store"),
+    KEIN_STARTSYMBOL("hat kein Startsymbol", "ohne Startsymbol"),
+    BEDIENUNGSHILFE("bringt eine Bedienungshilfe mit", "Bedienungshilfe"),
+    OVERLAY("fordert „Über anderen Apps einblenden“ an", "Über anderen Apps einblenden"),
+    ADMIN("bringt einen Geräteadministrator mit", "Geräteadministrator"),
+    INSTALLIEREN("fordert „Unbekannte Apps installieren“ an", "Unbekannte Apps installieren"),
+    NEUE_RECHTE("fordert nach einem Update neue gefährliche Rechte an", "neue gefährliche Rechte"),
+}
+
+/**
+ * **E-1 (Emulator-Nachtest 3, 24.10.2026): Einzelheiten einer Meldung `APP_AUFFAELLIG`** (Nutzlast `detail`). Bis
+ * 1.0.6 standen dort das Paket (doppelt: Meldetexte setzt `Paket …` aus `paket` davor), die Quelle als Enum-Name und
+ * die Befunde als Enum-Namen (`Paket p · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY`) – auch deutsch. Jetzt
+ * Klartext ohne Paket: `Quelle: kein Installer (von Hand installiert) · Befunde: ohne App-Store, …`. Die Oberfläche
+ * übersetzt die Teile über die Kern-Vorlagen; [lesbar] bringt gespeicherte Zeilen der Altform (Protokoll, nie
+ * umgeschrieben) beim **Anzeigen** in dieselbe Form. Entprell-Schlüssel und Merkmal hängen nicht am Detail.
+ */
+object Appdetail {
+    /** Die Einzelheiten zu [a] mit [befunde] und den nach einem Update neu angeforderten Rechten [neueRechte]. */
+    fun text(a: App, befunde: Set<Appbefund>, neueRechte: Set<String>): String = listOfNotNull(
+        quelle(a.installer, a.quelle),
+        befunde(befunde),
+        neueRechte.takeIf { it.isNotEmpty() }?.let { r -> rechte(r.joinToString { AppBewerter.kurz(it) }) },
+    ).joinToString(TRENNER)
+
+    /**
+     * Altform bis 1.0.6 → heutige Form, Teil für Teil; ein Teil, der nicht passt, bleibt wörtlich (nie ein falscher
+     * Text). Das Paket fällt weg (steht in `paket`).
+     */
+    fun lesbar(detail: String): String = detail.split(TRENNER).mapNotNull { teil ->
+        ALT_QUELLE.matchEntire(teil)?.let { m ->
+            val q = Appquelle.entries.firstOrNull { it.name.lowercase() == m.groupValues[2] }
+            q?.let { quelle(m.groupValues[1].takeIf { i -> i != ALT_KEINE }, it) }
+        } ?: ALT_BEFUNDE.matchEntire(teil)?.let { m ->
+            val namen = m.groupValues[1].split(", ")
+            val b = namen.mapNotNull { n -> Appbefund.entries.firstOrNull { it.name == n } }
+            b.takeIf { it.size == namen.size }?.let { befunde(it.toSet()) }
+        } ?: ALT_RECHTE.matchEntire(teil)?.let { rechte(it.groupValues[1]) }
+            ?: teil.takeUnless { ALT_PAKET.matches(it) }
+    }.joinToString(TRENNER)
+
+    private fun quelle(installer: String?, q: Appquelle) = "Quelle: ${installer ?: KEIN_INSTALLER} (${q.text})"
+
+    private fun befunde(b: Set<Appbefund>) = "Befunde: ${b.sorted().joinToString { it.kurz }}"
+
+    private fun rechte(r: String) = "neu angefordert: $r"
+
+    /** Ohne Installer (adb, Datei) – Klartext statt der Altform „keine“. */
+    const val KEIN_INSTALLER: String = "kein Installer"
+    private const val TRENNER = " · "
+    private const val ALT_KEINE = "keine"
+    private val ALT_QUELLE = Regex("Quelle (.+) \\(([a-z]+)\\)")
+    private val ALT_BEFUNDE = Regex("Befunde ([A-Z_, ]+)")
+    private val ALT_RECHTE = Regex("neu angefordert (.+)")
+    private val ALT_PAKET = Regex("Paket \\S+")
 }
 
 /** Der Bewerter der App-Prüfung (rein). System-Apps haben nie Befunde (Warden: ~300 Fehlalarme ohne diese Regel). */
@@ -303,13 +359,8 @@ class AppPruefungWaechter(
 
     private fun ereignis(a: App, befunde: Set<Appbefund>, alt: String?): Ereignis {
         val neueRechte = alt?.let(Appmerkmal::lesen)?.let { AppBewerter.neueRechte(a, it.rechte) }.orEmpty()
-        val detail = listOfNotNull(
-            "Paket ${a.paket}",
-            "Quelle ${a.installer ?: "keine"} (${a.quelle.name.lowercase()})",
-            "Befunde ${befunde.sorted().joinToString { it.name }}",
-            neueRechte.takeIf { it.isNotEmpty() }
-                ?.let { r -> "neu angefordert ${r.joinToString { AppBewerter.kurz(it) }}" },
-        ).joinToString(" · ")
+        // E-1: Klartext ohne Paket und Enum-Namen; `befund` (Entprell-Schlüssel, Benachrichtigungsnummer) unverändert.
+        val detail = Appdetail.text(a, befunde, neueRechte)
         val nutzlast = mapOf(
             PAKET to a.paket,
             NAME to a.name,

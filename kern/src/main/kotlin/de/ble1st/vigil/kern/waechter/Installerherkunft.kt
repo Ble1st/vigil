@@ -228,8 +228,8 @@ class InstallerHerkunftWaechter(
         } else {
             "Installer ${HerkunftBewerter.anzeige(a.herkunft.installiert)}"
         }
+        // E-1 (Nachtest 3): ohne „Paket …“ – Meldetexte setzt das Paket aus `paket` davor (vorher doppelt).
         val detail = listOfNotNull(
-            "Paket ${a.paket}",
             installer,
             a.herkunft.angestossen?.let { "angestoßen von $it" },
             a.herkunft.ursprung?.let { "Ursprung $it" },

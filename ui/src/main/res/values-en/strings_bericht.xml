@@ -12,7 +12,7 @@
     <string name="wb_von_hand">Created manually (without notification).</string>
     <string name="wb_verlauf">Previous reports</string>
     <string name="wb_verlauf_zeile">%1$s: %2$s</string>
-    <!-- Network log (#58, E-14, Expert) on the page Security Log -->
+    <!-- Network log (#58, E-14, Expert) on the page Security log -->
     <string name="np_titel">Network log (Expert)</string>
     <string name="np_art_dns">DNS</string>
     <string name="np_art_verbindung">Connection</string>

@@ -58,7 +58,7 @@ object Benachrichtigungstexte {
      * „Richtlinien auto_time“). Passt kein Feld, bleibt das Kern-Detail übersetzt stehen.
      */
     private fun detail(r: Resources, e: Ereignis, kern: String, k: (String) -> String): String {
-        val felder = e.nutzlast.filter { (s, v) -> s in DETAILFELDER && v.isNotEmpty() && v in kern }
+        val felder = Meldetexte.anzeigeNutzlast(e).filter { (s, v) -> s in DETAILFELDER && v.isNotEmpty() && v in kern }
             .entries.sortedBy { kern.indexOf(it.value) }
         if (felder.isEmpty()) return k(kern)
         return felder.joinToString(TRENNER) { (s, v) ->

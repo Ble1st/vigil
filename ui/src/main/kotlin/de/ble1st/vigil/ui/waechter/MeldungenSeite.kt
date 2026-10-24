@@ -228,7 +228,8 @@ private fun MeldungDetail(m: Meldung, onSchliessen: () -> Unit) {
                     stringResource(R.string.m_daten_quelle, quelleText(m.ereignis.quelle)),
                     stringResource(R.string.m_daten_zeit, zeit(m.wandMs)),
                 )
-                val felder = m.ereignis.nutzlast.map { (k, v) ->
+                // E-1: Einzelheiten ohne wiederholtes Paket, Altform der App-Prüfung als Klartext (Meldetexte).
+                val felder = Meldetexte.anzeigeNutzlast(m.ereignis).map { (k, v) ->
                     val name = Detailfelder.feld(k)?.let { stringResource(it) } ?: k
                     stringResource(R.string.m_daten_feld, name, kern(v))
                 }

@@ -21,17 +21,27 @@ import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.waechter.App
+import de.ble1st.vigil.kern.waechter.Appbefund
+import de.ble1st.vigil.kern.waechter.Appdetail
+import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Bootregel
 import de.ble1st.vigil.kern.waechter.BootspurBewerter
+import de.ble1st.vigil.kern.waechter.DisplaysperreBewerter
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.HerkunftBewerter
 import de.ble1st.vigil.kern.waechter.Kennung
 import de.ble1st.vigil.kern.waechter.Kennungen
+import de.ble1st.vigil.kern.waechter.SicherheitslogBewerter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
+import de.ble1st.vigil.kern.waechter.Sperrlage
+import de.ble1st.vigil.kern.waechter.Sperrstufe
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.einstellungen.Betriebsbild
 import de.ble1st.vigil.ui.einstellungen.InfoInhalt
+import de.ble1st.vigil.ui.gemeinsam.KERNEINZAHL
 import de.ble1st.vigil.ui.gemeinsam.KERNMUSTER
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
@@ -212,6 +222,20 @@ class KernuebersetzungDeutschTest {
     }
 
     @Test
+    fun `E-2 Einzahl-Ressourcen - deutsch woertlich die Vorlage, Zaehler-Stelle vorhanden`() {
+        val vorlagen = KERNMUSTER.associate { (v, r) -> r to v }
+        assertTrue(KERNEINZAHL.size >= 30)
+        KERNEINZAHL.forEach { (res, einzahl) ->
+            val (stelle, eins) = einzahl
+            val vorlage = checkNotNull(vorlagen[res]) { "Einzahl ohne Vorlage: $res" }
+            val n = vorlage.split("{}").size - 1
+            assertTrue(vorlage, stelle in 0 until n)
+            val werte = Array(n) { "W$it" }
+            assertEquals(vorlage, Kontext.getString(res, *werte), Kontext.getString(eins, *werte))
+        }
+    }
+
+    @Test
     fun `Vorlagen eindeutig und jede erreichbar - keine fruehere Vorlage verdeckt eine spaetere`() {
         val muster = Kernuebersetzung.muster
         assertEquals(KERNMUSTER.size, KERNMUSTER.map { it.first }.toSet().size)
@@ -249,6 +273,31 @@ class KernuebersetzungDeutschTest {
             assertEquals("$art", Meldetexte.fuer(e), Benachrichtigungstexte.meldung(Kontext.resources, e))
         }
         listOf("Sicherheitspatch veraltet", "Ansehen", "Grundlinie nicht lesbar", "Neue App pausiert: Foto")
+            .forEach { assertEquals(it, Benachrichtigungstexte.text(Kontext.resources, it)) }
+    }
+
+    @Test
+    fun `E-1 deutsche Einzelheiten der auffaelligen App - Klartext, Paket einmal, auch fuer die Altform`() {
+        val alt = Ereignis(
+            Ereignisart.APP_AUFFAELLIG, 1, 1, Waechter.APP_PRUEFUNG.titel,
+            mapOf(
+                "paket" to "de.ble1st.vigil.testapp", "name" to "Vigil-Testapp", "befund" to Appbefund.SIDELOAD.text,
+                "detail" to "Paket de.ble1st.vigil.testapp · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY, " +
+                    "INSTALLIEREN",
+            ),
+        )
+        assertEquals(
+            "Paket de.ble1st.vigil.testapp · Quelle: kein Installer (von Hand installiert) · " +
+                "Befunde: ohne App-Store, Über anderen Apps einblenden, Unbekannte Apps installieren",
+            Benachrichtigungstexte.meldung(Kontext.resources, alt).detail,
+        )
+        // Die Nummer der Benachrichtigung (Entprell-Schlüssel) hängt nicht am Detail – keine Doppelmeldung.
+        assertEquals(alt.schluessel, alt.copy(nutzlast = alt.nutzlast - "detail").schluessel)
+    }
+
+    @Test
+    fun `E-2 deutscher Wochenbericht - ein Waechter ausgefallen bleibt woertlich`() {
+        listOf("1 Wächter ausgefallen", "2 Wächter ausgefallen", "Wächter")
             .forEach { assertEquals(it, Benachrichtigungstexte.text(Kontext.resources, it)) }
     }
 
@@ -473,7 +522,160 @@ class KernuebersetzungKlassenTest {
         )
     }
 
+    @Test
+    fun `E-1 Einzelheiten jeder Meldungsart - englisch ohne deutsche Reste, ohne Enum-Namen, Paket nur einmal`() {
+        val paket = PROBEPAKET
+        val proben = einzelheitenProben(paket)
+        val paare = proben.flatMap { (art, details) ->
+            details.flatMap { d ->
+                val n = art.pflicht.associateWith { "x" } + mapOf("paket" to paket, "detail" to d)
+                val e = Ereignis(art, 1, 1, "Quelle", n)
+                val de = Meldetexte.fuer(e).detail.orEmpty()
+                val en = Benachrichtigungstexte.meldung(Kontext.resources, e).detail.orEmpty()
+                val seite = englisch(Meldetexte.einzelheiten(e).orEmpty())
+                listOf(de, en, seite).forEach { t ->
+                    assertTrue("Enum-Name in „$t“ ($art, „$d“)", ENUM.findAll(t).none { it.value !in ROH_ERLAUBT })
+                    assertTrue("Paket doppelt in „$t“", t.split(paket).size <= 2)
+                }
+                listOf("$art $d" to en, "$art $d" to seite)
+            }
+        }
+        pruefeAlle(paare)
+        val e = Ereignis(
+            Ereignisart.APP_AUFFAELLIG, 1, 1, "Q",
+            mapOf("paket" to paket, "befund" to "x", "detail" to proben.getValue(Ereignisart.APP_AUFFAELLIG)[4]),
+        )
+        assertEquals(
+            "Package: $paket · Details: Source: no installer (installed manually) · Findings: no app store, " +
+                "Display over other apps, Install unknown apps",
+            Benachrichtigungstexte.meldung(Kontext.resources, e).detail,
+        )
+    }
+
+    @Test
+    fun `E-1 Klasse - kein Erzeuger baut Enum-Namen oder toString in Einzelheiten ein`() {
+        val quellen = listOf("kern", "laufzeit", "waechter", "app").flatMap { m ->
+            File("../$m/src/main").walkTopDown().filter { it.extension == "kt" }.toList()
+        }
+        val funde = quellen.flatMap { f ->
+            val zeilen = f.readLines()
+            zeilen.indices.filter { DETAIL_ZUWEISUNG.containsMatchIn(zeilen[it]) }.mapNotNull { i ->
+                // Die Anweisung bis zur nächsten Leerzeile bzw. höchstens acht Zeilen.
+                val stueck = zeilen.drop(i).take(8).takeWhile { it.isNotBlank() }.joinToString("\n")
+                ROHNAME.find(stueck)?.let { "${f.name}:${i + 1}: ${it.value}" }
+            }
+        }
+        assertTrue("Enum-Name/toString in Einzelheiten:\n" + funde.joinToString("\n"), funde.isEmpty())
+        assertTrue(ROHNAME.containsMatchIn("\"Befunde ${'$'}{befunde.sorted().joinToString { it.name }}\""))
+    }
+
+    @Test
+    fun `E-2 Zahlen-Vorlagen - mit einer 1 englisch die Einzahl, auch Watchdog statt Guard`() {
+        val reste = KERNMUSTER.map { it.first }.filter { "{}" in it }.flatMap { vorlage ->
+            val n = vorlage.split("{}").size - 1
+            val einzeln = (0 until n).map { i -> List(n) { j -> if (j == i) "1" else "2" } }
+            val belegungen = listOf(List(n) { "1" }) + einzeln
+            belegungen.mapNotNull { werte ->
+                var k = 0
+                val deutsch = Regex("\\{\\}").replace(vorlage) { werte[k++] }
+                val en = englisch(deutsch)
+                mehrzahlNachEins(en)?.let { "„$en“ ⇐ „$deutsch“ ($it)" }
+            }
+        }.distinct()
+        assertTrue("${reste.size} Mehrzahl nach 1:\n" + reste.joinToString("\n"), reste.isEmpty())
+        assertEquals("1 watchdog failed", englisch("1 Wächter ausgefallen"))
+        assertEquals("2 watchdogs failed", englisch("2 Wächter ausgefallen"))
+        assertEquals("Watchdogs", englisch("Wächter"))
+        assertTrue(mehrzahlNachEins("1 guards failed") != null && mehrzahlNachEins("1 of them is ok") == null)
+    }
+
+    @Test
+    fun `E-2 Begriffe - englische Oberflaeche einheitlich watchdog und suspicious`() {
+        val dateien = listOf("ui", "laufzeit", "app", "design").flatMap { m ->
+            File("../$m/src/main/res/values-en").listFiles().orEmpty().filter { it.extension == "xml" }
+        }
+        assertTrue(dateien.size > 20)
+        val texte = dateien.flatMap { f -> RESSOURCE.findAll(f.readText()).map { "${f.name}: ${it.groupValues[1]}" } }
+        val falsch = texte.filter { UNEINHEITLICH.containsMatchIn(it.substringAfter(": ")) }
+        assertTrue("uneinheitliche Begriffe:\n" + falsch.joinToString("\n"), falsch.isEmpty())
+        assertEquals("Suspicious app", Kontext.getString(Reaktionstexte.art(Ereignisart.APP_AUFFAELLIG)))
+    }
+
     private companion object {
+        const val PROBEPAKET = "com.fremd.app"
+
+        /** E-1: Einzelheiten wie die Erzeuger sie schreiben (heutige Form und gespeicherte Altform bis 1.0.6). */
+        fun einzelheitenProben(paket: String): Map<Ereignisart, List<String>> {
+            val app = App(paket, "Fremd-App", system = false, quelle = Appquelle.SIDELOAD)
+            val alle = Appbefund.entries.toSet()
+            return mapOf(
+                Ereignisart.APP_AUFFAELLIG to Appquelle.entries.map { q ->
+                    val a = app.copy(quelle = q, installer = "com.x".takeIf { q != Appquelle.SIDELOAD })
+                    Appdetail.text(a, alle, setOf("android.permission.CAMERA"))
+                } + listOf(
+                    "Paket $paket · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY, INSTALLIEREN",
+                    "Paket $paket · Quelle com.android.vending (store) · Befunde ${alle.joinToString { it.name }} · " +
+                        "neu angefordert CAMERA",
+                ),
+                Ereignisart.INSTALLER_AUFFAELLIG to listOf(
+                    "Installer ${HerkunftBewerter.anzeige(null)} · angestoßen von com.y · Ursprung https://example.org",
+                    "Installer com.a → com.b",
+                    "Paket $paket · Installer com.a",
+                ),
+                Ereignisart.TRACKER_NEU to
+                    listOf("Signaturen Firebase, Facebook", "Paket $paket · Signaturen Firebase"),
+                Ereignisart.SICHERHEITSPROTOKOLL to listOf(
+                    "Verwaltung: com.admin",
+                    "Richtlinie: ${SicherheitslogBewerter.KEINE_RICHTLINIE} · " +
+                        "Android-Schlüssel: no_usb, Verwaltung: com.admin",
+                    "Richtlinie: ${SicherheitslogBewerter.KEINE_RICHTLINIE} · Android-Schlüssel: ?",
+                ),
+                Ereignisart.DISPLAYSPERRE_SCHWAECHER to listOf(null, true, false).flatMap { sicher ->
+                    listOf(null, Sperrstufe.KEINE, Sperrstufe.MITTEL)
+                        .map { DisplaysperreBewerter.beschreiben(Sperrlage(sicher, it)) }
+                },
+                Ereignisart.USB_BEI_SPERRE to listOf(
+                    "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)",
+                    "USB-Datenverbindung bei gesperrtem Gerät, vertrautes Zubehör ‹ab12cd34› verbunden " +
+                        "(Kennung vom Host gesendet, nicht beweisend) – Neustart-Schutz bleibt wirksam",
+                ),
+                Ereignisart.DATENTRAEGER_EIN to listOf("UUID 1234-5678"),
+            )
+        }
+
+        /** E-1: ein roher Enum-Name (`SIDELOAD`, `NEUE_RECHTE`) in angezeigten Einzelheiten. */
+        val ENUM = Regex("\\b[A-Z][A-Z_]{3,}\\b")
+
+        /** Rohe Kennungen, die bewusst stehen bleiben (Kurzname eines Android-Rechts, UUID). */
+        val ROH_ERLAUBT = setOf("CAMERA", "UUID")
+
+        /** Zuweisung von Einzelheiten in Erzeuger-Quelltexten. */
+        val DETAIL_ZUWEISUNG = Regex("""\bDETAIL to\b|\bdetail = """)
+
+        /** Enum-Name oder `toString()` in einem Text. */
+        val ROHNAME = Regex("""\.name(\.lowercase\(\))?\}|\{ it\.name \}|\.toString\(\)""")
+
+        /** Eine Zeichenkette einer Ressource (`<string name="…">…</string>`). */
+        val RESSOURCE = Regex("""<string name="[^"]+">([^<]*)</string>""")
+
+        /** E-2: „guard(s)“ für einen Wächter, „conspicuous“ für eine auffällige App. */
+        val UNEINHEITLICH = Regex("(?i)\\bguards?\\b|conspicuous")
+
+        /** Wörter, an denen die Suche nach einer Mehrzahl hinter „1“ endet (Präpositionen, Verben). */
+        val HALT = setOf("of", "in", "at", "since", "while", "after", "for", "from", "than", "is", "was", "has", "to")
+
+        /** Wörter auf „s“, die keine Mehrzahl sind. */
+        val KEINE_MEHRZAHL = setOf("this", "its", "us", "yes", "plus", "status", "always", "dns", "carries")
+
+        /** Die erste Mehrzahl hinter einer alleinstehenden 1 („1 guards“), sonst `null`. */
+        fun mehrzahlNachEins(t: String): String? = Regex("""(?<![\w.:/-])1 ([A-Za-z][A-Za-z -]*)""").findAll(t)
+            .firstNotNullOfOrNull { m ->
+                m.groupValues[1].split(' ').filter { it.isNotEmpty() }.takeWhile { it.lowercase() !in HALT }.take(4)
+                    .firstOrNull { w ->
+                        w.length > 2 && w.endsWith("s") && !w.endsWith("ss") && w.lowercase() !in KEINE_MEHRZAHL
+                    }
+            }
+
         /** D-1: Aufrufe, die eine Benachrichtigung tragen, und ihre Argumente ohne Text (Stufe, Sache, Ziel). */
         val AUFRUFE = listOf("Mitteilung" to setOf(0, 1), "berichten" to setOf(2), "gefahrMelden" to setOf(0))
         val BENANNT = Regex("""^\s*([a-z][a-zA-Z]*)\s*=\s*""")
@@ -614,6 +816,32 @@ class NachtestSeitenEnglischTest {
             assertTrue(daten, daten.startsWith("Type: ${Kontext.getString(Reaktionstexte.art(e.art))}"))
             if ("reparatur" in e.nutzlast) assertTrue(daten, "Repair: " in daten && "Policies: auto_time" in daten)
             ohneReste(t, e.art.name, "reparatur", "type:")
+        }
+    }
+
+    @Test
+    fun `E-1 Meldungsdetail auffaellige App - Art wie Titel, Paket einmal, Einzelheiten englisch ohne Enum-Namen`() {
+        val paket = "de.ble1st.vigil.testapp"
+        val befund = listOf(Appbefund.SIDELOAD, Appbefund.OVERLAY, Appbefund.INSTALLIEREN)
+        listOf(
+            "Paket $paket · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY, INSTALLIEREN",
+            Appdetail.text(App(paket, "Vigil-Testapp", false, quelle = Appquelle.SIDELOAD), befund.toSet(), emptySet()),
+        ).forEach { detail ->
+            val e = Ereignis(
+                Ereignisart.APP_AUFFAELLIG, M4Beispiele.T, 1, Waechter.APP_PRUEFUNG.titel,
+                mapOf(
+                    "paket" to paket, "name" to "Vigil-Testapp",
+                    "befund" to befund.joinToString("; ") { it.text }, "detail" to detail,
+                ),
+            )
+            val m = Meldung(1, M4Beispiele.T, e)
+            val t = texte { MeldungenInhalt(MeldungenZustand(listOf(m), true, detail = m), {}, Meldungsaktionen()) }
+            val daten = t.single { it.startsWith("Type: ") }
+            assertTrue(daten, daten.startsWith("Type: Suspicious app"))
+            assertTrue(t.toString(), t.any { it.startsWith("Suspicious app: Vigil-Testapp") })
+            assertEquals(daten, 2, daten.split(paket).size)
+            assertTrue(daten, "Details: Source: no installer (installed manually) · Findings: no app store, " in daten)
+            ohneReste(t, "SIDELOAD", "OVERLAY", "INSTALLIEREN", "sideload", "Quelle", "Befunde", "Conspicuous")
         }
     }
 

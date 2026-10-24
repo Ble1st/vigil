@@ -4,7 +4,7 @@
     <string name="apps_filter_alle">All</string>
     <string name="apps_filter_abweichung">Mismatch</string>
     <string name="apps_filter_pausiert">Suspended</string>
-    <string name="apps_filter_auffaellig">Conspicuous</string>
+    <string name="apps_filter_auffaellig">Suspicious</string>
     <string name="apps_filter_vertraut">Trusted</string>
     <string name="apps_suche">Search apps</string>
     <string name="apps_suche_nichts">No app matches the filter and search.</string>
@@ -13,7 +13,7 @@
     <string name="apps_regel_ausfuehren_hinweis">Forbidden means suspended: the app does not start. Suspending needs no PIN, approving needs the PIN.</string>
     <string name="apps_regel_vertrauen">Trust</string>
     <string name="apps_regel_vertrauen_hinweis">The app check leaves trusted apps alone. Granting trust needs the PIN, withdrawing it does not.</string>
-    <string name="apps_regel_recht_hinweis">Per permission: denying needs no PIN. Returning needs the PIN – sensor permissions (camera, microphone, location) included. Vigil only lifts its block and grants nothing: you can grant the permission yourself in the Android settings afterwards. The permission guard does not revoke a returned permission again.</string>
+    <string name="apps_regel_recht_hinweis">Per permission: denying needs no PIN. Returning needs the PIN – sensor permissions (camera, microphone, location) included. Vigil only lifts its block and grants nothing: you can grant the permission yourself in the Android settings afterwards. The permission watchdog does not revoke a returned permission again.</string>
     <string name="apps_zustand_erlaubt">Allowed</string>
     <string name="apps_zustand_verboten">Forbidden</string>
     <string name="apps_zustand_standard">Default</string>

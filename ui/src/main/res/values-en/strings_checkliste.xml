@@ -25,7 +25,7 @@
     <string name="checkliste_entwickler">Developer options</string>
     <string name="checkliste_entwickler_text">Should be off: they open paths such as USB debugging and changes to system behaviour.</string>
     <string name="checkliste_adb">USB debugging</string>
-    <string name="checkliste_adb_text">For overview only: the "USB debugging" guard already monitors this value; it does not count as an open item here.</string>
+    <string name="checkliste_adb_text">For overview only: the "USB debugging" watchdog already monitors this value; it does not count as an open item here.</string>
     <string name="checkliste_sim_pin">SIM PIN active</string>
     <string name="checkliste_sim_pin_text">Without a SIM PIN a thief can put your SIM into another phone and receive SMS codes. Found under Security › SIM card lock.</string>
     <string name="checkliste_diebstahl">Theft Detection Lock</string>

@@ -496,10 +496,77 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Ein attestierter Patchlevel ist älter als zuvor. Ein Zurücksetzen auf einen älteren Stand ist " +
         "verdächtig." to R.string.km_bn_bi_patch_text,
     "Das Systemabbild hat sich geändert, ohne dass ein Patchlevel gestiegen ist." to R.string.km_bn_bi_veraendert_text,
+    // E-1 (Emulator-Nachtest 3, 24.10.2026): Teile der Einzelheiten einer Meldung (`detail`), getrennt mit „ · “.
+    "Quelle: {} ({})" to R.string.km_d_quelle,
+    "kein Installer" to R.string.km_d_kein_installer,
+    "Befunde: {}" to R.string.km_d_befunde,
+    "neu angefordert: {}" to R.string.km_d_neu_angefordert,
+    "angestoßen von {}" to R.string.km_d_angestossen,
+    "Ursprung {}" to R.string.km_d_ursprung,
+    "Signaturen {}" to R.string.km_d_signaturen,
+    "Richtlinie: {}" to R.string.km_d_richtlinie,
+    "Android-Schlüssel: {}, Verwaltung: {}" to R.string.km_d_schluessel_verwaltung,
+    "Android-Schlüssel: {}" to R.string.km_d_schluessel,
+    "Verwaltung: {}" to R.string.km_d_verwaltung,
+    "keine Vigil-Richtlinie" to R.string.km_d_keine_richtlinie,
+    "USB-Datenverbindung bei gesperrtem Gerät (kein vertrautes Zubehör verbunden)" to R.string.km_d_usb,
+    "USB-Datenverbindung bei gesperrtem Gerät, vertrautes Zubehör ‹{}› verbunden " +
+        "(Kennung vom Host gesendet, nicht beweisend) – Neustart-Schutz bleibt wirksam" to R.string.km_d_usb_vertraut,
+    "Installer {}" to R.string.km_d_installer,
+    // Beobachtung (1) Nachtest 3: Titel der Export-Erinnerung der Debug-Befehle.
+    "Protokoll exportieren (Debug)" to R.string.km_bn_export_debug,
     "Paket {}" to R.string.km_bn_paket,
     "{} (offen: {})" to R.string.km_offen_suffix,
     "{}: {} → {}" to R.string.km_kennung_wechsel,
     "{} – {}" to R.string.km_verbund_strich,
     "{}; {}" to R.string.km_verbund_semikolon,
     "{} → {}" to R.string.km_pfeil,
+)
+
+/**
+ * E-1: Vorlagen, deren Wert eine Liste „a, b, c“ ist – jeder Eintrag wird einzeln übersetzt (die Stichpunkte der
+ * Befunde in den Einzelheiten).
+ */
+internal val KERNLISTEN: Set<Int> = setOf(R.string.km_d_befunde)
+
+/**
+ * **E-2 (Emulator-Nachtest 3, 24.10.2026): Einzahl englischer Vorlagen** („1 guards failed“). Vorlage-Ressource →
+ * (Stelle des Zählers, Ressource für genau 1). Die deutsche Einzahl-Ressource ist wörtlich die Vorlage (Kern-Text
+ * unverändert); `KernuebersetzungKlassenTest` prüft, dass keine englische Vorlage mit einer 1 eine Mehrzahl ergibt.
+ * Vorlagen mit mehreren Zählern sind englisch so gefasst, dass jede Zahl passt („signatures: 1“).
+ */
+internal val KERNEINZAHL: Map<Int, Pair<Int, Int>> = mapOf(
+    R.string.km_wb_ausgefallen to (0 to R.string.km_wb_ausgefallen_1),
+    R.string.km_eintraege_dritt to (0 to R.string.km_eintraege_dritt_1),
+    R.string.km_konten to (0 to R.string.km_konten_1),
+    R.string.km_nutzerapps_fremd to (0 to R.string.km_nutzerapps_fremd_1),
+    R.string.km_zt_an to (0 to R.string.km_zt_an_1),
+    R.string.km_dritt_auffaellig to (0 to R.string.km_dritt_auffaellig_1),
+    R.string.km_bt_geraete to (0 to R.string.km_bt_geraete_1),
+    R.string.km_tx_unerwartet_n to (0 to R.string.km_tx_unerwartet_n_1),
+    R.string.km_tx_unerwartet_bn to (0 to R.string.km_tx_unerwartet_bn_1),
+    R.string.km_fv_ok to (0 to R.string.km_fv_ok_1),
+    R.string.km_fv_schwelle to (0 to R.string.km_fv_schwelle_1),
+    R.string.km_tr_inventur to (0 to R.string.km_tr_inventur_1),
+    R.string.km_ps_alt_hinweis to (1 to R.string.km_ps_alt_hinweis_1),
+    R.string.km_ps_alt to (1 to R.string.km_ps_alt_1),
+    R.string.km_ps_wartet_hinweis to (2 to R.string.km_ps_wartet_hinweis_1),
+    R.string.km_ps_wartet to (2 to R.string.km_ps_wartet_1),
+    R.string.km_aw_text_maengel to (0 to R.string.km_aw_text_maengel_1),
+    R.string.km_aw_text to (0 to R.string.km_aw_text_1),
+    R.string.km_aw_nur to (1 to R.string.km_aw_nur_1),
+    R.string.km_ba_nach to (1 to R.string.km_ba_nach_1),
+    R.string.km_ba_gesichert to (0 to R.string.km_ba_gesichert_1),
+    R.string.km_nutzer_angelegt to (0 to R.string.km_nutzer_angelegt_1),
+    R.string.km_pe_aeltere to (0 to R.string.km_pe_aeltere_1),
+    R.string.km_su_geprueft_ok to (1 to R.string.km_su_geprueft_ok_1),
+    R.string.km_ur_byte to (0 to R.string.km_ur_byte_1),
+    R.string.km_wb_gefahren to (0 to R.string.km_wb_gefahren_1),
+    R.string.km_wb_export_alt to (0 to R.string.km_wb_export_alt_1),
+    R.string.km_wb_export_vor to (0 to R.string.km_wb_export_vor_1),
+    R.string.km_ex_alt to (0 to R.string.km_ex_alt_1),
+    R.string.km_a_pakete to (0 to R.string.km_a_pakete_1),
+    R.string.km_bn_flut_zusammen to (0 to R.string.km_bn_flut_zusammen_1),
+    R.string.km_bn_ps_wartet to (1 to R.string.km_bn_ps_wartet_1),
+    R.string.km_bn_ps_alt_text to (1 to R.string.km_bn_ps_alt_text_1),
 )

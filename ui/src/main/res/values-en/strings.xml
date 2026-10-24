@@ -38,7 +38,7 @@
 
     <string name="seite_protokoll">Log</string>
     <string name="zweck_protokoll">The log chain and its state.</string>
-    <string name="seite_sicherheitsprotokoll">Security Log</string>
+    <string name="seite_sicherheitsprotokoll">Security log</string>
     <string name="zweck_sicherheitsprotokoll">Events from the system’s security log.</string>
     <string name="seite_wochenbericht">Weekly report</string>
     <string name="zweck_wochenbericht">The week’s notices in one place.</string>
@@ -106,7 +106,7 @@
     <!-- Setup -->
     <string name="einf_fortschritt" tools:ignore="PluralsCandidate">Step %1$d of %2$d</string>
     <string name="einf_pin_titel">Set a PIN</string>
-    <string name="einf_pin_text">The Vigil PIN guards every loosening of protection. It is independent of the screen lock: at least 6 digits, no simple sequences like 123456 or 111111.</string>
+    <string name="einf_pin_text">The Vigil PIN protects every loosening of protection. It is independent of the screen lock: at least 6 digits, no simple sequences like 123456 or 111111.</string>
     <string name="einf_pin_erste">Enter new PIN</string>
     <string name="einf_pin_zweite">Repeat PIN</string>
     <string name="einf_pin_setzen">Save PIN</string>

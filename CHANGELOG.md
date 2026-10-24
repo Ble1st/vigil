@@ -1,5 +1,64 @@
 # Änderungen
 
+## 1.0.7 – Befunde Emulator-Nachtest 3 24.10.2026 (E-1, E-2) behoben, Einzelheiten und Zahlen übersetzt (versionCode 29) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 3 (1.0.6)“ (API 35). Am Emulator **noch
+nicht** nachgeprüft; Prüfanweisungen am Ende des Berichts (Abschnitt „Umsetzung in 1.0.7“).
+
+- **E-1 Meldung „Suspicious app“/„Auffällige App“: Einzelheiten mit deutschen Wörtern, Enum-Namen und doppeltem
+  Paket (niedrig).**
+  **Befund:** englisch `Detail: Package: … · Details: Package … · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY,
+  INSTALLIEREN`, deutsch ebenso Enum-Namen; Titel „Suspicious app“, Art „Type: Conspicuous app“. **Ursache:** nicht
+  `Installerherkunft`, sondern die App-Prüfung (`kern/waechter/Appwaechter.AppPruefungWaechter.ereignis`) schrieb in
+  die Nutzlast `detail` das Paket (das `Meldetexte` aus `paket` noch einmal davorsetzt), die Quelle als
+  `quelle.name.lowercase()` und die Befunde als `it.name`; die Übersetzung fand für den ganzen Text nur „Paket {}“ (der
+  Platzhalter schluckte alle folgenden Teile). Dieselbe Doppelung bei Installer-Herkunft und Tracker-Scan.
+  **Fix:** `Appdetail.text` schreibt Klartext ohne Paket – `Quelle: kein Installer (von Hand installiert) · Befunde:
+  ohne App-Store, Über anderen Apps einblenden, …` (`Appquelle.text`, `Appbefund.kurz`; englisch „Source: no installer
+  (installed manually) · Findings: no app store, Display over other apps, …“). Gespeicherte Zeilen der Altform bleiben
+  im Protokoll unverändert (Hash-Kette) und werden beim **Anzeigen** umgesetzt: `Meldetexte.einzelheiten`/
+  `anzeigeNutzlast` (Altform → `Appdetail.lesbar`, wiederholtes „Paket …“ entfällt) für Benachrichtigung, Meldungsdetail
+  und Langtext, de und en. Installer-Herkunft und Tracker-Scan schreiben das Paket nicht mehr ins Detail.
+  `Kernuebersetzung`: ein Wert reicht nie über den Trenner „ · “ (außer die Vorlage trennt selbst damit), sonst wird
+  Teil für Teil übersetzt; Listen-Vorlagen (`KERNLISTEN`) übersetzen je Eintrag. Art „Conspicuous app“ → „Suspicious
+  app“ (`ea_app_auffaellig`), dazu „suspicious“ für auffällige Apps überall in `values-en`.
+  **Duplikate:** Entprell-Schlüssel und Benachrichtigungsnummer hängen an Art, `paket` und `befund` (`Appbefund.text`,
+  unverändert), das gemeldete Merkmal der App-Prüfung an den Enum-Namen in der Grundlinie (unverändert) – `detail`
+  geht in keines davon ein. Eine schon gemeldete App wird nach dem Update nicht erneut gemeldet, eine offene
+  Benachrichtigung behält ihre Nummer; nur der Text künftiger Meldungen ändert sich (deutsch: „Detail: Paket p ·
+  Quelle: … · Befunde: …“ statt „Paket p · Paket p · Quelle … · Befunde SIDELOAD …“).
+- **E-2 Wochenbericht „1 guards failed“, Abschnitt „Guards“ (sehr niedrig).**
+  **Fix:** englisch „%1$s watchdogs failed“, Abschnitt „Watchdogs“; Einzahl über den neuen Mechanismus der
+  Kern-Vorlagen `KERNEINZAHL` (Vorlage → Stelle des Zählers und Einzahl-Ressource `…_1`; deutsch wörtlich die Vorlage,
+  der Kern-Text bleibt) – „1 watchdog failed“. Deutsch „1 Wächter ausgefallen“ passt (Einzahl = Mehrzahl), unverändert.
+- **Dieselben Klassen anderswo (mitbehoben):**
+  (a) Einzelheiten mit deutschen Beschriftungen in englischer Oberfläche: Installer-Herkunft („angestoßen von“,
+  „Ursprung“), Tracker („Signaturen“), Sicherheitsprotokoll („Richtlinie: … · Android-Schlüssel: …, Verwaltung: …“,
+  „keine Vigil-Richtlinie“), USB bei Sperre (beide Texte) – 16 neue Vorlagen `km_d_*`. Enum-Namen in Einzelheiten nur
+  bei der App-Prüfung.
+  (b) 32 weitere englische Zahlen-Vorlagen mit falscher Mehrzahl bei 1 („1 accounts“, „1 days old“, „Last export: 1
+  days ago“, „1 times in 24 hours“, „1 bytes“, „1 failed attempts“ …) bekommen eine Einzahl; drei Vorlagen mit mehreren
+  Zählern sind englisch zahlneutral gefasst („Apps with trackers: 1 (signatures: 2), user apps: 3“, „entries 1, alarms
+  2“).
+  (c) `values-en` einheitlich „watchdog“ (Rollenverlust, „Watchdog idle“, Fehlversuchs-Wächter, Berechtigungs- und
+  Standard-Apps-Wächter, „Watchdogs → Installer origin/Bluetooth pairing“, Checkliste; „guards every loosening“ →
+  „protects“) und „suspicious“ für auffällige Apps (Filter, Status, Wächter-Beschreibung), „notable“ für auffällige
+  Prozessenden/Einträge; Seitentitel „Security Log“ → „Security log“ (Beobachtung 5).
+- **Beobachtungen aus Nachtest 3:** (1) Titel der Debug-Export-Erinnerung „Protokoll exportieren (Debug)“ übersetzt
+  („Export log (debug)“). (2) Öffentliche Fassung (Sperrbildschirm) der Bericht-Kanal-Meldungen jetzt „Vigil: Bericht“/
+  „Vigil: Report“ statt „Warnung“ (Gefahr/Warnung unverändert). (3)/(4) Android-Verhalten, keine Änderung.
+- **Neue Schutztests:** `KernuebersetzungKlassenTest` „E-1 Einzelheiten jeder Meldungsart“ (Einzelheiten wie die
+  Erzeuger sie schreiben, heutige Form und Altform, für App-Prüfung, Installer-Herkunft, Tracker, Sicherheitsprotokoll,
+  Displaysperre, USB, Datenträger: Benachrichtigung, Seite und Kern-Detail ohne `[A-Z_]{4,}`-Enum-Namen, Paket höchstens
+  einmal, englisch ohne deutsche Reste), „E-1 Klasse“ (kein Erzeuger in `:kern`/`:laufzeit`/`:waechter`/`:app` baut
+  `.name`/`{ it.name }`/`toString()` in `detail` ein), „E-2 Zahlen-Vorlagen“ (jede Vorlage mit einer 1 an jeder Stelle:
+  englisch keine Mehrzahl hinter der 1), „E-2 Begriffe“ (kein „guard(s)“/„conspicuous“ in `values-en`);
+  `KernuebersetzungDeutschTest` „E-1 deutsche Einzelheiten“ (Altform → Klartext, Schlüssel ohne Detail) und „E-2
+  Einzahl-Ressourcen“ (deutsch wörtlich die Vorlage); `NachtestSeitenEnglischTest` „E-1 Meldungsdetail“ (Art =
+  Titel, Paket einmal, kein Enum-Name, für Altform und heutige Form); `AppWaechterTest` „E-1 Einzelheiten“ (Klartext,
+  Altform, Entprell-Schlüssel gleich); `MelderTest` öffentliche Titel je Kanal.
+- Version **1.0.7 (vc 29)**, Update-Probe 1.0.7-probe (vc 30).
+
 ## 1.0.6 – Befunde Emulator-Nachtest 2 24.10.2026 (D-1…D-3) behoben, Benachrichtigungen in der App-Sprache (versionCode 28) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 2 (1.0.5)“ (API 35). Am Emulator **noch

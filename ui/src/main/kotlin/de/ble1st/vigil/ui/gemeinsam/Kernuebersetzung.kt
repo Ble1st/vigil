@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
+import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
@@ -39,6 +40,9 @@ object Kernuebersetzung {
     class Muster(val vorlage: String, val res: Int) {
         val stellen: Int = vorlage.split(PLATZHALTER).size - 1
         val regex: Regex = Regex(vorlage.split(PLATZHALTER).joinToString("(.+?)") { Regex.escape(it) })
+
+        /** Die Vorlage trennt selbst mit „ · “ – nur dann darf ein Wert den Trenner enthalten. */
+        val mitTrenner: Boolean = TRENNER in vorlage
     }
 
     /** Alle Vorlagen mit Platzhalter, in Prüfreihenfolge: Kern-Vorlagen, dann Meldungstitel mit Namen. */
@@ -53,6 +57,9 @@ object Kernuebersetzung {
             Waechter.entries.forEach { put(it.titel, Kerntexte.waechter(it)) }
             Ausweg.entries.forEach { put(it.titel, Kerntexte.ausweg(it)) }
             Appbefund.entries.forEach { put(it.text, Kerntexte.appbefund(it)) }
+            // E-1: Stichpunkte und Quelle in den Einzelheiten der Meldung „Auffällige App“.
+            Appbefund.entries.forEach { put(it.kurz, Appdetailtexte.appbefundKurz(it)) }
+            Appquelle.entries.forEach { put(it.text, Appdetailtexte.appquelle(it)) }
             Updateregel.entries.forEach { put(it.titel, Kerntexte.updateregel(it)) }
             Trackerkategorie.entries.forEach { put(it.titel, Kerntexte.trackerkategorie(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
@@ -65,16 +72,34 @@ object Kernuebersetzung {
     /**
      * Übersetzt [text] mit [holen] (Ressource + Argumente → Text). Unbekanntes bleibt; [tiefe] begrenzt die
      * Verschachtelung (jeder Platzhalter wird höchstens [TIEFE]-mal weiter zerlegt).
+     *
+     * E-1/E-2 (Emulator-Nachtest 3, 24.10.2026): Ein Wert reicht nie über den Trenner „ · “, es sei denn, die Vorlage
+     * trennt selbst damit – sonst schluckte „Paket {}“ alle folgenden Teile der Einzelheiten („Package p · Quelle keine
+     * …“). Passt keine Vorlage, wird Teil für Teil übersetzt. Werte einer Listen-Vorlage ([KERNLISTEN]) werden je
+     * Eintrag übersetzt; ist der Zähler einer Vorlage aus [KERNEINZAHL] genau 1, gilt deren Einzahl-Ressource.
      */
-    @Suppress("ReturnCount") // exakter Treffer, erste passende Vorlage, sonst unverändert
+    @Suppress("ReturnCount") // exakter Treffer, erste passende Vorlage, Teile, sonst unverändert
     fun uebersetzen(text: String, holen: (Int, Array<String>) -> String, tiefe: Int = 0): String {
         if (text.isBlank() || tiefe > TIEFE) return text
         exakt[text]?.let { return holen(it, emptyArray()) }
-        for (m in muster) {
-            val treffer = m.regex.matchEntire(text) ?: continue
-            val werte = treffer.groupValues.drop(1).map { uebersetzen(it, holen, tiefe + 1) }
-            return holen(m.res, werte.toTypedArray())
+        val treffer = muster.firstNotNullOfOrNull { m ->
+            m.regex.matchEntire(text)?.groupValues?.drop(1)
+                ?.takeIf { roh -> m.mitTrenner || roh.none { TRENNER in it } }?.let { m to it }
         }
+        if (treffer != null) {
+            val (m, roh) = treffer
+            val liste = m.res in KERNLISTEN
+            val werte = roh.map { w ->
+                if (liste) {
+                    w.split(LISTE).joinToString(LISTE) { uebersetzen(it, holen, tiefe + 1) }
+                } else {
+                    uebersetzen(w, holen, tiefe + 1)
+                }
+            }
+            val res = KERNEINZAHL[m.res]?.takeIf { (stelle, _) -> roh.getOrNull(stelle) == EINS }?.second ?: m.res
+            return holen(res, werte.toTypedArray())
+        }
+        if (TRENNER in text) return text.split(TRENNER).joinToString(TRENNER) { uebersetzen(it, holen, tiefe + 1) }
         return text
     }
 
@@ -120,6 +145,9 @@ object Kernuebersetzung {
         }
 
     private const val PLATZHALTER = "{}"
+    private const val TRENNER = " · "
+    private const val LISTE = ", "
+    private const val EINS = "1"
     private const val MARKE = "\u0001"
     private const val DEUTSCH = "de"
     private const val TIEFE = 4

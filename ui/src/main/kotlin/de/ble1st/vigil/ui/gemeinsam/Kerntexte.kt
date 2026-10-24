@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
+import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
@@ -283,4 +284,26 @@ fun Lokaltext?.oder(kern: String): String = when {
     arg == null -> stringResource(res)
     argKern -> stringResource(res, kernText(arg))
     else -> stringResource(res, arg)
+}
+
+/** E-1 (Emulator-Nachtest 3, 24.10.2026): Texte der Einzelheiten der Meldung „Auffällige App“ (Appdetail). */
+object Appdetailtexte {
+    /** E-1: Stichpunkt eines App-Befunds ([Appbefund.kurz]) in den Einzelheiten der Meldung. */
+    fun appbefundKurz(b: Appbefund): Int = when (b) {
+        Appbefund.SIDELOAD -> R.string.kt_abk_sideload
+        Appbefund.KEIN_STARTSYMBOL -> R.string.kt_abk_kein_startsymbol
+        Appbefund.BEDIENUNGSHILFE -> R.string.kt_abk_bedienungshilfe
+        Appbefund.OVERLAY -> R.string.kt_abk_overlay
+        Appbefund.ADMIN -> R.string.kt_abk_admin
+        Appbefund.INSTALLIEREN -> R.string.kt_abk_installieren
+        Appbefund.NEUE_RECHTE -> R.string.kt_abk_neue_rechte
+    }
+
+    /** E-1: Quelle einer App ([Appquelle.text]) – dieselben Texte wie die Seite Apps. */
+    fun appquelle(q: Appquelle): Int = when (q) {
+        Appquelle.STORE -> R.string.apps_quelle_store
+        Appquelle.SIDELOAD -> R.string.apps_quelle_sideload
+        Appquelle.ANDERE -> R.string.apps_quelle_andere
+        Appquelle.SYSTEM -> R.string.apps_quelle_system
+    }
 }

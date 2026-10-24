@@ -272,7 +272,8 @@ class TrackerWaechter(
             NAME to a.name,
             BEFUND to ids.joinToString(","),
             TEXT to Trackerscan.beschreibung(ids),
-            DETAIL to "Paket ${a.paket} · Signaturen ${ids.joinToString()}",
+            // E-1 (Nachtest 3): ohne „Paket …“ – Meldetexte setzt das Paket aus `paket` davor (vorher doppelt).
+            DETAIL to "Signaturen ${ids.joinToString()}",
         )
         return Ereignis(Ereignisart.TRACKER_NEU, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast)
     }

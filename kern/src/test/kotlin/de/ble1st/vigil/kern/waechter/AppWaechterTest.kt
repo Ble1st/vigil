@@ -3,7 +3,9 @@ package de.ble1st.vigil.kern.waechter
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.aenderung.PfadWelt
 import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -287,6 +289,36 @@ class AppWaechterTest {
         welt.apps = welt.apps + app("org.v", overlay = true)
         welt.pruefung.laufen()
         assertEquals(2, welt.w.ereignisse.size)
+    }
+
+    @Test
+    fun `E-1 Einzelheiten - Klartext ohne Paket und Enum-Namen, Altform lesbar, Entprell-Schluessel unveraendert`() {
+        val welt = Welt(listOf(app("org.alt")))
+        welt.pruefung.laufen()
+        welt.apps = welt.apps + app("org.neu", "Neu", quelle = Appquelle.SIDELOAD, overlay = true)
+        welt.pruefung.laufen()
+        val e = welt.w.ereignisse.single()
+        val detail = e.nutzlast.getValue(DETAIL)
+        val erwartet = "Quelle: kein Installer (von Hand installiert) · Befunde: ohne App-Store, " +
+            "Über anderen Apps einblenden"
+        assertEquals(erwartet, detail)
+        assertFalse(Regex("[A-Z_]{4,}").containsMatchIn(detail), detail)
+        assertFalse("org.neu" in detail, "Paket steht nur in `paket`")
+        // Altform bis 1.0.6 (gespeichert): gleiche Anzeige, das Paket nur einmal.
+        val altform = "Paket org.neu · Quelle keine (sideload) · Befunde SIDELOAD, OVERLAY · neu angefordert CAMERA"
+        val alt = e.copy(nutzlast = e.nutzlast + (DETAIL to altform))
+        assertEquals("$detail · neu angefordert: CAMERA", Meldetexte.einzelheiten(alt))
+        assertEquals("Paket org.neu · $detail · neu angefordert: CAMERA", Meldetexte.fuer(alt).detail)
+        assertEquals(Meldetexte.fuer(e).detail, "Paket org.neu · $detail")
+        // Duplikate: Entprell-Schlüssel (und damit die Benachrichtigungsnummer) hängt an Art, Paket und Befund-Text.
+        assertEquals(alt.schluessel, e.schluessel)
+        Appquelle.entries.forEach { q ->
+            val alle = Appbefund.entries.joinToString()
+            val t = Appdetail.lesbar("Quelle com.x (${q.name.lowercase()}) · Befunde $alle")
+            assertFalse(Regex("[A-Z_]{4,}").containsMatchIn(t), t)
+            assertEquals(t, Appdetail.lesbar(t), "neue Form bleibt unverändert")
+        }
+        assertEquals("Quelle ganz (anders) · Befunde FREMD", Appdetail.lesbar("Quelle ganz (anders) · Befunde FREMD"))
     }
 
     @Test

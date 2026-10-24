@@ -1,6 +1,11 @@
 # Stand Vigil
 
-**Kurzstatus (24.10.2026):** Version **1.0.6** (versionCode 28; Update-Probe 1.0.6-probe, vc 29): Befunde des
+**Kurzstatus (24.10.2026):** Version **1.0.7** (versionCode 29; Update-Probe 1.0.7-probe, vc 30): Befunde des
+Emulator-Nachtests 3 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, E-1, E-2) behoben – Einzelheiten der
+Meldung „Auffällige App“ in Klartext ohne Enum-Namen und ohne doppeltes Paket (E-1, auch für gespeicherte Altform,
+keine Doppelmeldung), englische Zahlen-Vorlagen mit Einzahl („1 watchdog failed“, `KERNEINZAHL`) und einheitlich
+„watchdog“/„suspicious“ (E-2); **nicht** am Emulator nachgeprüft. **Davor (24.10.2026):** Version **1.0.6**
+(versionCode 28; Update-Probe 1.0.6-probe, vc 29): Befunde des
 Emulator-Nachtests 2 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, D-1…D-3) behoben – Benachrichtigungen in
 der App-Sprache über denselben Übersetzungsweg wie die Oberfläche (D-1, Port `Benachrichtigungssprache`),
 Sicherheitsprotokoll ohne rohen Tag in der Zeile (D-2), Keystore-Stufe übersetzt (D-3); **nicht** am Emulator
@@ -144,6 +149,15 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Nachtest 3 24.10.2026 (E-1, E-2) – Version 1.0.7 – 24.10.2026
+
+- Nachtest 3 (1.0.6): D-1…D-3 am Emulator bestätigt, kein Absturz; neu E-1 (niedrig), E-2 (sehr niedrig).
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.7“; Prüfanweisungen für den Nachtest 4:
+  `GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Umsetzung in 1.0.7“.
+- **E-1:** `kern/waechter/Appdetail` (Klartext, Altform lesbar), `Meldetexte.einzelheiten`/`anzeigeNutzlast` (Paket
+  einmal), `Kernuebersetzung` trennt an „ · “ und übersetzt Listen; Installer-Herkunft/Tracker ohne Paket im Detail.
+- **E-2:** `KERNEINZAHL` (33 Vorlagen mit Einzahl), `values-en` einheitlich „watchdog“/„suspicious“.
 
 ### Befunde Emulator-Nachtest 2 24.10.2026 (D-1…D-3) – Version 1.0.6 – 24.10.2026
 

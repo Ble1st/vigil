@@ -40,7 +40,7 @@
     <string name="ea_geraeteadmin_neu">New device admin</string>
     <string name="ea_autofill_neu">Autofill service changed</string>
     <string name="ea_overlay_neu">New overlay permission</string>
-    <string name="ea_app_auffaellig">Conspicuous app</string>
+    <string name="ea_app_auffaellig">Suspicious app</string>
     <string name="ea_adb_an">USB debugging enabled</string>
     <string name="ea_nutzer_ca_neu">New user certificate</string>
     <string name="ea_sicherheitsprotokoll">Alarm from the security log</string>

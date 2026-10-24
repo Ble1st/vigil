@@ -1,5 +1,7 @@
 package de.ble1st.vigil.kern.ereignis
 
+import de.ble1st.vigil.kern.waechter.Appdetail
+
 /**
  * Klartext einer Meldung (Plan §4.3, E-59; M3-Befund 8 „keine Rohkennungen“).
  *
@@ -23,7 +25,8 @@ object Meldetexte {
         val n = e.nutzlast
         val name = n[NAME] ?: "Eine App"
         val app = "„$name“"
-        val detail = listOfNotNull(n[PAKET]?.let { "Paket $it" }, n[DETAIL]).joinToString(" · ").ifEmpty { null }
+        val detail = listOfNotNull(n[PAKET]?.let { "Paket $it" }, einzelheiten(e))
+            .joinToString(TRENNER).ifEmpty { null }
         return when (e.art) {
             Ereignisart.BEDIENUNGSHILFE_NEU -> Meldetext(
                 "Neue Bedienungshilfe aktiv",
@@ -220,6 +223,25 @@ object Meldetexte {
         }
     }
 
+    /**
+     * **E-1 (Emulator-Nachtest 3, 24.10.2026): die Einzelheiten (`detail`) zum Anzeigen** – ohne den Teil „Paket …“,
+     * wenn er das Paket aus `paket` wiederholt (App-Prüfung, Installer-Herkunft und Tracker-Scan schrieben es bis 1.0.6
+     * zusätzlich ins Detail: „Paket p · Paket p · …“), und bei `APP_AUFFAELLIG` die Altform in Klartext
+     * ([Appdetail.lesbar]). Gespeichert bleibt die Zeile wie sie ist (Protokoll, Hash-Kette). `null` = kein Detail.
+     */
+    fun einzelheiten(e: Ereignis): String? {
+        val roh = e.nutzlast[DETAIL] ?: return null
+        val d = if (e.art == Ereignisart.APP_AUFFAELLIG) Appdetail.lesbar(roh) else roh
+        val paket = e.nutzlast[PAKET]?.let { "Paket $it" }
+        return d.split(TRENNER).filterNot { it == paket }.joinToString(TRENNER).ifEmpty { null }
+    }
+
+    /** Die Nutzlast zum Anzeigen (Meldungsdetail, Benachrichtigung): `detail` wie [einzelheiten], sonst unverändert. */
+    fun anzeigeNutzlast(e: Ereignis): Map<String, String> {
+        val d = einzelheiten(e)
+        return if (d == null) e.nutzlast - DETAIL else e.nutzlast + (DETAIL to d)
+    }
+
     /** `BLUETOOTH_KOPPLUNG`: neu gekoppelt (Warnung) oder entkoppelt (Hinweis); nur die gekürzte Kennung. */
     private fun bluetoothtext(n: Map<String, String>): Meldetext {
         val detail = n[KENNUNG]?.let { "Kennung ‹$it›" }
@@ -274,4 +296,6 @@ object Meldetexte {
             n[DETAIL],
         )
     }
+
+    private const val TRENNER = " · "
 }

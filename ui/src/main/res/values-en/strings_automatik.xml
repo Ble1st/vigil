@@ -54,7 +54,7 @@
     <string name="au_uhrzeit">Time</string>
 
     <string name="au_fehlversuche">Failed attempts at the screen lock</string>
-    <string name="au_fehlversuche_schalter">React (failed-attempt guard)</string>
+    <string name="au_fehlversuche_schalter">React (failed-attempt protection)</string>
     <string name="au_fehlversuche_schalter_text">On: at the threshold Vigil reacts (default: restart). Off: failed attempts are still counted, logged and reported, but no restart. Turning off only with PIN.</string>
     <string name="au_fehlversuche_text">From this number of consecutive wrong entries Vigil reacts (default: restart). Vigil never deletes.</string>
     <string name="au_schwelle">Threshold</string>

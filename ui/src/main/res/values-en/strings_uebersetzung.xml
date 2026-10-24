@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Finding B-3: texts that used to reach the UI as German core text (start page, export, info, guards). -->
+<!-- Finding B-3: texts that used to reach the UI as German core text (start page, export, info, watchdogs). -->
 <resources>
     <string name="ue_sprache">en</string>
     <string name="ue_export_keiner">No export due.</string>

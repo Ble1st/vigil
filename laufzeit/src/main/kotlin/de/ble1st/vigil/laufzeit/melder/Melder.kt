@@ -230,8 +230,12 @@ class Melder(
     private fun prioritaet(k: Meldekanal): Int =
         if (k == Meldekanal.GEFAHR) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
 
-    private fun oeffentlichTitel(k: Meldekanal): Int =
-        if (k == Meldekanal.GEFAHR) R.string.melder_oeffentlich_gefahr else R.string.melder_oeffentlich_warnung
+    /** Titel der öffentlichen Fassung; Beobachtung (2) Nachtest 3: Berichte nicht mehr als „Warnung“. */
+    private fun oeffentlichTitel(k: Meldekanal): Int = when (k) {
+        Meldekanal.GEFAHR -> R.string.melder_oeffentlich_gefahr
+        Meldekanal.WARNUNGEN -> R.string.melder_oeffentlich_warnung
+        Meldekanal.BERICHT -> R.string.melder_oeffentlich_bericht
+    }
 
     private companion object {
         const val TAG = "VigilMelder"

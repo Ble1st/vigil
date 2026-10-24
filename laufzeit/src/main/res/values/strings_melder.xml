@@ -11,6 +11,7 @@
     <!-- Öffentliche Fassung (Sperrbildschirm): ohne Paketnamen, ohne Details. -->
     <string name="melder_oeffentlich_gefahr">Vigil: Gefahr erkannt</string>
     <string name="melder_oeffentlich_warnung">Vigil: Warnung</string>
+    <string name="melder_oeffentlich_bericht">Vigil: Bericht</string>
     <string name="melder_oeffentlich_text">Entsperren, um Details zu sehen.</string>
 
     <string name="melder_ausfall">Ausfall: %1$s</string>

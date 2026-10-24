@@ -47,7 +47,7 @@
     <string name="info_im_soll">in target</string>
     <string name="info_nicht_im_soll">not in target</string>
     <string name="info_enden">Recent process exits</string>
-    <string name="info_enden_keine">No conspicuous process exits (crash, ANR, out of memory) recorded.</string>
+    <string name="info_enden_keine">No notable process exits (crash, ANR, out of memory) recorded.</string>
 
     <!-- Home page (E-98) -->
     <string name="lage_signatur">Signature</string>

@@ -73,6 +73,15 @@ class MelderTest {
             assertEquals("vigil_" + n.channelId, n.group)
         }
         assertEquals(mapOf(Meldekanal.GEFAHR to 1, Meldekanal.WARNUNGEN to 1), melder.zaehler())
+        // Beobachtung (2) Nachtest 3: die öffentliche Fassung eines Berichts heißt „Bericht“, nicht „Warnung“.
+        melder.berichten("Wochenbericht", "ruhig", Meldeziel.WOCHENBERICHT)
+        val titel = shadowOf(nm).allNotifications.associate { n ->
+            n.channelId to n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        }
+        assertEquals(
+            mapOf("gefahr" to "Vigil: Gefahr erkannt", "warnungen" to "Vigil: Warnung", "bericht" to "Vigil: Bericht"),
+            titel,
+        )
     }
 
     @Test

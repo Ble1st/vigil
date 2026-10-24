@@ -7,7 +7,7 @@
     <string name="apps_keine">No third-party apps installed.</string>
     <string name="apps_dritt">Third-party apps (%1$d)</string>
     <string name="apps_status_pausiert">suspended</string>
-    <string name="apps_status_auffaellig">conspicuous</string>
+    <string name="apps_status_auffaellig">suspicious</string>
     <string name="apps_status_vertraut">trusted</string>
     <string name="apps_status_freigegeben">approved</string>
     <string name="apps_status_ok">unremarkable</string>
@@ -45,8 +45,8 @@
     <!-- Security log -->
     <string name="sp_ohne">No alarm</string>
     <string name="sp_aus">Security log off (not in target).</string>
-    <string name="sp_aus_text">Android collects no security events for Vigil. Enable with the policy “Security Log”.</string>
-    <string name="sp_zur_richtlinie">To the policy “Security Log”</string>
+    <string name="sp_aus_text">Android collects no security events for Vigil. Enable with the policy “Security log”.</string>
+    <string name="sp_zur_richtlinie">To the policy “Security log”</string>
     <string name="sp_anzahl">%1$d of %2$d (saved: %3$d)</string>
     <string name="sp_keine">No entries.</string>
     <string name="sp_tag_unbekannt">Unknown entry (%1$d)</string>

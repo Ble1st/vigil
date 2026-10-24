@@ -9,12 +9,12 @@
     <string name="mx_autofill_neu">%1$s now fills in forms and passwords and sees what you enter there.</string>
     <string name="mx_overlay_neu">%1$s may now draw over other apps – this can be used to intercept input.</string>
     <string name="mx_satz">%1$s %2$s.</string>
-    <string name="mx_ist_auffaellig">is conspicuous</string>
+    <string name="mx_ist_auffaellig">is suspicious</string>
     <string name="mx_unbekannte_quelle">comes from an unknown source</string>
     <string name="mx_adb_an">Over USB a computer can control the device, install apps and read data.</string>
     <string name="mx_nutzer_ca_neu">A certificate of a certificate authority was installed (%1$s). It can be used to read encrypted traffic.</string>
     <string name="mx_sicherheitsprotokoll">%1$s (%2$s).</string>
-    <string name="mx_auffaelliger_eintrag">A conspicuous entry</string>
+    <string name="mx_auffaelliger_eintrag">A notable entry</string>
     <string name="mx_laufend">ongoing</string>
     <string name="mx_standard_app">New default app for %1$s: %2$s.</string>
     <string name="mx_eine_rolle">a role</string>
@@ -80,8 +80,8 @@
     <string name="mx_tun_notfall_pin">Nothing – after the restart the device is back in the state before the first unlock.</string>
     <string name="mx_tun_nichts">Nothing to do.</string>
     <string name="mx_tun_leihnutzer">Nothing – go back via the user switch or a restart.</string>
-    <string name="mx_tun_installer">If you do not know the source: check it in Vigil under Guards → Installer origin and uninstall the app. If it is fine, confirm it as known there (with PIN).</string>
-    <string name="mx_tun_bluetooth_hinzu">If it was not you: Settings → Connected devices, unpair the device. If you know it, adopt the baseline in Vigil under Guards → Bluetooth pairing (with PIN).</string>
+    <string name="mx_tun_installer">If you do not know the source: check it in Vigil under Watchdogs → Installer origin and uninstall the app. If it is fine, confirm it as known there (with PIN).</string>
+    <string name="mx_tun_bluetooth_hinzu">If it was not you: Settings → Connected devices, unpair the device. If you know it, adopt the baseline in Vigil under Watchdogs → Bluetooth pairing (with PIN).</string>
     <string name="mx_tun_bluetooth_weg">Nothing to do if you unpaired it.</string>
     <string name="mx_tun_tracker">Vigil only detects that the libraries are in the code, not whether they are active. If you do not need the app, uninstall it or look for an alternative without trackers.</string>
 </resources>

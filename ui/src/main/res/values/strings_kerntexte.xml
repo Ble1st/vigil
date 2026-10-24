@@ -53,6 +53,14 @@
     <string name="kt_ab_admin">bringt einen Geräteadministrator mit</string>
     <string name="kt_ab_installieren">fordert „Unbekannte Apps installieren“ an</string>
     <string name="kt_ab_neue_rechte">fordert nach einem Update neue gefährliche Rechte an</string>
+    <!-- E-1 (Nachtest 3): Stichpunkte der Befunde in den Einzelheiten (Appbefund.kurz, wörtlich). -->
+    <string name="kt_abk_sideload">ohne App-Store</string>
+    <string name="kt_abk_kein_startsymbol">ohne Startsymbol</string>
+    <string name="kt_abk_bedienungshilfe">Bedienungshilfe</string>
+    <string name="kt_abk_overlay">Über anderen Apps einblenden</string>
+    <string name="kt_abk_admin">Geräteadministrator</string>
+    <string name="kt_abk_installieren">Unbekannte Apps installieren</string>
+    <string name="kt_abk_neue_rechte">neue gefährliche Rechte</string>
     <string name="kt_ur_device_owner">Vigil ist Device Owner</string>
     <string name="kt_ur_installsperre">Keine Installationssperre aktiv</string>
     <string name="kt_ur_datei">Datei lesbar, nicht leer, höchstens 100 MiB</string>
