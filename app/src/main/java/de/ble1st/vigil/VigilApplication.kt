@@ -1,5 +1,6 @@
 package de.ble1st.vigil
 
+import android.content.res.Configuration
 import android.os.Looper
 import de.ble1st.vigil.laufzeit.Laufzeit
 import de.ble1st.vigil.laufzeit.LaufzeitAnwendung
@@ -7,6 +8,7 @@ import de.ble1st.vigil.laufzeit.Sitzungsende
 import de.ble1st.vigil.laufzeit.anker.Direktstart
 import de.ble1st.vigil.laufzeit.kachel.KachelWirt
 import de.ble1st.vigil.laufzeit.kachel.Kachelbedienung
+import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.takt.FristWirt
 import de.ble1st.vigil.laufzeit.takt.Fristlauf
 import de.ble1st.vigil.laufzeit.takt.Fristtakte
@@ -52,6 +54,15 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
 
     /** F1: Rücknahme befristeter Lockerungen für den `FristArbeit`-Worker (erst nach dem Bau der Dienste). */
     override val fristlauf: Fristlauf get() = dienste.fristlauf
+
+    /**
+     * D-1: nach einem Sprachwechsel (App-Sprache oder System) die Kanäle neu benennen – Android behält sonst Name und
+     * Beschreibung aus der Sprache des ersten Anlegens. Auf dem Strang (Binder-Aufruf, nie auf dem Hauptfaden).
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        strang.einreihen { Kanaele.anlegen(this) }
+    }
 
     override fun onCreate() {
         super.onCreate()

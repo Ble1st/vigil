@@ -15,6 +15,7 @@ import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.waechter.Reaktionstexte
 
 /**
  * **Anzeige-Übersetzung deutscher Kern-Texte** (B-3/B-7, Emulatortest 23.10.2026). `:kern`, `:waechter`,
@@ -23,8 +24,8 @@ import de.ble1st.vigil.ui.R
  * Oberfläche übersetzt nur beim **Anzeigen**:
  *
  * 1. **Ganzer Text bekannt** ([exakt]): Wächtertitel, Meldungstitel ohne Namen, App-Befunde, Ausweg-, Regel-,
- *    Tracker- und Sicherheitsprotokoll-Titel aus den Enums von `:kern` (dieselben Ressourcen wie [Kerntexte]) sowie
- *    die Vorlagen ohne Platzhalter aus [KERNMUSTER].
+ *    Tracker- und Sicherheitsprotokoll-Titel aus den Enums von `:kern` (dieselben Ressourcen wie [Kerntexte]), rohe
+ *    Ereignisart-Namen (D-1) sowie die Vorlagen ohne Platzhalter aus [KERNMUSTER].
  * 2. **Vorlage passt** ([KERNMUSTER], in Reihenfolge, dazu die Meldungstitel mit App-Namen): jeder Platzhalter `{}`
  *    wird selbst wieder übersetzt (verschachtelte Texte wie „Grundlinie gesetzt: 3 Einträge, davon 0 Dritt-Apps“).
  * 3. **Sonst** bleibt der Kern-Text stehen (Fallback, nie ein leerer oder falscher Text).
@@ -56,6 +57,8 @@ object Kernuebersetzung {
             Trackerkategorie.entries.forEach { put(it.titel, Kerntexte.trackerkategorie(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
+            // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.
+            Ereignisart.entries.forEach { put(it.name, Reaktionstexte.art(it)) }
         }
     }
 

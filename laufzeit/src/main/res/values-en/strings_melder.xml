@@ -14,4 +14,8 @@
     <string name="melder_oeffentlich_text">Unlock to see details.</string>
 
     <string name="melder_ausfall">Failure: %1$s</string>
+
+    <!-- Long text (BigText) like Meldetext.lang in :kern. -->
+    <string name="melder_was_tun">What to do: %1$s</string>
+    <string name="melder_detail">Detail: %1$s</string>
 </resources>

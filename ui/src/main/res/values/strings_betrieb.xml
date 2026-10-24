@@ -31,6 +31,11 @@
     <string name="info_backup_aus">aus – gut</string>
     <string name="info_backup_an">an – prüfen</string>
     <string name="info_keystore">Keystore-Stufe</string>
+    <!-- D-3: Keystore-Stufe des Protokollschlüssels (statt TEE/STRONGBOX/SOFTWARE roh). -->
+    <string name="info_stufe_strongbox">StrongBox (Sicherheitschip)</string>
+    <string name="info_stufe_tee">TEE (vertrauenswürdige Ausführungsumgebung)</string>
+    <string name="info_stufe_software">Software</string>
+    <string name="info_stufe_unbekannt">unbekannt (Stufe %1$s)</string>
     <string name="info_attestierung">Schlüssel-Attestierung</string>
     <string name="info_attest_attestiert">attestiert (Hardware, gegen Google-Root geprüft)</string>
     <string name="info_attest_nicht">nicht attestierbar (nur Software, kein Hardware-Nachweis)</string>

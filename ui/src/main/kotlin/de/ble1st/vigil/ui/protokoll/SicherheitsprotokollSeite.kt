@@ -36,6 +36,7 @@ import de.ble1st.vigil.design.komponenten.StatusBanner
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.ui.R
@@ -71,7 +72,7 @@ data class Netzlage(
     val eintraege: Int,
     val zeilen: Int,
     val bytes: Long,
-    val letzte: List<de.ble1st.vigil.kern.protokoll.Netzeintrag>,
+    val letzte: List<Netzeintrag>,
     val aufbewahrungTage: Int,
 )
 
@@ -202,7 +203,7 @@ private fun Netzabschnitt(n: Netzlage) {
             val ziel = e.ziel + (e.port?.let { ":$it" } ?: "")
             val mal = if (e.anzahl > 1) " (${e.anzahl}×)" else ""
             Text(
-                "${zeitMs(e.t)} · ${e.art} · ${e.paket ?: "?"} → $ziel$mal",
+                "${zeitMs(e.t)} · ${netzart(e.art)} · ${e.paket ?: "?"} → $ziel$mal",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -210,6 +211,14 @@ private fun Netzabschnitt(n: Netzlage) {
 }
 
 private const val KIB = 1024L
+
+/** Art eines Netzprotokoll-Eintrags übersetzt (vorher roh „dns“/„connect“); Unbekanntes bleibt die Kennung. */
+@Composable
+private fun netzart(art: String): String = when (art) {
+    Netzeintrag.DNS -> stringResource(R.string.np_art_dns)
+    Netzeintrag.VERBINDUNG -> stringResource(R.string.np_art_verbindung)
+    else -> art
+}
 
 private fun zeitMs(ms: Long): String = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
     .format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()))
@@ -254,7 +263,12 @@ private fun Zeile(s: Sicherheitszeile) {
     var offen by remember { mutableStateOf(false) }
     val tag = Sicherheitstag.entries.firstOrNull { it.nummer == s.eintrag.tag }
     val zustand = stringResource(if (offen) R.string.zustand_ausgeklappt else R.string.zustand_eingeklappt)
-    val hatDetails = s.eintrag.daten.isNotEmpty()
+    // D-2 (Nachtest 2, 24.10.2026): die Android-Kennung des Tags (`SecurityLog.TAG_…`) steht nicht mehr roh in der
+    // Kurzzeile („· ADB_SHELL_CMD“), sondern beschriftet im aufgeklappten Detail – als technische Kennung für den
+    // Abgleich mit Android-Dokumentation und Exporten; der Titel darüber ist schon übersetzt.
+    val kennung = tag?.let { stringResource(R.string.sp_kennung, "TAG_${it.name}", it.nummer) }
+    val details = listOfNotNull(kennung, s.eintrag.daten.joinToString(" | ").ifEmpty { null })
+    val hatDetails = details.isNotEmpty()
     Column(
         Modifier
             .fillMaxWidth()
@@ -285,12 +299,11 @@ private fun Zeile(s: Sicherheitszeile) {
         Text(
             listOfNotNull(
                 zeitNs(s.eintrag.zeitNs),
-                tag?.name,
                 stringResource(R.string.sp_vor_neustart).takeIf { s.vorNeustart },
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
         )
-        if (offen && s.eintrag.daten.isNotEmpty()) Text(s.eintrag.daten.joinToString(" | "), style = VigilTypo.code)
+        if (offen && hatDetails) Text(details.joinToString("\n"), style = VigilTypo.code)
     }
 }
 

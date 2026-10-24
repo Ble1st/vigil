@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetext
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.ereignis.Mitteilung
@@ -31,11 +32,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * einer öffentlichen Fassung ohne Paketnamen und Details; gruppiert je Kanal; Antippen öffnet `Meldungen` bzw. bei
  * einem Ausfall `Waechter/{id}` ([Meldeziel]). Entprellt ist vorher (Pipeline, Wächter-Gesundheit).
  *
+ * D-1 (Nachtest 2, 24.10.2026): Titel, Texte und Knöpfe gehen durch [sprache] – in der App-Sprache
+ * ([Sprachkontext]), wie das Meldungsdetail der Oberfläche; „Was tun“/„Detail“ des Langtexts aus den Ressourcen.
+ * Die Nummer je Sache bleibt am deutschen Kern-Text (stabil über einen Sprachwechsel).
+ *
+ * @param sprache übersetzt die deutschen Kern-Texte (`:app`: die Anzeige-Übersetzung von `:ui`); Standard unverändert.
  * @param fehler meldet ein gescheitertes Posten (keine Berechtigung, Kanal aus) an die Wächter-Gesundheit;
  *   [erfolg] hebt einen solchen Ausfall wieder auf.
  */
 class Melder(
     context: Context,
+    private val sprache: Benachrichtigungssprache = Benachrichtigungssprache.KERN,
     private val fehler: (String) -> Unit = {},
     private val erfolg: () -> Unit = {},
 ) : Meldungsport {
@@ -67,16 +74,19 @@ class Melder(
     override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
         // #43: stumme Arten (Notfall-PIN) posten nie – auch wenn die Reaktionstabelle sie meldet.
         val kanal = Meldekanal.fuerEreignis(ereignis.art, stufe) ?: return
-        val t = Meldetexte.fuer(ereignis)
+        val k = Sprachkontext.fuer(app)
+        val t = runCatching { sprache.meldung(k, ereignis) }.getOrElse { Meldetexte.fuer(ereignis) }
         // Nummer je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1).
-        posten(kanal, nummerFuer(ereignis.schluessel + "|" + stufe), t.titel, t.lang, Meldeziel.MELDUNGEN, t.text)
+        val nummer = nummerFuer(ereignis.schluessel + "|" + stufe)
+        posten(k, kanal, nummer, t.titel, lang(k, t), Meldeziel.MELDUNGEN, t.text)
     }
 
     override fun ausfall(befund: Waechterbefund) {
         val ziel = Waechter.entries.firstOrNull { it.titel == befund.quelle }?.let { Meldeziel.waechter(it.name) }
             ?: Meldeziel.MELDUNGEN
-        val titel = app.getString(R.string.melder_ausfall, befund.quelle)
-        posten(Meldekanal.AUSFALL, nummerFuer("ausfall:" + befund.quelle), titel, befund.text, ziel)
+        val k = Sprachkontext.fuer(app)
+        val titel = k.getString(R.string.melder_ausfall, text(k, befund.quelle))
+        posten(k, Meldekanal.AUSFALL, nummerFuer("ausfall:" + befund.quelle), titel, text(k, befund.text), ziel)
     }
 
     /**
@@ -85,7 +95,13 @@ class Melder(
      */
     override fun mitteilen(m: Mitteilung) {
         val kanal = Meldekanal.fuer(m.stufe) ?: return
-        posten(kanal, nummerFuer("mitteilung:" + m.schluessel), m.titel, m.lang, m.ziel, m.text, m.aktion)
+        val k = Sprachkontext.fuer(app)
+        val kurz = text(k, m.text)
+        // Langtext wie `Mitteilung.lang` (deutsch wörtlich), das Detail (Rohkennungen) nur beschriftet und übersetzt.
+        val lang = listOfNotNull(kurz, m.detail?.let { k.getString(R.string.melder_detail, text(k, it)) })
+            .joinToString("\n")
+        val aktion = m.aktion?.let { text(k, it) }
+        posten(k, kanal, nummerFuer("mitteilung:" + m.schluessel), text(k, m.titel), lang, m.ziel, kurz, aktion)
     }
 
     /**
@@ -93,8 +109,19 @@ class Melder(
      * jede Meldung; Antippen öffnet [ziel]. Entprellt ist vorher (`Exporterinnerung`).
      */
     fun berichten(titel: String, text: String, ziel: String) {
-        posten(Meldekanal.BERICHT, nummerFuer("bericht:" + titel), titel, text, ziel)
+        val k = Sprachkontext.fuer(app)
+        posten(k, Meldekanal.BERICHT, nummerFuer("bericht:" + titel), text(k, titel), text(k, text), ziel)
     }
+
+    /** Ein Kern-Text in der Sprache von [k]; scheitert die Übersetzung, bleibt der Kern-Text (nie keine Meldung). */
+    private fun text(k: Context, kern: String): String = runCatching { sprache.text(k, kern) }.getOrDefault(kern)
+
+    /** Langtext (BigText) wie `Meldetext.lang`: Text, „Was tun“, Detail – die Beschriftungen in der Sprache von [k]. */
+    private fun lang(k: Context, t: Meldetext): String = listOfNotNull(
+        t.text,
+        k.getString(R.string.melder_was_tun, t.wasTun),
+        t.detail?.let { k.getString(R.string.melder_detail, it) },
+    ).joinToString("\n")
 
     /**
      * Darf Vigil jetzt posten (Recht `POST_NOTIFICATIONS` und Benachrichtigungen an)? Probe ohne Posten – damit
@@ -131,8 +158,9 @@ class Melder(
 
     // Recht in [bereit] geprüft (M7-Gesamttest Befund 1: gemeinsame Probe); eine SecurityException fängt runCatching.
     @SuppressLint("MissingPermission")
-    @Suppress("LongParameterList") // Kurztext getrennt vom Langtext (BigText), optionaler Knopf
+    @Suppress("LongParameterList") // Sprachkontext, Kurztext getrennt vom Langtext (BigText), optionaler Knopf
     private fun posten(
+        k: Context,
         kanal: Meldekanal,
         nummer: Int,
         titel: String,
@@ -162,8 +190,8 @@ class Melder(
         if (herabgestuft) fehler("Kanal ${kanal.id} herabgestuft")
         val oeffentlich = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
-            .setContentTitle(app.getString(oeffentlichTitel(kanal)))
-            .setContentText(app.getString(R.string.melder_oeffentlich_text))
+            .setContentTitle(k.getString(oeffentlichTitel(kanal)))
+            .setContentText(k.getString(R.string.melder_oeffentlich_text))
             .build()
         val n = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)

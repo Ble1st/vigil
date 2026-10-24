@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -215,14 +216,17 @@ class KerntexteEnglischTest {
     }
 
     @Test
-    fun `Sicherheitsprotokoll - Zeile mit Einzelheiten sagt ihren Zustand an, ohne Einzelheiten keiner`() {
+    fun `Sicherheitsprotokoll - Zeile mit Einzelheiten sagt ihren Zustand an, auch nur mit Android-Kennung`() {
         inhalt { SicherheitsprotokollInhalt(SicherheitsprotokollZustand(M4Beispiele.sicherheit, true), {}, {}, {}, {}) }
         fun zeile(id: Int) = hasTestTag("sp_$id" + "_" + ((M4Beispiele.T + id * 1000) * 1_000_000L))
-        // Eintrag 2 (ADB_SHELL_CMD, Daten „ls“) klappt auf, Eintrag 3 (KEYGUARD_DISMISSED) hat nichts zum Aufklappen.
+        // Eintrag 2 (ADB_SHELL_CMD, Daten „ls“) klappt auf. D-2 (Nachtest 2): auch Eintrag 3 (KEYGUARD_DISMISSED, ohne
+        // Daten) hat jetzt Einzelheiten – die beschriftete Android-Kennung, die nicht mehr in der Kurzzeile steht.
         regel.onNode(zeile(2)).performScrollTo().assert(zustand("Collapsed"))
         regel.onNode(zeile(2)).performClick()
         regel.onNode(zeile(2)).assert(zustand("Expanded"))
-        regel.onNode(zeile(3)).performScrollTo()
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        regel.onNode(zeile(3)).performScrollTo().assert(zustand("Collapsed"))
+        regel.onNode(zeile(3)).performClick()
+        regel.onNode(zeile(3)).assert(zustand("Expanded"))
+        regel.onNodeWithText("Android identifier: TAG_KEYGUARD_DISMISSED", substring = true).assertExists()
     }
 }

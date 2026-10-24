@@ -19,6 +19,7 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.betrieb.ErweiterterSchutz
 import de.ble1st.vigil.kern.betrieb.Signaturstatus
 import de.ble1st.vigil.kern.waechter.Schluesselattestierung
+import de.ble1st.vigil.kern.waechter.Schluesselstufe
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.kernText
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -184,7 +185,7 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
         )
         Text(stringResource(R.string.info_mte_text), style = MaterialTheme.typography.bodyMedium)
         Trennlinie()
-        Wertzeile(stringResource(R.string.info_keystore), b.keystoreStufe ?: stringResource(R.string.nicht_lesbar))
+        Wertzeile(stringResource(R.string.info_keystore), keystoreStufeText(b.keystoreStufe))
         Trennlinie()
         Wertzeile(stringResource(R.string.info_attestierung), attestierungsText(b))
         Trennlinie()
@@ -221,10 +222,39 @@ private fun attestierungsText(b: Betriebsbild): String {
         Schluesselattestierung.NICHT_ATTESTIERBAR -> if (b.keystoreStufe == "SOFTWARE") {
             stringResource(R.string.info_attest_nicht)
         } else {
-            stringResource(R.string.info_attest_nicht_tee, b.keystoreStufe ?: "–")
+            stringResource(R.string.info_attest_nicht_tee, stufeKurz(b.keystoreStufe))
         }
         Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
     }
+}
+
+/**
+ * D-3 (Emulator-Nachtest 2, 24.10.2026): Keystore-Stufe in der Sprache der Oberfläche statt des rohen Werts aus
+ * `:daten` (`TEE`/`STRONGBOX`/`SOFTWARE`/`UNBEKANNT(n)`, [Schluesselstufe]); `null` = nicht lesbar. Vollständiges
+ * `when` ohne `else`: eine neue Stufe bricht den Bau, bis sie einen Text hat.
+ */
+@Composable
+fun keystoreStufeText(stufe: String?): String {
+    if (stufe == null) return stringResource(R.string.nicht_lesbar)
+    return when (Schluesselstufe.entries.firstOrNull { it.name == stufe } ?: Schluesselstufe.UNBEKANNT) {
+        Schluesselstufe.STRONGBOX -> stringResource(R.string.info_stufe_strongbox)
+        Schluesselstufe.TEE -> stringResource(R.string.info_stufe_tee)
+        Schluesselstufe.SOFTWARE -> stringResource(R.string.info_stufe_software)
+        Schluesselstufe.UNBEKANNT ->
+            stringResource(R.string.info_stufe_unbekannt, stufe.substringAfter('(', "").removeSuffix(")").ifEmpty {
+                "?"
+            })
+    }
+}
+
+/**
+ * Kurzname der Stufe im Satz „nicht attestierbar (Stufe …)“ – dort nur TEE/StrongBox/unbekannt, als Kennung wie im
+ * Datenblatt („TEE“, „StrongBox“), nie der Enum-Name `STRONGBOX` (D-3).
+ */
+fun stufeKurz(stufe: String?): String = when (stufe) {
+    null -> "–"
+    Schluesselstufe.STRONGBOX.name -> "StrongBox"
+    else -> stufe
 }
 
 /**

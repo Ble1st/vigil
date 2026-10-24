@@ -1,5 +1,64 @@
 # Änderungen
 
+## 1.0.6 – Befunde Emulator-Nachtest 2 24.10.2026 (D-1…D-3) behoben, Benachrichtigungen in der App-Sprache (versionCode 28) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 2 (1.0.5)“ (API 35). Am Emulator **noch
+nicht** nachgeprüft; Prüfanweisungen am Ende des Berichts (Abschnitt „Umsetzung in 1.0.6“).
+
+- **D-1 Benachrichtigungen in englischer Oberfläche deutsch (niedrig).**
+  **Befund:** App-Sprache `en`: `android.title=Schutz weicht vom Soll ab`, `android.text=Richtlinien waren nicht wie
+  eingestellt – repariert.`, ebenso „Unerwarteter Neustart“ samt „… – 10-mal in 24 Stunden“; das Meldungsdetail
+  derselben Meldung war englisch. **Ursache:** der Melder (`laufzeit/melder/Melder`) postete Titel, Text und Langtext
+  direkt aus `:kern` (`Meldetexte.fuer`, `Mitteilung.titel/text/lang`, Ausfall- und Berichtstexte, Knöpfe „Ansehen“/
+  „Freigeben“) – die Anzeige-Übersetzung aus 1.0.4/1.0.5 lag nur in den Compose-Seiten von `:ui`; dazu „Was tun:“/
+  „Detail:“ im Langtext fest deutsch. **Fix:** neuer Port `laufzeit/melder/Benachrichtigungssprache` – `:app`
+  (`Meldungssprache`) reicht die Übersetzung von `:ui` hinein (`ui/waechter/Benachrichtigungstexte`: Titel über
+  `Kerntexte.meldetitel`, „Was ist passiert“/„Was tun“ über `Meldetextlokal`, Detail beschriftet wie die Detaildaten
+  der Seite Meldungen, freie Texte über `Kernuebersetzung`) – derselbe Weg wie die Oberfläche, ohne Compose, `:laufzeit`
+  kennt `:ui` weiterhin nicht (`pruefeModulgraph`). Der Kontext ist `Sprachkontext.fuer` (eigene App-Sprache über
+  `LocaleManager`, sonst Systemsprache), auch für die öffentliche Fassung und die Kanalnamen; nach einem Sprachwechsel
+  benennt `VigilApplication.onConfigurationChanged` die Kanäle neu (auf dem Strang). „Was tun: …“/„Detail: …“ aus
+  `strings_melder.xml` (de wörtlich wie `Meldetext.lang`). Deutsch bleibt jede Meldung **wörtlich** der Kern-Text; die
+  Nummer je Sache hängt weiter am deutschen Kern-Text (ein Sprachwechsel erzeugt keine Doppelmeldung).
+  **Beifang derselben Klasse:** 50 neue Vorlagen (`KERNMUSTER`, `km_bn_*`) für Mitteilungen (Zero-Trust, Rechte
+  entzogen, Patchstand, DNS-Wächter, Rollenverlust, neuer Nutzer, Selbstprüfung, Prozessende, Auswege, Bootregeln),
+  Berichtstitel (Wochenbericht, Export, Update) und Ausfälle außerhalb von `:kern` (DNS-Merker, Kiosk); rohe
+  Ereignisart-Namen in der Sammelmeldung („Gefahrenmeldungen zusammengefasst … (ADB_AN)“) werden zum Anzeigenamen
+  (auch deutsch).
+- **D-2 Sicherheitsprotokoll-Seite: roher Tag „· ADB_SHELL_CMD“ je Eintrag (niedrig).**
+  **Entscheidung:** aus der Kurzzeile **entfernt** (der übersetzte Titel sagt dasselbe), aber nicht verworfen: im
+  aufgeklappten Detail steht er beschriftet als technische Kennung „Android-Kennung: TAG_ADB_SHELL_CMD (210002)“ /
+  „Android identifier: …“ – Name und Nummer der Konstante aus `android.app.admin.SecurityLog`, für den Abgleich mit
+  Exporten, `dpm`-Ausgaben und der Android-Dokumentation. Jeder Eintrag mit bekanntem Tag ist damit aufklappbar.
+  **Fix:** `ui/protokoll/SicherheitsprotokollSeite.Zeile`, `strings_apps.xml` (`sp_kennung`). **Beifang:** die Art im
+  Netzprotokoll (Experte) zeigte roh `dns`/`connect` – jetzt „DNS“/„Verbindung“ („Connection“).
+- **D-3 Info: Keystore-Stufe roh `SOFTWARE` (sehr niedrig).**
+  **Fix (`ui/einstellungen/InfoSeite.keystoreStufeText`, `strings_betrieb.xml`):** vollständiges `when` über
+  `Schluesselstufe` – „Software“, „TEE (vertrauenswürdige Ausführungsumgebung)“/„TEE (trusted execution environment)“,
+  „StrongBox (Sicherheitschip)“/„StrongBox (security chip)“, „unbekannt (Stufe n)“/„unknown (level n)“ für
+  `UNBEKANNT(n)`; im Satz „nicht attestierbar (Stufe …)“ der Seiten Info und Export der Kurzname („TEE“, „StrongBox“ statt `STRONGBOX`).
+- **Suche nach weiteren Stellen derselben Klassen:** kein Vordergrunddienst, keine weitere Stelle mit
+  `setContentTitle`/`NotificationChannel(`; Toasts kommen aus Ressourcen; die Support-Meldung folgt schon der
+  Systemsprache (N1). Rohe `.name`/`toString()` in der Oberfläche: außer D-2/D-3 und der Netzprotokoll-Art nur bewusste
+  Kennungen (Prüfcode-Kennung unter dem übersetzten Urteil im PIN-Dialog, Prüfregel-Kennungen `L1_TRIO` … auf der Seite
+  einer Richtlinie, Seite Protokoll bewusst deutsch) – unverändert.
+- **Neue Schutztests:** `KernuebersetzungKlassenTest` „D-1 Benachrichtigung jeder Meldungsart“ (jede `Ereignisart` mit
+  fünf Nutzlast-Varianten, Titel/Text/Was tun/Detail englisch) und „D-1 Mitteilungen, Berichte und Ausfälle der
+  Erzeuger-Quelltexte“ (liest **jeden** `Mitteilung(…)`-, `berichten(…)`- und `gefahrMelden(…)`-Aufruf sowie
+  `ausfall(Waechter.X, "…")`/`fehler("…")` in `:kern`, `:laufzeit`, `:waechter`, `:app`; jeder Text braucht eine
+  Übersetzung, nicht nur „kein deutsches Wort“); `KernuebersetzungDeutschTest` „D-1 deutsche Benachrichtigung“
+  (wörtlich der Kern-Text); `NachtestSeitenEnglischTest` „D-2“ (kein Tag in der Zeile, Kennung im Detail) und „D-3“
+  (alle Stufen, kein Enum-Name); `MelderTest` (Texte durch den Port, deutscher Langtext = `Meldetext.lang`, Sache am
+  Kern-Text); `:app/MeldungsspracheTest` Ende zu Ende: der Melder wie in `Dienste` postet englisch Titel, Text,
+  Langtext, Knopf, Ausfall, Bericht und Kanalnamen ohne deutschen Rest, deutsch wörtlich.
+- **Hinweis aus Nachtest 2 – `adb reboot` als WARNUNG mit Benachrichtigung:** gewollte Eskalation (mehr als 3
+  unerwartete Neustarts in 24 h), keine Änderung.
+- Roborazzi: `sicherheitsprotokoll_hell/_dunkel` (Kurzzeile ohne Tag) und `info_betrieb_hell/_dunkel`
+  („TEE (vertrauenswürdige Ausführungsumgebung)“) neu aufgenommen und angesehen; sonst unverändert.
+- `LokalisierungTest` (Sicherheitsprotokoll): jede Zeile mit bekanntem Tag ist jetzt aufklappbar (Android-Kennung) –
+  Erwartung angepasst.
+- Version **1.0.6 (vc 28)**, Update-Probe 1.0.6-probe (vc 29).
+
 ## 1.0.5 – Befunde Emulator-Nachtest 24.10.2026 (C-1…C-5) behoben, App-Revision im Pflichtlauf vor dem Commit (versionCode 27) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md` (Nachtest 1.0.4, API 35). Am Emulator **noch nicht** nachgeprüft;

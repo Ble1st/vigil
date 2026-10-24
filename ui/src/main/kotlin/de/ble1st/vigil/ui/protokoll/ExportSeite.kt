@@ -34,6 +34,7 @@ import de.ble1st.vigil.kern.protokoll.Praefixbefund
 import de.ble1st.vigil.kern.protokoll.Signaturbefund
 import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.einstellungen.stufeKurz
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import de.ble1st.vigil.ui.gemeinsam.exporthinweisText
@@ -221,7 +222,7 @@ private fun attestierungsText(attestierung: Schluesselattestierung, keystoreStuf
         Schluesselattestierung.NICHT_ATTESTIERBAR -> if (keystoreStufe == "SOFTWARE") {
             stringResource(R.string.ex_attest_nicht)
         } else {
-            stringResource(R.string.ex_attest_nicht_tee, keystoreStufe ?: "–")
+            stringResource(R.string.ex_attest_nicht_tee, stufeKurz(keystoreStufe))
         }
         Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
     }

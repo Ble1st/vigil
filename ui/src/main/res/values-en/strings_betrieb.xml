@@ -31,6 +31,11 @@
     <string name="info_backup_aus">off – good</string>
     <string name="info_backup_an">on – check</string>
     <string name="info_keystore">Keystore level</string>
+    <!-- D-3: keystore level of the log key (instead of raw TEE/STRONGBOX/SOFTWARE). -->
+    <string name="info_stufe_strongbox">StrongBox (security chip)</string>
+    <string name="info_stufe_tee">TEE (trusted execution environment)</string>
+    <string name="info_stufe_software">Software</string>
+    <string name="info_stufe_unbekannt">unknown (level %1$s)</string>
     <string name="info_attestierung">Key attestation</string>
     <string name="info_attest_attestiert">attested (hardware, verified against the Google root)</string>
     <string name="info_attest_nicht">not attestable (software only, no hardware proof)</string>

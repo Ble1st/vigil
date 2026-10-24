@@ -9,25 +9,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.kern.betrieb.Signaturstatus
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.waechter.Bootregel
+import de.ble1st.vigil.kern.waechter.BootspurBewerter
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Kennung
 import de.ble1st.vigil.kern.waechter.Kennungen
+import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
+import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.einstellungen.Betriebsbild
 import de.ble1st.vigil.ui.einstellungen.InfoInhalt
 import de.ble1st.vigil.ui.gemeinsam.KERNMUSTER
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.Meldetextlokal
 import de.ble1st.vigil.ui.protokoll.Berichttexte
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollInhalt
+import de.ble1st.vigil.ui.protokoll.SicherheitsprotokollZustand
+import de.ble1st.vigil.ui.protokoll.Sicherheitsprotokolllage
+import de.ble1st.vigil.ui.protokoll.Sicherheitszeile
+import de.ble1st.vigil.ui.waechter.Benachrichtigungstexte
 import de.ble1st.vigil.ui.waechter.Detailfelder
 import de.ble1st.vigil.ui.waechter.Grundlinientexte
 import de.ble1st.vigil.ui.waechter.Meldung
@@ -49,6 +63,112 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 private val Kontext: Context get() = ApplicationProvider.getApplicationContext()
+
+/**
+ * **D-1: Texte aus Aufrufen im Quelltext** (`Mitteilung(…)`, `berichten(…)`): je Aufruf die Argumente der obersten
+ * Ebene; je Argument die Zeichenketten (mit `+` verbundene zusammen) bzw. eine Konstante der Datei
+ * (`const val X = "…"`). Platzhalter `${…}` (auch mit Anführungszeichen darin) bleiben roh stehen (`mitWerten` ersetzt
+ * sie). Reicht für die Erzeuger-Quelltexte; kein Kotlin-Parser.
+ */
+internal object Quelltextaufrufe {
+    /** Argumente (roh) jedes Aufrufs `name(` – nicht die Deklaration (`class name(`, `fun name(`). */
+    fun argumente(q: String, name: String): List<List<String>> =
+        Regex("\\b$name\\(").findAll(q).filterNot { m ->
+            val davor = q.substring(maxOf(0, m.range.first - 6), m.range.first)
+            davor.endsWith("class ") || davor.endsWith("fun ")
+        }.map { m -> teilen(q, m.range.last + 1) }.toList()
+
+    /** Die Zeichenketten-Gruppen eines Arguments (Quelltext zwischen den Anführungszeichen, verbunden). */
+    fun texte(arg: String, konstanten: Map<String, String>): List<String> {
+        val gruppen = mutableListOf<String>()
+        var i = 0
+        var aktuell: StringBuilder? = null
+        while (i < arg.length) {
+            val c = arg[i]
+            when {
+                c == '"' -> {
+                    val ende = stringEnde(arg, i)
+                    (aktuell ?: StringBuilder().also { aktuell = it }).append(arg, i + 1, ende - 1)
+                    i = ende
+                    val weiter = Regex("^\\s*\\+\\s*\"").find(arg.substring(i))
+                    if (weiter != null) {
+                        i += weiter.value.length - 1
+                    } else {
+                        gruppen += aktuell.toString()
+                        aktuell = null
+                    }
+                }
+                c.isUpperCase() && (i == 0 || !arg[i - 1].isLetterOrDigit() && arg[i - 1] != '.') -> {
+                    val wort = Regex("^[A-Z][A-Z0-9_]+").find(arg.substring(i))?.value
+                    wort?.let { konstanten[it] }?.let { gruppen += it }
+                    i += wort?.length ?: 1
+                }
+                else -> i++
+            }
+        }
+        return gruppen
+    }
+
+    /** `const val X(: String)? = "…" (+ "…")*` der Datei. */
+    fun konstanten(q: String): Map<String, String> =
+        Regex("const val ([A-Z][A-Z0-9_]*)(?::\\s*String)?\\s*=\\s*").findAll(q).mapNotNull { m ->
+            val rest = q.substring(m.range.last + 1).takeWhile { it != '\n' } +
+                q.substring(m.range.last + 1).lineSequence().drop(1).firstOrNull().orEmpty()
+            texte(rest.substringBefore("const val"), emptyMap()).firstOrNull()?.let { m.groupValues[1] to it }
+        }.toMap()
+
+    private fun teilen(q: String, start: Int): List<String> {
+        val args = mutableListOf<String>()
+        var tiefe = 1
+        var i = start
+        var anfang = start
+        while (i < q.length && tiefe > 0) {
+            val c = q[i]
+            if (c == '"') {
+                i = stringEnde(q, i)
+                continue
+            }
+            if (c in "([{") tiefe++
+            if (c in ")]}") tiefe--
+            if (tiefe == 0 || c == ',' && tiefe == 1) {
+                args += q.substring(anfang, i)
+                anfang = i + 1
+            }
+            i++
+        }
+        return args.map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    /** Index hinter dem schließenden `"` der Zeichenkette ab [start] (mit `${…}` samt inneren Zeichenketten). */
+    private fun stringEnde(q: String, start: Int): Int {
+        var i = start + 1
+        while (i < q.length) {
+            when {
+                q[i] == '\\' -> i += 2
+                q[i] == '"' -> return i + 1
+                q.startsWith("\${", i) -> i = platzhalterEnde(q, i + 2)
+                else -> i++
+            }
+        }
+        return i
+    }
+
+    /** Index hinter dem `}` eines Platzhalters `${…}`, dessen Inhalt bei [start] beginnt. */
+    private fun platzhalterEnde(q: String, start: Int): Int {
+        var tiefe = 1
+        var i = start
+        while (i < q.length && tiefe > 0) {
+            if (q[i] == '"') {
+                i = stringEnde(q, i)
+                continue
+            }
+            if (q[i] == '{') tiefe++
+            if (q[i] == '}') tiefe--
+            i++
+        }
+        return i
+    }
+}
 
 /** Englische Anzeige eines deutschen Kern-Texts (wie `kernText` in englischer Oberfläche). */
 private fun englisch(t: String): String = Kernuebersetzung.uebersetzen(t, { r, a -> Kontext.getString(r, *a) })
@@ -120,6 +240,16 @@ class KernuebersetzungDeutschTest {
                 assertEquals("$art $extra", kern.wasTun, Kontext.getString(Meldetextlokal.wasTun(e)))
             }
         }
+    }
+
+    @Test
+    fun `D-1 deutsche Benachrichtigung - jede Meldung woertlich der Kern-Text, freie Texte unveraendert`() {
+        Ereignisart.entries.forEach { art ->
+            val e = Ereignis(art, 1, 1, "Uhr", art.pflicht.associateWith { "x" } + mapOf("paket" to "com.x"))
+            assertEquals("$art", Meldetexte.fuer(e), Benachrichtigungstexte.meldung(Kontext.resources, e))
+        }
+        listOf("Sicherheitspatch veraltet", "Ansehen", "Grundlinie nicht lesbar", "Neue App pausiert: Foto")
+            .forEach { assertEquals(it, Benachrichtigungstexte.text(Kontext.resources, it)) }
     }
 
     @Test
@@ -279,7 +409,83 @@ class KernuebersetzungKlassenTest {
         Detailfelder.FELDER.values.forEach { pruefeEnglisch("Detailfeld", Kontext.getString(it)) }
     }
 
+    @Test
+    fun `D-1 Benachrichtigung jeder Meldungsart - Titel, Text, Was tun und Detail englisch`() {
+        val varianten = listOf(
+            emptyMap(),
+            mapOf("name" to "Fremd-App", "paket" to "com.fremd", "befund" to "hat kein Startsymbol"),
+            mapOf("richtung" to "hinzu", "schritt" to "angelegt", "rolle" to "Browser", "herkunft" to "vor Neustart"),
+            mapOf("ids" to "auto_time", "reparatur" to "repariert", "phase" to "nach Einführung", "kennung" to "k1"),
+            mapOf("text" to "${BootspurBewerter.TEXT_UNERWARTET}${BootspurBewerter.BELEG} – 10-mal in 24 Stunden"),
+        )
+        val paare = Ereignisart.entries.flatMap { art ->
+            varianten.flatMap { extra ->
+                val e = Ereignis(art, 1, 1, Waechter.SOLL_ABGLEICH.titel, art.pflicht.associateWith { "x" } + extra)
+                val t = Benachrichtigungstexte.meldung(Kontext.resources, e)
+                listOfNotNull(t.titel, t.text, t.wasTun, t.detail).map { "$art $extra" to it }
+            }
+        }
+        pruefeAlle(paare)
+        val e = Ereignis(
+            Ereignisart.SOLL_ABWEICHUNG, 1, 1, Waechter.SOLL_ABGLEICH.titel,
+            mapOf("ids" to "auto_time", "reparatur" to "repariert"),
+        )
+        val t = Benachrichtigungstexte.meldung(Kontext.resources, e)
+        assertEquals("Protection deviates from target", t.titel)
+        assertEquals("Policies were not as set – repaired.", t.text)
+        assertEquals("Policies: auto_time", t.detail)
+    }
+
+    @Test
+    fun `D-1 Mitteilungen, Berichte und Ausfaelle der Erzeuger-Quelltexte - englisch ohne deutsche Reste`() {
+        val quellen = listOf("kern", "laufzeit", "waechter", "app").flatMap { m ->
+            File("../$m/src/main").walkTopDown().filter { it.extension == "kt" }.toList()
+        }
+        val texte = mutableListOf<String>()
+        var aufrufe = 0
+        quellen.forEach { f ->
+            val q = f.readText()
+            val konstanten = Quelltextaufrufe.konstanten(q)
+            AUFRUFE.forEach { (name, ohne) ->
+                Quelltextaufrufe.argumente(q, name).forEach { args ->
+                    aufrufe++
+                    args.forEachIndexed { i, a ->
+                        val benannt = BENANNT.find(a)?.groupValues?.get(1)
+                        val weg = if (benannt != null) benannt in OHNE_NAMEN else i in ohne
+                        if (!weg) texte += Quelltextaufrufe.texte(a.replace(BENANNT, ""), konstanten).map(::mitWerten)
+                    }
+                }
+            }
+            texte += GESUNDHEIT_AUSFALL.findAll(q).map { mitWerten(it.groupValues[1]) }
+        }
+        // Erzeuger mit Texten aus Enums bzw. Konstanten (nicht als Aufruf-Literal im Quelltext).
+        texte += Bootregel.entries.flatMap { listOf(it.titel, it.text) }
+        assertTrue("$aufrufe Aufrufe, ${texte.size} Texte", aufrufe >= 15 && texte.size >= 40)
+        assertTrue(texte.toString(), "Neue App pausiert: 1" in texte && "Vigil-Update" in texte)
+        // Strenger als die Wortliste: jeder Text hat eine Übersetzung (bleibt nicht wörtlich stehen).
+        val ohne = texte.distinct().filter { englisch(it) == it && it !in GLEICH_ERLAUBT }
+        assertTrue("${ohne.size} ohne Übersetzung:\n" + ohne.joinToString("\n"), ohne.isEmpty())
+        pruefeAlle(texte.distinct().map { it to englisch(it) })
+        // Rohe Ereignisart-Namen (Sammelmeldung „… (ADB_AN) …“) werden zum Anzeigenamen.
+        assertEquals(
+            "3 more danger events (${Kontext.getString(Reaktionstexte.art(Ereignisart.ADB_AN))}) were combined.",
+            englisch("3 weitere Gefahr-Ereignisse (ADB_AN) wurden zusammengefasst."),
+        )
+    }
+
     private companion object {
+        /** D-1: Aufrufe, die eine Benachrichtigung tragen, und ihre Argumente ohne Text (Stufe, Sache, Ziel). */
+        val AUFRUFE = listOf("Mitteilung" to setOf(0, 1), "berichten" to setOf(2), "gefahrMelden" to setOf(0))
+        val BENANNT = Regex("""^\s*([a-z][a-zA-Z]*)\s*=\s*""")
+        val OHNE_NAMEN = setOf("stufe", "schluessel", "ziel")
+
+        /** Benachrichtigungstexte, die englisch gleich lauten (Name, Kennung). */
+        val GLEICH_ERLAUBT = setOf("1", "Vigil")
+
+        /** `gesundheit.ausfall(Waechter.X, "…")` und `fehler("…")` des Melders – Ausfälle außerhalb von `:kern`. */
+        val GESUNDHEIT_AUSFALL =
+            Regex("""(?:\bausfall\(\s*Waechter\.[A-Z_]+\s*,|\bfehler\()\s*"((?:[^"\\]|\\.)*)"\s*[,)]""")
+
         /** `Sicherheitsalarm(tag, Meldestufe.X, "Text" …)` – der Text eines Sicherheitsprotokoll-Befunds. */
         val ALARM = Regex("""Meldestufe\.[A-Z]+,\s*"((?:[^"\\]|\\.)*)"(\s*\+)?""")
 
@@ -408,6 +614,49 @@ class NachtestSeitenEnglischTest {
             assertTrue(daten, daten.startsWith("Type: ${Kontext.getString(Reaktionstexte.art(e.art))}"))
             if ("reparatur" in e.nutzlast) assertTrue(daten, "Repair: " in daten && "Policies: auto_time" in daten)
             ohneReste(t, e.art.name, "reparatur", "type:")
+        }
+    }
+
+    @Test
+    fun `D-2 Sicherheitsprotokoll-Seite - kein roher Tag in der Zeile, Android-Kennung beschriftet im Detail`() {
+        val tag = Sicherheitstag.ADB_SHELL_CMD
+        val zeile =
+            Sicherheitszeile(Sicherheitslogeintrag(1, tag.nummer, 1_000_000L, emptyList()), Meldestufe.HINWEIS, false)
+        val z = SicherheitsprotokollZustand(Sicherheitsprotokolllage(true, listOf(zeile)), gelesen = true)
+        val zu = texte { SicherheitsprotokollInhalt(z, {}, {}, {}, {}) }
+        assertTrue(zu.toString(), Kontext.getString(Kerntexte.sicherheitstag(tag)) in zu)
+        ohneReste(zu, tag.name)
+        regel.onNodeWithText(Kontext.getString(Kerntexte.sicherheitstag(tag))).performClick()
+        regel.waitForIdle()
+        val auf = regel.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { it.text } }
+        assertTrue(auf.toString(), "Android identifier: TAG_ADB_SHELL_CMD (210002)" in auf)
+    }
+
+    @Test
+    fun `D-3 Info - Keystore-Stufe uebersetzt, kein roher Enum-Name`() {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        mapOf(
+            "SOFTWARE" to "Software",
+            "TEE" to "TEE (trusted execution environment)",
+            "STRONGBOX" to "StrongBox (security chip)",
+            "UNBEKANNT(7)" to "unknown (level 7)",
+            null to Kontext.getString(R.string.nicht_lesbar),
+        ).forEach { (stufe, erwartet) ->
+            val b = Betriebsbild(
+                signatur = Signaturstatus.KEIN_FINGERABDRUCK,
+                integritaet = emptyList(),
+                fingerabdruckKurz = "AB:AB",
+                releaseKurz = null,
+                backup = false,
+                keystoreStufe = stufe,
+                selbstschutz = false to false,
+                selbstschutzImSoll = false,
+                prozessenden = emptyList(),
+            )
+            val t = texte { InfoInhalt(l, {}, b) }
+            assertTrue("$stufe: $t", erwartet in t)
+            ohneReste(t, "SOFTWARE", "STRONGBOX", "UNBEKANNT")
         }
     }
 

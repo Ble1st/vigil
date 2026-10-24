@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.gemeinsam
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -255,6 +256,13 @@ object Kerntexte {
  * beim Anzeigen mit übersetzt (App-Namen dagegen nie).
  */
 data class Lokaltext(@StringRes val res: Int, val arg: String? = null, val argKern: Boolean = false)
+
+/** Der Text in [r] ohne Compose (D-1: Benachrichtigungen); [kern] übersetzt ein Kern-Argument wie [oder]. */
+fun Lokaltext.text(r: Resources, kern: (String) -> String): String = when {
+    arg == null -> r.getString(res)
+    argKern -> r.getString(res, kern(arg))
+    else -> r.getString(res, arg)
+}
 
 /** Anzeigename eines Wächters in der Sprache der Oberfläche. */
 @Composable

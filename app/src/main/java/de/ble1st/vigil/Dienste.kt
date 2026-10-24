@@ -302,6 +302,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     val melder: Melder = Melder(
         app,
+        // D-1: Titel und Texte in der App-Sprache, derselbe Übersetzungsweg wie die Oberfläche.
+        sprache = Meldungssprache,
         fehler = { grund -> gesundheit.ausfall(Waechter.MELDER, grund) },
         erfolg = { gesundheit.erfolg(Waechter.MELDER) },
     )

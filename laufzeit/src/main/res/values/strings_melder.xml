@@ -14,4 +14,8 @@
     <string name="melder_oeffentlich_text">Entsperren, um Details zu sehen.</string>
 
     <string name="melder_ausfall">Ausfall: %1$s</string>
+
+    <!-- Langtext (BigText) wie Meldetext.lang in :kern: deutsch wörtlich gleich (MelderTest). -->
+    <string name="melder_was_tun">Was tun: %1$s</string>
+    <string name="melder_detail">Detail: %1$s</string>
 </resources>

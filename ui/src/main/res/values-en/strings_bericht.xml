@@ -14,6 +14,8 @@
     <string name="wb_verlauf_zeile">%1$s: %2$s</string>
     <!-- Network log (#58, E-14, Expert) on the page Security Log -->
     <string name="np_titel">Network log (Expert)</string>
+    <string name="np_art_dns">DNS</string>
+    <string name="np_art_verbindung">Connection</string>
     <string name="np_an">Network log is on (policy “network_logging”).</string>
     <string name="np_aus">Network log is off (default). Enable only under Protection → Catalog (Expert).</string>
     <string name="np_zahl">%1$d events in %2$d entries (%3$d KiB)</string>

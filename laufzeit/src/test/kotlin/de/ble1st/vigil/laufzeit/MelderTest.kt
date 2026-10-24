@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ble1st.vigil.kern.ereignis.BEFUND
@@ -13,9 +14,12 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
+import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.melder.Benachrichtigungssprache
 import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import org.junit.Assert.assertEquals
@@ -69,6 +73,43 @@ class MelderTest {
             assertEquals("vigil_" + n.channelId, n.group)
         }
         assertEquals(mapOf(Meldekanal.GEFAHR to 1, Meldekanal.WARNUNGEN to 1), melder.zaehler())
+    }
+
+    @Test
+    fun `D-1 Texte gehen durch die Sprache, Langtext deutsch woertlich Meldetext lang, Sache am Kern-Text`() {
+        Kanaele.anlegen(app)
+        val e = ereignis(Ereignisart.SOLL_ABWEICHUNG)
+        melder.melden(e, Meldestufe.WARNUNG)
+        val deutsch = shadowOf(nm).allNotifications.single()
+        assertEquals(Meldetexte.fuer(e).lang, deutsch.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+
+        val uebersetzt = Melder(app, sprache = Gross)
+        uebersetzt.mitteilen(
+            Mitteilung(Meldestufe.WARNUNG, "s", "Titel", "Text", detail = "Paket a", aktion = "Ansehen"),
+        )
+        uebersetzt.berichten("Wochenbericht", "ruhig", Meldeziel.WOCHENBERICHT)
+        uebersetzt.ausfall(Waechterbefund("Uhr", Befundart.AUSFALL, "kaputt", 1L, 2L))
+        val alle = shadowOf(nm).allNotifications.filter { it.channelId != null && it !== deutsch }.map { n ->
+            listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
+                .mapNotNull { n.extras.getCharSequence(it)?.toString() } +
+                n.actions.orEmpty().map { it.title.toString() }
+        }
+        assertEquals(
+            setOf(
+                listOf("TITEL", "TEXT", "TEXT\nDetail: PAKET A", "ANSEHEN"),
+                listOf("WOCHENBERICHT", "RUHIG", "RUHIG"),
+                listOf("Ausfall: UHR", "KAPUTT", "KAPUTT"),
+            ),
+            alle.toSet(),
+        )
+        // Die Sache (Nummer) hängt am Kern-Text, nicht an der Übersetzung.
+        assertEquals(melder.nummerFuer("bericht:Wochenbericht"), uebersetzt.nummerFuer("bericht:Wochenbericht"))
+    }
+
+    /** Eine „Sprache“, die jeden Text in Großbuchstaben setzt. */
+    private object Gross : Benachrichtigungssprache {
+        override fun meldung(k: Context, e: Ereignis) = Meldetexte.fuer(e).let { it.copy(titel = it.titel.uppercase()) }
+        override fun text(k: Context, kern: String) = kern.uppercase()
     }
 
     @Test

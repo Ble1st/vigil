@@ -10,12 +10,15 @@ import de.ble1st.vigil.laufzeit.R
 /**
  * **Die drei Kanäle** (E-59, Plan §6.4 Regel 3 – `NotificationChannel(` nur hier): `gefahr` (hoch, Ton, Sperrbildschirm
  * nur Titel), `warnungen` (Standard), `bericht` (niedrig). Kein vierter Kanal (kein Vordergrunddienst, E-4).
- * [anlegen] ist idempotent (Android behält Nutzereinstellungen eines vorhandenen Kanals).
+ * [anlegen] ist idempotent (Android behält Nutzereinstellungen eines vorhandenen Kanals); nach einem Sprachwechsel
+ * ruft die Anwendung es erneut (`onConfigurationChanged`), damit Name und Beschreibung der Sprache folgen.
  */
 object Kanaele {
     fun anlegen(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannels(Meldekanal.entries.map { kanal(context, it) })
+        // D-1: Name und Beschreibung in der App-Sprache; ein erneutes Anlegen benennt vorhandene Kanäle um.
+        val k = Sprachkontext.fuer(context)
+        nm.createNotificationChannels(Meldekanal.entries.map { kanal(k, it) })
     }
 
     private fun kanal(context: Context, k: Meldekanal): NotificationChannel {

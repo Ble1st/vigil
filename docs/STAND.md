@@ -1,6 +1,10 @@
 # Stand Vigil
 
-**Kurzstatus (24.10.2026):** Version **1.0.5** (versionCode 27; Update-Probe 1.0.5-probe, vc 28): Befunde des
+**Kurzstatus (24.10.2026):** Version **1.0.6** (versionCode 28; Update-Probe 1.0.6-probe, vc 29): Befunde des
+Emulator-Nachtests 2 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, D-1…D-3) behoben – Benachrichtigungen in
+der App-Sprache über denselben Übersetzungsweg wie die Oberfläche (D-1, Port `Benachrichtigungssprache`),
+Sicherheitsprotokoll ohne rohen Tag in der Zeile (D-2), Keystore-Stufe übersetzt (D-3); **nicht** am Emulator
+nachgeprüft. **Davor (24.10.2026):** Version **1.0.5** (versionCode 27; Update-Probe 1.0.5-probe, vc 28): Befunde des
 Emulator-Nachtests vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, C-1…C-5) behoben – Autozeitwache holt einen
 in die 1-s-Pause gefallenen Auslöser nach (C-1), Grundlinien Standard-Apps/Kennungen, Sicherheitsprotokoll-Titel im
 Wächter-Detail, Meldungsdetail (Art, Feldnamen) und Build-Typ der Prüfbauten übersetzt (C-2…C-5, Klassen-Schutz in
@@ -140,6 +144,15 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Nachtest 2 24.10.2026 (D-1…D-3) – Version 1.0.6 – 24.10.2026
+
+- Nachtest 2 (1.0.5): C-1…C-5 und Hinweise a/b am Emulator bestätigt, kein Absturz; neu D-1…D-3 (niedrig).
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.6“; Prüfanweisungen für den Nachtest 3:
+  `GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Umsetzung in 1.0.6“.
+- **D-1:** `Melder` übersetzt über `Benachrichtigungssprache` (`:app/Meldungssprache` → `ui/waechter/
+  Benachrichtigungstexte`) im `Sprachkontext` (App-Sprache), Kanäle nach Sprachwechsel neu benannt.
+- **D-2/D-3:** Tag nur noch beschriftet im aufgeklappten Detail; `keystoreStufeText` über `Schluesselstufe`.
 
 ### Befunde Emulator-Nachtest 24.10.2026 (C-1…C-5 und Hinweise) – Version 1.0.5 – 24.10.2026
 
