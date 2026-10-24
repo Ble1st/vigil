@@ -18,6 +18,7 @@ import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.kern.ereignis.TEXT
@@ -54,6 +55,8 @@ object Detailfelder {
         HERKUNFT to R.string.m_feld_herkunft,
         FRIST to R.string.m_feld_frist,
         SCHRITT to R.string.m_feld_schritt,
+        // F-Rufumleitung (1.1.0): SIM-Slot (1-basiert).
+        SLOT to R.string.m_feld_slot,
         "phase" to R.string.m_feld_phase,
         "reparatur" to R.string.m_feld_reparatur,
         "anlass" to R.string.m_feld_anlass,

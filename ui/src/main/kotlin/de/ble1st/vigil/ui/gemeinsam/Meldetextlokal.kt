@@ -89,6 +89,9 @@ object Meldetextlokal {
             }
             Ereignisart.TRACKER_NEU ->
                 r(R.string.mx_tracker_neu, app, n[TEXT]?.let { trackerliste(it, kern) } ?: r(R.string.mx_siehe_scan))
+            // F-Rufumleitung (1.1.0): der Erzeuger-Text („Rufumleitung in SIM-Slot 1 eingeschaltet …“) übersetzt.
+            Ereignisart.RUFUMLEITUNG_AN -> r(R.string.mx_punkt, frei(R.string.mx_rufumleitung_an))
+            Ereignisart.RUFUMLEITUNG_AUS -> r(R.string.mx_punkt, frei(R.string.mx_rufumleitung_aus))
         }
     }
 
@@ -129,6 +132,8 @@ object Meldetextlokal {
         Ereignisart.BLUETOOTH_KOPPLUNG ->
             if (e.nutzlast[RICHTUNG] == "hinzu") R.string.mx_tun_bluetooth_hinzu else R.string.mx_tun_bluetooth_weg
         Ereignisart.TRACKER_NEU -> R.string.mx_tun_tracker
+        Ereignisart.RUFUMLEITUNG_AN -> R.string.mx_tun_rufumleitung_an
+        Ereignisart.RUFUMLEITUNG_AUS -> R.string.mx_tun_rufumleitung_aus
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */

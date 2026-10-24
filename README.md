@@ -8,6 +8,10 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.0 (Feature-Runde 1.1.0, in Arbeit)
+
+- Neu: Wächter „Rufumleitung“ – meldet eine eingeschaltete Umleitung aller Anrufe je SIM (Anruf-Codes, Mailbox).
+
 ## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
 
 Details in `CHANGELOG.md`; am Gerät noch nicht geprüft.

@@ -159,6 +159,8 @@ class Waechterbereich(
             Signal.SYSTEMUPDATE to listOf(Waechter.PATCHSTAND),
             // 16.10.2026: neue/entfernte Bluetooth-Kopplung sofort (Bond-State-Broadcast im Anker).
             Signal.BLUETOOTH_KOPPLUNG to listOf(Waechter.BLUETOOTH_KOPPLUNG),
+            // F-Rufumleitung (1.1.0): Umleitungs-Indikator eines SIM-Abos (Rückruf der Rufumleitungswache, entprellt).
+            Signal.RUFUMLEITUNG to listOf(Waechter.RUFUMLEITUNG),
         )
     }
 }

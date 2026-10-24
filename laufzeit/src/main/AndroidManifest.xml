@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- M5 Dl. 3: Standardnetz-Rückruf (registerDefaultNetworkCallback, Offline #39 / Netzweg #40). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- F-Rufumleitung (1.1.0): Umleitungs-Indikator je SIM-Abo (TelephonyCallback.CallForwardingIndicatorListener)
+         und Liste der aktiven Abos; Vigil gewährt sich das Recht als Device Owner selbst (kein Dialog). Nicht
+         gelesen: Rufnummer, IMEI, ICCID. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <application>
         <!-- Boot-Abgleich (M4): reiht nur die beschleunigte Boot-Arbeit ein. Nicht exportiert: BOOT_COMPLETED und

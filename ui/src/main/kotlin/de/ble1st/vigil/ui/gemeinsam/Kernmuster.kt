@@ -102,6 +102,17 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Kiosk-Sperren zurückgenommen" to R.string.km_lw_kiosk_aus,
     "WLAN-Sperre wieder wirksam (Netzweg)" to R.string.km_lw_netzweg_an,
     "WLAN-Sperre ausgesetzt (Netzweg)" to R.string.km_lw_netzweg_aus,
+    // F-Rufumleitung (1.1.0): Texte des Rufumleitungs-Wächters (Ereignis, Zustand, Ausfall, Detail der Meldung).
+    "Rufumleitung in SIM-Slot {} eingeschaltet, während das Gerät gesperrt war" to R.string.km_rf_an_gesperrt,
+    "Rufumleitung in SIM-Slot {} eingeschaltet" to R.string.km_rf_an,
+    "Rufumleitung in SIM-Slot {} ausgeschaltet" to R.string.km_rf_aus,
+    "neue SIM (seit weniger als 24 h)" to R.string.km_rf_neue_sim,
+    "{} SIM, keine Rufumleitung" to R.string.km_rf_gl_keine,
+    "{} SIM, Rufumleitung an in Slot {}" to R.string.km_rf_gl_an,
+    "Neue SIM in Slot {} – Grundlinie ergänzt" to R.string.km_rf_neue_sim_slot,
+    "Keine aktive SIM – Wächter ruht" to R.string.km_rf_ruht,
+    "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)" to R.string.km_rf_unlesbar,
+    "SIM-Slot {}" to R.string.km_rf_slot,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,

@@ -75,6 +75,7 @@ object Kerntexte {
         Waechter.INSTALLER_HERKUNFT -> R.string.kt_w_installer_herkunft
         Waechter.BLUETOOTH_KOPPLUNG -> R.string.kt_w_bluetooth_kopplung
         Waechter.TRACKER_SCAN -> R.string.kt_w_tracker_scan
+        Waechter.RUFUMLEITUNG -> R.string.kt_w_rufumleitung
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -186,6 +187,9 @@ object Kerntexte {
             if (e.nutzlast[RICHTUNG] == "hinzu") R.string.kt_mt_bluetooth_hinzu else R.string.kt_mt_bluetooth_weg,
         )
         Ereignisart.TRACKER_NEU -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_tracker_neu, it) }
+        // F-Rufumleitung (1.1.0)
+        Ereignisart.RUFUMLEITUNG_AN -> Lokaltext(R.string.kt_mt_rufumleitung_an)
+        Ereignisart.RUFUMLEITUNG_AUS -> Lokaltext(R.string.kt_mt_rufumleitung_aus)
     }
 
     /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */

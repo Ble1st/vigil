@@ -41,6 +41,9 @@ import java.time.Instant
  *
  * Seit 16.10.2026 ([HerkunftDebugBefehle]): `grundlinie_zuruecksetzen --es id <WAECHTER>`, `installer_bestaetigen
  * --es paket <pkg>`, `tracker_scan --es paket <pkg>`, `tracker_bilanz`, `bt_lesen`, `simulieren --es art <ART>`.
+ *
+ * F-Rufumleitung (1.1.0, [RufumleitungDebugBefehle]): `rufumleitung_test --ei slot <n> --ez an <b> [--ez gesperrt
+ * <b>] [--ez neu true] [--ez sofort true]`, `rufumleitung_signal --ei slot <n> --ez an <b>`, `rufumleitung_lesen`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -66,6 +69,8 @@ class WaechterDebugReceiver : BroadcastReceiver() {
                     "konto_test" -> a.kontoTest(weg = !schalter)
                     in FREMDHAND -> fremdhand(FremdhandDebugBefehle(d), befehl, intent)
                     in HerkunftDebugBefehle.BEFEHLE -> HerkunftDebugBefehle(app, d).ausfuehren(befehl, intent)
+                    in RufumleitungDebugBefehle.BEFEHLE ->
+                        RufumleitungDebugBefehle(app, d).ausfuehren(befehl, intent)
                     else -> ausfuehren(d, befehl, id, daten)
                 }
             }

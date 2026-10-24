@@ -2,8 +2,8 @@
 
 ## 1.1.0 (in Arbeit) – Feature-Runde 1.1.0 (Nutzerauftrag 25.10.2026) und Restbefunde Emulator-Nachtest 6
 
-Version und versionCode setzt der Teil „Rufumleitung“ (1.1.0, vc 32; Update-Probe vc 33); die übrigen Teile der
-Runde ergänzen hier. Teilberichte mit Prüfanweisungen: `docs/changelog-teile/1.1.0-*.md`.
+**Version 1.1.0 (versionCode 32; Update-Probe 1.1.0-probe, vc 33)** – gesetzt mit dem Teil „Rufumleitung“; die
+übrigen Teile der Runde ergänzen hier. Teilberichte mit Prüfanweisungen: `docs/changelog-teile/1.1.0-*.md`.
 
 ### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – Sprache der Anzeige
 
@@ -48,6 +48,43 @@ nicht** nachgeprüft; Prüfanweisungen dort am Ende („Umsetzung in 1.1.0“).
   Quelltext von `kern/automatik` muss eine getriebene Probe haben; die Zeilen-Literale von `:laufzeit`, `:app`,
   `:daten` und die Ablehnungsgründe des Änderungspfads englisch. `NachtestSechsWirkungTest` – jeder Besitzer und
   jede Richtung, Neu- und Altform, en/de. `WochenberichtTest` (`:kern`) für `Besitzer.wirkung`.
+
+### Funktion „Rufumleitung“ (Vorschlag Nr. 3) – neuer Wächter `RUFUMLEITUNG`
+
+Teilbericht mit Begründungen, Grenzen und Prüfanweisungen: `docs/changelog-teile/1.1.0-rufumleitung.md`. Am Emulator
+**noch nicht** geprüft (echte Auslöser nur mit Telefon-App, also am Core-M6).
+
+- **Zweck:** eine heimlich eingeschaltete Umleitung aller Anrufe fängt Anruf-Codes (Zwei-Faktor per Sprachanruf) und
+  den Mailbox-Zugang ab. Der Wächter liest den Umleitungs-Indikator je SIM-Abo
+  (`TelephonyCallback.CallForwardingIndicatorListener`, API 31, je aktiver Subscription – Dual-SIM/eSIM, neu
+  angemeldet bei jeder Änderung der Abos), sofort über den Rückruf, dazu Dienststart und 6-h-Lauf. Kein Abfragen,
+  kein Takt.
+- **Zwei neue Ereignisarten (34 → 36, Nutzerauftrag 25.10.2026):** `RUFUMLEITUNG_AN` (WARNUNG; **GEFAHR**, wenn das
+  Gerät gesperrt ist oder das Abo erst seit weniger als 24 h bekannt ist – neue SIM/eSIM) und `RUFUMLEITUNG_AUS`
+  (HINWEIS, erst nach 5 min Ruhe). Pflicht- und Entprellfeld `slot`. Reaktionen: an = volle Menge ohne Paket, aus =
+  Grundmenge; Standard beide **nur Melden** (Vigil kann eine Umleitung nicht selbst löschen).
+- **Grundlinie (TOFU)** beim ersten Lauf, auch eine schon bestehende Umleitung ohne Meldung (Zustand und
+  Zustandszeile); neue Abos danach mit Umleitung = GEFAHR, ohne = still („Neue SIM in Slot n – Grundlinie ergänzt“).
+  Werte nur bei bereiter SIM (`SIM_STATE_READY`) – kein „aus/an“ nach jedem Start. Entprellung 5 s (Wache), 5 min für
+  „aus“ (Bewerter, Nachprüfung geplant), 60 s Pipeline. Keine Doppelmeldung nach Neustart/Update (Grundlinie vor dem
+  Ereignis auf der Platte; Eigenschaftstest).
+- **Was tun:** „*#21#“ (prüfen, zeigt das Ziel) oder Telefon-App → Anrufweiterleitung; „##21#“ löscht die Umleitung,
+  „##002#“ alle (auch zur Mailbox); Anbieter informieren.
+- **Oberfläche:** Wächter „Rufumleitung“ (K-B), Zustand „Rufumleitung an (n SIM)“ (Warnung) / „keine Rufumleitung“ /
+  „ruht – keine aktive SIM“, Detailseite mit je SIM-Abo Slot, Zustand und „neue SIM seit“, Abschnitte „Prüfen und
+  löschen“ und „Grenzen“ (Indikator ohne Ziel, nur unbedingte Umleitung, manche Netze melden ihn nicht); Texte de/en,
+  Meldungsdetail „SIM slot: 1“, Wochenbericht-Zeilen über die Meldetitel. Referenzbilder `waechter_rufumleitung_*`.
+- **Recht `READ_PHONE_STATE` (neu, unvermeidbar)** – der Indikator ist nur damit lesbar; als Device Owner selbst
+  gewährt (Betriebsstart-Schritt „Telefonie-Recht (Rufumleitung)“, `Selbstgewaehrung.telefonie`, drittes und letztes
+  selbst gewährtes Recht). Nicht gelesen: Rufnummer, IMEI, ICCID. **Nebenwirkung abgefangen:** die Anruf-Erkennung der
+  Neustart-Regel fragt jetzt `isInManagedCall` statt `isInCall` – mit dem Recht würde `isInCall` auch selbstverwaltete
+  VoIP-Anrufe jeder App zählen und könnte den Defensiv-Neustart aufschieben. `PRIVACY.md` nachgezogen.
+- **Debug (nur Debug-Build):** `rufumleitung_test --ei slot <n> --ez an <b> [--ez gesperrt <b>] [--ez neu true]
+  [--ez sofort true]`, `rufumleitung_signal --ei slot <n> --ez an <b>`, `rufumleitung_lesen`; Simulator-Fälle
+  `RUFUMLEITUNG_AN`/`_AUS`.
+- **Tests:** `RufumleitungWaechterTest` (`:kern`, 11 Fälle inkl. Eigenschaft), `RufumleitungTest` (`:ui`, Bilder,
+  Zustand, Reaktionen, englische Detailseite/Meldung/Zustandszeilen/Wochenbericht), Erzeuger-/Nutzlast-Proben,
+  Architektur-Zähler 36, `EreignisTest`, `M5SeitenTest`.
 
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 

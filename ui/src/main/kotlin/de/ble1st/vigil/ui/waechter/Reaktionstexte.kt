@@ -97,6 +97,8 @@ object Reaktionstexte {
         Ereignisart.INSTALLER_AUFFAELLIG -> R.string.ea_installer_auffaellig
         Ereignisart.BLUETOOTH_KOPPLUNG -> R.string.ea_bluetooth_kopplung
         Ereignisart.TRACKER_NEU -> R.string.ea_tracker_neu
+        Ereignisart.RUFUMLEITUNG_AN -> R.string.ea_rufumleitung_an
+        Ereignisart.RUFUMLEITUNG_AUS -> R.string.ea_rufumleitung_aus
     }
 
     @StringRes

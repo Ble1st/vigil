@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.ereignis.Meldetext
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.ui.R
@@ -71,7 +72,7 @@ object Benachrichtigungstexte {
     }
 
     /** Nutzlast-Felder, die `Meldetexte` ins Detail schreibt. */
-    private val DETAILFELDER = setOf(PAKET, DETAIL, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, BEFUND, "phase")
+    private val DETAILFELDER = setOf(PAKET, DETAIL, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, BEFUND, "phase", SLOT)
     private const val TRENNER = " · "
     private const val DEUTSCH = "de"
 }

@@ -1,10 +1,15 @@
 # Stand Vigil
 
-**Feature-Runde 1.1.0 (25.10.2026, in Arbeit, Details `CHANGELOG.md` „1.1.0 (in Arbeit)“):** Restbefunde des
-Emulator-Nachtests 6 (`GERAETETEST-EMULATOR-2026-10-24.md`, H-1…H-3) behoben – Nutzlast-Werte im Meldungsdetail
-übersetzt (H-1, `Detailfelder.zeilen`), alle Zeilen der Automaten und der Laufzeit mit Vorlagen und getriebenen
-Erzeuger-Proben (H-2), Laufzeitwirkungen im Wochenbericht mit Anzeigenamen (H-3, `Besitzer.wirkung`); **nicht** am
-Emulator nachgeprüft.
+**Feature-Runde 1.1.0 (25.10.2026, in Arbeit, Details `CHANGELOG.md` „1.1.0 (in Arbeit)“):** Version **1.1.0**
+(versionCode 32; Update-Probe 1.1.0-probe, vc 33). Restbefunde des Emulator-Nachtests 6
+(`GERAETETEST-EMULATOR-2026-10-24.md`, H-1…H-3) behoben – Nutzlast-Werte im Meldungsdetail übersetzt (H-1,
+`Detailfelder.zeilen`), alle Zeilen der Automaten und der Laufzeit mit Vorlagen und getriebenen Erzeuger-Proben
+(H-2), Laufzeitwirkungen im Wochenbericht mit Anzeigenamen (H-3, `Besitzer.wirkung`). **Funktion „Rufumleitung“**
+(Vorschlag Nr. 3, Teilbericht `docs/changelog-teile/1.1.0-rufumleitung.md`): Wächter `RUFUMLEITUNG` (Aufzählung
+`Waechter` jetzt 46), Ereignisarten jetzt **36** (`RUFUMLEITUNG_AN` WARNUNG/GEFAHR, `RUFUMLEITUNG_AUS` HINWEIS),
+Indikator je SIM-Abo über `TelephonyCallback` (`laufzeit/anker/Rufumleitungswache`, Lebensdauer = Prozess), neues
+selbst gewährtes Recht `READ_PHONE_STATE` (Anruf-Erkennung dafür auf `isInManagedCall`); **nicht** am Emulator
+geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -166,6 +171,18 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „Rufumleitung“ (Vorschlag Nr. 3) – Version 1.1.0 – 25.10.2026
+
+- Wächter `RUFUMLEITUNG` (`kern/waechter/Rufumleitung.kt`: TOFU-Grundlinie je SIM-Abo, an ⇒ WARNUNG, gesperrt oder
+  neue SIM ⇒ GEFAHR, aus nach 5 min Ruhe ⇒ HINWEIS; nur bei bereiter SIM), Leser `:waechter/RufumleitungLeser`,
+  Wache `:laufzeit/anker/Rufumleitungswache` (Rückruf je Subscription, Abo-Beobachter, Signal `RUFUMLEITUNG` 5 s
+  entprellt), verdrahtet in `Dienste` (Betriebsstart-Schritt „Telefonie-Recht (Rufumleitung)“, Nachprüfung).
+- Ereignisarten 34 → 36, Reaktionen Standard Melden (an: volle Menge ohne Paket, aus: Grundmenge), Konsist-Zähler 36,
+  Simulator-Fälle, Debug-Befehle `rufumleitung_test|_signal|_lesen`.
+- Oberfläche: Zustand, Detailseite (Abos, Prüfen und löschen, Grenzen), Texte de/en, Referenzbilder.
+- `READ_PHONE_STATE` selbst gewährt (`Selbstgewaehrung.telefonie`); Anruf-Erkennung `isInManagedCall`; `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-rufumleitung.md` §6; offen für den Core-M6: §7.
 
 ### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – 1.1.0 (in Arbeit) – 25.10.2026
 
@@ -1980,6 +1997,16 @@ Zustandszeile „Schreiben unterbrochen“ steht im Protokoll. Erwartung nie `Br
 2. Dasselbe mit `--es unlesbar alle` ⇒ `VERWEIGERT codes=[FAKTEN_UNLESBAR] grund=Fakten nicht lesbar`.
 3. Gegenprobe ohne Prüfregel: `--es befehl setzen --es id usb_file_transfer --ez ziel true --es unlesbar alle` ⇒
    `AUSGEFUEHRT` (keine Regel braucht Fakten), danach `ziel false` zurück.
+
+**Seit 1.1.0 (F-Rufumleitung)** – `WaechterDebugReceiver` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I
+VigilRufumleitung:I`); Prüftabelle `docs/changelog-teile/1.1.0-rufumleitung.md` §6:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `rufumleitung_test` | `--ei slot 1\|2 --ez an true\|false`, optional `--ez gesperrt true\|false`, `--ez neu true`, `--ez sofort true` | der echte Wächter mit synthetischer Lage (echte Abos, der Slot mit dem gewünschten Indikator, ohne SIM ein Abo `debug-<slot>`; `neu` = neues Abo; `sofort` = „aus“ ohne 5 min Ruhe); Ereignis, Benachrichtigung, Protokoll und Grundlinie echt |
+| `rufumleitung_signal` | `--ei slot <n> --ez an true\|false` | ein Rückruf in die echte Wache (nur aktiver Slot): Signal nach 5 s, Leser mit echtem Sperrzustand |
+| `rufumleitung_lesen` | – | Wache (angemeldet, Rückrufe, Werte), Lage des Lesers, Grundlinie |
+| `simulieren` | `--es art RUFUMLEITUNG_AN\|RUFUMLEITUNG_AUS` | Simulator-Fall gegen eine Grundlinien-Kopie |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

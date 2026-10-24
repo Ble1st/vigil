@@ -238,3 +238,9 @@ mit eigener Ereignisart statt `KENNUNG_GEAENDERT`) und **F4** um die Kamera erg�
 | Einstellungen / Kacheln | **Leihnutzer** – Ein leerer Nutzer für Grenze, Werkstatt oder zum Verleihen. Start mit PIN (Seite oder Schnelleinstellungs-Kachel); Android verwirft ihn samt Daten beim Abmelden, beim Wechsel zurück oder beim nächsten Neustart. Zurück über den Nutzerwechsel (setzt „Mehrere Nutzer“ voraus) oder einen Neustart. Nicht möglich bei aktivem Kiosk, gesperrtem Nutzerwechsel oder wenn schon ein anderer Nutzer existiert. | umgesetzt, Emulatortest 16.10.2026 grün |
 | Befund B-1 | **N14 Direct Boot:** Rückrufe der Policy-Engine vor der ersten Entsperrung werden gepuffert und danach ausgewertet. | umgesetzt, Emulatortest 16.10.2026 grün |
 | Befund B-3 | **Englische Oberfläche:** Startseite und Export-Seite ohne deutsche Kern-Texte (Restliste offen). | teilweise umgesetzt, Emulatortest 16.10.2026 grün |
+
+### 7.3 Nachtrag 25.10.2026 – Feature-Runde 1.1.0 (Details `CHANGELOG.md` „1.1.0 (in Arbeit)“)
+
+| Bereich | Funktion | Status |
+|---|---|---|
+| Wächter | **Rufumleitung:** meldet, wenn für eine SIM die Umleitung aller Anrufe eingeschaltet wird (Warnung; Gefahr bei gesperrtem Gerät oder neuer SIM/eSIM), Ausschalten als Hinweis; Indikator je SIM-Abo (Dual-SIM/eSIM), ohne Rufnummer oder Ziel. Recht `READ_PHONE_STATE` (selbst gewährt). Prüfanweisungen `docs/changelog-teile/1.1.0-rufumleitung.md`. | umgesetzt, Emulatortest offen |

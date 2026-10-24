@@ -299,6 +299,8 @@ fun WaechterDetailInhalt(
             Waechter.INSTALLER_HERKUNFT -> InstallerDetail(z, bestaetigen)
             Waechter.BLUETOOTH_KOPPLUNG -> BluetoothDetail(z)
             Waechter.TRACKER_SCAN -> TrackerDetail(z)
+            // F-Rufumleitung (1.1.0): je SIM-Abo Zustand, Prüfen/Löschen und Grenzen.
+            Waechter.RUFUMLEITUNG -> RufumleitungDetail(z)
             else -> Grundlinie(z, w)
         }
         if (z.lage?.uebernehmbar?.contains(w) == true) {

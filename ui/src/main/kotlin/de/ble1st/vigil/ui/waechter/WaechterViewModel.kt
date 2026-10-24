@@ -70,6 +70,8 @@ data class WaechterZustand(
             w == Waechter.AUTO_REVOKE -> autoRevoke(l.gesundheit.von(w).gemeldet)
             w in Waechterlogik.ABLAEUFE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ablauf)
             g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
+            // F-Rufumleitung (1.1.0): an ⇒ WARNUNG, keine aktive SIM ⇒ „ruht“ (Merkmal der Gesundheit).
+            w == Waechter.RUFUMLEITUNG -> Rufumleitungsanzeige.zustand(g.von(w), l.gesundheit.von(w).gemeldet)
             else -> grundlinie(w, g.von(w))
         }
     }

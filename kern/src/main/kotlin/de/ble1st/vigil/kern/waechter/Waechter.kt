@@ -180,4 +180,12 @@ enum class Waechter(val titel: String) {
      * Update ⇒ HINWEIS (`TRACKER_NEU`). Zu große oder unlesbare Apps stehen sichtbar als „nicht geprüft“.
      */
     TRACKER_SCAN("Tracker-Scan"),
+
+    /**
+     * **F-Rufumleitung (1.1.0):** Umleitungs-Indikator je SIM-Abo
+     * (`TelephonyCallback.CallForwardingIndicatorListener`, Dual-SIM/eSIM) gegen eine TOFU-Grundlinie – an ⇒
+     * WARNUNG/GEFAHR (`RUFUMLEITUNG_AN`), aus ⇒ HINWEIS (`RUFUMLEITUNG_AUS`). Sofort über den Rückruf, dazu
+     * Dienststart und 6 h; Recht `READ_PHONE_STATE` (selbst gewährt).
+     */
+    RUFUMLEITUNG("Rufumleitung"),
 }

@@ -7,10 +7,10 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **34 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
- * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`) – genau diese, neue nur mit
- * Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4)
- * und einen Erzeuger.
+ * Die **36 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
+ * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
+ * Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -82,6 +82,16 @@ enum class Ereignisart(
 
     /** Tracker-Scan: nach Neuinstallation/Update enthält eine App neue bekannte Tracker-Bibliotheken (HINWEIS). */
     TRACKER_NEU(Meldestufe.HINWEIS, listOf(PAKET), fein = listOf(BEFUND)),
+
+    /**
+     * **F-Rufumleitung (1.1.0):** für eine SIM wurde die Umleitung aller Anrufe eingeschaltet (Indikator,
+     * `kern/waechter/RufumleitungWaechter`) – WARNUNG, GEFAHR bei gesperrtem Gerät oder neuer SIM. [SLOT] (1-basiert)
+     * bildet den Entprell-Schlüssel; nie Rufnummer oder Ziel (Android liefert keins).
+     */
+    RUFUMLEITUNG_AN(Meldestufe.WARNUNG, listOf(SLOT)),
+
+    /** **F-Rufumleitung (1.1.0):** die Umleitung ist wieder aus (nach 5 min Ruhe) – HINWEIS, nur Protokoll. */
+    RUFUMLEITUNG_AUS(Meldestufe.HINWEIS, listOf(SLOT)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -119,3 +129,6 @@ const val ABGELAUFEN: String = "abgelaufen"
 
 /** Leihnutzer: welcher Schritt geschah („angelegt“, „gestartet“ – `kern/nutzer/Leihnutzerstart`). Nie der Name. */
 const val SCHRITT: String = "schritt"
+
+/** F-Rufumleitung (1.1.0): SIM-Slot, 1-basiert (Nutzlast von `RUFUMLEITUNG_AN`/`_AUS`). */
+const val SLOT: String = "slot"

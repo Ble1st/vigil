@@ -664,4 +664,15 @@
     <string name="km_pr_abgeschnitten">%1$s Byte abgeschnitten</string>
     <string name="km_pr_unveraendert">unverändert</string>
     <string name="km_ki_wieder_gezeigt">Kiosk-Bildschirm wieder gezeigt</string>
+    <!-- F-Rufumleitung (1.1.0): Meldungs-, Zustands- und Ausfalltexte des Rufumleitungs-Wächters -->
+    <string name="km_rf_an_gesperrt">Rufumleitung in SIM-Slot %1$s eingeschaltet, während das Gerät gesperrt war</string>
+    <string name="km_rf_an">Rufumleitung in SIM-Slot %1$s eingeschaltet</string>
+    <string name="km_rf_aus">Rufumleitung in SIM-Slot %1$s ausgeschaltet</string>
+    <string name="km_rf_neue_sim">neue SIM (seit weniger als 24 h)</string>
+    <string name="km_rf_gl_keine">%1$s SIM, keine Rufumleitung</string>
+    <string name="km_rf_gl_an">%1$s SIM, Rufumleitung an in Slot %2$s</string>
+    <string name="km_rf_neue_sim_slot">Neue SIM in Slot %1$s – Grundlinie ergänzt</string>
+    <string name="km_rf_ruht">Keine aktive SIM – Wächter ruht</string>
+    <string name="km_rf_unlesbar">Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)</string>
+    <string name="km_rf_slot">SIM-Slot %1$s</string>
 </resources>

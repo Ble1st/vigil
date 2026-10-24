@@ -25,20 +25,25 @@ class AndroidGeraetezustand(context: Context, private val z: DpmZugriff) : Gerae
      * Laufender Anruf über `AudioManager.mode` – ohne `READ_PHONE_STATE` (`TelephonyManager.callState` verlangt es ab
      * API 31). `null` = nicht lesbar (zählt wie „ja“). C-05: **Telefonie-Modi** (`IN_CALL`, Klingeln, Screening,
      * Umleitung – auch WLAN-Calling und Notruf) zählen immer; der **VoIP-Modus** `MODE_IN_COMMUNICATION` setzt jede
-     * App mit dem normalen Recht `MODIFY_AUDIO_SETTINGS` und zählt nur, wenn Telecom ([TelecomManager.isInCall])
-     * einen Anruf bestätigt. Ist Telecom nicht lesbar (kein `READ_PHONE_STATE`, die Regel), zählt der VoIP-Modus
+     * App mit dem normalen Recht `MODIFY_AUDIO_SETTINGS` und zählt nur, wenn Telecom einen Anruf **über das
+     * Telefonnetz** bestätigt ([TelecomManager.isInManagedCall]). Ist Telecom nicht lesbar, zählt der VoIP-Modus
      * **nicht** – sonst genügte ein beliebiger Hintergrund-Audioanruf, um den Defensiv-Neustart dauerhaft zu blockieren
      * (die Vorlage `anruf(…)` ist testbar).
+     *
+     * **F-Rufumleitung (1.1.0):** seit Vigil `READ_PHONE_STATE` hält, wäre `isInCall` lesbar – es zählt auch
+     * **selbstverwaltete** VoIP-Anrufe jeder App (Recht `MANAGE_OWN_CALLS` ist normal), eine Schadsoftware könnte damit
+     * den Defensiv-Neustart aufschieben. Deshalb `isInManagedCall`: nur Anrufe der Telefon-App/des Netzes; VoIP-Apps
+     * zählen wie vor dem Recht nicht.
      */
     override fun anrufAktiv(): Boolean? = runCatching {
         val modus = app.getSystemService(AudioManager::class.java).mode
         anruf(modus) { telecomImGespraech() }
     }.getOrNull()
 
-    /** `TelecomManager.isInCall` (verlangt `READ_PHONE_STATE`); `null` = nicht lesbar. */
+    /** `TelecomManager.isInManagedCall` (verlangt `READ_PHONE_STATE`); `null` = nicht lesbar. */
     @SuppressLint("MissingPermission")
     private fun telecomImGespraech(): Boolean? =
-        runCatching { app.getSystemService(TelecomManager::class.java).isInCall }.getOrNull()
+        runCatching { app.getSystemService(TelecomManager::class.java).isInManagedCall }.getOrNull()
 
     /**
      * Sperrbildschirm aktiv (`KeyguardManager.isKeyguardLocked`) – Eingang der Automaten #25/#27/#29/#30/#31 (M5);

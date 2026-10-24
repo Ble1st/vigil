@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Rufumleitung (1.1.0): Wächter, Meldungen, Detail. Meldetexte (mx_*) wörtlich wie :kern/Meldetexte. -->
+<resources>
+    <string name="kt_w_rufumleitung">Rufumleitung</string>
+    <string name="w_b_rufumleitung">Meldet, wenn für eine SIM eine Umleitung aller Anrufe eingeschaltet wird – ein klassischer Weg, Anmelde-Codes per Sprachanruf (Zwei-Faktor) und die Mailbox abzufangen. Android meldet den Umleitungs-Indikator je SIM sofort; dazu prüft Vigil beim Start und alle 6 Stunden. Einschalten ist eine Warnung, bei gesperrtem Gerät oder kurz nach einer neuen SIM/eSIM eine Gefahr; Ausschalten ist ein Hinweis. Der Indikator zeigt nur, dass alle Anrufe umgeleitet werden – nicht wohin, und nicht die bedingte Umleitung (bei besetzt, keine Antwort, nicht erreichbar); manche Netze melden ihn nicht oder verspätet. Vigil speichert keine Rufnummer.</string>
+    <string name="kt_mt_rufumleitung_an">Rufumleitung eingeschaltet</string>
+    <string name="kt_mt_rufumleitung_aus">Rufumleitung ausgeschaltet</string>
+    <string name="ea_rufumleitung_an">Rufumleitung eingeschaltet</string>
+    <string name="ea_rufumleitung_aus">Rufumleitung ausgeschaltet</string>
+    <string name="mx_rufumleitung_an">Für eine SIM wurde eine Umleitung aller Anrufe eingeschaltet</string>
+    <string name="mx_rufumleitung_aus">Die Rufumleitung einer SIM wurde ausgeschaltet</string>
+    <string name="mx_tun_rufumleitung_an">Prüfe die Umleitung: *#21# wählen (zeigt, ob und wohin alle Anrufe umgeleitet werden) oder Telefon-App → Einstellungen → Anrufweiterleitung. Hast du sie nicht selbst eingerichtet: mit ##21# löschen (##002# löscht alle Umleitungen, auch die zur Mailbox) und deinen Mobilfunkanbieter informieren – über eine fremde Umleitung lassen sich Anruf-Codes und die Mailbox abfangen.</string>
+    <string name="mx_tun_rufumleitung_aus">Nichts zu tun, wenn du die Umleitung selbst ausgeschaltet hast.</string>
+    <string name="m_feld_slot">SIM-Slot</string>
+    <plurals name="w_zustand_rf_an">
+        <item quantity="one">Rufumleitung an (%1$d SIM)</item>
+        <item quantity="other">Rufumleitung an (%1$d SIM)</item>
+    </plurals>
+    <string name="w_zustand_rf_aus">keine Rufumleitung</string>
+    <string name="w_zustand_rf_ruht">ruht – keine aktive SIM</string>
+    <string name="w_zustand_rf_unbekannt">noch unbekannt</string>
+    <string name="w_rf_titel">SIM-Abos (Grundlinie %1$s)</string>
+    <string name="w_rf_keine">Noch keine SIM gesehen.</string>
+    <string name="w_rf_sim">SIM-Slot %1$d · Abo %2$s</string>
+    <string name="w_rf_an">Rufumleitung an</string>
+    <string name="w_rf_aus">Rufumleitung aus</string>
+    <string name="w_rf_unbekannt">Rufumleitung noch unbekannt</string>
+    <string name="w_rf_neu_seit">neue SIM seit %1$s</string>
+    <string name="w_rf_tun_titel">Prüfen und löschen</string>
+    <string name="w_rf_grenzen_titel">Grenzen</string>
+    <string name="w_rf_grenzen">Der Indikator zeigt nur die Umleitung aller Anrufe – nicht wohin, und nicht die bedingte Umleitung (bei besetzt, keine Antwort, nicht erreichbar). Manche Netze melden ihn nicht oder verspätet. Ein Ausschalten zählt erst nach 5 Minuten Ruhe (Netze melden beim Anmelden kurz „aus“). Vigil kann eine Umleitung nicht selbst löschen – das geht nur über die Kurzwahl oder die Telefon-App.</string>
+</resources>

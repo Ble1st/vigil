@@ -328,7 +328,7 @@ class ArchitekturTest {
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() {
         assertTrue(OFFEN.isEmpty()) { "OFFEN muss leer sein: $OFFEN" }
-        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "34 Ereignisarten erwartet: ${ereignisarten().size}" }
+        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "36 Ereignisarten erwartet: ${ereignisarten().size}" }
         erwarteLeer("jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)", ohneErzeuger(ereignisarten()))
     }
 
@@ -374,7 +374,8 @@ class ArchitekturTest {
 
     /**
      * Plan §4.1, Auftrag M4 Dl. 3: **Sensorrechte nie erteilen** – `PERMISSION_GRANT_STATE_GRANTED` steht in
-     * `src/main` nur in der Selbstgewährung von `POST_NOTIFICATIONS`/`BLUETOOTH_CONNECT` (E-67), und dort steht kein
+     * `src/main` nur in der Selbstgewährung von `POST_NOTIFICATIONS`/`BLUETOOTH_CONNECT` (E-67)/`READ_PHONE_STATE`
+     * (F-Rufumleitung, 1.1.0), und dort steht kein
      * Sensorrecht, auch kein `BLUETOOTH_SCAN`. (Der Port
      * `Paketgeraet` kennt nur DENIED/DEFAULT; Unit-Test `GeraetTest` „Sensorrechte nie erteilt“, Eigenschaft PP1.)
      */
@@ -480,11 +481,11 @@ class ArchitekturTest {
 
     /**
      * Erzeuger-Regel vollständig (M4-DoD, M5): jede Art hat einen Produktionserzeuger ([ERZEUGT]), keine steht mehr in
-     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 34 Arten** ab (K-B,
+     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 36 Arten** ab (K-B,
      * K-C und die nur gezählten Zustandswechsel, M5 Dl. 4) – jede Art mit eigenem Fall `Ereignisart.X`.
      */
     @Test
-    fun `Erzeuger-Regel vollstaendig und Simulator deckt alle 34 Arten ab`() {
+    fun `Erzeuger-Regel vollstaendig und Simulator deckt alle Arten ab`() {
         assertTrue(ERZEUGT.containsAll(KB) && KB.none { it in OFFEN }) { "K-B ohne Erzeuger: ${KB - ERZEUGT.toSet()}" }
         erwarteLeer("K-B ohne Erzeuger in src/main", ohneErzeuger(KB))
         val sim = projekt.files.filter { d -> SIMULATOR_DATEIEN.any { d.path.endsWith(it) } }
@@ -675,7 +676,7 @@ class ArchitekturTest {
         const val TAG_TABELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt"
         const val BEOBACHTETER_TAG = "WIPE_FAILURE"
         const val MIN_BEGRUENDUNG = 20
-        const val ANZAHL_EREIGNISARTEN = 34
+        const val ANZAHL_EREIGNISARTEN = 36
 
         /**
          * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung), M4 Dl. 2
@@ -697,6 +698,8 @@ class ArchitekturTest {
             "LEIHNUTZER",
             // 16.10.2026: Installer-Herkunft, Bluetooth-Kopplung, Tracker-Scan (kern/waechter)
             "INSTALLER_AUFFAELLIG", "BLUETOOTH_KOPPLUNG", "TRACKER_NEU",
+            // F-Rufumleitung (1.1.0): kern/waechter/RufumleitungWaechter
+            "RUFUMLEITUNG_AN", "RUFUMLEITUNG_AUS",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -719,9 +722,9 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Seit M5 Dl. 3 leer: alle 34 Arten haben einen Produktionserzeuger. */
+        /** Seit M5 Dl. 3 leer: alle Arten haben einen Produktionserzeuger (seit 1.1.0: 36). */
         val OFFEN: List<String> = emptyList()
-        const val ANZAHL_ARTEN = 34
+        const val ANZAHL_ARTEN = 36
         const val ANZAHL_ALARME = 5
         const val ALARM_DATEI = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Automatik.kt"
         const val OFFLINE_CODE = 4207
@@ -746,8 +749,8 @@ class ArchitekturTest {
         )
 
         /**
-         * Die einzige Stelle mit `PERMISSION_GRANT_STATE_GRANTED`: Vigil gewährt sich `POST_NOTIFICATIONS` (#61) und
-         * `BLUETOOTH_CONNECT` (E-67).
+         * Die einzige Stelle mit `PERMISSION_GRANT_STATE_GRANTED`: Vigil gewährt sich `POST_NOTIFICATIONS` (#61),
+         * `BLUETOOTH_CONNECT` (E-67) und `READ_PHONE_STATE` (F-Rufumleitung, 1.1.0).
          */
         const val SELBSTGEWAEHRUNG = "/geraet/src/main/kotlin/de/ble1st/vigil/geraet/Selbstgewaehrung.kt"
 

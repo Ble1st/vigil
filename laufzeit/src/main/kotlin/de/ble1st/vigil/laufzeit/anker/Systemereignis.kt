@@ -94,6 +94,12 @@ enum class Signal {
      * kein Name im Signal); der Wächter liest die gekoppelten Geräte selbst.
      */
     BLUETOOTH_KOPPLUNG,
+
+    /**
+     * **F-Rufumleitung (1.1.0):** der Umleitungs-Indikator eines SIM-Abos hat sich gemeldet (`Rufumleitungswache`,
+     * 5 s entprellt) – **ohne** Zusatz; der Wächter liest die Abos selbst.
+     */
+    RUFUMLEITUNG,
 }
 
 /**

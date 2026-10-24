@@ -97,6 +97,7 @@ import de.ble1st.vigil.kern.waechter.Mengenwaechter
 import de.ble1st.vigil.kern.waechter.PatchstandWaechter
 import de.ble1st.vigil.kern.waechter.Pruefsalz
 import de.ble1st.vigil.kern.waechter.RestriktionLage
+import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.SollAbgleich
@@ -126,6 +127,7 @@ import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.alarm.Alarme
+import de.ble1st.vigil.laufzeit.anker.Rufumleitungswache
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Usbkennung
 import de.ble1st.vigil.laufzeit.anker.Verteiler
@@ -167,6 +169,7 @@ import de.ble1st.vigil.waechter.KontenLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
 import de.ble1st.vigil.waechter.PatchstandLeser
+import de.ble1st.vigil.waechter.RufumleitungLeser
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.UhrLeser
@@ -407,6 +410,18 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             ereignisse.verarbeiten(e) !is Verarbeitung.Entprellt
         }
 
+    /**
+     * **F-Rufumleitung (1.1.0):** Umleitungs-Indikator je SIM-Abo (`TelephonyCallback`, Rückrufe statt Abfragen).
+     * Lebensdauer = Prozess (den hält der Prozessanker am Leben); angemeldet im Betriebsstart nach der Selbstgewährung
+     * von `READ_PHONE_STATE`, sonst bei jedem Wächterlauf erneut versucht ([Rufumleitungswache.abos]). Das Signal geht
+     * entprellt über den Verteiler (Strang) an den Wächter.
+     */
+    val rufumleitung: Rufumleitungswache = Rufumleitungswache(
+        app,
+        signal = verteiler::einreihen,
+        planen = { ms, a -> Handler(Looper.getMainLooper()).postDelayed(a, ms) },
+    )
+
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
         Waechterbereich(
@@ -435,7 +450,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Mengenwaechter(
                 STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
             ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
-        )
+        ) + rufumleitungswaechter()
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
@@ -449,6 +464,28 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             appquellen.leser, ApkTrackerScanner(), app.packageName, waechterumgebung, fortsetzen = ::trackerFortsetzen,
         ),
     )
+
+    /**
+     * **F-Rufumleitung (1.1.0):** Indikator aus der [rufumleitung]-Wache, SIM-Zustand und Keyguard; eine noch nicht
+     * ruhige Entwarnung („aus“ kürzer als 5 min) prüft [rufumleitungNachpruefen] nach.
+     */
+    private fun rufumleitungswaechter(): List<Waechterlauf> {
+        val leser = RufumleitungLeser(app, rufumleitung::abos)
+        return listOf(RufumleitungWaechter(leser, waechterumgebung, ::rufumleitungNachpruefen))
+    }
+
+    private val rufumleitungGeplant = AtomicBoolean(false)
+
+    /** F-Rufumleitung: einmal (nicht mehrfach) nach [ms] + 1 s auf dem Strang erneut prüfen (Entwarnung). */
+    private fun rufumleitungNachpruefen(ms: Long) {
+        if (!rufumleitungGeplant.compareAndSet(false, true)) return
+        Handler(Looper.getMainLooper()).postDelayed({
+            strang.einreihen {
+                rufumleitungGeplant.set(false)
+                waechter.laufen(Waechter.RUFUMLEITUNG)
+            }
+        }, ms + RUFUMLEITUNG_ZUGABE_MS)
+    }
 
     private val trackerGeplant = AtomicBoolean(false)
 
@@ -790,6 +827,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 check(selbst.bluetooth()) { "nicht selbst gewährt" }
                 "selbst gewährt"
             },
+            // F-Rufumleitung (1.1.0): READ_PHONE_STATE selbst gewähren, dann die Rückrufe je SIM-Abo anmelden.
+            Startschritt("Telefonie-Recht (Rufumleitung)") {
+                check(selbst.telefonie()) { "nicht selbst gewährt" }
+                "selbst gewährt, ${if (rufumleitung.sicherstellen()) "angemeldet" else "nicht angemeldet"}"
+            },
             // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status.
             Startschritt("Betrieb") { betrieb.beimStart().joinToString(" | ") },
             // M6 Kiosk: Dienststart setzt fort (#48).
@@ -1049,6 +1091,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         const val TAG = "Vigil"
         const val TAKT_TAG = "VigilTakt"
         const val TRACKER_PAUSE_MS = 60_000L
+
+        /** F-Rufumleitung: Zugabe nach der Ruhezeit der Entwarnung (der Wächter soll sie sicher erreicht sehen). */
+        const val RUFUMLEITUNG_ZUGABE_MS = 1_000L
         val DEBUGGING = KatalogId("debugging")
         val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"

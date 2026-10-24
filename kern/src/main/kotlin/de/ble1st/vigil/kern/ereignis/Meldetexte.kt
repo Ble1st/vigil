@@ -220,6 +220,18 @@ object Meldetexte {
                     "App nicht, deinstalliere sie oder suche eine Alternative ohne Tracker.",
                 detail,
             )
+            Ereignisart.RUFUMLEITUNG_AN -> Meldetext(
+                "Rufumleitung eingeschaltet",
+                "${n[TEXT] ?: "Für eine SIM wurde eine Umleitung aller Anrufe eingeschaltet"}.",
+                RUFUMLEITUNG_TUN,
+                n[SLOT]?.let { "SIM-Slot $it" },
+            )
+            Ereignisart.RUFUMLEITUNG_AUS -> Meldetext(
+                "Rufumleitung ausgeschaltet",
+                "${n[TEXT] ?: "Die Rufumleitung einer SIM wurde ausgeschaltet"}.",
+                "Nichts zu tun, wenn du die Umleitung selbst ausgeschaltet hast.",
+                n[SLOT]?.let { "SIM-Slot $it" },
+            )
         }
     }
 
@@ -298,4 +310,13 @@ object Meldetexte {
     }
 
     private const val TRENNER = " · "
+
+    /**
+     * F-Rufumleitung (1.1.0): prüfen mit `*#21#` (unbedingte Umleitung, zeigt auch das Ziel), löschen mit `##21#`;
+     * `##002#` löscht alle Umleitungen einschließlich der bedingten zur Mailbox (GSM/UMTS/LTE-Kurzwahlen).
+     */
+    private const val RUFUMLEITUNG_TUN: String = "Prüfe die Umleitung: *#21# wählen (zeigt, ob und wohin alle " +
+        "Anrufe umgeleitet werden) oder Telefon-App → Einstellungen → Anrufweiterleitung. Hast du sie nicht selbst " +
+        "eingerichtet: mit ##21# löschen (##002# löscht alle Umleitungen, auch die zur Mailbox) und deinen " +
+        "Mobilfunkanbieter informieren – über eine fremde Umleitung lassen sich Anruf-Codes und die Mailbox abfangen."
 }

@@ -26,6 +26,8 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.NUTZER_CA_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.OVERLAY_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.PROTOKOLL_BRUCH
+import de.ble1st.vigil.kern.ereignis.Ereignisart.RUFUMLEITUNG_AN
+import de.ble1st.vigil.kern.ereignis.Ereignisart.RUFUMLEITUNG_AUS
 import de.ble1st.vigil.kern.ereignis.Ereignisart.SICHERHEITSPROTOKOLL
 import de.ble1st.vigil.kern.ereignis.Ereignisart.SIM_ENTNOMMEN_GESPERRT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.SOLL_ABWEICHUNG
@@ -49,7 +51,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 34 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 36 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -67,6 +69,10 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * `LEIHNUTZER` (Leihnutzer angelegt/gestartet): nur `MELDEN` (HINWEIS, also nur Protokoll) – der Eigentümer startet
  *   ihn selbst mit PIN; eine Reaktion während des Nutzerwechsels (Richtlinie ein, Stufe, Funk aus) änderte den
  *   Hauptnutzer, während jemand anderes das Gerät hält. Zweite Art der Ausnahmeliste.
+ *
+ * * **F-Rufumleitung (1.1.0):** `RUFUMLEITUNG_AN` die volle Menge (ohne Paket), `RUFUMLEITUNG_AUS` (Hinweis) nur die
+ *   Grundmenge; Standard beide nur Melden – die Abhilfe (Umleitung löschen) kann Vigil nicht selbst, Sperren oder
+ *   Neustart helfen gegen eine Umleitung aus dem Netz nicht.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -105,6 +111,8 @@ object Reaktionstabelle {
         // 16.10.2026: Herkunft und Tracker tragen ein Paket (Pausieren/Rechte wählbar), die Kopplung nicht.
         INSTALLER_AUFFAELLIG, TRACKER_NEU -> MIT_PAKET
         BLUETOOTH_KOPPLUNG -> VOLL
+        RUFUMLEITUNG_AN -> VOLL
+        RUFUMLEITUNG_AUS -> GRUND
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -116,6 +124,7 @@ object Reaktionstabelle {
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
+        RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS,
         -> setOf(Reaktion(MELDEN))
     }
 

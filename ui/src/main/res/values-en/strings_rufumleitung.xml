@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Rufumleitung (1.1.0): watchdog, alerts, detail. -->
+<resources>
+    <string name="kt_w_rufumleitung">Call forwarding</string>
+    <string name="w_b_rufumleitung">Reports when forwarding of all calls is switched on for a SIM – a classic way to intercept sign-in codes sent by voice call (two-factor) and the voicemail. Android reports the forwarding indicator for each SIM right away; Vigil also checks at start and every 6 hours. Switching it on is a warning, a danger while the device is locked or shortly after a new SIM/eSIM; switching it off is a notice. The indicator only shows that all calls are forwarded – not where to, and not conditional forwarding (when busy, unanswered or unreachable); some networks do not report it or report it late. Vigil stores no phone number.</string>
+    <string name="kt_mt_rufumleitung_an">Call forwarding switched on</string>
+    <string name="kt_mt_rufumleitung_aus">Call forwarding switched off</string>
+    <string name="ea_rufumleitung_an">Call forwarding switched on</string>
+    <string name="ea_rufumleitung_aus">Call forwarding switched off</string>
+    <string name="mx_rufumleitung_an">Forwarding of all calls was switched on for a SIM</string>
+    <string name="mx_rufumleitung_aus">Call forwarding of a SIM was switched off</string>
+    <string name="mx_tun_rufumleitung_an">Check the forwarding: dial *#21# (shows whether and where all calls are forwarded) or open Phone app → Settings → Call forwarding. If you did not set it up: delete it with ##21# (##002# deletes all forwardings, including the one to your voicemail) and tell your mobile carrier – a foreign forwarding can intercept call codes and your voicemail.</string>
+    <string name="mx_tun_rufumleitung_aus">Nothing to do if you switched the forwarding off yourself.</string>
+    <string name="m_feld_slot">SIM slot</string>
+    <plurals name="w_zustand_rf_an">
+        <item quantity="one">call forwarding on (%1$d SIM)</item>
+        <item quantity="other">call forwarding on (%1$d SIMs)</item>
+    </plurals>
+    <string name="w_zustand_rf_aus">no call forwarding</string>
+    <string name="w_zustand_rf_ruht">idle – no active SIM</string>
+    <string name="w_zustand_rf_unbekannt">not known yet</string>
+    <string name="w_rf_titel">SIM subscriptions (baseline %1$s)</string>
+    <string name="w_rf_keine">No SIM seen yet.</string>
+    <string name="w_rf_sim">SIM slot %1$d · subscription %2$s</string>
+    <string name="w_rf_an">Call forwarding on</string>
+    <string name="w_rf_aus">Call forwarding off</string>
+    <string name="w_rf_unbekannt">Call forwarding not known yet</string>
+    <string name="w_rf_neu_seit">new SIM since %1$s</string>
+    <string name="w_rf_tun_titel">Check and delete</string>
+    <string name="w_rf_grenzen_titel">Limits</string>
+    <string name="w_rf_grenzen">The indicator only shows forwarding of all calls – not where to, and not conditional forwarding (when busy, unanswered or unreachable). Some networks do not report it or report it late. Switching it off only counts after 5 minutes of calm (networks briefly report “off” while registering). Vigil cannot delete a forwarding itself – only the short code or the Phone app can.</string>
+</resources>

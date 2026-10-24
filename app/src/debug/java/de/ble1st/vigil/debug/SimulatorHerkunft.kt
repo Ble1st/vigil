@@ -8,6 +8,11 @@ import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Herkunftsmerkmal
 import de.ble1st.vigil.kern.waechter.InstallerHerkunftWaechter
 import de.ble1st.vigil.kern.waechter.Installerherkunft
+import de.ble1st.vigil.kern.waechter.Rufabo
+import de.ble1st.vigil.kern.waechter.Rufmerkmal
+import de.ble1st.vigil.kern.waechter.RufumleitungBewerter
+import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
+import de.ble1st.vigil.kern.waechter.Rufumleitungslage
 import de.ble1st.vigil.kern.waechter.Scanergebnis
 import de.ble1st.vigil.kern.waechter.Scanstatus
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
@@ -52,7 +57,22 @@ internal class SimulatorHerkunft(
         return "${b.text}; Ereignisse ${b.ereignisse}"
     }
 
+    /**
+     * F-Rufumleitung (1.1.0): ein erfundenes SIM-Abo, Grundlinie „aus“ ⇒ an (entsperrt) ⇒ `RUFUMLEITUNG_AN` WARNUNG;
+     * Grundlinie „an“ ⇒ seit 5 min aus ⇒ `RUFUMLEITUNG_AUS` HINWEIS.
+     */
+    fun rufumleitung(an: Boolean): String {
+        val basis = Grundlinie(setOf(ABO), namen = mapOf(ABO to Rufmerkmal(0, !an).text))
+        val u = umgebung(Grundlinien().mit(Waechter.RUFUMLEITUNG, basis))
+        val seit = u.uhr.laufMs() - if (an) 0L else RufumleitungBewerter.ENTWARNUNG_MS
+        val lage = Rufumleitungslage(listOf(Rufabo(ABO, 0, an, seit, bereit = true)), gesperrt = false)
+        val b = RufumleitungWaechter({ lage }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
     private companion object {
+        /** Erfundenes SIM-Abo (keine echte Subscription-ID). */
+        const val ABO = "simulator-abo"
         const val PAKET = "com.example.vigilsimulator"
         const val NAME = "Vigil-Simulator"
         const val FREMDER_INSTALLER = "com.example.fremdinstaller"

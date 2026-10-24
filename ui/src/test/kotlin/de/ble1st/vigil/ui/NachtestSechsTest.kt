@@ -46,6 +46,7 @@ import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.kern.ereignis.TEXT
@@ -64,6 +65,7 @@ import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Kennung
 import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Kontobefund
+import de.ble1st.vigil.kern.waechter.RufumleitungBewerter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Trackerliste
 import de.ble1st.vigil.kern.waechter.Trackerscan
@@ -191,6 +193,17 @@ internal object Nutzlastproben {
             add(ereignis(Ereignisart.PROTOKOLL_BRUCH, Waechter.PROTOKOLLKETTE, mapOf(BEFUND to "Zeile 3: $g")))
         }
         addAll(einzelheiten())
+        // F-Rufumleitung (1.1.0): jeder Text des Erzeugers (an: entsperrt/gesperrt × alt/neue SIM; aus) je Slot.
+        listOf(0, 1).forEach { s ->
+            listOf(false, true).forEach { g ->
+                listOf(false, true).forEach { neu ->
+                    val n = mapOf(SLOT to "${s + 1}", TEXT to RufumleitungBewerter.antext(s, g, neu))
+                    add(ereignis(Ereignisart.RUFUMLEITUNG_AN, Waechter.RUFUMLEITUNG, n))
+                }
+            }
+            val n = mapOf(SLOT to "${s + 1}", TEXT to RufumleitungBewerter.aus(s))
+            add(ereignis(Ereignisart.RUFUMLEITUNG_AUS, Waechter.RUFUMLEITUNG, n))
+        }
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -569,7 +582,7 @@ class NachtestSechsNutzlastTest {
 
     private companion object {
         /** Rohkennungen und Zahlen: bleiben stehen (Paket, Prüfwert, Tag, Einstellung, Katalog-IDs, ms, Zähler). */
-        val ROH = setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN)
+        val ROH = setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT)
 
         /** Freie Kern-Texte bzw. Namen: über die Erzeuger-Proben geprüft. */
         val FREI = setOf(TEXT, BEFUND, DETAIL, NAME, "reparatur")

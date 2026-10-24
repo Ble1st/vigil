@@ -664,4 +664,15 @@
     <string name="km_pr_abgeschnitten">%1$s byte(s) cut off</string>
     <string name="km_pr_unveraendert">unchanged</string>
     <string name="km_ki_wieder_gezeigt">kiosk screen shown again</string>
+    <!-- F-Rufumleitung (1.1.0): call forwarding watchdog -->
+    <string name="km_rf_an_gesperrt">Call forwarding switched on for SIM slot %1$s while the device was locked</string>
+    <string name="km_rf_an">Call forwarding switched on for SIM slot %1$s</string>
+    <string name="km_rf_aus">Call forwarding switched off for SIM slot %1$s</string>
+    <string name="km_rf_neue_sim">new SIM (less than 24 h ago)</string>
+    <string name="km_rf_gl_keine">%1$s SIM, no call forwarding</string>
+    <string name="km_rf_gl_an">%1$s SIM, call forwarding on in slot %2$s</string>
+    <string name="km_rf_neue_sim_slot">New SIM in slot %1$s – baseline extended</string>
+    <string name="km_rf_ruht">No active SIM – watchdog idle</string>
+    <string name="km_rf_unlesbar">Call forwarding not readable (permission READ_PHONE_STATE?)</string>
+    <string name="km_rf_slot">SIM slot %1$s</string>
 </resources>
