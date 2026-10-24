@@ -1,0 +1,62 @@
+package de.ble1st.vigil.ui.waechter
+
+import androidx.annotation.StringRes
+import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.FRIST
+import de.ble1st.vigil.kern.ereignis.HERKUNFT
+import de.ble1st.vigil.kern.ereignis.IDS
+import de.ble1st.vigil.kern.ereignis.KENNUNG
+import de.ble1st.vigil.kern.ereignis.MINUTEN
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.PAKET
+import de.ble1st.vigil.kern.ereignis.RICHTUNG
+import de.ble1st.vigil.kern.ereignis.ROLLE
+import de.ble1st.vigil.kern.ereignis.SCHRITT
+import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
+import de.ble1st.vigil.kern.ereignis.TAG
+import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.ui.R
+
+/**
+ * **C-4 (Emulator-Nachtest 24.10.2026): Beschriftungen der Detaildaten einer Meldung.** Das Meldungsdetail zeigte die
+ * Nutzlast mit ihren gespeicherten Schlüsseln (`reparatur: …`, deutsch auch in englischer Oberfläche) und die Art als
+ * Enum-Namen (`type: UNERWARTETER_NEUSTART`). Jetzt trägt jedes bekannte Feld eine Beschriftung in der Sprache der
+ * Oberfläche (de/en), die Art ihren Anzeigenamen ([Reaktionstexte.art]); der Wert geht wie bisher durch die
+ * Übersetzung der Kern-Texte. Ein unbekannter Schlüssel bleibt als Rohkennung stehen (nie ein falscher Text).
+ *
+ * Die Schlüssel sind gespeichert (Protokoll) – nie umbenennen. `phase`, `reparatur` und `anlass` stehen hier als Text,
+ * weil ihre Konstanten in `:kern/waechter`, `:laufzeit` bzw. privat liegen. `KernuebersetzungTest` prüft, dass jeder
+ * Nutzlast-Schlüssel der Erzeuger-Quelltexte hier eine Beschriftung hat.
+ */
+object Detailfelder {
+    /** Gespeicherter Nutzlast-Schlüssel → Beschriftung. */
+    val FELDER: Map<String, Int> = mapOf(
+        PAKET to R.string.m_feld_paket,
+        BEFUND to R.string.m_feld_befund,
+        SHA256 to R.string.m_feld_sha256,
+        TAG to R.string.m_feld_tag,
+        ROLLE to R.string.m_feld_rolle,
+        KENNUNG to R.string.m_feld_kennung,
+        RICHTUNG to R.string.m_feld_richtung,
+        SPRUNG_MS to R.string.m_feld_sprung,
+        IDS to R.string.m_feld_ids,
+        ANZAHL to R.string.m_feld_anzahl,
+        MINUTEN to R.string.m_feld_minuten,
+        NAME to R.string.m_feld_name,
+        DETAIL to R.string.m_feld_detail,
+        TEXT to R.string.m_feld_text,
+        HERKUNFT to R.string.m_feld_herkunft,
+        FRIST to R.string.m_feld_frist,
+        SCHRITT to R.string.m_feld_schritt,
+        "phase" to R.string.m_feld_phase,
+        "reparatur" to R.string.m_feld_reparatur,
+        "anlass" to R.string.m_feld_anlass,
+    )
+
+    /** Beschriftung des Felds [schluessel]; `null` = unbekannt (Rohkennung anzeigen). */
+    @StringRes
+    fun feld(schluessel: String): Int? = FELDER[schluessel]
+}

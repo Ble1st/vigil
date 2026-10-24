@@ -40,6 +40,8 @@
     <string name="info_version_name">Version</string>
     <string name="info_version_code">Version number (versionCode)</string>
     <string name="info_build">Build type</string>
+    <string name="info_build_r8test">r8test (R8 test build, debug-signed – never distribute)</string>
+    <string name="info_build_probe">updateProbe (update probe, debug-signed – never distribute)</string>
     <string name="info_module">Modules</string>
     <string name="info_module_text">:app, :kern, :geraet, :daten, :waechter, :laufzeit, :design, :ui; testing only: :testing, :testapk, :pruefung-architektur</string>
     <string name="info_lizenzen">Licenses</string>

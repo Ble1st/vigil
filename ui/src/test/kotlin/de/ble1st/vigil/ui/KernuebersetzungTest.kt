@@ -1,16 +1,47 @@
 package de.ble1st.vigil.ui
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
+import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldetexte
+import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.waechter.Grundlinie
+import de.ble1st.vigil.kern.waechter.Grundlinien
+import de.ble1st.vigil.kern.waechter.Kennung
+import de.ble1st.vigil.kern.waechter.Kennungen
+import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.ui.einstellungen.InfoInhalt
 import de.ble1st.vigil.ui.gemeinsam.KERNMUSTER
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.Meldetextlokal
 import de.ble1st.vigil.ui.protokoll.Berichttexte
+import de.ble1st.vigil.ui.waechter.Detailfelder
+import de.ble1st.vigil.ui.waechter.Grundlinientexte
+import de.ble1st.vigil.ui.waechter.Meldung
+import de.ble1st.vigil.ui.waechter.MeldungenInhalt
+import de.ble1st.vigil.ui.waechter.MeldungenZustand
+import de.ble1st.vigil.ui.waechter.Meldungsaktionen
+import de.ble1st.vigil.ui.waechter.Reaktionstexte
+import de.ble1st.vigil.ui.waechter.WaechterDetailInhalt
+import de.ble1st.vigil.ui.waechter.WaechterZustand
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -167,5 +198,231 @@ class KernuebersetzungEnglischTest {
 
         /** Vorlagen, deren englischer Text gleich lautet oder bewusst deutsche Kennungen trägt. */
         val ERLAUBT_GLEICH = setOf("{}: {} → {}", "{} – {}", "{}; {}", "{} → {}")
+    }
+}
+
+/**
+ * **C-2…C-5 (Emulator-Nachtest 24.10.2026), Klassen-Schutz:** Die Reste lagen nicht in den Vorlagen, sondern in Wegen
+ * daneben – Rollen und Kennungs-Schlüssel der Grundlinie, Meldungstitel ohne festen Titel (Sicherheitsprotokoll),
+ * Nutzlast-Schlüssel und Art im Meldungsdetail, Build-Typ der Seite Info. Diese Tests lesen die **Erzeuger-Quelltexte**
+ * (`Sicherheitsprotokoll.kt`, `StandardAppsLeser.ROLLEN`, Nutzlast-Schlüssel der Ereignis-Erzeuger), sodass ein neuer
+ * Tag, eine neue Rolle oder ein neues Nutzlast-Feld ohne Übersetzung bzw. Beschriftung rot wird.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en")
+class KernuebersetzungKlassenTest {
+    @Test
+    fun `C-3 Meldungstitel ohne festen Titel - englisch ohne deutsche Reste, auch jeder Sicherheitsprotokoll-Text`() {
+        val ohneTitel = Ereignisart.entries.mapNotNull { art ->
+            val e = Ereignis(art, 1, 1, "Quelle", art.pflicht.associateWith { "x" })
+            if (Kerntexte.meldetitel(e) != null) null else runCatching { Meldetexte.fuer(e).titel }.getOrNull()
+        }
+        assertTrue(ohneTitel.isNotEmpty())
+        val quelle = File("../kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt").readText()
+        // Ein Text mit „+“ dahinter wird im Erzeuger fortgesetzt: endet er auf einen Trenner („ab – “), folgt ein Wert,
+        // sonst ein optionaler Zusatz (der Text allein ist dann schon eine Form).
+        val texte = ALARM.findAll(quelle).map { m ->
+            val t = mitWerten(m.groupValues[1])
+            if (m.groupValues[2].isNotEmpty() && t.endsWith(" ")) "${t}1" else t
+        }.toList()
+        assertTrue(texte.toString(), texte.size >= 10)
+        val titel = ohneTitel + texte.map { t ->
+            Meldetexte.fuer(
+                Ereignis(Ereignisart.SICHERHEITSPROTOKOLL, 1, 1, "Q", mapOf("tag" to "X", "text" to t)),
+            ).titel
+        }
+        pruefeAlle(titel.distinct().map { it to englisch(it) })
+    }
+
+    @Test
+    fun `C-2 Rollen der Standard-Apps und Kennungen der Grundlinie - je eine Uebersetzung`() {
+        val leser = File("../waechter/src/main/kotlin/de/ble1st/vigil/waechter/StandardAppsLeser.kt").readText()
+        val rollen = ROLLE.findAll(leser).map { it.groupValues[1] }.toList()
+        assertEquals(rollen.toString(), 5, rollen.size)
+        rollen.forEach { r ->
+            val res = Grundlinientexte.rolleRes(r)
+            assertNotNull("Rolle „$r“ ohne Übersetzung", res)
+            pruefeEnglisch(r, Kontext.getString(checkNotNull(res)))
+        }
+        val werte = listOf("", "0", "1", "2", "off", "opportunistic", "hostname", "dns.google", "225b52700344060b")
+        pruefeAlle(
+            Kennung.entries.flatMap { k ->
+                listOf(k.anzeige to englisch(k.anzeige)) +
+                    werte.map { v -> Kennungen.anzeige(k, v).let { it to englisch(it) } }
+            },
+        )
+    }
+
+    @Test
+    fun `C-4 jeder Nutzlast-Schluessel der Ereignis-Erzeuger hat eine Beschriftung, englisch ohne deutsche Reste`() {
+        val quellen = listOf("kern", "laufzeit", "waechter", "app").flatMap { m ->
+            File("../$m/src/main").walkTopDown().filter { it.extension == "kt" }.toList()
+        }
+        val texte = quellen.map { it.readText() }
+        fun konstanten(t: String) = KONSTANTE.findAll(t).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        // Auflösung wie der Compiler sie meist trifft: Konstante der Datei, dann die Feldnamen aus `Ereignisart.kt`,
+        // sonst eine im Projekt eindeutige Konstante (z. B. `Waechterumgebung.PHASE`).
+        val ereignisart = File("../kern/src/main/kotlin/de/ble1st/vigil/kern/ereignis/Ereignisart.kt")
+        val ereignisfelder = konstanten(ereignisart.readText()).toMap()
+        val eindeutig = texte.flatMap(::konstanten).groupBy({ it.first }, { it.second })
+            .filterValues { it.toSet().size == 1 }.mapValues { it.value.first() }
+        val schluessel = texte.filter { "Ereignis(" in it }.flatMap { t ->
+            val eigen = konstanten(t).toMap()
+            NUTZLAST.findAll(t).mapNotNull { m ->
+                val n = m.groupValues[1]
+                eigen[n] ?: ereignisfelder[n] ?: eindeutig[n]
+            }.toList() + LITERAL.findAll(t).map { it.groupValues[1] }.toList()
+        }.toSet() - KEINE_NUTZLAST
+        assertTrue(schluessel.toString(), schluessel.containsAll(listOf("paket", "reparatur", "ids", "phase")))
+        val ohne = schluessel.filter { Detailfelder.feld(it) == null }
+        assertTrue("Nutzlast-Schlüssel ohne Beschriftung (Detailfelder): $ohne", ohne.isEmpty())
+        Detailfelder.FELDER.values.forEach { pruefeEnglisch("Detailfeld", Kontext.getString(it)) }
+    }
+
+    private companion object {
+        /** `Sicherheitsalarm(tag, Meldestufe.X, "Text" …)` – der Text eines Sicherheitsprotokoll-Befunds. */
+        val ALARM = Regex("""Meldestufe\.[A-Z]+,\s*"((?:[^"\\]|\\.)*)"(\s*\+)?""")
+
+        /** `RoleManager.ROLE_X to "Name"` in `StandardAppsLeser.ROLLEN`. */
+        val ROLLE = Regex("""RoleManager\.ROLE_[A-Z]+ to "([^"]+)"""")
+
+        /** `const val NAME: String = "schluessel"` (auch ohne Typ). */
+        val KONSTANTE = Regex("""const val ([A-Z][A-Z0-9_]*)(?::\s*String)?\s*=\s*"([a-zA-Z0-9]+)"""")
+
+        /** `NAME to …` in einer Nutzlast (nur Konstanten mit Schlüssel-Wert zählen). */
+        val NUTZLAST = Regex("""\b([A-Z][A-Z0-9_]*) to """)
+
+        /** Schlüssel neben Ereignis-Erzeugern, die keine Nutzlast sind (`Fremdhand.ANZEIGE`: Grundlinien-Name). */
+        val KEINE_NUTZLAST = setOf("anzeige")
+
+        /** `"schluessel" to …` direkt als Text in einer Nutzlast. */
+        val LITERAL = Regex("\"([a-z][a-zA-Z0-9]*)\" to ")
+
+        fun mitWerten(t: String): String =
+            t.replace(Regex("""\$\{[^}]*(\{[^}]*\}[^}]*)*\}"""), "1").replace(Regex("""\$[a-zA-Z_][\w.]*"""), "1")
+    }
+}
+
+/**
+ * **C-2…C-5, die Seiten selbst (englisch):** Wächter-Detail Standard-Apps, Kennungen und Sicherheitsprotokoll,
+ * Meldungsdetail und Info zeigen keinen deutschen Rest, keinen rohen Enum-Namen und keinen rohen Schlüssel – geprüft
+ * wird **jeder** Text der Seite, nicht nur die gemeldete Stelle.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-w411dp-h4000dp-xhdpi")
+class NachtestSeitenEnglischTest {
+    @get:Rule
+    val regel = createAndroidComposeRule<ComponentActivity>()
+
+    private var aktuell: (@Composable () -> Unit)? by mutableStateOf(null)
+    private var gesetzt = false
+
+    /** Zeigt [inhalt] (die Regel erlaubt nur ein `setContent` je Test – danach wird der Inhalt getauscht). */
+    private fun texte(inhalt: @Composable () -> Unit): List<String> {
+        if (gesetzt) {
+            regel.runOnIdle { aktuell = inhalt }
+        } else {
+            aktuell = inhalt
+            gesetzt = true
+            regel.setContent { VigilTheme(dunkel = false) { aktuell?.invoke() } }
+        }
+        regel.waitForIdle()
+        return regel.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { it.text } }
+    }
+
+    private fun ohneReste(texte: List<String>, vararg roh: String) {
+        pruefeAlle(texte.map { it to it })
+        roh.forEach { r -> assertTrue("roh „$r“ in $texte", texte.none { r in it }) }
+    }
+
+    private fun zustand(w: Waechter, g: Grundlinie, zeilen: List<Kettenzeile>) =
+        WaechterZustand(
+            M4Beispiele.waechter.copy(grundlinien = Grundlinien(mapOf(w.name to g))),
+            gelesen = true,
+            zeilen = zeilen,
+        )
+
+    @Test
+    fun `C-2 Standard-Apps - Rollen englisch, mit Paket`() {
+        val g = Grundlinie(
+            setOf("Assistent=com.google.qsb", "Startbildschirm=com.example.launcher", "Telefon=com.example.dialer"),
+            namen = mapOf(
+                "Assistent=com.google.qsb" to "Google",
+                "Startbildschirm=com.example.launcher" to "Pixel Launcher",
+                "Telefon=com.example.dialer" to "Phone",
+            ),
+            gesetztWandMs = M4Beispiele.T,
+        )
+        val t =
+            texte { WaechterDetailInhalt(zustand(Waechter.STANDARD_APPS, g, emptyList()), "STANDARD_APPS", {}, {}, {}) }
+        assertTrue(t.toString(), "Assistant: com.google.qsb" in t && "Home screen: com.example.launcher" in t)
+        ohneReste(t, "Assistent", "Startbildschirm", "Telefon=")
+    }
+
+    @Test
+    fun `C-2 Kennungen - Name der Kennung und lesbarer Wert statt Schluessel`() {
+        val namen = mapOf(
+            "device_name" to "225b52700344060b",
+            "bluetooth_name" to "",
+            "private_dns_mode" to "opportunistic",
+            "private_dns_specifier" to "",
+            "captive_portal_mode" to "1",
+        )
+        val g = Grundlinie(namen.keys, namen = namen, gesetztWandMs = M4Beispiele.T)
+        val t = texte { WaechterDetailInhalt(zustand(Waechter.KENNUNGEN, g, emptyList()), "KENNUNGEN", {}, {}, {}) }
+        assertTrue(t.toString(), "Bluetooth name" in t && "Private DNS" in t && "automatic" in t && "not set" in t)
+        ohneReste(t, *namen.keys.toTypedArray())
+    }
+
+    @Test
+    fun `C-3 Sicherheitsprotokoll - letzte Ereignisse englisch wie im Wochenbericht`() {
+        val e = Ereignis(
+            Ereignisart.SICHERHEITSPROTOKOLL, M4Beispiele.T, 1, Waechter.SICHERHEITSPROTOKOLL.titel,
+            mapOf("tag" to "ADB_SHELL_CMD", "text" to "ADB-Shell genutzt (erster Zugriff seit dem Gerätestart)"),
+        )
+        val z = Beispielprotokoll.zeile(
+            1, Eintragstyp.EREIGNIS, Eintraege.json.encodeToString(Ereignis.serializer(), e),
+        )
+        val g = Grundlinie(emptySet(), gesetztWandMs = M4Beispiele.T)
+        val t = texte {
+            WaechterDetailInhalt(zustand(Waechter.SICHERHEITSPROTOKOLL, g, listOf(z)), "SICHERHEITSPROTOKOLL", {
+            }, {}, {})
+        }
+        assertTrue(t.toString(), "Security log: ADB shell used (first access since device start)" in t)
+        ohneReste(t, "Sicherheitsprotokoll")
+    }
+
+    @Test
+    fun `C-4 Meldungsdetail - Art mit Namen, Felder beschriftet, kein Enum und kein deutscher Schluessel`() {
+        listOf(
+            Ereignis(Ereignisart.UNERWARTETER_NEUSTART, M4Beispiele.T, 1, Waechter.BOOT_ABGLEICH.titel),
+            Ereignis(
+                Ereignisart.SOLL_ABWEICHUNG, M4Beispiele.T, 1, Waechter.SOLL_ABGLEICH.titel,
+                mapOf("ids" to "auto_time", "reparatur" to "repariert"),
+            ),
+        ).forEach { e ->
+            val m = Meldung(1, M4Beispiele.T, e)
+            val t = texte { MeldungenInhalt(MeldungenZustand(listOf(m), true, detail = m), {}, Meldungsaktionen()) }
+            val daten = t.single { it.startsWith("Type: ") }
+            assertTrue(daten, daten.startsWith("Type: ${Kontext.getString(Reaktionstexte.art(e.art))}"))
+            if ("reparatur" in e.nutzlast) assertTrue(daten, "Repair: " in daten && "Policies: auto_time" in daten)
+            ohneReste(t, e.art.name, "reparatur", "type:")
+        }
+    }
+
+    @Test
+    fun `C-5 Info - Build-Typ der Pruefbauten englisch, debug und release unveraendert`() {
+        val l = runBlocking { TestOberflaeche().einstellungslage() }
+        mapOf(
+            "r8test" to "r8test (R8 test build, debug-signed – never distribute)",
+            "updateProbe" to "updateProbe (update probe, debug-signed – never distribute)",
+            "debug" to "debug",
+            "release" to "release",
+        ).forEach { (typ, erwartet) ->
+            val t = texte { InfoInhalt(l.copy(buildTyp = typ), {}) }
+            assertTrue("$typ: $t", erwartet in t)
+            ohneReste(t, "Prüfbau")
+        }
     }
 }

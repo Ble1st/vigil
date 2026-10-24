@@ -881,6 +881,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 imSoll = { AUTO_TIME_ID in daten.soll.lesen().ids },
                 abgleich = { abgleich.laufen() },
                 uhr = uhr,
+                // C-1: ein in die 1-s-Pause gefallenes Abschalten nach der Pause einmal nachholen (auf dem Strang).
+                nachholen = { ms, a -> Handler(Looper.getMainLooper()).postDelayed({ strang.einreihen(a) }, ms) },
             ),
         )
         // E-59: Kanäle anlegen (ohne Device Owner möglich).

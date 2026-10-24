@@ -109,7 +109,29 @@
     <string name="w_rolle_assistent">Assistant</string>
     <string name="w_rolle_start">Home screen</string>
     <!-- B-7: fixed labels of a notice's detail data -->
-    <string name="m_daten_art">type: %1$s</string>
-    <string name="m_daten_quelle">source: %1$s</string>
-    <string name="m_daten_zeit">time: %1$s</string>
+    <string name="m_daten_art">Type: %1$s</string>
+    <string name="m_daten_quelle">Source: %1$s</string>
+    <string name="m_daten_zeit">Time: %1$s</string>
+    <!-- C-4: labels of the payload fields (Detailfelder.kt), values translated -->
+    <string name="m_daten_feld">%1$s: %2$s</string>
+    <string name="m_feld_paket">Package</string>
+    <string name="m_feld_befund">Finding</string>
+    <string name="m_feld_sha256">SHA-256</string>
+    <string name="m_feld_tag">Log tag</string>
+    <string name="m_feld_rolle">Role</string>
+    <string name="m_feld_kennung">Identifier</string>
+    <string name="m_feld_richtung">Direction</string>
+    <string name="m_feld_sprung">Time jump (ms)</string>
+    <string name="m_feld_ids">Policies</string>
+    <string name="m_feld_anzahl">Count</string>
+    <string name="m_feld_minuten">Minutes</string>
+    <string name="m_feld_name">Name</string>
+    <string name="m_feld_detail">Details</string>
+    <string name="m_feld_text">Text</string>
+    <string name="m_feld_herkunft">Origin</string>
+    <string name="m_feld_frist">Time window</string>
+    <string name="m_feld_schritt">Step</string>
+    <string name="m_feld_phase">Phase</string>
+    <string name="m_feld_reparatur">Repair</string>
+    <string name="m_feld_anlass">Cause</string>
 </resources>

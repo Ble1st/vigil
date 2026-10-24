@@ -18,11 +18,34 @@ val arbeitsbaumSauber: Boolean = providers.exec {
     commandLine("git", "status", "--porcelain", "--untracked-files=no")
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.isBlank() }.getOrElse(true)
-val commit: String = if (commitKurz != "unbekannt" && !arbeitsbaumSauber) "$commitKurz-dirty" else commitKurz
+
+// Hinweis (b) Emulator-Nachtest 24.10.2026: Der Pflichtlauf im pre-commit-Hook (V-13) baut, **bevor** der Commit
+// existiert – HEAD ist dann der Vorgänger, die Änderungen liegen im Index, die APK hieß „<Vorgänger>-dirty“. Stimmen
+// die getrackten Dateien des Arbeitsbaums mit dem Index überein (`git diff --quiet`), ist der Inhalt des künftigen
+// Commits schon bekannt: sein Baum (`git write-tree`). Dann heißt der Stand „<HEAD>+baum:<Baum>“; nach dem Commit gilt
+// `git log -1 --format=%t` = Baum (Zuordnung: `git log --format='%h %t' | grep <Baum>`). Liegt etwas nicht im Index
+// (oder ist der Index unvollständig zusammengeführt), bleibt es bei „-dirty“. Das Gate selbst ändert sich nicht.
+val arbeitsbaumGleichIndex: Boolean = providers.exec {
+    commandLine("git", "diff", "--quiet")
+    isIgnoreExitValue = true
+}.result.map { it.exitValue == 0 }.getOrElse(false)
+val indexBaum: String = if (!arbeitsbaumSauber && arbeitsbaumGleichIndex) {
+    providers.exec {
+        commandLine("git", "write-tree")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { it.trim().take(10) }.getOrElse("")
+} else {
+    ""
+}
+val commit: String = when {
+    commitKurz == "unbekannt" || arbeitsbaumSauber -> commitKurz
+    Regex("[0-9a-f]{10}").matches(indexBaum) -> "$commitKurz+baum:$indexBaum"
+    else -> "$commitKurz-dirty"
+}
 
 /** versionCode der App; die Update-Probe (M7) baut dieselbe App automatisch mit +1 (E-101). */
-val vigilVersionCode: Int = 26
-val vigilVersionName: String = "1.0.4"
+val vigilVersionCode: Int = 27
+val vigilVersionName: String = "1.0.5"
 
 /**
  * E-98: erwarteter Release-Fingerabdruck (SHA-256 des Signaturzertifikats) – **nur** aus
@@ -86,8 +109,6 @@ android {
         versionName = vigilVersionName
         buildConfigField("String", "COMMIT", "\"$commit\"")
         buildConfigField("String", "RELEASE_FINGERPRINT", "\"$releaseFingerabdruck\"")
-        // Nur Anzeige (Seite Info): true allein im Build-Typ r8test.
-        buildConfigField("boolean", "R8TEST", "false")
     }
 
     buildTypes {
@@ -104,7 +125,6 @@ android {
             matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
-            buildConfigField("boolean", "R8TEST", "true")
         }
         // M7: Update-Probe für die Emulator-Karten V-M7-01/02 – dieselbe Debug-App (Debug-Signatur, Debug-Quellen),
         // nur mit versionCode + 1. Bau: `./gradlew :app:assembleUpdateProbe` ⇒ app/build/outputs/update-probe/.

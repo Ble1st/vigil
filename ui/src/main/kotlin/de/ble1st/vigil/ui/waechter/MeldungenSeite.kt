@@ -220,17 +220,19 @@ private fun MeldungDetail(m: Meldung, onSchliessen: () -> Unit) {
                 Text(stringResource(R.string.m_was_tun), style = MaterialTheme.typography.titleSmall)
                 Text(meldungWasTun(m.ereignis), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.m_daten), style = MaterialTheme.typography.titleSmall)
-                // Detaildaten: feste Beschriftungen übersetzt, Nutzlast-Schlüssel als Rohkennung, Werte übersetzt.
+                // Detaildaten: Beschriftungen übersetzt, die Art mit Anzeigenamen (C-4: nie der Enum-Name), bekannte
+                // Nutzlast-Felder beschriftet (Detailfelder), unbekannte als Rohkennung, Werte übersetzt.
                 val kern = Kernuebersetzung.uebersetzer()
                 val kopf = listOf(
-                    stringResource(R.string.m_daten_art, m.ereignis.art.name),
+                    stringResource(R.string.m_daten_art, stringResource(Reaktionstexte.art(m.ereignis.art))),
                     stringResource(R.string.m_daten_quelle, quelleText(m.ereignis.quelle)),
                     stringResource(R.string.m_daten_zeit, zeit(m.wandMs)),
                 )
-                Text(
-                    (kopf + m.ereignis.nutzlast.map { (k, v) -> "$k: ${kern(v)}" }).joinToString("\n"),
-                    style = VigilTypo.code,
-                )
+                val felder = m.ereignis.nutzlast.map { (k, v) ->
+                    val name = Detailfelder.feld(k)?.let { stringResource(it) } ?: k
+                    stringResource(R.string.m_daten_feld, name, kern(v))
+                }
+                Text((kopf + felder).joinToString("\n"), style = VigilTypo.code)
             }
         },
         confirmButton = { Button(onClick = onSchliessen) { Text(stringResource(R.string.verstanden)) } },

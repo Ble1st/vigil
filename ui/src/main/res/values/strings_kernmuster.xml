@@ -100,6 +100,8 @@
     <string name="km_nicht_im_soll">nicht im Soll</string>
     <string name="km_notfall_text">Notfall-PIN eingegeben – stille Reaktion (keine Benachrichtigung)</string>
     <string name="km_sp_titel">Sicherheitsprotokoll: %1$s</string>
+    <string name="km_sp_auffaelligkeit">Auffälligkeit</string>
+    <string name="km_geraetekennung">Gerätekennung</string>
     <string name="km_bi_update">Systemupdate erkannt, Grundlinie fortgeschrieben: %1$s → %2$s, Boot-Hash %3$s → %4$s</string>
     <string name="km_bi_kurz">Boot-Schlüssel %1$s, gesperrt %2$s, %3$s, Boot-Hash %4$s, OS %5$s, Vendor %6$s, Boot %7$s</string>
     <string name="km_bi_vergleich">%1$s (Grundlinie: %2$s)</string>

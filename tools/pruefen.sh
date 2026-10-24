@@ -44,6 +44,15 @@ flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" 
 STAND="ohne Git-Repository"
 if COMMIT="$(git rev-parse --short=10 HEAD 2>/dev/null)"; then
     STAND="Commit $COMMIT"
-    if [[ -n "$(git status --porcelain 2>/dev/null || true)" ]]; then STAND="$STAND, Arbeitsbaum mit Änderungen"; fi
+    if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ]]; then
+        STAND="$STAND, Arbeitsbaum mit Änderungen"
+        # Hinweis (b) 24.10.2026: Arbeitsbaum = Index (etwa im pre-commit-Hook) ⇒ die APKs tragen „+baum:<Baum>“
+        # (app/build.gradle.kts); nach dem Commit ist das `git log -1 --format=%t`.
+        if git diff --quiet 2>/dev/null && BAUM="$(git write-tree 2>/dev/null)"; then
+            STAND="$STAND – Arbeitsbaum = Index, App-Revision $COMMIT+baum:${BAUM:0:10}"
+        fi
+    elif [[ -n "$(git status --porcelain 2>/dev/null || true)" ]]; then
+        STAND="$STAND, nur ungetrackte Dateien"
+    fi
 fi
 echo "pruefen: grün – Debug-APK, Update-Probe und r8test aus diesem Lauf ($STAND)"

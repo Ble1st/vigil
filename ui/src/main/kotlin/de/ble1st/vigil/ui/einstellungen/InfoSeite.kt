@@ -108,7 +108,7 @@ fun InfoInhalt(l: Einstellungslage?, zurueck: (() -> Unit)?, b: Betriebsbild? = 
             Trennlinie()
             Wertzeile(stringResource(R.string.einst_commit), l.commit, code = true)
             Trennlinie()
-            Wertzeile(stringResource(R.string.info_build), l.buildTyp)
+            Wertzeile(stringResource(R.string.info_build), buildtypText(l.buildTyp))
         }
         ListenAbschnitt(titel = stringResource(R.string.info_datenschutz)) {
             Text(stringResource(R.string.info_datenschutz_text), style = MaterialTheme.typography.bodyMedium)
@@ -225,4 +225,16 @@ private fun attestierungsText(b: Betriebsbild): String {
         }
         Schluesselattestierung.UNBEKANNT -> stringResource(R.string.nicht_lesbar)
     }
+}
+
+/**
+ * C-5 (Emulator-Nachtest 24.10.2026): Build-Typ der Seite Info in der Sprache der Oberfläche. `:app` liefert nur den
+ * Namen (`BuildConfig.BUILD_TYPE`); die Prüfbauten tragen ihren Warnhinweis hier (vorher deutscher Klartext aus
+ * `:app`). `debug` und `release` bleiben der Name, Unbekanntes geht durch die Übersetzung der Kern-Texte.
+ */
+@Composable
+fun buildtypText(typ: String): String = when (typ) {
+    "r8test" -> stringResource(R.string.info_build_r8test)
+    "updateProbe" -> stringResource(R.string.info_build_probe)
+    else -> kernText(typ)
 }

@@ -142,7 +142,9 @@ object Kerntexte {
     @Suppress("CyclomaticComplexMethod") // flache Zuordnungstabelle (exhaustives `when` über Ereignisart)
     fun meldetitel(e: Ereignis): Lokaltext? = when (e.art) {
         Ereignisart.APP_AUFFAELLIG -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_app_auffaellig, it) }
-        Ereignisart.KENNUNG_GEAENDERT -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_kennung_geaendert, it) }
+        // C-3: der Name der Kennung ist selbst ein deutscher Kern-Text („Bluetooth-Name“) – mit übersetzen.
+        Ereignisart.KENNUNG_GEAENDERT ->
+            e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_kennung_geaendert, it, argKern = true) }
         Ereignisart.KONTO_GEAENDERT ->
             Lokaltext(if (e.nutzlast[RICHTUNG] == "hinzu") R.string.kt_mt_konto_hinzu else R.string.kt_mt_konto_weg)
         Ereignisart.SICHERHEITSPROTOKOLL -> null
@@ -248,8 +250,11 @@ object Kerntexte {
     }
 }
 
-/** Eine String-Ressource mit höchstens einem Argument. */
-data class Lokaltext(@StringRes val res: Int, val arg: String? = null)
+/**
+ * Eine String-Ressource mit höchstens einem Argument; [argKern] = das Argument ist ein deutscher Kern-Text und wird
+ * beim Anzeigen mit übersetzt (App-Namen dagegen nie).
+ */
+data class Lokaltext(@StringRes val res: Int, val arg: String? = null, val argKern: Boolean = false)
 
 /** Anzeigename eines Wächters in der Sprache der Oberfläche. */
 @Composable
@@ -260,10 +265,14 @@ fun Waechter.anzeigename(): String = stringResource(Kerntexte.waechter(this))
 fun quelleText(quelle: String): String =
     Kerntexte.waechterZuTitel(quelle)?.anzeigename() ?: quelle
 
-/** Der lokalisierte Text oder, ohne Zuordnung, der Kern-Text. */
+/**
+ * Der lokalisierte Text oder, ohne Zuordnung, der Kern-Text – **übersetzt** über [kernText] (C-3, Nachtest 24.10.2026:
+ * „Sicherheitsprotokoll: ADB-Shell genutzt …“ hat keinen festen Titel und blieb im Wächter-Detail deutsch).
+ */
 @Composable
 fun Lokaltext?.oder(kern: String): String = when {
-    this == null -> kern
+    this == null -> kernText(kern)
     arg == null -> stringResource(res)
+    argKern -> stringResource(res, kernText(arg))
     else -> stringResource(res, arg)
 }

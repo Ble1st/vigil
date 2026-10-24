@@ -121,6 +121,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "nicht im Soll" to R.string.km_nicht_im_soll,
     "Notfall-PIN eingegeben – stille Reaktion (keine Benachrichtigung)" to R.string.km_notfall_text,
     "Sicherheitsprotokoll: {}" to R.string.km_sp_titel,
+    "Auffälligkeit" to R.string.km_sp_auffaelligkeit,
+    "Gerätekennung" to R.string.km_geraetekennung,
     "Systemupdate erkannt, Grundlinie fortgeschrieben: {} → {}, Boot-Hash {} → {}" to R.string.km_bi_update,
     "Boot-Schlüssel {}, gesperrt {}, {}, Boot-Hash {}, OS {}, Vendor {}, Boot {}" to R.string.km_bi_kurz,
     "{} (Grundlinie: {})" to R.string.km_bi_vergleich,

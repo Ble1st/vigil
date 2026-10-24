@@ -109,7 +109,29 @@
     <string name="w_rolle_assistent">Assistent</string>
     <string name="w_rolle_start">Startbildschirm</string>
     <!-- B-7: feste Beschriftungen der Detaildaten einer Meldung -->
-    <string name="m_daten_art">art: %1$s</string>
-    <string name="m_daten_quelle">quelle: %1$s</string>
-    <string name="m_daten_zeit">zeit: %1$s</string>
+    <string name="m_daten_art">Art: %1$s</string>
+    <string name="m_daten_quelle">Quelle: %1$s</string>
+    <string name="m_daten_zeit">Zeit: %1$s</string>
+    <!-- C-4: Beschriftungen der Nutzlast-Felder (Detailfelder.kt), Werte übersetzt -->
+    <string name="m_daten_feld">%1$s: %2$s</string>
+    <string name="m_feld_paket">Paket</string>
+    <string name="m_feld_befund">Befund</string>
+    <string name="m_feld_sha256">SHA-256</string>
+    <string name="m_feld_tag">Protokoll-Tag</string>
+    <string name="m_feld_rolle">Rolle</string>
+    <string name="m_feld_kennung">Kennung</string>
+    <string name="m_feld_richtung">Richtung</string>
+    <string name="m_feld_sprung">Zeitsprung (ms)</string>
+    <string name="m_feld_ids">Richtlinien</string>
+    <string name="m_feld_anzahl">Anzahl</string>
+    <string name="m_feld_minuten">Minuten</string>
+    <string name="m_feld_name">Name</string>
+    <string name="m_feld_detail">Einzelheiten</string>
+    <string name="m_feld_text">Text</string>
+    <string name="m_feld_herkunft">Herkunft</string>
+    <string name="m_feld_frist">Frist</string>
+    <string name="m_feld_schritt">Schritt</string>
+    <string name="m_feld_phase">Phase</string>
+    <string name="m_feld_reparatur">Reparatur</string>
+    <string name="m_feld_anlass">Anlass</string>
 </resources>

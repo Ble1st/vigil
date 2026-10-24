@@ -1,5 +1,76 @@
 # Änderungen
 
+## 1.0.5 – Befunde Emulator-Nachtest 24.10.2026 (C-1…C-5) behoben, App-Revision im Pflichtlauf vor dem Commit (versionCode 27) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md` (Nachtest 1.0.4, API 35). Am Emulator **noch nicht** nachgeprüft;
+Prüfanweisungen am Ende des Berichts (Abschnitt „Umsetzung in 1.0.5“).
+
+- **C-1 Autozeitwache verwarf einen gedrosselten Auslöser (niedrig, mit Wirkung).**
+  **Befund:** „Uhrzeit automatisch einstellen“ aus → Reparatur nach ≤ 1 s → innerhalb der Sekunde danach wieder aus:
+  Logcat „automatische Zeit aus – Abgleich lief eben erst“, `auto_time=0` blieb bis zum nächsten Auslöser (Abgleich,
+  6-h-Lauf). **Ursache:** die Drossel „höchstens ein Abgleich je Sekunde“ verwarf den Auslöser ohne Nachlauf.
+  **Fix (`laufzeit/takt/Autozeitwache`, `:app/Dienste`):** ein in die Pause gefallener Auslöser plant **einen**
+  Nachlauf zum Ende der Pause (`nachholen` = `Handler.postDelayed` + `Strang.einreihen`, wie `Dnswaechter`/
+  `Einrichtung`); der Nachlauf liest Wert und Soll neu und gleicht nur ab, wenn `auto_time` dann noch „aus“ ist und im
+  Soll steht. Weitere Auslöser in der Pause fallen in den offenen Nachlauf, der Nachlauf plant ohne neuen Auslöser
+  keinen weiteren – weiterhin höchstens ein Abgleich je Sekunde, keine Schleife (auch wenn die Reparatur scheitert),
+  kein Dauerfeuer. Logzeilen „…, Nachlauf in n ms“ / „Nachlauf: automatische Zeit aus, im Soll – Soll-Abgleich: …“.
+  Test `AutozeitwacheTest` (Nachlauf stellt her, nur ein Nachlauf je Pause, Nachlauf ohne Grund läuft nicht, Reparatur
+  scheitert ⇒ ein Nachlauf, keine Schleife).
+- **C-2 Grundlinien Standard-Apps und Kennungen in englischer Oberfläche (niedrig).**
+  **Ursache:** `Grundlinientexte` übersetzte nur Einträge **ohne** Namen; die Grundlinien führen aber Namen (App-Name
+  bzw. Merkmal der Kennung), und die Zeile darunter zeigte den rohen Schlüssel (`Assistent=com.google…`,
+  `bluetooth_name`). **Fix (`ui/waechter/Grundlinientexte.unterzeile`, `WaechterSeite`):** Standard-Apps: Name der App,
+  darunter „Rolle: Paket“ mit übersetzter Rolle („Assistant: com.google…“); Kennungen: übersetzter Name der Kennung
+  („Bluetooth name“), darunter der Wert über `Kennungen.anzeige` und die Kern-Übersetzung (Prüfwert, „not set“,
+  „automatic“ …). Gilt auch deutsch (vorher Prüfwert über rohem Schlüssel).
+- **C-3 Wächter-Detail Sicherheitsprotokoll: „Sicherheitsprotokoll: ADB-Shell genutzt …“ deutsch (niedrig).**
+  **Ursache:** `SICHERHEITSPROTOKOLL` hat keinen festen Meldungstitel (der Text kommt vom Erzeuger); `Lokaltext.oder`
+  fiel dann auf den deutschen Kern-Titel zurück, ohne ihn zu übersetzen (im Wochenbericht lief er über `Berichttexte`).
+  **Fix (`ui/gemeinsam/Kerntexte.oder`):** der Rückfall geht durch `kernText` (Vorlage „Sicherheitsprotokoll: {}“ gab es
+  schon) – Wächter-Detail und Meldungsliste/-detail. Beifang derselben Klasse: der Name im Titel „Kennung geändert: …“
+  ist selbst ein Kern-Text („Bluetooth-Name“) und wird jetzt mit übersetzt (`Lokaltext.argKern`; App-Namen nie);
+  Vorlagen „Auffälligkeit“, „Gerätekennung“ (Rückfälle der Meldetitel) neu.
+- **C-4 Meldungsdetail: Rohwerte „type: UNERWARTETER_NEUSTART“, Schlüssel „reparatur“ (niedrig).**
+  **Fix (`ui/waechter/Detailfelder`, `MeldungenSeite.MeldungDetail`, `strings_waechter.xml` de/en):** die Art mit ihrem
+  Anzeigenamen (`Reaktionstexte.art`: „Type: Unexpected restart“ / „Art: Unerwarteter Neustart“), Beschriftungen groß
+  („Source“/„Quelle“, „Time“/„Zeit“), jedes bekannte Nutzlast-Feld mit Beschriftung in beiden Sprachen („Repair“/
+  „Reparatur“, „Policies“/„Richtlinien“, „Package“/„Paket“ …, 20 Felder), Werte wie bisher übersetzt; ein unbekannter
+  Schlüssel bleibt als Rohkennung (nie ein falscher Text).
+- **C-5 Info: Build-Typ „r8test (R8-Prüfbau …)“ deutsch (niedrig, nur Prüfbau).**
+  **Fix (`:app/Bedienung`, `ui/einstellungen/InfoSeite.buildtypText`, `strings_kachel.xml`):** `:app` liefert nur
+  `BuildConfig.BUILD_TYPE`; die Seite nennt `r8test` und `updateProbe` mit Warnhinweis in der Sprache der Oberfläche
+  („r8test (R8 test build, debug-signed – never distribute)“, „updateProbe (update probe, …)“), `debug`/`release`
+  bleiben der Name. Das nur dafür vorhandene `BuildConfig.R8TEST` und `R8TEST_HINWEIS` entfallen.
+- **Neue Fälle dieser Klassen verhindert `KernuebersetzungTest`** (zwei neue Klassen): `KernuebersetzungKlassenTest`
+  liest die Erzeuger-Quelltexte – jeder Meldungstitel ohne festen Titel und **jeder** Text aus
+  `kern/waechter/Sicherheitsprotokoll.kt` englisch ohne deutschen Rest, jede Rolle aus `StandardAppsLeser.ROLLEN` mit
+  Übersetzung, jede Kennung samt Werten, und **jeder Nutzlast-Schlüssel** der Ereignis-Erzeuger (`:kern`, `:laufzeit`,
+  `:waechter`, `:app`) mit Beschriftung in `Detailfelder`; `NachtestSeitenEnglischTest` rendert Wächter-Detail
+  (Standard-Apps, Kennungen, Sicherheitsprotokoll), Meldungsdetail (`UNERWARTETER_NEUSTART`, `SOLL_ABWEICHUNG`) und
+  Info (`r8test`, `updateProbe`, `debug`, `release`) englisch und prüft **jeden** Text der Seite auf deutsche Reste,
+  Enum-Namen und rohe Schlüssel.
+- **Hinweis (a) – `adb reboot` als „unerwarteter Neustart“: bewusst so, kein Fix.** #37 wertet einen Neustart als
+  unerwartet, wenn weder die Shutdown-Marke (`ACTION_SHUTDOWN`) noch `TAG_OS_SHUTDOWN` in der Gegenprobe des
+  Sicherheitsprotokolls ihn belegt (Plan #35/#37, Konzept „nur Hinweis im Wochenbericht“, `BootspurBewerter`).
+  `adb reboot` setzt `sys.powerctl` direkt bei init – das Framework fährt nicht herunter, es gibt kein
+  `ACTION_SHUTDOWN`; für Vigil ist das von einem Absturz oder erzwungenen Neustart nicht zu unterscheiden (der Text
+  nennt „erzwungener Neustart“ ausdrücklich). Stufe HINWEIS (keine Benachrichtigung, nur Protokoll, Wochenbericht,
+  Wächter-Detail), WARNUNG erst ab mehr als 3 solchen Neustarts in 24 h. Ein geordneter Neustart über das Framework
+  (`adb shell svc power reboot`, Ein/Aus-Menü) setzt die Marke und heißt „sauber heruntergefahren“ (Prüfanweisung im
+  Bericht). Eine Ausnahme für `adb reboot` wäre eine Lücke: dieselbe Spur hinterlässt ein Angreifer mit ADB-Zugang.
+- **Hinweis (b) – Info zeigte „<vorheriger Commit>-dirty“: gelöst über den Baum (Gate unverändert).** Der Pflichtlauf
+  im pre-commit-Hook baut, bevor der Commit existiert; HEAD ist der Vorgänger, die Änderungen liegen im Index. Den
+  Commit-Hash kann der Bau nicht kennen (er hängt an Zeit und Nachricht), den Inhalt aber schon: stimmen die getrackten
+  Dateien des Arbeitsbaums mit dem Index überein (`git diff --quiet`), heißt der Stand jetzt
+  **„<HEAD>+baum:<Baum, 10 Stellen>“** (`git write-tree`, `app/build.gradle.kts`); nach dem Commit ist das
+  `git log -1 --format=%t`. Liegt etwas nicht im Index, bleibt „-dirty“; ein sauberer Bau zeigt wie bisher den Commit.
+  `tools/pruefen.sh` nennt die App-Revision in der Schlusszeile. Ein zweiter Bau nach dem Commit (post-commit) hätte die
+  Bauzeit verdoppelt und die geprüften APKs ersetzt – verworfen.
+- Roborazzi: keine Referenz neu aufgenommen (keine Referenz zeigt Grundlinie Standard-Apps/Kennungen, Meldungsdetail
+  oder einen Prüfbau-Build-Typ).
+- Version **1.0.5 (vc 27)**, Update-Probe 1.0.5-probe (vc 28).
+
 ## 1.0.4 – Befunde Emulatortest 23.10.2026 (B-1…B-10) behoben, Compilerwarnungen bereinigt (versionCode 26) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-23.md` (Runde 1 + 2, API 35, 4 Kerne/6 GB). Am Emulator **noch nicht**

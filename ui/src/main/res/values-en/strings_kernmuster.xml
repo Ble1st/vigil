@@ -100,6 +100,8 @@
     <string name="km_nicht_im_soll">not in target</string>
     <string name="km_notfall_text">Emergency PIN entered – silent reaction (no notification)</string>
     <string name="km_sp_titel">Security log: %1$s</string>
+    <string name="km_sp_auffaelligkeit">Anomaly</string>
+    <string name="km_geraetekennung">Device identifier</string>
     <string name="km_bi_update">System update detected, baseline carried forward: %1$s → %2$s, boot hash %3$s → %4$s</string>
     <string name="km_bi_kurz">Boot key %1$s, locked %2$s, %3$s, boot hash %4$s, OS %5$s, vendor %6$s, boot %7$s</string>
     <string name="km_bi_vergleich">%1$s (baseline: %2$s)</string>

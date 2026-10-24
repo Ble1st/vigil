@@ -321,7 +321,8 @@ private fun Grundlinie(z: WaechterZustand, w: Waechter) {
                     if (gemeldet) stringResource(R.string.w_gemeldet_eintrag, anzeige) else anzeige,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                if (name != null && name != schluessel) Text(schluessel, style = VigilTypo.code)
+                // C-2: Zweite Zeile lesbar (Rolle: Paket, Wert der Kennung), sonst der Schlüssel als Code.
+                Grundlinientexte.unterzeile(w, schluessel, name)?.let { Text(it, style = VigilTypo.code) }
             }
         }
         if (alle.size > Waechterlogik.GRUNDLINIE_KURZ) {

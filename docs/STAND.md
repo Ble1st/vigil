@@ -1,6 +1,12 @@
 # Stand Vigil
 
-**Kurzstatus (24.10.2026):** Version **1.0.4** (versionCode 26; Update-Probe 1.0.4-probe, vc 27): Befunde des
+**Kurzstatus (24.10.2026):** Version **1.0.5** (versionCode 27; Update-Probe 1.0.5-probe, vc 28): Befunde des
+Emulator-Nachtests vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, C-1…C-5) behoben – Autozeitwache holt einen
+in die 1-s-Pause gefallenen Auslöser nach (C-1), Grundlinien Standard-Apps/Kennungen, Sicherheitsprotokoll-Titel im
+Wächter-Detail, Meldungsdetail (Art, Feldnamen) und Build-Typ der Prüfbauten übersetzt (C-2…C-5, Klassen-Schutz in
+`KernuebersetzungTest`); App-Revision im Pflichtlauf vor dem Commit „<HEAD>+baum:<Baum>“ statt „-dirty“ (Hinweis b);
+`adb reboot` bleibt „unerwarteter Neustart“ (Hinweis a, bewusst); **nicht** am Emulator nachgeprüft. **Davor
+(24.10.2026):** Version **1.0.4** (versionCode 26; Update-Probe 1.0.4-probe, vc 27): Befunde des
 Emulatortests vom 23.10.2026 (`GERAETETEST-EMULATOR-2026-10-23.md`, B-1…B-10) behoben – Ergebnis-Band trennt
 Gescheitertes, automatische Zeit wird auf API 35 sofort wiederhergestellt (`Autozeitwache`, echte Sperre bleibt
 `config_date_time`; am Core-M6 prüfen), eigene Kiosk-/Zeit-Rückrufe still, Anzeige-Übersetzung der Kern-Texte
@@ -134,6 +140,20 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Nachtest 24.10.2026 (C-1…C-5 und Hinweise) – Version 1.0.5 – 24.10.2026
+
+- Nachtest 1.0.4: B-1…B-10 und die Hinweise aus Runde 2 am Emulator bestätigt, kein Absturz; neu C-1…C-5 (niedrig).
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.5“; Prüfanweisungen für den Nachtest:
+  `GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Umsetzung in 1.0.5“.
+- **C-1:** `Autozeitwache` mit einem Nachlauf je Pause (`nachholen`, auf dem Strang) – keine Schleife, kein Dauerfeuer.
+- **C-2…C-5:** `Grundlinientexte.unterzeile`, `Lokaltext.oder` über `kernText`, `Detailfelder` (Meldungsdetail),
+  `InfoSeite.buildtypText`; `KernuebersetzungKlassenTest`/`NachtestSeitenEnglischTest` lesen die Erzeuger-Quelltexte
+  bzw. prüfen jeden Text der Seiten.
+- **Bewusst nicht geändert (Hinweis a):** `adb reboot` umgeht das Herunterfahren des Frameworks (kein
+  `ACTION_SHUTDOWN`) und bleibt „unerwarteter Neustart“ (HINWEIS, #37); geordnet über `svc power reboot`.
+- **Hinweis b:** `BuildConfig.COMMIT` = „<HEAD>+baum:<Baum>“, wenn der Arbeitsbaum dem Index entspricht (Pflichtlauf im
+  pre-commit-Hook); Prüfung nach dem Commit `git log -1 --format=%t`. Gate unverändert.
 
 ### Befunde Emulatortest 23.10.2026 (B-1…B-10 und Hinweise) – Version 1.0.4 – 24.10.2026
 

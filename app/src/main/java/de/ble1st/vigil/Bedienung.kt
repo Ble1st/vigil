@@ -334,7 +334,8 @@ class Bedienung(
             letzterExportWandMs = d.daten.export.letzterExportWandMs(),
             version = version(),
             commit = BuildConfig.COMMIT,
-            buildTyp = if (BuildConfig.R8TEST) R8TEST_HINWEIS else BuildConfig.BUILD_TYPE,
+            // C-5: nur der Name des Build-Typs (debug, release, r8test, updateProbe); den Text liefert die Seite Info.
+            buildTyp = BuildConfig.BUILD_TYPE,
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE.toLong(),
             // E-54: Google-Konten des Geräts (als Device Owner sichtbar) nur als Orientierung für die Seite FRP-Konten.
@@ -716,9 +717,6 @@ class Bedienung(
         const val MINUTE_MS = 60_000L
 
         const val GOOGLE_KONTO = "com.google"
-
-        /** Build-Typ r8test (M7 Dl. 2): nur Anzeige auf der Seite Info. */
-        const val R8TEST_HINWEIS = "r8test (R8-Prüfbau, debug-signiert – nie verteilen)"
 
         /** Grundlinien-Schlüssel des Displaysperre-Wächters für „keine Sperre“ (`DisplaysperreBewerter`). */
         const val KEINE_SPERRE = "sicher=false"
