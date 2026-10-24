@@ -11,7 +11,10 @@
     <string name="suche_chip_aussperr">Aussperrgefahr</string>
     <string name="suche_chip_nicht_unterstuetzt">Nicht unterstützt</string>
     <string name="suche_zuruecksetzen">Filter zurücksetzen</string>
-    <string name="suche_anzahl">%1$d von %2$d Richtlinien</string>
+    <plurals name="suche_anzahl">
+        <item quantity="one">%1$d von %2$d Richtlinie</item>
+        <item quantity="other">%1$d von %2$d Richtlinien</item>
+    </plurals>
     <string name="suche_keine_treffer">Keine Richtlinie gefunden. Anderen Begriff versuchen oder Filter zurücksetzen.</string>
     <string name="suche_nicht_unterstuetzt_hinweis">Nicht unterstützte Richtlinien bleiben sichtbar und sind als „auf diesem Gerät nicht unterstützt“ markiert.</string>
     <string name="suche_gruppe_alltag">Alltag</string>

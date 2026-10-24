@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -144,7 +145,10 @@ fun LeihnutzerInhalt(z: LeihnutzerZustand, zurueck: (() -> Unit)?, name: (String
             label = { Text(stringResource(R.string.ln_name)) },
             singleLine = true,
             isError = (urteil as? Leihnutzerurteil.Nicht)?.hindernis == Leihnutzerhindernis.NAME_UNGUELTIG,
-            supportingText = { Text(stringResource(R.string.ln_name_hinweis, Leihnutzerregel.NAME_MAX)) },
+            supportingText = {
+                val max = Leihnutzerregel.NAME_MAX
+                Text(pluralStringResource(R.plurals.ln_name_hinweis, max, max))
+            },
             modifier = Modifier.fillMaxWidth().testTag("ln_name"),
         )
         if (urteil is Leihnutzerurteil.Nicht) {

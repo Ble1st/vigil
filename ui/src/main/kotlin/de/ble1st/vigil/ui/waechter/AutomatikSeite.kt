@@ -290,7 +290,7 @@ private fun FehlversucheAbschnitt(s: Automatikstand, aktiv: Boolean, b: Automati
             titel = stringResource(R.string.au_schwelle),
             optionen = Einstellwerte.FEHLVERSUCHE,
             wert = w.fehlversuchSchwelle,
-            text = { stringResource(R.string.au_schwelle_wert, it) },
+            text = { pluralStringResource(R.plurals.au_schwelle_wert, it, it) },
             aktiv = aktiv,
             tag = "au_schwelle",
         ) { b.werte(w.copy(fehlversuchSchwelle = it)) }
@@ -448,7 +448,7 @@ private fun Auswahl(
 private fun besitzText(h: Set<String>?): String = when {
     h == null -> stringResource(R.string.au_besitz_unlesbar)
     h.isEmpty() -> stringResource(R.string.au_besitz_leer)
-    else -> stringResource(R.string.au_besitz_gesetzt, h.size)
+    else -> pluralStringResource(R.plurals.au_besitz_gesetzt, h.size, h.size)
 }
 
 @Composable

@@ -56,6 +56,9 @@ object Benachrichtigungstexte {
      * Das Detail (Rohkennungen) beschriftet wie die Detaildaten der Seite Meldungen ([Detailfelder]): die
      * Nutzlast-Felder, deren Wert im Kern-Detail steht, in dessen Reihenfolge („Policies: auto_time“ statt
      * „Richtlinien auto_time“). Passt kein Feld, bleibt das Kern-Detail übersetzt stehen.
+     *
+     * F-3 (Emulator-Nachtest 4, 24.10.2026): Die Einzelheiten ([DETAIL]) stehen **ohne** eigenes Etikett – die Zeile
+     * trägt schon „Detail: …“ (`melder_detail`); sonst „Detail: Details: …“. Wie im deutschen Kern-Detail.
      */
     private fun detail(r: Resources, e: Ereignis, kern: String, k: (String) -> String): String {
         val felder = Meldetexte.anzeigeNutzlast(e).filter { (s, v) -> s in DETAILFELDER && v.isNotEmpty() && v in kern }
@@ -63,7 +66,7 @@ object Benachrichtigungstexte {
         if (felder.isEmpty()) return k(kern)
         return felder.joinToString(TRENNER) { (s, v) ->
             val name = Detailfelder.feld(s)?.let(r::getString) ?: s
-            r.getString(R.string.m_daten_feld, name, k(v))
+            if (s == DETAIL) k(v) else r.getString(R.string.m_daten_feld, name, k(v))
         }
     }
 

@@ -112,8 +112,15 @@
     <string name="anzeige_name_feld">Organisationsname</string>
     <string name="anzeige_text_titel">Eigener Text</string>
     <string name="anzeige_text_feld">Sperrbildschirm-Text</string>
-    <string name="anzeige_zaehler">%1$d von %2$d Zeichen</string>
-    <string name="anzeige_zaehler_zeilen">%1$d von %2$d Zeichen · %3$d von %4$d Zeilen</string>
+    <plurals name="anzeige_zaehler">
+        <item quantity="one">%1$d von %2$d Zeichen</item>
+        <item quantity="other">%1$d von %2$d Zeichen</item>
+    </plurals>
+    <string name="anzeige_zaehler_zeilen">%1$s · %2$s</string>
+    <plurals name="anzeige_zaehler_zeilenteil">
+        <item quantity="one">%1$d von %2$d Zeile</item>
+        <item quantity="other">%1$d von %2$d Zeilen</item>
+    </plurals>
     <string name="anzeige_fehler_lang">Zu lang.</string>
     <string name="anzeige_fehler_zeichen_name">Nur druckbare Zeichen, keine Zeilenumbrüche.</string>
     <string name="anzeige_fehler_zeichen_text">Nur druckbare Zeichen und Zeilenumbrüche.</string>

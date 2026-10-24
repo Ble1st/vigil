@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.ViewModel
@@ -141,7 +142,7 @@ fun MeldungenInhalt(z: MeldungenZustand, zurueck: (() -> Unit)?, a: Meldungsakti
 @Composable
 private fun Liste(z: MeldungenZustand, a: Meldungsaktionen) {
     Text(
-        stringResource(R.string.m_anzahl, z.meldungen.orEmpty().size, z.ungelesen),
+        pluralStringResource(R.plurals.m_anzahl, z.meldungen.orEmpty().size, z.meldungen.orEmpty().size, z.ungelesen),
         style = MaterialTheme.typography.bodyMedium,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {

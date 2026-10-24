@@ -149,7 +149,9 @@ class SucheComposeTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         val n = sichtbareRichtlinien().size
         assertTrue(n >= 1)
-        regel.onNodeWithText(text(R.string.suche_anzahl, n, Katalog.alle.size)).assertExists()
+        val gesamt = Katalog.alle.size
+        regel.onNodeWithText(regel.activity.resources.getQuantityString(R.plurals.suche_anzahl, gesamt, n, gesamt))
+            .assertExists()
     }
 
     @Test

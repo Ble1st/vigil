@@ -5,7 +5,10 @@
     <string name="ec_text">When was your device unlocked, how often did an attempt fail? The source is the device\'s security log. The history stays on this device.</string>
     <string name="ec_aus">Security log is off</string>
     <string name="ec_aus_text">The history needs the policy “Security log” (security_logging). Before you switch it on there is no data – Android logs nothing retroactively.</string>
-    <string name="ec_hinweis">Android delivers the security log in batches; new entries appear with a delay. Vigil keeps at most %1$d days. Night means 11 pm to 6 am local time.</string>
+    <plurals name="ec_hinweis">
+        <item quantity="one">Android delivers the security log in batches; new entries appear with a delay. Vigil keeps at most %1$d day. Night means 11 pm to 6 am local time.</item>
+        <item quantity="other">Android delivers the security log in batches; new entries appear with a delay. Vigil keeps at most %1$d days. Night means 11 pm to 6 am local time.</item>
+    </plurals>
     <string name="ec_tage">Days (%1$d)</string>
     <string name="ec_keine">No entries yet.</string>
     <plurals name="ec_nachts">

@@ -77,6 +77,11 @@ object Kernuebersetzung {
      * trennt selbst damit – sonst schluckte „Paket {}“ alle folgenden Teile der Einzelheiten („Package p · Quelle keine
      * …“). Passt keine Vorlage, wird Teil für Teil übersetzt. Werte einer Listen-Vorlage ([KERNLISTEN]) werden je
      * Eintrag übersetzt; ist der Zähler einer Vorlage aus [KERNEINZAHL] genau 1, gilt deren Einzahl-Ressource.
+     *
+     * F-2 (Emulator-Nachtest 4, 24.10.2026): Ein Wert darf den Trenner doch enthalten, wenn er **als Ganzes** eine
+     * Vorlage mit Trenner ist ([geschlossen]) – „Ereignisse: 75 (Gefahr 4 · Warnung 39 · Hinweis 32)“ ist „Ereignisse:
+     * {} ({})“ mit „Gefahr {} · Warnung {} · Hinweis {}“ als zweitem Wert. Die ganze Zeile geht so vor die Teile; die
+     * Einzelheiten „Paket p · Quelle: …“ bleiben getrennt (ihr Rest ist keine Vorlage mit Trenner).
      */
     @Suppress("ReturnCount") // exakter Treffer, erste passende Vorlage, Teile, sonst unverändert
     fun uebersetzen(text: String, holen: (Int, Array<String>) -> String, tiefe: Int = 0): String {
@@ -84,7 +89,7 @@ object Kernuebersetzung {
         exakt[text]?.let { return holen(it, emptyArray()) }
         val treffer = muster.firstNotNullOfOrNull { m ->
             m.regex.matchEntire(text)?.groupValues?.drop(1)
-                ?.takeIf { roh -> m.mitTrenner || roh.none { TRENNER in it } }?.let { m to it }
+                ?.takeIf { roh -> m.mitTrenner || roh.all { TRENNER !in it || geschlossen(it) } }?.let { m to it }
         }
         if (treffer != null) {
             val (m, roh) = treffer
@@ -102,6 +107,9 @@ object Kernuebersetzung {
         if (TRENNER in text) return text.split(TRENNER).joinToString(TRENNER) { uebersetzen(it, holen, tiefe + 1) }
         return text
     }
+
+    /** F-2: [wert] ist als Ganzes eine Vorlage, die selbst mit „ · “ trennt („Gefahr {} · Warnung {} · Hinweis {}“). */
+    private fun geschlossen(wert: String): Boolean = muster.any { it.mitTrenner && it.regex.matches(wert) }
 
     /** Der Übersetzer der aktuellen Oberflächen-Sprache (Deutsch: unverändert). */
     @Suppress("SpreadOperator") // getString nimmt die Werte nur als vararg

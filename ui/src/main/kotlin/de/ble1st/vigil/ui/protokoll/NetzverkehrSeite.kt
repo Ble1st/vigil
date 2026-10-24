@@ -215,7 +215,7 @@ private fun Grundlinienabschnitt(s: Netzverkehrstand, a: Netzverkehraktionen, zo
                 stringResource(R.string.nv_grundlinie_hand, Zeitformat.datumZeit(g, zone))
             g != null -> stringResource(R.string.nv_grundlinie_auto, Zeitformat.datumZeit(g, zone))
             ab != null -> stringResource(R.string.nv_lernphase, Zeitformat.datumZeit(ab, zone))
-            else -> stringResource(R.string.nv_lernphase_offen, Netzverkehr.LERNPHASE_TAGE)
+            else -> pluralStringResource(R.plurals.nv_lernphase_offen, LERNTAGE, LERNTAGE)
         }
         Text(text, style = MaterialTheme.typography.bodyLarge)
         if (g != null) {
@@ -242,7 +242,7 @@ private fun Grundlinienabschnitt(s: Netzverkehrstand, a: Netzverkehraktionen, zo
             }
         }
         Text(
-            stringResource(R.string.nv_grundlinie_erklaerung, Netzverkehr.LERNPHASE_TAGE),
+            pluralStringResource(R.plurals.nv_grundlinie_erklaerung, LERNTAGE, LERNTAGE),
             style = MaterialTheme.typography.bodyMedium,
         )
         OutlinedButton(
@@ -399,3 +399,6 @@ private fun Domainzeile(domain: String, s: Domainspur, neu: Boolean, zone: ZoneI
         )
     }
 }
+
+/** Dauer der Lernphase in Tagen (Mengenwahl und Wert der Plural-Texte). */
+private const val LERNTAGE: Int = Netzverkehr.LERNPHASE_TAGE

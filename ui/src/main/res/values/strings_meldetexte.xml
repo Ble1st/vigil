@@ -33,12 +33,16 @@
     <string name="mx_protokoll_bruch">Das Vigil-Protokoll wurde verändert oder beschädigt.</string>
     <string name="mx_fehlversuch">Falsche Eingabe an der Displaysperre (%1$s in Folge).</string>
     <string name="mx_fehlversuche_schwelle">%1$s Fehlversuche in Folge an der Displaysperre.</string>
+    <!-- F-1: Einzahl für genau 1 (deutsch wörtlich der Kern-Text). -->
+    <string name="mx_fehlversuche_schwelle_1">%1$s Fehlversuche in Folge an der Displaysperre.</string>
     <string name="mx_displaysperre_schwaecher">Die Displaysperre wurde entfernt oder geschwächt.</string>
     <string name="mx_biometrie_neu">Ein Fingerabdruck oder Gesicht wurde eingerichtet oder entfernt.</string>
     <string name="mx_abgesicherter_start">Das Gerät lief im abgesicherten Modus – dort ist Vigil außer Betrieb.</string>
     <string name="mx_unerwarteter_neustart">Das Gerät startete neu, ohne heruntergefahren zu werden.</string>
     <string name="mx_sim_entnommen">Bei gesperrtem Gerät wurde eine SIM-Karte entnommen.</string>
     <string name="mx_offline_seit">Das Gerät ist seit %1$s Minuten ohne Netz.</string>
+    <!-- F-1: Einzahl für genau 1 (deutsch wörtlich der Kern-Text). -->
+    <string name="mx_offline_seit_1">Das Gerät ist seit %1$s Minuten ohne Netz.</string>
     <string name="mx_notfall_pin">Die Notfall-PIN wurde eingegeben – Vigil hat neu gestartet (keine Benachrichtigung).</string>
     <string name="mx_zustandswechsel">%1$s (%2$s) – nur gezählt, keine Meldung.</string>
     <string name="mx_titel_bildschirm_aus">Bildschirm aus</string>

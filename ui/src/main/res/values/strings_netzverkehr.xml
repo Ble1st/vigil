@@ -15,7 +15,10 @@
     <string name="nv_grundlinie_hand">Grundlinie vom %1$s, von dir festgelegt.</string>
     <string name="nv_grundlinie_auto">Grundlinie vom %1$s, automatisch nach der Lernphase.</string>
     <string name="nv_lernphase">Lernphase bis %1$s. Danach legt Vigil die Grundlinie selbst fest.</string>
-    <string name="nv_lernphase_offen">Noch keine Domains. Die Lernphase beginnt mit dem ersten Stapel und dauert %1$d Tage.</string>
+    <plurals name="nv_lernphase_offen">
+        <item quantity="one">Noch keine Domains. Die Lernphase beginnt mit dem ersten Stapel und dauert %1$d Tag.</item>
+        <item quantity="other">Noch keine Domains. Die Lernphase beginnt mit dem ersten Stapel und dauert %1$d Tage.</item>
+    </plurals>
     <string name="nv_neu_gesamt">Neu seit Grundlinie: %1$s in %2$s.</string>
     <plurals name="nv_app_anzahl">
         <item quantity="one">%1$d App</item>
@@ -25,7 +28,10 @@
         <item quantity="one">Letzter Stapel (%2$s): %1$d neue Domain.</item>
         <item quantity="other">Letzter Stapel (%2$s): %1$d neue Domains.</item>
     </plurals>
-    <string name="nv_grundlinie_erklaerung">Die Grundlinie friert die Domains ein, die jede App bisher angefragt hat; alles danach ist „neu“. Legst du keine fest, gilt nach %1$d Tagen ab dem ersten Stapel alles bis dahin Gesehene als Grundlinie.</string>
+    <plurals name="nv_grundlinie_erklaerung">
+        <item quantity="one">Die Grundlinie friert die Domains ein, die jede App bisher angefragt hat; alles danach ist „neu“. Legst du keine fest, gilt nach %1$d Tag ab dem ersten Stapel alles bis dahin Gesehene als Grundlinie.</item>
+        <item quantity="other">Die Grundlinie friert die Domains ein, die jede App bisher angefragt hat; alles danach ist „neu“. Legst du keine fest, gilt nach %1$d Tagen ab dem ersten Stapel alles bis dahin Gesehene als Grundlinie.</item>
+    </plurals>
     <string name="nv_grundlinie_setzen">Grundlinie jetzt festlegen</string>
     <string name="nv_apps">Apps (%1$d)</string>
     <string name="nv_keine">Noch keine Domains aufgezeichnet. Android liefert das Netzprotokoll in Stapeln (etwa alle 1 200 Ereignisse).</string>

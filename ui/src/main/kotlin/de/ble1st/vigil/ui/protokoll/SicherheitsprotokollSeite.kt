@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -191,11 +192,16 @@ private fun Netzabschnitt(n: Netzlage) {
         }
         Text(stringResource(an), style = MaterialTheme.typography.bodyLarge)
         Text(
-            stringResource(R.string.np_zahl, n.eintraege, n.zeilen, n.bytes / KIB),
+            stringResource(
+                R.string.np_zahl,
+                pluralStringResource(R.plurals.np_ereignisse, n.eintraege, n.eintraege),
+                pluralStringResource(R.plurals.np_zeilen, n.zeilen, n.zeilen),
+                n.bytes / KIB,
+            ),
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-            stringResource(R.string.np_aufbewahrung, n.aufbewahrungTage),
+            pluralStringResource(R.plurals.np_aufbewahrung, n.aufbewahrungTage, n.aufbewahrungTage),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("np_aufbewahrung"),
         )

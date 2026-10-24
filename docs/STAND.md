@@ -1,6 +1,11 @@
 # Stand Vigil
 
-**Kurzstatus (24.10.2026):** Version **1.0.7** (versionCode 29; Update-Probe 1.0.7-probe, vc 30): Befunde des
+**Kurzstatus (24.10.2026):** Version **1.0.8** (versionCode 30; Update-Probe 1.0.8-probe, vc 31): Befunde des
+Emulator-Nachtests 4 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, F-1…F-3) behoben – englische und deutsche
+Einzahl bei 1 für alle UI-Ressourcen mit Zählwort (32 neue `<plurals>`, generischer Schutztest über alle `values-en`),
+Wochenbericht-Zeile „Events: … (danger … · warning … · notice …)“ wieder englisch (F-2, Trenner-Vorlage als Wert),
+Detail der Benachrichtigung mit nur einem Etikett (F-3); **nicht** am Emulator nachgeprüft. **Davor (24.10.2026):**
+Version **1.0.7** (versionCode 29; Update-Probe 1.0.7-probe, vc 30): Befunde des
 Emulator-Nachtests 3 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, E-1, E-2) behoben – Einzelheiten der
 Meldung „Auffällige App“ in Klartext ohne Enum-Namen und ohne doppeltes Paket (E-1, auch für gespeicherte Altform,
 keine Doppelmeldung), englische Zahlen-Vorlagen mit Einzahl („1 watchdog failed“, `KERNEINZAHL`) und einheitlich
@@ -149,6 +154,18 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Nachtest 4 24.10.2026 (F-1…F-3) – Version 1.0.8 – 24.10.2026
+
+- Nachtest 4 (1.0.7): E-1, E-2 am Emulator bestätigt, kein Absturz; neu F-1 (niedrig), F-2 (niedrig, Rückschritt),
+  F-3 (sehr niedrig).
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.8“; Prüfanweisungen für den Nachtest 5:
+  `GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Umsetzung in 1.0.8“.
+- **F-1:** 27 Ressourcen → `<plurals>`, drei Rahmen mit 5 Plural-Teilen, `Waechterzustand.gezaehlt`, `mehrzahlMenge`;
+  Meldetexte mit Zähler-Text über `…_1`; `KERNEINZAHL` ohne Lücke. Schutz: `NachtestVierEinzahlTest`.
+- **F-2:** `Kernuebersetzung.geschlossen` – ein Wert darf „ · “ enthalten, wenn er als Ganzes eine Trenner-Vorlage ist.
+  Schutz: `NachtestVierTrennerTest` (jede Vorlage × Trenner-Vorlage, jede Wochenbericht-Zeile aus `Berichtsformen`).
+- **F-3:** `Benachrichtigungstexte.detail` ohne Etikett für `detail`. Schutz: `NachtestVierDetailTest`.
 
 ### Befunde Emulator-Nachtest 3 24.10.2026 (E-1, E-2) – Version 1.0.7 – 24.10.2026
 

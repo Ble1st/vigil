@@ -22,7 +22,10 @@
     <string name="ki_streng_text">Only the kiosk screen and the lock screen (with emergency call). No notifications, no power menu, no home or overview button. Requires the emergency call confirmation.</string>
     <string name="ki_standard_text">Like Strict, plus notifications, status bar, power menu and the home button (it leads only to the kiosk). No switching to other apps.</string>
     <string name="ki_schnell_text">Like Standard, plus the overview button (shows only Vigil). For quick use, also via the tile.</string>
-    <string name="ki_urteil_erlaubt">Rule check: allowed – %1$d verifiable exits.</string>
+    <plurals name="ki_urteil_erlaubt">
+        <item quantity="one">Rule check: allowed – %1$d verifiable exit.</item>
+        <item quantity="other">Rule check: allowed – %1$d verifiable exits.</item>
+    </plurals>
     <string name="ki_urteil_rueckfrage">Rule check: prompt at start –</string>
     <string name="ki_urteil_verweigert">Rule check: refused –</string>
     <string name="ki_urteil_unlesbar">Rule check: facts not readable – the start is refused.</string>

@@ -4,7 +4,10 @@
     <string name="ue_sprache">en</string>
     <string name="ue_export_keiner">No export due.</string>
     <string name="ue_export_nie">The log has never been exported. Export it to a memory card or another destination.</string>
-    <string name="ue_export_alt">The last export is older than %1$d days. Export the log again.</string>
+    <plurals name="ue_export_alt">
+        <item quantity="one">The last export is older than %1$d day. Export the log again.</item>
+        <item quantity="other">The last export is older than %1$d days. Export the log again.</item>
+    </plurals>
     <string name="ue_export_voll">Since the last export the log is %1$d %% full up to the trimming limit – export it before old lines are trimmed.</string>
     <string name="ue_export_voll_unbekannt">The log is filling up to the trimming limit – export it before old lines are trimmed.</string>
     <string name="ue_ausweg_nur">only %1$d verifiable</string>

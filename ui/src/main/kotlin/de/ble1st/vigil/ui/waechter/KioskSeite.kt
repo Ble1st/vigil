@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -246,7 +247,7 @@ private fun UrteilErklaerung(u: Urteil?, gelesen: Boolean) {
     val text = when {
         !gelesen -> return
         u == null -> stringResource(R.string.ki_urteil_unlesbar)
-        u is Urteil.Erlaubt -> stringResource(R.string.ki_urteil_erlaubt, u.ausstiege)
+        u is Urteil.Erlaubt -> pluralStringResource(R.plurals.ki_urteil_erlaubt, u.ausstiege, u.ausstiege)
         u is Urteil.Bestaetigung -> stringResource(R.string.ki_urteil_rueckfrage) + " " + codes(u)
         else -> stringResource(R.string.ki_urteil_verweigert) + " " + codes(u)
     }

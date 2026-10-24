@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.waechter
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,8 +18,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Zustand eines Wächters als Wort/Form (nie Farbe allein, nie Wald-Akzent als Status). */
-data class Waechterzustand(val stufe: StatusStufe, @param:StringRes val text: Int, val zahl: Int? = null)
+/**
+ * Zustand eines Wächters als Wort/Form (nie Farbe allein, nie Wald-Akzent als Status). [text] ist eine
+ * String-Ressource, mit [mehrzahl] (F-1, Emulator-Nachtest 4) eine Plural-Ressource, deren Form [zahl] wählt
+ * („1 app from unknown sources“/„2 apps …“).
+ */
+data class Waechterzustand(
+    val stufe: StatusStufe,
+    val text: Int,
+    val zahl: Int? = null,
+    val mehrzahl: Boolean = false
+) {
+    companion object {
+        /** Zustand mit Zähler als Plural-Ressource [res]. */
+        fun gezaehlt(stufe: StatusStufe, @PluralsRes res: Int, zahl: Int): Waechterzustand =
+            Waechterzustand(stufe, res, zahl, mehrzahl = true)
+    }
+}
 
 /**
  * Zustand der Wächter-Seiten.
@@ -60,8 +76,8 @@ data class WaechterZustand(
 
     private fun auswege(b: de.ble1st.vigil.kern.waechter.Auswegbefund?): Waechterzustand = when {
         b == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
-        b.stufe != null -> Waechterzustand(StatusStufe.WARNUNG, R.string.w_zustand_auswege_rot, b.pruefbar)
-        else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_auswege_ok, b.pruefbar)
+        b.stufe != null -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_auswege_rot, b.pruefbar)
+        else -> Waechterzustand.gezaehlt(StatusStufe.OK, R.plurals.w_zustand_auswege_ok, b.pruefbar)
     }
 
     private fun autoRevoke(text: String?): Waechterzustand = when {

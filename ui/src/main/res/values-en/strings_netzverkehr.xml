@@ -15,7 +15,10 @@
     <string name="nv_grundlinie_hand">Baseline of %1$s, set by you.</string>
     <string name="nv_grundlinie_auto">Baseline of %1$s, set automatically after the learning phase.</string>
     <string name="nv_lernphase">Learning phase until %1$s. After that Vigil sets the baseline itself.</string>
-    <string name="nv_lernphase_offen">No domains yet. The learning phase starts with the first batch and lasts %1$d days.</string>
+    <plurals name="nv_lernphase_offen">
+        <item quantity="one">No domains yet. The learning phase starts with the first batch and lasts %1$d day.</item>
+        <item quantity="other">No domains yet. The learning phase starts with the first batch and lasts %1$d days.</item>
+    </plurals>
     <string name="nv_neu_gesamt">New since baseline: %1$s in %2$s.</string>
     <plurals name="nv_app_anzahl">
         <item quantity="one">%1$d app</item>
@@ -25,7 +28,10 @@
         <item quantity="one">Last batch (%2$s): %1$d new domain.</item>
         <item quantity="other">Last batch (%2$s): %1$d new domains.</item>
     </plurals>
-    <string name="nv_grundlinie_erklaerung">The baseline freezes the domains each app has looked up so far; everything after that is “new”. If you set none, everything seen in the first %1$d days after the first batch becomes the baseline.</string>
+    <plurals name="nv_grundlinie_erklaerung">
+        <item quantity="one">The baseline freezes the domains each app has looked up so far; everything after that is “new”. If you set none, everything seen in the first %1$d day after the first batch becomes the baseline.</item>
+        <item quantity="other">The baseline freezes the domains each app has looked up so far; everything after that is “new”. If you set none, everything seen in the first %1$d days after the first batch becomes the baseline.</item>
+    </plurals>
     <string name="nv_grundlinie_setzen">Set baseline now</string>
     <string name="nv_apps">Apps (%1$d)</string>
     <string name="nv_keine">No domains recorded yet. Android delivers the network log in batches (roughly every 1,200 events).</string>

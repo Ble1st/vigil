@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -157,7 +158,7 @@ private fun Chip(text: String, gewaehlt: Boolean, tag: String, aktiv: Boolean = 
 @Composable
 fun SuchTrefferzahl(treffer: Int, gesamt: Int) {
     Text(
-        stringResource(R.string.suche_anzahl, treffer, gesamt),
+        pluralStringResource(R.plurals.suche_anzahl, gesamt, treffer, gesamt),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()

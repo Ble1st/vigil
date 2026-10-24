@@ -190,7 +190,9 @@ private fun englisch(t: String): String = Kernuebersetzung.uebersetzen(t, { r, a
 private val DEUTSCH = Regex(
     "[äöüßÄÖÜ]|\\b(nicht|und|oder|gesetzt|Grundlinie|davon|keine|kein|lesbar|schreibbar|Einträge|geprüft|" +
         "gescheitert|übernommen|Geräte|Konten|Zähler|Soll|Wächter|Schritte|eingerichtet|Neustart|Gerät|seit|" +
-        "wurde|ist|sind|aus|mit|ohne|nach|vor|bei|Fehlversuch|Displaysperre|Sicherheitsprotokoll|Zustand)\\b",
+        "wurde|ist|sind|aus|mit|ohne|nach|vor|bei|Fehlversuch|Displaysperre|Sicherheitsprotokoll|Zustand|" +
+        // F-2 (Nachtest 4): die Stufen-Zeile des Wochenberichts blieb deutsch, ohne dass diese Liste anschlug.
+        "Ereignisse|Gefahr|Warnung|Hinweis)\\b",
 )
 
 private fun pruefeEnglisch(original: String, anzeige: String) =
@@ -546,7 +548,8 @@ class KernuebersetzungKlassenTest {
             mapOf("paket" to paket, "befund" to "x", "detail" to proben.getValue(Ereignisart.APP_AUFFAELLIG)[4]),
         )
         assertEquals(
-            "Package: $paket · Details: Source: no installer (installed manually) · Findings: no app store, " +
+            // F-3: die Einzelheiten ohne eigenes Etikett (die Zeile trägt schon „Detail:“).
+            "Package: $paket · Source: no installer (installed manually) · Findings: no app store, " +
                 "Display over other apps, Install unknown apps",
             Benachrichtigungstexte.meldung(Kontext.resources, e).detail,
         )
@@ -660,21 +663,6 @@ class KernuebersetzungKlassenTest {
 
         /** E-2: „guard(s)“ für einen Wächter, „conspicuous“ für eine auffällige App. */
         val UNEINHEITLICH = Regex("(?i)\\bguards?\\b|conspicuous")
-
-        /** Wörter, an denen die Suche nach einer Mehrzahl hinter „1“ endet (Präpositionen, Verben). */
-        val HALT = setOf("of", "in", "at", "since", "while", "after", "for", "from", "than", "is", "was", "has", "to")
-
-        /** Wörter auf „s“, die keine Mehrzahl sind. */
-        val KEINE_MEHRZAHL = setOf("this", "its", "us", "yes", "plus", "status", "always", "dns", "carries")
-
-        /** Die erste Mehrzahl hinter einer alleinstehenden 1 („1 guards“), sonst `null`. */
-        fun mehrzahlNachEins(t: String): String? = Regex("""(?<![\w.:/-])1 ([A-Za-z][A-Za-z -]*)""").findAll(t)
-            .firstNotNullOfOrNull { m ->
-                m.groupValues[1].split(' ').filter { it.isNotEmpty() }.takeWhile { it.lowercase() !in HALT }.take(4)
-                    .firstOrNull { w ->
-                        w.length > 2 && w.endsWith("s") && !w.endsWith("ss") && w.lowercase() !in KEINE_MEHRZAHL
-                    }
-            }
 
         /** D-1: Aufrufe, die eine Benachrichtigung tragen, und ihre Argumente ohne Text (Stufe, Sache, Ziel). */
         val AUFRUFE = listOf("Mitteilung" to setOf(0, 1), "berichten" to setOf(2), "gefahrMelden" to setOf(0))

@@ -1,5 +1,62 @@
 # Änderungen
 
+## 1.0.8 – Befunde Emulator-Nachtest 4 24.10.2026 (F-1…F-3) behoben, Einzahl überall, Trenner-Listen und ein Etikett (versionCode 30) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 4 (1.0.7)“ (API 35). Am Emulator **noch
+nicht** nachgeprüft; Prüfanweisungen am Ende des Berichts (Abschnitt „Umsetzung in 1.0.8“).
+
+- **F-1 Englische UI-Texte mit fester Mehrzahl bei 1 (niedrig).**
+  **Befund:** „State: 1 apps from unknown sources“, „State: no known trackers (1 apps)“ (Wächter-Liste und -Detail),
+  dieselbe Bauart in weiteren Ressourcen. **Ursache:** E-2 (1.0.7) hatte nur die Kern-Vorlagen (`KERNEINZAHL`)
+  erfasst; die UI-Ressourcen mit `%1$d <Wort>` waren gewöhnliche `<string>` mit fester Mehrzahl. **Fix (vollständig,
+  alle Module, `values` und `values-en`):** 27 Ressourcen sind jetzt `<plurals>` (one/other, englisch und deutsch –
+  „1 App fremder Herkunft“, „intakt (1 Zeile)“, „1 Meldung, davon …“, „1 prüfbarer Ausstieg“): `vigil_pin_ziffern`
+  (`:design`), `einf_stufe_ergebnis`, `au_besitz_gesetzt`, `au_schwelle_wert`, `np_aufbewahrung`, `ec_hinweis`,
+  `ex_offen_wert`, `ex_bytes`, `ex_k_intakt`, `ex_archiv_wert`, `w_zustand_installer_wechsel`,
+  `w_zustand_installer_fremd`, `ln_name_hinweis`, `nv_lernphase_offen`, `nv_grundlinie_erklaerung`, `suche_anzahl`,
+  `anzeige_zaehler`, `w_zustand_tracker`, `w_zustand_tracker_keine`, `w_zustand_tracker_ungeprueft`, `w_tk_quelle`,
+  `ue_export_alt`, `w_geprueft`, `w_zustand_auswege_ok`, `w_zustand_auswege_rot`, `m_anzahl`, `ki_urteil_erlaubt`.
+  Drei Texte mit zwei Zählwörtern sind Rahmen mit eigenen Plural-Teilen (5 neue `<plurals>`): `np_zahl` („1 event in
+  1 entry“, `np_ereignisse`/`np_zeilen`), `anzeige_zaehler_zeilen` (`anzeige_zaehler` + `anzeige_zaehler_zeilenteil`),
+  `w_tk_bilanz` (`w_tk_nutzerapps`/`w_tk_signaturen`). Zusammen 32 neue Plural-Ressourcen; Aufrufe über
+  `pluralStringResource`, `Waechterzustand.gezaehlt` (Zustand mit Plural-Ressource), `mehrzahlMenge` für
+  `Long`-Zähler (Byte, Zeilen). Die Meldetexte „%1$s failed attempts in a row“/„… for %1$s minutes“ (Werte als Text
+  aus der Nutzlast) bekommen wie die Kern-Vorlagen eine Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text).
+  `KERNEINZAHL` geprüft: keine Lücke (jede Kern-Vorlage mit `%n$s <Wort>s` hat ihre Einzahl; übrig nur Verben und
+  Etiketten wie „signatures:“).
+- **F-2 Wochenbericht englisch „Ereignisse: 75 (Gefahr 4 · Warnung 39 · Hinweis 32)“ deutsch (niedrig, Rückschritt aus
+  1.0.7).** **Ursache:** die E-1-Regel in `Kernuebersetzung` („ein Wert reicht nie über ‚ · ‘“) verwarf den Treffer von
+  „Ereignisse: {} ({})“, weil der zweite Wert die Stufen-Liste mit „ · “ ist; Teil für Teil („Ereignisse: 75 (Gefahr 4“
+  …) passte keine Vorlage. **Fix:** ein Wert darf den Trenner enthalten, wenn er **als Ganzes** eine Vorlage ist, die
+  selbst mit „ · “ trennt (`geschlossen`: „Gefahr {} · Warnung {} · Hinweis {}“, „Kiosk gestartet: {} · beendet: {}“) –
+  die ganze Zeile geht so vor die Teile. E-1 bleibt: „Paket p · Quelle: …“ wird weiter getrennt (der Rest ist keine
+  Trenner-Vorlage).
+- **F-3 Benachrichtigung „Detail: Details: …“ (sehr niedrig).** **Ursache:** `Benachrichtigungstexte.detail`
+  beschriftete das Nutzlast-Feld `detail` mit „Details“, die Zeile trägt aber schon „Detail:“ (`melder_detail`).
+  **Fix:** die Einzelheiten stehen ohne eigenes Etikett (wie im deutschen Kern-Detail): Konto „Detail: com.google (…)“,
+  USB „Detail: USB data connection while the device is locked …“, Sicherheitsprotokoll „Detail: Log tag: … ·
+  Administrator: …“, App „Detail: Package: … · Source: …“. Deutsch unverändert (wörtlich der Kern-Text).
+- **Beobachtungen aus Nachtest 4:** (1) „Was tun“ der Installer-Meldung verwies auf „Watchdogs → Installer origin“, der
+  Wächter heißt englisch „Installer source“ (wie der Meldungstitel) – Hinweis angeglichen. (2) Wochenbericht/Bootspur
+  englisch „Restart (boot count 10 → 11): …“ statt „Restart BOOT_COUNT 10 → 11“; deutsch bleibt der Kern-Text
+  („Neustart BOOT_COUNT …“, Protokoll). (3)/(4) Debug-Einspeisungen, (5) Liste der Meldungen zeigt Ausfälle/Tracker
+  bewusst nicht (Ausfall = Wächter-Gesundheit, Tracker = HINWEIS) – keine Änderung.
+- **Kern-Texte unverändert:** keine Änderung an `:kern` (Protokoll, Entprell-Schlüssel und Merkmale gleich, keine
+  Doppelmeldung).
+- **Neue Schutztests** (`ui/…/NachtestVierTest.kt`): `NachtestVierEinzahlTest` – generisch über **alle** `values-en`
+  aller Module kein `%n$d|s <Wort>s` außerhalb von `<plurals>` (Ausnahmen: Einzahl-Ressource `…_1`, die Verben
+  „contains“/„carries“), jede Kern-Einzahl `…_1` steht in `KERNEINZAHL`; jede Ressource mit einer 1 gerendert: englisch
+  keine Mehrzahl hinter der 1, jede Plural-Ressource deutsch ohne Mehrzahl hinter der 1; die gemeldeten Stellen
+  (Installer-Herkunft mit einer App über `Herkunftsanzeige.installerZustand`, Tracker, Meldungen, Export, Bilanz) und
+  die Meldetexte mit Zähler. `NachtestVierTrennerTest` – die gemeldete Zeile; jede Vorlage mit jeder Trenner-Vorlage
+  als Wert (am Ende bzw. in Klammern) ohne deutsches Bruchstück; jede Zeile des Wochenberichts, wie `Berichtsformen`
+  sie aus typischen Werten erzeugt (vier Varianten: Kette intakt/gebrochen/Abbruch/unprüfbar, Export nie/0/1/45 Tage,
+  Kiosk an/aus/unlesbar, mit/ohne Ausfall), mit strenger Wortliste – ohne den Fix rot (geprüft).
+  `NachtestVierDetailTest` – kein „Details:“/„Einzelheiten:“ im Detail jeder Meldungsart, de und en. Die allgemeine
+  Wortliste `DEUTSCH` kennt jetzt „Ereignisse|Gefahr|Warnung|Hinweis“ (der Korpus enthielt die Zeile, schlug aber nicht
+  an); E-1-Erwartung der Benachrichtigung ohne „Details:“.
+- Version **1.0.8 (vc 30)**, Update-Probe 1.0.8-probe (vc 31).
+
 ## 1.0.7 – Befunde Emulator-Nachtest 3 24.10.2026 (E-1, E-2) behoben, Einzelheiten und Zahlen übersetzt (versionCode 29) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 3 (1.0.6)“ (API 35). Am Emulator **noch

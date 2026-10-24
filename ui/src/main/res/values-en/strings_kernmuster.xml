@@ -69,7 +69,7 @@
     <string name="km_bt_geraete_1">%1$s paired device</string>
     <string name="km_bt_neu">New Bluetooth device paired (ID ‹%1$s›)</string>
     <string name="km_bt_weg">Bluetooth device unpaired (ID ‹%1$s›)</string>
-    <string name="km_bootspur">Restart BOOT_COUNT %1$s → %2$s: %3$s</string>
+    <string name="km_bootspur">Restart (boot count %1$s → %2$s): %3$s</string>
     <string name="km_starts_ohne">%1$s start(s) without Vigil in between</string>
     <string name="km_von_vigil">caused by Vigil (%1$s)</string>
     <string name="km_ohne_anlass">no reason given</string>

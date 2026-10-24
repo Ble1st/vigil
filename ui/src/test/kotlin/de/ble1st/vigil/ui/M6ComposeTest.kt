@@ -120,7 +120,7 @@ class M6ComposeTest {
         regel.onNodeWithText("Wiederherstellungscodes: fehlt").assertExists()
         regel.onNodeWithTag("ausweg_maengel").assertExists()
         regel.onNodeWithText("E-45", substring = true).assertExists()
-        regel.onNodeWithText("Achtung – 1 Auswege prüfbar", substring = true).assertExists()
+        regel.onNodeWithText("Achtung – 1 Ausweg prüfbar", substring = true).assertExists()
     }
 
     /** #16 (E-17): Auto-Revoke-Detail mit Erklärtext und Einstellungen-Pfad. */

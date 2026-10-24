@@ -7,7 +7,10 @@
     <string name="au_gespeichert">Gespeichert. Termine sind neu geplant.</string>
     <string name="au_ausgefuehrt">Ausgeführt.</string>
     <string name="au_besitz_leer">Gerade nichts gesetzt.</string>
-    <string name="au_besitz_gesetzt">Gerade gesetzt: %1$d Einschränkungen (bis zum Entsperren).</string>
+    <plurals name="au_besitz_gesetzt">
+        <item quantity="one">Gerade gesetzt: %1$d Einschränkung (bis zum Entsperren).</item>
+        <item quantity="other">Gerade gesetzt: %1$d Einschränkungen (bis zum Entsperren).</item>
+    </plurals>
     <string name="au_besitz_unlesbar">Stand nicht lesbar.</string>
     <string name="au_minuten">%1$d min</string>
     <string name="au_stunden">%1$d h</string>
@@ -58,7 +61,10 @@
     <string name="au_fehlversuche_schalter_text">An: ab der Schwelle reagiert Vigil (Standard: Neustart). Aus: Fehlversuche werden weiter gezählt, protokolliert und gemeldet, aber kein Neustart. Ausschalten nur mit PIN.</string>
     <string name="au_fehlversuche_text">Ab dieser Zahl falscher Eingaben in Folge reagiert Vigil (Standard: Neustart). Vigil löscht nie.</string>
     <string name="au_schwelle">Schwelle</string>
-    <string name="au_schwelle_wert">%1$d Fehlversuche</string>
+    <plurals name="au_schwelle_wert">
+        <item quantity="one">%1$d Fehlversuch</item>
+        <item quantity="other">%1$d Fehlversuche</item>
+    </plurals>
 
     <string name="au_notfall">Notfall-PIN</string>
     <string name="au_notfall_text">Eine zweite PIN für den Notfall: Wer dich zwingt, Vigil zu öffnen, sieht nur „Falsche PIN“ – Vigil reagiert still (Standard: Neustart). Sie darf nie gleich deiner PIN sein.</string>

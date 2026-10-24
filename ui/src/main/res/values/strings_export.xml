@@ -6,7 +6,10 @@
     <string name="ex_faellig">Export empfohlen</string>
     <string name="ex_anzahl">Exporte bisher</string>
     <string name="ex_offen">Seit dem letzten Export</string>
-    <string name="ex_offen_wert">%1$d Zeilen (%2$d %% bis zur Kürzung)</string>
+    <plurals name="ex_offen_wert">
+        <item quantity="one">%1$d Zeile (%2$d %% bis zur Kürzung)</item>
+        <item quantity="other">%1$d Zeilen (%2$d %% bis zur Kürzung)</item>
+    </plurals>
     <string name="ex_attestierung">Attestierung (Protokollschlüssel)</string>
     <string name="ex_attest_attestiert">attestiert (Hardware, gegen Google-Root geprüft)</string>
     <string name="ex_attest_nicht">nicht attestierbar (nur Software, kein Hardware-Nachweis)</string>
@@ -18,7 +21,10 @@
     <string name="ex_fehler">Export nicht geschrieben – Ziel nicht beschreibbar.</string>
     <string name="ex_archiv">Archivierte Ketten</string>
     <string name="ex_archiv_text">Nach einem neuen Protokollschlüssel (E-38) bleibt die alte Kette unprüfbar archiviert: unverändert, schreibgeschützt und in jedem Export enthalten.</string>
-    <string name="ex_bytes">%1$d Byte</string>
+    <plurals name="ex_bytes">
+        <item quantity="one">%1$d Byte</item>
+        <item quantity="other">%1$d Byte</item>
+    </plurals>
     <string name="ex_e38_titel">Protokollschlüssel fehlt oder veraltet</string>
     <string name="ex_e38_badge">Protokoll nicht prüfbar</string>
     <string name="ex_e38_text">Der Schlüssel, mit dem Vigil das Protokoll signiert, ist verloren, unbrauchbar oder veraltet (vor Version 0.9.3: HMAC – seit 0.9.3 signiert Vigil mit einem ECDSA-Schlüsselpaar, E-45). Solange kein aktueller Schlüssel rechnet, schreibt Vigil keine Zeilen und verweigert Änderungen. Exportiere zuerst das alte Protokoll. Dann kannst du mit Bestätigungswort und PIN einen neuen Schlüssel anlegen: Die alte Kette wird unprüfbar archiviert, die neue beginnt mit einem Vermerk, der auf ihr Ende verweist.</string>
@@ -45,7 +51,10 @@
     <string name="ex_s_fehlt">fehlt</string>
     <string name="ex_kette">Kette</string>
     <string name="ex_ohne_signatur">(nur Verkettung, ohne Signaturprüfung)</string>
-    <string name="ex_k_intakt">intakt (%1$d Zeilen)</string>
+    <plurals name="ex_k_intakt">
+        <item quantity="one">intakt (%1$d Zeile)</item>
+        <item quantity="other">intakt (%1$d Zeilen)</item>
+    </plurals>
     <string name="ex_k_abbruch">Abbruch an Zeile %1$d: %2$s</string>
     <string name="ex_k_bruch">BRUCH an Zeile %1$d: %2$s</string>
     <string name="ex_k_unpruefbar">nicht prüfbar: %1$s</string>
@@ -55,7 +64,10 @@
     <string name="ex_p_vorher">liegt vor der heutigen Kette (gekürzt), bis Laufnummer %1$d</string>
     <string name="ex_zeilen">Zeilen (Laufnummern)</string>
     <string name="ex_erstellt">Erstellt</string>
-    <string name="ex_archiv_wert">%1$d Zeilen, %2$s</string>
+    <plurals name="ex_archiv_wert">
+        <item quantity="one">%1$d Zeile, %2$s</item>
+        <item quantity="other">%1$d Zeilen, %2$s</item>
+    </plurals>
     <string name="ex_beweis">Die Signatur beweist nur die Unverändertheit gegenüber diesem Gerät (Protokollschlüssel im Keystore).</string>
     <string name="lage_export_faellig">fällig</string>
     <string name="lage_schluessel">Protokollschlüssel</string>

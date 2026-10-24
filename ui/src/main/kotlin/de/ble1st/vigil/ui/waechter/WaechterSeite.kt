@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -95,7 +96,9 @@ fun WaechterInhalt(
             enabled = !z.laeuft,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("jetzt_pruefen"),
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
-        z.geprueft?.let { Text(stringResource(R.string.w_geprueft, it), style = MaterialTheme.typography.bodyMedium) }
+        z.geprueft?.let {
+            Text(pluralStringResource(R.plurals.w_geprueft, it, it), style = MaterialTheme.typography.bodyMedium)
+        }
         OutlinedButton(
             onClick = meldungen,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin),
@@ -205,7 +208,11 @@ fun Zustandszeile(z: WaechterZustand, w: Waechter) {
         stufe = s.stufe,
         text = stringResource(
             R.string.w_zustand_text,
-            s.zahl?.let { stringResource(s.text, it) } ?: stringResource(s.text),
+            when {
+                s.zahl == null -> stringResource(s.text)
+                s.mehrzahl -> pluralStringResource(s.text, s.zahl, s.zahl)
+                else -> stringResource(s.text, s.zahl)
+            },
         ),
         modifier = Modifier.testTag("zustand_${w.name}"),
     )

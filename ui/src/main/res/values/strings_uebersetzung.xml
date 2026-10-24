@@ -5,7 +5,10 @@
     <string name="ue_sprache">de</string>
     <string name="ue_export_keiner">Kein Export fällig.</string>
     <string name="ue_export_nie">Das Protokoll wurde noch nie exportiert. Exportiere es auf eine Speicherkarte oder ein anderes Ziel.</string>
-    <string name="ue_export_alt">Der letzte Export ist älter als %1$d Tage. Exportiere das Protokoll erneut.</string>
+    <plurals name="ue_export_alt">
+        <item quantity="one">Der letzte Export ist älter als %1$d Tag. Exportiere das Protokoll erneut.</item>
+        <item quantity="other">Der letzte Export ist älter als %1$d Tage. Exportiere das Protokoll erneut.</item>
+    </plurals>
     <string name="ue_export_voll">Seit dem letzten Export ist das Protokoll zu %1$d %% bis zur Kürzungsgrenze gefüllt – exportiere es, bevor alte Zeilen gekürzt werden.</string>
     <string name="ue_export_voll_unbekannt">Das Protokoll füllt sich bis zur Kürzungsgrenze – exportiere es, bevor alte Zeilen gekürzt werden.</string>
     <string name="ue_ausweg_nur">nur %1$d prüfbar</string>

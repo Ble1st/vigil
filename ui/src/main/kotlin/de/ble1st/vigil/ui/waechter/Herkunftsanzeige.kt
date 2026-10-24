@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.design.VigilAbstand
@@ -51,8 +52,9 @@ object Herkunftsanzeige {
         val offen = offen(g)
         val wechsel = offen.count { Herkunftsbefund.GEWECHSELT in it.second.offen }
         return when {
-            wechsel > 0 -> Waechterzustand(StatusStufe.WARNUNG, R.string.w_zustand_installer_wechsel, wechsel)
-            offen.isNotEmpty() -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_installer_fremd, offen.size)
+            wechsel > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_installer_wechsel, wechsel)
+            offen.isNotEmpty() ->
+                Waechterzustand.gezaehlt(StatusStufe.HINWEIS, R.plurals.w_zustand_installer_fremd, offen.size)
             else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ok, g.namen.size)
         }
     }
@@ -61,11 +63,12 @@ object Herkunftsanzeige {
     fun trackerZustand(g: Grundlinie): Waechterzustand {
         val b = Trackerbilanz.aus(g)
         return when {
-            b.mitTrackern > 0 -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_tracker, b.mitTrackern)
+            b.mitTrackern > 0 ->
+                Waechterzustand.gezaehlt(StatusStufe.HINWEIS, R.plurals.w_zustand_tracker, b.mitTrackern)
             b.ausstehend > 0 -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_tracker_laeuft, b.ausstehend)
             b.nichtGeprueft > 0 ->
-                Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_tracker_ungeprueft, b.nichtGeprueft)
-            else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_tracker_keine, b.apps)
+                Waechterzustand.gezaehlt(StatusStufe.HINWEIS, R.plurals.w_zustand_tracker_ungeprueft, b.nichtGeprueft)
+            else -> Waechterzustand.gezaehlt(StatusStufe.OK, R.plurals.w_zustand_tracker_keine, b.apps)
         }
     }
 
@@ -165,7 +168,12 @@ fun TrackerDetail(z: WaechterZustand) {
     val alle = Herkunftsanzeige.tracker(g)
     ListenAbschnitt(titel = stringResource(R.string.w_tk_bilanz_titel), modifier = Modifier.testTag("tracker_bilanz")) {
         Text(
-            stringResource(R.string.w_tk_bilanz, b.mitTrackern, b.apps, b.signaturen),
+            stringResource(
+                R.string.w_tk_bilanz,
+                b.mitTrackern,
+                pluralStringResource(R.plurals.w_tk_nutzerapps, b.apps, b.apps),
+                pluralStringResource(R.plurals.w_tk_signaturen, b.signaturen, b.signaturen),
+            ),
             style = MaterialTheme.typography.bodyLarge,
         )
         if (b.nichtGeprueft > 0) {
@@ -200,5 +208,8 @@ fun TrackerDetail(z: WaechterZustand) {
             Text("$paket – ${stringResource(grund)}", style = MaterialTheme.typography.bodyMedium)
         }
     }
-    Text(stringResource(R.string.w_tk_quelle, Trackerliste.ALLE.size), style = MaterialTheme.typography.bodySmall)
+    Text(
+        pluralStringResource(R.plurals.w_tk_quelle, Trackerliste.ALLE.size, Trackerliste.ALLE.size),
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

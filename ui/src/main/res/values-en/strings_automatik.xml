@@ -7,7 +7,10 @@
     <string name="au_gespeichert">Saved. Schedules are replanned.</string>
     <string name="au_ausgefuehrt">Done.</string>
     <string name="au_besitz_leer">Nothing set right now.</string>
-    <string name="au_besitz_gesetzt">Currently set: %1$d restrictions (until unlock).</string>
+    <plurals name="au_besitz_gesetzt">
+        <item quantity="one">Currently set: %1$d restriction (until unlock).</item>
+        <item quantity="other">Currently set: %1$d restrictions (until unlock).</item>
+    </plurals>
     <string name="au_besitz_unlesbar">State not readable.</string>
     <string name="au_minuten">%1$d min</string>
     <string name="au_stunden">%1$d h</string>
@@ -58,7 +61,10 @@
     <string name="au_fehlversuche_schalter_text">On: at the threshold Vigil reacts (default: restart). Off: failed attempts are still counted, logged and reported, but no restart. Turning off only with PIN.</string>
     <string name="au_fehlversuche_text">From this number of consecutive wrong entries Vigil reacts (default: restart). Vigil never deletes.</string>
     <string name="au_schwelle">Threshold</string>
-    <string name="au_schwelle_wert">%1$d failed attempts</string>
+    <plurals name="au_schwelle_wert">
+        <item quantity="one">%1$d failed attempt</item>
+        <item quantity="other">%1$d failed attempts</item>
+    </plurals>
 
     <string name="au_notfall">Emergency PIN</string>
     <string name="au_notfall_text">A second PIN for emergencies: anyone forcing you to open Vigil only sees “Wrong PIN” – Vigil reacts silently (default: restart). It must never be the same as your PIN.</string>

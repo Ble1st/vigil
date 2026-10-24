@@ -5,7 +5,10 @@
     <string name="w_pruefen">Jetzt prüfen</string>
     <string name="w_pruefen_laeuft">Prüft …</string>
     <string name="w_pruefen_fehler">Prüfen war nicht möglich.</string>
-    <string name="w_geprueft">%1$d Wächter geprüft.</string>
+    <plurals name="w_geprueft">
+        <item quantity="one">%1$d Wächter geprüft.</item>
+        <item quantity="other">%1$d Wächter geprüft.</item>
+    </plurals>
     <string name="w_abschnitt_kb">Wächter gegen Schadsoftware</string>
     <string name="w_abschnitt_ablaeufe">Abläufe</string>
     <string name="w_zustand_text">Zustand: %1$s</string>
@@ -74,8 +77,14 @@
     <string name="w_b_auswege">Prüft alle 6 Stunden, ob du dich jederzeit wieder hineinkommst: Vigil-PIN, Wiederherstellungscodes, Biometrie, Displaysperre-Notweg – gezählt wie beim Kiosk (mindestens zwei) –, dazu der Export der letzten 7 Tage, ob das Protokoll schreibbar ist und wo der Protokollschlüssel liegt. Rot ist ein Zustand, kein Ausfall.</string>
     <string name="w_b_selbstupdate">Ergebnis des letzten Selbstupdates aus einer APK-Datei (Einstellungen → Update): grün nach einer erfolgreichen Installation, Ausfall, wenn Android die Installation abgelehnt hat. Geprüft werden vorher Paketname, identisches Signaturzertifikat, neuere Version und der SHA-256 der Datei (zweimal).</string>
     <string name="w_b_dns_gesundheit">Prüft nach dem Setzen eines strengen Private-DNS-Anbieters und alle 6 Stunden, ob das Netz weiterhin funktioniert (validiert). Validiert das Netz nicht, setzt Vigil automatisch auf den früheren Zustand zurück und meldet es; ein erneutes Setzen desselben Anbieters ist dann 24 Stunden gesperrt. Ein Captive Portal (Anmeldung nötig) wird einmal gemeldet, zählt aber nicht als Fehler.</string>
-    <string name="w_zustand_auswege_ok">%1$d Auswege prüfbar</string>
-    <string name="w_zustand_auswege_rot">Achtung – %1$d Auswege prüfbar, Mängel siehe Detail</string>
+    <plurals name="w_zustand_auswege_ok">
+        <item quantity="one">%1$d Ausweg prüfbar</item>
+        <item quantity="other">%1$d Auswege prüfbar</item>
+    </plurals>
+    <plurals name="w_zustand_auswege_rot">
+        <item quantity="one">Achtung – %1$d Ausweg prüfbar, Mängel siehe Detail</item>
+        <item quantity="other">Achtung – %1$d Auswege prüfbar, Mängel siehe Detail</item>
+    </plurals>
     <string name="w_zustand_ar_aktiv">Systemfunktion aktiv</string>
     <string name="w_zustand_ar_aus">Systemfunktion aus</string>
     <string name="w_zustand_ar_unlesbar">nicht lesbar</string>
@@ -90,7 +99,10 @@
     <string name="w_b_kiosk">Vigil-Kiosk (Lock Task nur für Vigil): heftet nach einem Austritt ohne PIN sofort wieder an, setzt nach einem Neustart fort und meldet drei Prozessstarts binnen 60 s bei laufendem Kiosk (Wachhund). Einrichten auf der Seite Kiosk.</string>
 
     <!-- Meldungen -->
-    <string name="m_anzahl">%1$d Meldungen, davon %2$d ungelesen</string>
+    <plurals name="m_anzahl">
+        <item quantity="one">%1$d Meldung, davon %2$d ungelesen</item>
+        <item quantity="other">%1$d Meldungen, davon %2$d ungelesen</item>
+    </plurals>
     <string name="m_alle_gelesen">Alle als gelesen markieren</string>
     <string name="m_keine">Keine Meldungen.</string>
     <string name="m_neu">Neu: %1$s</string>

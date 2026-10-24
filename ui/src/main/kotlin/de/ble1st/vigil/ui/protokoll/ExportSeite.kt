@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,6 +39,7 @@ import de.ble1st.vigil.ui.einstellungen.stufeKurz
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
 import de.ble1st.vigil.ui.gemeinsam.exporthinweisText
+import de.ble1st.vigil.ui.gemeinsam.mehrzahlMenge
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import de.ble1st.vigil.ui.schutz.Wertzeile
@@ -174,7 +176,9 @@ fun ExportInhalt(
                 if (b.archive.isNotEmpty()) {
                     ListenAbschnitt(titel = stringResource(R.string.ex_archiv)) {
                         Text(stringResource(R.string.ex_archiv_text), style = MaterialTheme.typography.bodyMedium)
-                        b.archive.forEach { a -> Wertzeile(a.name, stringResource(R.string.ex_bytes, a.bytes)) }
+                        b.archive.forEach { a ->
+                            Wertzeile(a.name, pluralStringResource(R.plurals.ex_bytes, mehrzahlMenge(a.bytes), a.bytes))
+                        }
                     }
                 }
             }
@@ -200,7 +204,10 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
         Wertzeile(stringResource(R.string.ex_anzahl), b.exporte.toString())
         Wertzeile(
             stringResource(R.string.ex_offen),
-            b.offeneZeilen?.let { n -> stringResource(R.string.ex_offen_wert, n, b.fuellstand ?: 0) }
+            b.offeneZeilen?.let { n ->
+                pluralStringResource(R.plurals.ex_offen_wert, mehrzahlMenge(n), n,
+                    b.fuellstand ?: 0)
+            }
                 ?: stringResource(R.string.nicht_lesbar),
         )
         // V-02: die Signatur rechnet mit dem Protokollschlüssel (E-45: ECDSA-Paar) – dessen Attestierung steht hier.
@@ -284,7 +291,7 @@ private fun Befund(b: Exportbefund) {
         b.erstelltWandMs?.let { Wertzeile(stringResource(R.string.ex_erstellt), datum(it)) }
         b.dateifehler.forEach { f -> Wertzeile(f.name, f.grund) }
         b.archive.forEach { a ->
-            Wertzeile(a.name, stringResource(R.string.ex_archiv_wert, a.zeilen, kette(a.verkettung)))
+            Wertzeile(a.name, pluralStringResource(R.plurals.ex_archiv_wert, a.zeilen, a.zeilen, kette(a.verkettung)))
         }
         Text(stringResource(R.string.ex_beweis), style = MaterialTheme.typography.bodySmall)
     }
@@ -333,7 +340,7 @@ private fun ketteText(b: Exportbefund): String {
 
 @Composable
 private fun kette(k: Kettenbefund): String = when (k) {
-    is Kettenbefund.Intakt -> stringResource(R.string.ex_k_intakt, k.zeilen)
+    is Kettenbefund.Intakt -> pluralStringResource(R.plurals.ex_k_intakt, k.zeilen, k.zeilen)
     is Kettenbefund.Abbruch -> stringResource(R.string.ex_k_abbruch, k.position, k.grund)
     is Kettenbefund.Bruch -> stringResource(R.string.ex_k_bruch, k.position, k.grund)
     is Kettenbefund.Unpruefbar -> stringResource(R.string.ex_k_unpruefbar, k.grund)

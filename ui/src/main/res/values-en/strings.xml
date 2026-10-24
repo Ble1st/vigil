@@ -131,7 +131,10 @@
     <string name="einf_stufe_text">Everyday protects against the most common attacks and stays convenient. Fortress additionally locks accessibility services, updates and more. You can switch later.</string>
     <string name="einf_stufe_vorschau">Policies on: %1$d · off: %2$d</string>
     <string name="einf_stufe_anwenden">Apply %1$s</string>
-    <string name="einf_stufe_ergebnis">Applied: %1$d steps · not confirmed: %2$d</string>
+    <plurals name="einf_stufe_ergebnis">
+        <item quantity="one">Applied: %1$d step · not confirmed: %2$d</item>
+        <item quantity="other">Applied: %1$d steps · not confirmed: %2$d</item>
+    </plurals>
     <string name="einf_abschluss_titel">Done</string>
     <string name="einf_abschluss_text">Vigil now protects this device. You get back in with your PIN or one of your recovery codes (remaining: %1$d).</string>
     <string name="einf_biometrie">Allow fingerprint as verification</string>

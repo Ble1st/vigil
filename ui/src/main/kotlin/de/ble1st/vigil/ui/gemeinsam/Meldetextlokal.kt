@@ -62,13 +62,18 @@ object Meldetextlokal {
             Ereignisart.USB_BEI_SPERRE -> r(R.string.mx_usb_bei_sperre)
             Ereignisart.PROTOKOLL_BRUCH -> r(R.string.mx_protokoll_bruch)
             Ereignisart.FEHLVERSUCH -> frei(R.string.mx_fehlversuch, n[ANZAHL].toString())
-            Ereignisart.FEHLVERSUCHE_SCHWELLE -> frei(R.string.mx_fehlversuche_schwelle, n[ANZAHL].toString())
+            Ereignisart.FEHLVERSUCHE_SCHWELLE -> frei(
+                if (n[ANZAHL] == EINS) R.string.mx_fehlversuche_schwelle_1 else R.string.mx_fehlversuche_schwelle,
+                n[ANZAHL].toString(),
+            )
             Ereignisart.DISPLAYSPERRE_SCHWAECHER -> frei(R.string.mx_displaysperre_schwaecher)
             Ereignisart.BIOMETRIE_NEU -> frei(R.string.mx_biometrie_neu)
             Ereignisart.ABGESICHERTER_START -> frei(R.string.mx_abgesicherter_start)
             Ereignisart.UNERWARTETER_NEUSTART -> frei(R.string.mx_unerwarteter_neustart)
             Ereignisart.SIM_ENTNOMMEN_GESPERRT -> frei(R.string.mx_sim_entnommen)
-            Ereignisart.OFFLINE_SEIT -> frei(R.string.mx_offline_seit, n[MINUTEN] ?: "?")
+            Ereignisart.OFFLINE_SEIT ->
+                frei(if (n[MINUTEN] ==
+                    EINS) R.string.mx_offline_seit_1 else R.string.mx_offline_seit, n[MINUTEN] ?: "?")
             Ereignisart.NOTFALL_PIN -> r(R.string.mx_notfall_pin)
             Ereignisart.BILDSCHIRM_AUS -> zustandswechsel(R.string.mx_titel_bildschirm_aus, e, t, kern)
             Ereignisart.ENTSPERRT -> zustandswechsel(R.string.mx_titel_entsperrt, e, t, kern)
@@ -124,6 +129,9 @@ object Meldetextlokal {
             if (e.nutzlast[RICHTUNG] == "hinzu") R.string.mx_tun_bluetooth_hinzu else R.string.mx_tun_bluetooth_weg
         Ereignisart.TRACKER_NEU -> R.string.mx_tun_tracker
     }
+
+    /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */
+    private const val EINS = "1"
 
     private fun zustandswechsel(
         titel: Int,

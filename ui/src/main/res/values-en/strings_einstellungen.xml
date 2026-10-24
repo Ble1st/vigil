@@ -112,8 +112,15 @@
     <string name="anzeige_name_feld">Organization name</string>
     <string name="anzeige_text_titel">Custom text</string>
     <string name="anzeige_text_feld">Lock screen text</string>
-    <string name="anzeige_zaehler">%1$d of %2$d characters</string>
-    <string name="anzeige_zaehler_zeilen">%1$d of %2$d characters · %3$d of %4$d lines</string>
+    <plurals name="anzeige_zaehler">
+        <item quantity="one">%1$d of %2$d character</item>
+        <item quantity="other">%1$d of %2$d characters</item>
+    </plurals>
+    <string name="anzeige_zaehler_zeilen">%1$s · %2$s</string>
+    <plurals name="anzeige_zaehler_zeilenteil">
+        <item quantity="one">%1$d of %2$d line</item>
+        <item quantity="other">%1$d of %2$d lines</item>
+    </plurals>
     <string name="anzeige_fehler_lang">Too long.</string>
     <string name="anzeige_fehler_zeichen_name">Printable characters only, no line breaks.</string>
     <string name="anzeige_fehler_zeichen_text">Printable characters and line breaks only.</string>

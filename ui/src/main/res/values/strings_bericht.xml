@@ -18,6 +18,17 @@
     <string name="np_art_verbindung">Verbindung</string>
     <string name="np_an">Netzprotokoll ist an (Richtlinie „network_logging“).</string>
     <string name="np_aus">Netzprotokoll ist aus (Standard). Einschalten nur unter Schutz → Katalog (Experte).</string>
-    <string name="np_zahl">%1$d Ereignisse in %2$d Zeilen (%3$d KiB)</string>
-    <string name="np_aufbewahrung">Nur Metadaten (App, Name bzw. Adresse und Port, Zeit), keine Inhalte. Einträge älter als %1$d Tage löscht Vigil automatisch – bei jedem Abruf und einmal täglich.</string>
+    <string name="np_zahl">%1$s in %2$s (%3$d KiB)</string>
+    <plurals name="np_ereignisse">
+        <item quantity="one">%1$d Ereignis</item>
+        <item quantity="other">%1$d Ereignisse</item>
+    </plurals>
+    <plurals name="np_zeilen">
+        <item quantity="one">%1$d Zeile</item>
+        <item quantity="other">%1$d Zeilen</item>
+    </plurals>
+    <plurals name="np_aufbewahrung">
+        <item quantity="one">Nur Metadaten (App, Name bzw. Adresse und Port, Zeit), keine Inhalte. Einträge älter als %1$d Tag löscht Vigil automatisch – bei jedem Abruf und einmal täglich.</item>
+        <item quantity="other">Nur Metadaten (App, Name bzw. Adresse und Port, Zeit), keine Inhalte. Einträge älter als %1$d Tage löscht Vigil automatisch – bei jedem Abruf und einmal täglich.</item>
+    </plurals>
 </resources>

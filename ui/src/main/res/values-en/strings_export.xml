@@ -6,7 +6,10 @@
     <string name="ex_faellig">Export recommended</string>
     <string name="ex_anzahl">Exports so far</string>
     <string name="ex_offen">Since the last export</string>
-    <string name="ex_offen_wert">%1$d entries (%2$d %% until truncation)</string>
+    <plurals name="ex_offen_wert">
+        <item quantity="one">%1$d entry (%2$d %% until truncation)</item>
+        <item quantity="other">%1$d entries (%2$d %% until truncation)</item>
+    </plurals>
     <string name="ex_attestierung">Attestation (log key)</string>
     <string name="ex_attest_attestiert">attested (hardware, verified against the Google root)</string>
     <string name="ex_attest_nicht">not attestable (software only, no hardware proof)</string>
@@ -18,7 +21,10 @@
     <string name="ex_fehler">Export not written – destination not writable.</string>
     <string name="ex_archiv">Archived chains</string>
     <string name="ex_archiv_text">After a new log key (E-38) the old chain remains archived unverifiable: unchanged, write-protected and included in every export.</string>
-    <string name="ex_bytes">%1$d bytes</string>
+    <plurals name="ex_bytes">
+        <item quantity="one">%1$d byte</item>
+        <item quantity="other">%1$d bytes</item>
+    </plurals>
     <string name="ex_e38_titel">Log key missing or outdated</string>
     <string name="ex_e38_badge">Log not verifiable</string>
     <string name="ex_e38_text">The key Vigil signs the log with is lost, unusable or outdated (before version 0.9.3: HMAC – since 0.9.3 Vigil signs with an ECDSA key pair, E-45). As long as no current key works, Vigil writes no entries and refuses changes. Export the old log first. Then you can create a new key with the confirmation word and PIN: the old chain is archived unverifiable, the new one begins with a note pointing to its end.</string>
@@ -45,7 +51,10 @@
     <string name="ex_s_fehlt">missing</string>
     <string name="ex_kette">Chain</string>
     <string name="ex_ohne_signatur">(only chaining, without signature check)</string>
-    <string name="ex_k_intakt">intact (%1$d entries)</string>
+    <plurals name="ex_k_intakt">
+        <item quantity="one">intact (%1$d entry)</item>
+        <item quantity="other">intact (%1$d entries)</item>
+    </plurals>
     <string name="ex_k_abbruch">Interruption at entry %1$d: %2$s</string>
     <string name="ex_k_bruch">BREAK at entry %1$d: %2$s</string>
     <string name="ex_k_unpruefbar">not verifiable: %1$s</string>
@@ -55,7 +64,10 @@
     <string name="ex_p_vorher">precedes today’s chain (truncated), up to entry %1$d</string>
     <string name="ex_zeilen">Entries (entry numbers)</string>
     <string name="ex_erstellt">Created</string>
-    <string name="ex_archiv_wert">%1$d entries, %2$s</string>
+    <plurals name="ex_archiv_wert">
+        <item quantity="one">%1$d entry, %2$s</item>
+        <item quantity="other">%1$d entries, %2$s</item>
+    </plurals>
     <string name="ex_beweis">The signature proves only immutability relative to this device (log key in the keystore).</string>
     <string name="lage_export_faellig">due</string>
     <string name="lage_schluessel">Log key</string>

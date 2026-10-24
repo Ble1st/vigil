@@ -11,7 +11,10 @@
     <string name="suche_chip_aussperr">Lockout risk</string>
     <string name="suche_chip_nicht_unterstuetzt">Not supported</string>
     <string name="suche_zuruecksetzen">Reset filters</string>
-    <string name="suche_anzahl">%1$d of %2$d policies</string>
+    <plurals name="suche_anzahl">
+        <item quantity="one">%1$d of %2$d policy</item>
+        <item quantity="other">%1$d of %2$d policies</item>
+    </plurals>
     <string name="suche_keine_treffer">No policy found. Try another term or reset the filters.</string>
     <string name="suche_nicht_unterstuetzt_hinweis">Unsupported policies stay visible and are marked “not supported on this device”.</string>
     <string name="suche_gruppe_alltag">Everyday</string>

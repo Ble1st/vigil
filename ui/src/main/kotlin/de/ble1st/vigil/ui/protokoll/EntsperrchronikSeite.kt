@@ -142,7 +142,11 @@ fun EntsperrchronikInhalt(
             }
         }
         Text(
-            stringResource(R.string.ec_hinweis, Entsperrchronik.AUFBEWAHRUNG_TAGE),
+            pluralStringResource(
+                R.plurals.ec_hinweis,
+                Entsperrchronik.AUFBEWAHRUNG_TAGE,
+                Entsperrchronik.AUFBEWAHRUNG_TAGE,
+            ),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("ec_hinweis"),
         )

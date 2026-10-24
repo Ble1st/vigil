@@ -5,7 +5,10 @@
     <string name="ec_text">Wann wurde dein Gerät entsperrt, wie oft ging ein Versuch schief? Quelle ist das Sicherheitsprotokoll des Geräts. Die Chronik bleibt auf diesem Gerät.</string>
     <string name="ec_aus">Sicherheitsprotokoll ist aus</string>
     <string name="ec_aus_text">Die Chronik braucht die Richtlinie „Sicherheitsprotokoll“ (security_logging). Vor dem Einschalten gibt es keine Daten – Android protokolliert nichts rückwirkend.</string>
-    <string name="ec_hinweis">Android liefert das Sicherheitsprotokoll in Stapeln; neue Einträge erscheinen mit Verzögerung. Vigil behält höchstens %1$d Tage. Nachts heißt 23–6 Uhr Ortszeit.</string>
+    <plurals name="ec_hinweis">
+        <item quantity="one">Android liefert das Sicherheitsprotokoll in Stapeln; neue Einträge erscheinen mit Verzögerung. Vigil behält höchstens %1$d Tag. Nachts heißt 23–6 Uhr Ortszeit.</item>
+        <item quantity="other">Android liefert das Sicherheitsprotokoll in Stapeln; neue Einträge erscheinen mit Verzögerung. Vigil behält höchstens %1$d Tage. Nachts heißt 23–6 Uhr Ortszeit.</item>
+    </plurals>
     <string name="ec_tage">Tage (%1$d)</string>
     <string name="ec_keine">Noch keine Einträge.</string>
     <plurals name="ec_nachts">

@@ -10,5 +10,8 @@
     <string name="vigil_zurueck">Back</string>
     <string name="vigil_abbrechen">Cancel</string>
     <string name="vigil_pin_loeschen">Delete</string>
-    <string name="vigil_pin_ziffern">%1$d digits entered</string>
+    <plurals name="vigil_pin_ziffern">
+        <item quantity="one">%1$d digit entered</item>
+        <item quantity="other">%1$d digits entered</item>
+    </plurals>
 </resources>

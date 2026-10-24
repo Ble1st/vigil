@@ -5,7 +5,10 @@
     <string name="w_pruefen">Check now</string>
     <string name="w_pruefen_laeuft">Checking …</string>
     <string name="w_pruefen_fehler">Checking was not possible.</string>
-    <string name="w_geprueft">%1$d watchdogs checked.</string>
+    <plurals name="w_geprueft">
+        <item quantity="one">%1$d watchdog checked.</item>
+        <item quantity="other">%1$d watchdogs checked.</item>
+    </plurals>
     <string name="w_abschnitt_kb">Watchdogs against malware</string>
     <string name="w_abschnitt_ablaeufe">Routines</string>
     <string name="w_zustand_text">State: %1$s</string>
@@ -74,8 +77,14 @@
     <string name="w_b_auswege">Checks every 6 hours whether you can get back in at any time: Vigil PIN, recovery codes, biometrics, screen lock emergency route – counted like in the kiosk (at least two) –, plus the export of the last 7 days, whether the log is writable and where the log key is. Red is a state, not a failure.</string>
     <string name="w_b_selbstupdate">Result of the last self-update from an APK file (Settings → Update): green after a successful installation, failure if Android rejected the installation. Checked beforehand: package name, identical signing certificate, newer version and the SHA-256 of the file (twice).</string>
     <string name="w_b_dns_gesundheit">Checks after setting a strict private DNS provider and every 6 hours whether the network still works (validated). If the network does not validate, Vigil automatically restores the previous state and reports it; re-applying the same provider is then blocked for 24 hours. A captive portal (sign-in required) is reported once but does not count as a failure.</string>
-    <string name="w_zustand_auswege_ok">%1$d recovery options verifiable</string>
-    <string name="w_zustand_auswege_rot">Attention – %1$d recovery options verifiable, see detail for defects</string>
+    <plurals name="w_zustand_auswege_ok">
+        <item quantity="one">%1$d recovery option verifiable</item>
+        <item quantity="other">%1$d recovery options verifiable</item>
+    </plurals>
+    <plurals name="w_zustand_auswege_rot">
+        <item quantity="one">Attention – %1$d recovery option verifiable, see detail for defects</item>
+        <item quantity="other">Attention – %1$d recovery options verifiable, see detail for defects</item>
+    </plurals>
     <string name="w_zustand_ar_aktiv">System feature active</string>
     <string name="w_zustand_ar_aus">System feature off</string>
     <string name="w_zustand_ar_unlesbar">not readable</string>
@@ -90,7 +99,10 @@
     <string name="w_b_kiosk">Vigil kiosk (Lock Task only for Vigil): re-attaches immediately after an exit without PIN, continues after a restart and reports three process starts within 60 s while the kiosk is running (watchdog). Set up on the Kiosk page.</string>
 
     <!-- Alerts -->
-    <string name="m_anzahl">%1$d alerts, %2$d unread</string>
+    <plurals name="m_anzahl">
+        <item quantity="one">%1$d alert, %2$d unread</item>
+        <item quantity="other">%1$d alerts, %2$d unread</item>
+    </plurals>
     <string name="m_alle_gelesen">Mark all as read</string>
     <string name="m_keine">No alerts.</string>
     <string name="m_neu">New: %1$s</string>

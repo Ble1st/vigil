@@ -18,6 +18,17 @@
     <string name="np_art_verbindung">Connection</string>
     <string name="np_an">Network log is on (policy “network_logging”).</string>
     <string name="np_aus">Network log is off (default). Enable only under Protection → Catalog (Expert).</string>
-    <string name="np_zahl">%1$d events in %2$d entries (%3$d KiB)</string>
-    <string name="np_aufbewahrung">Only metadata (app, name or address and port, time), no content. Vigil automatically deletes entries older than %1$d days – on every retrieval and once daily.</string>
+    <string name="np_zahl">%1$s in %2$s (%3$d KiB)</string>
+    <plurals name="np_ereignisse">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <plurals name="np_zeilen">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="np_aufbewahrung">
+        <item quantity="one">Only metadata (app, name or address and port, time), no content. Vigil automatically deletes entries older than %1$d day – on every retrieval and once daily.</item>
+        <item quantity="other">Only metadata (app, name or address and port, time), no content. Vigil automatically deletes entries older than %1$d days – on every retrieval and once daily.</item>
+    </plurals>
 </resources>

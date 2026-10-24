@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -228,7 +229,7 @@ private fun StufenSchritt(z: EinfuehrungZustand, a: Einfuehrungsaktionen) {
     )
     z.ergebnis?.let { e ->
         Text(
-            stringResource(R.string.einf_stufe_ergebnis, e.schritte.size, e.abweichungen.size),
+            pluralStringResource(R.plurals.einf_stufe_ergebnis, e.schritte.size, e.schritte.size, e.abweichungen.size),
             style = MaterialTheme.typography.bodyLarge,
         )
     }

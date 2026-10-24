@@ -1,6 +1,7 @@
 package de.ble1st.vigil.ui.gemeinsam
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.ble1st.vigil.kern.bericht.Exportgrund
 import de.ble1st.vigil.kern.bericht.Exporthinweis
@@ -17,7 +18,7 @@ fun exporthinweisText(h: Exporthinweis): String = when (h.grund) {
     Exportgrund.ALT -> if (h.nie) {
         stringResource(R.string.ue_export_nie)
     } else {
-        stringResource(R.string.ue_export_alt, h.tage)
+        pluralStringResource(R.plurals.ue_export_alt, mehrzahlMenge(h.tage), h.tage)
     }
     Exportgrund.FUELLSTAND -> h.prozent?.let { stringResource(R.string.ue_export_voll, it) }
         ?: stringResource(R.string.ue_export_voll_unbekannt)

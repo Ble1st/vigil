@@ -230,7 +230,7 @@ private fun Zaehler(art: Feldart, bereinigt: String, mangel: Anzeigemangel?) {
     val text = when {
         mangel == Anzeigemangel.ZU_LANG ->
             stringResource(R.string.anzeige_fehler_lang) + " " +
-                stringResource(R.string.anzeige_zaehler, zeichen, art.max)
+                pluralStringResource(R.plurals.anzeige_zaehler, art.max, zeichen, art.max)
         mangel == Anzeigemangel.ZEILEN ->
             pluralStringResource(R.plurals.anzeige_fehler_zeilen, Anzeigetexte.ZEILEN_MAX, Anzeigetexte.ZEILEN_MAX)
         mangel != null -> stringResource(
@@ -238,12 +238,15 @@ private fun Zaehler(art: Feldart, bereinigt: String, mangel: Anzeigemangel?) {
         )
         art == Feldart.TEXT -> stringResource(
             R.string.anzeige_zaehler_zeilen,
-            zeichen,
-            art.max,
-            bereinigt.count { it == '\n' } + 1,
-            Anzeigetexte.ZEILEN_MAX,
+            pluralStringResource(R.plurals.anzeige_zaehler, art.max, zeichen, art.max),
+            pluralStringResource(
+                R.plurals.anzeige_zaehler_zeilenteil,
+                Anzeigetexte.ZEILEN_MAX,
+                bereinigt.count { it == '\n' } + 1,
+                Anzeigetexte.ZEILEN_MAX,
+            ),
         )
-        else -> stringResource(R.string.anzeige_zaehler, zeichen, art.max)
+        else -> pluralStringResource(R.plurals.anzeige_zaehler, art.max, zeichen, art.max)
     }
     // B-09: Ein Fehler wird von TalkBack angesagt, sobald er erscheint; der Zähler selbst bleibt still (kein Ansagen je
     // Tastendruck).

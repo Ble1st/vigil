@@ -11,7 +11,10 @@
     <string name="ln_status_fremd">Es gibt schon einen anderen Nutzer auf dem Gerät</string>
     <string name="ln_status_unlesbar">Stand nicht lesbar</string>
     <string name="ln_name">Name des Leihnutzers</string>
-    <string name="ln_name_hinweis">Höchstens %1$d Zeichen, einzeilig. Leer = „Gast“.</string>
+    <plurals name="ln_name_hinweis">
+        <item quantity="one">Höchstens %1$d Zeichen, einzeilig. Leer = „Gast“.</item>
+        <item quantity="other">Höchstens %1$d Zeichen, einzeilig. Leer = „Gast“.</item>
+    </plurals>
     <string name="ln_knopf">Leihnutzer starten (mit PIN)</string>
     <string name="ln_knopf_wechseln">Zum Leihnutzer wechseln (mit PIN)</string>
     <string name="ln_nicht_moeglich">Nicht möglich – Vigil änderte nichts: %1$s</string>

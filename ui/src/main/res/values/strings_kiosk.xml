@@ -22,7 +22,10 @@
     <string name="ki_streng_text">Nur der Kiosk-Bildschirm und der Sperrbildschirm (mit Notruf). Keine Benachrichtigungen, kein Ein/Aus-Menü, keine Home- oder Übersicht-Taste. Verlangt die Notruf-Bestätigung.</string>
     <string name="ki_standard_text">Wie Streng, dazu Benachrichtigungen, Statusleiste, Ein/Aus-Menü und die Home-Taste (sie führt nur zum Kiosk). Kein Wechsel zu anderen Apps.</string>
     <string name="ki_schnell_text">Wie Standard, dazu die Übersicht-Taste (zeigt nur Vigil). Für den schnellen Einsatz, auch über die Kachel.</string>
-    <string name="ki_urteil_erlaubt">Prüfstelle: erlaubt – %1$d prüfbare Ausstiege.</string>
+    <plurals name="ki_urteil_erlaubt">
+        <item quantity="one">Prüfstelle: erlaubt – %1$d prüfbarer Ausstieg.</item>
+        <item quantity="other">Prüfstelle: erlaubt – %1$d prüfbare Ausstiege.</item>
+    </plurals>
     <string name="ki_urteil_rueckfrage">Prüfstelle: Rückfrage beim Start –</string>
     <string name="ki_urteil_verweigert">Prüfstelle: verweigert –</string>
     <string name="ki_urteil_unlesbar">Prüfstelle: Fakten nicht lesbar – der Start wird verweigert.</string>

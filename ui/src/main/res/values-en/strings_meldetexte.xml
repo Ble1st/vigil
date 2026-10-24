@@ -33,12 +33,14 @@
     <string name="mx_protokoll_bruch">The Vigil log was changed or damaged.</string>
     <string name="mx_fehlversuch">Wrong input at the screen lock (%1$s in a row).</string>
     <string name="mx_fehlversuche_schwelle">%1$s failed attempts in a row at the screen lock.</string>
+    <string name="mx_fehlversuche_schwelle_1">%1$s failed attempt in a row at the screen lock.</string>
     <string name="mx_displaysperre_schwaecher">The screen lock was removed or weakened.</string>
     <string name="mx_biometrie_neu">A fingerprint or face was set up or removed.</string>
     <string name="mx_abgesicherter_start">The device ran in safe mode – Vigil is out of service there.</string>
     <string name="mx_unerwarteter_neustart">The device restarted without being shut down.</string>
     <string name="mx_sim_entnommen">A SIM card was removed while the device was locked.</string>
     <string name="mx_offline_seit">The device has had no network for %1$s minutes.</string>
+    <string name="mx_offline_seit_1">The device has had no network for %1$s minute.</string>
     <string name="mx_notfall_pin">The emergency PIN was entered – Vigil restarted (no notification).</string>
     <string name="mx_zustandswechsel">%1$s (%2$s) – only counted, no notice.</string>
     <string name="mx_titel_bildschirm_aus">Screen off</string>
@@ -80,7 +82,7 @@
     <string name="mx_tun_notfall_pin">Nothing – after the restart the device is back in the state before the first unlock.</string>
     <string name="mx_tun_nichts">Nothing to do.</string>
     <string name="mx_tun_leihnutzer">Nothing – go back via the user switch or a restart.</string>
-    <string name="mx_tun_installer">If you do not know the source: check it in Vigil under Watchdogs → Installer origin and uninstall the app. If it is fine, confirm it as known there (with PIN).</string>
+    <string name="mx_tun_installer">If you do not know the source: check it in Vigil under Watchdogs → Installer source and uninstall the app. If it is fine, confirm it as known there (with PIN).</string>
     <string name="mx_tun_bluetooth_hinzu">If it was not you: Settings → Connected devices, unpair the device. If you know it, adopt the baseline in Vigil under Watchdogs → Bluetooth pairing (with PIN).</string>
     <string name="mx_tun_bluetooth_weg">Nothing to do if you unpaired it.</string>
     <string name="mx_tun_tracker">Vigil only detects that the libraries are in the code, not whether they are active. If you do not need the app, uninstall it or look for an alternative without trackers.</string>

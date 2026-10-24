@@ -11,7 +11,10 @@
     <string name="ln_status_fremd">There is already another user on this device</string>
     <string name="ln_status_unlesbar">State not readable</string>
     <string name="ln_name">Name of the guest user</string>
-    <string name="ln_name_hinweis">At most %1$d characters, one line. Empty = “Gast”.</string>
+    <plurals name="ln_name_hinweis">
+        <item quantity="one">At most %1$d character, one line. Empty = “Gast”.</item>
+        <item quantity="other">At most %1$d characters, one line. Empty = “Gast”.</item>
+    </plurals>
     <string name="ln_knopf">Start guest user (with PIN)</string>
     <string name="ln_knopf_wechseln">Switch to guest user (with PIN)</string>
     <string name="ln_nicht_moeglich">Not possible – Vigil changed nothing: %1$s</string>

@@ -10,17 +10,37 @@
     <string name="kt_tk_profiling">Profilbildung</string>
     <string name="kt_tk_standort">Standort</string>
     <string name="kt_tk_identifikation">Identifikation</string>
-    <string name="w_zustand_tracker">%1$d Apps mit Trackern</string>
-    <string name="w_zustand_tracker_keine">keine bekannten Tracker (%1$d Apps)</string>
+    <plurals name="w_zustand_tracker">
+        <item quantity="one">%1$d App mit Trackern</item>
+        <item quantity="other">%1$d Apps mit Trackern</item>
+    </plurals>
+    <plurals name="w_zustand_tracker_keine">
+        <item quantity="one">keine bekannten Tracker (%1$d App)</item>
+        <item quantity="other">keine bekannten Tracker (%1$d Apps)</item>
+    </plurals>
     <string name="w_zustand_tracker_laeuft">Prüfung läuft (%1$d ausstehend)</string>
-    <string name="w_zustand_tracker_ungeprueft">%1$d Apps nicht geprüft</string>
+    <plurals name="w_zustand_tracker_ungeprueft">
+        <item quantity="one">%1$d App nicht geprüft</item>
+        <item quantity="other">%1$d Apps nicht geprüft</item>
+    </plurals>
     <string name="w_tk_bilanz_titel">Ergebnis</string>
-    <string name="w_tk_bilanz">%1$d von %2$d Nutzer-Apps enthalten bekannte Tracker (%3$d verschiedene Signaturen).</string>
+    <string name="w_tk_bilanz">%1$d von %2$s enthalten bekannte Tracker (%3$s).</string>
+    <plurals name="w_tk_nutzerapps">
+        <item quantity="one">%1$d Nutzer-App</item>
+        <item quantity="other">%1$d Nutzer-Apps</item>
+    </plurals>
+    <plurals name="w_tk_signaturen">
+        <item quantity="one">%1$d verschiedene Signatur</item>
+        <item quantity="other">%1$d verschiedene Signaturen</item>
+    </plurals>
     <string name="w_tk_nicht_geprueft">Nicht geprüft: %1$d zu groß oder Zeitlimit, %2$d nicht lesbar, %3$d ausstehend.</string>
     <string name="w_tk_apps">Apps mit Trackern</string>
     <string name="w_tk_ungeprueft_titel">Nicht geprüft</string>
     <string name="w_tk_zu_gross">zu groß oder Zeitlimit</string>
     <string name="w_tk_unlesbar">nicht lesbar</string>
     <string name="w_tk_ausstehend">ausstehend</string>
-    <string name="w_tk_quelle">Quelle: eigene Liste von %1$d allgemein bekannten SDK-Paketnamen in Vigil (keine Online-Datenbank). Erkannt wird nur, dass die Bibliothek im Code steckt, nicht ob sie aktiv ist.</string>
+    <plurals name="w_tk_quelle">
+        <item quantity="one">Quelle: eigene Liste von %1$d allgemein bekanntem SDK-Paketnamen in Vigil (keine Online-Datenbank). Erkannt wird nur, dass die Bibliothek im Code steckt, nicht ob sie aktiv ist.</item>
+        <item quantity="other">Quelle: eigene Liste von %1$d allgemein bekannten SDK-Paketnamen in Vigil (keine Online-Datenbank). Erkannt wird nur, dass die Bibliothek im Code steckt, nicht ob sie aktiv ist.</item>
+    </plurals>
 </resources>

@@ -10,17 +10,37 @@
     <string name="kt_tk_profiling">Profiling</string>
     <string name="kt_tk_standort">Location</string>
     <string name="kt_tk_identifikation">Identification</string>
-    <string name="w_zustand_tracker">%1$d apps with trackers</string>
-    <string name="w_zustand_tracker_keine">no known trackers (%1$d apps)</string>
+    <plurals name="w_zustand_tracker">
+        <item quantity="one">%1$d app with trackers</item>
+        <item quantity="other">%1$d apps with trackers</item>
+    </plurals>
+    <plurals name="w_zustand_tracker_keine">
+        <item quantity="one">no known trackers (%1$d app)</item>
+        <item quantity="other">no known trackers (%1$d apps)</item>
+    </plurals>
     <string name="w_zustand_tracker_laeuft">scan running (%1$d pending)</string>
-    <string name="w_zustand_tracker_ungeprueft">%1$d apps not checked</string>
+    <plurals name="w_zustand_tracker_ungeprueft">
+        <item quantity="one">%1$d app not checked</item>
+        <item quantity="other">%1$d apps not checked</item>
+    </plurals>
     <string name="w_tk_bilanz_titel">Result</string>
-    <string name="w_tk_bilanz">%1$d of %2$d user apps contain known trackers (%3$d different signatures).</string>
+    <string name="w_tk_bilanz">%1$d of %2$s contain known trackers (%3$s).</string>
+    <plurals name="w_tk_nutzerapps">
+        <item quantity="one">%1$d user app</item>
+        <item quantity="other">%1$d user apps</item>
+    </plurals>
+    <plurals name="w_tk_signaturen">
+        <item quantity="one">%1$d different signature</item>
+        <item quantity="other">%1$d different signatures</item>
+    </plurals>
     <string name="w_tk_nicht_geprueft">Not checked: %1$d too large or time limit, %2$d unreadable, %3$d pending.</string>
     <string name="w_tk_apps">Apps with trackers</string>
     <string name="w_tk_ungeprueft_titel">Not checked</string>
     <string name="w_tk_zu_gross">too large or time limit</string>
     <string name="w_tk_unlesbar">unreadable</string>
     <string name="w_tk_ausstehend">pending</string>
-    <string name="w_tk_quelle">Source: Vigil\'s own list of %1$d well-known SDK package names (no online database). It only detects that the library is in the code, not whether it is active.</string>
+    <plurals name="w_tk_quelle">
+        <item quantity="one">Source: Vigil\'s own list of %1$d well-known SDK package name (no online database). It only detects that the library is in the code, not whether it is active.</item>
+        <item quantity="other">Source: Vigil\'s own list of %1$d well-known SDK package names (no online database). It only detects that the library is in the code, not whether it is active.</item>
+    </plurals>
 </resources>
