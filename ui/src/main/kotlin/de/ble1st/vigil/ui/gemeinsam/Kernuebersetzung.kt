@@ -43,6 +43,12 @@ object Kernuebersetzung {
 
         /** Die Vorlage trennt selbst mit „ · “ – nur dann darf ein Wert den Trenner enthalten. */
         val mitTrenner: Boolean = TRENNER in vorlage
+
+        /** G-1: Die Vorlage trennt selbst mit „; “ (Mängel-, Teil- und Befund-Listen). */
+        val mitSemikolon: Boolean = SEMIKOLON in vorlage
+
+        /** G-1: Die Vorlage hat eigenen Text neben Platzhaltern und „; “ (nicht die bloße Verknüpfung „{}; {}“). */
+        val eigen: Boolean = vorlage.replace(PLATZHALTER, "").replace(SEMIKOLON, "").isNotBlank()
     }
 
     /** Alle Vorlagen mit Platzhalter, in Prüfreihenfolge: Kern-Vorlagen, dann Meldungstitel mit Namen. */
@@ -82,6 +88,12 @@ object Kernuebersetzung {
      * Vorlage mit Trenner ist ([geschlossen]) – „Ereignisse: 75 (Gefahr 4 · Warnung 39 · Hinweis 32)“ ist „Ereignisse:
      * {} ({})“ mit „Gefahr {} · Warnung {} · Hinweis {}“ als zweitem Wert. Die ganze Zeile geht so vor die Teile; die
      * Einzelheiten „Paket p · Quelle: …“ bleiben getrennt (ihr Rest ist keine Vorlage mit Trenner).
+     *
+     * G-1 (Emulator-Nachtest 5, 24.10.2026): Dasselbe für den Listentrenner „; “ (Mängel der Auswege, Teile einer
+     * Zustandszeile, Befunde): ein Wert reicht nur über „; “, wenn die Vorlage selbst damit trennt oder der Wert als
+     * Ganzes eine eigene Vorlage mit „; “ ist – sonst griff „{} Auswege prüfbar – {}“ bzw. „{} – {}“ den ganzen Rest
+     * „…; Schlüssel nicht attestierbar – nur Software, …“ und ließ ihn deutsch. Die Liste wird dann über „{}; {}“ je
+     * Teil übersetzt.
      */
     @Suppress("ReturnCount") // exakter Treffer, erste passende Vorlage, Teile, sonst unverändert
     fun uebersetzen(text: String, holen: (Int, Array<String>) -> String, tiefe: Int = 0): String {
@@ -89,7 +101,7 @@ object Kernuebersetzung {
         exakt[text]?.let { return holen(it, emptyArray()) }
         val treffer = muster.firstNotNullOfOrNull { m ->
             m.regex.matchEntire(text)?.groupValues?.drop(1)
-                ?.takeIf { roh -> m.mitTrenner || roh.all { TRENNER !in it || geschlossen(it) } }?.let { m to it }
+                ?.takeIf { roh -> roh.all { w -> erlaubt(m, w) } }?.let { m to it }
         }
         if (treffer != null) {
             val (m, roh) = treffer
@@ -108,8 +120,20 @@ object Kernuebersetzung {
         return text
     }
 
+    /** G-2: Ist [text] als Ganzes ein bekannter Kern-Text (Wächtername, Quelle, fester Titel)? */
+    fun bekannt(text: String): Boolean = text in exakt
+
+    /** E-1/F-2/G-1: Darf [wert] als Wert von [m] über einen Trenner („ · “, „; “) reichen? */
+    private fun erlaubt(m: Muster, wert: String): Boolean =
+        (m.mitTrenner || TRENNER !in wert || geschlossen(wert)) &&
+            (m.mitSemikolon || SEMIKOLON !in wert || listeGeschlossen(wert))
+
     /** F-2: [wert] ist als Ganzes eine Vorlage, die selbst mit „ · “ trennt („Gefahr {} · Warnung {} · Hinweis {}“). */
     private fun geschlossen(wert: String): Boolean = muster.any { it.mitTrenner && it.regex.matches(wert) }
+
+    /** G-1: [wert] ist als Ganzes eine eigene Vorlage mit „; “ („{} Einträge gesichert; {}“, nicht „{}; {}“). */
+    private fun listeGeschlossen(wert: String): Boolean =
+        muster.any { it.mitSemikolon && it.eigen && it.regex.matches(wert) }
 
     /** Der Übersetzer der aktuellen Oberflächen-Sprache (Deutsch: unverändert). */
     @Suppress("SpreadOperator") // getString nimmt die Werte nur als vararg
@@ -154,11 +178,12 @@ object Kernuebersetzung {
 
     private const val PLATZHALTER = "{}"
     private const val TRENNER = " · "
+    private const val SEMIKOLON = "; "
     private const val LISTE = ", "
     private const val EINS = "1"
     private const val MARKE = "\u0001"
     private const val DEUTSCH = "de"
-    private const val TIEFE = 4
+    private const val TIEFE = 6
 }
 
 /** [text] (ein deutscher Kern-Text) in der Sprache der Oberfläche; ohne Zuordnung unverändert. */

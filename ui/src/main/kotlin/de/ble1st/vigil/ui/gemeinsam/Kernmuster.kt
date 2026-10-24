@@ -38,7 +38,6 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "unbekannt" to R.string.km_unbekannt,
     "{} von {} lesbar" to R.string.km_von_lesbar,
     "{} Konten" to R.string.km_konten,
-    "{} eingehängt" to R.string.km_eingehaengt,
     "Uhr-Marke gesetzt" to R.string.km_uhrmarke,
     "nicht gesetzt" to R.string.km_nicht_gesetzt,
     "keiner" to R.string.km_keiner,
@@ -516,6 +515,38 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     // Beobachtung (1) Nachtest 3: Titel der Export-Erinnerung der Debug-Befehle.
     "Protokoll exportieren (Debug)" to R.string.km_bn_export_debug,
     "Paket {}" to R.string.km_bn_paket,
+    // G-1/G-2 (Emulator-Nachtest 5, 24.10.2026): freie Texte (`text`) der Ereignis-Erzeuger – Datenträger, Uhr,
+    // Offline, SIM, abgesicherter Modus; `NachtestFuenfTest` prüft jeden Erzeuger in jedem Anzeige-Kontext.
+    "Wechseldatenträger eingehängt bei gesperrtem Gerät: {} – tragbar, unverschlüsselt" to R.string.km_dt_ein_gesperrt,
+    "Wechseldatenträger eingehängt: {} – tragbar, unverschlüsselt" to R.string.km_dt_ein,
+    "Wechseldatenträger entfernt: {}" to R.string.km_dt_aus,
+    "Datenträger trotz Sperre eingehängt – Abgleich" to R.string.km_dt_trotz_sperre,
+    "Uhr liegt vor dem zuletzt gesehenen Zeitpunkt – Export-Frische nach Hochwassermarke gerechnet ({} zurück)" to
+        R.string.km_uhr_marke_zurueck,
+    "Uhr liegt vor dem zuletzt gesehenen Zeitpunkt – Export-Frische nach Hochwassermarke gerechnet" to
+        R.string.km_uhr_marke,
+    "Uhr um {} verstellt (Netzzeit-Abgleich: {})" to R.string.km_uhr_verstellt_netz,
+    "Uhr um {} verstellt" to R.string.km_uhr_verstellt,
+    "stimmt" to R.string.km_uhr_stimmt,
+    "{} voraus" to R.string.km_uhr_voraus,
+    "{} zurück" to R.string.km_uhr_zurueck,
+    "{} Tage {} h" to R.string.km_dauer_tage_h,
+    "{} Tag {} h" to R.string.km_dauer_tag_h,
+    "{} Tage" to R.string.km_dauer_tage,
+    "{} Tag" to R.string.km_dauer_tag,
+    "Gerät seit mindestens {} Minuten offline" to R.string.km_offline_seit,
+    "SIM aus Slot {} bei gesperrtem Gerät entnommen" to R.string.km_sim_entnommen,
+    "{} – trotz Richtlinie „abgesicherten Modus sperren“ (Soll-Abweichung)" to R.string.km_tx_safe_soll,
+    "{} ohne Vigil – abgesicherter Modus ist gesperrt, vermutlich ohne Entsperren wieder ausgeschaltet" to
+        R.string.km_tx_safe_gesperrt,
+    "Gerät war vermutlich im abgesicherten Modus gestartet: {} ohne Vigil (oder ohne Entsperren wieder " +
+        "ausgeschaltet)" to R.string.km_tx_safe_vermutlich,
+    "1 Gerätestart" to R.string.km_geraetestart_1,
+    "{} Gerätestarts" to R.string.km_geraetestarts,
+    // G-2: „{} eingehängt“ ist die Zahl der Laufzeile („Grundlinie gesetzt: 2 eingehängt“) – erst nach den Titeln
+    // („Sicherheitsprotokoll: USB-/Wechseldatenträger eingehängt“), sonst schluckt sie den Titel samt Quelle.
+    "{} eingehängt" to R.string.km_eingehaengt,
+    "Google Werbe-ID" to R.string.km_tr_werbe_id,
     "{} (offen: {})" to R.string.km_offen_suffix,
     "{}: {} → {}" to R.string.km_kennung_wechsel,
     "{} – {}" to R.string.km_verbund_strich,
@@ -569,4 +600,8 @@ internal val KERNEINZAHL: Map<Int, Pair<Int, Int>> = mapOf(
     R.string.km_bn_flut_zusammen to (0 to R.string.km_bn_flut_zusammen_1),
     R.string.km_bn_ps_wartet to (1 to R.string.km_bn_ps_wartet_1),
     R.string.km_bn_ps_alt_text to (1 to R.string.km_bn_ps_alt_text_1),
+    R.string.km_dauer_tage_h to (0 to R.string.km_dauer_tage_h_1),
+    R.string.km_dauer_tage to (0 to R.string.km_dauer_tage_1),
+    R.string.km_offline_seit to (0 to R.string.km_offline_seit_1),
+    R.string.km_geraetestarts to (0 to R.string.km_geraetestarts_1),
 )

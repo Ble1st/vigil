@@ -28,6 +28,7 @@ import de.ble1st.vigil.kern.waechter.Trackermerkmal
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
+import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 
 /**
  * Reine Auswertung der Grundlinien von Installer-Herkunft, Bluetooth-Kopplung und Tracker-Scan für Zustand und
@@ -187,8 +188,9 @@ fun TrackerDetail(z: WaechterZustand) {
     if (mit.isNotEmpty()) {
         GekuerzteListe(stringResource(R.string.w_tk_apps), mit, "tracker_apps") { (paket, m) ->
             val signaturen = m.ids.mapNotNull(Trackerliste::zu).sortedBy { it.name }
+            val k = Kernuebersetzung.uebersetzer()
             Text(paket, style = VigilTypo.code)
-            Text(signaturen.joinToString(" · ") { it.name }, style = MaterialTheme.typography.bodyMedium)
+            Text(signaturen.joinToString(" · ") { k(it.name) }, style = MaterialTheme.typography.bodyMedium)
             val kategorien = signaturen.map { it.kategorie }.distinct().sorted()
             Text(
                 kategorien.map { stringResource(Kerntexte.trackerkategorie(it)) }.joinToString(", "),

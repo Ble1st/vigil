@@ -1,6 +1,12 @@
 # Stand Vigil
 
-**Kurzstatus (24.10.2026):** Version **1.0.8** (versionCode 30; Update-Probe 1.0.8-probe, vc 31): Befunde des
+**Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
+Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
+Sprach-Durchgang – „; “ als Listentrenner der Kern-Übersetzung (Ausweg-Benachrichtigung ganz englisch, G-1),
+Wochenbericht-Hinweise „Quelle: Titel“ je Teil übersetzt und alle Datenträger-Texte (G-2), Tracker-Bilanz ohne Verb
+(G-3), dazu die freien Texte aller Ereignis-Erzeuger (Uhr, Offline, SIM, abgesicherter Modus, Tracker-Kategorien) in
+Benachrichtigung, Meldungsdetail und Wochenbericht; **nicht** am Emulator nachgeprüft. **Davor (24.10.2026):**
+Version **1.0.8** (versionCode 30; Update-Probe 1.0.8-probe, vc 31): Befunde des
 Emulator-Nachtests 4 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, F-1…F-3) behoben – englische und deutsche
 Einzahl bei 1 für alle UI-Ressourcen mit Zählwort (32 neue `<plurals>`, generischer Schutztest über alle `values-en`),
 Wochenbericht-Zeile „Events: … (danger … · warning … · notice …)“ wieder englisch (F-2, Trenner-Vorlage als Wert),
@@ -154,6 +160,21 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) – Version 1.0.9 – 24.10.2026
+
+- Nachtest 5 (1.0.8): F-1…F-3 am Emulator bestätigt, kein Absturz, keine Rückschritte; neu G-1 (niedrig), G-2 und G-3
+  (sehr niedrig).
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.9“; Prüfanweisungen für den Nachtest 6:
+  `GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Umsetzung in 1.0.9“.
+- **G-1:** `Kernuebersetzung.erlaubt`/`listeGeschlossen` – „; “ ist Listentrenner wie „ · “; Tiefe 6.
+- **G-2:** `Berichttexte.zeile` – Hinweiszeile mit bekannter Quelle (`Kernuebersetzung.bekannt`) je Teil, im Abschnitt
+  „Wächter“ keine Zählzeile; „{} eingehängt“ hinter die Titel; Datenträger-Vorlagen `km_dt_*`.
+- **G-3:** `w_tk_bilanz` ohne Verb („Known trackers in … of …“ / „Bekannte Tracker in … von …“).
+- **Klasse:** 23 Vorlagen für freie Erzeuger-Texte (Uhr, Dauer, Offline, SIM, abgesicherter Modus, „Google
+  Werbe-ID“), Tracker-Liste je Eintrag (`Meldetextlokal.trackerliste`). Schutz: `NachtestFuenfTest`
+  (`Erzeugerproben` in Benachrichtigung, Meldungsdetail und jeder Wochenbericht-Zeile; Kongruenz aller Ressourcen).
+- `:kern` unverändert; deutsche Anzeige weiter wörtlich der Kern-Text („1 Fehlversuche“ bewusst nicht korrigiert).
 
 ### Befunde Emulator-Nachtest 4 24.10.2026 (F-1…F-3) – Version 1.0.8 – 24.10.2026
 

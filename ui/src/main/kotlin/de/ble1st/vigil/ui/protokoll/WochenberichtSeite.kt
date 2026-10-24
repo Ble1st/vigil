@@ -28,6 +28,7 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.bericht.Berichtsform
+import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.kernText
@@ -138,7 +139,7 @@ private fun Bericht(b: Berichtsform) {
         ListenAbschnitt(titel = k(a.titel)) {
             a.zeilen.forEach { zeile ->
                 Text(
-                    Berichttexte.zeile(zeile, k),
+                    Berichttexte.zeile(zeile, a.titel, k),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = VigilAbstand.xs),
                 )
@@ -164,14 +165,23 @@ private fun Verlauf(alt: List<Berichtsform>) {
  * **B-7 (Emulatortest 23.10.2026): Zeilen des gespeicherten Wochenberichts übersetzen.** `zustand/berichte.json`
  * hält fertigen deutschen Klartext (`kern/bericht/Berichtsform`). Ganze Zeilen gehen über die Kern-Übersetzung;
  * Zählzeilen „Titel: n“ und Hinweiszeilen „Quelle: Text (n×)“ werden an ihren festen Trennern zerlegt und je Teil
- * übersetzt. In der deutschen Oberfläche ist [k] die Identität – die Zeile bleibt wörtlich.
+ * übersetzt – G-2 (Emulator-Nachtest 5, 24.10.2026): sind Quelle und Text je für sich bekannt, **vor** der ganzen
+ * Zeile (sonst „Datenträger: Datenträger mounted“). In der deutschen Oberfläche ist [k] die Identität – die Zeile
+ * bleibt wörtlich.
  */
 object Berichttexte {
     private val ZAEHLZEILE = Regex("""(.+): (\d+)""")
     private val ANZAHL = Regex(""" \((\d+)×\)$""")
 
+    /** Die Zeile [t] in der Sprache von [k], ohne Abschnitt (jede Zeilenform möglich). */
+    fun zeile(t: String, k: (String) -> String): String = zeile(t, null, k)
+
+    /**
+     * Die Zeile [t] in der Sprache von [k]. [abschnitt] (Überschrift, deutsch): im Abschnitt „Wächter“ gibt es keine
+     * Zählzeilen – „Zustand – Quelle: Grundlinie gesetzt: 3“ endet nur zufällig auf eine Zahl (G-2).
+     */
     @Suppress("ReturnCount") // je Zeilenform (Zustand, Zählzeile, ganz, Quelle: Text) ein eigener Ausgang
-    fun zeile(t: String, k: (String) -> String): String {
+    fun zeile(t: String, abschnitt: String?, k: (String) -> String): String {
         val anzahl = ANZAHL.find(t)
         val rumpf = anzahl?.let { t.substring(0, it.range.first) } ?: t
         val rest = anzahl?.value.orEmpty()
@@ -182,15 +192,23 @@ object Berichttexte {
             return "$quelle (${k(ZUSTAND_WORT)}): ${k(rumpf.substring(zustand + ZUSTAND.length))}$rest"
         }
         // Zählzeile „Titel: n“ zuerst, wenn der Titel bekannt ist; sonst die ganze Zeile („Protokollzeilen: 181“).
-        ZAEHLZEILE.matchEntire(rumpf)?.let { z ->
+        ZAEHLZEILE.matchEntire(rumpf)?.takeIf { abschnitt != Berichtsformen.WAECHTER }?.let { z ->
             val titel = k(z.groupValues[1])
             if (titel != z.groupValues[1]) return "$titel: ${z.groupValues[2]}$rest"
         }
+        // G-2: Hinweiszeile „Quelle: Titel“ mit bekannter Quelle (ein ganzer Kern-Text, etwa ein Wächtername) und
+        // übersetzbarem Titel („Datenträger: Datenträger eingehängt“) – je Teil übersetzen, bevor eine Vorlage des
+        // Titels („{} eingehängt“) die Quelle als Wert verschluckt.
+        val trenner = rumpf.indexOf(": ")
+        val teile = if (trenner > 0) rumpf.substring(0, trenner) to rumpf.substring(trenner + 2) else null
+        if (teile != null && Kernuebersetzung.bekannt(teile.first)) {
+            val t = k(teile.second)
+            if (t != teile.second) return "${k(teile.first)}: $t$rest"
+        }
         val ganz = k(rumpf)
         if (ganz != rumpf) return ganz + rest
-        val trenner = rumpf.indexOf(": ")
-        if (trenner <= 0) return rumpf + rest
-        return "${k(rumpf.substring(0, trenner))}: ${k(rumpf.substring(trenner + 2))}$rest"
+        if (teile == null) return rumpf + rest
+        return "${k(teile.first)}: ${k(teile.second)}$rest"
     }
 
     private const val ZUSTAND = " (Zustand): "

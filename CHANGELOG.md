@@ -1,5 +1,71 @@
 # Änderungen
 
+## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter
+Sprach-Durchgang: die Klasse „Kern-Text in englischer Anzeige ganz oder teilweise deutsch“ ist mit Erzeuger-Proben in
+jedem Anzeige-Kontext abgeschlossen. Am Emulator **noch nicht** nachgeprüft; Prüfanweisungen am Ende des Berichts
+(Abschnitt „Umsetzung in 1.0.9“).
+
+- **G-1 Benachrichtigung „Check recovery options“ englisch gemischt (niedrig).**
+  **Befund:** „1 recovery option verifiable – only 1 of at least 2 recovery options verifiable; Schlüssel nicht
+  attestierbar – nur Software, kein Hardware-Nachweis (E-45)“. **Ursache:** `AuswegBewerter` hängt die Mängel mit
+  „; “ an („{} Auswege prüfbar – {}“); `Kernuebersetzung` kannte nur „ · “ als Grenze eines Werts. Die erste passende
+  Vorlage griff den ganzen Rest als einen Wert, der Teil hinter „; “ blieb deutsch (mit zwei Auswegen und nur einem
+  Mangel gab es kein „; “ – deshalb fiel es erst jetzt auf). Dieselbe Bauart: Zustandszeile des Soll-Abgleichs
+  („Rücklesen nicht möglich: …; am Gerät an, nicht im Soll: …“), Befunde der App-Prüfung, Integritäts- und
+  Abgleich-Ausfälle. **Fix:** „; “ ist ein Listentrenner wie „ · “: ein Wert darf nur über „; “ reichen, wenn die
+  Vorlage selbst damit trennt oder der Wert als Ganzes eine eigene „; “-Vorlage ist („{} Einträge gesichert; {}“,
+  `listeGeschlossen`); sonst übernimmt „{}; {}“ und übersetzt je Teil. E-1 und F-2 unverändert (eigene Tests grün).
+  Verschachtelungstiefe 4 → 6 (drei Mängel hinter „Zustand – Quelle: …“).
+- **G-2 Wochenbericht „Datenträger: Datenträger mounted“ (sehr niedrig).** **Ursache:** zwei Stellen. (1)
+  `Berichttexte.zeile` übersetzte zuerst die ganze Hinweiszeile „Quelle: Titel“; die Vorlage „{} eingehängt“ (Zahl der
+  Laufzeile) schluckte dabei „Datenträger: Datenträger“ als Wert. (2) „{} eingehängt“ stand vor „Sicherheitsprotokoll:
+  {}“ und machte auch den Titel „Sicherheitsprotokoll: USB-/Wechseldatenträger eingehängt“ zu „Security log:
+  USB-/Wechseldatenträger mounted“. **Fix:** Hinweiszeilen mit bekannter Quelle (ein ganzer Kern-Text, etwa ein
+  Wächtername, `Kernuebersetzung.bekannt`) und übersetzbarem Titel werden je Teil übersetzt („Storage media: Storage
+  medium mounted“); „{} eingehängt“ steht hinter den Titeln; im Abschnitt „Wächter“ gibt es keine Zählzeilen („Zustand
+  – Quelle: …: 3“). Alle Datenträger-Texte: „Wechseldatenträger eingehängt[ bei gesperrtem Gerät]: … – tragbar,
+  unverschlüsselt“, „Wechseldatenträger entfernt: …“, Reparatur „Datenträger trotz Sperre eingehängt – Abgleich“ neu
+  als Vorlagen (Benachrichtigung „What happened“, Meldungsdetail).
+- **G-3 Tracker-Bilanz „0 of 1 user app contain known trackers“ (sehr niedrig).** **Ursache:** das Verb richtete sich
+  nach keinem der Zähler (en „contain“, de „enthalten“ fest). **Fix:** ohne Verb gefasst – en „Known trackers in 0 of
+  1 user app (0 different signatures).“, de „Bekannte Tracker in 0 von 1 Nutzer-App (0 verschiedene Signaturen).“;
+  Referenzbilder `waechter_tracker_hell/dunkel` neu aufgenommen. Alle `values`/`values-en` aller Module geprüft: keine
+  weitere Ressource mit Verb in fester Mehrzahl hinter einem Zähler.
+- **Zusätzlich gefunden (Klasse abgeschlossen):** freie Texte (`text`) der Ereignis-Erzeuger, die in englischer
+  Benachrichtigung und im Meldungsdetail („What happened“) deutsch blieben: Uhr („Uhr um +10 min verstellt
+  (Netzzeit-Abgleich: …)“, Hochwassermarke, Dauern „2 Tage 4 h“), Offline („Gerät seit mindestens 15 Minuten
+  offline“), SIM („SIM aus Slot 1 bei gesperrtem Gerät entnommen“), abgesicherter Modus (Zusatz „– trotz Richtlinie
+  ‚abgesicherten Modus sperren‘ (Soll-Abweichung)“, „N Gerätestarts ohne Vigil …“, „Gerät war vermutlich …“),
+  Tracker-Kategorien in der Liste „AppsFlyer (Profilbildung), …“ (je Eintrag übersetzt) und der Signaturname „Google
+  Werbe-ID“ (auch auf der Tracker-Detailseite). 23 neue Vorlagen (`km_dt_*`, `km_uhr_*`, `km_dauer_*`,
+  `km_offline_seit`, `km_sim_entnommen`, `km_tx_safe_*`, `km_geraetestart*`, `km_tr_werbe_id`), dazu 4 Einzahl-Ressourcen
+  (`KERNEINZAHL`: „1 day“, „1 day 4 h“, „1 minute“, „1 device start“).
+- **Optional „1 Fehlversuche“/„1 Minuten“ in der deutschen Anzeige: bewusst nicht geändert.** Die deutsche Anzeige ist
+  wörtlich der Kern-Text (Protokoll-Beleg; `KernuebersetzungDeutschTest` sichert das für jede Meldung). Eine saubere
+  Korrektur hieße entweder den Erzeuger in `:kern` ändern (neuer Protokolltext) oder die deutsche Oberfläche durch die
+  Übersetzung schicken (deutsche `…_1`-Ressourcen ≠ Vorlage) – beides gegen die Regel dieses Durchgangs. Praktisch
+  erreichbar ist nur „Erfolgreich entsperrt nach 1 Fehlversuchen“ (Zustandszeile); „1 Minuten“ nicht (Offline-Schwellen
+  15/30/60/120 min).
+- **Kern-Texte unverändert:** keine Änderung an `:kern` (Protokoll, Entprell-Schlüssel und Merkmale gleich, keine
+  Doppelmeldung).
+- **Neue Schutztests** (`ui/…/NachtestFuenfTest.kt`, `Erzeugerproben`: freie Texte jedes Erzeugers über die
+  öffentlichen Erzeuger selbst – `DatentraegerWaechter.ereignisse`, `UhrBewerter`/`UhrWaechter.ereignis`,
+  `DisplaysperreBewerter`/`DisplaysperreWaechter.ereignisse`, `Trackerscan.beschreibung` über alle Signaturen,
+  `AuswegBewerter` über alle Mängel-Kombinationen – sonst Konstanten bzw. wörtliche Form; dazu jede Ereignisart ohne
+  freien Text): `NachtestFuenfAuswegTest` – die gemeldete Benachrichtigung; jede Mängel-Kombination in
+  Benachrichtigung und Wochenbericht (Zustand, Hinweis), deutsch wörtlich; jede Zustands-/Ausfallzeile der Wächter mit
+  einem „; “-Partner. `NachtestFuenfErzeugerTest` – die gemeldete Zeile; jeder Erzeuger-Text in Benachrichtigung
+  (Titel, Text, „What to do“, Detail) und Meldungsdetail (Text, Einzelheiten), deutsch wörtlich `Meldetexte`; jede Art,
+  deren Text einen freien Wert zeigt, hat eine Erzeuger-Probe; jede Wochenbericht-Zeile (Ereignisse je Art, Hinweise
+  jeder Art mit **jeder** Wächter-Quelle, Entprellt, Zustand, Ausfall) mit erweiterter Wortliste.
+  `NachtestFuenfKongruenzTest` – Tracker-Bilanz 0/1/2 en/de; kein Verb in fester Mehrzahl hinter einer 1 („1 … contain“,
+  „von 1 … enthalten“) in allen Ressourcen aller Module und allen Kern-Vorlagen. Die ersten Läufe der neuen Tests
+  fanden die zusätzlichen Stellen oben (u. a. „Security log: USB-/Wechseldatenträger mounted“ und Hinweiszeilen, deren
+  Wächter-Quelle die ganze-Zeile-Vorlage verfälschte).
+- Version **1.0.9 (vc 31)**, Update-Probe 1.0.9-probe (vc 32).
+
 ## 1.0.8 – Befunde Emulator-Nachtest 4 24.10.2026 (F-1…F-3) behoben, Einzahl überall, Trenner-Listen und ein Etikett (versionCode 30) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 4 (1.0.7)“ (API 35). Am Emulator **noch

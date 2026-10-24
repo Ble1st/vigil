@@ -87,7 +87,8 @@ object Meldetextlokal {
             } else {
                 frei(R.string.mx_bluetooth_weg)
             }
-            Ereignisart.TRACKER_NEU -> r(R.string.mx_tracker_neu, app, n[TEXT]?.let(kern) ?: r(R.string.mx_siehe_scan))
+            Ereignisart.TRACKER_NEU ->
+                r(R.string.mx_tracker_neu, app, n[TEXT]?.let { trackerliste(it, kern) } ?: r(R.string.mx_siehe_scan))
         }
     }
 
@@ -132,6 +133,20 @@ object Meldetextlokal {
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */
     private const val EINS = "1"
+
+    /**
+     * G-2-Klasse (Emulator-Nachtest 5, 24.10.2026): „AppsFlyer (Profilbildung), Google AdMob (Werbung)“
+     * (`Trackerscan.beschreibung`) – je Eintrag Name und Kategorie übersetzen (Eigennamen bleiben stehen).
+     */
+    private fun trackerliste(t: String, kern: (String) -> String): String {
+        val eintraege = t.split(LISTE).map { KATEGORIE.matchEntire(it) }
+        if (eintraege.any { it == null }) return kern(t)
+        return eintraege.filterNotNull()
+            .joinToString(LISTE) { m -> "${kern(m.groupValues[1])} (${kern(m.groupValues[2])})" }
+    }
+
+    private const val LISTE = ", "
+    private val KATEGORIE = Regex("""(.+) \(([^()]+)\)""")
 
     private fun zustandswechsel(
         titel: Int,

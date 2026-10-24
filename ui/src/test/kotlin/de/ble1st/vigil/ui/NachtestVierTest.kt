@@ -215,7 +215,7 @@ class NachtestVierEinzahlTest {
             ),
         )
         assertEquals(
-            "1 of 1 user app contain known trackers (1 different signature).",
+            "Known trackers in 1 of 1 user app (1 different signature).",
             en.getString(
                 R.string.w_tk_bilanz,
                 1,
@@ -224,7 +224,7 @@ class NachtestVierEinzahlTest {
             ),
         )
         assertEquals(
-            "2 von 5 Nutzer-Apps enthalten bekannte Tracker (3 verschiedene Signaturen).",
+            "Bekannte Tracker in 2 von 5 Nutzer-Apps (3 verschiedene Signaturen).",
             de.getString(
                 R.string.w_tk_bilanz,
                 2,
@@ -256,7 +256,7 @@ class NachtestVierEinzahlTest {
         /** Verben auf „s“ hinter einem Namen („%1$s contains …“, „Line %1$s carries …“) – keine Mehrzahl. */
         val VERBEN = setOf("contains", "carries")
 
-        /** Rahmen, deren Zählwörter in eigenen `<plurals>` stehen („%1$d of %2$s contain known trackers (%3$s)“). */
+        /** Rahmen, deren Zählwörter in eigenen `<plurals>` stehen („Known trackers in %1$d of %2$s (%3$s)“). */
         val ZUSAMMENGESETZT = setOf("w_tk_bilanz")
     }
 }

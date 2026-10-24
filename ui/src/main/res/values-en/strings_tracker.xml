@@ -24,7 +24,7 @@
         <item quantity="other">%1$d apps not checked</item>
     </plurals>
     <string name="w_tk_bilanz_titel">Result</string>
-    <string name="w_tk_bilanz">%1$d of %2$s contain known trackers (%3$s).</string>
+    <string name="w_tk_bilanz">Known trackers in %1$d of %2$s (%3$s).</string>
     <plurals name="w_tk_nutzerapps">
         <item quantity="one">%1$d user app</item>
         <item quantity="other">%1$d user apps</item>
