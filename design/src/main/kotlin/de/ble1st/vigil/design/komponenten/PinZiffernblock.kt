@@ -3,6 +3,7 @@ package de.ble1st.vigil.design.komponenten
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -94,19 +96,27 @@ fun PinZiffernblock(
             LoeschTaste(aktiv, Modifier.weight(1f), onLoeschen)
             Taste("0", aktiv, Modifier.weight(1f)) { onZiffer('0') }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                // B-8 (Emulatortest 23.10.2026): bei 200 % Schrift **und** großer Anzeigegröße (Dichte 560) blieb für
+                // die Beschriftung kaum Breite – „Verify“ wurde zu „Veri“ abgeschnitten, weil die kleinste Stufe in sp
+                // mitwächst. Bei großer Schrift daher schmaler Innenrand und eine Untergrenze in dp (wächst nicht mit).
+                val dichte = LocalDensity.current
+                val gross = dichte.fontScale >= GROSSE_SCHRIFT
+                val innen = if (gross) PaddingValues(horizontal = VigilAbstand.xs) else ButtonDefaults.ContentPadding
                 Button(
                     onClick = onBestaetigen,
                     enabled = aktiv && bestaetigenAktiv,
+                    contentPadding = innen,
                     modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.pinTasteMinHoehe),
                 ) {
                     // M3-Befund 6: bei 200 % Schrift nie umbrechen („Weite / r“) – eine Zeile, Schrift schrumpft.
                     val stil = MaterialTheme.typography.labelLarge
+                    val klein = if (gross) with(dichte) { MIN_SCHRIFT_GROSS.toSp() } else MIN_SCHRIFT
                     Text(
                         bestaetigen,
                         style = stil,
                         maxLines = 1,
                         softWrap = false,
-                        autoSize = TextAutoSize.StepBased(minFontSize = MIN_SCHRIFT, maxFontSize = stil.fontSize),
+                        autoSize = TextAutoSize.StepBased(minFontSize = klein, maxFontSize = stil.fontSize),
                     )
                 }
             }
@@ -147,3 +157,9 @@ private fun Taste(text: String, aktiv: Boolean, modifier: Modifier, onClick: () 
 
 /** Kleinste Schrift der Bestätigungstaste bei großer Systemschrift (noch lesbar, kein Umbruch). */
 private val MIN_SCHRIFT = 10.sp
+
+/** B-8: ab dieser Schriftgröße schmaler Innenrand der Bestätigungstaste und eine feste Untergrenze in dp. */
+private const val GROSSE_SCHRIFT = 1.5f
+
+/** B-8: kleinste Schrift der Bestätigungstaste bei großer Systemschrift – in dp, wächst mit der Schriftgröße nicht. */
+private val MIN_SCHRIFT_GROSS = 10.dp

@@ -97,4 +97,19 @@
     <string name="m_passiert">Was ist passiert</string>
     <string name="m_was_tun">Was tun</string>
     <string name="m_daten">Detaildaten</string>
+    <!-- B-7: Grundlinie im Wächter-Detail (Grundlinientexte.kt) -->
+    <string name="w_gl_adb">USB-Debugging an</string>
+    <string name="w_gl_entwickler">Entwickleroptionen an</string>
+    <string name="w_gl_sperre_ja">Displaysperre eingerichtet</string>
+    <string name="w_gl_sperre_nein">keine Displaysperre</string>
+    <string name="w_gl_stufe">Komplexitätsstufe %1$s</string>
+    <string name="w_rolle_sms">SMS</string>
+    <string name="w_rolle_telefon">Telefon</string>
+    <string name="w_rolle_browser">Browser</string>
+    <string name="w_rolle_assistent">Assistent</string>
+    <string name="w_rolle_start">Startbildschirm</string>
+    <!-- B-7: feste Beschriftungen der Detaildaten einer Meldung -->
+    <string name="m_daten_art">art: %1$s</string>
+    <string name="m_daten_quelle">quelle: %1$s</string>
+    <string name="m_daten_zeit">zeit: %1$s</string>
 </resources>

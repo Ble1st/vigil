@@ -68,6 +68,14 @@ enum class Bootzustand {
         }
 }
 
+/** B-7: die [Gueltigkeit] als Klartext (Protokoll und Wächter-Detail; die Oberfläche übersetzt ihn). */
+fun gueltigkeitstext(g: Gueltigkeit): String = when (g) {
+    Gueltigkeit.GUELTIG -> "Zertifikate gültig"
+    Gueltigkeit.ABGELAUFEN -> "Zertifikat abgelaufen"
+    Gueltigkeit.NOCH_NICHT_GUELTIG -> "Zertifikat noch nicht gültig"
+    Gueltigkeit.UNBEKANNT -> "Gültigkeit unbekannt"
+}
+
 /** Zeitliche Gültigkeit der Zertifikate einer Kette zu einem Zeitpunkt. */
 enum class Gueltigkeit {
     /** Alle Zertifikate sind zum Zeitpunkt gültig (mit Toleranz, siehe [Attestierungspruefung.UHR_TOLERANZ_MS]). */
@@ -254,8 +262,9 @@ object Attestierungspruefung {
         val leaf = kette.firstOrNull() as? X509Certificate
         val merkmale = leaf?.let(::bootmerkmale)
         when {
+            // B-7 (Emulatortest 23.10.2026): Klartext statt des rohen Enum-Namens („…, GUELTIG“).
             !b.attestiert -> Integritaetsprobe(null, "Kette nicht attestiert${b.gueltigkeit?.let {
-                ", $it"
+                ", ${gueltigkeitstext(it)}"
             }.orEmpty()}")
             leaf == null || attestierungsstufe(leaf) !in HARDWARE_STUFEN ->
                 Integritaetsprobe(null, "Attestierung nicht in Hardware")

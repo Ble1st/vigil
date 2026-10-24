@@ -329,7 +329,8 @@ class Nachweisstelle(
             gesperrt.gesperrt -> Pinantwort.Gesperrt(gesperrt.restMs).also { code.fill('\u0000') }
             stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
-            notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}.also { code.fill('\u0000') }
+            notfallAktiv() ->
+                auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {}.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 val verbraucht = p.ergebnis != Pinpruefung.PASST ||
@@ -410,7 +411,8 @@ class Nachweisstelle(
             stand == null -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
             // #43/E-83 (Bugfind H1): während der Notfall-Sperre zählt auch ein Code wie ein Fehlversuch.
-            notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}.also { code.fill('\u0000') }
+            notfallAktiv() ->
+                auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {}.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 when (p.ergebnis) {
@@ -419,11 +421,7 @@ class Nachweisstelle(
                         vorpruefung = Vorpruefung(p.platz, summe, satz.plaetze[p.platz]?.kodieren(), j.laufMs, j.boot)
                         Pinantwort.Bestanden
                     }
-                    Pinpruefung.PASST_NICHT -> {
-                        val n = PinBremse.fehlversuch(gesperrt.stand, jetzt())
-                        bremse.schreiben(n)
-                        Pinantwort.Falsch(PinBremse.pruefen(n, jetzt()).restMs, n.fehlversuche)
-                    }
+                    Pinpruefung.PASST_NICHT -> fehlversuch(gesperrt.stand, Nachweisquelle.CODE)
                     Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
                 }
             }
@@ -466,7 +464,8 @@ class Nachweisstelle(
             stand == null -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
             satz == null || satz.uebrig == 0 -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.KeinePin)
             // #43/E-83 (Bugfind H1): während der Notfall-Sperre wird keine PIN über einen Code neu gesetzt.
-            notfallAktiv() -> PinNeuMitCode.CodeAbgelehnt(auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {})
+            notfallAktiv() ->
+                PinNeuMitCode.CodeAbgelehnt(auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {})
             hash == null -> PinNeuMitCode.NichtSpeicherbar
             else -> {
                 val p = vorgeprueft(code, satz) ?: Wiederherstellungscodes.pruefen(code, satz, pfeffer)
@@ -494,11 +493,7 @@ class Nachweisstelle(
     }
 
     private fun codeEinloesen(p: Codepruefung, hash: PinHash, stand: Bremsstand): PinNeuMitCode = when (p.ergebnis) {
-        Pinpruefung.PASST_NICHT -> {
-            val n = PinBremse.fehlversuch(stand, jetzt())
-            bremse.schreiben(n)
-            PinNeuMitCode.CodeAbgelehnt(Pinantwort.Falsch(PinBremse.pruefen(n, jetzt()).restMs, n.fehlversuche))
-        }
+        Pinpruefung.PASST_NICHT -> PinNeuMitCode.CodeAbgelehnt(fehlversuch(stand, Nachweisquelle.CODE))
         Pinpruefung.NICHT_PRUEFBAR -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
         Pinpruefung.PASST -> if (schreibenMitNotfall(hash, p.satz)) {
             // E-56: Erfolg setzt die Bremse zurück (wie eine richtige PIN).
@@ -590,12 +585,26 @@ class Nachweisstelle(
             frischePin.bestaetigt(quelle)
             Pinantwort.Bestanden
         }
-        Pinpruefung.PASST_NICHT -> {
-            val neu = PinBremse.fehlversuch(stand, jetzt())
-            bremse.schreiben(neu)
-            Pinantwort.Falsch(PinBremse.pruefen(neu, jetzt()).restMs, neu.fehlversuche)
-        }
+        Pinpruefung.PASST_NICHT -> fehlversuch(stand, quelle)
         Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
+    }
+
+    /**
+     * Ein Fehlversuch in der [PinBremse] – und seit dem Emulatortest 23.10.2026 (Hinweis „Fehlversuche an der
+     * Vigil-PIN tauchen nicht im Protokoll auf“) eine Zeile SICHERHEIT **ohne Geheimnis**: welcher Weg (PIN oder
+     * Wiederherstellungscode), der Zähler und eine etwaige Sperrfrist. Nie die Eingabe, nie ihre Länge. Ob die
+     * Eingabe die Notfall-PIN war, verrät die Zeile nicht (sie lautet wie jede falsche PIN, #43). Die Bremse begrenzt
+     * die Zahl der Zeilen (ab dem fünften Versuch nur noch eine je Sperrfrist). Scheitert die Zeile, bleibt der
+     * Fehlversuch gezählt.
+     */
+    private fun fehlversuch(stand: Bremsstand, quelle: Nachweisquelle): Pinantwort.Falsch {
+        val n = PinBremse.fehlversuch(stand, jetzt())
+        bremse.schreiben(n)
+        val rest = PinBremse.pruefen(n, jetzt()).restMs
+        val was = if (quelle == Nachweisquelle.CODE) "Wiederherstellungscode falsch" else "Vigil-PIN falsch"
+        val sperre = if (rest > 0) ", gesperrt für ${(rest + SEKUNDE_MS - 1) / SEKUNDE_MS} s" else ""
+        runCatching { notieren("$was (Fehlversuch ${n.fehlversuche}$sperre)") }
+        return Pinantwort.Falsch(rest, n.fehlversuche)
     }
 
     /** SHA-256 des normalisierten Codes; [code] bleibt, die Normalform wird überschrieben. */
@@ -624,5 +633,7 @@ class Nachweisstelle(
 
         /** Quelle des Ereignisses `NOTFALL_PIN`. */
         const val NOTFALL_QUELLE: String = "PIN-Dialog"
+
+        private const val SEKUNDE_MS = 1_000L
     }
 }

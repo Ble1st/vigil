@@ -47,4 +47,19 @@ class KameraVermerkTest {
 
         assertEquals(listOf("userRestriction_no_config_wifi"), vermerkt)
     }
+
+    @Test
+    fun `B-6 Kiosk aus vermerkt lockTask und persistentPreferredActivity vor dem Aufruf`() {
+        val admin = AndroidDpmZugriff.admin(app)
+        val schatten = shadowOf(app.getSystemService(DevicePolicyManager::class.java))
+        schatten.setActiveAdmin(admin)
+        schatten.setDeviceOwner(admin)
+        val vermerkt = mutableListOf<String>()
+        val l = LockTask(app) { vermerkt += it }
+
+        l.freigeben()
+        l.startbildschirm(false)
+
+        assertEquals(listOf("lockTask", "persistentPreferredActivity"), vermerkt)
+    }
 }

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Befund B-3: Texte, die früher als deutscher Kern-Text in die Oberfläche kamen (Startseite, Export, Info, Wächter). -->
 <resources>
+    <!-- B-7: Sprache der Ressourcen (Kernuebersetzung: in „de“ werden Kern-Texte nicht umgerechnet). -->
+    <string name="ue_sprache">de</string>
     <string name="ue_export_keiner">Kein Export fällig.</string>
     <string name="ue_export_nie">Das Protokoll wurde noch nie exportiert. Exportiere es auf eine Speicherkarte oder ein anderes Ziel.</string>
     <string name="ue_export_alt">Der letzte Export ist älter als %1$d Tage. Exportiere das Protokoll erneut.</string>

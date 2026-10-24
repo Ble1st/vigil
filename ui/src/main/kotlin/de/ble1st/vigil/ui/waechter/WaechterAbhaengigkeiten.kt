@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui.waechter
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -78,7 +79,8 @@ object Waechterlogik {
             val e: Ereignis? = Eintraege.alsEreignis(z)
             val b: Waechterbefund? = if (e == null) Eintraege.alsWaechterbefund(z) else null
             when {
-                e != null && e.quelle == w.titel -> z to e.art.name
+                // B-7: der deutsche Meldungstitel statt des Enum-Namens (die Seite übersetzt ihn per Kerntexte).
+                e != null && e.quelle == w.titel -> z to titel(e)
                 b != null && b.quelle == w.titel -> z to b.text
                 // M7-D1-Befund 4: Klartextzeilen SICHERHEIT, die mit dem Wächternamen beginnen (z. B.
                 // „Selbstupdate geprüft: …“), gehören ebenfalls zu diesem Wächter.
@@ -87,6 +89,9 @@ object Waechterlogik {
                 else -> null
             }
         }.take(hoechstens).toList()
+
+    /** Deutscher Meldungstitel eines Ereignisses (Fallback der Anzeige); unlesbar ⇒ Name der Art. */
+    private fun titel(e: Ereignis): String = runCatching { Meldetexte.fuer(e).titel }.getOrDefault(e.art.name)
 
     /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot, #68 DNS-Wächter). */
     val ABLAEUFE: List<Waechter> =

@@ -20,6 +20,7 @@ import de.ble1st.vigil.kern.betrieb.ErweiterterSchutz
 import de.ble1st.vigil.kern.betrieb.Signaturstatus
 import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.kernText
 import de.ble1st.vigil.ui.schutz.Wertzeile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -120,7 +121,7 @@ fun InfoInhalt(l: Einstellungslage?, zurueck: (() -> Unit)?, b: Betriebsbild? = 
                 if (b.prozessenden.isEmpty()) {
                     Text(stringResource(R.string.info_enden_keine), style = MaterialTheme.typography.bodyMedium)
                 }
-                b.prozessenden.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                b.prozessenden.forEach { Text(kernText(it), style = MaterialTheme.typography.bodyMedium) }
             }
         }
         ListenAbschnitt(titel = stringResource(R.string.info_module)) {
@@ -141,7 +142,7 @@ private fun SignaturAbschnitt(b: Betriebsbild) {
             Signaturstatus.NICHT_GEPRUEFT, Signaturstatus.KEIN_FINGERABDRUCK -> StatusStufe.HINWEIS
             Signaturstatus.UNGUELTIG_HINTERLEGT, Signaturstatus.UNLESBAR -> StatusStufe.WARNUNG
         }
-        StatusBadge(stufe, text = b.signatur.text, modifier = Modifier.testTag("info_signatur"))
+        StatusBadge(stufe, text = kernText(b.signatur.text), modifier = Modifier.testTag("info_signatur"))
         Wertzeile(stringResource(R.string.info_fingerabdruck), b.fingerabdruckKurz, code = true)
         Trennlinie()
         Wertzeile(
@@ -149,7 +150,7 @@ private fun SignaturAbschnitt(b: Betriebsbild) {
             b.releaseKurz ?: stringResource(R.string.info_release_keiner),
             code = b.releaseKurz != null,
         )
-        b.integritaet.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        b.integritaet.forEach { Text(kernText(it), style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -167,7 +168,8 @@ private fun BetriebAbschnitt(b: Betriebsbild) {
             ),
         )
         Trennlinie()
-        Wertzeile(stringResource(R.string.info_erweiterter_schutz), b.erweiterterSchutz.text)
+        // B-3: Zustand in der Sprache der Oberfläche (vorher „nicht verfügbar (Android 15)“ in Englisch).
+        Wertzeile(stringResource(R.string.info_erweiterter_schutz), kernText(b.erweiterterSchutz.text))
         Trennlinie()
         Wertzeile(
             stringResource(R.string.info_mte),

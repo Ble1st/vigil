@@ -1,16 +1,20 @@
 package de.ble1st.vigil.ui
 
 import de.ble1st.vigil.kern.aenderung.Ergebnis
+import de.ble1st.vigil.kern.aenderung.Schrittbericht
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.Richtlinienwahl
+import de.ble1st.vigil.kern.modell.Schrittergebnis
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.modell.Zusatz
+import de.ble1st.vigil.kern.plan.Planschritt
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.einstellungen.EinstellungenViewModel
 import de.ble1st.vigil.ui.einstellungen.PinAendernViewModel
 import de.ble1st.vigil.ui.einstellungen.PinPhase
+import de.ble1st.vigil.ui.gemeinsam.Schrittzaehlung
 import de.ble1st.vigil.ui.nachweis.Dialogzustand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +24,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -90,6 +95,62 @@ class EinstellungenTest {
         vm.fluss.abbrechen()
         assertEquals(Einstellwerte(), ui.werte)
         assertEquals(R.string.werte_zurueckgenommen, vm.stand.value.meldung)
+    }
+
+    @Test
+    fun `B-9 Richtlinie inzwischen eingeschaltet - der Soll nach der PIN entscheidet, der Wert wird gesetzt`() {
+        val ui = ui()
+        val vm = EinstellungenViewModel(ui).also { it.laden() }
+        vm.wert(Einstellwerte(starkeAuthStunden = 8))
+        // Außerhalb der Seite eingeschaltet, während sie offen war (Befund: nur gespeichert, nicht gesetzt).
+        ui.wahl = Richtlinienwahl(Stufe.ALLTAG, zusatz = setOf(Zusatz.UNTERWEGS))
+        vm.pinEingeben()
+        val erwartet = Auftrag.Einzeln(Einstellwerte.STARKE_AUTH, true, Herkunft.OBERFLAECHE)
+        assertEquals(erwartet, ui.auftraege.single().first)
+    }
+
+    @Test
+    fun `B-10 Lockerung durch den Wert - eine PIN genuegt, der Pfad bekommt ihren Nachweis`() {
+        val ui = ui(Richtlinienwahl(Stufe.ALLTAG, zusatz = setOf(Zusatz.UNTERWEGS)))
+        ui.antworten = mutableListOf(Ergebnis.BrauchtFrischePin(setOf(Einstellwerte.STARKE_AUTH)))
+        val vm = EinstellungenViewModel(ui).also { it.laden() }
+        vm.wert(Einstellwerte(starkeAuthStunden = 8))
+        vm.pinEingeben()
+        assertNull("kein zweiter PIN-Dialog", vm.fluss.dialog.value)
+        assertEquals(2, ui.auftraege.size)
+        assertNotNull(ui.auftraege.last().second.nachweis)
+        assertEquals(R.string.werte_gespeichert, vm.stand.value.meldung)
+    }
+
+    @Test
+    fun `B-10 nicht mehr frisch - dann fragt der Dialog wie bisher`() {
+        val ui = ui(Richtlinienwahl(Stufe.ALLTAG, zusatz = setOf(Zusatz.UNTERWEGS)))
+        val vm = EinstellungenViewModel(ui).also { it.laden() }
+        ui.antworten = mutableListOf(Ergebnis.BrauchtFrischePin(setOf(Einstellwerte.STARKE_AUTH)))
+        vm.wert(Einstellwerte(starkeAuthStunden = 8))
+        // Der Nachweis der Wertänderung ist verfallen (≥ 30 s), bevor der Pfad ihn verlangt.
+        ui.antworten.add(0, Ergebnis.BrauchtFrischePin(setOf(Einstellwerte.STARKE_AUTH)))
+        vm.pinEingeben()
+        assertTrue(vm.fluss.dialog.value is Dialogzustand.Pin)
+    }
+
+    @Test
+    fun `B-4 Android lehnt den Wert ab - gespeicherter Wert wird zurueckgenommen, ehrliche Meldung`() {
+        val ui = ui(Richtlinienwahl(Stufe.ALLTAG, zusatz = setOf(Zusatz.UNTERWEGS)))
+        val schritt = Planschritt(Einstellwerte.STARKE_AUTH, an = true, unterstuetzt = true, geraetNoetig = true)
+        ui.antworten = mutableListOf(
+            Ergebnis.Ausgefuehrt(
+                listOf(Schrittbericht(schritt, Schrittergebnis.FEHLER)),
+                sollBestaetigt = false,
+                abbruch = "Setzen fehlgeschlagen",
+            ),
+        )
+        val vm = EinstellungenViewModel(ui).also { it.laden() }
+        vm.wert(Einstellwerte(starkeAuthStunden = 8))
+        vm.pinEingeben()
+        assertEquals(Einstellwerte(), ui.werte)
+        assertEquals(R.string.werte_abgelehnt, vm.stand.value.meldung)
+        assertEquals(1, Schrittzaehlung.aus(checkNotNull(vm.stand.value.ergebnis)).gescheitert)
     }
 
     @Test

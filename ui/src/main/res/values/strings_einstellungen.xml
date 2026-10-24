@@ -8,7 +8,7 @@
     <string name="seite_werte">Maßnahmenwerte</string>
     <string name="zweck_werte">Fristen, Komplexität, Update-Fenster, DNS-Anbieter und Eingabe-Freigabe.</string>
 
-    <string name="einst_grund">Grund</string>
+    <string name="einst_grund">Allgemein</string>
     <string name="einst_darstellung">Darstellung</string>
     <string name="einst_darstellung_wert">folgt dem System (hell oder dunkel)</string>
     <string name="einst_sprache">Sprache</string>
@@ -72,6 +72,8 @@
     <string name="werte_gespeichert">Wert gespeichert.</string>
     <string name="werte_nicht_uebernommen">Gespeichert, aber noch nicht in Kraft – das Gerät hat den Wert nicht (ganz) übernommen.</string>
     <string name="werte_zurueckgenommen">Nichts geändert – der alte Wert gilt weiter.</string>
+    <string name="werte_abgelehnt">Android hat den Wert nicht übernommen – der bisherige Wert gilt weiter.</string>
+    <string name="werte_nicht_unterstuetzt">Gespeichert – diese Richtlinie wird auf diesem Gerät nicht unterstützt.</string>
     <string name="werte_stunden">%1$d h</string>
     <string name="werte_sekunden">%1$d s</string>
     <string name="werte_minuten">%1$d min</string>
@@ -94,8 +96,8 @@
     <string name="frp_id_hinweis">FRP braucht die numerische Google-Konto-ID, nicht die E-Mail-Adresse. Ein Weg (am Computer): im „Google People API Explorer“ die Methode people.get mit resourceName „people/me“ und personFields „metadata“ ausführen – die Zahl unter metadata › sources › id ist die Konto-ID. Vigil kann sie als Geräteeigentümer nicht selbst auslesen.</string>
     <string name="frp_id_feld">Google-Konto-ID (nur Ziffern)</string>
     <string name="frp_speichern">Konto-ID speichern (mit PIN)</string>
-    <string name="frp_wirkt">frp_policy steht im Soll: Vigil setzt den Werksreset-Schutz mit den neuen Konten sofort neu.</string>
-    <string name="frp_wirkt_spaeter">frp_policy steht noch nicht im Soll: Sie wirkt, sobald du die Stufe erneut anwendest oder die Richtlinie unter Schutz › Katalog einschaltest.</string>
+    <string name="frp_wirkt">„Schutz nach dem Zurücksetzen (FRP)“ steht im Soll: Vigil setzt den Werksreset-Schutz mit den neuen Konten sofort neu.</string>
+    <string name="frp_wirkt_spaeter">„Schutz nach dem Zurücksetzen (FRP)“ steht noch nicht im Soll: Die Richtlinie wirkt, sobald du die Stufe erneut anwendest oder die Richtlinie unter Schutz › Katalog einschaltest.</string>
     <!-- 0.9.7 (Offen 22): Anzeige auf dem Sperrbildschirm -->
     <string name="seite_anzeige">Anzeige auf dem Sperrbildschirm</string>
     <string name="zweck_anzeige">Organisationsname und eigener Text, wie sie auf dem gesperrten Gerät erscheinen.</string>

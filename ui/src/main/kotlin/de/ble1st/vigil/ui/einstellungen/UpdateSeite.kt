@@ -33,6 +33,7 @@ import de.ble1st.vigil.kern.update.Regelstand
 import de.ble1st.vigil.kern.update.Updatepruefung
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
+import de.ble1st.vigil.ui.gemeinsam.kernText
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
@@ -197,7 +198,7 @@ private fun Pruefabschnitt(p: Updatepruefung, laeuft: Boolean, installieren: () 
                     Regelstand.OFFEN -> stringResource(R.string.up_offen)
                 }
                 val regel = stringResource(Kerntexte.updateregel(r.regel))
-                val text = Kerntexte.regeltext(r.text)?.let { stringResource(it) } ?: r.text
+                val text = Kerntexte.regeltext(r.text)?.let { stringResource(it) } ?: kernText(r.text)
                 Text("$zeichen $regel: $text", style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -217,9 +218,14 @@ private fun Pruefabschnitt(p: Updatepruefung, laeuft: Boolean, installieren: () 
 private fun ErgebnisAbschnitt(b: Updatebild) {
     if (b.start == null && b.letztes == null) return
     ListenAbschnitt(titel = stringResource(R.string.up_ergebnis)) {
-        b.start?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("up_start")) }
+        // B-7: Ergebnis in der Sprache der Oberfläche; „letztes“ trägt hinten die Zeit „(TT.MM.JJJJ, HH:MM)“.
+        b.start?.let {
+            Text(kernText(it), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("up_start"))
+        }
         b.letztes?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("up_letztes"))
+            val zeit = it.lastIndexOf(" (").takeIf { i -> i > 0 && it.endsWith(")") }
+            val anzeige = zeit?.let { i -> kernText(it.substring(0, i)) + it.substring(i) } ?: kernText(it)
+            Text(anzeige, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("up_letztes"))
         }
     }
 }

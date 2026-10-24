@@ -152,6 +152,7 @@ internal class Paketpfad(
 
     private fun wirken(vorgang: Long, a: Auftrag.Appauftrag): Ergebnis {
         val stand = runCatching { u.apps.lesen() }.getOrNull()
+        entzogenVorher = stand?.entzogen.orEmpty()
         val vorgemerkt = merker(a)
         // Merker vor der Wirkung (nie halb gesetzt ohne Vermerk); scheitert das Schreiben, meldet der Pfad es unten.
         if (stand != null && vorgemerkt.isNotEmpty()) u.apps.schreiben(stand.copy(offen = stand.offen + vorgemerkt))
@@ -166,7 +167,9 @@ internal class Paketpfad(
         val zeilenOk = schritte.map { (paket, ergebnis) ->
             val abw = abweichendeSchluessel.remove(paket)?.let { " – abweichend: ${schluesselText(it)}" }
                 ?: if (androidAbgelehnt.remove(paket)) " – von Android abgelehnt" else ""
-            zeile(vorgang, a, Zeilenart.SCHRITT, ergebnis.name, "$paket ${wirkung(a)}$abw${zusatz(text)}").isSuccess
+            val mit = mitgegeben.remove(paket)?.takeIf { it.isNotEmpty() }
+                ?.let { " – von Android mit zurückgegeben: ${rechteText(it)}" }.orEmpty()
+            zeile(vorgang, a, Zeilenart.SCHRITT, ergebnis.name, "$paket ${wirkung(a)}$abw$mit${zusatz(text)}").isSuccess
         }.all { it }
         val fehler = schritte.firstOrNull { it.second == Schrittergebnis.FEHLER }?.first
         return Ergebnis.Ausgefuehrt(
@@ -249,6 +252,7 @@ internal class Paketpfad(
             runCatching { u.geraet.rechtVerweigert(a.paket, recht) }.getOrNull()
         }
         belegteRechte[a.paket] = ist.filterValues { it == a.entziehen }.keys
+        if (!a.entziehen) mitgegeben[a.paket] = mitZurueckgegeben(a.paket, gewaehlt)
         return listOf(
             a.paket to when {
                 ist.values.all { it == a.entziehen } -> Schrittergebnis.GESETZT
@@ -316,6 +320,25 @@ internal class Paketpfad(
         }
     }
 
+    /**
+     * **B-1 (Emulatortest 23.10.2026):** Android gibt beim Zurückgeben eines Rechts verbundene Rechte mit zurück –
+     * `ACCESS_FINE_LOCATION` auf `DEFAULT` setzt auch `ACCESS_COARSE_LOCATION` auf `DEFAULT` (die Festlegung
+     * `POLICY_FIXED` fällt weg). Vigils Liste „entzogen“ führte COARSE weiter als „von Vigil entzogen“. Jetzt werden
+     * die übrigen entzogenen Rechte des Pakets nach dem Zurückgeben zurückgelesen: was nicht mehr verweigert ist
+     * (`getPermissionGrantState ≠ DENIED`), gilt wie ein zurückgegebenes Recht (verlässt „entzogen“, steht in
+     * „zurückgegeben“ – der Wächter #15 entzieht es nicht erneut). Nicht lesbar ⇒ bleibt stehen. Erteilt wird nie.
+     */
+    private fun mitZurueckgegeben(paket: String, gewaehlt: Set<String>): Set<String> =
+        (entzogenVorher[paket].orEmpty() - gewaehlt).filterTo(sortedSetOf()) { recht ->
+            runCatching { u.geraet.rechtVerweigert(paket, recht) }.getOrNull() == false
+        }
+
+    /** Die Liste „entzogen“ vor der Wirkung (für [mitZurueckgegeben]). */
+    private var entzogenVorher: Map<String, Set<String>> = emptyMap()
+
+    /** Rechte, die Android beim letzten Zurückgeben mit zurückgegeben hat ([mitZurueckgegeben]). */
+    private val mitgegeben = mutableMapOf<String, Set<String>>()
+
     /** Profilschlüssel, die nach dem letzten [browser] nicht im Zielzustand stehen (für die Schrittzeile). */
     private val abweichendeSchluessel = mutableMapOf<String, Set<String>>()
 
@@ -338,7 +361,7 @@ internal class Paketpfad(
             val alt = s.entzogen[a.paket].orEmpty()
             val geaendert = umgestellt.remove(a.paket).orEmpty()
             // Zurückgeben: nur was das Rücklesen als nicht mehr verweigert belegt, verlässt die Liste.
-            val frei = belegteRechte.remove(a.paket).orEmpty()
+            val frei = belegteRechte.remove(a.paket).orEmpty() + mitgegeben[a.paket].orEmpty()
             val neu = if (a.entziehen) alt + geaendert else alt - geaendert - frei
             // Zurückgegeben merkt sich, was der Wächter #15 nicht wieder entziehen darf; ein Entzug hebt es auf.
             val zurueck = s.zurueckgegeben[a.paket].orEmpty()

@@ -44,6 +44,12 @@ enum class Signal {
     AUTOFILL,
     OVERLAY_RECHT,
 
+    /**
+     * B-5: `Settings.Global.AUTO_TIME` geändert (Schalter „Uhrzeit automatisch einstellen“) – Anlass für die sofortige
+     * Wiederherstellung, wenn `auto_time` im Soll ist (`takt/Autozeitwache`).
+     */
+    AUTO_ZEIT,
+
     /** Kennungen (#17): Gerätename, Privates DNS, Captive Portal (Settings.Global). */
     KENNUNG,
 

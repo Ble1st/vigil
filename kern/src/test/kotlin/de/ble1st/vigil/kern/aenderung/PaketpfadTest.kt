@@ -411,6 +411,35 @@ class PaketpfadTest {
     }
 
     @Test
+    fun `B-1 Zurueckgeben - Android gibt FINE und COARSE zusammen zurueck, die Liste folgt dem Geraet`() {
+        val w = welt()
+        val fein = "android.permission.ACCESS_FINE_LOCATION"
+        val grob = "android.permission.ACCESS_COARSE_LOCATION"
+        val kontakte = "android.permission.READ_CONTACTS"
+        w.pakete.verweigert["org.a"] = setOf(fein, grob, kontakte)
+        w.apps.stand = Appstand(entzogen = mapOf("org.a" to setOf(fein, grob, kontakte)))
+        val geraet = object : Paketgeraet by w.pakete {
+            // Wie Android: FINE auf DEFAULT setzt auch COARSE auf DEFAULT (POLICY_FIXED fällt weg).
+            override fun rechte(paket: String, rechte: Set<String>?, entziehen: Boolean): Result<Set<String>> {
+                val r = w.pakete.rechte(paket, rechte, entziehen)
+                if (!entziehen &&
+                    rechte == setOf(fein)) w.pakete.verweigert[paket] = w.pakete.verweigert[paket].orEmpty() - grob
+                return r
+            }
+        }
+        val pfad = Paketpfad(w.protokoll, w.uhr, w.pin, SelbsttestStand { true }, Paketumgebung(geraet, w.apps))
+        val auftrag = Auftrag.Rechte("org.a", setOf(fein), entziehen = false, herkunft = Herkunft.OBERFLAECHE)
+        val e = pfad.ausfuehren(auftrag, Freigabe(w.nachweis()), FaktenQuelle { Beispiele.fakten() })
+        assertTrue((e as Ergebnis.Ausgefuehrt).sollBestaetigt)
+        // COARSE ist nicht mehr „von Vigil entzogen“, sondern zurückgegeben (Wächter #15 entzieht es nicht erneut);
+        // das nicht berührte Recht bleibt entzogen. Erteilt wird nie.
+        assertEquals(mapOf("org.a" to setOf(kontakte)), w.apps.stand.entzogen)
+        assertEquals(mapOf("org.a" to setOf(fein, grob)), w.apps.stand.zurueckgegeben)
+        val schritt = w.protokoll.zeilen.single { it.art == Zeilenart.SCHRITT }
+        assertTrue("mit zurückgegeben: [ACCESS_COARSE_LOCATION]" in schritt.text) { schritt.text }
+    }
+
+    @Test
     fun `Merker steht schon vor der Wirkung im Speicher`() {
         val w = welt()
         var beiWirkung: Set<String>? = null

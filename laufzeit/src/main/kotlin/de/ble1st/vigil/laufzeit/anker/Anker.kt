@@ -243,6 +243,8 @@ class Anker(
             Settings.Global.getUriFor(Settings.Global.ADB_ENABLED) to Signal.ADB,
             Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) to Signal.ENTWICKLEROPTIONEN,
             Settings.Secure.getUriFor(AUTOFILL_DIENST) to Signal.AUTOFILL,
+            // B-5: Schalter „Uhrzeit automatisch einstellen“ (API 35 sperrt ihn für `auto_time` nicht).
+            Settings.Global.getUriFor(Settings.Global.AUTO_TIME) to Signal.AUTO_ZEIT,
         )
 
         /** #17 Kennungen: Settings.Global-Schlüssel mit Beobachter (Bluetooth hat keinen – Bildschirm an holt nach). */

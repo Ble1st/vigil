@@ -72,6 +72,8 @@
     <string name="werte_gespeichert">Value saved.</string>
     <string name="werte_nicht_uebernommen">Saved, but not in effect yet – the device did not (fully) accept the value.</string>
     <string name="werte_zurueckgenommen">Nothing changed – the old value remains in effect.</string>
+    <string name="werte_abgelehnt">Android did not accept the value – the previous value remains in effect.</string>
+    <string name="werte_nicht_unterstuetzt">Saved – this policy is not supported on this device.</string>
     <string name="werte_stunden">%1$d h</string>
     <string name="werte_sekunden">%1$d s</string>
     <string name="werte_minuten">%1$d min</string>
@@ -94,8 +96,8 @@
     <string name="frp_id_hinweis">FRP needs the numeric Google account ID, not the email address. One way (on a computer): in the “Google People API Explorer”, run the people.get method with resourceName “people/me” and personFields “metadata” – the number under metadata › sources › id is the account ID. Vigil cannot read it itself as device owner.</string>
     <string name="frp_id_feld">Google account ID (digits only)</string>
     <string name="frp_speichern">Save account ID (with PIN)</string>
-    <string name="frp_wirkt">frp_policy is in target: Vigil immediately re-applies factory reset protection with the new accounts.</string>
-    <string name="frp_wirkt_spaeter">frp_policy is not in target yet: it takes effect as soon as you apply the level again or enable the policy under Protection › Catalog.</string>
+    <string name="frp_wirkt">“Protection after reset (FRP)” is in target: Vigil immediately re-applies factory reset protection with the new accounts.</string>
+    <string name="frp_wirkt_spaeter">“Protection after reset (FRP)” is not in target yet: it takes effect as soon as you apply the level again or enable the policy under Protection › Catalog.</string>
     <!-- 0.9.7 (open item 22): lock screen display -->
     <string name="seite_anzeige">Lock screen display</string>
     <string name="zweck_anzeige">Organization name and custom text as they appear on the locked device.</string>

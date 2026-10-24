@@ -103,19 +103,30 @@ class Nachweisfluss(
     /** Biometrie für diesen Ablauf ausgeschlossen (M6 Kiosk-Ausstieg: nur PIN oder Wiederherstellungscode). */
     private var ohneBiometrie = false
 
+    /** B-10: einmal versuchen, die eben bestandene PIN als Nachweis zu nutzen, bevor der Dialog erneut fragt. */
+    private var vorab = false
+
     /**
      * Auftrag über den Pfad; Rückfragen erscheinen als [dialog]. [ohneBiometrie]: der PIN-Dialog bietet keine
      * Biometrie an (Kiosk-Ausstieg – ein Angreifer mit dem Gerät könnte einen Finger erzwingen). [ausfuehrer]
      * ersetzt `abh.ausfuehren` (F1: befristete Lockerung durch denselben Änderungspfad); Wort und Nachweis laufen
      * unverändert.
+     *
+     * [vorabNachweis] (B-10, Emulatortest 23.10.2026): der Auftrag folgt unmittelbar auf eine in **diesem** Vorgang
+     * bestandene frische PIN ([mitPin], z. B. Maßnahmenwert speichern). Verlangt der Pfad einen frischen Nachweis,
+     * holt der Fluss ihn **einmal** ohne Dialog (`FrischePin.nachweis` – nur innerhalb von 30 s, gleiche Epoche, nach
+     * Display-aus ungültig; bei fremdem Dienst nur als Einmal-Token). Ist die Eingabe nicht mehr frisch, fragt der
+     * Dialog wie bisher. So verlangt z. B. „FRP-Konto entfernen“ die PIN einmal statt zweimal.
      */
     fun ausfuehren(
         a: Auftrag,
         ohneBiometrie: Boolean = false,
         ausfuehrer: (suspend (Auftrag, Freigabe) -> Ergebnis)? = null,
+        vorabNachweis: Boolean = false,
     ) {
         auftrag = a
         weg = ausfuehrer
+        vorab = vorabNachweis
         this.ohneBiometrie = ohneBiometrie
         pruefer = null
         biometrieAktion = null
@@ -286,7 +297,14 @@ class Nachweisfluss(
             }
             is Ergebnis.BrauchtFrischePin -> {
                 benoetigt = e.ids
-                pinZeigen()
+                val n = if (vorab) abh.nachweisAusstellen(e.ids, a) else null
+                vorab = false
+                if (n != null) {
+                    freigabe = freigabe.copy(nachweis = n)
+                    lauf()
+                } else {
+                    pinZeigen()
+                }
             }
             is Ergebnis.Verweigert -> zustand.value = Dialogzustand.Verweigert(e.codes, e.grund)
             is Ergebnis.Abgebrochen -> zustand.value = Dialogzustand.Verweigert(emptyList(), e.grund)

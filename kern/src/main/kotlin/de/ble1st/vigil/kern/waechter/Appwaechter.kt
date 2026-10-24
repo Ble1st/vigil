@@ -23,6 +23,13 @@ enum class Appquelle {
 
     /** Ein anderer, unbekannter Installer (z. B. Umzugs-App) – bewusst **kein** Sideload (Warden). */
     ANDERE,
+
+    /**
+     * B-2 (Emulatortest 23.10.2026): vorinstallierte System-App (Systemabbild, `FLAG_SYSTEM`) ohne Installer bzw. nur
+     * von Paketinstaller/adb aktualisiert – vorher als „von Hand installiert“ angezeigt. Kein Befund (System-Apps
+     * haben nie Befunde, [AppBewerter]); ein Update über einen App-Store bleibt [STORE].
+     */
+    SYSTEM,
 }
 
 /**

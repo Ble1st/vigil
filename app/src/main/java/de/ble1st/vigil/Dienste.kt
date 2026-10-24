@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import de.ble1st.vigil.daten.Daten
 import de.ble1st.vigil.daten.DatenOrte
@@ -137,6 +138,7 @@ import de.ble1st.vigil.laufzeit.boot.Bootumgebung
 import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
 import de.ble1st.vigil.laufzeit.takt.Abgleichlauf
+import de.ble1st.vigil.laufzeit.takt.Autozeitwache
 import de.ble1st.vigil.laufzeit.takt.Dnswaechter
 import de.ble1st.vigil.laufzeit.takt.EigeneRichtlinien
 import de.ble1st.vigil.laufzeit.takt.Fristlauf
@@ -255,7 +257,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     val pakete: Pakete = Pakete(zugriff)
 
     /** M6: Lock Task und Startbildschirm-Alias des Vigil-Kiosks – nur über den Änderungspfad (`Kioskpfad`). */
-    val lockTask: LockTask = LockTask(app)
+    val lockTask: LockTask = LockTask(app, eigeneRichtlinien::vermerken)
 
     /** M6: Kiosk-Betrieb (#46–#48) – zeigen, fortsetzen, Austritt, Wachhund. */
     val kiosk: Kioskbetrieb by lazy { Kioskbetrieb(this, app) }
@@ -872,6 +874,15 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 eigen = eigeneRichtlinien::eigen,
             ),
         )
+        // B-5: „Uhrzeit automatisch einstellen“ abgeschaltet, `auto_time` im Soll ⇒ sofort Soll-Abgleich (API 35).
+        verteiler.anmelden(
+            Autozeitwache(
+                autoZeitAus = { Settings.Global.getInt(app.contentResolver, Settings.Global.AUTO_TIME, 1) == 0 },
+                imSoll = { AUTO_TIME_ID in daten.soll.lesen().ids },
+                abgleich = { abgleich.laufen() },
+                uhr = uhr,
+            ),
+        )
         // E-59: Kanäle anlegen (ohne Device Owner möglich).
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
         // Betriebsstart (Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte, Export-Erinnerung) erst
@@ -1038,6 +1049,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         val SICHERHEITSPROTOKOLL_ID = KatalogId("security_logging")
         const val BEFUND_INSTALLIEREN = "darf unbekannte Apps installieren"
         val ZERO_TRUST_ID = KatalogId("app_allowlist_suspension")
+
+        /** B-5: „Automatische Zeit erzwingen“ – die Autozeitwache stellt sie nach einem Abschalten sofort her. */
+        val AUTO_TIME_ID = KatalogId("auto_time")
         val BERECHTIGUNGS_ID = KatalogId("permission_guard")
         val GESCHUETZTE_ROLLEN = setOf("SMS", "Telefon", "Startbildschirm")
         val FRP_ID = KatalogId("frp_policy")

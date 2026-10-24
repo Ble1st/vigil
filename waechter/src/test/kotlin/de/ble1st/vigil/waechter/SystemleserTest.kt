@@ -81,5 +81,18 @@ class SystemleserTest {
         assertEquals(Appquelle.SIDELOAD, spiel.quelle)
         assertFalse(spiel.startsymbol)
         assertTrue(apps.getValue("com.android.sys").system)
+        // B-2: vorinstallierte System-App ohne Installer ist „vorinstalliert“, nicht „von Hand installiert“.
+        assertEquals(Appquelle.SYSTEM, apps.getValue("com.android.sys").quelle)
+    }
+
+    @Test
+    fun `B-2 Quelle - System-App ohne Installer vorinstalliert, mit Store-Update Store, Dritt-App unveraendert`() {
+        assertEquals(Appquelle.SYSTEM, AppLeser.quelleVon(system = true, installer = null, datei = false))
+        assertEquals(Appquelle.SYSTEM, AppLeser.quelleVon(true, "com.android.shell", false))
+        assertEquals(Appquelle.STORE, AppLeser.quelleVon(true, "com.android.vending", false))
+        assertEquals(Appquelle.ANDERE, AppLeser.quelleVon(true, "com.example.umzug", false))
+        assertEquals(Appquelle.SIDELOAD, AppLeser.quelleVon(false, null, false))
+        assertEquals(Appquelle.SIDELOAD, AppLeser.quelleVon(false, "com.android.vending", datei = true))
+        assertEquals(Appquelle.STORE, AppLeser.quelleVon(false, "org.fdroid.fdroid", false))
     }
 }

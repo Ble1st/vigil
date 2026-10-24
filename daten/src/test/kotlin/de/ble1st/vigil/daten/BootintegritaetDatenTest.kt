@@ -65,7 +65,7 @@ class BootintegritaetDatenTest {
         assertNull(Attestierungspruefung.integritaetsprobe(kette, ByteArray(32), gepinnt, jetzt).merkmale)
         val spaet = Attestierungspruefung.integritaetsprobe(kette, challenge, gepinnt, tee.notAfter.time + 1)
         assertNull(spaet.merkmale)
-        assertTrue(spaet.fehler.orEmpty().contains("ABGELAUFEN"))
+        assertTrue(spaet.fehler.orEmpty(), spaet.fehler.orEmpty().contains("Zertifikat abgelaufen"))
         val sw = Attestierungspruefung.integritaetsprobe(listOf(software, root), challenge, gepinnt, jetzt)
         assertNull(sw.merkmale)
         assertEquals("Attestierung nicht in Hardware", sw.fehler)

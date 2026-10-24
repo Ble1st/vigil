@@ -37,8 +37,8 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
                 gefaehrlich.getOrPut(angefordert[i]) { gefaehrlich(pm, angefordert[i]) }
             }
             val gewaehrt = gefaehrlicheIdx.filter { i -> gewaehrt(p, i) }.mapTo(sortedSetOf()) { angefordert[it] }
-            val (installer, quelle, herkunft) = quelle(pm, p.packageName)
             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            val (installer, quelle, herkunft) = quelle(pm, p.packageName, system)
             App(
                 paket = p.packageName,
                 name = runCatching { info.loadLabel(pm).toString() }.getOrDefault(p.packageName),
@@ -80,24 +80,24 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
         (p.requestedPermissionsFlags?.getOrNull(i) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
 
     /**
-     * Installer (bzw. Update-Eigentümer) und [Appquelle] (Warden `isSideloadInstaller`); unlesbar ⇒ Sideload. Aus
+     * Installer (bzw. Update-Eigentümer) und [Appquelle] (Warden `isSideloadInstaller`, [quelleVon]); unlesbar ⇒
+     * Sideload (System-App: [Appquelle.SYSTEM]). Aus
      * demselben `InstallSourceInfo` die [Installerherkunft] für den Wächter Installer-Herkunft (16.10.2026) –
      * `originatingPackageName` ist ohne `INSTALL_PACKAGES` meist `null`; unlesbar ⇒ alles `null` (= fremd).
      */
-    private fun quelle(pm: PackageManager, paket: String): Triple<String?, Appquelle, Installerherkunft> =
+    private fun quelle(
+        pm: PackageManager,
+        paket: String,
+        system: Boolean
+    ): Triple<String?, Appquelle, Installerherkunft> =
         runCatching {
             val s = pm.getInstallSourceInfo(paket)
             val installer = s.installingPackageName ?: s.updateOwnerPackageName
             val datei = s.packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
                 s.packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
-            val quelle = when {
-                datei || installer.isNullOrBlank() || installer in VON_HAND -> Appquelle.SIDELOAD
-                installer in STORES -> Appquelle.STORE
-                else -> Appquelle.ANDERE
-            }
             val herkunft = Installerherkunft(s.installingPackageName, s.initiatingPackageName, s.originatingPackageName)
-            Triple(installer, quelle, herkunft)
-        }.getOrDefault(Triple(null, Appquelle.SIDELOAD, Installerherkunft()))
+            Triple(installer, quelleVon(system, installer, datei), herkunft)
+        }.getOrDefault(Triple(null, quelleVon(system, null, false), Installerherkunft()))
 
     companion object {
         private val FLAGS = PackageManager.PackageInfoFlags.of(
@@ -111,6 +111,20 @@ class AppLeser(context: Context) : WaechterLeser<List<App>> {
             ).toLong()
         private val STARTER = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         private const val BEDIENUNGSHILFE = Manifest.permission.BIND_ACCESSIBILITY_SERVICE
+
+        /**
+         * Die [Appquelle] aus Installer und Paketquelle (rein, testbar). **B-2:** Eine System-App (`FLAG_SYSTEM` bzw.
+         * aktualisierte System-App) ohne Installer oder mit Paketinstaller/adb als Installer ist **vorinstalliert**
+         * ([Appquelle.SYSTEM]) – Android trägt für Apps aus dem Systemabbild keinen Installer ein; vorher hieß das „von
+         * Hand installiert“. Ein Store-Installer bleibt [Appquelle.STORE], ein fremder [Appquelle.ANDERE]. Für
+         * Dritt-Apps unverändert (Warden `isSideloadInstaller`).
+         */
+        fun quelleVon(system: Boolean, installer: String?, datei: Boolean): Appquelle = when {
+            system && (installer.isNullOrBlank() || installer in VON_HAND) -> Appquelle.SYSTEM
+            datei || installer.isNullOrBlank() || installer in VON_HAND -> Appquelle.SIDELOAD
+            installer in STORES -> Appquelle.STORE
+            else -> Appquelle.ANDERE
+        }
 
         /** Installer für „APK von Hand“: System-Paketinstaller und adb (Warden `MANUAL_INSTALLERS`). */
         val VON_HAND: Set<String> =

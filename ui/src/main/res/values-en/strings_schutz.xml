@@ -29,6 +29,10 @@
     <string name="schutz_vorschau_pin">Loosening requires your PIN.</string>
     <string name="schutz_anwenden">Apply</string>
     <string name="schutz_ergebnis">Applied steps: %1$d · not confirmed: %2$d</string>
+    <string name="schutz_ergebnis_gescheitert">failed: %1$d</string>
+    <string name="schutz_ergebnis_nicht_unterstuetzt">not supported on this device: %1$d</string>
+    <string name="schutz_ergebnis_nicht_ausgefuehrt">not run: %1$d</string>
+    <string name="schutz_ergebnis_abbruch">Stopped after the failure: the remaining steps did not run. The target reconciliation tries them again.</string>
     <string name="schutz_abgebrochen">Nothing changed.</string>
     <string name="schutz_einzelschalter">Individual switches</string>
     <string name="schutz_alle_richtlinien">All policies</string>

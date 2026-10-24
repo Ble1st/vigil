@@ -25,6 +25,7 @@ import de.ble1st.vigil.design.komponenten.ListenAbschnitt
 import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.AuswegBewerter
 import de.ble1st.vigil.kern.waechter.Auswegbefund
@@ -35,6 +36,8 @@ import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.gemeinsam.anzeigename
+import de.ble1st.vigil.ui.gemeinsam.kernText
+import de.ble1st.vigil.ui.gemeinsam.oder
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import java.time.Instant
 import java.time.ZoneId
@@ -148,7 +151,7 @@ private fun AuswegDetail(b: Auswegbefund?) {
                 Auswegzustand.FEHLT -> R.string.w_ausweg_fehlt
                 else -> R.string.w_ausweg_unlesbar
             }
-            val grund = b.gruende[a]?.let { " – $it" }.orEmpty()
+            val grund = b.gruende[a]?.let { " – ${kernText(it)}" }.orEmpty()
             Text(
                 "${stringResource(Kerntexte.ausweg(a))}: ${stringResource(wort)}$grund",
                 style = MaterialTheme.typography.bodyLarge,
@@ -162,7 +165,7 @@ private fun AuswegDetail(b: Auswegbefund?) {
     if (b.maengel.isNotEmpty()) {
         val tag = Modifier.testTag("ausweg_maengel")
         ListenAbschnitt(titel = stringResource(R.string.w_auswege_maengel), modifier = tag) {
-            b.maengel.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            b.maengel.forEach { Text(kernText(it), style = MaterialTheme.typography.bodyLarge) }
         }
     }
 }
@@ -171,7 +174,8 @@ private fun AuswegDetail(b: Auswegbefund?) {
 @Composable
 private fun AutoRevokeDetail(text: String?) {
     ListenAbschnitt(titel = stringResource(R.string.w_ar_titel), modifier = Modifier.testTag("auto_revoke")) {
-        Text(text ?: stringResource(R.string.w_zustand_ar_unlesbar), style = MaterialTheme.typography.bodyLarge)
+        val anzeige = text?.let { kernText(it) } ?: stringResource(R.string.w_zustand_ar_unlesbar)
+        Text(anzeige, style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(R.string.w_ar_erklaerung), style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -214,7 +218,7 @@ fun Pruefzeile(g: Gesundheitseintrag, w: Waechter) {
     if (grund != null) {
         StatusBadge(
             stufe = StatusStufe.AUSFALL,
-            text = stringResource(R.string.w_ausfall, grund, zeit(g.ausfallSeitWandMs)),
+            text = stringResource(R.string.w_ausfall, kernText(grund), zeit(g.ausfallSeitWandMs)),
             modifier = Modifier.testTag("ausfall_${w.name}"),
         )
     } else {
@@ -311,7 +315,8 @@ private fun Grundlinie(z: WaechterZustand, w: Waechter) {
             if (i > 0) Trennlinie()
             val name = g.namen[schluessel]
             Column(Modifier.fillMaxWidth().padding(vertical = VigilAbstand.xs)) {
-                val anzeige = name ?: schluessel
+                // B-7: deutsche Schlüssel und Namen (Rollen, Phasen, Displaysperre, Kennungen) übersetzt anzeigen.
+                val anzeige = Grundlinientexte.anzeige(w, schluessel, name)
                 Text(
                     if (gemeldet) stringResource(R.string.w_gemeldet_eintrag, anzeige) else anzeige,
                     style = MaterialTheme.typography.bodyMedium,
@@ -337,7 +342,10 @@ private fun LetzteEreignisse(z: WaechterZustand, w: Waechter) {
             if (i > 0) Trennlinie()
             Column(Modifier.fillMaxWidth().padding(vertical = VigilAbstand.xs)) {
                 Text("#${k.n} · ${zeit(k.wandMs)}", style = MaterialTheme.typography.labelLarge)
-                Text(text, style = MaterialTheme.typography.bodyMedium)
+                // B-7: Ereignisse mit ihrem Meldungstitel (nie der Enum-Name), Befunde und Sicherheitszeilen übersetzt.
+                val ereignis = Eintraege.alsEreignis(k)
+                val anzeige = ereignis?.let { Kerntexte.meldetitel(it).oder(text) } ?: kernText(text)
+                Text(anzeige, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.ui.R
@@ -181,6 +182,58 @@ object Kerntexte {
             if (e.nutzlast[RICHTUNG] == "hinzu") R.string.kt_mt_bluetooth_hinzu else R.string.kt_mt_bluetooth_weg,
         )
         Ereignisart.TRACKER_NEU -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_tracker_neu, it) }
+    }
+
+    /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // ein Zweig je Tag, bewusst ohne else
+    @StringRes
+    fun sicherheitstag(t: Sicherheitstag): Int = when (t) {
+        Sicherheitstag.ADB_SHELL_INTERACTIVE -> R.string.kt_st_adb_shell_interactive
+        Sicherheitstag.ADB_SHELL_CMD -> R.string.kt_st_adb_shell_cmd
+        Sicherheitstag.SYNC_RECV_FILE -> R.string.kt_st_sync_recv_file
+        Sicherheitstag.SYNC_SEND_FILE -> R.string.kt_st_sync_send_file
+        Sicherheitstag.APP_PROCESS_START -> R.string.kt_st_app_process_start
+        Sicherheitstag.KEYGUARD_DISMISSED -> R.string.kt_st_keyguard_dismissed
+        Sicherheitstag.KEYGUARD_DISMISS_AUTH_ATTEMPT -> R.string.kt_st_keyguard_dismiss_auth_attempt
+        Sicherheitstag.KEYGUARD_SECURED -> R.string.kt_st_keyguard_secured
+        Sicherheitstag.OS_STARTUP -> R.string.kt_st_os_startup
+        Sicherheitstag.OS_SHUTDOWN -> R.string.kt_st_os_shutdown
+        Sicherheitstag.LOGGING_STARTED -> R.string.kt_st_logging_started
+        Sicherheitstag.LOGGING_STOPPED -> R.string.kt_st_logging_stopped
+        Sicherheitstag.MEDIA_MOUNT -> R.string.kt_st_media_mount
+        Sicherheitstag.MEDIA_UNMOUNT -> R.string.kt_st_media_unmount
+        Sicherheitstag.PASSWORD_CHANGED -> R.string.kt_st_password_changed
+        Sicherheitstag.PASSWORD_EXPIRATION_SET -> R.string.kt_st_password_expiration_set
+        Sicherheitstag.PASSWORD_COMPLEXITY_SET -> R.string.kt_st_password_complexity_set
+        Sicherheitstag.MAX_SCREEN_LOCK_TIMEOUT_SET -> R.string.kt_st_max_screen_lock_timeout_set
+        Sicherheitstag.MAX_PASSWORD_ATTEMPTS_SET -> R.string.kt_st_max_password_attempts_set
+        Sicherheitstag.KEYGUARD_DISABLED_FEATURES_SET -> R.string.kt_st_keyguard_disabled_features_set
+        Sicherheitstag.REMOTE_LOCK -> R.string.kt_st_remote_lock
+        Sicherheitstag.WIPE_FAILURE -> R.string.kt_st_wipe_failure
+        Sicherheitstag.KEY_GENERATED -> R.string.kt_st_key_generated
+        Sicherheitstag.KEY_IMPORT -> R.string.kt_st_key_import
+        Sicherheitstag.KEY_DESTRUCTION -> R.string.kt_st_key_destruction
+        Sicherheitstag.CERT_AUTHORITY_INSTALLED -> R.string.kt_st_cert_authority_installed
+        Sicherheitstag.CERT_AUTHORITY_REMOVED -> R.string.kt_st_cert_authority_removed
+        Sicherheitstag.USER_RESTRICTION_ADDED -> R.string.kt_st_user_restriction_added
+        Sicherheitstag.USER_RESTRICTION_REMOVED -> R.string.kt_st_user_restriction_removed
+        Sicherheitstag.CAMERA_POLICY_SET -> R.string.kt_st_camera_policy_set
+        Sicherheitstag.PASSWORD_COMPLEXITY_REQUIRED -> R.string.kt_st_password_complexity_required
+        Sicherheitstag.WIFI_CONNECTION -> R.string.kt_st_wifi_connection
+        Sicherheitstag.WIFI_DISCONNECTION -> R.string.kt_st_wifi_disconnection
+        Sicherheitstag.BLUETOOTH_CONNECTION -> R.string.kt_st_bluetooth_connection
+        Sicherheitstag.BLUETOOTH_DISCONNECTION -> R.string.kt_st_bluetooth_disconnection
+        Sicherheitstag.PACKAGE_INSTALLED -> R.string.kt_st_package_installed
+        Sicherheitstag.PACKAGE_UPDATED -> R.string.kt_st_package_updated
+        Sicherheitstag.PACKAGE_UNINSTALLED -> R.string.kt_st_package_uninstalled
+        Sicherheitstag.CERT_VALIDATION_FAILURE -> R.string.kt_st_cert_validation_failure
+        Sicherheitstag.KEY_INTEGRITY_VIOLATION -> R.string.kt_st_key_integrity_violation
+        Sicherheitstag.CRYPTO_SELF_TEST_COMPLETED -> R.string.kt_st_crypto_self_test_completed
+        Sicherheitstag.BACKUP_SERVICE_TOGGLED -> R.string.kt_st_backup_service_toggled
+        Sicherheitstag.NFC_ENABLED -> R.string.kt_st_nfc_enabled
+        Sicherheitstag.NFC_DISABLED -> R.string.kt_st_nfc_disabled
+        Sicherheitstag.PASSWORD_HISTORY_LENGTH_SET -> R.string.kt_st_password_history_length_set
+        Sicherheitstag.LOG_BUFFER_SIZE_CRITICAL -> R.string.kt_st_log_buffer_size_critical
     }
 
     /** Tracker-Kategorie (16.10.2026); deutsch = `Trackerkategorie.titel`. */

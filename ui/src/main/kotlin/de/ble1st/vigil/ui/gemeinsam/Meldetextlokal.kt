@@ -1,0 +1,147 @@
+package de.ble1st.vigil.ui.gemeinsam
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.HERKUNFT
+import de.ble1st.vigil.kern.ereignis.MINUTEN
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.RICHTUNG
+import de.ble1st.vigil.kern.ereignis.ROLLE
+import de.ble1st.vigil.kern.ereignis.SCHRITT
+import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.ui.R
+
+/**
+ * **„Was ist passiert“ und „Was tun“ einer Meldung in der Sprache der Oberfläche** (B-7, Emulatortest 23.10.2026):
+ * `:kern/Meldetexte` liefert beide nur deutsch. Hier dieselbe Auswahl je [Ereignisart] mit String-Ressourcen
+ * (`strings_meldetexte.xml`, de = wörtlich der Kern-Text – `MeldetextlokalTest` vergleicht beide für jede Art);
+ * Werte aus der Nutzlast (App-Name, Rolle, Anzahl) gehen als Argument hinein, ein freier Text der Nutzlast über
+ * [Kernuebersetzung]. Vollständiges `when` ohne `else`: eine neue Ereignisart bricht den Bau, bis sie Texte hat.
+ */
+object Meldetextlokal {
+    /** Der Text „Was ist passiert“; [t] übersetzt eine Ressource mit Argumenten, [kern] einen freien Kern-Text. */
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // ein Zweig je Ereignisart, bewusst ohne else
+    fun text(e: Ereignis, t: (Int, Array<out Any>) -> String, kern: (String) -> String): String {
+        val n = e.nutzlast
+        val app = t(R.string.mx_app_name, arrayOf(n[NAME] ?: t(R.string.mx_eine_app_roh, emptyArray())))
+        fun r(res: Int, vararg a: Any) = t(res, a)
+        fun frei(fallback: Int, vararg a: Any) = n[TEXT]?.let(kern) ?: r(fallback, *a)
+        return when (e.art) {
+            Ereignisart.BEDIENUNGSHILFE_NEU -> r(R.string.mx_bedienungshilfe_neu, app)
+            Ereignisart.ZUGRIFF_NEU -> r(R.string.mx_zugriff_neu, app)
+            Ereignisart.GERAETEADMIN_NEU -> r(R.string.mx_geraeteadmin_neu, app)
+            Ereignisart.AUTOFILL_NEU -> r(R.string.mx_autofill_neu, app)
+            Ereignisart.OVERLAY_NEU -> r(R.string.mx_overlay_neu, app)
+            Ereignisart.APP_AUFFAELLIG ->
+                r(R.string.mx_satz, app, n[BEFUND]?.let(kern) ?: r(R.string.mx_ist_auffaellig))
+            Ereignisart.ADB_AN -> r(R.string.mx_adb_an)
+            Ereignisart.NUTZER_CA_NEU -> r(R.string.mx_nutzer_ca_neu, n[NAME] ?: r(R.string.mx_eine_app_roh))
+            Ereignisart.SICHERHEITSPROTOKOLL -> r(
+                R.string.mx_sicherheitsprotokoll,
+                n[TEXT]?.let(kern) ?: r(R.string.mx_auffaelliger_eintrag),
+                n[HERKUNFT]?.let(kern) ?: r(R.string.mx_laufend),
+            )
+            Ereignisart.STANDARD_APP_GEAENDERT ->
+                r(R.string.mx_standard_app, n[ROLLE]?.let(kern) ?: r(R.string.mx_eine_rolle), app)
+            Ereignisart.KENNUNG_GEAENDERT -> r(R.string.mx_punkt, frei(R.string.mx_kennung_geaendert))
+            Ereignisart.KONTO_GEAENDERT -> if (n[RICHTUNG] == "hinzu") {
+                r(R.string.mx_konto_hinzu, n[NAME] ?: r(R.string.mx_unbekannt))
+            } else {
+                r(R.string.mx_konto_weg, n[NAME] ?: r(R.string.mx_ein_konto))
+            }
+            Ereignisart.DATENTRAEGER_EIN -> r(R.string.mx_punkt, frei(R.string.mx_datentraeger_ein))
+            Ereignisart.DATENTRAEGER_AUS -> r(R.string.mx_punkt, frei(R.string.mx_datentraeger_aus))
+            Ereignisart.UHR_VERSTELLT -> r(R.string.mx_punkt, frei(R.string.mx_uhr_verstellt))
+            Ereignisart.SOLL_ABWEICHUNG ->
+                r(R.string.mx_soll_abweichung, n["reparatur"]?.let(kern) ?: r(R.string.mx_geprueft))
+            Ereignisart.USB_BEI_SPERRE -> r(R.string.mx_usb_bei_sperre)
+            Ereignisart.PROTOKOLL_BRUCH -> r(R.string.mx_protokoll_bruch)
+            Ereignisart.FEHLVERSUCH -> frei(R.string.mx_fehlversuch, n[ANZAHL].toString())
+            Ereignisart.FEHLVERSUCHE_SCHWELLE -> frei(R.string.mx_fehlversuche_schwelle, n[ANZAHL].toString())
+            Ereignisart.DISPLAYSPERRE_SCHWAECHER -> frei(R.string.mx_displaysperre_schwaecher)
+            Ereignisart.BIOMETRIE_NEU -> frei(R.string.mx_biometrie_neu)
+            Ereignisart.ABGESICHERTER_START -> frei(R.string.mx_abgesicherter_start)
+            Ereignisart.UNERWARTETER_NEUSTART -> frei(R.string.mx_unerwarteter_neustart)
+            Ereignisart.SIM_ENTNOMMEN_GESPERRT -> frei(R.string.mx_sim_entnommen)
+            Ereignisart.OFFLINE_SEIT -> frei(R.string.mx_offline_seit, n[MINUTEN] ?: "?")
+            Ereignisart.NOTFALL_PIN -> r(R.string.mx_notfall_pin)
+            Ereignisart.BILDSCHIRM_AUS -> zustandswechsel(R.string.mx_titel_bildschirm_aus, e, t, kern)
+            Ereignisart.ENTSPERRT -> zustandswechsel(R.string.mx_titel_entsperrt, e, t, kern)
+            Ereignisart.GESTARTET -> zustandswechsel(R.string.mx_titel_gestartet, e, t, kern)
+            Ereignisart.LEIHNUTZER ->
+                r(if (n[SCHRITT] == "angelegt") R.string.mx_leihnutzer_angelegt else R.string.mx_leihnutzer_gestartet)
+            Ereignisart.INSTALLER_AUFFAELLIG ->
+                r(R.string.mx_satz, app, n[BEFUND]?.let(kern) ?: r(R.string.mx_unbekannte_quelle))
+            Ereignisart.BLUETOOTH_KOPPLUNG -> if (n[RICHTUNG] == "hinzu") {
+                frei(R.string.mx_bluetooth_hinzu)
+            } else {
+                frei(R.string.mx_bluetooth_weg)
+            }
+            Ereignisart.TRACKER_NEU -> r(R.string.mx_tracker_neu, app, n[TEXT]?.let(kern) ?: r(R.string.mx_siehe_scan))
+        }
+    }
+
+    /** „Was tun“ je Art (feste Texte). */
+    @Suppress("CyclomaticComplexMethod") // ein Zweig je Ereignisart, bewusst ohne else
+    fun wasTun(e: Ereignis): Int = when (e.art) {
+        Ereignisart.BEDIENUNGSHILFE_NEU -> R.string.mx_tun_bedienungshilfe_neu
+        Ereignisart.ZUGRIFF_NEU -> R.string.mx_tun_zugriff_neu
+        Ereignisart.GERAETEADMIN_NEU -> R.string.mx_tun_geraeteadmin_neu
+        Ereignisart.AUTOFILL_NEU -> R.string.mx_tun_autofill_neu
+        Ereignisart.OVERLAY_NEU -> R.string.mx_tun_overlay_neu
+        Ereignisart.APP_AUFFAELLIG -> R.string.mx_tun_app_auffaellig
+        Ereignisart.ADB_AN -> R.string.mx_tun_adb_an
+        Ereignisart.NUTZER_CA_NEU -> R.string.mx_tun_nutzer_ca_neu
+        Ereignisart.SICHERHEITSPROTOKOLL -> R.string.mx_tun_sicherheitsprotokoll
+        Ereignisart.STANDARD_APP_GEAENDERT -> R.string.mx_tun_standard_app
+        Ereignisart.KENNUNG_GEAENDERT -> R.string.mx_tun_kennung
+        Ereignisart.KONTO_GEAENDERT ->
+            if (e.nutzlast[RICHTUNG] == "hinzu") R.string.mx_tun_konto_hinzu else R.string.mx_tun_konto_weg
+        Ereignisart.DATENTRAEGER_EIN -> R.string.mx_tun_datentraeger_ein
+        Ereignisart.DATENTRAEGER_AUS -> R.string.mx_tun_datentraeger_aus
+        Ereignisart.UHR_VERSTELLT -> R.string.mx_tun_uhr
+        Ereignisart.SOLL_ABWEICHUNG -> R.string.mx_tun_soll_abweichung
+        Ereignisart.USB_BEI_SPERRE -> R.string.mx_tun_usb_bei_sperre
+        Ereignisart.PROTOKOLL_BRUCH -> R.string.mx_tun_protokoll_bruch
+        Ereignisart.FEHLVERSUCH -> R.string.mx_tun_fehlversuch
+        Ereignisart.FEHLVERSUCHE_SCHWELLE -> R.string.mx_tun_fehlversuche_schwelle
+        Ereignisart.DISPLAYSPERRE_SCHWAECHER -> R.string.mx_tun_displaysperre
+        Ereignisart.BIOMETRIE_NEU -> R.string.mx_tun_biometrie
+        Ereignisart.ABGESICHERTER_START -> R.string.mx_tun_abgesicherter_start
+        Ereignisart.UNERWARTETER_NEUSTART -> R.string.mx_tun_unerwarteter_neustart
+        Ereignisart.SIM_ENTNOMMEN_GESPERRT -> R.string.mx_tun_sim
+        Ereignisart.OFFLINE_SEIT -> R.string.mx_tun_offline
+        Ereignisart.NOTFALL_PIN -> R.string.mx_tun_notfall_pin
+        Ereignisart.BILDSCHIRM_AUS, Ereignisart.ENTSPERRT, Ereignisart.GESTARTET -> R.string.mx_tun_nichts
+        Ereignisart.LEIHNUTZER -> R.string.mx_tun_leihnutzer
+        Ereignisart.INSTALLER_AUFFAELLIG -> R.string.mx_tun_installer
+        Ereignisart.BLUETOOTH_KOPPLUNG ->
+            if (e.nutzlast[RICHTUNG] == "hinzu") R.string.mx_tun_bluetooth_hinzu else R.string.mx_tun_bluetooth_weg
+        Ereignisart.TRACKER_NEU -> R.string.mx_tun_tracker
+    }
+
+    private fun zustandswechsel(
+        titel: Int,
+        e: Ereignis,
+        t: (Int, Array<out Any>) -> String,
+        kern: (String) -> String,
+    ): String = t(R.string.mx_zustandswechsel, arrayOf(t(titel, emptyArray()), kern(e.quelle)))
+}
+
+/** „Was ist passiert“ in der Sprache der Oberfläche (Deutsch: wörtlich `Meldetexte.fuer(e).text`). */
+@Suppress("SpreadOperator") // getString nimmt die Werte nur als vararg
+@Composable
+fun meldungText(e: Ereignis): String {
+    val k = LocalResources.current
+    val kern = Kernuebersetzung.uebersetzer()
+    return Meldetextlokal.text(e, { res, a -> k.getString(res, *a) }, kern)
+}
+
+/** „Was tun“ in der Sprache der Oberfläche (Deutsch: wörtlich `Meldetexte.fuer(e).wasTun`). */
+@Composable
+fun meldungWasTun(e: Ereignis): String = stringResource(Meldetextlokal.wasTun(e))

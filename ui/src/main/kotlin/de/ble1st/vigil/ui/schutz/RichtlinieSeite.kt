@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -37,6 +38,7 @@ import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.frist.FristListe
 import de.ble1st.vigil.ui.frist.FristViewModel
 import de.ble1st.vigil.ui.frist.Fristwahl
+import de.ble1st.vigil.ui.gemeinsam.Ergebnisband
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 
 /** Richtlinien-Detail mit ViewModel. */
@@ -105,7 +107,9 @@ fun RichtlinieInhalt(
             Wertzeile(stringResource(R.string.rl_kennung), r.id.wert, code = true)
             Wertzeile(stringResource(R.string.rl_bereich), stringResource(bereich(r.zuordnung)))
             Wertzeile(stringResource(R.string.rl_umsetzung), stringResource(wirkung(r.wirkung)))
-            t?.let { Text(it.api, style = VigilTypo.code) }
+            // B-7: deutsche Wörter der API-Herkunft („App-Logik“, „bzw.“) in der Sprache der Oberfläche.
+            val res = LocalResources.current
+            t?.let { Text(Richtlinientexte.anzeige(it.api, res::getString), style = VigilTypo.code) }
             Wertzeile(stringResource(R.string.rl_risiko), stringResource(risiko(r.risiko)))
             Text(pruefregelText(r), style = MaterialTheme.typography.bodyMedium)
         }
@@ -142,12 +146,8 @@ private fun Stand(
     val s = Standzeile.aus(lage, r.id)
     VigilKarte {
         Wertzeile(stringResource(R.string.rl_stand), standText(s))
-        z.ergebnis?.let { e ->
-            Text(
-                stringResource(R.string.schutz_ergebnis, e.schritte.size, e.abweichungen.size),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        // B-4: gescheiterte und nicht unterstützte Schritte getrennt, nie als „angewendet“.
+        z.ergebnis?.let { Ergebnisband(it) }
         if (z.abgebrochen) Text(stringResource(R.string.schutz_abgebrochen), style = MaterialTheme.typography.bodyLarge)
     }
     val knopf = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("rl_schalter")

@@ -26,6 +26,8 @@
     <string name="zweck_pin_vergessen">Neue PIN mit einem Wiederherstellungscode setzen; der Code wird verbraucht.</string>
     <string name="pin_code">Einen deiner Wiederherstellungscodes eingeben</string>
     <string name="pin_code_ungueltig">So sieht ein Code nicht aus (XXXX-XXXX).</string>
+    <string name="pin_code_prueft">Wird geprüft …</string>
+    <string name="pin_code_prueft_text">Der Code wird geprüft. Das kann einige Sekunden dauern.</string>
     <string name="pin_neu_gesetzt">Neue PIN gesetzt. Der Code ist verbraucht – noch gültige Codes: %1$d.</string>
     <string name="pin_code_falsch">Der Code passt nicht (Fehlversuche: %1$d). Bitte erneut eingeben.</string>
     <string name="pin_code_keine">Es gibt keine gültigen Wiederherstellungscodes mehr.</string>

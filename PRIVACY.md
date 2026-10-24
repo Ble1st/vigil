@@ -27,6 +27,7 @@ Privates Projekt (`de.ble1st.vigil`). Kontakt über das Repository.
 | Installer-Herkunft und Tracker-Scan (Wächter) | Apps aus unbekannten Quellen, Installer-Wechsel und Tracker-Bibliotheken erkennen | je installierter Nutzer-App der Paketname des installierenden, anstoßenden und Ursprungs-Installers sowie die IDs gefundener Tracker-Signaturen und der Prüfstand (Aktualisierungszeit, gekürzter Signaturdigest); lokal in `waechter/grundlinien.json`, nie übertragen |
 | Gekoppelte Bluetooth-Geräte (Wächter Bluetooth-Kopplung) | neue Kopplungen erkennen | nur ein gesalzener Prüfwert der Geräteadresse – weder Adresse noch Name; angezeigt wird eine 8-stellige Kurzkennung |
 | Anzeige auf dem Sperrbildschirm (Experte, Standard **aus**): Organisationsname, eigener Sperrbildschirm-Text (seit 0.9.7) | von dir eingegebener Text, den Vigil am Gerät setzt und wiederherstellt | Klartext **nur** im Soll-Speicher (`zustand/werte.json`, intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert (Länge + HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Text |
+| Fehlversuche an der Vigil-PIN und an Wiederherstellungscodes (seit 1.0.4) | Rateversuche an Vigils Schutz sichtbar machen | Protokollzeile mit Weg (PIN oder Code), Zähler und Sperrfrist – nie die Eingabe, nie ihre Länge |
 | Zeitstempel, Wächter-Zustände, Gesundheit | Protokoll, Lagebericht, Wochenbericht | – |
 
 **Nie verarbeitet:** PINs und Wiederherstellungscodes (nur gehashte Werte, PBKDF2-HMAC-SHA256 mit

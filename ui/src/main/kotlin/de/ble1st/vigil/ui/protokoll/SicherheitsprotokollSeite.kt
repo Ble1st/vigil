@@ -39,6 +39,7 @@ import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -276,7 +277,9 @@ private fun Zeile(s: Sicherheitszeile) {
             )
         }
         Text(
-            tag?.titel ?: stringResource(R.string.sp_tag_unbekannt, s.eintrag.tag),
+            // B-7: Tag-Titel in der Sprache der Oberfläche (deutsch = Sicherheitstag.titel).
+            tag?.let { stringResource(Kerntexte.sicherheitstag(it)) }
+                ?: stringResource(R.string.sp_tag_unbekannt, s.eintrag.tag),
             style = MaterialTheme.typography.titleSmall,
         )
         Text(

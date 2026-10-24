@@ -1,6 +1,11 @@
 # Stand Vigil
 
-**Kurzstatus (18.10.2026):** Version **1.0.3** (versionCode 25; Update-Probe 1.0.3-probe, vc 26; 1.0.3 gibt entzogene Sensorrechte mit PIN zurück (`DEFAULT`, nie `GRANTED`, E-112) und der Berechtigungs-Wächter entzieht zurückgegebene Rechte nicht erneut; 1.0.2 behebt hängende Restriktionen `no_change_wifi_state`/`no_config_mobile_networks` nach Netzweg-Freigabe beim Herunterfahren – am Core-M6 WLAN und Mobilfunk-Einstellungen gesperrt; 1.0.0/vc 22 am 16.10.2026 mit Feature-Runde 2, 1.0.1 mit den Befunden N-1…N-4 aus Emulatortest Runde 3 – Kamera-Doppelkennung, Besitz-Abbildung `wifi_state`, Boot-Nachprüfung der Diebstahl-Sperre, Schonfrist `accessibility_ime_allowlist`, Anzeigepaket gemeinsamer UID; Prüfung der Fixes am Core-M6 durch den Nutzer, Details `CHANGELOG.md` „1.0.1“), Meilenstein **M7
+**Kurzstatus (24.10.2026):** Version **1.0.4** (versionCode 26; Update-Probe 1.0.4-probe, vc 27): Befunde des
+Emulatortests vom 23.10.2026 (`GERAETETEST-EMULATOR-2026-10-23.md`, B-1…B-10) behoben – Ergebnis-Band trennt
+Gescheitertes, automatische Zeit wird auf API 35 sofort wiederhergestellt (`Autozeitwache`, echte Sperre bleibt
+`config_date_time`; am Core-M6 prüfen), eigene Kiosk-/Zeit-Rückrufe still, Anzeige-Übersetzung der Kern-Texte
+(`Kernuebersetzung`, Rest siehe CHANGELOG 1.0.4), große Schrift, FRP mit einer PIN, Fehlversuche der Vigil-PIN im
+Protokoll; **nicht** am Emulator nachgeprüft. **Vorher (18.10.2026):** Version **1.0.3** (versionCode 25; Update-Probe 1.0.3-probe, vc 26; 1.0.3 gibt entzogene Sensorrechte mit PIN zurück (`DEFAULT`, nie `GRANTED`, E-112) und der Berechtigungs-Wächter entzieht zurückgegebene Rechte nicht erneut; 1.0.2 behebt hängende Restriktionen `no_change_wifi_state`/`no_config_mobile_networks` nach Netzweg-Freigabe beim Herunterfahren – am Core-M6 WLAN und Mobilfunk-Einstellungen gesperrt; 1.0.0/vc 22 am 16.10.2026 mit Feature-Runde 2, 1.0.1 mit den Befunden N-1…N-4 aus Emulatortest Runde 3 – Kamera-Doppelkennung, Besitz-Abbildung `wifi_state`, Boot-Nachprüfung der Diebstahl-Sperre, Schonfrist `accessibility_ime_allowlist`, Anzeigepaket gemeinsamer UID; Prüfung der Fixes am Core-M6 durch den Nutzer, Details `CHANGELOG.md` „1.0.1“), Meilenstein **M7
 Betriebsreife am Emulator abgeschlossen**; letzte Arbeit: 0.9.4–0.9.7 (E-111 Privates DNS, Bugfind H1/M1–M7/N1–N24,
 API-35-Fix `auto_time`, Anzeige auf dem Sperrbildschirm = Offen 22 umgesetzt, Verhalten am echten Gerät noch ungeprüft). Nächster Schritt **M9** (Release 1.0, Core-M6-Provisionierung) – Details je Stand unter
 „Offen“ und „Nächste Schritte“ am Ende, ausführliche Chronik direkt darunter, Erledigtes unter „Erledigt“.
@@ -129,6 +134,16 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulatortest 23.10.2026 (B-1…B-10 und Hinweise) – Version 1.0.4 – 24.10.2026
+
+- Details, Begründungen und Tests: `CHANGELOG.md` „1.0.4“; Prüfanweisungen für den Nachtest:
+  `GERAETETEST-EMULATOR-2026-10-23.md`, Abschnitt „Umsetzung in 1.0.4“.
+- **Bewusst nicht geändert:** Teilabbruch des Änderungspfads nach dem ersten Fehler (Konzept §4.4, Aenderungen.kt
+  Schritt 8); keine `auto_time`-Sperre über `setAutoTimeRequired(true)` (wäre `config_date_time`); Protokoll-Seite und
+  übrige Kern-Texte ohne Vorlage bleiben deutsch (ENTSCHEIDUNGEN Nr. 22/23, Restliste im CHANGELOG).
+- **Neu am Core-M6 zu prüfen:** Autozeitwache (Schalter „Uhrzeit automatisch einstellen“ abschalten ⇒ sofort wieder an,
+  `SOLL_ABWEICHUNG`), `config_date_time` bleibt nach „auto_time aus“ gesetzt.
 
 ### F2 Smart Lock / Trust Agents sperren – Unveröffentlicht
 

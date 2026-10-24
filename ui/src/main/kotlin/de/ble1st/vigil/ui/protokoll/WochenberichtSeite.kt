@@ -29,6 +29,8 @@ import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.bericht.Berichtsform
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
+import de.ble1st.vigil.ui.gemeinsam.kernText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -128,14 +130,15 @@ private fun Bericht(b: Berichtsform) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
-        StatusBadge(if (b.auffaellig) StatusStufe.WARNUNG else StatusStufe.OK, text = b.kopfzeile)
+        StatusBadge(if (b.auffaellig) StatusStufe.WARNUNG else StatusStufe.OK, text = kernText(b.kopfzeile))
         if (b.vonHand) Text(stringResource(R.string.wb_von_hand), style = MaterialTheme.typography.bodyMedium)
     }
+    val k = Kernuebersetzung.uebersetzer()
     b.abschnitte.forEach { a ->
-        ListenAbschnitt(titel = a.titel) {
+        ListenAbschnitt(titel = k(a.titel)) {
             a.zeilen.forEach { zeile ->
                 Text(
-                    zeile,
+                    Berichttexte.zeile(zeile, k),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = VigilAbstand.xs),
                 )
@@ -149,12 +152,49 @@ private fun Verlauf(alt: List<Berichtsform>) {
     ListenAbschnitt(titel = stringResource(R.string.wb_verlauf), modifier = Modifier.testTag("wb_verlauf")) {
         alt.forEach { b ->
             Text(
-                stringResource(R.string.wb_verlauf_zeile, datum(b.bisWandMs), b.kopfzeile),
+                stringResource(R.string.wb_verlauf_zeile, datum(b.bisWandMs), kernText(b.kopfzeile)),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(vertical = VigilAbstand.xs),
             )
         }
     }
+}
+
+/**
+ * **B-7 (Emulatortest 23.10.2026): Zeilen des gespeicherten Wochenberichts übersetzen.** `zustand/berichte.json`
+ * hält fertigen deutschen Klartext (`kern/bericht/Berichtsform`). Ganze Zeilen gehen über die Kern-Übersetzung;
+ * Zählzeilen „Titel: n“ und Hinweiszeilen „Quelle: Text (n×)“ werden an ihren festen Trennern zerlegt und je Teil
+ * übersetzt. In der deutschen Oberfläche ist [k] die Identität – die Zeile bleibt wörtlich.
+ */
+object Berichttexte {
+    private val ZAEHLZEILE = Regex("""(.+): (\d+)""")
+    private val ANZAHL = Regex(""" \((\d+)×\)$""")
+
+    @Suppress("ReturnCount") // je Zeilenform (Zustand, Zählzeile, ganz, Quelle: Text) ein eigener Ausgang
+    fun zeile(t: String, k: (String) -> String): String {
+        val anzahl = ANZAHL.find(t)
+        val rumpf = anzahl?.let { t.substring(0, it.range.first) } ?: t
+        val rest = anzahl?.value.orEmpty()
+        // „Quelle (Zustand): Text“ – an diesem Trenner zerlegen, bevor eine Vorlage den Text samt Quelle greift.
+        val zustand = rumpf.indexOf(ZUSTAND)
+        if (zustand > 0) {
+            val quelle = k(rumpf.substring(0, zustand))
+            return "$quelle (${k(ZUSTAND_WORT)}): ${k(rumpf.substring(zustand + ZUSTAND.length))}$rest"
+        }
+        // Zählzeile „Titel: n“ zuerst, wenn der Titel bekannt ist; sonst die ganze Zeile („Protokollzeilen: 181“).
+        ZAEHLZEILE.matchEntire(rumpf)?.let { z ->
+            val titel = k(z.groupValues[1])
+            if (titel != z.groupValues[1]) return "$titel: ${z.groupValues[2]}$rest"
+        }
+        val ganz = k(rumpf)
+        if (ganz != rumpf) return ganz + rest
+        val trenner = rumpf.indexOf(": ")
+        if (trenner <= 0) return rumpf + rest
+        return "${k(rumpf.substring(0, trenner))}: ${k(rumpf.substring(trenner + 2))}$rest"
+    }
+
+    private const val ZUSTAND = " (Zustand): "
+    private const val ZUSTAND_WORT = "Zustand"
 }
 
 private fun datum(wandMs: Long): String =

@@ -40,6 +40,7 @@ import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Ergebnisband
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
 
@@ -71,12 +72,8 @@ fun WerteInhalt(z: EinstellungenZustand, zurueck: (() -> Unit)?, uebernehmen: (E
         val l = z.lage
         val w = l?.werte
         Text(stringResource(R.string.werte_text), style = MaterialTheme.typography.bodyLarge)
-        z.ergebnis?.let {
-            Text(
-                stringResource(R.string.schutz_ergebnis, it.schritte.size, it.abweichungen.size),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        // B-4: gescheiterte und nicht unterstützte Schritte getrennt, nie als „angewendet“.
+        z.ergebnis?.let { Ergebnisband(it) }
         if (w == null) {
             val text = if (l == null) R.string.einst_laedt else R.string.werte_nicht_lesbar
             Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -172,13 +173,28 @@ private fun ExportZeilen(l: Lage) {
     }
 }
 
+/**
+ * Eine Zeile der Lage-Karte. **B-8 (Emulatortest 23.10.2026):** bei großer Schrift (ab 150 %) steht der Wert unter der
+ * Beschriftung – in zwei halben Spalten brach „23.10.2026, 21:23“ mitten in der Zahl um und „Offene Abweichungen“
+ * wurde getrennt (wie `Wertzeile`, M7-Gesamttest Befund 2).
+ */
 @Composable
 private fun Zeile(titel: String, wert: String) {
+    if (LocalDensity.current.fontScale >= GROSSE_SCHRIFT) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs)) {
+            Text(titel, style = MaterialTheme.typography.bodyLarge)
+            Text(wert, style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
         Text(titel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(wert, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }
+
+/** Ab dieser Schriftgröße stehen Beschriftung und Wert untereinander (wie `Wertzeile`). */
+private const val GROSSE_SCHRIFT = 1.5f
 
 @Composable
 private fun stufeText(s: Stufe?): String = stringResource(

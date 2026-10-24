@@ -65,7 +65,7 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
         )
     } else {
         Plattformwege(
-            ZeitSchalter(dpmDienst, admin),
+            ZeitSchalter(dpmDienst, admin) { runCatching { vermerken(UHR_SPERRE_KENNUNG) } },
             ZeitZonenSchalter(dpmDienst, admin),
             ErweiterterSchutzLeser.OHNE,
             threadNetzwerk = false,
@@ -464,19 +464,41 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
     }
 
     /**
-     * API 35: nur ein Schalter, kein Zustand „nicht gesteuert“. **An** erzwingt die automatische Zeit
-     * (`setAutoTimeEnabled(admin, true)` sperrt die manuelle Einstellung – AOSP erzwingt dabei intern die
-     * „required“-Sperre); **aus** hebt genau diese Sperre wieder auf (`setAutoTimeRequired(admin, false)`)
-     * und lässt die automatische Zeit an – `setAutoTimeEnabled(admin, false)` ginge nicht, das schaltete
-     * NTP komplett aus. Ob Vigil sie erzwingt, hält der Gerätemerker fest. Bugfind 11.10.: Die No-Op beim
-     * Abschalten ließ die Sperre stehen, „aus“ war wirkungslos (Schalter blieb gesperrt, `auto_time`=1).
+     * API 35: nur ein Schalter, kein Zustand „nicht gesteuert“. **An** schaltet die automatische Zeit ein
+     * (`setAutoTimeEnabled(admin, true)` schreibt `Settings.Global.AUTO_TIME = 1`); **aus** hebt eine etwaige
+     * „required“-Sperre auf (`setAutoTimeRequired(admin, false)`) und lässt die automatische Zeit an –
+     * `setAutoTimeEnabled(admin, false)` ginge nicht, das schaltete NTP komplett aus. Ob Vigil sie erzwingt, hält der
+     * Gerätemerker fest. Bugfind 11.10.: Die No-Op beim Abschalten ließ die Sperre stehen, „aus“ war wirkungslos.
+     *
+     * **B-5 (Emulatortest 23.10.2026):** `setAutoTimeEnabled` **sperrt den Schalter nicht** (Emulator API 35: „Set time
+     * automatically“ blieb bedienbar und schrieb `auto_time=0`). Die einzige API-35-Sperre ist
+     * `setAutoTimeRequired(admin, true)`, und die legt die Policy-Engine ab API 34 als Nutzer-Restriktion
+     * `no_config_date_time` (`DISALLOW_CONFIG_DATE_TIME`) ab – das ist genau die eigene Katalog-ID `config_date_time`
+     * („Datum und Uhrzeit sperren“, L8, sperrt auch die Zeitzone). Vigil nutzt sie deshalb **nicht** für `auto_time`
+     * (zwei IDs auf einem Schlüssel: „aus“ der einen höbe die andere auf). Stattdessen beobachtet `:laufzeit`
+     * `AUTO_TIME` und stellt die automatische Zeit sofort wieder her (`Autozeitwache`); die echte Sperre bleibt
+     * `config_date_time`. Weil `setAutoTimeRequired(false)` denselben Schlüssel aufhebt (#367 „Richtlinie
+     * userRestriction_no_config_date_time aufgehoben“), wird er vorher vermerkt ([vermerken], B-6), und eine von
+     * Vigil gesetzte `config_date_time` wird danach sofort wieder gesetzt.
      */
-    private class ZeitSchalter(private val dpm: DevicePolicyManager, private val admin: ComponentName) : Zeitweg {
+    private class ZeitSchalter(
+        private val dpm: DevicePolicyManager,
+        private val admin: ComponentName,
+        private val vermerken: () -> Unit,
+    ) : Zeitweg {
         override fun durchgesetzt(): Boolean = dpm.getAutoTimeEnabled(admin)
 
         @Suppress("DEPRECATION") // setAutoTimeRequired: einziger Weg, nur die Sperre aufzuheben (siehe oben, 0.9.6)
         override fun schalten(an: Boolean) {
-            if (an) dpm.setAutoTimeEnabled(admin, true) else dpm.setAutoTimeRequired(admin, false)
+            if (an) {
+                dpm.setAutoTimeEnabled(admin, true)
+                return
+            }
+            val uhrGesperrt = dpm.getUserRestrictions(admin).getBoolean(UserManager.DISALLOW_CONFIG_DATE_TIME, false)
+            vermerken()
+            dpm.setAutoTimeRequired(admin, false)
+            // `config_date_time` steht im Soll: die gemeinsame Restriktion gleich wieder setzen (Vigils eigener Wert).
+            if (uhrGesperrt) dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_DATE_TIME)
         }
     }
 
@@ -563,6 +585,10 @@ class AndroidDpmZugriff(context: Context, private val vermerken: (String) -> Uni
         const val ADMIN_KLASSE: String = "de.ble1st.vigil.VigilDeviceAdminReceiver"
         private const val GMS = "com.google.android.gms"
         private const val NO_CAMERA = "no_camera"
+
+        /** B-6: Kennung der Restriktion `no_config_date_time` (Rückruf nach `setAutoTimeRequired(false)`, API 35). */
+        private val UHR_SPERRE_KENNUNG: String
+            get() = DevicePolicyIdentifiers.getIdentifierForUserRestriction(UserManager.DISALLOW_CONFIG_DATE_TIME)
 
         fun admin(context: Context): ComponentName = ComponentName(context.packageName, ADMIN_KLASSE)
 

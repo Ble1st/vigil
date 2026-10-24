@@ -1,6 +1,118 @@
 # Änderungen
 
-## Unveröffentlicht nach 1.0.3 – Compilerwarnungen bereinigt
+## 1.0.4 – Befunde Emulatortest 23.10.2026 (B-1…B-10) behoben, Compilerwarnungen bereinigt (versionCode 26) – 24.10.2026
+
+Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-23.md` (Runde 1 + 2, API 35, 4 Kerne/6 GB). Am Emulator **noch nicht**
+nachgeprüft; Prüfanweisungen am Ende des Berichts (Abschnitt „Umsetzung in 1.0.4“).
+
+- **B-4 Ergebnis-Band zählte Gescheitertes als angewendet (mittel).**
+  **Befund:** „Applied steps: N · not confirmed: M“ zählte `schritte.size`, also auch `FEHLER`, `NICHT_UNTERSTUETZT`
+  und `NICHT_AUSGEFUEHRT` (Quad9: #346 `FEHLER private_dns_enforced`, Band „1 · 0“; FRP: #303 `NICHT_UNTERSTUETZT`).
+  Die Seite Maßnahmenwerte zeigte danach weiter den neuen Wert (`dns.quad9.net`), am Gerät galt `dns.google`.
+  **Fix (`ui/gemeinsam/Ergebnisband` mit `Schrittzaehlung`, `WerteSeite`, `RichtlinieSeite`, `SchutzSeite`,
+  `EinstellungenViewModel.abschlussmeldung`):** „Angewendet“ zählt nur `GESETZT`/`NUR_SOLL`, dazu – nur wenn vorhanden –
+  „gescheitert: n“, „auf diesem Gerät nicht unterstützt: n“, „nicht ausgeführt: n“ (Fehlerfarbe) und bei einem
+  Teilabbruch der Satz, dass die übrigen Schritte nicht liefen. Lehnt Android den Wert ab (Schritt gescheitert oder
+  deshalb nicht ausgeführt), nimmt die Seite den gespeicherten Wert zurück („Android hat den Wert nicht übernommen –
+  der bisherige Wert gilt weiter“), nicht unterstützt ⇒ „Gespeichert – auf diesem Gerät nicht unterstützt“.
+  **Beifang Teilabbruch (#347/#348) bewusst so gelassen:** „der erste Fehler beim Setzen bricht ab (Teilabbruch, Rest
+  ‚nicht ausgeführt‘)“ ist der dokumentierte Ablauf des einen Änderungspfads (`kern/aenderung/Aenderungen.kt`
+  Schritt 8, Konzept §4.4, Warden `Aenderungen`); die offenen IDs bleiben im Soll „offen“ und der Soll-Abgleich holt sie
+  nach. Ein Weiterlaufen nach einem gescheiterten DPM-Aufruf würde einen unbekannten Gerätezustand weiter verändern.
+  Neu ist nur, dass die Oberfläche das ehrlich sagt. Tests `ErgebnisbandTest`, `EinstellungenTest` (B-4).
+- **B-5 „Automatische Zeit erzwingen“ sperrte den Schalter auf API 35 nicht (mittel).**
+  **Befund:** Emulator API 35: „Set time automatically“ blieb bedienbar, ein Tipp setzte `auto_time=0`, erst der
+  nächste Abgleich (6-h-Takt) stellte 1 wieder her. **Ursache:** `setAutoTimeEnabled(admin, true)` schreibt auf API 35
+  nur `Settings.Global.AUTO_TIME`; die einzige API-35-Sperre ist `setAutoTimeRequired(admin, true)`, und die legt die
+  Policy-Engine (ab API 34) als Nutzer-Restriktion `no_config_date_time` ab – das ist die eigene Katalog-ID
+  `config_date_time` („Datum und Uhrzeit sperren“, L8, sperrt auch die Zeitzone). Beleg: nach „auto_time aus“
+  (`setAutoTimeRequired(false)`) kam der Rückruf `userRestriction_no_config_date_time aufgehoben` (#367).
+  **Entscheidung:** keine echte Sperre über `setAutoTimeRequired(true)` – zwei IDs auf einem Schlüssel (das „aus“ der
+  einen höbe die andere auf) und eine stille Sperre der Zeitzone wären eine Verschlechterung. Stattdessen **sofortige
+  Wiederherstellung**: **Fix (`laufzeit/takt/Autozeitwache`, `laufzeit/anker/Anker`, Signal `AUTO_ZEIT`, `:app/Dienste`):**
+  Der Anker beobachtet `Settings.Global.AUTO_TIME`; liest der Wert „aus“ und steht `auto_time` im Soll, stößt die
+  Wache sofort den Soll-Abgleich an (Herkunft ABGLEICH, `SOLL_ABWEICHUNG` wie jede Reparatur; ≤ 1 Lauf je Sekunde, keine
+  Schleife möglich: nach der Reparatur liest der Wert „an“). Ab API 36 sperrt `setAutoTimePolicy` den Schalter weiter
+  selbst (unverändert). **Ehrlicher Hinweis** im Richtlinientext von `auto_time` (de/en): auf Android 15 bedienbar, Vigil
+  schaltet sofort zurück, ganz sperren mit „Datum und Uhrzeit sperren“. Zusätzlich (`geraet/AndroidDpmZugriff.ZeitSchalter`):
+  steht `config_date_time` im Soll, wird die gemeinsame Restriktion nach `setAutoTimeRequired(false)` sofort wieder
+  gesetzt. API-Herkunft im Katalog jetzt „setAutoTimePolicy (API 36) bzw. setAutoTimeEnabled (API 35)“.
+  **Am Core-M6 prüfen** (ROM-Eigenheit laut `GERAETETEST-VIGIL-AUTOTIME-API35-2026-10-11.md`: dort schrieb der Schalter
+  `auto_time` gar nicht). Test `AutozeitwacheTest`.
+- **B-6 Echo eigener Änderungen als „Android meldet: Richtlinie … aufgehoben“ (niedrig, N-1-Klasse).**
+  **Fix (`geraet/LockTask` mit `vermerken`, `geraet/AndroidDpmZugriff.ZeitSchalter`, `:app/Dienste`):** vor
+  `setLockTaskPackages` (setzen und freigeben) wird `lockTask`, vor `addPersistentPreferredActivity`/
+  `clearPackagePersistentPreferredActivities` `persistentPreferredActivity` und vor `setAutoTimeRequired(false)` (bzw. dem
+  Wiedersetzen von `config_date_time`) `userRestriction_no_config_date_time` vermerkt (`EigeneRichtlinien`, 30 s).
+  Test `KameraVermerkTest` (Kiosk aus).
+- **B-9 Maßnahmenwerte kannten „Richtlinie an“ nur aus der eigenen Sicht (niedrig).**
+  **Fix (`EinstellungenViewModel.fertig`):** ob der neue Wert als Auftrag gesetzt wird, entscheidet der Soll **nach** der
+  PIN, frisch gelesen (`einstellungslage().soll`), nicht der beim Öffnen der Seite. Test `EinstellungenTest` (B-9).
+- **B-10 FRP-Konto entfernen verlangte zwei PIN-Abfragen (niedrig).**
+  **Ursache:** das letzte Konto zu entfernen macht `frp_policy` zur Lockerung; der Pfad verlangte nach der PIN der
+  Wertänderung (`mitPin`) einen eigenen Nachweis. **Fix (`Nachweisfluss.ausfuehren(vorabNachweis)`,
+  `EinstellungenViewModel`):** der Auftrag einer Wertänderung holt seinen Nachweis einmal ohne Dialog aus der eben in
+  **diesem Vorgang** bestandenen PIN (`FrischePin.nachweis`: ≤ 30 s, gleiche Epoche, nach Display-aus ungültig, bei
+  fremdem Dienst nur Einmal-Token – E-31/E-49 unverändert); ist sie nicht mehr frisch, fragt der Dialog wie bisher.
+  Test `EinstellungenTest` (B-10, auch „nicht mehr frisch ⇒ Dialog“).
+- **B-1 Standortrecht: COARSE blieb „von Vigil entzogen“ (niedrig).**
+  **Ursache:** `ACCESS_FINE_LOCATION` auf `DEFAULT` setzt bei Android auch `ACCESS_COARSE_LOCATION` auf `DEFAULT`.
+  **Fix (`kern/aenderung/Paketpfad.mitZurueckgegeben`):** nach dem Zurückgeben werden die übrigen entzogenen Rechte des
+  Pakets zurückgelesen (`getPermissionGrantState`); was nicht mehr verweigert ist, verlässt „entzogen“ und steht in
+  „zurückgegeben“ (Wächter #15 entzieht es nicht erneut), Schrittzeile „– von Android mit zurückgegeben: […]“.
+  Unlesbar ⇒ bleibt stehen. Erteilt wird weiterhin nie (Konsist „Sensorrechte nie GRANTED“ unverändert).
+  Test `PaketpfadTest`.
+- **B-2 vorinstallierte System-App „von Hand installiert“ (niedrig).**
+  **Fix (`waechter/AppLeser.quelleVon`, `kern/waechter/Appquelle.SYSTEM`, `ui/schutz/AppsSeite`):** System-App
+  (`FLAG_SYSTEM`/aktualisiert) ohne Installer bzw. mit Paketinstaller/adb ⇒ „vorinstalliert (System)“; ein Store-Update
+  bleibt „App-Store“. Keine Befundänderung (System-Apps haben nie Befunde). Test `SystemleserTest`.
+- **B-3/B-7 deutsche Texte in englischer Oberfläche (niedrig).**
+  **Ursache:** `:kern`, `:waechter`, `:laufzeit`, `:app` liefern Befunde, Ausfälle, Sicherheitszeilen, Meldungs-, Info-,
+  Update- und Wochenberichtstexte als deutschen Klartext; viele stehen im signierten Protokoll. **Fix
+  (Anzeige-Übersetzung, Protokollformat unverändert):** `ui/gemeinsam/Kernuebersetzung` übersetzt beim **Anzeigen** –
+  ganze Texte aus den Enums von `:kern` (Wächter, Meldungstitel, App-Befunde, Auswege, Regeln, Tracker,
+  Sicherheitsprotokoll-Tags) und ~400 Vorlagen mit Platzhaltern (`Kernmuster.kt`, `strings_kernmuster.xml`), jeder
+  Platzhalter rekursiv; Unbekanntes bleibt als Kern-Text stehen; in der deutschen Oberfläche wird nichts umgerechnet.
+  Angeschlossen: Wächter-Detail (Ausfall-Grund, letzte Ereignisse mit Meldungstitel statt Enum-Name, Grundlinie über
+  `Grundlinientexte` – USB-Debugging, Phasen, Rollen der Standard-Apps, Displaysperre, Kennungen –, Auswege,
+  Auto-Revoke), Meldungsdetail („Was ist passiert“/„Was tun“ über `Meldetextlokal`, `strings_meldetexte.xml`;
+  Beschriftungen der Detaildaten), Wochenbericht (`Berichttexte`), Info (Signatur, Selbstprüfung, Erweiterter Schutz
+  = B-3, Prozessenden), Update (Regeltexte mit Werten, Start, letztes Ergebnis), Sicherheitsprotokoll-Seite (Tag-Titel),
+  Urteil ohne Code (Grund), Katalog-Detail (deutsche Wörter der API-Herkunft, `Richtlinientexte.API_WOERTER`), FRP-Seite
+  (Richtlinienname statt `frp_policy`). Producer-Fix: Boot-Integrität nennt die Gültigkeit als Text statt des rohen
+  Enums `GUELTIG` (`daten/schluessel/Attestierung.gueltigkeitstext`). **Neue Fälle verhindert
+  `KernuebersetzungTest`:** deutsche Ressource = Vorlage (wörtlich), keine Vorlage verdeckt eine spätere, Meldetexte der
+  Oberfläche = `:kern/Meldetexte` je Art, und englisch **ohne deutsche Reste** für den Korpus des Emulatortests
+  (`ui/src/test/resources/kerntexte/korpus.txt`, 120 Texte) und für **jede** Vorlage `u.zustand(waechter, "…")`/
+  `u.ausfall(waechter, "…")` der Quelltexte in `:kern/waechter` (ein neuer Befundtext ohne Vorlage macht den Test rot).
+  **Bewusst nicht übersetzt** (Rest von ENTSCHEIDUNGEN Nr. 22/23, eigener Auftrag): die Seite Protokoll (Liste und
+  Detail zeigen den aufgezeichneten Beleg, `ProtokollViewModel.kurz`), Export-Prüfgründe, Vorgangs-/Schritt-/Reaktions-
+  zeilen des Änderungspfads, Verweigert-Gründe der Pfade ohne Vorlage, Automatik-Zeilen in `:laufzeit`, Benachrichtigungen
+  (`Meldetext.lang`). Sie fallen auf den deutschen Kern-Text zurück, nie auf einen falschen Text.
+- **B-8 große Schrift + große Anzeige (niedrig).**
+  **Fix (`ui/nachweis/PinFlaeche`, `design/PinZiffernblock`, `ui/start/StartSeite`):** die PIN-Fläche scrollt als Ganzes,
+  wenn Kopf und Ziffernblock nicht passen (Abbrechen, Code-Weg und „PIN vergessen“ bleiben erreichbar; passt alles,
+  steht der Block wie bisher unten); die Bestätigungstaste nimmt ab 150 % Schrift einen schmalen Innenrand und eine
+  Untergrenze in dp (kein „Veri“); die Lage-Karte der Startseite stellt ab 150 % den Wert unter die Beschriftung (kein
+  Umbruch mitten in Datum und Wort). Test `GrosseSchriftTest` (308 × 686 dp, 200 %, englisch, mit Wortbruch-Prüfung).
+  Roborazzi neu: `pin_200_eng`, `pin_200_eng_unten`, `start_200_eng`; neu aufgenommen (gewollt): `start_festung_200`
+  (Werte untereinander), `nachweis_pin_200` (Bestätigungstaste).
+- **Hinweise aus Runde 2:**
+  - **Fehlversuche der Vigil-PIN im Protokoll (`kern/sicherheit/Nachweisstelle.fehlversuch`):** je Fehlversuch an PIN
+    oder Wiederherstellungscode eine Zeile SICHERHEIT „Vigil-PIN falsch (Fehlversuch n[, gesperrt für s s])“ bzw.
+    „Wiederherstellungscode falsch …“ – ohne Eingabe und ohne Länge; die Notfall-PIN ist darin nicht von einer falschen
+    PIN zu unterscheiden (#43); die Bremse begrenzt die Zeilen. Keine Entscheidung sprach dagegen; `PRIVACY.md`
+    ergänzt. Test `NachweisstelleTest`.
+  - **Wiederherstellungscode-Prüfung mit Busy-Anzeige** („PIN vergessen“: Knopf „Wird geprüft …“, Fortschrittsbalken,
+    Satz „kann einige Sekunden dauern“). Test `PinAendernHinweiseTest`.
+  - **„PIN vergessen?“ nur im ersten Schritt** (alte PIN bzw. Code), nicht mehr in „Neue PIN eingeben“.
+  - **Abschnitt „Grund“ heißt „Allgemein“** (Einstellungen, en „General“ unverändert); Roborazzi `einstellungen_*`
+    neu aufgenommen.
+  - Nicht geändert: „Appearance“/„Language“ bleiben reine Anzeigen („folgt dem System“, kein Befund); nach der
+    Notfall-PIN ohne Reaktion „Neustart“ bleibt die Bedienung bis zum Neustart gesperrt (E-83, gewollt).
+- Version **1.0.4 (vc 26)**, Update-Probe 1.0.4-probe (vc 27).
+
+### Compilerwarnungen bereinigt (vorher „Unveröffentlicht nach 1.0.3“)
 
 - **Anlass:** Der Pflichtlauf meldete 73 Kotlin-Compilerwarnungen (rund 40 Stellen, Rest je Variante doppelt). Jetzt
   ohne `w:`-Meldung aus eigenem Code; kein geändertes App-Verhalten, Roborazzi-Referenzen unverändert.

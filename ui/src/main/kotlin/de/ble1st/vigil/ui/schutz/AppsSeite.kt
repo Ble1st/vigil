@@ -252,6 +252,7 @@ private fun quelle(app: Appzeile): String {
             Appquelle.STORE -> R.string.apps_quelle_store
             Appquelle.SIDELOAD -> R.string.apps_quelle_sideload
             Appquelle.ANDERE -> R.string.apps_quelle_andere
+            Appquelle.SYSTEM -> R.string.apps_quelle_system
         },
     )
     return app.installer?.let { "$q ($it)" } ?: q

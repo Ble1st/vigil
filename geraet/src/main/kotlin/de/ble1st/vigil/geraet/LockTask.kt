@@ -1,5 +1,6 @@
 package de.ble1st.vigil.geraet
 
+import android.app.admin.DevicePolicyIdentifiers
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -41,8 +42,13 @@ import de.ble1st.vigil.kern.modell.KioskStrenge
  * Notruf startet in einem **eigenen** Task (`FLAG_ACTIVITY_NEW_TASK`, AOSP-Ausnahme für Notruf-Tasks) und das
  * Wiederzeigen der `KioskActivity` ist `singleTask` (`onNewIntent`, kein neuer Start im Task) – beides am Core-Gerät zu
  * prüfen (Gerätetest-Plan K-05); STRENG hat keine Benachrichtigungen und braucht das Merkmal nicht.
+ *
+ * @param vermerken B-6 (Emulatortest 23.10.2026): bekommt **vor** jedem Setzen bzw. Aufheben der Lock-Task-Freigabe
+ *   und der Startbildschirm-Vorgabe deren Policy-Identifier (`lockTask`, `persistentPreferredActivity`), damit der
+ *   N14-Rückruf „aufgehoben“ nach „Kiosk aus“ als Echo der eigenen Änderung gilt (wie `AndroidDpmZugriff`, N-1-Klasse).
+ *   Ein Fehler im Vermerk hält das Setzen nie auf.
  */
-class LockTask(context: Context) : Kioskgeraet {
+class LockTask(context: Context, private val vermerken: (String) -> Unit = {}) : Kioskgeraet {
     private val app: Context = context.applicationContext
     private val dpmDienst: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
     private val dpm: DevicePolicyManager
@@ -58,6 +64,7 @@ class LockTask(context: Context) : Kioskgeraet {
     override fun vorbereiten(strenge: KioskStrenge): Result<Unit> = runCatching {
         check(dpm.isDeviceOwnerApp(paket)) { "Vigil ist nicht Device Owner" }
         val soll = merkmale(strenge)
+        vermerk(DevicePolicyIdentifiers.LOCK_TASK_POLICY)
         dpm.setLockTaskPackages(admin, arrayOf(paket))
         dpm.setLockTaskFeatures(admin, soll)
         // Rücklesen: ohne Freigabe würde startLockTask() nur das normale Anheften auslösen, das jeder lösen kann.
@@ -66,7 +73,15 @@ class LockTask(context: Context) : Kioskgeraet {
         check(ist == soll) { "Lock-Task-Merkmale weichen ab: $ist statt $soll" }
     }
 
-    override fun freigeben(): Result<Unit> = runCatching { dpm.setLockTaskPackages(admin, emptyArray()) }
+    override fun freigeben(): Result<Unit> = runCatching {
+        vermerk(DevicePolicyIdentifiers.LOCK_TASK_POLICY)
+        dpm.setLockTaskPackages(admin, emptyArray())
+    }
+
+    /** B-6: eigene Änderung vermerken; scheitert es, wird trotzdem gesetzt (nur das Protokoll wird lauter). */
+    private fun vermerk(identifier: String) {
+        runCatching { vermerken(identifier) }
+    }
 
     /**
      * Startbildschirm-Alias (Warden `claimHome`): nach einem Neustart erscheint der Kiosk direkt als Startbildschirm,
@@ -82,10 +97,14 @@ class LockTask(context: Context) : Kioskgeraet {
                 addCategory(Intent.CATEGORY_HOME)
                 addCategory(Intent.CATEGORY_DEFAULT)
             }
+            vermerk(DevicePolicyIdentifiers.PERSISTENT_PREFERRED_ACTIVITY_POLICY)
             dpm.addPersistentPreferredActivity(admin, filter, alias())
         }
     } else {
-        val vorgabe = runCatching { dpm.clearPackagePersistentPreferredActivities(admin, paket) }
+        val vorgabe = runCatching {
+            vermerk(DevicePolicyIdentifiers.PERSISTENT_PREFERRED_ACTIVITY_POLICY)
+            dpm.clearPackagePersistentPreferredActivities(admin, paket)
+        }
         val alias = runCatching {
             app.packageManager.setComponentEnabledSetting(
                 alias(), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,

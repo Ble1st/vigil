@@ -28,7 +28,11 @@
     <string name="schutz_vorschau_relevant">Vigil fragt vor diesen Sperren nach, weil sie dich aussperren können: %1$s</string>
     <string name="schutz_vorschau_pin">Abschwächen braucht deine PIN.</string>
     <string name="schutz_anwenden">Anwenden</string>
-    <string name="schutz_ergebnis">Ausgeführte Schritte: %1$d · nicht bestätigt: %2$d</string>
+    <string name="schutz_ergebnis">Angewendete Schritte: %1$d · nicht bestätigt: %2$d</string>
+    <string name="schutz_ergebnis_gescheitert">gescheitert: %1$d</string>
+    <string name="schutz_ergebnis_nicht_unterstuetzt">auf diesem Gerät nicht unterstützt: %1$d</string>
+    <string name="schutz_ergebnis_nicht_ausgefuehrt">nicht ausgeführt: %1$d</string>
+    <string name="schutz_ergebnis_abbruch">Nach dem Fehler abgebrochen: die übrigen Schritte liefen nicht. Der Soll-Abgleich versucht sie erneut.</string>
     <string name="schutz_abgebrochen">Nichts geändert.</string>
     <string name="schutz_einzelschalter">Einzelschalter</string>
     <string name="schutz_alle_richtlinien">Alle Richtlinien</string>

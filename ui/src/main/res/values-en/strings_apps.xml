@@ -14,6 +14,7 @@
     <string name="apps_quelle">Source</string>
     <string name="apps_quelle_store">App store</string>
     <string name="apps_quelle_sideload">installed manually</string>
+    <string name="apps_quelle_system">preinstalled (system)</string>
     <string name="apps_quelle_andere">other installer</string>
     <string name="apps_befunde">Findings</string>
     <string name="apps_rechte">Dangerous permissions</string>

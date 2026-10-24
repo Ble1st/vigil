@@ -49,6 +49,27 @@ class NachweisstelleTest {
     }
 
     @Test
+    fun `Fehlversuche an PIN und Code stehen im Protokoll - Weg, Zaehler, Sperre, nie die Eingabe`() {
+        pinSetzen()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        zeilen.clear()
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.pinPruefen(c("739164")))
+        assertEquals("Vigil-PIN falsch (Fehlversuch 1)", zeilen.single().inhalt)
+        assertEquals(Eintragstyp.SICHERHEIT, zeilen.single().typ)
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.codeVorpruefen(c("AAAA-AAAA")))
+        assertEquals("Wiederherstellungscode falsch (Fehlversuch 2)", zeilen.last().inhalt)
+        repeat(3) { stelle.pinPruefen(c("739164")) }
+        // Der fünfte Fehlversuch löst die Bremse aus: die Zeile nennt die Sperrfrist.
+        val gesperrt = zeilen.last().inhalt
+        assertTrue(gesperrt.startsWith("Vigil-PIN falsch (Fehlversuch 5, gesperrt für ")) { gesperrt }
+        // Gesperrt wird nicht geprüft – keine weitere Zeile.
+        val vorher = zeilen.size
+        assertInstanceOf(Pinantwort.Gesperrt::class.java, stelle.pinPruefen(c("739164")))
+        assertEquals(vorher, zeilen.size)
+        assertTrue(zeilen.none { "739164" in it.inhalt || codes.any { k -> k in it.inhalt } })
+    }
+
+    @Test
     fun `ohne Pfeffer wird keine PIN gespeichert (E-28)`() {
         pfeffer.fehlt = true
         assertEquals(PinSetzung.NichtSpeicherbar, stelle.pinSetzen(c("482915"), c("482915")))

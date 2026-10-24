@@ -37,6 +37,7 @@ import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.modell.Zusatz
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Ergebnisband
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 
 /** Stufen-Seite mit ViewModel (liest bei jeder Rückkehr neu). */
@@ -207,12 +208,8 @@ private fun Vorschau(z: SchutzZustand, anwenden: () -> Unit) {
                 Text(stringResource(R.string.schutz_vorschau_pin), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        z.ergebnis?.let { r ->
-            Text(
-                stringResource(R.string.schutz_ergebnis, r.schritte.size, r.abweichungen.size),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        // B-4: gescheiterte und nicht unterstützte Schritte getrennt, nie als „angewendet“.
+        z.ergebnis?.let { Ergebnisband(it) }
         if (z.abgebrochen) Text(stringResource(R.string.schutz_abgebrochen), style = MaterialTheme.typography.bodyLarge)
         Button(
             onClick = anwenden,

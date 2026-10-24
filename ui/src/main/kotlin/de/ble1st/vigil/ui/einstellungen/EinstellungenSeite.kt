@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -319,6 +320,9 @@ private fun Meldungen(z: PinAendernZustand) {
 
 @Composable
 private fun VergessenKnopf(z: PinAendernZustand, e: Pineingabe) {
+    // Hinweis Emulatortest 23.10.2026: „PIN vergessen?“ nur im ersten Schritt (alte PIN bzw. Code) – in „Neue PIN
+    // eingeben“ ist die alte PIN schon bestätigt, der Link führte zurück an den Anfang.
+    if (z.phase != PinPhase.ALT && z.phase != PinPhase.CODE) return
     TextButton(
         onClick = { e.codeWeg(!z.mitCode) },
         enabled = !z.laeuft,
@@ -364,7 +368,17 @@ private fun CodeFeld(z: PinAendernZustand, weiter: (String) -> Unit) {
         },
         enabled = !z.laeuft && z.sperreRestS == 0L && eingabe.isNotBlank(),
         modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("pin_code_weiter"),
-    ) { Text(stringResource(R.string.weiter)) }
+    ) { Text(stringResource(if (z.laeuft) R.string.pin_code_prueft else R.string.weiter)) }
+    // Hinweis Emulatortest 23.10.2026: die Code-Prüfung (PBKDF2 je Code) dauert am Emulator 10–14 s – sichtbar
+    // „wird geprüft“ statt eines leeren Felds ohne Rückmeldung.
+    if (z.laeuft) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("pin_code_laeuft"))
+        Text(
+            stringResource(R.string.pin_code_prueft_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 private const val CODE_MAX = 32

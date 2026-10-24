@@ -1,0 +1,122 @@
+# B-7: deutsche Kern-Texte aus dem Emulatortest vom 23.10.2026 (Protokoll Runde 2: Wächter-Befunde, Ereignistexte;
+# „WB|“ = Zeile der Wochenbericht-Seite Runde 1). Eine Zeile je Text; KernuebersetzungTest prüft die englische Anzeige.
+Selbstprüfung: Debug-Build (debuggable) auf einem Gerät mit hinterlegtem Release-Fingerabdruck: Seine Debug-Befehle umgehen die PIN – nicht für den Alltagsbetrieb
+Grundlinie gesetzt: 0 Einträge, davon 0 Dritt-Apps
+Grundlinie gesetzt: 2 Einträge, davon 0 Dritt-Apps
+Grundlinie gesetzt: 1 Einträge, davon 0 Dritt-Apps
+Grundlinie gesetzt: 17 Einträge, davon 0 Dritt-Apps
+Grundlinie gesetzt: 11 Einträge, davon 0 Dritt-Apps
+Grundlinie gesetzt: USB-Debugging an, Entwickleroptionen aus
+Sicherheitsprotokoll aus („security_logging“ nicht im Soll) – keine Auswertung
+Grundlinie gesetzt: 5 Einträge, davon 5 Dritt-Apps
+Grundlinie gesetzt: 0 Dritt-Apps, davon 0 auffällig
+Grundlinie gesetzt: 5 von 6 lesbar
+Grundlinie gesetzt: 0 Konten
+Grundlinie gesetzt: 0 eingehängt
+Uhr-Marke gesetzt
+Grundlinie gesetzt: Keine Displaysperre eingerichtet – Fehlversuchs-Schutz, USB-Sperre und Diebstahl-Sperre sind wirkungslos
+Wächter ruht: keine Biometrie (Klasse 3) eingerichtet
+Grundlinie gesetzt: BOOT_COUNT 1
+Sicherheitspatch 2024-09-05 ist 778 Tage alt
+Boot-Integrität nicht attestierbar (Kette nicht attestiert, GUELTIG)
+Grundlinie gesetzt: 0 Nutzer-Apps, davon 0 fremder Herkunft
+Grundlinie gesetzt: 0 gekoppelte Geräte
+Grundlinie gesetzt: 0 Nutzer-Apps, Inventur läuft (ohne Ereignisse)
+Tracker-Scan: 0 Apps mit Trackern (0 Signaturen) von 0 Nutzer-Apps
+am Gerät an, nicht im Soll: backup_service_disabled
+Rechte ungenutzter Apps zurücknehmen: nicht lesbar (Android bietet keinen öffentlichen Lesezugriff); Vigil selbst: nicht ausgenommen
+Vor-Neustart-Sicherheitsprotokoll: keine – Sicherheitsprotokoll aus (nicht im Soll)
+nach Neustart: 11 Schritte, davon 0 gescheitert
+Zero-Trust an: 242 Pakete als Grundlinie (nie rückwirkend)
+2 Auswege prüfbar – Schlüssel nicht attestierbar – nur Software, kein Hardware-Nachweis (E-45)
+ADB-Shell genutzt (erster Zugriff seit dem Gerätestart)
+neue App pausiert: de.ble1st.vigil.testapp
+Rechte entzogen: de.ble1st.vigil.testapp (CAMERA)
+Tracker-Scan: 0 Apps mit Trackern (0 Signaturen) von 1 Nutzer-Apps
+nicht mehr installiert: de.ble1st.vigil.testapp
+Vor-Neustart-Sicherheitsprotokoll: keine – Android lieferte keine (auf diesem Gerät nicht unterstützt oder Puffer leer)
+Android meldet: Richtlinie permittedInputMethods aufgehoben
+Zero-Trust aus – Grundlinie verworfen
+als bekannt bestätigt (Debug, ohne PIN): de.ble1st.vigil.testapp, Installer keiner (adb/Datei)
+Neues Bluetooth-Gerät gekoppelt (Kennung ‹709e5654›)
+Tracker-Scan: 1 Apps mit Trackern (2 Signaturen) von 1 Nutzer-Apps
+AppsFlyer (Profilbildung), Google AdMob (Werbung)
+Vigil hat den Leihnutzer angelegt (2 Nutzer auf dem Gerät).
+Android meldet: Richtlinie persistentPreferredActivity aufgehoben
+Android meldet: Richtlinie lockTask aufgehoben
+Displaysperre eingerichtet: keine → niedrig
+Gerät startete mit Prüfzustand unbekannt / dm-verity enforcing (System gestartet, laufend)
+Neustart BOOT_COUNT 1 → 2: unerwartet (kein Herunterfahren gesehen)
+Unerwarteter Neustart ohne sauberes Herunterfahren (Absturz, Akku schlagartig leer oder erzwungener Neustart)
+kurz nach dem Start „aus“ gelesen (Rücklesen asynchron), ohne Meldung nachgezogen: accessibility_ime_allowlist, dhcp_hostname
+Selbstprüfung: Debug-Build – debug-signiert, nicht mit dem Release verglichen
+Vor-Neustart-Sicherheitsprotokoll: kein Neustart
+nach App-Update: 11 Schritte, davon 0 gescheitert
+Neustart BOOT_COUNT 2 → 3: unerwartet (kein Herunterfahren gesehen)
+Displaysperre entfernt – Fehlversuchs-Schutz, USB-Sperre und Diebstahl-Sperre sind wirkungslos
+Abgleich: 43 geprüft, 2 erneut gesetzt, 0 nachgezogen
+Neustart BOOT_COUNT 3 → 4: unerwartet (kein Herunterfahren gesehen)
+Neustart BOOT_COUNT 4 → 5: unerwartet (kein Herunterfahren gesehen)
+Unerwarteter Neustart ohne sauberes Herunterfahren (Absturz, Akku schlagartig leer oder erzwungener Neustart) – 4-mal in 24 Stunden
+Notfall-PIN eingegeben – stille Reaktion (keine Benachrichtigung)
+Neustart BOOT_COUNT 5 → 6: unerwartet (kein Herunterfahren gesehen)
+Unerwarteter Neustart ohne sauberes Herunterfahren (Absturz, Akku schlagartig leer oder erzwungener Neustart) – 5-mal in 24 Stunden
+Neustart BOOT_COUNT 6 → 7: von Vigil veranlasst (Reaktion NOTFALL_PIN)
+Privates DNS: nicht gesetzt → fester Anbieter
+Privates-DNS-Anbieter: keiner → dns.quad9.net
+Privates-DNS-Anbieter: dns.quad9.net → dns.google
+Android meldet: Richtlinie userRestriction_no_config_date_time aufgehoben
+Privates DNS: fester Anbieter → automatisch
+Privates-DNS-Anbieter: dns.google → keiner
+Grundlinie übernommen (mit PIN): 1 Einträge, davon 0 Dritt-Apps
+als bekannt bestätigt (mit PIN): de.ble1st.vigil.testapp, Installer keiner (adb/Datei)
+WB|1 Wächter ausgefallen
+WB|Ereignisse der Woche
+WB|Protokollzeilen: 181
+WB|Ereignisse: 15 (Gefahr 2 · Warnung 5 · Hinweis 8)
+WB|Installer-Herkunft: Vigil-Simulator: 4
+WB|Auffällige App: Vigil-Testapp: 2
+WB|USB-Debugging ist an: 2
+WB|Leihnutzer gestartet: 2
+WB|Neues Overlay-Recht: 1
+WB|Sicherheitsprotokoll: ADB-Shell genutzt (erster Zugriff seit dem Gerätestart): 1
+WB|USB-Verbindung bei gesperrtem Gerät: 1
+WB|Neues Bluetooth-Gerät gekoppelt: 1
+WB|Neue Tracker in Vigil-Simulator: 1
+WB|Hinweise der Woche
+WB|Boot-Abgleich (Zustand): nach Neustart: 11 Schritte, davon 0 gescheitert (3×)
+WB|Berechtigungs-Wächter (Zustand): Rechte entzogen: de.ble1st.vigil.testapp (CAMERA) (2×)
+WB|Boot-Abgleich (Zustand): Vor-Neustart-Sicherheitsprotokoll: keine – Android lieferte keine (auf diesem Gerät nicht unterstützt oder Puffer leer) (2×)
+WB|Installer-Herkunft: Vigil-Testapp (2×)
+WB|Tracker-Scan (Zustand): Tracker-Scan: 0 Apps mit Trackern (0 Signaturen) von 0 Nutzer-Apps (2×)
+WB|Tracker-Scan (Zustand): Tracker-Scan: 0 Apps mit Trackern (0 Signaturen) von 1 Nutzer-Apps (2×)
+WB|Zero-Trust (Zustand): Zero-Trust an: 242 Pakete als Grundlinie (nie rückwirkend) (2×)
+WB|Zero-Trust (Zustand): neue App pausiert: de.ble1st.vigil.testapp (2×)
+WB|App-Prüfung (Zustand): Grundlinie gesetzt: 0 Dritt-Apps, davon 0 auffällig
+WB|Auswege und Schlüssel (Zustand): 2 Auswege prüfbar – Schlüssel nicht attestierbar – nur Software, kein Hardware-Nachweis (E-45)
+WB|Autofill-Dienst (Zustand): Grundlinie gesetzt: 1 Einträge, davon 0 Dritt-Apps
+WB|Bedienungshilfen (Zustand): Grundlinie gesetzt: 0 Einträge, davon 0 Dritt-Apps
+WB|Benachrichtigungszugriff (Zustand): Grundlinie gesetzt: 2 Einträge, davon 0 Dritt-Apps
+WB|Betrieb (Zustand): Selbstprüfung: Debug-Build (debuggable) auf einem Gerät mit hinterlegtem Release-Fingerabdruck: Seine Debug-Befehle umgehen die PIN – nicht für den Alltagsbetrieb
+WB|Biometrie (Zustand): Wächter ruht: keine Biometrie (Klasse 3) eingerichtet
+WB|Bluetooth-Kopplung (Zustand): Grundlinie gesetzt: 0 gekoppelte Geräte
+WB|Boot-Abgleich (Zustand): Vor-Neustart-Sicherheitsprotokoll: keine – Sicherheitsprotokoll aus (nicht im Soll)
+WB|Boot-Spur (Zustand): Grundlinie gesetzt: BOOT_COUNT 1
+WB|Datenträger (Zustand): Grundlinie gesetzt: 0 eingehängt
+WB|Displaysperre (Zustand): Grundlinie gesetzt: Keine Displaysperre eingerichtet – Fehlversuchs-Schutz, USB-Sperre und Diebstahl-Sperre sind wirkungslos
+WB|Geräteadministratoren (Zustand): Grundlinie gesetzt: 1 Einträge, davon 0 Dritt-Apps
+WB|Install-Erlaubnis (Zustand): Grundlinie gesetzt: 11 Einträge, davon 0 Dritt-Apps
+WB|Installer-Herkunft: Vigil-Simulator
+WB|Installer-Herkunft (Zustand): Grundlinie gesetzt: 0 Nutzer-Apps, davon 0 fremder Herkunft
+WB|Installer-Herkunft (Zustand): als bekannt bestätigt (Debug, ohne PIN): de.ble1st.vigil.testapp, Installer keiner (adb/Datei)
+WB|Installer-Herkunft (Zustand): nicht mehr installiert: de.ble1st.vigil.testapp
+WB|Kennungen (Zustand): Grundlinie gesetzt: 5 von 6 lesbar
+WB|Konten (Zustand): Grundlinie gesetzt: 0 Konten
+WB|Leihnutzer: Leihnutzer angelegt
+WB|Leihnutzer: Leihnutzer gestartet
+WB|Nutzer (Zustand): Vigil hat den Leihnutzer angelegt (2 Nutzer auf dem Gerät).
+WB|Nutzer-Zertifikate (Zustand): Grundlinie gesetzt: 0 Einträge, davon 0 Dritt-Apps
+WB|Overlay-Recht (Zustand): Grundlinie gesetzt: 17 Einträge, davon 0 Dritt-Apps
+WB|Rechte ungenutzter Apps (Zustand): Rechte ungenutzter Apps zurücknehmen: nicht lesbar (Android bietet keinen öffentlichen Lesezugriff); Vigil selbst: nicht ausgenommen
+WB|Sicherheitspatch (Zustand): Sicherheitspatch 2024-09-05 ist 778 Tage alt
+WB|Sicherheitsprotokoll: ADB-Shell genutzt (erster Zugriff seit dem Gerätestart)

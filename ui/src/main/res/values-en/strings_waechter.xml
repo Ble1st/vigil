@@ -97,4 +97,19 @@
     <string name="m_passiert">What happened</string>
     <string name="m_was_tun">What to do</string>
     <string name="m_daten">Detail data</string>
+    <!-- B-7: baseline in the guard detail (Grundlinientexte.kt) -->
+    <string name="w_gl_adb">USB debugging on</string>
+    <string name="w_gl_entwickler">Developer options on</string>
+    <string name="w_gl_sperre_ja">Screen lock set up</string>
+    <string name="w_gl_sperre_nein">No screen lock</string>
+    <string name="w_gl_stufe">Complexity level %1$s</string>
+    <string name="w_rolle_sms">SMS</string>
+    <string name="w_rolle_telefon">Phone</string>
+    <string name="w_rolle_browser">Browser</string>
+    <string name="w_rolle_assistent">Assistant</string>
+    <string name="w_rolle_start">Home screen</string>
+    <!-- B-7: fixed labels of a notice's detail data -->
+    <string name="m_daten_art">type: %1$s</string>
+    <string name="m_daten_quelle">source: %1$s</string>
+    <string name="m_daten_zeit">time: %1$s</string>
 </resources>

@@ -26,6 +26,8 @@
     <string name="zweck_pin_vergessen">Set a new PIN with a recovery code; the code is used up.</string>
     <string name="pin_code">Enter one of your recovery codes</string>
     <string name="pin_code_ungueltig">A code does not look like this (XXXX-XXXX).</string>
+    <string name="pin_code_prueft">Checking …</string>
+    <string name="pin_code_prueft_text">The code is being checked. This can take a few seconds.</string>
     <string name="pin_neu_gesetzt">New PIN set. The code is used up – valid codes remaining: %1$d.</string>
     <string name="pin_code_falsch">The code does not match (failed attempts: %1$d). Please enter again.</string>
     <string name="pin_code_keine">There are no valid recovery codes left.</string>

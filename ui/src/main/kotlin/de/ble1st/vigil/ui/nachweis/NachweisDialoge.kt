@@ -40,6 +40,7 @@ import de.ble1st.vigil.kern.modell.BESTAETIGUNGSWORT
 import de.ble1st.vigil.kern.modell.Pruefcode
 import de.ble1st.vigil.kern.sicherheit.PinRegeln
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.kernText
 import kotlinx.coroutines.launch
 
 /** Weg zu „Codes neu erzeugen“ (bereitgestellt von der Navigation); `null` = nur der Hinweistext. */
@@ -326,7 +327,8 @@ fun UrteilDialog(codes: List<Pruefcode>, grund: String, onSchliessen: () -> Unit
 fun UrteilInhalt(codes: List<Pruefcode>, grund: String) {
     Column(verticalArrangement = Arrangement.spacedBy(VigilAbstand.m)) {
         if (codes.isEmpty()) {
-            Text(stringResource(R.string.urteil_ohne_code, grund), style = MaterialTheme.typography.bodyLarge)
+            // B-7: der Grund des Pfads ist deutscher Kern-Text – übersetzt, soweit bekannt.
+            Text(stringResource(R.string.urteil_ohne_code, kernText(grund)), style = MaterialTheme.typography.bodyLarge)
         } else {
             Codetexte(codes)
         }

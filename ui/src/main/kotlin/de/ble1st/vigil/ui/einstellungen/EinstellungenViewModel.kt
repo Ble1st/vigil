@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.modell.Herkunft
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Schrittzaehlung
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +54,13 @@ class EinstellungenViewModel(
     private enum class Phase { BIOMETRIE, CODES, WERT, WERT_AUFTRAG }
 
     private var phase: Phase? = null
-    private var wertId: KatalogId? = null
+
+    /**
+     * B-9: welche ID die Wertänderung als Auftrag braucht – erst **nach** der PIN gegen den dann frisch gelesenen Soll
+     * entschieden (vorher galt der Soll der offenen Seite: eine inzwischen eingeschaltete Richtlinie bekam den neuen
+     * Wert nur gespeichert, nicht gesetzt). `null` = reine Speicherung.
+     */
+    private var wertId: ((Set<KatalogId>) -> KatalogId?)? = null
 
     val fluss = Nachweisfluss(abh, viewModelScope) { e -> fertig(e) }
     val bildschirmschutz: Boolean get() = abh.bildschirmschutz
@@ -109,7 +116,8 @@ class EinstellungenViewModel(
             l == null || alt == null || neu == alt -> Unit
             neu.mangel() != null -> zustand.update { it.copy(meldung = R.string.werte_ungueltig) }
             else -> {
-                wertId = alt.betroffen(neu).firstOrNull { it in l.soll }
+                val betroffen = alt.betroffen(neu)
+                wertId = { soll -> betroffen.firstOrNull { it in soll } }
                 geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu, alt) }
             }
         }
@@ -130,8 +138,8 @@ class EinstellungenViewModel(
             l == null || alt == null || neu == alt -> Unit
             neu.mangel() != null -> zustand.update { it.copy(meldung = R.string.werte_ungueltig) }
             else -> {
-                wertId = alt.betroffen(neu).firstOrNull { it in Einstellwerte.ANZEIGE_IDS }
-                    ?.takeIf { it in l.soll || !neu.anzeigeLeer(it) }
+                val betroffen = alt.betroffen(neu).firstOrNull { it in Einstellwerte.ANZEIGE_IDS }
+                wertId = { soll -> betroffen?.takeIf { it in soll || !neu.anzeigeLeer(it) } }
                 geschuetzt(Phase.WERT) { pin -> abh.werteMitPin(pin, neu, alt) }
             }
         }
@@ -157,15 +165,19 @@ class EinstellungenViewModel(
     private fun fertig(e: Ergebnis?) {
         val p = phase
         val bestanden = fluss.zuletztBestanden
-        val id = wertId
-        if (p == Phase.WERT && bestanden && id != null) {
-            phase = Phase.WERT_AUFTRAG
-            fluss.ausfuehren(Auftrag.Einzeln(id, true, Herkunft.OBERFLAECHE))
-            return
-        }
-        phase = null
+        val kandidat = wertId
         wertId = null
         viewModelScope.launch {
+            // B-9: der Soll von jetzt (nicht der beim Öffnen der Seite) entscheidet, ob der Wert gesetzt wird.
+            val id = if (p == Phase.WERT && bestanden) kandidat?.invoke(abh.einstellungslage().soll) else null
+            if (id != null) {
+                phase = Phase.WERT_AUFTRAG
+                // B-10: die eben eingegebene PIN gilt für den ganzen Vorgang – der Pfad bekommt ihren Nachweis
+                // (FrischePin, ≤ 30 s), statt für die Lockerung (z. B. letztes FRP-Konto entfernt) erneut zu fragen.
+                fluss.ausfuehren(Auftrag.Einzeln(id, true, Herkunft.OBERFLAECHE), vorabNachweis = true)
+                return@launch
+            }
+            phase = null
             // B-06: „gespeichert“ nur bei einem ausgeführten Auftrag; sonst Rücknahme bzw. ehrlicher Hinweis.
             val ausgefuehrt = e as? Ergebnis.Ausgefuehrt
             val meldung = abschlussmeldung(p, bestanden, ausgefuehrt)
@@ -174,12 +186,21 @@ class EinstellungenViewModel(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod") // je Abschluss (Phase × Ergebnis) eine Meldung, flach statt verschachtelt
     private suspend fun abschlussmeldung(p: Phase?, bestanden: Boolean, ausgefuehrt: Ergebnis.Ausgefuehrt?): Int? =
         when {
             p == Phase.WERT_AUFTRAG && ausgefuehrt == null -> {
                 abh.werteZuruecknehmen()
                 R.string.werte_zurueckgenommen
             }
+            // B-4: hat Android den Wert abgelehnt (Schritt gescheitert oder wegen des Abbruchs nicht ausgeführt),
+            // gilt am Gerät der alte – die Seite nimmt den gespeicherten Wert zurück, statt den neuen anzuzeigen.
+            p == Phase.WERT_AUFTRAG && ausgefuehrt != null && Schrittzaehlung.aus(ausgefuehrt).abgelehnt -> {
+                abh.werteZuruecknehmen()
+                R.string.werte_abgelehnt
+            }
+            p == Phase.WERT_AUFTRAG && ausgefuehrt != null && Schrittzaehlung.aus(ausgefuehrt).nurNichtUnterstuetzt ->
+                R.string.werte_nicht_unterstuetzt
             p == Phase.WERT_AUFTRAG && ausgefuehrt?.sollBestaetigt == false -> R.string.werte_nicht_uebernommen
             p == Phase.WERT_AUFTRAG || p == Phase.WERT && bestanden -> R.string.werte_gespeichert
             p == Phase.CODES && bestanden && zustand.value.codes == null -> R.string.codes_fehler

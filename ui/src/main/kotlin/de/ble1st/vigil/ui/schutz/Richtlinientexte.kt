@@ -313,12 +313,12 @@ object Richtlinientexte {
         "auto_time" to Text(
             R.string.rl_auto_time,
             R.string.rl_auto_time_text,
-            "DevicePolicyManager.setAutoTimePolicy (API 36) bzw. setAutoTimeRequired",
+            "DevicePolicyManager.setAutoTimePolicy (API 36) bzw. setAutoTimeEnabled (API 35)",
         ),
         "auto_time_zone" to Text(
             R.string.rl_auto_time_zone,
             R.string.rl_auto_time_zone_text,
-            "DevicePolicyManager.setAutoTimeZonePolicy (API 36) bzw. setAutoTimeZoneEnabled",
+            "DevicePolicyManager.setAutoTimeZonePolicy (API 36) bzw. setAutoTimeZoneEnabled (API 35)",
         ),
         "permission_policy_auto_deny" to Text(
             R.string.rl_permission_policy_auto_deny,
@@ -347,4 +347,21 @@ object Richtlinientexte {
 
     /** Alle IDs mit Text (für den Vollständigkeitstest). */
     val ids: Set<String> get() = tabelle.keys
+
+    /**
+     * B-7 (Emulatortest 23.10.2026): die deutschen Wörter der API-Herkunft und ihre Ressource – die Detailseite zeigt
+     * sie in der Sprache der Oberfläche ([anzeige]); Suche und Tabelle behalten die Rohform (technische Namen).
+     */
+    val API_WOERTER: List<Pair<String, Int>> = listOf(
+        "App-Logik (Gerätemerker)" to R.string.rl_api_applogik,
+        "USB-Restriktion beim Sperren" to R.string.rl_api_usb_beim_sperren,
+        "Nutzerrestriktionen beim Sperren" to R.string.rl_api_restriktionen_beim_sperren,
+        "Reaktion NEUSTART_BFU" to R.string.rl_api_reaktion_neustart,
+        "Keyguard-Bit" to R.string.rl_api_keyguard_bit,
+        "bzw." to R.string.rl_api_oder,
+    )
+
+    /** Die API-Herkunft mit übersetzten Wörtern ([API_WOERTER]); [text] liefert die Ressource. */
+    fun anzeige(api: String, text: (Int) -> String): String =
+        API_WOERTER.fold(api) { a, (wort, res) -> if (wort in a) a.replace(wort, text(res)) else a }
 }

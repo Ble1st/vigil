@@ -37,7 +37,10 @@ import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
+import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
+import de.ble1st.vigil.ui.gemeinsam.meldungText
+import de.ble1st.vigil.ui.gemeinsam.meldungWasTun
 import de.ble1st.vigil.ui.gemeinsam.oder
 import de.ble1st.vigil.ui.gemeinsam.quelleText
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
@@ -212,13 +215,20 @@ private fun MeldungDetail(m: Meldung, onSchliessen: () -> Unit) {
             ) {
                 StatusBadge(stufe = m.ereignis.stufe.alsStatus())
                 Text(stringResource(R.string.m_passiert), style = MaterialTheme.typography.titleSmall)
-                Text(t.text, style = MaterialTheme.typography.bodyMedium)
+                // B-7: „Was ist passiert“ und „Was tun“ in der Sprache der Oberfläche (deutsch: der Kern-Text).
+                Text(meldungText(m.ereignis), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.m_was_tun), style = MaterialTheme.typography.titleSmall)
-                Text(t.wasTun, style = MaterialTheme.typography.bodyMedium)
+                Text(meldungWasTun(m.ereignis), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.m_daten), style = MaterialTheme.typography.titleSmall)
+                // Detaildaten: feste Beschriftungen übersetzt, Nutzlast-Schlüssel als Rohkennung, Werte übersetzt.
+                val kern = Kernuebersetzung.uebersetzer()
+                val kopf = listOf(
+                    stringResource(R.string.m_daten_art, m.ereignis.art.name),
+                    stringResource(R.string.m_daten_quelle, quelleText(m.ereignis.quelle)),
+                    stringResource(R.string.m_daten_zeit, zeit(m.wandMs)),
+                )
                 Text(
-                    (listOf("art: ${m.ereignis.art.name}", "quelle: ${m.ereignis.quelle}", "zeit: ${zeit(m.wandMs)}") +
-                        m.ereignis.nutzlast.map { (k, v) -> "$k: $v" }).joinToString("\n"),
+                    (kopf + m.ereignis.nutzlast.map { (k, v) -> "$k: ${kern(v)}" }).joinToString("\n"),
                     style = VigilTypo.code,
                 )
             }

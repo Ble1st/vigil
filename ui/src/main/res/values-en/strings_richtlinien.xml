@@ -94,7 +94,7 @@
     <string name="rl_config_date_time">Block date and time</string>
     <string name="rl_config_date_time_text">Date, time and time zone cannot be changed.</string>
     <string name="rl_auto_time">Enforce automatic time</string>
-    <string name="rl_auto_time_text">Time comes from the network. Off leaves automatic time on at API 35 (only the marker is dropped).</string>
+    <string name="rl_auto_time_text">Time comes from the network. From Android 16 on, Android locks the switch “Set time automatically”. On Android 15 it stays usable: if you turn automatic time off, Vigil turns it back on immediately and reports the deviation. To lock the clock completely, use “Block date and time”. Off leaves automatic time on at Android 15 (only the marker is dropped).</string>
     <string name="rl_auto_time_zone">Enforce automatic time zone</string>
     <string name="rl_auto_time_zone_text">The time zone comes from the network, like the time. Off leaves the automatic time zone on at API 35 (only the marker is dropped).</string>
     <string name="rl_permission_policy_auto_deny">Automatically deny new permissions</string>
@@ -129,4 +129,12 @@
     <string name="rl_add_wifi_config_locked_text">New Wi-Fi networks cannot be added; known networks keep working, so you cannot lock yourself out. Protects against a planted evil twin. For a hotel Wi-Fi, relax the policy temporarily.</string>
     <string name="rl_keyguard_secure_notifications_disabled">No notifications on the lock screen</string>
     <string name="rl_keyguard_secure_notifications_disabled_text">The lock screen shows no notifications at all – not even that a banking app or messenger has something. Stronger than “Hide notification content”; everything is there after unlocking.</string>
+
+    <!-- B-7: words of the API origin on the detail page (Richtlinientexte.API_WOERTER). -->
+    <string name="rl_api_applogik">App logic (device marker)</string>
+    <string name="rl_api_usb_beim_sperren">USB restriction while locked</string>
+    <string name="rl_api_restriktionen_beim_sperren">user restrictions while locked</string>
+    <string name="rl_api_reaktion_neustart">reaction NEUSTART_BFU (reboot)</string>
+    <string name="rl_api_keyguard_bit">Keyguard bit</string>
+    <string name="rl_api_oder">or</string>
 </resources>
