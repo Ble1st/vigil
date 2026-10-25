@@ -182,6 +182,66 @@ Emulator **noch nicht** geprüft; echter Auslöser dort ist die neue Test-APK `t
   deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 40, `EreignisTest`, `MeldetexteTest`,
   `M5SeitenTest`.
 
+### Funktion „Bildschirmübertragung“ (Vorschlag Nr. 5) – neuer Wächter `BILDSCHIRM_UEBERTRAGUNG`
+
+Teilbericht mit Begründungen, Grenzen und Prüfanweisungen: `docs/changelog-teile/1.1.0-bildschirmuebertragung.md`. Am
+Emulator **noch nicht** geprüft; echte Auslöser dort sind die Entwickleroption „Sekundäre Displays simulieren“
+(`settings put global overlay_display_devices 1280x720/320`) und die neue Test-APK `testapk-anzeige.apk`.
+
+- **Zweck:** meldet, wenn der Bildschirminhalt an ein anderes Ziel geht oder gehen kann – externer Bildschirm
+  (HDMI/USB-C, auch eine präparierte Ladestation), Übertragung (Miracast), öffentliches virtuelles Display einer App,
+  simuliertes Display (Entwickleroption) oder eine Bildschirmaufnahme, in der Vigil zu sehen war; besonders bei
+  gesperrtem Gerät. Ergänzt N5 „Bildschirmaufnahme sperren“ (verhindert) um das Erkennen.
+- **Erkennung nur über Rückrufe** (`laufzeit/anker/Displaywache`): `DisplayManager.registerDisplayListener`
+  (`onDisplayAdded/Removed/Changed`, Ist per `getDisplays()` = Grundlinie; nur wesentliche Änderungen – Name, Größe,
+  Flags, Zustand; eingebaute Displays lösen nie etwas aus), 2 s entprellt; nur öffentliche Merkmale (Name,
+  `FLAG_PRESENTATION`/`FLAG_SECURE`/`FLAG_PRIVATE`, Zustand, Modi, `DeviceProductInfo`), keine versteckte API, keine
+  Reflection (`Display.getType()` versteckt, `isInternal()` erst ab 36.1 – Regel 7 erlaubt keine zweite SDK-Weiche).
+  Einordnung extern/Übertragung/virtuell/simuliert über EDID, `MediaRouter.getSelectedRoute(ROUTE_TYPE_LIVE_VIDEO)`
+  (ohne Recht und ohne Suche – als eigenes Signal nicht zuverlässig, nur Miracast sichtbar) und `overlay_display_devices`
+  (falls lesbar). `WindowManager.addScreenRecordingCallback` sieht eine MediaProjection-Aufnahme, solange ein
+  Vigil-Fenster darin ist – neues **normales** Recht `DETECT_SCREEN_RECORDING` (einziger öffentlicher Weg, eine
+  Aufnahme überhaupt zu bemerken). Sperrphase als Signalleser, Lage beim Erscheinen im Rückruf gelesen; Leser
+  `waechter/UebertragungLeser` (`isDeviceLocked`, `isInteractive`, `getScreenCaptureDisabled(null)`, `BOOT_COUNT`).
+- **Bewertung** (`kern/waechter/Uebertragung.kt`, rein): entsperrt ⇒ HINWEIS (keine Mitteilung); gesperrt ⇒ WARNUNG;
+  gesperrt und Bildschirm aus oder ohne sichere Ausgabe (kein HDCP) ⇒ GEFAHR; N5 im Soll **und** wirksam ⇒ für Displays
+  ohne sichere Ausgabe eine Stufe milder mit Zusatz „Bildschirmaufnahme gesperrt – Inhalt bleibt auf unsicheren
+  Displays schwarz.“ (auf sicheren wirkt N5 nicht – begründete Abweichung). Ein Ziel unter 2 s ⇒ eine Zeile; Schlüssel
+  aus Name, größtem Modus, EDID und Präsentations-Flag (nicht die Display-ID); höchstens eine Meldung je Ziel und
+  Sperrphase bzw. Verbindung, eine Steigerung meldet nach; Phasen (mit Historie) und Sitzungen in der Grundlinie – kein
+  erneutes Melden nach Prozess- oder Geräteneustart (Eigenschaftstest); Ende nur als Zeile mit Dauer, gedrosselt auf
+  6 Zeilen je Ziel und Stunde (ein Wackelkontakt spült das Protokoll nicht leer). TOFU, Vertrauen je Display mit PIN
+  (gebunden an Schlüssel und Art).
+- **Neue Ereignisart (40 → 41, Nutzerauftrag 25.10.2026):** `BILDSCHIRM_UEBERTRAGUNG` (Standard WARNUNG), Nutzlast
+  `ziel`, `displayart` (Etikett), `name` (Fremdtext, unübersetzt), `aufloesung`, `sicher`, `gesperrt`, `bildschirm`,
+  `bildschirmaufnahme` – alle Werte übersetzt. Reaktionen Standard **nur Melden**, wählbar nur die Grundmenge (darin
+  „Richtlinie einschalten“ mit `screen_capture_disabled` über den einen Änderungspfad und WLAN aus).
+- **Oberfläche:** Wächter „Bildschirmübertragung“ (K-B, jede Stufe), Zustand (gemeldet in 30 Tagen ⇒ Warnung, fremdes
+  Ziel aktiv ⇒ Hinweis), Detailseite mit aktiven Displays und Übertragungen (dazu eingebaute Displays,
+  Entwickleroption, N5), vertrauten Displays, letzten Ereignissen, „Diesem Display vertrauen (mit PIN)“, „Was tun“ mit
+  „Übertragung beenden (Einstellungen)“ und „Entwickleroptionen öffnen“, „Grenzen“ (private virtuelle Displays –
+  die meisten MediaProjection-Aufnahmen, Fernwartung, Screenshots über Bedienungshilfen – unsichtbar, Hinweis auf den
+  Wächter Bedienungshilfen; Kamera auf den Bildschirm, Root, fälschbare Namen); Texte de/en
+  (`strings_uebertragung.xml`, Kern-Vorlagen mit Einzahl); Wochenbericht-Zeile „Neue Displays und Übertragungen der
+  letzten 7 Tage: n× bei gesperrtem Gerät, m× bei entsperrtem Gerät“ nur bei Vorkommen. Referenzbilder
+  `waechter_uebertragung_*`.
+- **Test-APK:** `:testapk` mit neuem Bautyp `anzeige` (`de.ble1st.vigil.testapp.anzeige`, „Vigil-Testapp Anzeige“):
+  Vordergrunddienst legt nach einer Verzögerung ein **öffentliches virtuelles Display** (eigener Inhalt, ohne
+  Sonderrecht) bzw. eine **MediaProjection-Aufnahme** (Zustimmungsdialog, per uiautomator bestätigt) in einen
+  `ImageReader` an, Bilder sofort verworfen; Extras `art`, `verzoegerung`, `sekunden`, `name`, `breite`, `hoehe`, `dpi`,
+  `praesentation`. Gebaut im Gate (`:testapk:assembleAnzeige`) – `testapk/build/outputs/apk/anzeige/
+  testapk-anzeige.apk`.
+- **Debug (nur Debug-Build):** `anzeige_test --es art extern|virtuell|uebertragung|simuliert|aufnahme --ez an <b>
+  [--es name <n>] [--ez sicher <b>] [--ez gesperrt <b>] [--ez bildschirm_aus <b>] [--ei breite/hoehe <px>]
+  [--ez neu true]`, `anzeige_lesen [--ez neu true]`, `anzeige_vertrauen --es schluessel <k>`; Simulator-Fall
+  `BILDSCHIRM_UEBERTRAGUNG`.
+- **Datenschutz:** gespeichert nur Display-Merkmale (Name, Größe, Art, sichere Ausgabe) und Zeiten – kein Bildinhalt;
+  `PRIVACY.md` nachgezogen (neues Recht `DETECT_SCREEN_RECORDING`).
+- **Tests:** `UebertragungWaechterTest` (`:kern`, 18 Fälle inkl. Eigenschaft über Prozess- und Geräteneustarts),
+  `UebertragungTest` (`:ui`: Bilder, Knöpfe, Vertrauen, Zustand, Reaktionen, englische Detailseite/Meldungen/Zeilen/
+  Wochenbericht, deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 41, `EreignisTest`,
+  `MeldetexteTest`, `M5SeitenTest`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

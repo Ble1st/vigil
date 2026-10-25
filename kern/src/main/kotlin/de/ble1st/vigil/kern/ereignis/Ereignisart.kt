@@ -7,11 +7,12 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **40 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Die **41 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
  * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
- * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`, `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ` und
- * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine Zeile in
- * der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
+ * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`, `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`,
+ * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE` und `BILDSCHIRM_UEBERTRAGUNG`) – genau diese, neue nur mit
+ * Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und
+ * einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -121,6 +122,17 @@ enum class Ereignisart(
      * eine Stufe milder; während eines Anrufs (nur Mikrofon) keine Meldung. Schlüssel wie [KAMERA_BEI_SPERRE].
      */
     MIKROFON_BEI_SPERRE(Meldestufe.WARNUNG, listOf(BILDSCHIRM)),
+
+    /**
+     * **F-Bildschirmübertragung (1.1.0):** ein neues Ziel für den Bildschirminhalt – externer Bildschirm (HDMI/USB-C),
+     * Übertragung (Miracast), öffentliches virtuelles Display einer App, simuliertes Display (Entwickleroption) oder
+     * eine Bildschirmaufnahme, in der Vigil zu sehen war (`kern/waechter/UebertragungWaechter`). WARNUNG bei
+     * gesperrtem Gerät, GEFAHR bei gesperrtem Gerät und ausgeschaltetem Bildschirm oder ohne sichere Ausgabe, HINWEIS
+     * bei entsperrtem Gerät; „Bildschirmaufnahme sperren“ (N5) wirksam ⇒ eine Stufe milder für Displays ohne sichere
+     * Ausgabe. [ZIEL] (stabiler Schlüssel aus Name, Größe und Hersteller-Kennung – nicht die wechselnde Display-ID)
+     * bildet den Entprell-Schlüssel, [DISPLAYART] ist Pflicht.
+     */
+    BILDSCHIRM_UEBERTRAGUNG(Meldestufe.WARNUNG, listOf(ZIEL, DISPLAYART), schluessel = listOf(ZIEL)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -182,6 +194,33 @@ const val STUMM: String = "stumm"
  * „ · “ getrennt) – nie eine rohe Plattform-Konstante.
  */
 const val AUFNAHMEQUELLE: String = "aufnahmequelle"
+
+/**
+ * F-Bildschirmübertragung (1.1.0): stabiler Schlüssel des Ziels (12 Hex aus Name, größtem Modus, Hersteller-Kennung,
+ * Präsentations-Flag; „aufnahme“ für die Bildschirmaufnahme) – Entprell-Schlüssel, Vertrauen, Debug-Befehle.
+ */
+const val ZIEL: String = "ziel"
+
+/** F-Bildschirmübertragung (1.1.0): lesbares Etikett der Art des Ziels (`Displayart.text`) – nie ein Plattform-Typ. */
+const val DISPLAYART: String = "displayart"
+
+/** F-Bildschirmübertragung (1.1.0): Auflösung des Displays „1920 × 1080“ (Pixel, sprachneutral). */
+const val AUFLOESUNG: String = "aufloesung"
+
+/**
+ * F-Bildschirmübertragung (1.1.0): sichere Ausgabe des Displays (`Display.FLAG_SECURE`, HDCP) – [WERT_JA]/[WERT_NEIN]/
+ * [WERT_UNBEKANNT].
+ */
+const val SICHER: String = "sicher"
+
+/** F-Bildschirmübertragung (1.1.0): Gerät beim Erscheinen gesperrt – [WERT_JA]/[WERT_NEIN]/[WERT_UNBEKANNT]. */
+const val GESPERRT: String = "gesperrt"
+
+/**
+ * F-Bildschirmübertragung (1.1.0): „Bildschirmaufnahme sperren“ (N5) im Soll **und** wirksam – [WERT_JA]/[WERT_NEIN]/
+ * [WERT_UNBEKANNT].
+ */
+const val BILDSCHIRMAUFNAHME: String = "bildschirmaufnahme"
 
 /** Werte der Nutzlast-Felder [BILDSCHIRM], [ANRUF], [STUMM] (Kern-Werte, die Oberfläche übersetzt sie). */
 const val WERT_AN: String = "an"

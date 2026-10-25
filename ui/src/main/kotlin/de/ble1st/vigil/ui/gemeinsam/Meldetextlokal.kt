@@ -5,21 +5,29 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
+import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.GESPERRT
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
 import de.ble1st.vigil.kern.ereignis.MINUTEN
+import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SEKUNDEN
+import de.ble1st.vigil.kern.ereignis.SICHER
 import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.kern.ereignis.WERT_AUS
 import de.ble1st.vigil.kern.ereignis.WERT_JA
+import de.ble1st.vigil.kern.ereignis.WERT_NEIN
+import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.ui.R
 
@@ -106,7 +114,41 @@ object Meldetextlokal {
             // F-Kamera/Mikrofon bei Sperre (1.1.0): dieselben Sätze wie `Meldetexte.sensortext`, aus Ressourcen.
             Ereignisart.KAMERA_BEI_SPERRE -> sensortext(n, t, kamera = true)
             Ereignisart.MIKROFON_BEI_SPERRE -> sensortext(n, t, kamera = false)
+            // F-Bildschirmübertragung (1.1.0): dieselben Sätze wie `Meldetexte.uebertragungstext`, aus Ressourcen.
+            Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> uebertragungstext(n, t)
         }
+    }
+
+    /**
+     * F-Bildschirmübertragung (1.1.0): Art des Ziels mit Name (Fremdtext, unübersetzt) und Auflösung, Lage beim
+     * Erscheinen, Zusätze „keine sichere Ausgabe“ und „Bildschirmaufnahme gesperrt“ – deutsch wörtlich
+     * `Meldetexte.uebertragungstext`.
+     */
+    private fun uebertragungstext(n: Map<String, String>, t: (Int, Array<out Any>) -> String): String {
+        val art = Displayart.ausText(n[DISPLAYART])
+        val name = n[NAME] ?: Meldetexte.OHNE_WERT
+        val g = n[AUFLOESUNG] ?: Meldetexte.OHNE_WERT
+        val haupt = when (art) {
+            null -> t(R.string.mx_bu_unbekannt, arrayOf(name))
+            Displayart.AUFNAHME -> t(R.string.mx_bu_aufnahme, emptyArray())
+            else -> t(UEBERTRAGUNG_HAUPT.getValue(art), arrayOf(name, g))
+        }
+        val lage = uebertragungslage(n)
+        val satz = lage?.let { t(R.string.mx_bu_satz_lage, arrayOf(haupt, t(it, emptyArray()))) }
+            ?: t(R.string.mx_bu_satz, arrayOf(haupt))
+        val zusatz = listOfNotNull(
+            t(R.string.mx_bu_unsicher, emptyArray()).takeIf { n[SICHER] == WERT_NEIN && art != Displayart.AUFNAHME },
+            t(R.string.mx_bu_n5, emptyArray()).takeIf { n[BILDSCHIRMAUFNAHME] == WERT_JA && n[SICHER] != WERT_JA },
+        )
+        return (listOf(satz) + zusatz).joinToString(" ")
+    }
+
+    /** F-Bildschirmübertragung: die Lage beim Erscheinen; `null` = nicht lesbar. */
+    private fun uebertragungslage(n: Map<String, String>): Int? = when {
+        n[GESPERRT] == WERT_JA && n[BILDSCHIRM] == WERT_AUS -> R.string.mx_bu_gesperrt_aus
+        n[GESPERRT] == WERT_JA -> R.string.mx_bu_gesperrt
+        n[GESPERRT] == WERT_NEIN -> R.string.mx_bu_entsperrt
+        else -> null
     }
 
     /**
@@ -171,10 +213,19 @@ object Meldetextlokal {
         Ereignisart.EINGRIFF_INDIZ -> R.string.mx_tun_eingriff_indiz
         Ereignisart.KAMERA_BEI_SPERRE -> R.string.mx_tun_kamera_sperre
         Ereignisart.MIKROFON_BEI_SPERRE -> R.string.mx_tun_mikrofon_sperre
+        Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.mx_tun_bildschirm_uebertragung
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */
     private const val EINS = "1"
+
+    /** F-Bildschirmübertragung (1.1.0): der Hauptsatz je Art eines Displays (Name, Auflösung). */
+    private val UEBERTRAGUNG_HAUPT: Map<Displayart, Int> = mapOf(
+        Displayart.EXTERN to R.string.mx_bu_extern,
+        Displayart.UEBERTRAGUNG to R.string.mx_bu_uebertragung,
+        Displayart.VIRTUELL to R.string.mx_bu_virtuell,
+        Displayart.SIMULIERT to R.string.mx_bu_simuliert,
+    )
 
     /**
      * G-2-Klasse (Emulator-Nachtest 5, 24.10.2026): „AppsFlyer (Profilbildung), Google AdMob (Werbung)“

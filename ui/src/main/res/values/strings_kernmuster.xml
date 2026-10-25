@@ -711,4 +711,30 @@
     <string name="km_ss_woche">Sitzungen der letzten 7 Tage: %1$s</string>
     <string name="km_ss_woche_kamera">Kamera %1$s× (zusammen %2$s)</string>
     <string name="km_ss_woche_mikrofon">Mikrofon %1$s× (zusammen %2$s)</string>
+    <!-- F-Bildschirmübertragung (1.1.0): Zustandszeilen, Ausfall und Wochenbericht-Zeile des Wächters -->
+    <string name="km_bu_neustart">Display „%1$s“ (%2$s) endete mit dem Neustart, zuletzt nach %3$s (%4$s)</string>
+    <string name="km_bu_ende">Display „%1$s“ (%2$s) entfernt nach %3$s (%4$s)</string>
+    <string name="km_bu_kurz">Display „%1$s“ (%2$s) nur %3$s vorhanden (%4$s)</string>
+    <string name="km_bu_aufnahme_neustart">Bildschirmaufnahme mit Vigil im Bild endete mit dem Neustart, zuletzt nach %1$s (%2$s)</string>
+    <string name="km_bu_aufnahme_ende">Bildschirmaufnahme mit Vigil im Bild beendet nach %1$s (%2$s)</string>
+    <string name="km_bu_aufnahme_kurz">Bildschirmaufnahme mit Vigil im Bild nur %1$s (%2$s)</string>
+    <string name="km_bu_drossel_eins">„%1$s“: 1 weitere Verbindung nicht einzeln protokolliert</string>
+    <string name="km_bu_drossel">„%1$s“: %2$s weitere Verbindungen nicht einzeln protokolliert</string>
+    <string name="km_bu_drossel_1">„%1$s“: %2$s weitere Verbindungen nicht einzeln protokolliert</string>
+    <string name="km_bu_vertraut">als Display vertraut (%1$s): „%2$s“ (%3$s)</string>
+    <string name="km_bu_gl_keins">kein zusätzliches Display aktiv</string>
+    <string name="km_bu_gl_eins">1 zusätzliches Display aktiv</string>
+    <string name="km_bu_gl">%1$s zusätzliche Displays aktiv</string>
+    <string name="km_bu_gl_1">%1$s zusätzliche Displays aktiv</string>
+    <string name="km_bu_gesperrt">bei gesperrtem Gerät</string>
+    <string name="km_bu_entsperrt">bei entsperrtem Gerät</string>
+    <string name="km_bu_sicher">mit sicherer Ausgabe</string>
+    <string name="km_bu_unsicher">ohne sichere Ausgabe</string>
+    <string name="km_bu_n5">Bildschirmaufnahme gesperrt</string>
+    <string name="km_bu_schon">in dieser Sperre schon gemeldet</string>
+    <string name="km_bu_kurz_nicht">nicht gemeldet (unter 2 s)</string>
+    <string name="km_bu_unlesbar">Displays nicht lesbar</string>
+    <string name="km_bu_woche">Neue Displays und Übertragungen der letzten 7 Tage: %1$s</string>
+    <string name="km_bu_woche_gesperrt">%1$s× bei gesperrtem Gerät</string>
+    <string name="km_bu_woche_entsperrt">%1$s× bei entsperrtem Gerät</string>
 </resources>

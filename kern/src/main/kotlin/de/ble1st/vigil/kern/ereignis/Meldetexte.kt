@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.ereignis
 
 import de.ble1st.vigil.kern.waechter.Appdetail
+import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.SensorWaechter
 
 /**
@@ -249,6 +250,8 @@ object Meldetexte {
                 Meldetext("Kamera bei Sperre benutzt", sensortext(n, kamera = true), KAMERA_TUN, null)
             Ereignisart.MIKROFON_BEI_SPERRE ->
                 Meldetext("Mikrofon bei Sperre benutzt", sensortext(n, kamera = false), MIKROFON_TUN, null)
+            Ereignisart.BILDSCHIRM_UEBERTRAGUNG ->
+                Meldetext("Bildschirmübertragung erkannt", uebertragungstext(n), UEBERTRAGUNG_TUN, null)
         }
     }
 
@@ -281,6 +284,58 @@ object Meldetexte {
 
     /** F-Kamera/Mikrofon bei Sperre: Zusatz, wenn dabei ein Anruf lief (Kamera, oder Mikrofon neben der Kamera). */
     const val SENSOR_ANRUF: String = "Dabei lief ein Anruf."
+
+    /**
+     * F-Bildschirmübertragung (1.1.0): „Was ist passiert“ aus der Nutzlast – Art des Ziels mit Name (Fremdtext, nie
+     * übersetzt) und Auflösung, Lage beim Erscheinen; dazu die Zusätze „keine sichere Ausgabe“ und „Bildschirmaufnahme
+     * gesperrt“ (N5 hält den Inhalt dort schwarz). Die Oberfläche baut dieselben Sätze aus Ressourcen
+     * (`Meldetextlokal`).
+     */
+    fun uebertragungstext(n: Map<String, String>): String {
+        val art = Displayart.ausText(n[DISPLAYART])
+        val haupt = uebertragungshaupt(art, n[NAME] ?: OHNE_WERT, n[AUFLOESUNG] ?: OHNE_WERT)
+        val lage = uebertragungslage(n)
+        val satz = if (lage == null) "$haupt." else "$haupt – $lage."
+        val zusatz = listOfNotNull(
+            UE_UNSICHER.takeIf { n[SICHER] == WERT_NEIN && art != Displayart.AUFNAHME },
+            UE_N5.takeIf { n[BILDSCHIRMAUFNAHME] == WERT_JA && n[SICHER] != WERT_JA },
+        )
+        return (listOf(satz) + zusatz).joinToString(" ")
+    }
+
+    /** F-Bildschirmübertragung: der Hauptsatz je Art des Ziels (ohne Lage und Punkt). */
+    private fun uebertragungshaupt(art: Displayart?, name: String, g: String): String = when (art) {
+        Displayart.EXTERN -> "Ein externer Bildschirm „$name“ ($g) wurde verbunden"
+        Displayart.UEBERTRAGUNG -> "Der Bildschirm wird an „$name“ übertragen ($g)"
+        Displayart.VIRTUELL -> "Eine App hat ein öffentliches virtuelles Display „$name“ ($g) angelegt"
+        Displayart.SIMULIERT ->
+            "Ein simuliertes Display „$name“ ($g) ist aktiv (Entwickleroption „Sekundäre Displays simulieren“)"
+        Displayart.AUFNAHME -> "Eine Bildschirmaufnahme lief, während Vigil zu sehen war"
+        null -> "Ein neues Display „$name“ ist aktiv"
+    }
+
+    /** F-Bildschirmübertragung: die Lage beim Erscheinen; `null` = nicht lesbar. */
+    private fun uebertragungslage(n: Map<String, String>): String? = when {
+        n[GESPERRT] == WERT_JA && n[BILDSCHIRM] == WERT_AUS -> UE_GESPERRT_AUS
+        n[GESPERRT] == WERT_JA -> UE_GESPERRT
+        n[GESPERRT] == WERT_NEIN -> UE_ENTSPERRT
+        else -> null
+    }
+
+    /** F-Bildschirmübertragung: Platzhalter für einen fehlenden Namen bzw. eine fehlende Auflösung. */
+    const val OHNE_WERT: String = "–"
+
+    /** F-Bildschirmübertragung: die Lage beim Erscheinen (Satzende nach „ – “). */
+    const val UE_GESPERRT_AUS: String = "bei gesperrtem Gerät und ausgeschaltetem Bildschirm"
+    const val UE_GESPERRT: String = "bei gesperrtem Gerät"
+    const val UE_ENTSPERRT: String = "bei entsperrtem Gerät"
+
+    /** F-Bildschirmübertragung: Zusatz bei einem Display ohne sichere Ausgabe (der Grund für GEFAHR bei Sperre). */
+    const val UE_UNSICHER: String =
+        "Das Display hat keine sichere Ausgabe (kein HDCP) – was es zeigt, lässt sich dort mitschneiden."
+
+    /** F-Bildschirmübertragung: Zusatz, wenn „Bildschirmaufnahme sperren“ im Soll und wirksam ist (milder). */
+    const val UE_N5: String = "Bildschirmaufnahme gesperrt – Inhalt bleibt auf unsicheren Displays schwarz."
 
     /**
      * **E-1 (Emulator-Nachtest 3, 24.10.2026): die Einzelheiten (`detail`) zum Anzeigen** – ohne den Teil „Paket …“,
@@ -398,4 +453,16 @@ object Meldetexte {
         "Mikrofonrecht entziehen oder sie deinstallieren; sofort sperrt die Schnelleinstellung „Mikrofonzugriff“. " +
         "Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Mikrofon bei Sperre stummschalten“ einschalten – " +
         "dann nimmt bei gesperrtem Gerät jede App nur Stille auf (Anrufe ausgenommen)."
+
+    /**
+     * F-Bildschirmübertragung (1.1.0): beenden (Schnelleinstellungen, Kabel), die Entwickleroption prüfen, eine
+     * unbekannte App entfernen; vorbeugen mit N5 „Bildschirmaufnahme sperren“ (Zusatz Unterwegs), auch als Reaktion.
+     */
+    private const val UEBERTRAGUNG_TUN: String = "Warst du das nicht: die Übertragung in den Schnelleinstellungen " +
+        "(„Bildschirm übertragen“) beenden bzw. das Kabel (HDMI/USB-C) ziehen. Ein simuliertes Display schaltest du " +
+        "unter Einstellungen → System → Entwickleroptionen → „Sekundäre Displays simulieren“ aus – brauchst du die " +
+        "Entwickleroptionen nicht, schalte sie ganz aus. Ein virtuelles Display gehört zu einer App: unbekannte Apps " +
+        "prüfen und deinstallieren. Vorbeugen: in Vigil unter Schutz die Richtlinie „Bildschirmaufnahme sperren“ " +
+        "(Zusatz Unterwegs) einschalten – dann bleibt der Inhalt auf Displays ohne sichere Ausgabe schwarz; unter " +
+        "Wächter → Reaktionen lässt sie sich auch als Reaktion „Richtlinie einschalten“ wählen."
 }

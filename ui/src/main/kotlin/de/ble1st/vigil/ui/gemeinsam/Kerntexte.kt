@@ -78,6 +78,7 @@ object Kerntexte {
         Waechter.RUFUMLEITUNG -> R.string.kt_w_rufumleitung
         Waechter.EINGRIFFSWERKZEUGE -> R.string.kt_w_eingriffswerkzeuge
         Waechter.SENSOR_BEI_SPERRE -> R.string.kt_w_sensor_sperre
+        Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.kt_w_bildschirm_uebertragung
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -198,6 +199,8 @@ object Kerntexte {
         // F-Kamera/Mikrofon bei Sperre (1.1.0)
         Ereignisart.KAMERA_BEI_SPERRE -> Lokaltext(R.string.kt_mt_kamera_sperre)
         Ereignisart.MIKROFON_BEI_SPERRE -> Lokaltext(R.string.kt_mt_mikrofon_sperre)
+        // F-Bildschirmübertragung (1.1.0)
+        Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> Lokaltext(R.string.kt_mt_bildschirm_uebertragung)
     }
 
     /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */

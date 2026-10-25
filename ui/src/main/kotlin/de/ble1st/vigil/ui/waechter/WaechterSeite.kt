@@ -321,6 +321,8 @@ private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechte
         Waechter.EINGRIFFSWERKZEUGE -> EingriffDetail(z, bestaetigen)
         // F-Kamera/Mikrofon bei Sperre (1.1.0): letzte Sitzungen bei Sperre, Was tun (Datenschutz), Grenzen.
         Waechter.SENSOR_BEI_SPERRE -> SensorDetail(z)
+        // F-Bildschirmübertragung (1.1.0): aktive und letzte Ziele mit Vertrauen (PIN), Was tun, Grenzen.
+        Waechter.BILDSCHIRM_UEBERTRAGUNG -> UebertragungDetail(z, bestaetigen)
         else -> Grundlinie(z, w)
     }
 }

@@ -106,6 +106,7 @@ import de.ble1st.vigil.kern.waechter.SollAbgleich
 import de.ble1st.vigil.kern.waechter.Sperrstufe
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
 import de.ble1st.vigil.kern.waechter.Trackerscan
+import de.ble1st.vigil.kern.waechter.UebertragungWaechter
 import de.ble1st.vigil.kern.waechter.UhrWaechter
 import de.ble1st.vigil.kern.waechter.Verwaltung
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -129,6 +130,7 @@ import de.ble1st.vigil.laufzeit.Startschritt
 import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.alarm.Alarme
+import de.ble1st.vigil.laufzeit.anker.Displaywache
 import de.ble1st.vigil.laufzeit.anker.Rufumleitungswache
 import de.ble1st.vigil.laufzeit.anker.Sensorwache
 import de.ble1st.vigil.laufzeit.anker.Signal
@@ -178,6 +180,7 @@ import de.ble1st.vigil.waechter.SensorLeser
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.SystembauLeser
+import de.ble1st.vigil.waechter.UebertragungLeser
 import de.ble1st.vigil.waechter.UhrLeser
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -436,6 +439,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     val sensoren: Sensorwache = Sensorwache(app, verteiler::einreihen)
 
+    /**
+     * **F-Bildschirmübertragung (1.1.0):** Displays (`DisplayManager.DisplayListener`), Einordnung (`MediaRouter`,
+     * `overlay_display_devices`), Vigils Fenster in einer Bildschirmaufnahme (`addScreenRecordingCallback`, Recht
+     * `DETECT_SCREEN_RECORDING`), die Sperrphase (als Signalleser **vor** dem Wächterbereich) und der Zeitgeber für ein
+     * noch junges Ziel. Lebensdauer = Prozess; angemeldet beim ersten Wächterlauf.
+     */
+    val uebertragung: Displaywache = Displaywache(app, verteiler::einreihen)
+
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
         Waechterbereich(
@@ -466,7 +477,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
         ) + rufumleitungswaechter() + eingriffswaechter() +
             // F-Kamera/Mikrofon bei Sperre (1.1.0): Belegung aus der Wache, Sperre, Anruf, stumm; Schwelle vormerken.
-            SensorWaechter(SensorLeser(app, sensoren::stand), waechterumgebung, sensoren::vormerken)
+            SensorWaechter(SensorLeser(app, sensoren::stand), waechterumgebung, sensoren::vormerken) +
+            // F-Bildschirmübertragung (1.1.0): Ziele aus der Wache, Sperre, N5 wirksam und im Soll.
+            UebertragungWaechter(
+                UebertragungLeser(app, uebertragung::stand),
+                waechterumgebung,
+                n5ImSoll = { BILDSCHIRMAUFNAHME_ID in daten.soll.lesen().ids },
+                nachpruefen = uebertragung::vormerken,
+            )
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
@@ -938,6 +956,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         verteiler.anmelden(einrichtung)
         // F-Kamera/Mikrofon bei Sperre (1.1.0): die Wache sieht Bildschirm aus/an und Entsperren **vor** den Wächtern.
         verteiler.anmelden(sensoren)
+        // F-Bildschirmübertragung (1.1.0): ebenso die Displaywache (Sperrphase vor dem Wächterlauf).
+        verteiler.anmelden(uebertragung)
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)
         // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).
@@ -1149,6 +1169,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         val GESCHUETZTE_ROLLEN = setOf("SMS", "Telefon", "Startbildschirm")
         val FRP_ID = KatalogId("frp_policy")
         val USB_OTG_ID = KatalogId("usb_otg")
+
+        /** F-Bildschirmübertragung (1.1.0): N5 „Bildschirmaufnahme sperren“ im Soll ⇒ eine Stufe milder. */
+        val BILDSCHIRMAUFNAHME_ID = KatalogId("screen_capture_disabled")
         val DHCP_ID = KatalogId("dhcp_hostname")
         val EINGABE_ID = KatalogId("accessibility_ime_allowlist")
         val SAFE_BOOT_ID = KatalogId("safe_boot")

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Bildschirmübertragung (1.1.0): Bautyp „anzeige“ der Installations-Probe (de.ble1st.vigil.testapp.anzeige) –
+     echter Auslöser des Wächters „Bildschirmübertragung“ am Emulator. Die Activity Start startet aus dem Vordergrund
+     den Dienst Anzeigedienst; der legt nach einer Verzögerung für N Sekunden
+     (a) art=virtuell: ein ÖFFENTLICHES virtuelles Display mit eigenem Inhalt an (VIRTUAL_DISPLAY_FLAG_PUBLIC |
+         OWN_CONTENT_ONLY, ohne Sonderrecht; Fläche = ImageReader, jedes Bild sofort verworfen) – Vordergrunddienst-Typ
+         specialUse;
+     (b) art=aufnahme: eine Bildschirmaufnahme per MediaProjection (System-Zustimmungsdialog „ganzer Bildschirm“, vom
+         Tester per uiautomator bestätigt) in einen ImageReader, jedes Bild sofort verworfen – Typ mediaProjection.
+     Nichts wird gespeichert, nichts gesendet (kein INTERNET-Recht). Aufruf und Extras (art, verzoegerung, sekunden,
+     name, breite, hoehe, dpi, praesentation): docs/changelog-teile/1.1.0-bildschirmuebertragung.md, Prüfanweisungen. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:label="Vigil-Testapp Anzeige"
+        tools:replace="android:label">
+        <activity
+            android:name="de.ble1st.vigil.testapp.anzeige.Start"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name="de.ble1st.vigil.testapp.anzeige.Anzeigedienst"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Emulatortest Vigil: oeffentliches virtuelles Display fuer N Sekunden" />
+        </service>
+    </application>
+
+</manifest>

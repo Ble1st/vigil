@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.SensorWaechter
+import de.ble1st.vigil.kern.waechter.UebertragungWaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 
 /**
@@ -83,6 +84,9 @@ class Berichtdienst(private val d: Dienste) {
      * **F-Kamera/Mikrofon bei Sperre (1.1.0):** Zahl und Gesamtdauer der Sitzungen bei Sperre je Sensor in den letzten
      * 7 Tagen (`SensorWaechter.wochenzeile`) – nur, wenn es welche gab; die Meldungen zählt der Bericht über die
      * Titel.
+     *
+     * **F-Bildschirmübertragung (1.1.0):** neue Displays und Übertragungen der letzten 7 Tage je Lage (gesperrt/
+     * entsperrt, `UebertragungWaechter.wochenzeile`) – nur, wenn es welche gab.
      */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
@@ -97,7 +101,9 @@ class Berichtdienst(private val d: Dienste) {
             ?.let { Waechterbefund(Waechter.EINGRIFFSWERKZEUGE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
         val sensoren = linien?.let { SensorWaechter.wochenzeile(it.von(Waechter.SENSOR_BEI_SPERRE), jetzt) }
             ?.let { Waechterbefund(Waechter.SENSOR_BEI_SPERRE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
-        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren)
+        val ziele = linien?.let { UebertragungWaechter.wochenzeile(it.von(Waechter.BILDSCHIRM_UEBERTRAGUNG), jetzt) }
+            ?.let { Waechterbefund(Waechter.BILDSCHIRM_UEBERTRAGUNG.titel, Befundart.ZUSTAND, it, jetzt, 0) }
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren, ziele)
     }
 
     companion object {

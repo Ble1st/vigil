@@ -103,6 +103,7 @@ object Reaktionstexte {
         Ereignisart.EINGRIFF_INDIZ -> R.string.ea_eingriff_indiz
         Ereignisart.KAMERA_BEI_SPERRE -> R.string.ea_kamera_sperre
         Ereignisart.MIKROFON_BEI_SPERRE -> R.string.ea_mikrofon_sperre
+        Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.ea_bildschirm_uebertragung
     }
 
     @StringRes

@@ -40,9 +40,11 @@ export JAVA_HOME
 # testapk/build/outputs/apk/eingriff/testapk-eingriff.apk) für den Emulatortest im selben Lauf.
 # F-Kamera/Mikrofon bei Sperre (1.1.0): :testapk:assembleLauscher baut die dritte Probe (Vordergrunddienst mit
 # AudioRecord bzw. Camera2, Daten sofort verworfen – testapk/build/outputs/apk/lauscher/testapk-lauscher.apk).
+# F-Bildschirmübertragung (1.1.0): :testapk:assembleAnzeige baut die vierte Probe (öffentliches virtuelles Display
+# bzw. MediaProjection-Aufnahme, Bilder sofort verworfen – testapk/build/outputs/apk/anzeige/testapk-anzeige.apk).
 AUFGABEN=(pruefeModulgraph spotlessCheck testDebugUnitTest verifyRoborazziDebug lintDebug detekt assembleDebug
     :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test :testapk:assembleEingriff
-    :testapk:assembleLauscher)
+    :testapk:assembleLauscher :testapk:assembleAnzeige)
 echo "pruefen: ./gradlew --no-daemon ${AUFGABEN[*]} (wartet auf ~/.warden-build.lock)"
 flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" || { echo "pruefen: ROT" >&2; exit 2; }
 # Commit/Arbeitsbaum nur ausweisen, wenn ein Git-Repo da ist (das Verzeichnis kann ein Export ohne .git sein).

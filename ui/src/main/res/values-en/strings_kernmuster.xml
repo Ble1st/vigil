@@ -711,4 +711,30 @@
     <string name="km_ss_woche">Sessions in the last 7 days: %1$s</string>
     <string name="km_ss_woche_kamera">camera %1$s× (%2$s in total)</string>
     <string name="km_ss_woche_mikrofon">microphone %1$s× (%2$s in total)</string>
+    <!-- F-Bildschirmübertragung (1.1.0): screen cast & displays watchdog -->
+    <string name="km_bu_neustart">Display “%1$s” (%2$s) ended with the restart, last seen after %3$s (%4$s)</string>
+    <string name="km_bu_ende">Display “%1$s” (%2$s) removed after %3$s (%4$s)</string>
+    <string name="km_bu_kurz">Display “%1$s” (%2$s) present for only %3$s (%4$s)</string>
+    <string name="km_bu_aufnahme_neustart">Screen recording showing Vigil ended with the restart, last seen after %1$s (%2$s)</string>
+    <string name="km_bu_aufnahme_ende">Screen recording showing Vigil ended after %1$s (%2$s)</string>
+    <string name="km_bu_aufnahme_kurz">Screen recording showing Vigil for only %1$s (%2$s)</string>
+    <string name="km_bu_drossel_eins">“%1$s”: 1 more connection not logged individually</string>
+    <string name="km_bu_drossel">“%1$s”: %2$s more connections not logged individually</string>
+    <string name="km_bu_drossel_1">“%1$s”: %2$s more connection not logged individually</string>
+    <string name="km_bu_vertraut">trusted as display (%1$s): “%2$s” (%3$s)</string>
+    <string name="km_bu_gl_keins">no additional display active</string>
+    <string name="km_bu_gl_eins">1 additional display active</string>
+    <string name="km_bu_gl">%1$s additional displays active</string>
+    <string name="km_bu_gl_1">%1$s additional display active</string>
+    <string name="km_bu_gesperrt">while locked</string>
+    <string name="km_bu_entsperrt">while unlocked</string>
+    <string name="km_bu_sicher">with secure output</string>
+    <string name="km_bu_unsicher">without secure output</string>
+    <string name="km_bu_n5">screen capture blocked</string>
+    <string name="km_bu_schon">already reported during this lock</string>
+    <string name="km_bu_kurz_nicht">not reported (under 2 s)</string>
+    <string name="km_bu_unlesbar">Displays not readable</string>
+    <string name="km_bu_woche">New displays and casts in the last 7 days: %1$s</string>
+    <string name="km_bu_woche_gesperrt">%1$s× while locked</string>
+    <string name="km_bu_woche_entsperrt">%1$s× while unlocked</string>
 </resources>

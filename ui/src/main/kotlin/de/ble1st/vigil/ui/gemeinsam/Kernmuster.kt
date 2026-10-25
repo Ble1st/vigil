@@ -150,6 +150,32 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Sitzungen der letzten 7 Tage: {}" to R.string.km_ss_woche,
     "Kamera {}× (zusammen {})" to R.string.km_ss_woche_kamera,
     "Mikrofon {}× (zusammen {})" to R.string.km_ss_woche_mikrofon,
+    // F-Bildschirmübertragung (1.1.0): Zustandszeilen (Ende, kurze Verbindung, Drossel, Vertrauen, Grundlinie) samt
+    // Merkmalen, Ausfall und Wochenbericht-Zeile (`UebertragungWaechter`). Display-Namen bleiben wie sie sind.
+    "Display „{}“ ({}) endete mit dem Neustart, zuletzt nach {} ({})" to R.string.km_bu_neustart,
+    "Display „{}“ ({}) entfernt nach {} ({})" to R.string.km_bu_ende,
+    "Display „{}“ ({}) nur {} vorhanden ({})" to R.string.km_bu_kurz,
+    "Bildschirmaufnahme mit Vigil im Bild endete mit dem Neustart, zuletzt nach {} ({})" to
+        R.string.km_bu_aufnahme_neustart,
+    "Bildschirmaufnahme mit Vigil im Bild beendet nach {} ({})" to R.string.km_bu_aufnahme_ende,
+    "Bildschirmaufnahme mit Vigil im Bild nur {} ({})" to R.string.km_bu_aufnahme_kurz,
+    "„{}“: 1 weitere Verbindung nicht einzeln protokolliert" to R.string.km_bu_drossel_eins,
+    "„{}“: {} weitere Verbindungen nicht einzeln protokolliert" to R.string.km_bu_drossel,
+    "als Display vertraut ({}): „{}“ ({})" to R.string.km_bu_vertraut,
+    "kein zusätzliches Display aktiv" to R.string.km_bu_gl_keins,
+    "1 zusätzliches Display aktiv" to R.string.km_bu_gl_eins,
+    "{} zusätzliche Displays aktiv" to R.string.km_bu_gl,
+    "bei gesperrtem Gerät" to R.string.km_bu_gesperrt,
+    "bei entsperrtem Gerät" to R.string.km_bu_entsperrt,
+    "mit sicherer Ausgabe" to R.string.km_bu_sicher,
+    "ohne sichere Ausgabe" to R.string.km_bu_unsicher,
+    "Bildschirmaufnahme gesperrt" to R.string.km_bu_n5,
+    "in dieser Sperre schon gemeldet" to R.string.km_bu_schon,
+    "nicht gemeldet (unter 2 s)" to R.string.km_bu_kurz_nicht,
+    "Displays nicht lesbar" to R.string.km_bu_unlesbar,
+    "Neue Displays und Übertragungen der letzten 7 Tage: {}" to R.string.km_bu_woche,
+    "{}× bei gesperrtem Gerät" to R.string.km_bu_woche_gesperrt,
+    "{}× bei entsperrtem Gerät" to R.string.km_bu_woche_entsperrt,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,
@@ -759,6 +785,9 @@ internal val KERNLISTEN: Set<Int> = setOf(
     // F-Kamera/Mikrofon bei Sperre (1.1.0): Merkmale einer beendeten Sitzung, Sensoren der Wochenbericht-Zeile.
     R.string.km_ss_kamera_ende, R.string.km_ss_mikrofon_ende, R.string.km_ss_kamera_neustart,
     R.string.km_ss_mikrofon_neustart, R.string.km_ss_woche,
+    // F-Bildschirmübertragung (1.1.0): Merkmale einer Sitzung, Teile der Wochenbericht-Zeile.
+    R.string.km_bu_neustart, R.string.km_bu_ende, R.string.km_bu_kurz, R.string.km_bu_aufnahme_neustart,
+    R.string.km_bu_aufnahme_ende, R.string.km_bu_aufnahme_kurz, R.string.km_bu_woche,
 )
 
 /**
@@ -775,6 +804,9 @@ internal val KERNEINZAHL: Map<Int, Pair<Int, Int>> = mapOf(
     R.string.km_zt_an to (0 to R.string.km_zt_an_1),
     R.string.km_dritt_auffaellig to (0 to R.string.km_dritt_auffaellig_1),
     R.string.km_bt_geraete to (0 to R.string.km_bt_geraete_1),
+    // F-Bildschirmübertragung (1.1.0): Zahl der Displays (Grundlinie) und der nicht einzeln protokollierten Zeilen.
+    R.string.km_bu_gl to (0 to R.string.km_bu_gl_1),
+    R.string.km_bu_drossel to (1 to R.string.km_bu_drossel_1),
     R.string.km_tx_unerwartet_n to (0 to R.string.km_tx_unerwartet_n_1),
     R.string.km_tx_unerwartet_bn to (0 to R.string.km_tx_unerwartet_bn_1),
     R.string.km_fv_ok to (0 to R.string.km_fv_ok_1),

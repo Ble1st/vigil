@@ -13,6 +13,7 @@ import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.Eingriffsbefund
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
@@ -75,6 +76,8 @@ object Kernuebersetzung {
             Eingriffsbefund.entries.forEach { put(it.titel, Eingriffstexte.titel(it)) }
             // F-Kamera/Mikrofon bei Sperre (1.1.0): Etikett der Aufnahmequelle (Nutzlast `aufnahmequelle`).
             Aufnahmequelle.entries.forEach { put(it.text, Sensortexte.quelle(it)) }
+            // F-Bildschirmübertragung (1.1.0): Etikett der Art des Ziels (Nutzlast `displayart`, Zustandszeilen).
+            Displayart.entries.forEach { put(it.text, Uebertragungstexte.art(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.

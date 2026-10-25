@@ -78,10 +78,14 @@ data class WaechterZustand(
 
     /**
      * F-Rufumleitung (1.1.0): an ⇒ WARNUNG, keine aktive SIM ⇒ „ruht“ (Merkmal der Gesundheit). F-Kamera/Mikrofon bei
-     * Sperre (1.1.0): gemeldete Sitzung (30 Tage) ⇒ WARNUNG, nur Hinweise ⇒ HINWEIS.
+     * Sperre (1.1.0): gemeldete Sitzung (30 Tage) ⇒ WARNUNG, nur Hinweise ⇒ HINWEIS. F-Bildschirmübertragung (1.1.0):
+     * gemeldetes Ziel (30 Tage) ⇒ WARNUNG, fremdes Ziel aktiv ⇒ HINWEIS.
      */
-    private fun eigenerZustand(w: Waechter, g: Grundlinie?, gemeldet: String?): Waechterzustand =
-        if (w == Waechter.RUFUMLEITUNG) Rufumleitungsanzeige.zustand(g, gemeldet) else Sensoranzeige.zustand(g)
+    private fun eigenerZustand(w: Waechter, g: Grundlinie?, gemeldet: String?): Waechterzustand = when (w) {
+        Waechter.RUFUMLEITUNG -> Rufumleitungsanzeige.zustand(g, gemeldet)
+        Waechter.BILDSCHIRM_UEBERTRAGUNG -> Uebertragungsanzeige.zustand(g)
+        else -> Sensoranzeige.zustand(g)
+    }
 
     private fun auswege(b: de.ble1st.vigil.kern.waechter.Auswegbefund?): Waechterzustand = when {
         b == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
@@ -123,8 +127,12 @@ data class WaechterZustand(
     fun ausfall(w: Waechter): Gesundheitseintrag = lage?.gesundheit?.von(w) ?: Gesundheitseintrag()
 
     private companion object {
-        /** Wächter mit eigenem Zustand aus ihren Merkmalen (1.1.0: Rufumleitung, Kamera/Mikrofon bei Sperre). */
-        val EIGENER_ZUSTAND: Set<Waechter> = setOf(Waechter.RUFUMLEITUNG, Waechter.SENSOR_BEI_SPERRE)
+        /**
+         * Wächter mit eigenem Zustand aus ihren Merkmalen (1.1.0: Rufumleitung, Kamera/Mikrofon bei Sperre,
+         * Bildschirmübertragung).
+         */
+        val EIGENER_ZUSTAND: Set<Waechter> =
+            setOf(Waechter.RUFUMLEITUNG, Waechter.SENSOR_BEI_SPERRE, Waechter.BILDSCHIRM_UEBERTRAGUNG)
     }
 }
 
@@ -168,13 +176,17 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
 
     /**
      * Eine App der Installer-Herkunft ([paket]) mit frischer PIN als bekannt bestätigen (16.10.2026); seit 1.1.0 auch
-     * „vertrauen“ eines Eingriffswerkzeugs (F-Eingriffswerkzeuge, eigener Erfolgstext).
+     * „vertrauen“ eines Eingriffswerkzeugs (F-Eingriffswerkzeuge) bzw. eines Displays (F-Bildschirmübertragung,
+     * [paket] = Schlüssel des Ziels) – je mit eigenem Erfolgstext.
      */
     fun bestaetigen(w: Waechter, paket: String) {
         if (zustand.value.laeuft) return
         zustand.update { it.copy(laeuft = true, meldung = null) }
-        erfolgstext =
-            if (w == Waechter.EINGRIFFSWERKZEUGE) R.string.w_ew_vertraut_ok else R.string.w_installer_bestaetigt
+        erfolgstext = when (w) {
+            Waechter.EINGRIFFSWERKZEUGE -> R.string.w_ew_vertraut_ok
+            Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.w_bu_vertraut_ok
+            else -> R.string.w_installer_bestaetigt
+        }
         fluss.mitPin { pin -> abh.eintragBestaetigen(w, paket, pin) }
     }
 

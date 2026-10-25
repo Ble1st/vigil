@@ -152,6 +152,8 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         // F-Kamera/Mikrofon bei Sperre (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
         Ereignisart.KAMERA_BEI_SPERRE -> herkunft.sensor(kamera = true)
         Ereignisart.MIKROFON_BEI_SPERRE -> herkunft.sensor(kamera = false)
+        // F-Bildschirmübertragung (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
+        Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> herkunft.uebertragung()
         // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
         else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }

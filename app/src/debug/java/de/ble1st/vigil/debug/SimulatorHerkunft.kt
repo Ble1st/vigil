@@ -4,6 +4,9 @@ import de.ble1st.vigil.kern.waechter.App
 import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
 import de.ble1st.vigil.kern.waechter.Bluetoothlage
+import de.ble1st.vigil.kern.waechter.Displayart
+import de.ble1st.vigil.kern.waechter.Displayroh
+import de.ble1st.vigil.kern.waechter.Displaysicht
 import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.Eingriffsbefund
 import de.ble1st.vigil.kern.waechter.Eingriffsmerkmal
@@ -27,6 +30,8 @@ import de.ble1st.vigil.kern.waechter.Sensorlage
 import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
 import de.ble1st.vigil.kern.waechter.Trackermerkmal
+import de.ble1st.vigil.kern.waechter.UebertragungWaechter
+import de.ble1st.vigil.kern.waechter.Uebertragungslage
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
 
@@ -122,7 +127,31 @@ internal class SimulatorHerkunft(
         return "${b.text}; Ereignisse ${b.ereignisse}"
     }
 
+    /**
+     * F-Bildschirmübertragung (1.1.0): Gerät gesperrt, Bildschirm an, ein externer Bildschirm **mit** sicherer Ausgabe
+     * seit 3 s (erfundener Rückruf, erfundene Hersteller-Kennung), leere Grundlinie ⇒ `BILDSCHIRM_UEBERTRAGUNG`
+     * WARNUNG.
+     */
+    fun uebertragung(): String {
+        val u = umgebung(Grundlinien().mit(Waechter.BILDSCHIRM_UEBERTRAGUNG, Grundlinie(emptySet())))
+        val seit = u.uhr.laufMs() - UEBERTRAGUNG_MS
+        val roh = Displayroh(
+            DISPLAY_ID, "Simulator-Bildschirm", BREITE, HOEHE, praesentation = true, sicher = true, an = true,
+            hersteller = "SIM:1:2026",
+        )
+        val ziel = Displaysicht(roh, Displayart.EXTERN, seit, bekannt = true, gesperrt = true, aus = false)
+        val lage = Uebertragungslage(
+            listOf(ziel), gesperrt = true, bildschirmAus = false, phaseSeitLaufMs = seit, n5Wirksam = false,
+        )
+        val b = UebertragungWaechter({ lage }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
     private companion object {
+        const val UEBERTRAGUNG_MS = 3_000L
+        const val DISPLAY_ID = 9_998
+        const val BREITE = 1_920
+        const val HOEHE = 1_080
         const val KAMERA_MS = 5_000L
         const val MIKROFON_MS = 20_000L
 

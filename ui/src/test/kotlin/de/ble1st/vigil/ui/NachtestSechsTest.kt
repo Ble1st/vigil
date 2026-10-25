@@ -28,14 +28,18 @@ import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.kern.bericht.Hinweisgruppe
 import de.ble1st.vigil.kern.ereignis.ABGELAUFEN
 import de.ble1st.vigil.kern.ereignis.ANRUF
+import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
 import de.ble1st.vigil.kern.ereignis.AUFNAHMEQUELLE
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.FRIST
+import de.ble1st.vigil.kern.ereignis.GESPERRT
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.KENNUNG
@@ -50,6 +54,7 @@ import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SICHER
 import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.STUMM
@@ -61,6 +66,7 @@ import de.ble1st.vigil.kern.ereignis.WERT_JA
 import de.ble1st.vigil.kern.ereignis.WERT_NEIN
 import de.ble1st.vigil.kern.ereignis.WERT_UNBEKANNT
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.ereignis.ZIEL
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.nutzer.Leihnutzerstart
@@ -72,6 +78,7 @@ import de.ble1st.vigil.kern.waechter.Appdetail
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
+import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.Eingriffserkennung
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Kennung
@@ -221,6 +228,7 @@ internal object Nutzlastproben {
         }
         addAll(eingriffe())
         addAll(sensoren())
+        addAll(uebertragungen())
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -295,6 +303,35 @@ internal object Nutzlastproben {
                 (if (s == Sensor.MIKROFON) mapOf(STUMM to SensorWaechter.wert(stumm)) else emptyMap()) +
                 mapOf(AUFNAHMEQUELLE to SensorWaechter.quellentext(q))
             ereignis(art, Waechter.SENSOR_BEI_SPERRE, n)
+        }
+    }
+
+    /**
+     * F-Bildschirmübertragung (1.1.0): jede Art des Ziels mit jedem Wert von gesperrt, Bildschirm, sicher und N5, wie
+     * `UebertragungWaechter` sie schreibt (Bildschirmaufnahme ohne Name, Auflösung und sicher).
+     */
+    private fun uebertragungen(): List<Ereignis> {
+        val werte = listOf(true, false, null)
+        return Displayart.entries.flatMap { art ->
+            werte.flatMap { g ->
+                werte.flatMap { s ->
+                    listOf(WERT_AN, WERT_AUS, null).flatMap { b ->
+                        werte.map { n5 ->
+                            val display = if (art == Displayart.AUFNAHME) {
+                                emptyMap()
+                            } else {
+                                mapOf(NAME to "Living room TV", AUFLOESUNG to "1920 × 1080") +
+                                    (SICHER to SensorWaechter.wert(s))
+                            }
+                            val n = mapOf(
+                                ZIEL to "a1b2c3d4e5f6", DISPLAYART to art.text, GESPERRT to SensorWaechter.wert(g),
+                                BILDSCHIRMAUFNAHME to SensorWaechter.wert(n5),
+                            ) + display + (b?.let { mapOf(BILDSCHIRM to it) } ?: emptyMap())
+                            ereignis(Ereignisart.BILDSCHIRM_UEBERTRAGUNG, Waechter.BILDSCHIRM_UEBERTRAGUNG, n)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -644,7 +681,8 @@ class NachtestSechsNutzlastTest {
 
     private companion object {
         /** Rohkennungen und Zahlen: bleiben stehen (Paket, Prüfwert, Tag, Einstellung, Katalog-IDs, ms, Zähler). */
-        val ROH = setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN)
+        val ROH =
+            setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN, ZIEL, AUFLOESUNG)
 
         /** Freie Kern-Texte bzw. Namen: über die Erzeuger-Proben geprüft. */
         val FREI = setOf(TEXT, BEFUND, DETAIL, NAME, "reparatur", AUFNAHMEQUELLE)
@@ -663,6 +701,11 @@ class NachtestSechsNutzlastTest {
             BILDSCHIRM to listOf(WERT_AN, WERT_AUS),
             ANRUF to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
             STUMM to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            // F-Bildschirmübertragung (1.1.0)
+            DISPLAYART to Displayart.entries.map { it.text },
+            SICHER to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            GESPERRT to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            BILDSCHIRMAUFNAHME to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
         )
     }
 }

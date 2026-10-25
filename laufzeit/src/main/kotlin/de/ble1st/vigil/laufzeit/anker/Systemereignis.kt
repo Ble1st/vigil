@@ -107,6 +107,13 @@ enum class Signal {
      * Stand selbst.
      */
     SENSOR,
+
+    /**
+     * **F-Bildschirmübertragung (1.1.0):** ein Display kam, ging oder änderte sich wesentlich bzw. Vigils Fenster wurde
+     * in einer Bildschirmaufnahme sichtbar oder nicht mehr (`Displaywache`, 2 s entprellt) – **ohne** Zusatz; der
+     * Wächter liest den Stand selbst.
+     */
+    UEBERTRAGUNG,
 }
 
 /**

@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.APP_AUFFAELLIG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.AUTOFILL_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BEDIENUNGSHILFE_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BILDSCHIRM_AUS
+import de.ble1st.vigil.kern.ereignis.Ereignisart.BILDSCHIRM_UEBERTRAGUNG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BIOMETRIE_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.BLUETOOTH_KOPPLUNG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_AUS
@@ -55,7 +56,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 40 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 41 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -85,6 +86,11 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * **F-Kamera/Mikrofon bei Sperre (1.1.0):** `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE` nur die Grundmenge, Standard
  *   nur Melden – Android verrät die App nicht (kein Pausieren, kein Rechte-Entzug), das Gerät ist schon gesperrt, und
  *   ein Neustart hielte die Aufnahme nur bis zum nächsten Start der App an. Wählbar bleiben etwa WLAN/Bluetooth aus.
+ * * **F-Bildschirmübertragung (1.1.0):** `BILDSCHIRM_UEBERTRAGUNG` nur die Grundmenge, Standard nur Melden – darin
+ *   „Richtlinie einschalten“ mit `screen_capture_disabled` (N5: auf Displays ohne sichere Ausgabe bleibt der Inhalt
+ *   schwarz, über den einen Änderungspfad) und WLAN aus (beendet Miracast). Kein Paket (Kabel, Empfänger), Sperren
+ *   hilft nicht (meist schon gesperrt), ein Neustart trennt kein Kabel; ungefragt soll Vigil die eigene Präsentation
+ *   des Nutzers nicht abbrechen.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -129,6 +135,8 @@ object Reaktionstabelle {
         // F-Kamera/Mikrofon bei Sperre (1.1.0): die App ist unbekannt (keine Paket-Reaktion); Sperren hilft nicht –
         // das Gerät ist schon gesperrt, ein Neustart beendet die Aufnahme nur bis zum nächsten Start der App.
         KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE -> GRUND
+        // F-Bildschirmübertragung (1.1.0): Richtlinie ein (N5) und WLAN aus wirken; Sperren/Neustart trennen nichts.
+        BILDSCHIRM_UEBERTRAGUNG -> GRUND
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -141,6 +149,7 @@ object Reaktionstabelle {
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
         RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ, KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE,
+        BILDSCHIRM_UEBERTRAGUNG,
         -> setOf(Reaktion(MELDEN))
     }
 

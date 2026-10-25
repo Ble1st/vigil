@@ -1,7 +1,8 @@
 // :testapk – Installations-Probe für den Emulatortest (M4 Dl. 3, V-M4-08, #13/#15): eine leere App ohne Code
 // (applicationId de.ble1st.vigil.testapp, Activity = android.app.Activity) mit genau einem gefährlichen Recht
-// (CAMERA). Seit 1.1.0 zusätzlich die Bautypen „eingriff“ (Attrappen für den Wächter Eingriffswerkzeuge) und
-// „lauscher“ (echter Auslöser für den Wächter Kamera/Mikrofon bei Sperre), siehe unten.
+// (CAMERA). Seit 1.1.0 zusätzlich die Bautypen „eingriff“ (Attrappen für den Wächter Eingriffswerkzeuge),
+// „lauscher“ (echter Auslöser für den Wächter Kamera/Mikrofon bei Sperre) und „anzeige“ (echter Auslöser für den
+// Wächter Bildschirmübertragung), siehe unten.
 // Hängt von nichts ab (pruefeModulgraph), wird nie ausgeliefert; Signatur = Debug-Schlüssel.
 // SDK-Stufen (compile/min/target) aus dem Version Catalog – eine Quelle mit den Convention-Plugins; die Module
 // nutzen bewusst nicht vigil.android.* (kein Detekt/Robolectric/Lint-Wurzel für eine Probe-App).
@@ -41,6 +42,17 @@ android {
             initWith(getByName("debug"))
             applicationIdSuffix = ".lauscher"
             versionNameSuffix = "-lauscher"
+        }
+        // F-Bildschirmübertragung (1.1.0): vierte Probe „anzeige“ (…testapp.anzeige, Debug-Schlüssel) – eine Activity
+        // startet einen Vordergrunddienst, der nach einer Verzögerung N Sekunden ein öffentliches virtuelles Display
+        // (eigener Inhalt, ohne Sonderrecht) bzw. eine MediaProjection-Bildschirmaufnahme (Zustimmungsdialog) in einen
+        // ImageReader anlegt; jedes Bild wird sofort verworfen (nichts gespeichert, kein Netz). Quellsatz src/anzeige;
+        // gebaut von tools/pruefen.sh (:testapk:assembleAnzeige), Ausgabe
+        // testapk/build/outputs/apk/anzeige/testapk-anzeige.apk. Debug, „eingriff“ und „lauscher“ bleiben unverändert.
+        create("anzeige") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".anzeige"
+            versionNameSuffix = "-anzeige"
         }
     }
 

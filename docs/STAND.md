@@ -24,7 +24,16 @@ eine Meldung je Sensor und Sperrphase (Steigerung meldet nach), Phase und Sitzun
 Grundlinie; Detailseite mit den letzten Sitzungen, „Datenschutz öffnen“ und Grenzen (App nicht erkennbar);
 Wochenbericht-Zeile; neue Test-APK `testapk/build/outputs/apk/lauscher/testapk-lauscher.apk` (Bautyp `lauscher`,
 Vordergrunddienst mit `AudioRecord`/Camera2, Daten sofort verworfen, im Gate gebaut); kein neues Recht; **nicht** am
-Emulator geprüft.
+Emulator geprüft. **Funktion „Bildschirmübertragung“** (Vorschlag Nr. 5, Teilbericht
+`docs/changelog-teile/1.1.0-bildschirmuebertragung.md`): Wächter `BILDSCHIRM_UEBERTRAGUNG` (Aufzählung `Waechter`
+jetzt 49), Ereignisarten jetzt **41** (`BILDSCHIRM_UEBERTRAGUNG` HINWEIS/WARNUNG/GEFAHR), Displays nur über Rückrufe
+(`laufzeit/anker/Displaywache`: `DisplayListener`, Einordnung über EDID, `MediaRouter`, `overlay_display_devices`;
+`addScreenRecordingCallback` für eine Aufnahme mit Vigil im Bild – neues normales Recht `DETECT_SCREEN_RECORDING`),
+entsperrt Hinweis, gesperrt Warnung, gesperrt und Bildschirm aus oder ohne sichere Ausgabe Gefahr, N5 wirksam eine
+Stufe milder; unter 2 s eine Zeile, höchstens eine Meldung je Ziel und Sperrphase, über Prozess- und Geräteneustarts
+in der Grundlinie; Vertrauen je Display mit PIN; Detailseite, Wochenbericht-Zeile; neue Test-APK
+`testapk/build/outputs/apk/anzeige/testapk-anzeige.apk` (Bautyp `anzeige`: öffentliches virtuelles Display bzw.
+MediaProjection-Aufnahme, Bilder sofort verworfen, im Gate gebaut); **nicht** am Emulator geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -186,6 +195,26 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „Bildschirmübertragung“ (Vorschlag Nr. 5) – Version 1.1.0 – 25.10.2026
+
+- Wächter `BILDSCHIRM_UEBERTRAGUNG` (`kern/waechter/Uebertragung.kt`: `Displayeinordnung` – eingebaut, Art,
+  Simulation, stabiler Schlüssel –, `UebertragungBewerter` rein – entsperrt HINWEIS, gesperrt WARNUNG, gesperrt und
+  Bildschirm aus oder ohne sichere Ausgabe GEFAHR, N5 im Soll und wirksam für unsichere Displays milder, unter 2 s eine
+  Zeile, Phasen mit Historie, Sitzungen über Neustarts, Steigerung, Zeilen-Drossel –; `UebertragungWaechter.kt`;
+  Merkmale in `Uebertragungsmerkmale.kt`), Wache `:laufzeit/anker/Displaywache` (`DisplayListener`,
+  `addScreenRecordingCallback`, `MediaRouter`/`overlay_display_devices` zur Einordnung, Sperrphase als Signalleser,
+  entfernte Ziele mit Dauer, Signal `UEBERTRAGUNG` 2 s entprellt, `vormerken`), Leser `:waechter/UebertragungLeser`
+  (`isDeviceLocked`, `isInteractive`, `getScreenCaptureDisabled(null)`, `BOOT_COUNT`); verdrahtet in `Dienste`
+  (Wächterliste mit N5 im Soll, `verteiler.anmelden(uebertragung)`), Auslöser `UEBERTRAGUNG`, Entsperren,
+  Dienststart, 6 h.
+- Ereignisarten 40 → 41, Reaktionen Standard Melden (nur Grundmenge, darin Richtlinie ein mit N5), Konsist-Zähler 41,
+  Simulator-Fall, Debug-Befehle `anzeige_test|_lesen|_vertrauen`.
+- Oberfläche: Zustand, Detailseite (aktive Displays und Übertragungen mit Lage, vertraute Displays, letzte Ereignisse,
+  Vertrauen mit PIN, Was tun mit zwei Einstellungs-Knöpfen, Grenzen), Texte de/en, Referenzbilder; Wochenbericht-Zeile.
+- Neues Recht `DETECT_SCREEN_RECORDING` (normal, `laufzeit`-Manifest); Test-APK-Bautyp `anzeige` (`:testapk`, im Gate
+  gebaut); `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-bildschirmuebertragung.md` §6; offen für den Core-M6: §7.
 
 ### Funktion „Kamera/Mikrofon bei Sperre“ (Vorschlag Nr. 14) – Version 1.1.0 – 25.10.2026
 
@@ -2078,6 +2107,21 @@ Prüftabelle `docs/changelog-teile/1.1.0-kamera-mikrofon-sperre.md` §6:
 | `sensor_sperre_test` | `--es sensor kamera\|mikrofon --ez an true\|false`, optional `--ez bildschirm_aus <b>`, `--ez gesperrt <b>` (je Standard `true`), `--ez anruf <b>`, `--ez stumm <b>`, `--ei sekunden <s>` (Standard Kamera 5, Mikrofon 20), `--ez neu true` | der echte Wächter für einen Lauf mit vorgetäuschten Rückrufen und Lage (Sensor belegt, gesperrt und Bildschirm aus seit `sekunden`); ohne `neu` Fortsetzung der gespeicherten Phase/Sitzung (Steigerung prüfbar), `an false` beendet die Sitzung, `gesperrt false` die Phase; Ereignis, Benachrichtigung, Protokoll, Grundlinie echt |
 | `sensor_sperre_lesen` | optional `--ez neu true` | Wache (angemeldet, belegte Kameras, Aufnahmen, Sperrphase), Lage des Lesers, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
 | `simulieren` | `--es art KAMERA_BEI_SPERRE\|MIKROFON_BEI_SPERRE` | Simulator-Fall gegen eine Grundlinien-Kopie |
+
+**Seit 1.1.0 (F-Bildschirmübertragung)** – `WaechterDebugReceiver` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I
+VigilAnzeige:I VigilAnzeigeTest:I`); echte Auslöser `adb shell settings put global overlay_display_devices
+1280x720/320` (Entfernen: `adb shell settings delete global overlay_display_devices`, sicher: `…/320,secure`) und
+`testapk/build/outputs/apk/anzeige/testapk-anzeige.apk` (`adb shell am start -n
+de.ble1st.vigil.testapp.anzeige/.Start --es art virtuell|aufnahme --ei verzoegerung 5 --ei sekunden 30`; bei
+`aufnahme` den Zustimmungsdialog per uiautomator bestätigen); Prüftabelle
+`docs/changelog-teile/1.1.0-bildschirmuebertragung.md` §6:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `anzeige_test` | `--es art extern\|virtuell\|uebertragung\|simuliert\|aufnahme --ez an true\|false`, optional `--es name <n>` (Standard „Vigil-Test“), `--ez sicher <b>` (Standard `false`), `--ez gesperrt <b>` (Standard `true`), `--ez bildschirm_aus <b>` (Standard `false`), `--ei breite <px> --ei hoehe <px>`, `--ez neu true` | der echte Wächter für einen Lauf mit der echten Lage und einem vorgetäuschten Ziel (seit 3 s; `extern` mit erfundener Hersteller-Kennung); ohne `neu` Fortsetzung der gespeicherten Sperrphase (keine Doppelmeldung, Steigerung prüfbar), `an false` beendet eine offene Sitzung (Zeile mit Dauer); Ereignis, Benachrichtigung, Protokoll, Grundlinie echt |
+| `anzeige_lesen` | optional `--ez neu true` | Wache (angemeldet, Aufnahme-Rückruf, Ziele mit Schlüssel, eingebaute, entfernte, verborgene IDs, Aufnahme, Sperrphase, Simulation, Route), Lage des Lesers, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
+| `anzeige_vertrauen` | `--es schluessel <k>` (aus der Meldung, „Target ID“) | vertrauen ohne PIN (nur Debug); die Aufnahme (`aufnahme`) lässt sich nicht vertrauen |
+| `simulieren` | `--es art BILDSCHIRM_UEBERTRAGUNG` | Simulator-Fall gegen eine Grundlinien-Kopie (externer Bildschirm mit sicherer Ausgabe bei Sperre ⇒ WARNUNG) |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

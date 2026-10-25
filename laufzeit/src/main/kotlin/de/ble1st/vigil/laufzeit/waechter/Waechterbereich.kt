@@ -146,9 +146,11 @@ class Waechterbereich(
             // F-Kamera/Mikrofon bei Sperre (1.1.0): Bildschirm aus beginnt die Sperrphase (Schwelle vormerken).
             Signal.BILDSCHIRM_AUS to listOf(Waechter.SENSOR_BEI_SPERRE),
             // #33: Displaysperre geändert (`onPasswordChanged`) und Entsperren (`USER_PRESENT`); das Entsperren beendet
-            // auch die Sitzungen bei Sperre (F-Kamera/Mikrofon bei Sperre).
+            // auch die Sitzungen bei Sperre (F-Kamera/Mikrofon bei Sperre) und die Sperrphase der
+            // Bildschirmübertragung.
             Signal.PASSWORT_GEAENDERT to listOf(Waechter.DISPLAYSPERRE),
-            Signal.ENTSPERRT to listOf(Waechter.DISPLAYSPERRE, Waechter.SENSOR_BEI_SPERRE),
+            Signal.ENTSPERRT to
+                listOf(Waechter.DISPLAYSPERRE, Waechter.SENSOR_BEI_SPERRE, Waechter.BILDSCHIRM_UEBERTRAGUNG),
             Signal.PAKET_NEU to PAKET_NEU,
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(
@@ -172,6 +174,8 @@ class Waechterbereich(
             // Mikrofon zählt nach einer Anruf-Ausnahme ab hier neu – der Modus selbst ist nie eine Ausnahme).
             Signal.SENSOR to listOf(Waechter.SENSOR_BEI_SPERRE),
             Signal.AUDIOMODUS to listOf(Waechter.SENSOR_BEI_SPERRE),
+            // F-Bildschirmübertragung (1.1.0): Display bzw. Aufnahme geändert (Displaywache, 2 s entprellt).
+            Signal.UEBERTRAGUNG to listOf(Waechter.BILDSCHIRM_UEBERTRAGUNG),
         )
     }
 }

@@ -60,5 +60,6 @@ object Waechtertexte {
         Waechter.RUFUMLEITUNG -> R.string.w_b_rufumleitung
         Waechter.EINGRIFFSWERKZEUGE -> R.string.w_b_eingriffswerkzeuge
         Waechter.SENSOR_BEI_SPERRE -> R.string.w_b_sensor_sperre
+        Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.w_b_bildschirm_uebertragung
     }
 }

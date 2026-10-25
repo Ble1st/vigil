@@ -207,4 +207,15 @@ enum class Waechter(val titel: String) {
      * Steigerung darf nachmelden). Die App ist nicht erkennbar.
      */
     SENSOR_BEI_SPERRE("Kamera/Mikrofon bei Sperre"),
+
+    /**
+     * **F-Bildschirmübertragung (1.1.0):** der Bildschirminhalt geht (oder kann gehen) an ein anderes Ziel – externer
+     * Bildschirm (HDMI/USB-C), Übertragung (Miracast), öffentliches virtuelles Display, simuliertes Display
+     * (Entwickleroption) oder eine Bildschirmaufnahme mit Vigil im Bild (`DisplayManager.DisplayListener`,
+     * `WindowManager.addScreenRecordingCallback` in `:laufzeit/Displaywache`, nur Rückrufe) –
+     * `BILDSCHIRM_UEBERTRAGUNG`: gesperrt WARNUNG, gesperrt und Bildschirm aus oder ohne sichere Ausgabe GEFAHR,
+     * entsperrt HINWEIS; N5 wirksam eine Stufe milder. Höchstens eine Meldung je Ziel und Sperrphase; Vertrauen je
+     * Display mit PIN.
+     */
+    BILDSCHIRM_UEBERTRAGUNG("Bildschirmübertragung"),
 }

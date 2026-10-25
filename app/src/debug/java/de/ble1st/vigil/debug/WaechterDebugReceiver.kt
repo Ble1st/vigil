@@ -52,6 +52,11 @@ import java.time.Instant
  * F-Kamera/Mikrofon bei Sperre (1.1.0, [SensorDebugBefehle]): `sensor_sperre_test --es sensor kamera|mikrofon --ez an
  * <b> [--ez bildschirm_aus <b>] [--ez gesperrt <b>] [--ez anruf <b>] [--ez stumm <b>] [--ei sekunden <s>] [--ez neu
  * true]`, `sensor_sperre_lesen [--ez neu true]`.
+ *
+ * F-Bildschirmübertragung (1.1.0, [UebertragungDebugBefehle]): `anzeige_test --es art
+ * extern|virtuell|uebertragung|simuliert|aufnahme --ez an <b> [--es name <n>] [--ez sicher <b>] [--ez gesperrt <b>]
+ * [--ez bildschirm_aus <b>] [--ei breite <px> --ei hoehe <px>] [--ez neu true]`, `anzeige_lesen [--ez neu true]`,
+ * `anzeige_vertrauen --es schluessel <k>`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -91,6 +96,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             in RufumleitungDebugBefehle.BEFEHLE -> RufumleitungDebugBefehle(app, d).ausfuehren(befehl, i)
             in EingriffDebugBefehle.BEFEHLE -> EingriffDebugBefehle(app, d).ausfuehren(befehl, i)
             in SensorDebugBefehle.BEFEHLE -> SensorDebugBefehle(app, d).ausfuehren(befehl, i)
+            in UebertragungDebugBefehle.BEFEHLE -> UebertragungDebugBefehle(app, d).ausfuehren(befehl, i)
             else -> return false
         }
         return true

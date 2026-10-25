@@ -15,6 +15,9 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
   Module, Frida-Gadget, LSPatch) und Anzeichen im Systembau; ergänzt die Boot-Integrität um die Laufzeit-Seite.
 - Neu: Wächter „Kamera/Mikrofon bei Sperre“ – meldet, wenn eine App bei gesperrtem Gerät (besonders bei
   ausgeschaltetem Bildschirm) Kamera oder Mikrofon benutzt; Hinweis auf heimliches Mitschneiden (Stalkerware).
+- Neu: Wächter „Bildschirmübertragung“ – meldet neue Displays und Übertragungen (HDMI/USB-C, Miracast, virtuelle und
+  simulierte Displays, Bildschirmaufnahme mit Vigil im Bild), besonders bei gesperrtem Gerät; eigene Monitore mit PIN
+  vertrauen.
 
 ## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
 

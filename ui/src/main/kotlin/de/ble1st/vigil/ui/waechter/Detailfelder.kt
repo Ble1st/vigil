@@ -4,12 +4,16 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
 import de.ble1st.vigil.kern.ereignis.AUFNAHMEQUELLE
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
 import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.FRIST
+import de.ble1st.vigil.kern.ereignis.GESPERRT
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.KENNUNG
@@ -22,11 +26,13 @@ import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SHA256
+import de.ble1st.vigil.kern.ereignis.SICHER
 import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.kern.ereignis.ZIEL
 import de.ble1st.vigil.ui.R
 
 /**
@@ -68,6 +74,13 @@ object Detailfelder {
         ANRUF to R.string.m_feld_anruf,
         STUMM to R.string.m_feld_stumm,
         AUFNAHMEQUELLE to R.string.m_feld_aufnahmequelle,
+        // F-Bildschirmübertragung (1.1.0): Kennung und Art des Ziels, Auflösung, sichere Ausgabe, gesperrt, N5.
+        ZIEL to R.string.m_feld_ziel,
+        DISPLAYART to R.string.m_feld_displayart,
+        AUFLOESUNG to R.string.m_feld_aufloesung,
+        SICHER to R.string.m_feld_sicher,
+        GESPERRT to R.string.m_feld_gesperrt,
+        BILDSCHIRMAUFNAHME to R.string.m_feld_bildschirmaufnahme,
         "phase" to R.string.m_feld_phase,
         "reparatur" to R.string.m_feld_reparatur,
         "anlass" to R.string.m_feld_anlass,
