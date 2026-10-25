@@ -270,7 +270,8 @@ class SeitenBilderTest {
 
     @Test fun meldungen() = bild("meldungen") {
         val m = Waechterlogik.meldungen(M4Beispiele.zeilen)
-        MeldungenInhalt(MeldungenZustand(m, true, gelesenNr = setOf(1L)), {}, Meldungsaktionen())
+        val gelesen = m.filter { it.n == 1L }.map { it.marke }.toSet()
+        MeldungenInhalt(MeldungenZustand(m, true, marken = gelesen), {}, Meldungsaktionen())
     }
 
     @Test fun apps() = bild("apps") { AppsInhalt(AppsZustand(M4Beispiele.apps, true), {}, Appsaktionen()) }

@@ -164,6 +164,36 @@ class AppWaechterTest {
     }
 
     /**
+     * **K-1 (Feature-Test 3, 1.1.3):** Zustandszeile und Mitteilung nennen die Rechte mit Namen („Kamera“), nicht als
+     * Kennung („CAMERA“); ein unbekanntes Recht bleibt beim Kurznamen (nie ein falscher Name).
+     */
+    @Test
+    fun `K-1 Berechtigungs-Waechter - Rechte mit Namen statt Kennung`() {
+        val welt = Welt(
+            listOf(
+                app(
+                    "org.sideload", name = "Taschenlampe", quelle = Appquelle.SIDELOAD,
+                    angefordert = setOf(KAMERA, MIKRO, "android.permission.POST_NOTIFICATIONS"),
+                ),
+            ),
+        )
+        welt.guard.laufen()
+        val zeile = welt.w.zustaende().single()
+        assertEquals("Rechte entzogen: org.sideload (Benachrichtigungen, Kamera, Mikrofon)", zeile)
+        assertEquals(
+            "Vigil hat der auffälligen App „Taschenlampe“ gefährliche Rechte entzogen bzw. gesperrt " +
+                "(Benachrichtigungen, Kamera, Mikrofon).",
+            welt.mitteilungen.single().text,
+        )
+        assertEquals("Kamera", Rechtenamen.von(KAMERA))
+        assertEquals("Mikrofon", Rechtenamen.von("RECORD_AUDIO"))
+        val unbekannt = "android.permission.BODY_SENSORS_WRIST_TEMPERATURE"
+        assertEquals("BODY_SENSORS_WRIST_TEMPERATURE", Rechtenamen.von(unbekannt))
+        assertTrue(Rechtenamen.NAMEN.values.none { ", " in it || "(" in it || ")" in it })
+        assertEquals(Rechtenamen.NAMEN.size, Rechtenamen.NAMEN.values.toSet().size)
+    }
+
+    /**
      * **PZ1** „Zero-Trust pausiert nie ein kritisches Paket“: beliebige neue Pakete (auch Startbildschirm, Telefon,
      * Tastatur, Installer, Notfall, Einstellungen, Vigil selbst, System- und Dritt-Apps) – über den echten Pfad (L3)
      * wird keines der kritischen je pausiert.

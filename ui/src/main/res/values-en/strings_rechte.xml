@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- K-1 (Feature-Test 3, 1.1.3): names of the dangerous permissions, as in the Android settings. -->
+    <string name="rn_read_calendar">Read calendar</string>
+    <string name="rn_write_calendar">Modify calendar</string>
+    <string name="rn_read_call_log">Read call log</string>
+    <string name="rn_write_call_log">Modify call log</string>
+    <string name="rn_process_outgoing_calls">Redirect outgoing calls</string>
+    <string name="rn_camera">Camera</string>
+    <string name="rn_read_contacts">Read contacts</string>
+    <string name="rn_write_contacts">Modify contacts</string>
+    <string name="rn_get_accounts">Find accounts on the device</string>
+    <string name="rn_access_fine_location">Precise location</string>
+    <string name="rn_access_coarse_location">Approximate location</string>
+    <string name="rn_access_background_location">Location in the background</string>
+    <string name="rn_record_audio">Microphone</string>
+    <string name="rn_read_phone_state">Read phone status</string>
+    <string name="rn_read_phone_numbers">Read phone numbers</string>
+    <string name="rn_call_phone">Make phone calls</string>
+    <string name="rn_answer_phone_calls">Answer phone calls</string>
+    <string name="rn_add_voicemail">Add voicemail</string>
+    <string name="rn_use_sip">SIP calls</string>
+    <string name="rn_accept_handover">Continue a call from another app</string>
+    <string name="rn_body_sensors">Body sensors</string>
+    <string name="rn_body_sensors_background">Body sensors in the background</string>
+    <string name="rn_activity_recognition">Physical activity</string>
+    <string name="rn_send_sms">Send SMS</string>
+    <string name="rn_receive_sms">Receive SMS</string>
+    <string name="rn_read_sms">Read SMS</string>
+    <string name="rn_receive_wap_push">Receive WAP push</string>
+    <string name="rn_receive_mms">Receive MMS</string>
+    <string name="rn_read_external_storage">Read storage</string>
+    <string name="rn_write_external_storage">Modify storage</string>
+    <string name="rn_access_media_location">Location in media</string>
+    <string name="rn_read_media_images">Photos</string>
+    <string name="rn_read_media_video">Videos</string>
+    <string name="rn_read_media_audio">Music and audio</string>
+    <string name="rn_read_media_visual_user_selected">Selected photos and videos</string>
+    <string name="rn_bluetooth_scan">Find Bluetooth devices</string>
+    <string name="rn_bluetooth_connect">Connect to Bluetooth devices</string>
+    <string name="rn_bluetooth_advertise">Be visible to Bluetooth devices</string>
+    <string name="rn_uwb_ranging">UWB ranging</string>
+    <string name="rn_nearby_wifi_devices">Nearby Wi-Fi devices</string>
+    <string name="rn_post_notifications">Notifications</string>
+</resources>

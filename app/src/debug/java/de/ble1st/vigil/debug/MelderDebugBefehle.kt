@@ -29,6 +29,8 @@ import de.ble1st.vigil.laufzeit.melder.Meldezwang
  *   `--es kanal`, Standard `warnungen`), `app_aus` (Benachrichtigungen der App aus / Recht fehlt), `grenze` (Grenze
  *   der Mitteilungen erreicht). Der Melder behandelt es wie ein echtes – „MELDEN – Mitteilung nicht angezeigt: …“,
  *   Ausfall „Benachrichtigungen“, Probe im 6-h-Lauf und bei `lauf --es id MELDER`. `--ei anzahl 0` setzt nur;
+ *   **K-2 (Feature-Test 3, 1.1.3):** mehrere zugleich mit Komma (`--es zwinge kanal_stumm,app_aus`, `--es kanal
+ *   gefahr,warnungen`) – etwa beide Kanäle stumm;
  * * `mitteilungen_lesen` – nur den Stand: aktive Mitteilungen laut Buch je Art und Kanal, Zahl in den
  *   Sammelmitteilungen, Androids Liste (samt zurückgestellter „Geister“, U-2) und das Hindernis.
  */
@@ -61,13 +63,18 @@ internal class MelderDebugBefehle(private val d: Dienste) {
         Log.i(TAG, "mitteilungen_test $n × $stufe (ab $ab, reaktion=$reaktion): $je; ${d.melder.aktivStand()}")
     }
 
-    /** I-3c: das vorgetäuschte Hindernis setzen bzw. mit `aus` aufheben. */
+    /** I-3c: das vorgetäuschte Hindernis setzen bzw. mit `aus` aufheben; K-2: mehrere mit Komma. */
     private fun zwingen(grund: String, kanal: String?) {
-        val k = Meldekanal.entries.firstOrNull { it.id == kanal } ?: Meldekanal.WARNUNGEN
+        val kanaele = kanal.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { id ->
+            requireNotNull(Meldekanal.entries.firstOrNull { it.id == id }) { "--es kanal $id unbekannt" }
+        }.toSet().ifEmpty { setOf(Meldekanal.WARNUNGEN) }
         Meldezwaenge.jetzt = if (grund == AUS) {
             null
         } else {
-            Meldezwang(requireNotNull(Meldehindernis.zu(grund)) { "--es zwinge $grund unbekannt – $GRUENDE" }, k)
+            val h = grund.split(',').map { it.trim() }.map { g ->
+                requireNotNull(Meldehindernis.zu(g)) { "--es zwinge $g unbekannt – $GRUENDE" }
+            }.toSet()
+            Meldezwang(h, kanaele)
         }
         Log.i(TAG, "mitteilungen_test zwinge=$grund: ${Meldezwaenge.jetzt ?: "kein Hindernis (echte Prüfung)"}")
     }
@@ -76,7 +83,7 @@ internal class MelderDebugBefehle(private val d: Dienste) {
         private const val TAG = "VigilDebug"
         private const val ANZAHL = 60
         private const val AUS = "aus"
-        private const val GRUENDE = "kanal_stumm | app_aus | grenze | aus"
+        private const val GRUENDE = "kanal_stumm | app_aus | grenze (mehrere mit Komma) | aus"
         val BEFEHLE: Set<String> = setOf("mitteilungen_test", "mitteilungen_lesen")
     }
 }

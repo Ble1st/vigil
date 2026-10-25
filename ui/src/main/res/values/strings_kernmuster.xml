@@ -69,7 +69,10 @@
     <string name="km_bt_geraete_1">%1$s gekoppelte Geräte</string>
     <string name="km_bt_neu">Neues Bluetooth-Gerät gekoppelt (Kennung ‹%1$s›)</string>
     <string name="km_bt_weg">Bluetooth-Gerät entkoppelt (Kennung ‹%1$s›)</string>
-    <string name="km_bootspur">Neustart BOOT_COUNT %1$s → %2$s: %3$s</string>
+    <string name="km_bootspur">Neustart (Startzähler %1$s → %2$s): %3$s</string>
+    <!-- K-1 (Feature-Test 3, 1.1.3): Startzähler statt BOOT_COUNT. -->
+    <string name="km_startzaehler">Startzähler %1$s</string>
+    <string name="km_startzaehler_unlesbar">Startzähler nicht lesbar</string>
     <string name="km_starts_ohne">%1$s Start(s) ohne Vigil dazwischen</string>
     <string name="km_von_vigil">von Vigil veranlasst (%1$s)</string>
     <string name="km_ohne_anlass">ohne Anlass</string>
@@ -245,9 +248,15 @@
     <string name="km_kw_schluessel">Schlüssel rechnet nicht</string>
     <string name="km_dns_zurueck">Privates DNS „%1$s“ zurückgesetzt – das Netz validierte nicht (früherer Zustand wiederhergestellt)</string>
     <string name="km_melder_eingeschraenkt">Benachrichtigungen eingeschränkt: %1$s</string>
-    <string name="km_melder_kanal_fehlt">Kanal %1$s fehlt</string>
-    <string name="km_melder_stumm">Kanal %1$s stummgeschaltet</string>
-    <string name="km_melder_herab">Kanal %1$s herabgestuft</string>
+    <!-- K-3 (Feature-Test 3, 1.1.3): der Kanal mit seinem Anzeigenamen wie in den App-Einstellungen. -->
+    <string name="km_melder_kanal_fehlt">Kanal „%1$s“ fehlt</string>
+    <string name="km_melder_stumm">Kanal „%1$s“ stummgeschaltet</string>
+    <string name="km_melder_herab">Kanal „%1$s“ herabgestuft</string>
+    <string name="km_kanal_gefahr">Gefahr</string>
+    <string name="km_kanal_warnungen">Warnungen</string>
+    <string name="km_kanal_bericht">Bericht</string>
+    <!-- K-2 (Feature-Test 3, 1.1.3): die Ausfall-Mitteilung konnte nicht gezeigt werden. -->
+    <string name="km_ausfall_nicht_angezeigt">%1$s – Mitteilung nicht angezeigt: %2$s</string>
     <string name="km_melder_nicht_erlaubt">Benachrichtigungen nicht erlaubt</string>
     <string name="km_melder_posten">Posten gescheitert: %1$s</string>
     <string name="km_melder_grenze">Grenze der Mitteilungen erreicht</string>
@@ -652,6 +661,8 @@
     <string name="km_ka_pin">PIN nötig (nur in der App möglich)</string>
     <string name="km_ki_ohne_nachweis">Kiosk ohne Nachweis verlassen – sofort wieder angeheftet</string>
     <string name="km_ki_wachhund">Wachhund: %1$s Prozessstarts in 60 s</string>
+    <!-- Beobachtung Feature-Test 3 (1.1.3): bei ausgeschaltetem Kiosk nur Information. -->
+    <string name="km_ki_wachhund_info">Wachhund: %1$s Prozessstarts in 60 s bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst</string>
     <string name="km_ki_ausloesung">%1$s, %2$s. Auslösung im Boot</string>
     <string name="km_ki_absturz_aber">Absturzschleife erkannt, aber %1$s</string>
     <string name="km_ki_absturz_aus">Absturzschleife erkannt, Kiosk war schon aus</string>
@@ -676,7 +687,7 @@
     <string name="km_rf_gl_an">%1$s SIM, Rufumleitung an in Slot %2$s</string>
     <string name="km_rf_neue_sim_slot">Neue SIM in Slot %1$s – Grundlinie ergänzt</string>
     <string name="km_rf_ruht">Keine aktive SIM – Wächter ruht</string>
-    <string name="km_rf_unlesbar">Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)</string>
+    <string name="km_rf_unlesbar">Rufumleitung nicht lesbar (Recht „Telefonstatus lesen“ fehlt?)</string>
     <string name="km_rf_slot">SIM-Slot %1$s</string>
     <string name="km_rf_woche">Rufumleitung an: SIM-Slot %1$s</string>
     <!-- F-Eingriffswerkzeuge (1.1.0): Zustandszeilen, Zusammenfassung und Belege des Wächters Eingriffswerkzeuge -->

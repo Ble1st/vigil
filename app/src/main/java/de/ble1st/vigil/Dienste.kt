@@ -868,6 +868,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             // M7-Gesamttest Befund 1: Ausfall „Benachrichtigungen“ endet, sobald Vigil wieder posten darf.
             melderBereit = melder::bereit,
             kanalprobe = melder::kanalproblem,
+            // K-2 (1.1.3): ein Ausfall „Benachrichtigungen“ endet erst, wenn die Probe kein Hindernis mehr sieht.
+            melderProbe = melder::probe,
             einrichtung = einrichtung,
         )
     }

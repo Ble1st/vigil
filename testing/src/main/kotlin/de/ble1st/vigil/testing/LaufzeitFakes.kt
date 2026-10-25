@@ -79,7 +79,11 @@ class FakeNeustartMerker(var marke: Neustartmarke? = null, var schreibenScheiter
  * Melder-Fälschung (Port Meldungsport), die Meldungen und Ausfälle sammelt. [ausgang] = was [melden] zurückgibt
  * (I-3, 1.1.1: z. B. „nicht angezeigt – Grenze“).
  */
-class FakeMelder(var ausgang: Meldeausgang = Meldeausgang.Gezeigt) : Meldungsport {
+class FakeMelder(
+    var ausgang: Meldeausgang = Meldeausgang.Gezeigt,
+    /** K-2 (1.1.3): was [ausfall] zurückgibt (z. B. „nicht angezeigt – Kanal „Warnungen“ stummgeschaltet“). */
+    var ausfallAusgang: Meldeausgang = Meldeausgang.Gezeigt,
+) : Meldungsport {
     val meldungen: MutableList<Pair<Ereignis, Meldestufe>> = mutableListOf()
     val ausfaelle: MutableList<Waechterbefund> = mutableListOf()
     val mitteilungen: MutableList<Mitteilung> = mutableListOf()
@@ -89,8 +93,9 @@ class FakeMelder(var ausgang: Meldeausgang = Meldeausgang.Gezeigt) : Meldungspor
         return ausgang
     }
 
-    override fun ausfall(befund: Waechterbefund) {
+    override fun ausfall(befund: Waechterbefund): Meldeausgang {
         ausfaelle += befund
+        return ausfallAusgang
     }
 
     override fun mitteilen(m: Mitteilung) {

@@ -36,6 +36,7 @@ import de.ble1st.vigil.kern.protokoll.Exportbefund
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import de.ble1st.vigil.kern.pruefstelle.Pruefstelle
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Handneustart
@@ -492,10 +493,10 @@ class Bedienung(
     override suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.eintragBestaetigen(w, schluessel, pin) }
 
-    override suspend fun gelesen(): Set<Long> = strang(emptySet()) { d.daten.oberflaeche.gelesen() }
+    override suspend fun gelesen(): Set<Lesemarke> = strang(emptySet()) { d.daten.oberflaeche.gelesen() }
 
-    override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean =
-        strang(false) { d.daten.oberflaeche.gelesenSetzen(laufnummern).isSuccess }
+    override suspend fun gelesenSetzen(marken: Set<Lesemarke>): Boolean =
+        strang(false) { d.daten.oberflaeche.gelesenSetzen(marken).isSuccess }
 
     /** B-6/I-3 (1.1.1): „Gelesen“ bzw. „Alle gelesen“ räumt die zugehörigen Mitteilungen aus der Leiste. */
     override suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = strang(0) { d.melder.entfernen(sachen) }

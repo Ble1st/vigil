@@ -62,7 +62,8 @@ class M4ComposeTest {
         val z = AppsZustand(lage, gelesen = true, detail = zurueck.paket)
         regel.setContent { VigilTheme(dunkel = false) { AppsInhalt(z, {}, Appsaktionen()) } }
         regel.onNodeWithTag("rechte_zurueck").assertDoesNotExist()
-        regel.onNodeWithTag("selbst_erteilen_hinweis").performScrollTo().assertTextContains("CAMERA", true)
+        // K-1 (1.1.3): das Recht mit Namen, nicht als Kennung.
+        regel.onNodeWithTag("selbst_erteilen_hinweis").performScrollTo().assertTextContains("Kamera", true)
         regel.onNodeWithTag("app_einstellungen").performScrollTo().assertIsEnabled()
         regel.onNodeWithTag("freigeben").performScrollTo().assertIsEnabled()
     }
@@ -71,8 +72,8 @@ class M4ComposeTest {
     fun `Apps - Zurueckgeben-Knopf nennt auch Sensorrechte`() {
         val z = AppsZustand(M4Beispiele.apps, gelesen = true, detail = M4Beispiele.app.paket)
         regel.setContent { VigilTheme(dunkel = false) { AppsInhalt(z, {}, Appsaktionen()) } }
-        regel.onNodeWithTag("rechte_zurueck").performScrollTo().assertTextContains("READ_CONTACTS", true)
-            .assertTextContains("CAMERA", true)
+        regel.onNodeWithTag("rechte_zurueck").performScrollTo().assertTextContains("Kontakte lesen", true)
+            .assertTextContains("Kamera", true)
         regel.onNodeWithTag("selbst_erteilen_hinweis").assertDoesNotExist()
     }
 

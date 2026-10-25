@@ -5,17 +5,25 @@ import de.ble1st.vigil.kern.waechter.Waechter
 /**
  * Die **drei Benachrichtigungskanäle** von Vigil (E-59, Plan §6.4 Regel 3) – genau diese, ein vierter nur nach E-4.
  * [id] ist die Kanal-ID am Gerät (nie umbenennen: Nutzereinstellungen hängen daran).
+ *
+ * **K-3 (Feature-Test 3, 1.1.3):** [anzeigename] ist der deutsche Name, unter dem Android den Kanal in den
+ * App-Einstellungen zeigt (wörtlich die deutsche Ressource `kanal_*` in `:laufzeit`, `MeldungsspracheTest`). Kern-Texte
+ * nennen den Kanal nur noch so („Kanal „Warnungen“ stummgeschaltet“), nie mit der ID; die Oberfläche übersetzt den
+ * Namen wie Android („Warnings“) und schreibt ältere Zeilen mit der ID um (`Kernaltform`).
  */
-enum class Meldekanal(val id: String) {
+enum class Meldekanal(val id: String, val anzeigename: String) {
     /** Hohe Wichtigkeit, Ton; auf dem Sperrbildschirm nur der Titel. */
-    GEFAHR("gefahr"),
+    GEFAHR("gefahr", "Gefahr"),
 
     /** Standard-Wichtigkeit: Warnungen und Ausfälle. */
-    WARNUNGEN("warnungen"),
+    WARNUNGEN("warnungen", "Warnungen"),
 
     /** Niedrige Wichtigkeit: Wochenbericht, Export-Erinnerung (M6). */
-    BERICHT("bericht"),
+    BERICHT("bericht", "Bericht"),
     ;
+
+    /** K-3: „Kanal „Warnungen““ – so steht der Kanal in Kern-Texten (Ausfall, Ausgang, Probe). */
+    val inText: String get() = "Kanal „$anzeigename“"
 
     companion object {
         /** Stufe → Kanal: GEFAHR → `gefahr`, WARNUNG → `warnungen`, **HINWEIS → keiner** (nur Protokoll). */

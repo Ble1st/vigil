@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- K-1 (Feature-Test 3, 1.1.3): Namen der gefährlichen Rechte – deutsch wörtlich kern/waechter/Rechtenamen.NAMEN. -->
+    <string name="rn_read_calendar">Kalender lesen</string>
+    <string name="rn_write_calendar">Kalender ändern</string>
+    <string name="rn_read_call_log">Anrufliste lesen</string>
+    <string name="rn_write_call_log">Anrufliste ändern</string>
+    <string name="rn_process_outgoing_calls">Ausgehende Anrufe umleiten</string>
+    <string name="rn_camera">Kamera</string>
+    <string name="rn_read_contacts">Kontakte lesen</string>
+    <string name="rn_write_contacts">Kontakte ändern</string>
+    <string name="rn_get_accounts">Konten auf dem Gerät finden</string>
+    <string name="rn_access_fine_location">Genauer Standort</string>
+    <string name="rn_access_coarse_location">Ungefährer Standort</string>
+    <string name="rn_access_background_location">Standort im Hintergrund</string>
+    <string name="rn_record_audio">Mikrofon</string>
+    <string name="rn_read_phone_state">Telefonstatus lesen</string>
+    <string name="rn_read_phone_numbers">Telefonnummern lesen</string>
+    <string name="rn_call_phone">Anrufe tätigen</string>
+    <string name="rn_answer_phone_calls">Anrufe annehmen</string>
+    <string name="rn_add_voicemail">Mailbox-Nachrichten hinzufügen</string>
+    <string name="rn_use_sip">SIP-Anrufe</string>
+    <string name="rn_accept_handover">Anruf aus einer anderen App fortsetzen</string>
+    <string name="rn_body_sensors">Körpersensoren</string>
+    <string name="rn_body_sensors_background">Körpersensoren im Hintergrund</string>
+    <string name="rn_activity_recognition">Körperliche Aktivität</string>
+    <string name="rn_send_sms">SMS senden</string>
+    <string name="rn_receive_sms">SMS empfangen</string>
+    <string name="rn_read_sms">SMS lesen</string>
+    <string name="rn_receive_wap_push">WAP-Push empfangen</string>
+    <string name="rn_receive_mms">MMS empfangen</string>
+    <string name="rn_read_external_storage">Speicher lesen</string>
+    <string name="rn_write_external_storage">Speicher ändern</string>
+    <string name="rn_access_media_location">Standort in Medien</string>
+    <string name="rn_read_media_images">Fotos</string>
+    <string name="rn_read_media_video">Videos</string>
+    <string name="rn_read_media_audio">Musik und Audio</string>
+    <string name="rn_read_media_visual_user_selected">Ausgewählte Fotos und Videos</string>
+    <string name="rn_bluetooth_scan">Bluetooth-Geräte suchen</string>
+    <string name="rn_bluetooth_connect">Mit Bluetooth-Geräten verbinden</string>
+    <string name="rn_bluetooth_advertise">Für Bluetooth-Geräte sichtbar sein</string>
+    <string name="rn_uwb_ranging">UWB-Abstandsmessung</string>
+    <string name="rn_nearby_wifi_devices">WLAN-Geräte in der Nähe</string>
+    <string name="rn_post_notifications">Benachrichtigungen</string>
+</resources>

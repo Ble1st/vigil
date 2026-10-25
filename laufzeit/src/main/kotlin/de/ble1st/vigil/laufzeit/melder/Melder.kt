@@ -76,12 +76,23 @@ internal interface Mitteilungsablage {
  * behalten die Nummer je Platz (die Zurückstellung des Nutzers gilt für dieselbe Sache weiter); eine Nummer, die
  * Android nach dem Entfernen weiter als zurückgestellt führt, meidet der Melder ([Mitteilungsbuch.frei]).
  *
+ * **K-2 (Feature-Test 3, 1.1.3): Ausfall und Erfolg je Hindernis** ([Hindernisstand]). Bis 1.1.2 hob jedes
+ * erfolgreiche Posten den Ausfall „Benachrichtigungen“ auf – auch die Ausfall-Mitteilung selbst (Kanal „Warnungen“),
+ * während der Kanal „Gefahr“ stumm blieb. Jetzt endet ein Hindernis nur durch eine gezeigte Meldung desselben Kanals
+ * (bzw. jede gezeigte Meldung bei „App aus“ und „Grenze“) oder durch eine Probe, die bestätigt, dass es weg ist
+ * ([probe]); die eigenen Ausfall- und Sammelmitteilungen heben nie einen Ausfall auf. [erfolg] kommt erst, wenn kein
+ * Hindernis mehr offen ist; [fehler] nennt alle offenen (mit „; “). Ein stummer Kanal „Bericht“ ist – wie im
+ * 6-h-Lauf (W-05) – kein Ausfall (Entscheidung des Nutzers über Wochenbericht und Export-Erinnerung), der Ausgang
+ * bleibt ehrlich.
+ * Kern-Texte nennen den Kanal mit seinem Anzeigenamen (K-3, [Meldekanal.inText]).
+ *
  * @param sprache übersetzt die deutschen Kern-Texte (`:app`: die Anzeige-Übersetzung von `:ui`); Standard unverändert.
  * @param fehler meldet ein gescheitertes Posten (keine Berechtigung, Kanal aus) an die Wächter-Gesundheit;
  *   [erfolg] hebt einen solchen Ausfall wieder auf.
  * @param zwang I-3c (1.1.2): ein vorgetäuschtes Hindernis ([Meldezwang]) – nur der Debug-Bau liefert je eines.
  */
-@Suppress("LongParameterList") // der interne Konstruktor nimmt für Tests auch Ablage, Nachzug und Uhr
+// Konstruktor: für Tests auch Ablage, Nachzug und Uhr; Funktionen: Port, Proben (K-2: `probe`), „Gelesen“, Debug-Stand.
+@Suppress("LongParameterList", "TooManyFunctions")
 class Melder internal constructor(
     context: Context,
     private val sprache: Benachrichtigungssprache,
@@ -115,6 +126,9 @@ class Melder internal constructor(
 
     /** J-1: nur der zuletzt geplante Nachzug postet (Stand je Planung). */
     private var nachzugStand = 0L
+
+    /** K-2: die offenen Hindernisse des Ausfalls „Benachrichtigungen“; nur unter `synchronized(this)`. */
+    private val hindernisse = Hindernisstand()
 
     /**
      * N7: Nummer je Sache (gleiche Sache ⇒ gleiche Nummer ⇒ ersetzt die ältere). Befund 8: die Nummer ist aus
@@ -153,12 +167,17 @@ class Melder internal constructor(
         return posten(k, kanal, platz, t.titel, lang(k, t), Meldeziel.MELDUNGEN, t.text)
     }
 
-    override fun ausfall(befund: Waechterbefund) {
+    /**
+     * Die Ausfall-Mitteilung eines Wächters (Kanal „Warnungen“). K-2 (1.1.3): ihr Posten hebt nie einen Ausfall auf;
+     * der Ausgang sagt ehrlich, ob sie gezeigt wurde (`Ereignisse.befund` vermerkt es in der Zeile).
+     */
+    override fun ausfall(befund: Waechterbefund): Meldeausgang {
         val ziel = Waechter.entries.firstOrNull { it.titel == befund.quelle }?.let { Meldeziel.waechter(it.name) }
             ?: Meldeziel.MELDUNGEN
         val k = Sprachkontext.fuer(app)
         val titel = k.getString(R.string.melder_ausfall, text(k, befund.quelle))
-        posten(k, Meldekanal.AUSFALL, Platz("ausfall:" + befund.quelle, ART_AUSFALL), titel, text(k, befund.text), ziel)
+        val platz = Platz("ausfall:" + befund.quelle, ART_AUSFALL)
+        return posten(k, Meldekanal.AUSFALL, platz, titel, text(k, befund.text), ziel)
     }
 
     /**
@@ -226,7 +245,7 @@ class Melder internal constructor(
      * Befund 1), statt bis zur nächsten echten Meldung zu warten. I-3c (1.1.2): ein vorgetäuschtes „App aus“ zählt.
      */
     fun bereit(): Boolean {
-        if (zwang()?.hindernis == Meldehindernis.APP_AUS) return false
+        if (zwang()?.hat(Meldehindernis.APP_AUS) == true) return false
         val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
         val an = NotificationManagerCompat.from(app).areNotificationsEnabled()
         return recht == PackageManager.PERMISSION_GRANTED && an
@@ -236,24 +255,59 @@ class Melder internal constructor(
      * W-05: Zustand der Kanäle `gefahr` und `warnungen`: `null` = in Ordnung, sonst ein kurzer Grund (Kanal fehlt,
      * stummgeschaltet oder unter der von Vigil gesetzten Wichtigkeit herabgestuft). Wird im 6-h-Lauf geprüft und
      * als Ausfall des Melders wiederholt gemeldet, nicht erst beim nächsten Posten. I-3c (1.1.2): ein vorgetäuscht
-     * stummer Kanal zählt.
+     * stummer Kanal zählt. K-3 (1.1.3): der Kanal mit Anzeigenamen („Kanal „Gefahr“ stummgeschaltet“).
      */
-    fun kanalproblem(): String? {
+    fun kanalproblem(): String? = kanalzustand().values.joinToString().ifEmpty { null }
+
+    /** W-05/K-2: Zustand je Kanal `gefahr`/`warnungen` (nur die mit Problem); `bericht` zählt nicht. */
+    private fun kanalzustand(): Map<Meldekanal, String> {
         val nm = NotificationManagerCompat.from(app)
-        val probleme = listOf(Meldekanal.GEFAHR, Meldekanal.WARNUNGEN).mapNotNull { k ->
+        return listOf(Meldekanal.GEFAHR, Meldekanal.WARNUNGEN).mapNotNull { k ->
             val ist = runCatching { nm.getNotificationChannel(k.id)?.importance }.getOrNull()
             when {
-                ist == null -> "Kanal ${k.id} fehlt"
-                ist == NotificationManager.IMPORTANCE_NONE || stummGezwungen(k) -> "Kanal ${k.id} stummgeschaltet"
-                ist < Kanaele.wichtigkeit(k) -> "Kanal ${k.id} herabgestuft"
+                ist == null -> k to "${k.inText} fehlt"
+                ist == NotificationManager.IMPORTANCE_NONE || stummGezwungen(k) -> k to "${k.inText} stummgeschaltet"
+                ist < Kanaele.wichtigkeit(k) -> k to "${k.inText} herabgestuft"
                 else -> null
             }
-        }
-        return probleme.joinToString().ifEmpty { null }
+        }.toMap()
     }
 
-    private fun stummGezwungen(k: Meldekanal): Boolean =
-        zwang()?.let { it.hindernis == Meldehindernis.KANAL_STUMM && it.kanal == k } == true
+    private fun stummGezwungen(k: Meldekanal): Boolean = zwang()?.stumm(k) == true
+
+    /**
+     * **K-2 (Feature-Test 3, 1.1.3): Probe der Benachrichtigungen ohne Posten** (`lauf --es id MELDER`,
+     * Ausfall-Nachprüfung, 6-h-Lauf): Recht und App, Kanäle „Gefahr“/„Warnungen“, Grenze der Mitteilungen (echt oder
+     * vorgetäuscht). Aktualisiert die offenen Hindernisse und liefert ihren Grund; `null` = keines mehr offen – erst
+     * dann darf der Ausfall „Benachrichtigungen“ enden. Ein „Posten gescheitert“ bleibt offen (keine Probe kann es
+     * widerlegen).
+     */
+    fun probe(): String? = synchronized(this) {
+        buch.abgleichen(ablage.aktive(), uhrMs())
+        hindernisse.probe(probeJetzt())
+        hindernisse.grund()
+    }
+
+    /** K-2: was eine Probe jetzt sieht – unter der Sperre (das Buch ist abgeglichen). */
+    private fun probeJetzt(): Map<Hindernis, String> = buildMap {
+        if (!bereit()) put(Hindernis(Hindernisart.APP_AUS), NICHT_ERLAUBT)
+        kanalzustand().forEach { (k, grund) -> put(Hindernis(Hindernisart.KANAL, k), grund) }
+        if (zwang()?.hat(Meldehindernis.GRENZE) == true || !grenzeFrei()) put(Hindernis(Hindernisart.GRENZE), GRENZE)
+    }
+
+    /** K-2: passte eine neue Gefahr-Mitteilung jetzt unter die Grenze von Android (nach dem Falten)? */
+    private fun grenzeFrei(): Boolean =
+        Mitteilungsgrenze.planen(buch.fuerGrenze(), PROBE_NUMMER, Meldekanal.GEFAHR.id).zeigen
+
+    /**
+     * K-2: ein Posten traf [h]. Erst die Probe (was sie prüfen kann, steht wie gesehen da – ein inzwischen behobenes
+     * Hindernis fällt weg), dann [h]; an die Gesundheit geht der Grund aller offenen Hindernisse.
+     */
+    private fun scheitern(h: Hindernis, grund: String, r: Rueckmeldung) {
+        hindernisse.probe(probeJetzt())
+        hindernisse.gescheitert(h, grund)
+        r.fehler += hindernisse.grund() ?: grund
+    }
 
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
@@ -272,7 +326,7 @@ class Melder internal constructor(
         "aktiv=${a.size} (Grenze ${Mitteilungsgrenze.HOECHSTENS}/${Mitteilungsgrenze.ANDROID}), " +
             "je Art=$jeArt, je Kanal=$jeKanal, zusammengefasst=${buch.zusammengefasst}, " +
             "Android listet=${system?.size ?: "nicht lesbar"} (davon zurückgestellt/entfernt=${buch.ausgeblendet}, " +
-            "fremd=${buch.fremde}), Zwang=${zwang()?.let { "${it.hindernis.befehl}/${it.kanal.id}" } ?: "-"}"
+            "fremd=${buch.fremde}), Zwang=${zwang()?.kurz ?: "-"}, offen=${hindernisse.grund() ?: "-"}"
     }
 
     /**
@@ -295,7 +349,7 @@ class Melder internal constructor(
         val aktion: String? = null,
     )
 
-    /** Was der Gesundheit nach dem Posten zu sagen ist (erst nach der Sperre, [posten]). */
+    /** Was der Gesundheit nach dem Posten zu sagen ist (erst nach der Sperre, [posten]); K-2: Gründe samt offener. */
     private class Rueckmeldung {
         val fehler = mutableListOf<String>()
         var erfolg = false
@@ -343,7 +397,7 @@ class Melder internal constructor(
         // wird trotzdem, die Gesundheit sagt es (und der 6-h-Lauf wiederholt es, [kanalproblem]).
         val herabgestuft = wichtigkeit != null && wichtigkeit < Kanaele.wichtigkeit(kanal) &&
             kanal != Meldekanal.BERICHT
-        if (herabgestuft) r.fehler += "Kanal ${kanal.id} herabgestuft"
+        if (herabgestuft) scheitern(Hindernis(Hindernisart.KANAL, kanal), "${kanal.inText} herabgestuft", r)
         val n = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
             .setContentTitle(i.titel)
@@ -363,14 +417,20 @@ class Melder internal constructor(
             .map {
                 buch.gepostet(eintrag(nummer, kanal, platz, f))
                 gepostet.getOrPut(kanal) { AtomicInteger() }.incrementAndGet()
-                // W-05: ein Post in einen herabgestuften Kanal hebt den Ausfall nicht auf.
-                r.erfolg = !herabgestuft
+                // K-2: die eigene Ausfall-Mitteilung hebt nie einen Ausfall auf; eine Meldung widerlegt die
+                // Hindernisse ihres Kanals (W-05: ein herabgestufter bleibt eines), Erfolg erst ohne offenes Hindernis.
+                if (platz.art != ART_AUSFALL) {
+                    hindernisse.gezeigt(kanal, herabgestuft)
+                    hindernisse.probe(probeJetzt())
+                    r.erfolg = hindernisse.leer
+                }
                 Meldeausgang.Gezeigt
             }
             .getOrElse {
-                Log.w(TAG, "Posten gescheitert: ${it.javaClass.simpleName}")
-                r.fehler += "Posten gescheitert: ${it.javaClass.simpleName}"
-                Meldeausgang.NichtGezeigt("Posten gescheitert: ${it.javaClass.simpleName}")
+                val grund = "Posten gescheitert: ${it.javaClass.simpleName}"
+                Log.w(TAG, grund)
+                scheitern(Hindernis(Hindernisart.POSTEN, kanal), grund, r)
+                Meldeausgang.NichtGezeigt(grund)
             }
     }
 
@@ -381,24 +441,24 @@ class Melder internal constructor(
      * den Melder zu melden.
      */
     private fun hindernis(kanal: Meldekanal, wichtigkeit: Int?, r: Rueckmeldung): Meldeausgang? {
-        val grund = when {
-            !bereit() -> "Benachrichtigungen nicht erlaubt"
+        val (h, grund) = when {
+            !bereit() -> Hindernis(Hindernisart.APP_AUS) to NICHT_ERLAUBT
             wichtigkeit == NotificationManager.IMPORTANCE_NONE || stummGezwungen(kanal) ->
-                "Kanal ${kanal.id} stummgeschaltet"
+                Hindernis(Hindernisart.KANAL, kanal) to "${kanal.inText} stummgeschaltet"
             else -> return null
         }
         Log.w(TAG, "$grund – $kanal nicht gepostet")
-        r.fehler += grund
+        // K-2: ein stummer Kanal „Bericht“ ist eine Entscheidung des Nutzers, kein Ausfall (wie W-05 im 6-h-Lauf).
+        if (h.kanal != Meldekanal.BERICHT) scheitern(h, grund, r)
         return Meldeausgang.NichtGezeigt(grund)
     }
 
     /** I-3: Platz schaffen; `null` = gelungen, sonst der ehrliche Ausgang „Grenze“ (echt oder vorgetäuscht, I-3c). */
     private fun grenze(k: Context, kanal: Meldekanal, gewaehlt: Pair<Int, List<Int>>, r: Rueckmeldung): Meldeausgang? {
         val (nummer, ersetzt) = gewaehlt
-        if (zwang()?.hindernis != Meldehindernis.GRENZE && platzSchaffen(k, kanal, nummer, ersetzt)) return null
+        if (zwang()?.hat(Meldehindernis.GRENZE) != true && platzSchaffen(k, kanal, nummer, ersetzt)) return null
         Log.w(TAG, "Grenze der Mitteilungen erreicht – $kanal nicht gepostet")
-        // Als Literal (= [GRENZE]): so prüft `KernuebersetzungTest` den Ausfall-Text wie die übrigen Gründe.
-        r.fehler += "Grenze der Mitteilungen erreicht"
+        scheitern(Hindernis(Hindernisart.GRENZE), GRENZE, r)
         return Meldeausgang.NichtGezeigt(GRENZE)
     }
 
@@ -562,6 +622,12 @@ class Melder internal constructor(
 
         /** I-3: Grund, wenn Android die Mitteilung nicht zeigen könnte (Protokoll der Reaktion, Melder-Ausfall). */
         const val GRENZE = "Grenze der Mitteilungen erreicht"
+
+        /** Grund, wenn Vigil nicht posten darf (Recht fehlt oder Benachrichtigungen der App aus). */
+        const val NICHT_ERLAUBT = "Benachrichtigungen nicht erlaubt"
+
+        /** K-2: Nummer der Grenz-Probe – außerhalb des Nummernraums, nie gepostet. */
+        const val PROBE_NUMMER = ID_MIN - 1
         const val OEFFNEN =
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         const val PENDING = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

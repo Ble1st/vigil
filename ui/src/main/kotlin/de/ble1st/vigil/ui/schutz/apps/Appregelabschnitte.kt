@@ -27,6 +27,7 @@ import de.ble1st.vigil.kern.waechter.Appregelzeile
 import de.ble1st.vigil.kern.waechter.Appregister
 import de.ble1st.vigil.kern.waechter.Appzustand
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Rechtetexte
 import de.ble1st.vigil.ui.schutz.Appzeile
 
 /** Setzt [regel] (bei Rechten mit [parameter] = Rechtename) auf den Zielzustand; der Pfad entscheidet über die PIN. */
@@ -61,7 +62,8 @@ fun Regelabschnitte(app: Appzeile, laeuft: Boolean, setzen: Regelsetzer) {
                 in app.zurueckgegeben -> R.string.apps_recht_zurueckgegeben
                 else -> R.string.apps_recht_angefordert
             }
-            Regelzeile(z, AppBewerter.kurz(recht), laeuft, setzen, code = true, info = stand)
+            // K-1 (Feature-Test 3, 1.1.3): das Recht mit Namen („Kamera“), die Android-Kennung („CAMERA“) als Zusatz.
+            Regelzeile(z, Rechtetexte.name(recht), laeuft, setzen, kennung = AppBewerter.kurz(recht), info = stand)
         }
         if (app.vertraut) Hinweis(R.string.apps_vertraut_rechte)
         if (app.system) Hinweis(R.string.proapp_system_rechte, "system_rechte")
@@ -120,14 +122,15 @@ private fun Regelzeile(
     titel: String,
     laeuft: Boolean,
     setzen: Regelsetzer,
-    code: Boolean = false,
+    kennung: String? = null,
     @StringRes info: Int? = null,
 ) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = VigilAbstand.s).testTag(Appregeltexte.zeilenTag(z)),
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
     ) {
-        Text(titel, style = if (code) VigilTypo.code else MaterialTheme.typography.titleSmall)
+        Text(titel, style = MaterialTheme.typography.titleSmall)
+        kennung?.let { Text(it, style = VigilTypo.code) }
         StatusBadge(stufe = stufe(z.zustand), text = stringResource(Appregeltexte.zustand(z.regel, z.zustand)))
         Text(stringResource(Appregeltexte.quelle(z)), style = MaterialTheme.typography.bodySmall)
         // Rechte: was Android meldet (von Vigil entzogen, gewährt, nur angefordert) – getrennt vom Soll-Zustand.

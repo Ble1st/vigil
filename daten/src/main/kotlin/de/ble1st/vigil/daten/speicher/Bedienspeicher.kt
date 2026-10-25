@@ -6,6 +6,7 @@ import de.ble1st.vigil.kern.modell.Anzeigetexte
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.Komplexitaet
 import de.ble1st.vigil.kern.modell.Updatefenster
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -234,15 +235,29 @@ class OberflaechenSpeicher(datei: File) {
     @Synchronized
     fun hinweiseSetzen(an: Boolean): Result<Unit> = speicher.schreiben(form().copy(hinweise = an))
 
-    fun gelesen(): Set<Long> = form().gelesen.toSet()
+    /**
+     * Die Marken der als gelesen markierten Meldungen (Laufnummer **und** Zeit der Zeile, [Lesemarke]). Marken bis
+     * 1.1.2 (nur Laufnummer, `gelesen`) gelten nicht mehr – nach „Protokoll löschen“ trafen sie neue Meldungen mit
+     * derselben Laufnummer (Beobachtung Feature-Test 3); nach dem Update gelten die Meldungen einmal als ungelesen.
+     */
+    fun gelesen(): Set<Lesemarke> = form().marken.toSet()
 
-    /** Höchstens [GELESEN_HOECHSTENS] Laufnummern (die neuesten) – die Datei wächst nicht ohne Grenze. */
+    /** Höchstens [GELESEN_HOECHSTENS] Marken (die jüngsten Zeilen) – die Datei wächst nicht ohne Grenze. */
     @Synchronized
-    fun gelesenSetzen(nr: Set<Long>): Result<Unit> =
-        speicher.schreiben(form().copy(gelesen = nr.sortedDescending().take(GELESEN_HOECHSTENS).sorted()))
+    fun gelesenSetzen(marken: Set<Lesemarke>): Result<Unit> = speicher.schreiben(
+        form().copy(
+            gelesen = emptyList(),
+            marken = marken.sortedByDescending { it.wandMs }.take(GELESEN_HOECHSTENS).sortedBy { it.n },
+        ),
+    )
 
+    /** @property gelesen Laufnummern bis 1.1.2 (nicht mehr gelesen, beim nächsten Schreiben geleert). */
     @Serializable
-    internal data class Form(val hinweise: Boolean = true, val gelesen: List<Long> = emptyList())
+    internal data class Form(
+        val hinweise: Boolean = true,
+        val gelesen: List<Long> = emptyList(),
+        val marken: List<Lesemarke> = emptyList(),
+    )
 
     companion object {
         const val GELESEN_HOECHSTENS: Int = 2_000

@@ -21,7 +21,7 @@ class BootbefundTest {
         val b = BootspurBewerter.bewerten(null, lage(7L))
         assertEquals(Bootspurstand(gesehen = 7L), b.stand)
         assertTrue(b.meldungen.isEmpty())
-        assertEquals("Grundlinie gesetzt: BOOT_COUNT 7", b.zeile)
+        assertEquals("Grundlinie gesetzt: Startzähler 7", b.zeile)
     }
 
     @Test
@@ -43,7 +43,7 @@ class BootbefundTest {
         assertEquals(listOf(erwartet), b.meldungen)
         assertEquals(Bootspurstand(gesehen = 8L, unerwartet = listOf(60_000L)), b.stand)
         assertEquals(
-            "Neustart BOOT_COUNT 7 → 8: unerwartet (kein Herunterfahren gesehen)",
+            "Neustart (Startzähler 7 → 8): unerwartet (kein Herunterfahren gesehen)",
             b.zeile,
         )
     }
@@ -55,7 +55,7 @@ class BootbefundTest {
         val b = BootspurBewerter.bewerten(alt, l)
         assertTrue(b.meldungen.isEmpty())
         assertTrue(b.stand.unerwartet.isEmpty())
-        assertEquals("Neustart BOOT_COUNT 7 → 8: von Vigil veranlasst (Reaktion FEHLVERSUCHE_SCHWELLE)", b.zeile)
+        assertEquals("Neustart (Startzähler 7 → 8): von Vigil veranlasst (Reaktion FEHLVERSUCHE_SCHWELLE)", b.zeile)
     }
 
     @Test

@@ -162,7 +162,7 @@ class RufumleitungWaechterTest {
     fun `nicht lesbar ist Ausfall, keine SIM ist Ruhe mit einer Zustandszeile`() {
         abos = null
         val b = w.laufen()
-        assertEquals("Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)", b.ausfall)
+        assertEquals("Rufumleitung nicht lesbar (Recht „Telefonstatus lesen“ fehlt?)", b.ausfall)
         abos = emptyList()
         w.laufen()
         w.laufen()

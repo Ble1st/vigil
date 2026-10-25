@@ -47,12 +47,15 @@ import java.util.concurrent.TimeUnit
  *   verworfen („Shedding“, [verworfen]);
  * * zurückgestellte Mitteilungen ([zurueckstellen]) listet [aktive] weiter (auch nach `cancel` der App), ein Posten
  *   ihrer Nummer wird verschluckt (U-2, „Geister“).
- * Nur unter der Sperre des Melders aufgerufen – ohne eigene Synchronisierung.
+ * K-2 (Feature-Test 3, 1.1.3): `notify()` in einen Kanal aus [wirft] wirft (Posten gescheitert); [versuche] hält jeden
+ * Postversuch (Kanal, geworfen). Nur unter der Sperre des Melders aufgerufen – ohne eigene Synchronisierung.
  */
 internal class TraegesAndroid(private val uhr: () -> Long, var verzoegerungMs: Long = 0L) : Mitteilungsablage {
     val gezeigt = linkedMapOf<Int, Systemmitteilung>()
     val zurueckgestellt = linkedMapOf<Int, Systemmitteilung>()
     var verworfen = 0
+    var wirft: Set<String> = emptySet()
+    val versuche = mutableListOf<Pair<String?, Boolean>>()
     private val auftraege = ArrayDeque<Pair<Long, () -> Unit>>()
     private val zeiten = ArrayDeque<Long>()
 
@@ -62,6 +65,9 @@ internal class TraegesAndroid(private val uhr: () -> Long, var verzoegerungMs: L
     }
 
     override fun zeigen(nummer: Int, n: Notification) {
+        val geworfen = n.channelId in wirft
+        versuche += n.channelId to geworfen
+        if (geworfen) throw SecurityException("Testkanal wirft")
         val jetzt = uhr()
         zeiten.addLast(jetzt)
         while (zeiten.first() <= jetzt - SEKUNDE) zeiten.removeFirst()
@@ -379,14 +385,14 @@ class MitteilungsbuchTest {
         val m = melder(android)
         zwang = Meldezwang(Meldehindernis.KANAL_STUMM)
         assertEquals(
-            Meldeausgang.NichtGezeigt("Kanal warnungen stummgeschaltet"),
+            Meldeausgang.NichtGezeigt("Kanal „Warnungen“ stummgeschaltet"),
             m.melden(ereignis(Meldestufe.WARNUNG), Meldestufe.WARNUNG),
         )
-        assertEquals("Kanal warnungen stummgeschaltet", m.kanalproblem())
+        assertEquals("Kanal „Warnungen“ stummgeschaltet", m.kanalproblem())
         // Ein anderer Kanal ist nicht betroffen.
         assertEquals(Meldeausgang.Gezeigt, m.melden(ereignis(Meldestufe.GEFAHR), Meldestufe.GEFAHR))
         zwang = Meldezwang(Meldehindernis.KANAL_STUMM, Meldekanal.GEFAHR)
-        assertEquals("Kanal gefahr stummgeschaltet", m.kanalproblem())
+        assertEquals("Kanal „Gefahr“ stummgeschaltet", m.kanalproblem())
         zwang = Meldezwang(Meldehindernis.APP_AUS)
         assertEquals(
             Meldeausgang.NichtGezeigt("Benachrichtigungen nicht erlaubt"),
@@ -399,7 +405,7 @@ class MitteilungsbuchTest {
             m.melden(ereignis(Meldestufe.WARNUNG), Meldestufe.WARNUNG),
         )
         val gruende = listOf(
-            "Kanal warnungen stummgeschaltet", "Benachrichtigungen nicht erlaubt", "Grenze der Mitteilungen erreicht",
+            "Kanal „Warnungen“ stummgeschaltet", "Benachrichtigungen nicht erlaubt", "Grenze der Mitteilungen erreicht",
         )
         assertEquals(gruende, fehler)
         // Aufgehoben: die nächste Meldung wird gezeigt und hebt den Ausfall auf (erfolg).

@@ -70,6 +70,8 @@
     <string name="km_bt_neu">New Bluetooth device paired (ID ‹%1$s›)</string>
     <string name="km_bt_weg">Bluetooth device unpaired (ID ‹%1$s›)</string>
     <string name="km_bootspur">Restart (boot count %1$s → %2$s): %3$s</string>
+    <string name="km_startzaehler">boot count %1$s</string>
+    <string name="km_startzaehler_unlesbar">Boot count not readable</string>
     <string name="km_starts_ohne">%1$s start(s) without Vigil in between</string>
     <string name="km_von_vigil">caused by Vigil (%1$s)</string>
     <string name="km_ohne_anlass">no reason given</string>
@@ -245,9 +247,13 @@
     <string name="km_kw_schluessel">key does not compute</string>
     <string name="km_dns_zurueck">Private DNS “%1$s” reset – the network did not validate (previous state restored)</string>
     <string name="km_melder_eingeschraenkt">Notifications restricted: %1$s</string>
-    <string name="km_melder_kanal_fehlt">channel %1$s missing</string>
-    <string name="km_melder_stumm">channel %1$s muted</string>
-    <string name="km_melder_herab">channel %1$s downgraded</string>
+    <string name="km_melder_kanal_fehlt">channel “%1$s” missing</string>
+    <string name="km_melder_stumm">channel “%1$s” muted</string>
+    <string name="km_melder_herab">channel “%1$s” downgraded</string>
+    <string name="km_kanal_gefahr">Danger</string>
+    <string name="km_kanal_warnungen">Warnings</string>
+    <string name="km_kanal_bericht">Report</string>
+    <string name="km_ausfall_nicht_angezeigt">%1$s – notification not shown: %2$s</string>
     <string name="km_melder_nicht_erlaubt">Notifications not allowed</string>
     <string name="km_melder_posten">Posting failed: %1$s</string>
     <string name="km_melder_grenze">Notification limit reached</string>
@@ -652,6 +658,7 @@
     <string name="km_ka_pin">PIN required (only possible in the app)</string>
     <string name="km_ki_ohne_nachweis">Kiosk left without proof – pinned again immediately</string>
     <string name="km_ki_wachhund">Watchdog: %1$s process start(s) in 60 s</string>
+    <string name="km_ki_wachhund_info">Watchdog: %1$s process start(s) in 60 s with the kiosk off – for information only, nothing triggered</string>
     <string name="km_ki_ausloesung">%1$s, trigger no. %2$s in this boot</string>
     <string name="km_ki_absturz_aber">Crash loop detected, but %1$s</string>
     <string name="km_ki_absturz_aus">Crash loop detected, kiosk was already off</string>
@@ -676,7 +683,7 @@
     <string name="km_rf_gl_an">%1$s SIM, call forwarding on in slot %2$s</string>
     <string name="km_rf_neue_sim_slot">New SIM in slot %1$s – baseline extended</string>
     <string name="km_rf_ruht">No active SIM – watchdog idle</string>
-    <string name="km_rf_unlesbar">Call forwarding not readable (permission READ_PHONE_STATE?)</string>
+    <string name="km_rf_unlesbar">Call forwarding not readable (permission “Read phone status” missing?)</string>
     <string name="km_rf_slot">SIM slot %1$s</string>
     <string name="km_rf_woche">Call forwarding on: SIM slot %1$s</string>
     <!-- F-Eingriffswerkzeuge (1.1.0): tampering tools watchdog -->

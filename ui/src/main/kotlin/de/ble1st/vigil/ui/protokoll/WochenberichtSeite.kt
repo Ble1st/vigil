@@ -34,6 +34,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kernaltform
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.kernText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -235,7 +236,9 @@ object Berichttexte {
      * 4“, „Stufe: FESTUNG“) – in beiden Sprachen auf die Anzeigenamen eines neuen Berichts umschreiben
      * ([Ereignisnamen], [Stufe.anzeigename]), wie H-3 die Laufzeitwirkungen.
      */
-    private fun altform(t: String): String {
+    private fun altform(roh: String): String {
+        // K-1/K-3 (Feature-Test 3, 1.1.3): Kanal-IDs, BOOT_COUNT, Kennungen der Rechte – in beiden Sprachen.
+        val t = Kernaltform.umschreiben(roh)
         STUFE_ALT.matchEntire(t)?.let { m ->
             Stufe.entries.firstOrNull { it.name == m.groupValues[1] }?.let { return "Stufe: ${it.anzeigename}" }
         }

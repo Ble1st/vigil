@@ -439,9 +439,10 @@ class BerechtigungsWaechter(
     }
 
     private fun behandeln(a: App, offen: Set<String>): Boolean {
-        val rechte = offen.sorted().joinToString { AppBewerter.kurz(it) }
-        // Protokoll: Paketname und Kurzrechte (höchstens drei, sonst die Zahl) – nie der Anzeigename.
-        val kurz = Appnamen.liste(offen.map { AppBewerter.kurz(it) }.sorted(), "Rechte")
+        // K-1 (Feature-Test 3, 1.1.3): die Rechte mit ihrem Namen („Kamera“), nicht als Kennung („CAMERA“).
+        val rechte = offen.map(Rechtenamen::von).sorted().joinToString()
+        // Protokoll: Paketname und Rechte (höchstens drei, sonst die Zahl) – nie der Anzeigename der App.
+        val kurz = Appnamen.liste(offen.map(Rechtenamen::von), "Rechte")
         return when (val e = runCatching { entziehen(a.paket, offen) }.getOrNull()) {
             is Ergebnis.Ausgefuehrt -> {
                 u.zustand(waechter, "Rechte entzogen: ${a.paket} ($kurz)")

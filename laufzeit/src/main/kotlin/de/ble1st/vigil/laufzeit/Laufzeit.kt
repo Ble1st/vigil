@@ -42,6 +42,11 @@ class Ablaeufe(
     val melderBereit: (() -> Boolean)? = null,
     /** W-05: Zustand der Benachrichtigungskanäle (`null` = in Ordnung, sonst Grund) – im 6-h-Lauf geprüft. */
     val kanalprobe: (() -> String?)? = null,
+    /**
+     * K-2 (Feature-Test 3, 1.1.3): Probe aller Hindernisse des Melders (`Melder.probe`: Recht/App, Kanäle, Grenze,
+     * offenes „Posten gescheitert“) – `null` = keines offen; erst dann endet ein Ausfall „Benachrichtigungen“.
+     */
+    val melderProbe: (() -> String?)? = null,
     /** M7-Gesamttest Befund 1: Betriebsstart erst mit Geräteverwaltung; der 6-h-Lauf stößt ihn mit an. */
     val einrichtung: Einrichtung? = null,
 )
@@ -130,7 +135,8 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
      * Benachrichtigungen laufen sonst nur im 6-h-Takt bzw. beim nächsten Posten – ein Ausfall aus dem ersten Start
      * stand deshalb bis zu 6 h (oder bis zur nächsten Meldung) auf der Startseite. Hier läuft jeder dieser Abläufe
      * **mit offenem Ausfall** sofort erneut; ein Erfolg beendet den Ausfall (Zeile „wieder in Ordnung“). Für die
-     * Benachrichtigungen genügt die Probe „darf posten“ ([Ablaeufe.melderBereit]) – gepostet wird nichts.
+     * Benachrichtigungen die Proben „darf posten“ ([Ablaeufe.melderBereit]) und – K-2 (1.1.3) – „kein Hindernis mehr“
+     * ([Ablaeufe.melderProbe]); gepostet wird nichts.
      */
     fun ausfaelleNachpruefen(abgleich: Boolean = true): List<String> {
         val g = ablaeufe.gesundheit.stand()
@@ -172,24 +178,28 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         }
     }
 
-    /** Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). */
+    /**
+     * Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). **K-2 (Feature-Test 3,
+     * 1.1.3):** Erfolg nur, wenn die Probe des Melders ([Ablaeufe.melderProbe]) **kein** Hindernis mehr sieht – eine
+     * vorgetäuschte oder echte Grenze, ein offenes „Posten gescheitert“ halten den Ausfall wie ein stummer Kanal; bis
+     * 1.1.2 schrieb ein Lauf bei stummem Kanal „Gefahr“ „wieder in Ordnung“ vor dem erneuten Ausfall.
+     */
+    @Suppress("ReturnCount") // Kanalproblem, nichts offen, nicht erlaubt, weiter eingeschränkt, Erfolg
     private fun melderNachpruefen(): String? {
         // W-05: ein herabgestufter oder fehlender Kanal ist ein Ausfall, der bei jedem Lauf erneut gemeldet wird.
         val problem = ablaeufe.kanalprobe?.let { runCatching(it).getOrNull() }
         val probe = ablaeufe.melderBereit
         val offen = ablaeufe.gesundheit.stand().von(Waechter.MELDER).faellt
-        return when {
-            problem != null -> {
-                ablaeufe.gesundheit.ausfallWiederholt(Waechter.MELDER, "Benachrichtigungen eingeschränkt: $problem")
-                "Benachrichtigungen eingeschränkt ($problem)"
-            }
-            probe == null || !offen -> null
-            runCatching(probe).getOrDefault(false) -> {
-                ablaeufe.gesundheit.erfolg(Waechter.MELDER)
-                "Benachrichtigungen wieder erlaubt"
-            }
-            else -> "Benachrichtigungen weiter nicht erlaubt"
+        if (problem != null) {
+            ablaeufe.gesundheit.ausfallWiederholt(Waechter.MELDER, "Benachrichtigungen eingeschränkt: $problem")
+            return "Benachrichtigungen eingeschränkt ($problem)"
         }
+        if (probe == null || !offen) return null
+        if (!runCatching(probe).getOrDefault(false)) return "Benachrichtigungen weiter nicht erlaubt"
+        val rest = ablaeufe.melderProbe?.let { p -> runCatching(p).getOrElse { "Probe: ${it.javaClass.simpleName}" } }
+        if (rest != null) return "Benachrichtigungen weiter eingeschränkt ($rest)"
+        ablaeufe.gesundheit.erfolg(Waechter.MELDER)
+        return "Benachrichtigungen wieder erlaubt"
     }
 
     /** 24-h-Lauf: Berechtigungs-Wächter #15 und Auto-Revoke-Zustand #16 (E-17). */

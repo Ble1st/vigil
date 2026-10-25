@@ -1,5 +1,111 @@
 # Änderungen
 
+## 1.1.3 – Befunde Emulator-Feature-Test 3 25.10.2026 (K-1…K-3) behoben, Ausfall „Benachrichtigungen“ je Hindernis, Kanal und Rechte mit Namen, Lesemarken je Zeile (versionCode 35) – 25.10.2026
+
+**Version 1.1.3 (versionCode 35; Update-Probe 1.1.3-probe, vc 36).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 3 (1.1.2)“ (§11 Befunde K-1…K-3, §12 Umgebungshinweise und Beobachtungen). Jede Ursache im Code bestätigt;
+am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 4 am Ende des Berichts („Umsetzung in
+1.1.3“). Betroffene Teilberichte ergänzen „Umsetzung in 1.1.3“ (Rufumleitung, Netzauswertung,
+Eingriffswerkzeuge).
+
+### Befunde
+
+- **K-2 Ausfall „Kanal gefahr stummgeschaltet“ hielt nicht (niedrig, Funktion).** **Befund:** bei stummem Kanal
+  „Gefahr“ protokollierte Vigil den Ausfall, `gesundheit.json` zeigte aber gleich danach `ausfall = null`, die
+  Wächterseite keinen Ausfall, und vor jedem Ausfall stand „wieder in Ordnung“ (#646/#647, auch nach `lauf MELDER`).
+  **Ursache (im Code bestätigt, wie vom Tester vermutet):** `Melder.gesperrtPosten` meldete **jedes** erfolgreiche
+  Posten als Erfolg an die Gesundheit. Die verschluckte Gefahr setzte den Ausfall, `Ereignisse.befund` postete gleich
+  darauf die Ausfall-Mitteilung im Kanal „Warnungen“ – deren Erfolg hob den Ausfall wieder auf (die Zeile „wieder in
+  Ordnung“ entstand noch vor der Ausfall-Zeile). Bei stummem Kanal „Warnungen“, „App aus“ und „Grenze“ scheiterte auch
+  die Ausfall-Mitteilung – deshalb nur beim Gefahr-Kanal (ebenso bei einem herabgestuften Gefahr-Kanal und einem
+  gescheiterten `notify()`). **Fix:** `laufzeit/melder/Hindernisstand` (rein) hält die offenen Hindernisse je Kanal
+  (stumm/fehlt/herabgestuft, Posten gescheitert) bzw. für alle (App aus, Grenze). Ein Hindernis endet nur durch eine
+  **gezeigte Meldung desselben Kanals** (Meldung, Reaktions-Mitteilung, Bericht; App aus und Grenze widerlegt jede
+  gezeigte) oder durch eine **Probe**, die es nicht mehr sieht (`Melder.probe`: Recht/App, Kanäle „Gefahr“ und
+  „Warnungen“, Grenze – echt oder vorgetäuscht); „Posten gescheitert“ widerlegt keine Probe. Die **eigenen Ausfall- und
+  Sammelmitteilungen heben nie einen Ausfall auf**; Erfolg erst, wenn kein Hindernis mehr offen ist. Der Ausfall nennt
+  alle offenen Hindernisse („Kanal „Gefahr“ stummgeschaltet; Kanal „Warnungen“ stummgeschaltet“). `lauf --es id
+  MELDER` bzw. die Ausfall-Nachprüfung (`Laufzeit.melderNachpruefen`) schreiben „wieder in Ordnung“ nur, wenn die Probe
+  nichts mehr sieht (sonst „Benachrichtigungen weiter eingeschränkt (…)“). **Mehrere Hindernisse geprüft (Gefahr und
+  Warnungen stumm):** die Ausfall-Mitteilung geht – wie jede Warnung – in den Kanal „Warnungen“ und wird dort nicht
+  gezeigt; der Ausfall (Wächterseite, Protokoll) nennt beide Kanäle. Kein Ausweichen in den Kanal „Gefahr“ (der Nutzer
+  hat „Warnungen“ bewusst stummgeschaltet; Ausfälle sind Warnungen, Plan §3.2). Neu und ehrlich: kann die
+  Ausfall-Mitteilung eines Wächters nicht gezeigt werden und nennt die Zeile den Grund nicht schon selbst, vermerkt
+  `Ereignisse.befund` „… – Mitteilung nicht angezeigt: Kanal „Warnungen“ stummgeschaltet“ (`Meldungsport.ausfall`
+  liefert dafür den `Meldeausgang`). **Entscheidung:** ein stummer Kanal „Bericht“ (Wochenbericht, Export-Erinnerung)
+  ist – wie schon im 6-h-Lauf (W-05) – eine Entscheidung des Nutzers und **kein** Ausfall; der Ausgang bleibt ehrlich
+  („Mitteilung nicht angezeigt: Kanal „Bericht“ stummgeschaltet“). Debug: `mitteilungen_test … --es zwinge
+  kanal_stumm,app_aus --es kanal gefahr,warnungen` (mehrere mit Komma), `mitteilungen_lesen` zeigt zusätzlich
+  `offen=<Grund>`. **Tests:** `MelderAusfallTest` (neu: Befund wörtlich, gleiche Regel für Kanal, App aus, Grenze,
+  Posten gescheitert, beide Kanäle stumm, stummer Bericht; **Eigenschaft** über beliebige Folgen von Hindernissen,
+  Meldungen, Mitteilungen, Berichten, Proben und fremden Ausfällen: „wieder in Ordnung“ nur ohne prüfbares Hindernis,
+  höchstens einmal je Änderung der Welt, freie Welt beendet den Ausfall – mit der alten Regel schlagen fünf der sechs
+  Tests fehl), `HindernisstandTest` (neu), `MelderTest`, `MitteilungsbuchTest`, `AusfallAbloesungTest`.
+- **K-3 rohe Kanal-ID im Ausfalltext (sehr niedrig, Sprache).** **Befund:** „Failure: channel warnungen muted“, de
+  „Kanal warnungen stummgeschaltet“. **Ursache:** `Melder` schrieb `Meldekanal.id` in die Kern-Texte; die Vorlagen
+  „Kanal {} …“ übersetzten nur den Rahmen. **Fix:** `Meldekanal.anzeigename` („Gefahr“, „Warnungen“, „Bericht“ –
+  wörtlich der deutsche Kanalname in den App-Einstellungen, `:laufzeit` `kanal_*`) und `Meldekanal.inText`; die
+  Kern-Texte lauten „Kanal „Warnungen“ stummgeschaltet“ / „… fehlt“ / „… herabgestuft“, englisch „channel “Warnings”
+  muted“ (Name wie Android ihn zeigt: Danger, Warnings, Report). Ältere Zeilen (Protokoll, `gesundheit.json`,
+  gespeicherte Berichte) schreibt `ui/gemeinsam/Kernaltform` vor jeder Anzeige in beiden Sprachen um – Ausfall,
+  Ausfall-Mitteilung, Wächterseite, Ereignisse der Wächterseite, Wochenbericht; das Rohprotokoll bleibt unverändert.
+  **Tests:** `FeatureTestDreiTest` (Ausfall, Probe, Liste, Zusatz, Altform), `FeatureTestDreiSeitenTest` (Wächterseite
+  „Benachrichtigungen“ de/en mit gespeicherter Altform), `MeldungsspracheTest` (Kanalname = Name des angelegten Kanals,
+  beide Sprachen).
+- **K-1 „Neustart BOOT_COUNT 26 → 27“ im deutschen Wochenbericht (sehr niedrig, Sprache).** **Ursache:** der
+  Boot-Spur-Bewerter schrieb den Namen der Android-Einstellung in die Zustandszeile; die englische Oberfläche
+  übersetzte über eine Vorlage, die deutsche zeigte den Kern-Text wörtlich. **Fix:** schon der Kern-Text trägt keinen
+  rohen Namen mehr: „Neustart (Startzähler 26 → 27): sauber heruntergefahren“, „Grundlinie gesetzt: Startzähler 7“,
+  Ausfall „Startzähler nicht lesbar“ (`BootspurBewerter.STARTZAEHLER`); ältere Zeilen schreibt `Kernaltform` um.
+  **Dieselbe Art in allen Anzeigen gesucht** (Kern-Texte der Erzeuger, Ressourcen, Seiten): behoben außerdem die
+  **Rechte** – „Rechte entzogen: … (Kamera, Benachrichtigungen, Mikrofon)“ statt „(CAMERA, POST_NOTIFICATIONS,
+  RECORD_AUDIO)“, ebenso die Mitteilung dazu, die Ausfallzeile der Rufumleitung („Recht „Telefonstatus lesen“ fehlt?“
+  statt „Recht READ_PHONE_STATE?“) und die Seite „Apps“ (Knopf „Rechte zurückgeben“, Hinweis „selbst erteilen“; in den
+  Regelzeilen der Name, die Android-Kennung darunter als Zusatz). **Entscheidung Berechtigungsnamen:** eigene Texte
+  (`kern/waechter/Rechtenamen`, 41 gefährliche Rechte bis Android 15; `ui/gemeinsam/Rechtetexte`, de/en) statt
+  `PermissionInfo.loadLabel` – der System-Text käme in der Systemsprache statt in Vigils App-Sprache, ist je Hersteller
+  anders und in `:kern` nicht prüfbar; kein neues Recht nötig. Ein Recht ohne Eintrag (spätere Android-Version) bleibt
+  bei seiner Kennung. **Bewusst geblieben** (Kennungen, kein Anzeigename): Prüfcodes (`L3_KRITISCHES_PAKET`), die
+  Kennung des Rechts im Meldungsdetail der App-Prüfung („neu angefordert: CAMERA“) und als Zusatz in der Regelzeile,
+  Tags des Sicherheitsprotokolls im Detail, die API-Herkunft einer Richtlinie („Reaktion NEUSTART_BFU“), die
+  Rohprotokoll-Ansicht (Seite „Protokoll“ zeigt Reaktions- und Vorgangszeilen wörtlich). **Schutztest:** `[A-Z]{2,}_[A-Z_]+`
+  ist in Wochenbericht-Zeilen beider Sprachen nur noch für die Ausnahmen im Test zulässig (Prüfcode, unbekanntes Recht;
+  je mit Begründung) – über alle Erzeuger-Zeilen, die getriebene Boot-Spur, alle Rechte, die Melder-Gründe und die
+  Altformen bis 1.1.2 (`FeatureTestDreiTest`); `AppWaechterTest`, `BootbefundTest`, `RufumleitungWaechterTest`,
+  `NachtestSechsTest`, `RufumleitungTest`, `M4ComposeTest`. **Referenzbilder** `app_detail`, `app_detail_browser`,
+  `app_detail_zurueckgegeben` (je hell/dunkel) neu: Regelzeile der Rechte „Kamera“ / „Kontakte lesen“ mit der Kennung
+  darunter statt nur „CAMERA“ / „READ_CONTACTS“, sonst unverändert.
+
+### Beobachtungen und Anleitungen
+
+- **Wachhund-Zeile bei ausgeschaltetem Kiosk (bewertet, geändert).** „Wachhund: 3 Prozessstarts in 60 s“ stand auf der
+  Kiosk-Seite wie eine Auslösung, obwohl der Kiosk aus war (nur Zustand, keine Reparatur). Die Zeile bleibt (drei
+  Prozessstarts binnen einer Minute sind ein Hinweis, etwa schnelle Installationen oder ein Absturz), sagt aber jetzt
+  „… bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst“; ältere Zeilen schreibt die Anzeige um.
+- **„Mark all as read“ wirkte einmal nicht, 35 s nach `kill -9` (bewertet, behoben).** Ein Wettlauf zwischen dem Buch
+  der Mitteilungen und „Alle gelesen“ besteht nicht: `Melder.entfernen` gleicht das Buch unter seiner Sperre mit
+  Androids Liste ab (nach dem Prozess-Neustart übernimmt es die 40 aus den Extras). Gefunden wurden zwei andere
+  Ursachen: (1) **die Lesemarken hingen nur an der Laufnummer** – „Protokoll löschen“ (im Feature-Test 1 ausgeführt)
+  beginnt die Kette wieder bei #1, eine neue Meldung (#607) traf die Marke einer alten #607 und galt sofort als gelesen
+  (Seite „0 unread“, kein Knopf) – passt zum Bild „nicht reproduzierbar“ (die nächste Meldung #609 hatte keine alte
+  Marke). Jetzt trägt jede Marke Laufnummer **und** Zeit der Zeile (`kern/protokoll/Lesemarke`, `zustand/oberflaeche.json`
+  Feld `marken`); Marken bis 1.1.2 (nur Laufnummer) gelten nicht mehr – nach dem Update sind die Meldungen einmal
+  ungelesen. (2) Ein Lesen der Seite (nach jeder Protokollzeile), das während „Alle gelesen“ lief, setzte die Marken
+  auf den alten Stand zurück; jetzt werden sie vereinigt (gelesen wird nie zurückgenommen). **Tests:**
+  `FeatureTestDreiMeldungenTest`, `BedienungTest`, `M4SeitenTest`.
+- **Anleitungsabweichungen** (§12 Punkte 1–7 und Entprellung) in den Prüftabellen von Teilberichten und Testbericht
+  korrigiert: Wischen erst nach `uiautomator dump`; „Mark all as read“ nur bei ungelesenen Meldungen (Auslöser
+  `$R konto_test`); `grep`-Erwartung bei J-3a; `netzverkehr_einspeisen` nur mit eingeschaltetem Netzprotokoll; kein
+  „Ignored enqueue“-Log, stattdessen fehlendes `notification_enqueue`; `adb uninstall` + `adb install`; A-1 (6) mit der
+  echten SIM in Slot 1; R-1 mit mindestens 1 min Abstand.
+
+### Sprache, Rechte, Datenschutz
+
+Neue Kern-Texte mit englischer Vorlage: Kanalnamen (`km_kanal_*`), „Kanal „{}“ …“, „{} – Mitteilung nicht angezeigt:
+{}“, „Neustart (Startzähler {} → {}): {}“, „Startzähler {}“, „Startzähler nicht lesbar“, die neutrale Wachhund-Zeile,
+die Ausfallzeile der Rufumleitung und 41 Rechtenamen (`rn_*`). Keine neue Berechtigung, kein Netzwerkcode. Gespeichert
+wird nur die Zeit der Zeile zusätzlich zur Laufnummer einer Lesemarke (lokal, wie bisher in `zustand/oberflaeche.json`).
+
 ## 1.1.2 – Befunde Emulator-Feature-Test 2 25.10.2026 (J-1…J-3) behoben, Buch der Mitteilungen, Gefahr je Vorfall, Wochenbericht ohne rohe Namen (versionCode 34) – 25.10.2026
 
 **Version 1.1.2 (versionCode 34; Update-Probe 1.1.2-probe, vc 35).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

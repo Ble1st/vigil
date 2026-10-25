@@ -114,7 +114,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "{} SIM, Rufumleitung an in Slot {}" to R.string.km_rf_gl_an,
     "Neue SIM in Slot {} – Grundlinie ergänzt" to R.string.km_rf_neue_sim_slot,
     "Keine aktive SIM – Wächter ruht" to R.string.km_rf_ruht,
-    "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)" to R.string.km_rf_unlesbar,
+    // K-1 (Feature-Test 3, 1.1.3): das Recht mit Namen (die Altform schreibt `Kernaltform` um).
+    "Rufumleitung nicht lesbar (Recht „Telefonstatus lesen“ fehlt?)" to R.string.km_rf_unlesbar,
     "SIM-Slot {}" to R.string.km_rf_slot,
     // B-2 (Feature-Test 1, 1.1.1): Zustandszeile des Wochenberichts („Wächter“), solange eine Umleitung an ist.
     "Rufumleitung an: SIM-Slot {}" to R.string.km_rf_woche,
@@ -255,6 +256,9 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Rückfrage der Prüfstelle (nur in der App möglich)" to R.string.km_ka_rueckfrage,
     "PIN nötig (nur in der App möglich)" to R.string.km_ka_pin,
     "Kiosk ohne Nachweis verlassen – sofort wieder angeheftet" to R.string.km_ki_ohne_nachweis,
+    // Beobachtung Feature-Test 3 (1.1.3): bei ausgeschaltetem Kiosk nur Information (vor der allgemeinen Zeile).
+    "Wachhund: {} Prozessstarts in 60 s bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst" to
+        R.string.km_ki_wachhund_info,
     "Wachhund: {} Prozessstarts in 60 s" to R.string.km_ki_wachhund,
     "{}, {}. Auslösung im Boot" to R.string.km_ki_ausloesung,
     "Absturzschleife erkannt, aber {}" to R.string.km_ki_absturz_aber,
@@ -323,7 +327,10 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "{} gekoppelte Geräte" to R.string.km_bt_geraete,
     "Neues Bluetooth-Gerät gekoppelt (Kennung ‹{}›)" to R.string.km_bt_neu,
     "Bluetooth-Gerät entkoppelt (Kennung ‹{}›)" to R.string.km_bt_weg,
-    "Neustart BOOT_COUNT {} → {}: {}" to R.string.km_bootspur,
+    // K-1 (Feature-Test 3, 1.1.3): Startzähler statt BOOT_COUNT (ältere Zeilen schreibt `Kernaltform` um).
+    "Neustart (Startzähler {} → {}): {}" to R.string.km_bootspur,
+    "Startzähler nicht lesbar" to R.string.km_startzaehler_unlesbar,
+    "Startzähler {}" to R.string.km_startzaehler,
     "{} Start(s) ohne Vigil dazwischen" to R.string.km_starts_ohne,
     "von Vigil veranlasst ({})" to R.string.km_von_vigil,
     "ohne Anlass" to R.string.km_ohne_anlass,
@@ -507,9 +514,12 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Privates DNS „{}“ zurückgesetzt – das Netz validierte " +
         "nicht (früherer Zustand wiederhergestellt)" to R.string.km_dns_zurueck,
     "Benachrichtigungen eingeschränkt: {}" to R.string.km_melder_eingeschraenkt,
-    "Kanal {} fehlt" to R.string.km_melder_kanal_fehlt,
-    "Kanal {} stummgeschaltet" to R.string.km_melder_stumm,
-    "Kanal {} herabgestuft" to R.string.km_melder_herab,
+    // K-3 (Feature-Test 3, 1.1.3): der Kanal mit seinem Anzeigenamen (`Meldekanal.inText`, Wert über `exakt`).
+    "Kanal „{}“ fehlt" to R.string.km_melder_kanal_fehlt,
+    "Kanal „{}“ stummgeschaltet" to R.string.km_melder_stumm,
+    "Kanal „{}“ herabgestuft" to R.string.km_melder_herab,
+    // K-2 (Feature-Test 3, 1.1.3): Ausfall-Zeile, deren Mitteilung nicht gezeigt werden konnte (`Ereignisse.befund`).
+    "{} – Mitteilung nicht angezeigt: {}" to R.string.km_ausfall_nicht_angezeigt,
     "Benachrichtigungen nicht erlaubt" to R.string.km_melder_nicht_erlaubt,
     "Posten gescheitert: {}" to R.string.km_melder_posten,
     // I-3 (Feature-Test 1, 1.1.1): Ausfall des Melders, wenn Android eine Mitteilung nicht mehr zeigen könnte.
@@ -815,6 +825,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
  */
 internal val KERNLISTEN: Set<Int> = setOf(
     R.string.km_d_befunde, R.string.km_ew_offen,
+    // K-1/K-3 (Feature-Test 3, 1.1.3): Namen der Rechte, mehrere Kanalprobleme.
+    R.string.km_rechte_entzogen, R.string.km_bn_rechte_text, R.string.km_melder_eingeschraenkt,
     // F-Kamera/Mikrofon bei Sperre (1.1.0): Merkmale einer beendeten Sitzung, Sensoren der Wochenbericht-Zeile.
     R.string.km_ss_kamera_ende, R.string.km_ss_mikrofon_ende, R.string.km_ss_kamera_neustart,
     R.string.km_ss_mikrofon_neustart, R.string.km_ss_woche,

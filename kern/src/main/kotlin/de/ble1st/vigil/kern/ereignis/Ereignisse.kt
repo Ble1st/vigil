@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
+import de.ble1st.vigil.kern.reaktion.Meldeausgang
 import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.reaktion.Reaktionen
 import de.ble1st.vigil.kern.reaktion.Reaktionsbericht
@@ -155,11 +156,15 @@ class Ereignisse(
         sichern()
     }
 
-    /** Wächter-Befund (Ausfall, Zustand, wieder in Ordnung): eigene Zeile; ein Ausfall wird gemeldet. */
+    /**
+     * Wächter-Befund (Ausfall, Zustand, wieder in Ordnung): eigene Zeile; ein Ausfall wird gemeldet. **K-2
+     * (Feature-Test 3, 1.1.3):** konnte die Ausfall-Mitteilung nicht gezeigt werden (Kanal „Warnungen“ stumm, während
+     * etwa der Kanal „Gefahr“ ausfällt), sagt die Zeile das ehrlich ([mitAusgang]).
+     */
     @Synchronized
     fun befund(b: Waechterbefund): Result<Unit> {
-        if (b.art == Befundart.AUSFALL) runCatching { melder.ausfall(b) }
-        return buch.eintragen(Eintraege.waechter(b))
+        val ausgang = if (b.art == Befundart.AUSFALL) runCatching { melder.ausfall(b) }.getOrNull() else null
+        return buch.eintragen(Eintraege.waechter(mitAusgang(b, ausgang)))
     }
 
     /** Offene Flutschutz-Zusammenfassungen schreiben (6-h-Takt, vor Bericht und Export). */
@@ -192,4 +197,18 @@ class Ereignisse(
                 "$anzahl weitere Gefahr-Ereignisse ($art) wurden zusammengefasst."
             },
         )
+
+    companion object {
+        /** K-2: Zusatz der Ausfall-Zeile, wenn ihre Mitteilung nicht gezeigt wurde (`{} – Mitteilung …: {}`). */
+        const val NICHT_ANGEZEIGT: String = " – Mitteilung nicht angezeigt: "
+
+        /**
+         * K-2: der Befund samt ehrlichem Ausgang seiner Mitteilung – nur, wenn der Grund nicht schon im Text steht
+         * (ein stummer Kanal „Warnungen“ ist selbst der Ausfall; „Benachrichtigungen nicht erlaubt“ ebenso).
+         */
+        fun mitAusgang(b: Waechterbefund, a: Meldeausgang?): Waechterbefund {
+            val grund = (a as? Meldeausgang.NichtGezeigt)?.grund ?: return b
+            return if (grund in b.text) b else b.copy(text = b.text + NICHT_ANGEZEIGT + grund)
+        }
+    }
 }

@@ -253,7 +253,8 @@ class RufumleitungWaechter(
     fun pruefen(lage: Rufumleitungslage?): Laufbericht {
         val alle = runCatching { u.ablage.lesen() }.getOrNull()
         return when {
-            lage == null -> u.ausfall(waechter, "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)")
+            // K-1 (Feature-Test 3, 1.1.3): das Recht mit Namen (bis 1.1.2 „(Recht READ_PHONE_STATE?)“).
+            lage == null -> u.ausfall(waechter, "Rufumleitung nicht lesbar (Recht „Telefonstatus lesen“ fehlt?)")
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
             else -> bewerten(lage, alle)
         }

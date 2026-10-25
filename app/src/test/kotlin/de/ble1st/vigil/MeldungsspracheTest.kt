@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.IDS
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Mitteilung
@@ -87,6 +88,36 @@ class MeldungsspracheTest {
         val reste = texte.filter { deutsch.containsMatchIn(it) }
         assertTrue("deutsche Reste: $reste", reste.isEmpty())
         assertTrue(texte.toString(), "View" in texte && "Failure: Target comparison" in texte)
+    }
+
+    /**
+     * **K-3 (Feature-Test 3, 1.1.3):** der Ausfalltext nennt den Kanal so, wie Android ihn in den App-Einstellungen
+     * zeigt – deutsch „Kanal „Warnungen“ stummgeschaltet“, englisch „channel “Warnings” muted“ (der Name des angelegten
+     * Kanals in `:laufzeit` ist dieselbe Übersetzung wie in `:ui`); ältere Zeilen mit der Kanal-ID ebenso.
+     */
+    @Test
+    fun `K-3 Kanal im Ausfalltext mit dem Namen aus den App-Einstellungen, beide Sprachen, auch die Altform`() {
+        listOf("de", "en").forEach { sprache ->
+            val k = app.createConfigurationContext(
+                android.content.res.Configuration(app.resources.configuration).apply {
+                    setLocale(java.util.Locale.forLanguageTag(sprache))
+                },
+            )
+            Meldekanal.entries.forEach { kanal ->
+                val name = k.getString(
+                    when (kanal) {
+                        Meldekanal.GEFAHR -> de.ble1st.vigil.laufzeit.R.string.kanal_gefahr
+                        Meldekanal.WARNUNGEN -> de.ble1st.vigil.laufzeit.R.string.kanal_warnungen
+                        Meldekanal.BERICHT -> de.ble1st.vigil.laufzeit.R.string.kanal_bericht
+                    },
+                )
+                if (sprache == "de") assertEquals(kanal.anzeigename, name)
+                val erwartet = if (sprache == "de") "Kanal „$name“ stummgeschaltet" else "channel “$name” muted"
+                val kern = "${kanal.inText} stummgeschaltet"
+                assertEquals(erwartet, Meldungssprache.text(k, kern))
+                assertEquals(erwartet, Meldungssprache.text(k, "Kanal ${kanal.id} stummgeschaltet"))
+            }
+        }
     }
 
     @Test

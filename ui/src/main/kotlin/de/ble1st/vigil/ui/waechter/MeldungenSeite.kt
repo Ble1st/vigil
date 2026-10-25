@@ -37,6 +37,7 @@ import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
@@ -60,20 +61,23 @@ enum class Meldungsfilter(@param:StringRes val titel: Int, val stufe: Meldestufe
 }
 
 /**
- * Zustand der Meldungen-Seite: einmal je Ansicht gelesene Meldungen, lokal als gelesen markierte Laufnummern
- * ([gelesenNr]; nie eine Änderung am Protokoll), Filter, Detail.
+ * Zustand der Meldungen-Seite: einmal je Ansicht gelesene Meldungen, lokal als gelesen markierte Zeilen ([marken],
+ * Laufnummer und Zeit – Beobachtung Feature-Test 3, 1.1.3; nie eine Änderung am Protokoll), Filter, Detail.
  */
 data class MeldungenZustand(
     val meldungen: List<Meldung>? = null,
     val gelesen: Boolean = false,
-    val gelesenNr: Set<Long> = emptySet(),
+    val marken: Set<Lesemarke> = emptySet(),
     val filter: Meldungsfilter = Meldungsfilter.ALLE,
     val detail: Meldung? = null,
 ) {
     val sichtbar: List<Meldung>
         get() = meldungen.orEmpty().filter { filter.stufe == null || it.ereignis.stufe == filter.stufe }
 
-    val ungelesen: Int get() = meldungen.orEmpty().count { it.n !in gelesenNr }
+    val ungelesen: Int get() = meldungen.orEmpty().count { it.marke !in marken }
+
+    /** Ist [m] als gelesen markiert? */
+    fun gelesen(m: Meldung): Boolean = m.marke in marken
 }
 
 /** Meldungen (Plan §3.4): Ereignisse ab WARNUNG aus dem Protokoll, neueste zuerst; „gelesen“ nur lokal. */
@@ -84,11 +88,16 @@ class MeldungenViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel()
     private val zustand = MutableStateFlow(MeldungenZustand())
     val stand: StateFlow<MeldungenZustand> = zustand.asStateFlow()
 
+    /**
+     * Meldungen und Marken lesen. **Beobachtung Feature-Test 3 (1.1.3):** die gelesenen Marken werden mit denen dieser
+     * Ansicht **vereinigt** – ein „Alle gelesen“ während des Lesens (die Seite liest nach jeder Protokollzeile neu)
+     * ging sonst bis zum nächsten Lesen verloren; „gelesen“ wird nur hinzugefügt, nie zurückgenommen.
+     */
     fun laden() {
         viewModelScope.launch {
             val m = abh.protokollZeilen()?.let(Waechterlogik::meldungen)
             val g = abh.gelesen()
-            zustand.update { it.copy(meldungen = m, gelesenNr = g, gelesen = true) }
+            zustand.update { it.copy(meldungen = m, marken = it.marken + g, gelesen = true) }
         }
     }
 
@@ -100,21 +109,21 @@ class MeldungenViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel()
      */
     fun detail(m: Meldung?) {
         zustand.update { it.copy(detail = m) }
-        if (m != null && m.n !in zustand.value.gelesenNr) {
-            merken(zustand.value.gelesenNr + m.n)
+        if (m != null && !zustand.value.gelesen(m)) {
+            merken(zustand.value.marken + m.marke)
             viewModelScope.launch { abh.mitteilungenEntfernen(setOf(m.ereignis.schluessel)) }
         }
     }
 
     /** „Alle gelesen“; B-6 (1.1.1): entfernt auch alle Meldungs-Mitteilungen samt Sammelmitteilungen. */
     fun alleGelesen() {
-        merken(zustand.value.gelesenNr + zustand.value.meldungen.orEmpty().map { it.n })
+        merken(zustand.value.marken + zustand.value.meldungen.orEmpty().map { it.marke })
         viewModelScope.launch { abh.mitteilungenEntfernen(null) }
     }
 
-    private fun merken(nr: Set<Long>) {
-        zustand.update { it.copy(gelesenNr = nr) }
-        viewModelScope.launch { abh.gelesenSetzen(nr) }
+    private fun merken(marken: Set<Lesemarke>) {
+        zustand.update { it.copy(marken = marken) }
+        viewModelScope.launch { abh.gelesenSetzen(marken) }
     }
 }
 
@@ -180,7 +189,7 @@ private fun Liste(z: MeldungenZustand, a: Meldungsaktionen) {
     ListenAbschnitt {
         sichtbar.forEachIndexed { i, m ->
             if (i > 0) Trennlinie()
-            Zeile(m, m.n !in z.gelesenNr) { a.detail(m) }
+            Zeile(m, !z.gelesen(m)) { a.detail(m) }
         }
     }
 }

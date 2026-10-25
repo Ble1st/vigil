@@ -108,10 +108,13 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
 
     /**
      * #47 Wachhund: jede Bindung des Prozessankers zählt; 3 in 60 s im selben Boot ⇒ bei aktivem Kiosk Ausfall-Meldung
-     * (WARNUNG) und Reparatur (fortsetzen), sonst nur eine Zustandszeile. Ohne neue Ereignisart. **K-06:** Löst er bei
-     * aktivem Kiosk im selben Boot zum [Wachhund.ESKALATION]. Mal aus, ist es eine Absturzschleife – die Reparatur
-     * würde sie nur verstärken: der Kiosk wird kontrolliert gelöst (Lock Task frei, Alias aus, Zustand aus) und
-     * gemeldet.
+     * (WARNUNG) und Reparatur (fortsetzen), sonst nur eine Zustandszeile. Ohne neue Ereignisart. **Beobachtung
+     * Feature-Test 3 (1.1.3):** bei ausgeschaltetem Kiosk stand dort „Wachhund: 3 Prozessstarts in 60 s“ – auf der
+     * Kiosk-Seite las sich das wie eine Auslösung. Die Zeile sagt jetzt, dass nichts ausgelöst wurde ([NUR_INFO]); drei
+     * Prozessstarts binnen einer Minute bleiben als Hinweis sichtbar (etwa schnelle Installationen oder ein Absturz).
+     * **K-06:** Löst er bei aktivem Kiosk im selben Boot zum [Wachhund.ESKALATION]. Mal aus, ist es eine
+     * Absturzschleife – die Reparatur würde sie nur verstärken: der Kiosk wird kontrolliert gelöst (Lock Task frei,
+     * Alias aus, Zustand aus) und gemeldet.
      */
     fun wachhund(): String {
         val stand = d.daten.kiosk.lesen().getOrNull() ?: return "Kiosk-Zustand nicht lesbar"
@@ -129,7 +132,7 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
                 d.gesundheit.ausfall(Waechter.KIOSK, "$text bei aktivem Kiosk")
                 "$text bei aktivem Kiosk – ${fortsetzen("Wachhund")}"
             }
-            else -> "$text (Kiosk aus, nur Zustand)".also { befund(Befundart.ZUSTAND, text) }
+            else -> "$text$NUR_INFO".also { befund(Befundart.ZUSTAND, it) }
         }
     }
 
@@ -159,6 +162,9 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
 
     companion object {
         private const val TAG = "Vigil"
+
+        /** Zusatz der Wachhund-Zeile bei ausgeschaltetem Kiosk (neutral: keine Auslösung, keine Reparatur). */
+        const val NUR_INFO = " bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst"
         private const val BESTAETIGUNG_MS = 2_000L
         private const val POLL_MS = 100L
 

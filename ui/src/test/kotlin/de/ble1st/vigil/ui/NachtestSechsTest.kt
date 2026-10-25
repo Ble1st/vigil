@@ -590,7 +590,7 @@ internal object Laufzeitproben {
         val zeilen = b.filterIsInstance<Automatikbefehl.Zeile>()
             .map { Waechterbefund(quelle(it.automat), Befundart.ZUSTAND, it.text, T, 1) }
         val anlaesse = b.filterIsInstance<Automatikbefehl.Neustart>().map {
-            Waechterbefund(Waechter.BOOT_SPUR.titel, Befundart.ZUSTAND, "Neustart BOOT_COUNT 3 → 4: von Vigil " +
+            Waechterbefund(Waechter.BOOT_SPUR.titel, Befundart.ZUSTAND, "Neustart (Startzähler 3 → 4): von Vigil " +
                 "veranlasst (${it.anlass})", T, 1)
         }
         return (zeilen + anlaesse + ausfuehrer()).distinctBy { it.quelle to it.text }
@@ -654,6 +654,7 @@ internal object Laufzeitproben {
             "\"Wachhund: \${Wachhund.SCHWELLE} Prozessstarts in 60 s\"",
             listOf(
                 "Wachhund: 3 Prozessstarts in 60 s", "Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk",
+                "Wachhund: 3 Prozessstarts in 60 s bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst",
                 "Kiosk nach Absturzschleife gelöst: Wachhund: 3 Prozessstarts in 60 s, 2. Auslösung im Boot",
                 "Absturzschleife erkannt, aber Kiosk-Zustand nicht lesbar",
             ),

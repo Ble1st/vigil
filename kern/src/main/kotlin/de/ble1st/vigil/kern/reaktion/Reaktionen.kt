@@ -78,8 +78,12 @@ interface Meldungsport {
     /** Meldet [ereignis] in der Stufe [stufe]; I-3 (1.1.1): mit dem ehrlichen [Meldeausgang]. */
     fun melden(ereignis: Ereignis, stufe: Meldestufe): Meldeausgang
 
-    /** Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. */
-    fun ausfall(befund: Waechterbefund)
+    /**
+     * Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. **K-2 (Feature-Test 3, 1.1.3):**
+     * mit dem ehrlichen [Meldeausgang] der Ausfall-Mitteilung (`Ereignisse.befund` vermerkt „Mitteilung nicht
+     * angezeigt: …“ in der Zeile, wenn sie nicht gezeigt werden konnte – etwa bei stummem Kanal „Warnungen“).
+     */
+    fun ausfall(befund: Waechterbefund): Meldeausgang
 
     /** Mitteilung über eine Wächter-Reaktion ohne eigene Ereignisart („Neue App pausiert“, M4 Dl. 3). */
     fun mitteilen(m: Mitteilung)

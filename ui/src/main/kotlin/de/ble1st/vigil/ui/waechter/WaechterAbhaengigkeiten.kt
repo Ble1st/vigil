@@ -9,6 +9,7 @@ import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
 import de.ble1st.vigil.kern.waechter.Grundlinien
@@ -58,10 +59,13 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
     suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
         Pinantwort.NichtPruefbar
 
-    /** Laufnummern der als gelesen markierten Meldungen (nur lokal, `zustand/oberflaeche.json`; nie Protokoll). */
-    suspend fun gelesen(): Set<Long>
+    /**
+     * Marken der als gelesen markierten Meldungen (Laufnummer und Zeit, [Lesemarke]; nur lokal,
+     * `zustand/oberflaeche.json`; nie Protokoll).
+     */
+    suspend fun gelesen(): Set<Lesemarke>
 
-    suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean
+    suspend fun gelesenSetzen(marken: Set<Lesemarke>): Boolean
 
     /**
      * **B-6/I-3 (Feature-Test 1, 1.1.1):** die Mitteilungen gelesener Meldungen entfernen – [sachen] = ihre Sachen
@@ -72,7 +76,10 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
 }
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */
-data class Meldung(val n: Long, val wandMs: Long, val ereignis: Ereignis)
+data class Meldung(val n: Long, val wandMs: Long, val ereignis: Ereignis) {
+    /** Die Marke „gelesen“ genau dieser Zeile (Laufnummer und Zeit – eine neue Kette trifft sie nie). */
+    val marke: Lesemarke get() = Lesemarke(n, wandMs)
+}
 
 /** Reine Auswahl aus den Protokollzeilen (Tests ohne Android). */
 object Waechterlogik {

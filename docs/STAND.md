@@ -1,6 +1,17 @@
 # Stand Vigil
 
-**Kurzstatus (25.10.2026):** Version **1.1.2** (versionCode 34; Update-Probe 1.1.2-probe, vc 35): Befunde des
+**Kurzstatus (25.10.2026):** Version **1.1.3** (versionCode 35; Update-Probe 1.1.3-probe, vc 36): Befunde des
+Emulator-Feature-Tests 3 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 3 (1.1.2)“, K-1…K-3, Beobachtungen,
+Anleitungen) behoben, Details `CHANGELOG.md` „1.1.3“ und „Umsetzung in 1.1.3“ unten. Der Ausfall „Benachrichtigungen“
+hält je **Hindernis** (`laufzeit/melder/Hindernisstand`: endet nur durch eine gezeigte Meldung desselben Kanals oder
+eine Probe, die es nicht mehr sieht; eigene Ausfall- und Sammelmitteilungen heben nie auf – K-2); Kanäle und Rechte mit
+Namen statt Kennung („Kanal „Warnungen“ stummgeschaltet“, „Rechte entzogen: … (Kamera, Mikrofon)“), Boot-Spur
+„Neustart (Startzähler 26 → 27)“, ältere Zeilen schreibt `Kernaltform` in beiden Sprachen um (K-1/K-3); Wachhund-Zeile
+bei ausgeschaltetem Kiosk neutral; Lesemarken der Seite „Meldungen“ je Zeile (Laufnummer und Zeit – nach „Protokoll
+löschen“ galt eine neue Meldung sonst als gelesen). Kein neues Recht. **Nicht** am Emulator nachgeprüft –
+Prüfanweisungen für den Feature-Test 4 am Ende des Berichts.
+
+**Version 1.1.2** (versionCode 34; Update-Probe 1.1.2-probe, vc 35, am Emulator geprüft im Feature-Test 3): Befunde des
 Emulator-Feature-Tests 2 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 2 (1.1.1)“, J-1…J-3, U-2, Anleitungen)
 behoben, Details `CHANGELOG.md` „1.1.2“ und „Umsetzung in 1.1.2“ unten sowie in den Teilberichten (Kamera/Mikrofon,
 WLAN, Rufumleitung, Netzauswertung). Das **Buch der Mitteilungen** hält Nummern und Zahl der Sammelmitteilung in Vigil
@@ -8,8 +19,8 @@ selbst (eine Sperre, Nachzug nach 2 s – J-1), zurückgestellte Mitteilungen f�
 **Gefahr je Vorfall** eine neue Nummer (eine zurückgestellte verschluckt keine neue Gefahr derselben Sache),
 vorgetäuschte Hindernisse im Debug-Bau (`--es zwinge …`, I-3c) und `lauf --es id MELDER`; Wochenbericht ohne
 Mischsprache (J-2) und ohne rohe Namen (J-3, `Ereignisnamen`, Stufen- und Kiosk-Namen); WLAN-Sitzung über einen
-Geräteneustart fortgesetzt (kein „Lage unbekannt“ für die schon bestehende Verbindung). Kein neues Recht. **Nicht** am
-Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 3 am Ende des Berichts.
+Geräteneustart fortgesetzt (kein „Lage unbekannt“ für die schon bestehende Verbindung). Kein neues Recht. Am Emulator
+nachgeprüft im Feature-Test 3 (alle Zeilen bestätigt bis auf I-3c (5) → K-2; K-1/K-3 Sprache).
 
 **Version 1.1.1** (versionCode 33; Update-Probe 1.1.1-probe, vc 34, am Emulator geprüft im Feature-Test 2): Befunde des
 Emulator-Feature-Tests 1 der Runde 1.1.0 (`GERAETETEST-EMULATOR-2026-10-25.md`, I-1…I-5, Beobachtungen B-1…B-7)
@@ -238,6 +249,43 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Feature-Test 3 (K-1…K-3) – Version 1.1.3 – 25.10.2026 (Umsetzung in 1.1.3)
+
+- Feature-Test 3 (1.1.2, vc 34): alle Zeilen der Tabelle „Umsetzung in 1.1.2“ bestätigt bis auf I-3c (5); Rückschritt-
+  Proben R-1…R-7 grün, kein Absturz, kein ANR; Befunde K-1, K-3 (Sprache, sehr niedrig), K-2 (Funktion, niedrig),
+  Beobachtungen (Wachhund-Zeile, „Mark all as read“ einmal ohne Wirkung), Anleitungen §12.
+- **K-2:** `laufzeit/melder/Hindernisstand` (rein) – offene Hindernisse je Kanal (KANAL stumm/fehlt/herabgestuft,
+  POSTEN gescheitert) bzw. für alle (APP_AUS, GRENZE). Endet nur durch eine gezeigte Meldung/Mitteilung/einen Bericht
+  desselben Kanals (App aus, Grenze: jede gezeigte) oder eine Probe (`Melder.probe`), die es nicht mehr sieht; POSTEN
+  nur durch einen gezeigten Posten. Ausfall- und Sammelmitteilungen heben nie auf; `erfolg` erst ohne offenes
+  Hindernis, `fehler` nennt alle offenen („; “). `Laufzeit.melderNachpruefen` nutzt die Probe (`Ablaeufe.melderProbe`,
+  `Dienste`). `Meldungsport.ausfall` liefert den `Meldeausgang`; `Ereignisse.befund` vermerkt „– Mitteilung nicht
+  angezeigt: …“, wenn die Zeile den Grund nicht schon nennt (`Ereignisse.mitAusgang`). Stummer Kanal „Bericht“: kein
+  Ausfall (Entscheidung). Debug `--es zwinge a,b --es kanal gefahr,warnungen` (`Meldezwang.hindernisse`/`stumm`),
+  `mitteilungen_lesen` mit `offen=…`.
+- **K-3:** `Meldekanal.anzeigename`/`inText`; Kern-Texte „Kanal „Warnungen“ …“; Vorlagen `km_melder_*` mit
+  Anführungszeichen, Kanalnamen `km_kanal_*` (en Danger/Warnings/Report), `km_melder_eingeschraenkt` als Liste;
+  `ui/gemeinsam/Kernaltform` (Kanal-ID → Name) in `Kernuebersetzung.uebersetzen`, im deutschen `uebersetzer()` und in
+  `Berichttexte.altform`.
+- **K-1:** `BootspurBewerter.STARTZAEHLER` („Neustart (Startzähler a → b): …“, „Grundlinie gesetzt: Startzähler n“,
+  „Startzähler nicht lesbar“); `kern/waechter/Rechtenamen` (41 gefährliche Rechte) + `ui/gemeinsam/Rechtetexte`
+  (`rn_*`, de/en) – Berechtigungs-Wächter (Zeile, Mitteilung), Rufumleitung-Ausfall, Seite „Apps“ (Knopf, Hinweis,
+  Regelzeile mit Kennung als Zusatz); Rechte-Listen in `Kernuebersetzung` über die eigene Ressource (`RECHTELISTEN`);
+  `Kernaltform` schreibt `BOOT_COUNT`, Kennungen der Rechte und `READ_PHONE_STATE?` älterer Zeilen um.
+- **Beobachtungen:** Wachhund bei Kiosk aus „… bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst“
+  (`Kioskbetrieb.NUR_INFO`, Altform umgeschrieben). Lesemarken `kern/protokoll/Lesemarke` (Laufnummer + Zeit,
+  `OberflaechenSpeicher.marken`; Marken bis 1.1.2 verfallen), `MeldungenViewModel.laden` vereinigt die Marken.
+- Anleitungen: Teilberichte Rufumleitung (echte SIM Slot 1, Ausfalltext), Netzauswertung (Netzprotokoll an),
+  Eingriffswerkzeuge (`adb uninstall` + `adb install`, ≥ 1 min, Rechte mit Namen); Testbericht
+  (Wischen nach `uiautomator dump`, „Mark all as read“ nur mit ungelesener Meldung – `$R konto_test`, J-3a-`grep`,
+  „Ignored enqueue“ → fehlendes `notification_enqueue`, R-1 ≥ 1 min).
+- Tests: `MelderAusfallTest` (neu, mit Eigenschaft „kein Flattern“), `HindernisstandTest` (neu), `FeatureTestDreiTest`
+  (neu: K-1/K-3, Schutztest Wochenbericht mit Ausnahmeliste, Wächterseite de/en, Lesemarken), `MelderTest`,
+  `MitteilungsbuchTest`, `AusfallAbloesungTest`, `MeldungsspracheTest`, `BedienungTest`, `AppWaechterTest`,
+  `BootbefundTest`, `RufumleitungWaechterTest`, `RufumleitungTest`, `NachtestSechsTest`, `M4ComposeTest`; Referenzbilder
+  `app_detail*` (Rechte mit Namen).
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.3“ (Feature-Test 4).
 
 ### Befunde Emulator-Feature-Test 2 (J-1…J-3, U-2) – Version 1.1.2 – 25.10.2026 (Umsetzung in 1.1.2)
 
@@ -2120,7 +2168,7 @@ merkmale=…, startbildschirm=…) lockTaskModeState=0|1|2 besitz=[…] android=
 | `${U} kiosk_test` | `--ez ein true --es strenge STRENG\|STANDARD\|SCHNELL`, optional `--es herkunft OBERFLAECHE\|KACHEL\|REAKTION`, `--ez bestaetigen true`, `--es simulation NUR_PIN\|KEINER`, `--es fremd <paket>` | `Auftrag.Kiosk(ein)` durch den **echten** Pfad (L2 mit echten Fakten; `simulation` nimmt Auswege nur weg): `kiosk_test ein … versuch=1: AUSGEFUEHRT\|BRAUCHT_BESTAETIGUNG codes=[…]\|VERWEIGERT grund=… codes=[…]`; `bestaetigen` bestätigt die Rückfrage (Wort automatisch); ausgeführt ⇒ Kiosk-Bildschirm. `--ez ein false` = `Kiosk(aus)` mit **simulierter PIN** (`versuch=1: BRAUCHT_FRISCHE_PIN`, `versuch=2: AUSGEFUEHRT`) |
 | `${U} kiosk_notruf_bestaetigen` | optional `--ez zuruecknehmen true` | L2C „Notruf im Kiosk geprüft“ **ohne PIN** (nur Debug; `src/main`: Seite Kiosk mit PIN). Kein Notruf-Test! |
 | `${U} kiosk_austritt_simulieren` | – | derselbe Weg wie `onLockTaskModeExiting`: `kiosk_austritt_simulieren: wieder angeheftet` (bei aktivem Kiosk) bzw. `Kiosk regulär beendet` |
-| `${U} wachhund_test` | `--ei anzahl 3` | n Prozessanker-Bindungen jetzt: `wachhund_test 1: Wachhund: 1 Prozessstart(s) in 60 s` … `3: Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk – fortgesetzt (…)` bzw. `(Kiosk aus, nur Zustand)` |
+| `${U} wachhund_test` | `--ei anzahl 3` | n Prozessanker-Bindungen jetzt: `wachhund_test 1: Wachhund: 1 Prozessstart(s) in 60 s` … `3: Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk – fortgesetzt (…)` bzw. `… bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst` (bis 1.1.2 `(Kiosk aus, nur Zustand)`) |
 | `${U} kiosk_stand` | – | nur die Stand-Zeile |
 | `${A} kachel --es id kiosk` | `--ez ziel true` (Antippen) bzw. `--ez ziel false` (Beenden mit Herkunft KACHEL), `--ez oeffnen true` | wie die Kachel: aus ⇒ `AUSGEFUEHRT` + Kiosk-Bildschirm bzw. `VERWEIGERT codes=[…, KACHEL_NUR_IN_APP]`; an ⇒ `ENTSCHAERFEN`; `ziel false` ⇒ `VERWEIGERT codes=[KACHEL_NUR_IN_APP]` |
 
@@ -2715,7 +2763,7 @@ start`.
 | Kachel ein/aus | `${U} kiosk_notruf_bestaetigen --ez zuruecknehmen true`; `${A} kachel --es id kiosk --ez ziel true`; `kiosk_stand`; `${A} kachel --es id kiosk --ez ziel false`; `${A} kachel --es id kiosk --ez ziel true` (jetzt an) ; `${A} kachel --es id kiosk --ez oeffnen true` | 1: `antippen stand=INAKTIV: AUSGEFUEHRT` (Vorgabe Standard) + Kiosk-Fläche; 2: `VERWEIGERT codes=[KACHEL_NUR_IN_APP]`; 3: `ENTSCHAERFEN`; 4: Seite „Kiosk beenden“ mit PIN-Dialog (ohne Biometrie) ⇒ mit PIN beendet, Toast „Kiosk beendet.“ |
 | L2-Verweigerung ohne Codes (synthetisch) | `${U} kiosk_test --ez ein true --es strenge SCHNELL --es simulation NUR_PIN`; dann `--es herkunft KACHEL --es simulation NUR_PIN`; dann `--es simulation KEINER`; `--es fremd com.example.app` | 1: `BRAUCHT_BESTAETIGUNG codes=[L2B_ZU_WENIG_AUSSTIEGE]` (nur PIN ⇒ Rückfrage); 2: `VERWEIGERT … [L2B_ZU_WENIG_AUSSTIEGE, KACHEL_NUR_IN_APP]`; 3: `VERWEIGERT … [L2A_PIN_SPEICHER, …]`; 4: `VERWEIGERT … [L2D_FREMD_APP]`; jeweils `aktiv=false`, `NONE` |
 | Austritt ohne Nachweis | Kiosk starten (Standard); `${U} kiosk_austritt_simulieren`; dann **echt**: `${S} am task lock stop` (beendet den Lock Task am Kiosk vorbei, falls der Befehl auf API 35 existiert); `dumpsys … locktask`; `dumpsys notification --noredact \| grep -A6 de.ble1st.vigil` | Simulation: `wieder angeheftet`, Meldung Kanal `warnungen` „… Kiosk ohne Nachweis verlassen – sofort wieder angeheftet“, Protokoll Ausfall-Zeile; echt: Log `Signal SPERRMODUS_AUS`, `Kiosk-Austritt: wieder angeheftet`, binnen ~1 s wieder `LOCKED` (sonst Befund); am Ende Beenden mit PIN |
-| Wachhund (#47) | Kiosk aus: `${U} wachhund_test`; Kiosk an (Standard): `${U} wachhund_test`; Wächter-Seite „Kiosk“ | aus: dritter Aufruf `… (Kiosk aus, nur Zustand)`, Zustandszeile, keine Meldung; an: `… bei aktivem Kiosk – fortgesetzt (STANDARD)…`, Ausfall-Meldung `warnungen` „Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk“, Kiosk bleibt `LOCKED` |
+| Wachhund (#47) | Kiosk aus: `${U} wachhund_test`; Kiosk an (Standard): `${U} wachhund_test`; Wächter-Seite „Kiosk“ | aus: dritter Aufruf `… bei ausgeschaltetem Kiosk – nur zur Information, nichts ausgelöst` (bis 1.1.2 `… (Kiosk aus, nur Zustand)`), Zustandszeile, keine Meldung; an: `… bei aktivem Kiosk – fortgesetzt (STANDARD)…`, Ausfall-Meldung `warnungen` „Wachhund: 3 Prozessstarts in 60 s bei aktivem Kiosk“, Kiosk bleibt `LOCKED` |
 | `KIOSK_EIN` als Reaktion (Sim.) | `${U} reaktion_setzen --es art OFFLINE_SEIT --es aktionen "MELDEN,KIOSK_EIN"`; `${U} kiosk_notruf_bestaetigen --ez zuruecknehmen true`; `${U} offline_test --ei minuten 20 --es schwellen 15`; Protokoll; dann `${U} kiosk_notruf_bestaetigen`, > 60 s warten, `${U} offline_test --ei minuten 20 --es schwellen 15`; am Ende Beenden mit PIN, `reaktion_setzen --es art OFFLINE_SEIT --ez standard true`, Schwellen zurück | ohne Bestätigung: Reaktionszeile `OFFLINE_SEIT: KIOSK_EIN – Verweigert [L2C_NOTRUF_UNBESTAETIGT]`, kein Kiosk; mit: `KIOSK_EIN – Ausgefuehrt, Kiosk-Bildschirm gezeigt`, Kiosk **Streng** (`merkmale=32`), Anlass Reaktion |
 | E-87 Fehlversuchs-Schutz | Seite Automatik: Schalter „Reagieren (Fehlversuchs-Schutz)“ aus (PIN); `${W} fehlversuch --ei anzahl 5`; Protokoll; Schalter wieder an | ohne ID: `FEHLVERSUCHE_SCHWELLE` + Meldung `warnungen`, Reaktionszeile `NEUSTART_BFU – übersprungen: Fehlversuchs-Schutz (failed_attempts_guard) nicht im Soll …`, **kein** Neustart; am Ende `fehlversuch --ez richtig true` |
 | E-88 Simulator | Simulator-Seite: Schalter „Neustart unterdrücken (E-88)“ an (Standard); Knopf `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN`, `USB_BEI_SPERRE` (mit `forensik_schutz`) | kein Neustart; Protokoll je Fall „‹ART›: NEUSTART_BFU – Neustart unterdrückt (Debug)“, Melden wie bisher (Notfall-PIN stumm) |

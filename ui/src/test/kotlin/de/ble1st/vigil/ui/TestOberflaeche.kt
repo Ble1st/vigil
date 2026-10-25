@@ -22,6 +22,7 @@ import de.ble1st.vigil.kern.plan.Planung
 import de.ble1st.vigil.kern.profil.Profile
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Handneustart
 import de.ble1st.vigil.kern.sicherheit.FrischePin
@@ -298,7 +299,10 @@ class TestOberflaeche(
     )
     var gesamtlaeufe = 0
     val uebernommen = mutableListOf<Waechter>()
-    var gelesenNr: Set<Long> = emptySet()
+    var marken: Set<Lesemarke> = emptySet()
+
+    /** Laufnummern der gelesenen Marken (Tests). */
+    val gelesenNr: Set<Long> get() = marken.map { it.n }.toSet()
     var apps: Appslage? = Appslage(emptyList(), zeroTrustAn = false)
     var eingabe: Eingabelage? = Eingabelage(emptyList(), null, idAktiv = false)
     var sicherheit: Sicherheitsprotokolllage? = Sicherheitsprotokolllage(imSoll = false, zeilen = emptyList())
@@ -316,9 +320,16 @@ class TestOberflaeche(
     override suspend fun eintragBestaetigen(w: Waechter, schluessel: String, pin: CharArray): Pinantwort =
         nachweis.mitPin(pin) { bestaetigt += w to schluessel }
 
-    override suspend fun gelesen(): Set<Long> = gelesenNr
+    /** Beobachtung Feature-Test 3 (1.1.3): hält [gelesen] an (der Stand wird vorher gelesen – wie auf dem Strang). */
+    var gelesenWarten: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean = true.also { gelesenNr = laufnummern }
+    override suspend fun gelesen(): Set<Lesemarke> {
+        val stand = marken
+        gelesenWarten?.await()
+        return stand
+    }
+
+    override suspend fun gelesenSetzen(marken: Set<Lesemarke>): Boolean = true.also { this.marken = marken }
 
     /** B-6 (1.1.1): entfernte Mitteilungen gelesener Meldungen (`null` = alle). */
     val entfernt: MutableList<Set<String>?> = mutableListOf()

@@ -144,7 +144,7 @@ class MelderTest {
         Kanaele.anlegen(app) // legt nur warnungen/bericht an; gefahr bleibt stumm
         melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
         assertTrue(shadowOf(nm).allNotifications.isEmpty())
-        assertEquals(listOf("Kanal gefahr stummgeschaltet"), fehler)
+        assertEquals(listOf("Kanal „Gefahr“ stummgeschaltet"), fehler)
         assertTrue("kein Zaehler-Eintrag bei Stummschaltung", melder.zaehler().isEmpty())
         // Andere Kanäle sind nicht betroffen: eine Warnung postet normal.
         melder.melden(ereignis(Ereignisart.SOLL_ABWEICHUNG), Meldestufe.WARNUNG)
@@ -194,6 +194,8 @@ class MelderTest {
 
     @Test
     fun `ohne Benachrichtigungsrecht kein Posten, sondern Ausfall-Grund`() {
+        // K-2 (1.1.3): mit angelegten Kanälen – sonst nennt der Ausfall zusätzlich „Kanal „Gefahr“ fehlt“ (ehrlich).
+        Kanaele.anlegen(app)
         shadowOf(nm).setNotificationsEnabled(false)
         val a = melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
         assertTrue(shadowOf(nm).allNotifications.isEmpty())
@@ -288,7 +290,7 @@ class MelderTest {
         )
         Kanaele.anlegen(app)
         assertEquals(
-            Meldeausgang.NichtGezeigt("Kanal gefahr stummgeschaltet"),
+            Meldeausgang.NichtGezeigt("Kanal „Gefahr“ stummgeschaltet"),
             melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR),
         )
         val hinweis = melder.melden(ereignis(Ereignisart.BILDSCHIRM_AUS), Meldestufe.HINWEIS)

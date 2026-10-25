@@ -112,6 +112,13 @@ object BootspurBewerter {
         "Gerät war im abgesicherten Modus gestartet (Sicherheitsprotokoll: entsperrt, Vigil lief nicht)"
     const val TEXT_SOLL: String = " – trotz Richtlinie „abgesicherten Modus sperren“ (Soll-Abweichung)"
 
+    /**
+     * **K-1 (Feature-Test 3, 1.1.3):** so heißt `Settings.Global.BOOT_COUNT` in Kern-Texten („Neustart (Startzähler
+     * 26 → 27): sauber heruntergefahren“, „Grundlinie gesetzt: Startzähler 7“) – bis 1.1.2 stand der rohe Name dort
+     * („Neustart BOOT_COUNT 26 → 27: …“); die Oberfläche schreibt solche Zeilen um (`Kernaltform`).
+     */
+    const val STARTZAEHLER: String = "Startzähler"
+
     /** Ist für [l] noch etwas zu bewerten? (Sonst liest der Wächter die Gegenprobe gar nicht erst.) */
     fun offen(alt: Bootspurstand?, l: Bootlage): Boolean =
         alt?.gesehen != l.boot || (l.sicherJetzt && alt.sicherGemeldet != l.boot)
@@ -133,7 +140,7 @@ object BootspurBewerter {
             sicherGemeldet = if (l.sicherJetzt) l.boot else alt?.sicherGemeldet,
             unerwartet = alt?.unerwartet.orEmpty().filter { l.wandMs - it in 0 until FENSTER_MS },
         )
-        return Bootbefund(s, listOfNotNull(abgesichert(l, 0L)), "Grundlinie gesetzt: BOOT_COUNT ${l.boot}")
+        return Bootbefund(s, listOfNotNull(abgesichert(l, 0L)), "Grundlinie gesetzt: $STARTZAEHLER ${l.boot}")
     }
 
     private fun uebergang(alt: Bootspurstand, gesehen: Long, l: Bootlage): Bootbefund {
@@ -146,7 +153,7 @@ object BootspurBewerter {
         var zeile: String? = null
         if (neuerBoot) {
             val (art, z) = ende(alt, l, luecke)
-            zeile = "Neustart BOOT_COUNT $gesehen → ${l.boot}: $z"
+            zeile = "Neustart ($STARTZAEHLER $gesehen → ${l.boot}): $z"
             if (art) {
                 zeiten = frische + l.wandMs
                 val beleg = if (l.gegenprobe?.startGesehen == true) BELEG else ""
@@ -232,7 +239,7 @@ class BootspurWaechter(private val q: Bootspurquellen, private val u: Waechterum
         val p = runCatching { q.leser.lesen() }.getOrNull()
         val alt = runCatching { q.ablage.lesen() }
         return when {
-            p == null || p.boot < 0 -> u.ausfall(waechter, "BOOT_COUNT nicht lesbar")
+            p == null || p.boot < 0 -> u.ausfall(waechter, "Startzähler nicht lesbar")
             alt.isFailure -> u.ausfall(waechter, "Boot-Spur nicht lesbar")
             else -> bewerten(alt.getOrNull(), p)
         }
@@ -259,7 +266,7 @@ class BootspurWaechter(private val q: Bootspurquellen, private val u: Waechterum
         b.meldungen.forEach { m -> u.ereignis(ereignis(m, u.uhr.wandMs(), u.uhr.laufMs())) }
         if (gespeichert) u.gesundheit.erfolg(waechter)
         return if (gespeichert) {
-            Laufbericht(waechter, b.zeile ?: "BOOT_COUNT ${p.boot}", b.meldungen.size)
+            Laufbericht(waechter, b.zeile ?: "${BootspurBewerter.STARTZAEHLER} ${p.boot}", b.meldungen.size)
         } else {
             u.ausfall(waechter, "Boot-Spur nicht schreibbar")
         }
@@ -267,7 +274,7 @@ class BootspurWaechter(private val q: Bootspurquellen, private val u: Waechterum
 
     private fun schonBewertet(boot: Long): Laufbericht {
         u.gesundheit.erfolg(waechter)
-        return Laufbericht(waechter, "BOOT_COUNT $boot schon bewertet")
+        return Laufbericht(waechter, "${BootspurBewerter.STARTZAEHLER} $boot schon bewertet")
     }
 
     /** `ACTION_SHUTDOWN`: Shutdown-Marke = dieser Boot (sauber heruntergefahren). */

@@ -9,6 +9,7 @@ import de.ble1st.vigil.kern.auswertung.Netzbefund
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Ereignisnamen
+import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.modell.KioskStrenge
@@ -20,6 +21,7 @@ import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.Eingriffsbefund
+import de.ble1st.vigil.kern.waechter.Rechtenamen
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -46,6 +48,10 @@ import de.ble1st.vigil.ui.waechter.Reaktionstexte
  * In der deutschen Oberfläche wird nichts umgerechnet ([uebersetzer] gibt den Text unverändert zurück) – die deutsche
  * Darstellung ist damit garantiert dieselbe wie vorher. `KernuebersetzungTest` sichert: deutsche Ressource = Vorlage,
  * englische Ausgabe ohne deutsche Reste für den Korpus des Emulatortests und für die Vorlagen der Erzeuger-Quelltexte.
+ *
+ * **K-1/K-3 (Feature-Test 3, 1.1.3):** vor jeder Anzeige – auch in der deutschen Oberfläche – schreibt [Kernaltform]
+ * ältere Kern-Texte in die heutige Form um (Kanal-ID → Anzeigename, `BOOT_COUNT` → Startzähler, Kennungen der Rechte →
+ * Namen); sonst bleibt der deutsche Text wörtlich.
  */
 object Kernuebersetzung {
     /** Eine Vorlage mit Platzhaltern `{}` und ihre Ressource. */
@@ -108,6 +114,12 @@ object Kernuebersetzung {
             dazu(KioskStrenge.STRENG.anzeigename, R.string.ki_streng)
             dazu(KioskStrenge.STANDARD.anzeigename, R.string.ki_standard)
             dazu(KioskStrenge.SCHNELL.anzeigename, R.string.ki_schnell)
+            // K-3 (Feature-Test 3, 1.1.3): Anzeigenamen der Kanäle (wie Android sie in den App-Einstellungen zeigt).
+            dazu(Meldekanal.GEFAHR.anzeigename, R.string.km_kanal_gefahr)
+            dazu(Meldekanal.WARNUNGEN.anzeigename, R.string.km_kanal_warnungen)
+            dazu(Meldekanal.BERICHT.anzeigename, R.string.km_kanal_bericht)
+            // K-1 (Feature-Test 3, 1.1.3): Namen der gefährlichen Rechte („Kamera“ → „Camera“).
+            Rechtenamen.NAMEN.forEach { (kurz, name) -> Rechtetexte.res(kurz)?.let { dazu(name, it) } }
         }
     }
 
@@ -137,8 +149,10 @@ object Kernuebersetzung {
      * Teil übersetzt.
      */
     @Suppress("ReturnCount") // exakter Treffer, erste passende Vorlage, Teile, sonst unverändert
-    fun uebersetzen(text: String, holen: (Int, Array<String>) -> String, tiefe: Int = 0): String {
-        if (text.isBlank() || tiefe > TIEFE) return text
+    fun uebersetzen(roh: String, holen: (Int, Array<String>) -> String, tiefe: Int = 0): String {
+        if (roh.isBlank() || tiefe > TIEFE) return roh
+        // K-1/K-3 (1.1.3): ältere Kern-Texte zuerst in die heutige Form (nur einmal, auf der obersten Ebene).
+        val text = if (tiefe == 0) Kernaltform.umschreiben(roh) else roh
         exakt[text]?.let { return holen(it, emptyArray()) }
         val treffer = muster.firstNotNullOfOrNull { m ->
             m.regex.matchEntire(text)?.groupValues?.drop(1)
@@ -149,7 +163,7 @@ object Kernuebersetzung {
             val liste = m.res in KERNLISTEN
             val werte = roh.map { w ->
                 if (liste) {
-                    w.split(LISTE).joinToString(LISTE) { uebersetzen(it, holen, tiefe + 1) }
+                    w.split(LISTE).joinToString(LISTE) { recht(m.res, it, holen) ?: uebersetzen(it, holen, tiefe + 1) }
                 } else {
                     uebersetzen(w, holen, tiefe + 1)
                 }
@@ -160,6 +174,21 @@ object Kernuebersetzung {
         if (TRENNER in text) return text.split(TRENNER).joinToString(TRENNER) { uebersetzen(it, holen, tiefe + 1) }
         return text
     }
+
+    /**
+     * **K-1 (Feature-Test 3, 1.1.3):** in den Vorlagen mit Rechte-Liste ([RECHTELISTEN]) ein Recht über seine eigene
+     * Ressource ([Rechtetexte]) – „Kamera“ ist dort das Recht („Camera“), nicht das Wort der Sensorwache („camera“).
+     */
+    private fun recht(res: Int, teil: String, holen: (Int, Array<String>) -> String): String? =
+        if (res in RECHTELISTEN) rechte[teil]?.let { holen(it, emptyArray()) } else null
+
+    /** K-1: deutscher Name eines Rechts → Ressource. */
+    private val rechte: Map<String, Int> by lazy {
+        Rechtenamen.NAMEN.entries.mapNotNull { (kurz, name) -> Rechtetexte.res(kurz)?.let { name to it } }.toMap()
+    }
+
+    /** K-1: Vorlagen, deren Liste Rechte nennt („Rechte entzogen: p (Kamera, Mikrofon)“, Mitteilung dazu). */
+    private val RECHTELISTEN: Set<Int> = setOf(R.string.km_rechte_entzogen, R.string.km_bn_rechte_text)
 
     /** G-2: Ist [text] als Ganzes ein bekannter Kern-Text (Wächtername, Quelle, fester Titel)? */
     fun bekannt(text: String): Boolean = text in exakt
@@ -184,7 +213,7 @@ object Kernuebersetzung {
         val deutsch = stringResource(R.string.ue_sprache) == DEUTSCH
         return remember(k, deutsch) {
             if (deutsch) {
-                { t: String -> t }
+                { t: String -> Kernaltform.umschreiben(t) }
             } else {
                 { t: String -> uebersetzen(t, { r, a -> k.getString(r, *a) }) }
             }

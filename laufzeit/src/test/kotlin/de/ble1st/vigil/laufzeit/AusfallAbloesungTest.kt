@@ -126,7 +126,7 @@ class AusfallAbloesungTest {
 
     @Test
     fun `W-05 herabgestufter Kanal wird bei jedem Lauf erneut gemeldet, bis er wieder in Ordnung ist`() {
-        var problem: String? = "Kanal gefahr herabgestuft"
+        var problem: String? = "Kanal „Gefahr“ herabgestuft"
         kanalprobe = { problem }
         val l = laufzeit(FakeGeraet(zustand = mutableMapOf(usb to true))) { true }
         fun ausfaelle() = befunde.count { it.art == Befundart.AUSFALL && it.quelle == Waechter.MELDER.titel }

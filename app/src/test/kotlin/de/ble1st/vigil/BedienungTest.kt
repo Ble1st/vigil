@@ -3,6 +3,7 @@ package de.ble1st.vigil
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ble1st.vigil.kern.katalog.Katalog
+import de.ble1st.vigil.kern.protokoll.Lesemarke
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,8 +55,9 @@ class BedienungTest {
     @Test
     fun `Gelesen-Marken - setzen und lesen`() {
         runBlocking {
-            assertTrue(b.gelesenSetzen(setOf(3L, 5L)))
-            assertEquals(setOf(3L, 5L), b.gelesen())
+            val marken = setOf(Lesemarke(3L, 1_000L), Lesemarke(5L, 2_000L))
+            assertTrue(b.gelesenSetzen(marken))
+            assertEquals(marken, b.gelesen())
             assertTrue(b.gelesenSetzen(emptySet()))
         }
     }

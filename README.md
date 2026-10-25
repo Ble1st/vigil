@@ -8,6 +8,16 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.3 (Befunde Emulator-Feature-Test 3)
+
+- Benachrichtigungen: ein Ausfall (etwa ein stummgeschalteter Kanal „Gefahr“) bleibt stehen, bis eine Meldung dieses
+  Kanals wieder gezeigt wird oder die Probe das Hindernis nicht mehr sieht – die eigene Ausfall-Mitteilung hebt ihn
+  nicht mehr auf; sind mehrere Kanäle stumm, nennt der Ausfall alle.
+- Sprache: Kanäle und Rechte mit Namen („Kanal „Warnungen“ stummgeschaltet“, „Rechte entzogen: … (Kamera, Mikrofon)“),
+  Boot-Spur „Neustart (Startzähler 26 → 27)“ – auch für ältere Zeilen, in beiden Sprachen.
+- Seite „Meldungen“: „gelesen“ hängt an der Zeile (nach „Protokoll löschen“ gilt keine neue Meldung mehr als gelesen);
+  Wachhund-Zeile bei ausgeschaltetem Kiosk als Information.
+
 ## Neu in 1.1.2 (Befunde Emulator-Feature-Test 2)
 
 - Mitteilungen: Vigil zählt die zusammengefassten Mitteilungen selbst – die Zahl stimmt auch bei vielen Meldungen in

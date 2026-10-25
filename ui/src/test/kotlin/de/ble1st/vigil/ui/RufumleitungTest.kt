@@ -221,7 +221,7 @@ class RufumleitungEnglischTest {
             RufumleitungWaechter.grundlinientext(grundlinie),
             RufumleitungWaechter.grundlinientext(grundlinie.copy(namen = mapOf("1" to Rufmerkmal(0, false).text))),
             "Neue SIM in Slot 2 – Grundlinie ergänzt", "Keine aktive SIM – Wächter ruht",
-            "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)",
+            "Rufumleitung nicht lesbar (Recht „Telefonstatus lesen“ fehlt?)",
             // B-2 (1.1.1): Zustandszeile des Abschnitts „Wächter“, solange eine Umleitung an ist.
             checkNotNull(RufumleitungWaechter.wochenzeile(grundlinie)),
         )

@@ -36,10 +36,10 @@ import de.ble1st.vigil.design.komponenten.StatusBadge
 import de.ble1st.vigil.design.komponenten.StatusBanner
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
-import de.ble1st.vigil.kern.waechter.AppBewerter
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kerntexte
+import de.ble1st.vigil.ui.gemeinsam.Rechtetexte
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.schutz.apps.Appsfilter
 import de.ble1st.vigil.ui.schutz.apps.Regelabschnitte
@@ -209,13 +209,14 @@ private fun Aktionen(app: Appzeile, laeuft: Boolean, a: Appsaktionen) {
             enabled = !laeuft,
             modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("rechte_zurueck"),
         ) {
-            Text(stringResource(R.string.apps_rechte_zurueck, zurueck.joinToString { AppBewerter.kurz(it) }))
+            // K-1 (Feature-Test 3, 1.1.3): die Rechte mit Namen („Kamera“), nicht als Kennung („CAMERA“).
+            Text(stringResource(R.string.apps_rechte_zurueck, zurueck.map { Rechtetexte.name(it) }.joinToString()))
         }
     }
     val selbst = Appslogik.selbstErteilen(app)
     if (selbst.isNotEmpty()) {
         Text(
-            stringResource(R.string.apps_rechte_selbst_erteilen, selbst.joinToString { AppBewerter.kurz(it) }),
+            stringResource(R.string.apps_rechte_selbst_erteilen, selbst.map { Rechtetexte.name(it) }.joinToString()),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("selbst_erteilen_hinweis"),
         )
