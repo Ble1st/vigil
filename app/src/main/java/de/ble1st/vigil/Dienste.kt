@@ -95,6 +95,7 @@ import de.ble1st.vigil.kern.waechter.KennungenWaechter
 import de.ble1st.vigil.kern.waechter.Kettenmerkmal
 import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Mengenwaechter
+import de.ble1st.vigil.kern.waechter.NetzauswertungWaechter
 import de.ble1st.vigil.kern.waechter.PatchstandWaechter
 import de.ble1st.vigil.kern.waechter.Pruefsalz
 import de.ble1st.vigil.kern.waechter.RestriktionLage
@@ -174,6 +175,7 @@ import de.ble1st.vigil.waechter.DatentraegerLeser
 import de.ble1st.vigil.waechter.GeraeteadminLeser
 import de.ble1st.vigil.waechter.KennungenLeser
 import de.ble1st.vigil.waechter.KontenLeser
+import de.ble1st.vigil.waechter.NetzappLeser
 import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
 import de.ble1st.vigil.waechter.PatchstandLeser
@@ -497,7 +499,15 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 nachpruefen = uebertragung::vormerken,
             ) +
             // F-WLAN-Wächter (1.1.0): Verbindungen aus der Wache; die beiden WLAN-Richtlinien prüft er im Soll.
-            WlanWaechter(WlanLeser(app, wlan::stand), waechterumgebung) { daten.soll.lesen().ids }
+            // F-Netzprotokoll-Auswertung (1.1.0): Zustand im 6-h-Lauf; ausgewertet wird im Stapelpfad (Netzdienst).
+            WlanWaechter(WlanLeser(app, wlan::stand), waechterumgebung) { daten.soll.lesen().ids } + netzauswertung
+
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** der Wächter `NETZ_AUSWERTUNG` – in der Wächterliste (Zustand, Gesundheit,
+     * Vertrauen mit PIN) und vom Stapelpfad (`Netzverkehrdienst.aufnehmen`) mit jedem abgeholten Stapel aufgerufen.
+     * Stand, Drossel und Vertrauen in `waechter/netzverkehr.json` (E-14a); App-Daten nur für Pakete des Stapels.
+     */
+    val netzauswertung: NetzauswertungWaechter by lazy { netzauswertungBauen(this, app, paketlage, waechterumgebung) }
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
@@ -1190,3 +1200,18 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         val SAFE_BOOT_ID = KatalogId("safe_boot")
     }
 }
+
+/**
+ * **F-Netzprotokoll-Auswertung (1.1.0):** baut den Wächter `NETZ_AUSWERTUNG` für [Dienste.netzauswertung] – hier statt
+ * in der Klasse, die an der detekt-Grenze `LargeClass` liegt. Bereitschaft aus dem Netzverkehrdienst (Soll und
+ * Schalter), App-Daten über den einen [Paketlage]-Leser, Sperrlage aus dem [Sperrverlaufdienst] des Netzdienstes.
+ */
+private fun netzauswertungBauen(d: Dienste, app: Context, paketlage: Paketlage, u: Waechterumgebung) =
+    NetzauswertungWaechter(
+        d.daten.netzverkehr,
+        { d.netz.verkehr.bereitschaft() },
+        NetzappLeser(app, paketlage),
+        d.netz.sperrverlauf::zuordnung,
+        app.packageName,
+        u,
+    )

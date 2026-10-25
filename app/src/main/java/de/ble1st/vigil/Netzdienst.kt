@@ -14,8 +14,10 @@ import de.ble1st.vigil.ui.protokoll.Netzlage
  * **Netzprotokoll #58 (E-14)**: Experte `network_logging`, Standard aus (Maßnahme `setNetworkLoggingEnabled` über den
  * Änderungspfad). `onNetworkLogsAvailable` reiht nur ein (Signal `NETZPROTOKOLL` mit Batch-Token); auf dem Strang holt
  * [leser] den Stapel genau einmal (`:geraet/Netzprotokolle`) und legt Metadaten ohne Nutzdaten ab. Aufbewahrung
- * **≤ 7 Tage**: Bereinigung bei jedem Abruf und im Tageslauf. Keine Ereignisse. Jeder Stapel geht zusätzlich an den
- * Auswerter [verkehr] (Domains je App, eigene Datei, eigenes Fenster von 30 Tagen).
+ * **≤ 7 Tage**: Bereinigung bei jedem Abruf und im Tageslauf. Das Netzprotokoll selbst erzeugt keine Ereignisse. Jeder
+ * Stapel geht zusätzlich an den Auswerter [verkehr] (Domains je App, eigene Datei, eigenes Fenster von 30 Tagen) und
+ * von dort – **F-Netzprotokoll-Auswertung (1.1.0)** – an den Wächter `NETZ_AUSWERTUNG` (dieselbe Stelle, kein zweiter
+ * Abruf; die Adressen und Ports des Stapels vergleicht er nur im Speicher).
  */
 class Netzdienst(private val d: Dienste, app: Context) {
     private val geraet = Netzprotokolle(app)
@@ -23,8 +25,16 @@ class Netzdienst(private val d: Dienste, app: Context) {
     /** Auswerter „Netzverkehr“ (Seite Netzverkehr): bekommt jeden abgeholten Stapel. */
     val verkehr: Netzverkehrdienst = Netzverkehrdienst(d, app)
 
-    /** Am Verteiler angemeldet: nur `NETZPROTOKOLL`. */
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** Sperrverlauf für die Zuordnung „war das Gerät zum Zeitpunkt t gesperrt?“
+     * (Stapel kommen bis zu ~1,5 h verspätet); bekommt die Signale über [leser] und wählt selbst aus (Bildschirm,
+     * Entsperren, Zeit – nur bei wirksamer Auswertung).
+     */
+    val sperrverlauf: Sperrverlaufdienst = Sperrverlaufdienst(d, app)
+
+    /** Am Verteiler angemeldet: `NETZPROTOKOLL`, dazu die Signale des [sperrverlauf]. */
     val leser: Signalleser = Signalleser { e ->
+        sperrverlauf.empfangen(e)
         if (e.signal == Signal.NETZPROTOKOLL) {
             val token = e.zusatz[VigilAdminEmpfaenger.NETZ_TOKEN]?.toLongOrNull()
             Log.i(TAG, if (token == null) "Netzprotokoll: ohne Batch-Token" else abholen(token))

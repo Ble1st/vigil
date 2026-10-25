@@ -44,6 +44,7 @@ import de.ble1st.vigil.daten.speicher.OberflaechenSpeicher
 import de.ble1st.vigil.daten.speicher.PinSpeicher
 import de.ble1st.vigil.daten.speicher.Pruefsalzspeicher
 import de.ble1st.vigil.daten.speicher.SicherheitsprotokollSpeicher
+import de.ble1st.vigil.daten.speicher.SperrverlaufSpeicher
 import de.ble1st.vigil.daten.speicher.Terminspeicher
 import de.ble1st.vigil.daten.speicher.VorNeustartProtokoll
 import de.ble1st.vigil.daten.speicher.WerteSpeicher
@@ -84,8 +85,12 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
         protokollSchluessel,
         uhr,
         // „Protokoll löschen“ (E-108) entfernt auch das Netzprotokoll (Paketnamen, Ziele, Zeitpunkte) und die daraus
-        // abgeleitete Auswertung „Netzverkehr“ (Domains je App).
-        beimLoeschen = { netzprotokoll.loeschen().mapCatching { netzverkehr.loeschen().getOrThrow() } },
+        // abgeleitete Auswertung „Netzverkehr“ (Domains je App, F-Netzprotokoll-Auswertung: Zähler, Etiketten,
+        // Vertrauen) samt Sperrverlauf.
+        beimLoeschen = {
+            netzprotokoll.loeschen().mapCatching { netzverkehr.loeschen().getOrThrow() }
+                .mapCatching { sperrverlauf.loeschen().getOrThrow() }
+        },
     )
     val start: DatenStart = DatenStart(protokoll, uhr)
 
@@ -176,6 +181,12 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
 
     /** Auswerter „Netzverkehr“: Domains je App aus dem Netzprotokoll, ≤ 30 Tage, verlässt das Gerät nie. */
     val netzverkehr: NetzverkehrSpeicher = NetzverkehrSpeicher(File(orte.waechter, "netzverkehr.json"))
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): Sperrverlauf (gesperrt/entsperrt mit Wanduhr), ≤ 48 h, nur bei wirksamer
+     * Auswertung, verlässt das Gerät nie.
+     */
+    val sperrverlauf: SperrverlaufSpeicher = SperrverlaufSpeicher(File(orte.waechter, "sperrverlauf.json"))
 
     /** Entsperr-Chronik aus dem Sicherheitsprotokoll (Keyguard-Tags), ≤ 30 Tage, ≤ 3 000 Einträge. */
     val entsperrungen: EntsperrSpeicher = EntsperrSpeicher(File(orte.waechter, "entsperrungen.json"))

@@ -185,6 +185,21 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Unsichere WLAN-Verbindungen der letzten 7 Tage: {}" to R.string.km_wl_woche,
     "{}× ohne bekannte Lage" to R.string.km_wl_woche_unbekannt,
     "WLAN-Sicherheit herabgestuft" to R.string.kt_mt_wlan_herab,
+    // F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen und Wochenbericht-Zeile
+    // (`NetzauswertungWaechter`, `Netzauswertung.wochenzeile`) – nur Pakete und Zahlen, nie Domains.
+    "Auswertung inaktiv – Netzprotokoll aus (Experte)" to R.string.km_na_inaktiv_soll,
+    "Auswertung inaktiv – Domains aufzeichnen aus" to R.string.km_na_inaktiv_aufzeichnen,
+    "Lernphase – noch keine Grundlinie" to R.string.km_na_lernphase,
+    "Keine offenen Befunde" to R.string.km_na_keine,
+    "Netzprotokoll-Einstellung nicht lesbar" to R.string.km_na_soll_unlesbar,
+    "Netzverkehr nicht lesbar" to R.string.km_na_unlesbar,
+    "Netzverkehr nicht schreibbar" to R.string.km_na_nicht_schreibbar,
+    "Netzverkehr der App vertraut ({}): {}" to R.string.km_na_vertraut,
+    "Auffälliger Netzverkehr der letzten 7 Tage ({})" to R.string.km_na_woche,
+    "Apps mit neuen Zielen: {}" to R.string.km_na_woche_ziele,
+    "Apps mit Verkehr bei Sperre: {}" to R.string.km_na_woche_sperre,
+    "Apps mit DNS-Umgehung: {}" to R.string.km_na_woche_dns,
+    "Apps mit vielen Verbindungen ohne DNS-Namen: {}" to R.string.km_na_woche_ohne,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,
@@ -799,6 +814,8 @@ internal val KERNLISTEN: Set<Int> = setOf(
     R.string.km_bu_aufnahme_ende, R.string.km_bu_aufnahme_kurz, R.string.km_bu_woche,
     // F-WLAN-Wächter (1.1.0): Teile der Wochenbericht-Zeile.
     R.string.km_wl_woche,
+    // F-Netzprotokoll-Auswertung (1.1.0): Teile der Wochenbericht-Zeile.
+    R.string.km_na_woche,
 )
 
 /**

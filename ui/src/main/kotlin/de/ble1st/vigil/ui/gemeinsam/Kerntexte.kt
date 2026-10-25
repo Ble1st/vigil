@@ -82,6 +82,7 @@ object Kerntexte {
         Waechter.SENSOR_BEI_SPERRE -> R.string.kt_w_sensor_sperre
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.kt_w_bildschirm_uebertragung
         Waechter.WLAN_SICHERHEIT -> R.string.kt_w_wlan_sicherheit
+        Waechter.NETZ_AUSWERTUNG -> R.string.kt_w_netz_auswertung
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -210,6 +211,10 @@ object Kerntexte {
             if (Wlanbefund.ausText(e.nutzlast[BEFUND]) ==
                 Wlanbefund.HERABSTUFUNG) R.string.kt_mt_wlan_herab else R.string.kt_mt_wlan_zwilling,
         )
+        // F-Netzprotokoll-Auswertung (1.1.0): ein fester Titel je Art (der Befund steht im Text).
+        Ereignisart.NETZ_NEUE_ZIELE -> Lokaltext(R.string.kt_mt_netz_neue_ziele)
+        Ereignisart.NETZ_BEI_SPERRE -> Lokaltext(R.string.kt_mt_netz_bei_sperre)
+        Ereignisart.NETZ_DNS_UMGEHUNG -> Lokaltext(R.string.kt_mt_netz_dns_umgehung)
     }
 
     /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */

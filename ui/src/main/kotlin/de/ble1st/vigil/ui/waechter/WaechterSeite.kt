@@ -242,9 +242,9 @@ fun Pruefzeile(g: Gesundheitseintrag, w: Waechter) {
     }
 }
 
-/** Wächter-Detail mit ViewModel. */
+/** Wächter-Detail mit ViewModel; [wege] führen zu anderen Seiten (F-Netzprotokoll-Auswertung). */
 @Composable
-fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit) {
+fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit, wege: Waechterwege = Waechterwege()) {
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
@@ -252,7 +252,7 @@ fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit) 
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
-    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, vm::bestaetigen)
+    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, wege, vm::bestaetigen)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
@@ -268,6 +268,7 @@ fun WaechterDetailInhalt(
     zurueck: (() -> Unit)?,
     pruefen: () -> Unit,
     uebernehmen: (Waechter) -> Unit,
+    wege: Waechterwege = Waechterwege(),
     bestaetigen: (Waechter, String) -> Unit = { _, _ -> },
 ) {
     val w = Waechter.entries.firstOrNull { it.name == id }
@@ -294,7 +295,7 @@ fun WaechterDetailInhalt(
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
         if (w == Waechter.AUSWEGE) AuswegDetail(z.lage?.auswege)
         if (w == Waechter.AUTO_REVOKE) AutoRevokeDetail(z.ausfall(w).gemeldet)
-        Detailansicht(z, w, bestaetigen)
+        Detailansicht(z, w, bestaetigen, wege)
         if (z.lage?.uebernehmbar?.contains(w) == true) {
             OutlinedButton(
                 onClick = { uebernehmen(w) },
@@ -309,7 +310,12 @@ fun WaechterDetailInhalt(
 
 /** Detailansicht je Wächter: eigene Ansichten statt der Rohgrundlinie (Merkmale, Prüfwerte), sonst die Grundlinie. */
 @Composable
-private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechter, String) -> Unit) {
+private fun Detailansicht(
+    z: WaechterZustand,
+    w: Waechter,
+    bestaetigen: (Waechter, String) -> Unit,
+    wege: Waechterwege,
+) {
     when (w) {
         // 16.10.2026: eigene Detailansichten statt der Rohgrundlinie (Merkmale, Prüfwerte).
         Waechter.INSTALLER_HERKUNFT -> InstallerDetail(z, bestaetigen)
@@ -325,6 +331,8 @@ private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechte
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> UebertragungDetail(z, bestaetigen)
         // F-WLAN-Wächter (1.1.0): aktuelle Verbindung, Richtlinien, letzte unsichere Verbindungen, Was tun, Grenzen.
         Waechter.WLAN_SICHERHEIT -> WlanDetail(z, bestaetigen)
+        // F-Netzprotokoll-Auswertung (1.1.0): Stand, offene Befunde mit Vertrauen (PIN), Wege, Grenzen.
+        Waechter.NETZ_AUSWERTUNG -> NetzauswertungDetail(z, bestaetigen, wege)
         else -> Grundlinie(z, w)
     }
 }

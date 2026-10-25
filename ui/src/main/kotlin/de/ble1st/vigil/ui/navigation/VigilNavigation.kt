@@ -114,6 +114,7 @@ import de.ble1st.vigil.ui.waechter.WaechterDetail
 import de.ble1st.vigil.ui.waechter.WaechterDetailSeite
 import de.ble1st.vigil.ui.waechter.WaechterSeite
 import de.ble1st.vigil.ui.waechter.WaechterViewModel
+import de.ble1st.vigil.ui.waechter.Waechterwege
 
 /**
  * Der NavHost der MainActivity (Plan §3.3): typsichere `@Serializable`-Routen, Startziel [Start]; je Seite ein
@@ -243,7 +244,13 @@ private fun Ziele(
             )
         }
         composable<WaechterDetail> {
-            WaechterDetailSeite(viewModel { WaechterViewModel(abh) }, it.toRoute<WaechterDetail>().id, zurueck)
+            // F-Netzprotokoll-Auswertung (1.1.0): Wege zu Netzverkehr, einer Richtlinie und den Apps.
+            val wege = Waechterwege(
+                netzverkehr = { nav.navigate(NetzverkehrRoute) },
+                richtlinie = { id -> nav.navigate(Richtlinie(id)) },
+                apps = { nav.navigate(Apps) },
+            )
+            WaechterDetailSeite(viewModel { WaechterViewModel(abh) }, it.toRoute<WaechterDetail>().id, zurueck, wege)
         }
         composable<Meldungen> { MeldungenSeite(viewModel { MeldungenViewModel(abh) }, zurueck) }
         composable<Reaktionen> { ReaktionenSeite(viewModel { ReaktionenViewModel(abh) }, zurueck) }

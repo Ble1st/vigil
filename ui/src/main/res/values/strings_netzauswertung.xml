@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Netzprotokoll-Auswertung (1.1.0): Wächter „Netzprotokoll-Auswertung“ – Titel, Meldungen, Etiketten, Detailseite -->
+<resources>
+    <string name="kt_w_netz_auswertung">Netzprotokoll-Auswertung</string>
+    <string name="w_b_netz_auswertung">Wertet das Netzprotokoll (Experte) aus und meldet Auffälligkeiten je App: viele neue Ziele nach der Grundlinie, erster Netzverkehr einer zuvor stillen App, deutlich mehr Verkehr bei gesperrtem Gerät und eigenes DNS am Systemresolver vorbei (DNS-over-TLS, bekannte DoH-Dienste). Meldungen nennen nie Domains, Adressen oder Ports – die Domains zeigt nur die Seite Netzverkehr.</string>
+    <string name="kt_mt_netz_neue_ziele">Neue Netzziele einer App</string>
+    <string name="kt_mt_netz_bei_sperre">Netzverkehr bei gesperrtem Gerät</string>
+    <string name="kt_mt_netz_dns_umgehung">DNS am Systemresolver vorbei</string>
+    <string name="ea_netz_neue_ziele">Neue Netzziele einer App</string>
+    <string name="ea_netz_bei_sperre">Netzverkehr bei gesperrtem Gerät</string>
+    <string name="ea_netz_dns_umgehung">DNS am Systemresolver vorbei</string>
+
+    <!-- Etiketten der Nutzlast `befund` (deutsch wörtlich `Netzbefund.text`) -->
+    <string name="na_bf_neue_ziele">neue Ziele nach der Grundlinie</string>
+    <string name="na_bf_stille_app">erster Netzverkehr einer zuvor stillen App</string>
+    <string name="na_bf_ohne_namen">viele Verbindungen ohne DNS-Namen</string>
+    <string name="na_bf_sperre_anstieg">deutlich mehr Verkehr bei Sperre</string>
+    <string name="na_bf_sperre_neu">neue Ziele zuerst bei Sperre</string>
+    <string name="na_bf_dot">DNS-over-TLS</string>
+    <string name="na_bf_doh_adresse">bekannter DoH-Dienst über feste Adresse</string>
+    <string name="na_bf_doh_name">bekannter DoH-Dienst</string>
+
+    <!-- Etiketten der Nutzlast `dienst` (deutsch wörtlich `Dohdienst.text`) -->
+    <string name="na_d_google">Google Public DNS</string>
+    <string name="na_d_cloudflare">Cloudflare</string>
+    <string name="na_d_quad9">Quad9</string>
+    <string name="na_d_opendns">OpenDNS</string>
+    <string name="na_d_adguard">AdGuard DNS</string>
+    <string name="na_d_nextdns">NextDNS</string>
+    <string name="na_d_cleanbrowsing">CleanBrowsing</string>
+    <string name="na_d_dns_sb">DNS.SB</string>
+    <string name="na_d_mullvad">Mullvad DNS</string>
+    <string name="na_d_controld">Control D</string>
+    <string name="na_d_dns4eu">DNS4EU</string>
+    <string name="na_d_unbekannt">unbekannter Dienst</string>
+
+    <!-- Erkennungen und Stufen (Detailseite, Netzverkehr) -->
+    <string name="na_e_neue_ziele">Neue Ziele</string>
+    <string name="na_e_bei_sperre">Verkehr bei Sperre</string>
+    <string name="na_e_dns_umgehung">DNS-Umgehung</string>
+    <string name="na_e_ohne_namen">Verbindungen ohne DNS-Namen</string>
+    <string name="na_s_hinweis">Hinweis</string>
+    <string name="na_s_warnung">Warnung</string>
+    <string name="na_s_gefahr">Gefahr</string>
+
+    <!-- Meldungstexte (deutsch wörtlich `Meldetexte.netztext`) -->
+    <string name="mx_na_neue_ziele">%1$s hat in 24 Stunden Domains angesprochen, die in ihrer Grundlinie nicht vorkamen (neu: %2$s, in der Grundlinie: %3$s).</string>
+    <string name="mx_na_stille_app">%1$s hatte in der Lernphase keinen Netzverkehr und nimmt jetzt Verbindung auf (DNS-Anfragen und Verbindungen im Stapel: %2$s).</string>
+    <string name="mx_na_ohne_namen">%1$s baut heute auffällig viele Verbindungen ohne DNS-Namen zu fest eingebauten Adressen auf (heute: %2$s, sonst im Schnitt: %3$s am Tag).</string>
+    <string name="mx_na_sperre_anstieg">%1$s war bei gesperrtem Gerät deutlich aktiver als gewohnt (DNS-Anfragen und Verbindungen in einer Sperrphase: %2$s, in der Lernzeit höchstens: %3$s, Sperrphase bisher %4$s min).</string>
+    <string name="mx_na_sperre_neu">%1$s hat bei gesperrtem Gerät Domains angesprochen, die vorher nie vorkamen (neu in 24 Stunden: %2$s).</string>
+    <string name="mx_na_dot">%1$s nutzt eine eigene verschlüsselte DNS-Verbindung (DNS-over-TLS, %2$s, im Stapel: %3$s) – am Systemresolver und am Privaten DNS vorbei.</string>
+    <string name="mx_na_doh_adresse">%1$s verbindet sich ohne vorherige DNS-Anfrage direkt mit einem bekannten DoH-Dienst (%2$s, im Stapel: %3$s) – eigenes DNS über HTTPS am Systemresolver vorbei.</string>
+    <string name="mx_na_doh_name">%1$s spricht einen bekannten DoH-Dienst an (%2$s, im Stapel: %3$s) – vermutlich eigenes DNS über HTTPS (etwa „Sicheres DNS“ im Browser) statt des Systemresolvers.</string>
+    <string name="mx_na_unbekannt">%1$s hat ungewohnten Netzverkehr.</string>
+    <string name="mx_tun_netz_neue_ziele">Die Domains der App zeigt nur Vigil unter Protokoll → Netzverkehr (nie in Meldungen). Passen sie nicht zur App oder kennst du die App nicht: prüfen, pausieren oder deinstallieren (Vigil → Apps). Ist das Verhalten in Ordnung (etwa nach einem Update): unter Wächter → Netzprotokoll-Auswertung der App vertrauen (mit PIN).</string>
+    <string name="mx_tun_netz_bei_sperre">Unter Protokoll → Netzverkehr siehst du, welche Domains die App anspricht. Sendet eine App ohne Grund im Hintergrund: sie pausieren oder deinstallieren, im Pro-App-Menü (Vigil → Apps) ihre Mobilfunkdaten sperren oder in den Android-Einstellungen ihre Hintergrunddaten einschränken. Ist es gewollt (Messenger, Sicherung): unter Wächter → Netzprotokoll-Auswertung der App vertrauen (mit PIN).</string>
+    <string name="mx_tun_netz_dns">Eine App mit eigenem DNS umgeht das Private DNS und den DNS-Wächter von Vigil. Browser mit „Sicherem DNS“ tun das bewusst – dann in den Browser-Einstellungen „Sicheres DNS“ ausschalten oder unter Wächter → Netzprotokoll-Auswertung der App vertrauen (mit PIN). Kennst du die App nicht: prüfen, pausieren oder deinstallieren (Vigil → Apps). Privates DNS stellst du in Vigil unter Schutz ein.</string>
+
+    <!-- Meldungsdetail: Felder -->
+    <string name="m_feld_dienst">Dienst</string>
+    <string name="m_feld_bisher">Vergleichswert (Grundlinie)</string>
+
+    <!-- Zustand -->
+    <string name="w_zustand_na_aus_soll">inaktiv – Netzprotokoll aus (Experte)</string>
+    <string name="w_zustand_na_aus_aufzeichnen">inaktiv – „Domains aufzeichnen“ aus</string>
+    <string name="w_zustand_na_lernt">lernt – noch keine Grundlinie</string>
+    <string name="w_zustand_na_ok">keine Auffälligkeiten (7 Tage)</string>
+    <plurals name="w_zustand_na_auffaellig">
+        <item quantity="one">%d App auffällig (7 Tage)</item>
+        <item quantity="other">%d Apps auffällig (7 Tage)</item>
+    </plurals>
+    <plurals name="w_zustand_na_hinweise">
+        <item quantity="one">%d App mit Hinweisen (7 Tage)</item>
+        <item quantity="other">%d Apps mit Hinweisen (7 Tage)</item>
+    </plurals>
+
+    <!-- Detailseite -->
+    <string name="w_na_aus_soll_titel">Auswertung inaktiv</string>
+    <string name="w_na_aus_soll">Das Netzprotokoll (Experte) ist aus – ohne es liefert Android keine Daten. Einschalten unter Schutz → Netzprotokoll (mit PIN); danach lernt Vigil 7 Tage, oder du legst die Grundlinie auf der Seite Netzverkehr fest.</string>
+    <string name="w_na_zu_richtlinie">Netzprotokoll einschalten (Experte)</string>
+    <string name="w_na_aus_aufzeichnen_titel">Auswertung inaktiv</string>
+    <string name="w_na_aus_aufzeichnen">„Domains aufzeichnen“ ist aus – Vigil speichert nichts aus dem Netzprotokoll und kann deshalb nichts auswerten. Einschalten auf der Seite Netzverkehr (mit PIN).</string>
+    <string name="w_na_zu_schalter">Zur Seite Netzverkehr (Schalter)</string>
+    <string name="w_na_stand_titel">Stand</string>
+    <string name="w_na_grundlinie_hand">Grundlinie seit %1$s (mit PIN festgelegt)</string>
+    <string name="w_na_grundlinie_auto">Grundlinie seit %1$s (automatisch nach der Lernphase)</string>
+    <string name="w_na_lernphase">Lernphase – Grundlinie automatisch ab %1$s</string>
+    <string name="w_na_lernphase_offen">Die Lernphase beginnt mit dem ersten Stapel.</string>
+    <string name="w_na_sperre_lernt">„Verkehr bei Sperre“ lernt noch bis %1$s.</string>
+    <string name="w_na_letzter">Letzter Stapel: %1$s</string>
+    <string name="w_na_letzter_keiner">Noch kein Stapel – Android liefert ihn nach etwa 1,5 Stunden oder 1200 Ereignissen.</string>
+    <plurals name="w_na_apps">
+        <item quantity="one">%d App beobachtet</item>
+        <item quantity="other">%d Apps beobachtet</item>
+    </plurals>
+    <plurals name="w_na_lernzeit_app">
+        <item quantity="one">Neue Apps lernen %d Tag, bevor „neue Ziele“ und „Verkehr bei Sperre“ melden.</item>
+        <item quantity="other">Neue Apps lernen %d Tage, bevor „neue Ziele“ und „Verkehr bei Sperre“ melden.</item>
+    </plurals>
+    <plurals name="w_na_offen_titel">
+        <item quantity="one">Offene Befunde (%d Tag)</item>
+        <item quantity="other">Offene Befunde (%d Tage)</item>
+    </plurals>
+    <string name="w_na_offen_keine">Keine offenen Befunde.</string>
+    <string name="w_na_befund_zeile">%1$s · %2$s · %3$s · %4$d×</string>
+    <string name="w_na_vertrauen">Der App vertrauen (mit PIN)</string>
+    <string name="w_na_vertrauen_hinweis">Vertrauen gilt für die gezeigten Erkennungen und nur, solange die App mit demselben Schlüssel signiert ist; eine neue Erkennung meldet wieder.</string>
+    <string name="w_na_vertraut_titel">Vertraute Apps</string>
+    <string name="w_na_vertraut_keine">Keiner App vertraut.</string>
+    <string name="w_na_vertraut_eintrag">%1$s – %2$s</string>
+    <string name="w_na_vertraut_ok">Der App vertraut.</string>
+    <string name="w_na_tun_titel">Was tun</string>
+    <string name="w_na_tun">Welche Domains eine App anspricht, zeigt nur die Seite Netzverkehr (nie eine Meldung). Passt das nicht zur App: die App prüfen und pausieren oder deinstallieren. Bei DNS-Umgehung hilft Privates DNS nur gegen Apps, die den Systemresolver nutzen – der DNS-Wächter von Vigil prüft den eingestellten Anbieter.</string>
+    <string name="w_na_zu_netzverkehr">Netzverkehr öffnen (Domains je App)</string>
+    <string name="w_na_zu_apps">Apps öffnen (prüfen, pausieren)</string>
+    <string name="w_na_zu_dns">Privates DNS einstellen</string>
+    <string name="w_na_grenzen_titel">Grenzen</string>
+    <string name="w_na_grenze_verzoegert">Verzögert: Android liefert das Netzprotokoll erst nach etwa 1,5 Stunden oder 1200 Ereignissen – Meldungen kommen entsprechend später.</string>
+    <string name="w_na_grenze_sichtbar">Sichtbar sind nur DNS-Anfragen über den Systemresolver und TCP-Verbindungen. UDP, QUIC/HTTP3 (auch DNS über HTTPS mit HTTP/3), DNS-over-QUIC und eigene DNS-Anfragen einer App über UDP 53 sieht Vigil nicht – Chrome etwa löst ohne Privates DNS selbst über UDP auf.</string>
+    <string name="w_na_grenze_vpn">Hinter einem VPN sieht Vigil nur die VPN-App, nicht die Apps dahinter.</string>
+    <string name="w_na_grenze_liste">Die Liste der DNS-Dienste ist fest und unvollständig; kleinere oder eigene Resolver erkennt Vigil nicht.</string>
+    <string name="w_na_grenze_bewertung">Vigil bewertet keine Domains – keine Reputationsliste, keine Cloud: „neu“ heißt nur „bisher nicht gesehen“.</string>
+    <string name="w_na_grenze_sperre">Gesperrt zählt nur, was Vigil sicher weiß (Bildschirm aus bis Entsperren, ergänzt um die Entsperr-Chronik); unklare Zeiten zählen nicht. „Verkehr bei Sperre“ lernt 7 Tage ab der ersten Auswertung.</string>
+    <string name="w_na_grenze_fenster">Vigil merkt sich Domains und Zähler höchstens 30 Tage; eine App, die länger still war, gilt danach als neu. „Zuvor stille App“ ist nur belegbar, solange der Beginn der Lernphase im Fenster liegt.</string>
+    <string name="w_na_grenze_root">Mit Root lässt sich das Netzprotokoll umgehen oder fälschen (siehe Wächter Eingriffswerkzeuge).</string>
+
+    <!-- Seite Netzverkehr: Markierungen je App und Domain -->
+    <string name="nv_befunde">Auffällig: %1$s</string>
+    <string name="nv_erstmals_gesperrt">erstmals bei Sperre</string>
+    <string name="nv_umgehung_titel">DNS-Umgehung</string>
+    <string name="nv_umgehung_zeile">%1$s · %2$s · zuletzt %3$s · %4$d×</string>
+    <string name="nv_umgehung_grundlinie">in der Grundlinie bekannt – nur angezeigt</string>
+    <string name="nv_umgehung_gemeldet">gemeldet</string>
+    <string name="nv_umgehung_offen">noch nicht gemeldet</string>
+    <string name="nv_sperre_titel">Verkehr bei Sperre</string>
+    <string name="nv_sperre_zeile">In einer Sperrphase höchstens %1$d (Lernzeit), zuletzt %2$d.</string>
+    <string name="nv_vertraut">Vertraut: %1$s</string>
+</resources>

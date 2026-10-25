@@ -50,6 +50,8 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
             aus = aus,
             netzwegAusgesetzt = d.daten.besitz.lesen().getOrNull()?.get(Besitzer.NETZWEG)?.isNotEmpty() == true,
             auswege = runCatching { d.auswege.ansehen() }.getOrNull(),
+            // F-Netzprotokoll-Auswertung (1.1.0): Lage aus `netzverkehr.json` (Zahlen, Pakete – nie Domains).
+            netz = runCatching { d.netz.verkehr.auswertungslage() }.getOrNull(),
         )
     }
 

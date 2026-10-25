@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
+import de.ble1st.vigil.kern.auswertung.Dohdienst
+import de.ble1st.vigil.kern.auswertung.Netzbefund
+import de.ble1st.vigil.kern.auswertung.Netzerkennung
 import de.ble1st.vigil.kern.automatik.Alarmart
 import de.ble1st.vigil.kern.automatik.Automat
 import de.ble1st.vigil.kern.automatik.Automatikbefehl
@@ -35,8 +38,10 @@ import de.ble1st.vigil.kern.ereignis.BAND
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
+import de.ble1st.vigil.kern.ereignis.BISHER
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.DIENST
 import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
@@ -242,6 +247,7 @@ internal object Nutzlastproben {
         addAll(sensoren())
         addAll(uebertragungen())
         addAll(wlan())
+        addAll(netz())
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -401,6 +407,23 @@ internal object Nutzlastproben {
         }
         return unsicher + zwilling + herab
     }
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): jeder Befund mit seinen Zählern, bei der DNS-Umgehung mit jedem Dienst – wie
+     * `NetzauswertungWaechter` sie schreibt (Paket, Name, Etikett, Zähler, Dienst; nie Adresse, Port, Hostname).
+     */
+    private fun netz(): List<Ereignis> = Netzbefund.entries.flatMap { b ->
+        val dienste = if (b.erkennung == Netzerkennung.DNS_UMGEHUNG) Dohdienst.entries else listOf(null)
+        dienste.map { d ->
+            val n = mapOf(PAKET to "com.fremd", NAME to "Fremd", BEFUND to b.text, "anzahl" to "7") +
+                (if (b in MIT_BISHER) mapOf(BISHER to "3") else emptyMap()) +
+                (if (b == Netzbefund.SPERRE_ANSTIEG) mapOf(MINUTEN to "65") else emptyMap()) +
+                (d?.let { mapOf(DIENST to it.text) } ?: emptyMap())
+            ereignis(b.erkennung.art, Waechter.NETZ_AUSWERTUNG, n, b.stufe)
+        }
+    }
+
+    private val MIT_BISHER = setOf(Netzbefund.NEUE_ZIELE, Netzbefund.OHNE_NAMEN, Netzbefund.SPERRE_ANSTIEG)
 
     private val ROLLENMUSTER = Regex("""RoleManager\.ROLE_[A-Z]+ to "([^"]+)"""")
 
@@ -750,6 +773,8 @@ class NachtestSechsNutzlastTest {
         /** Rohkennungen und Zahlen: bleiben stehen (Paket, Prüfwert, Tag, Einstellung, Katalog-IDs, ms, Zähler). */
         val ROH = setOf(
             PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN, ZIEL, AUFLOESUNG, NETZ,
+            // F-Netzprotokoll-Auswertung (1.1.0): Vergleichswert (Zahl).
+            BISHER,
         )
 
         /** Freie Kern-Texte bzw. Namen: über die Erzeuger-Proben geprüft. */
@@ -781,6 +806,8 @@ class NachtestSechsNutzlastTest {
             WLANSTANDARD to Wlanstandard.entries.map { it.text },
             ANMELDESEITE to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
             MINDESTSICHERHEIT to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            // F-Netzprotokoll-Auswertung (1.1.0)
+            DIENST to Dohdienst.entries.map { it.text },
         )
     }
 }

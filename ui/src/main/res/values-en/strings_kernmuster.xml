@@ -744,4 +744,18 @@
     <string name="km_wl_unlesbar">Wi-Fi connections not readable</string>
     <string name="km_wl_woche">Insecure Wi-Fi connections in the last 7 days: %1$s</string>
     <string name="km_wl_woche_unbekannt">%1$s× with unknown lock state</string>
+    <!-- F-Netzprotokoll-Auswertung (1.1.0): network log analysis watchdog -->
+    <string name="km_na_inaktiv_soll">Analysis inactive – network log off (Expert)</string>
+    <string name="km_na_inaktiv_aufzeichnen">Analysis inactive – “Record domains” off</string>
+    <string name="km_na_lernphase">Learning phase – no baseline yet</string>
+    <string name="km_na_keine">No open findings</string>
+    <string name="km_na_soll_unlesbar">Network log setting not readable</string>
+    <string name="km_na_unlesbar">Network traffic analysis not readable</string>
+    <string name="km_na_nicht_schreibbar">Network traffic analysis not writable</string>
+    <string name="km_na_vertraut">Network traffic of the app trusted (%1$s): %2$s</string>
+    <string name="km_na_woche">Unusual network traffic in the last 7 days (%1$s)</string>
+    <string name="km_na_woche_ziele">Apps with new destinations: %1$s</string>
+    <string name="km_na_woche_sperre">Apps with traffic while locked: %1$s</string>
+    <string name="km_na_woche_dns">Apps with DNS bypass: %1$s</string>
+    <string name="km_na_woche_ohne">Apps with many connections without DNS names: %1$s</string>
 </resources>

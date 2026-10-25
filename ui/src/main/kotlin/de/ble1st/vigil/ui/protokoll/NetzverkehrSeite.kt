@@ -29,12 +29,16 @@ import de.ble1st.vigil.design.komponenten.SchalterZeile
 import de.ble1st.vigil.design.komponenten.StatusBanner
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
+import de.ble1st.vigil.kern.auswertung.Appverkehr
 import de.ble1st.vigil.kern.auswertung.Domainspur
+import de.ble1st.vigil.kern.auswertung.Netzauswertung
 import de.ble1st.vigil.kern.auswertung.Netzverkehr
 import de.ble1st.vigil.kern.auswertung.Netzverkehrstand
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Netzauswertungstexte
 import de.ble1st.vigil.ui.gemeinsam.Zeitformat
+import de.ble1st.vigil.ui.gemeinsam.erkennungsliste
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.Nachweisfluss
@@ -264,10 +268,14 @@ private fun Appliste(s: Netzverkehrstand, lage: Netzverkehrlage, app: (String) -
         }
         zeilen.forEachIndexed { i, z ->
             if (i > 0) Trennlinie()
+            // F-Netzprotokoll-Auswertung (1.1.0): offene Befunde der App als Markierung (nie eine Domain).
+            val markierung = z.befunde.takeIf { it.isNotEmpty() }
+                ?.let { stringResource(R.string.nv_befunde, erkennungsliste(it)) }
             val teile = listOfNotNull(
                 pluralStringResource(R.plurals.nv_domains, z.domains, z.domains),
                 pluralStringResource(R.plurals.nv_davon_neu, z.neu, z.neu).takeIf { s.grundlinieMs != null },
                 pluralStringResource(R.plurals.nv_ohne_name, z.ohneName.toInt(), z.ohneName).takeIf { z.ohneName > 0 },
+                markierung,
             )
             NavigationsZeile(
                 titel = appName(z.paket, lage),
@@ -359,6 +367,7 @@ private fun Domainliste(s: Netzverkehrstand, paket: String, nurNeue: Boolean, fi
             modifier = Modifier.testTag("nv_ohne_name"),
         )
     }
+    s.apps[paket]?.let { a -> Auswertung(s, a, zone) }
     val domains = Netzverkehr.domains(s, paket, nurNeue && s.grundlinieMs != null)
     ListenAbschnitt(titel = pluralStringResource(R.plurals.nv_domains, domains.size, domains.size)) {
         if (domains.isEmpty()) {
@@ -371,6 +380,52 @@ private fun Domainliste(s: Netzverkehrstand, paket: String, nurNeue: Boolean, fi
             if (i > 0) Trennlinie()
             Domainzeile(d, spur, s.neu(spur), zone)
         }
+    }
+}
+
+/**
+ * F-Netzprotokoll-Auswertung (1.1.0): Etiketten der DNS-Umgehung (Art, Dienst, zuletzt, Anzahl, ob gemeldet bzw. aus
+ * der Grundlinie), Verkehr bei Sperre (Vergleichswert, letzte Phase) und vertraute Erkennungen der App.
+ */
+@Composable
+private fun Auswertung(s: Netzverkehrstand, a: Appverkehr, zone: ZoneId) {
+    if (a.umgehung.isNotEmpty()) {
+        val tag = Modifier.testTag("nv_umgehung")
+        ListenAbschnitt(titel = stringResource(R.string.nv_umgehung_titel), modifier = tag) {
+            a.umgehung.entries.sortedByDescending { it.value.zuletztMs }.forEach { (u, spur) ->
+                Text(
+                    stringResource(
+                        R.string.nv_umgehung_zeile,
+                        stringResource(Netzauswertungstexte.befund(u.art)),
+                        stringResource(Netzauswertungstexte.dienst(u.dienst)),
+                        Zeitformat.datumZeit(spur.zuletztMs, zone),
+                        spur.anzahl,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                val stand = when {
+                    Netzauswertung.bekannt(s, spur) -> R.string.nv_umgehung_grundlinie
+                    spur.gemeldet -> R.string.nv_umgehung_gemeldet
+                    else -> R.string.nv_umgehung_offen
+                }
+                Text(stringResource(stand), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+    if (a.sperre.hoechstens > 0 || a.sperre.phaseAnzahl > 0) {
+        ListenAbschnitt(titel = stringResource(R.string.nv_sperre_titel), modifier = Modifier.testTag("nv_sperre")) {
+            Text(
+                stringResource(R.string.nv_sperre_zeile, a.sperre.hoechstens, a.sperre.phaseAnzahl),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+    if (a.vertraut.isNotEmpty()) {
+        Text(
+            stringResource(R.string.nv_vertraut, erkennungsliste(a.vertraut)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("nv_vertraut"),
+        )
     }
 }
 
@@ -387,6 +442,8 @@ private fun Domainzeile(domain: String, s: Domainspur, neu: Boolean, zone: ZoneI
         verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs),
     ) {
         if (neu) AkzentBadge(text = neuText)
+        // F-Netzprotokoll-Auswertung (1.1.0): zum ersten Mal bei gesperrtem Gerät gesehen.
+        if (s.erstmalsGesperrt == true) AkzentBadge(text = stringResource(R.string.nv_erstmals_gesperrt))
         Text(domain, style = MaterialTheme.typography.titleSmall)
         Text(
             stringResource(

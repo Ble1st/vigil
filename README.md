@@ -20,6 +20,9 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
   vertrauen.
 - Neu: Wächter „WLAN-Sicherheit“ – meldet Verbindungen mit offenen, WEP- und OWE-WLANs, besonders das Auto-Verbinden
   bei gesperrtem Gerät (Muster eines „bösen Zwillings“); ohne Standortrecht, ohne Scan, Netznamen nie gespeichert.
+- Neu: Wächter „Netzprotokoll-Auswertung“ – wertet das Netzprotokoll (Experte) aus und meldet je App viele neue Ziele
+  nach der Grundlinie, die erste Sendung einer stillen App, Verkehr bei gesperrtem Gerät und eigenes DNS am
+  Systemresolver vorbei (DNS-over-TLS, bekannte DoH-Dienste); Meldungen nennen nie Domains, Adressen oder Ports.
 
 ## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
 

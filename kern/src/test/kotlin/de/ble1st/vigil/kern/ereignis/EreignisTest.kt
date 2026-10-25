@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 
 class EreignisTest {
     @Test
-    fun `genau die 43 Ereignisarten - Plan 5_5, Leihnutzer, Waechter-Erweiterung 16_10_2026 und Feature-Runde 1_1_0`() {
+    fun `genau die 46 Ereignisarten - Plan 5_5, Leihnutzer, Waechter-Erweiterung 16_10_2026 und Feature-Runde 1_1_0`() {
         val plan = """
             BEDIENUNGSHILFE_NEU ZUGRIFF_NEU GERAETEADMIN_NEU AUTOFILL_NEU OVERLAY_NEU APP_AUFFAELLIG ADB_AN
             NUTZER_CA_NEU SICHERHEITSPROTOKOLL STANDARD_APP_GEAENDERT KENNUNG_GEAENDERT KONTO_GEAENDERT
@@ -22,9 +22,9 @@ class EreignisTest {
             UNERWARTETER_NEUSTART SIM_ENTNOMMEN_GESPERRT OFFLINE_SEIT NOTFALL_PIN BILDSCHIRM_AUS ENTSPERRT GESTARTET
             LEIHNUTZER INSTALLER_AUFFAELLIG BLUETOOTH_KOPPLUNG TRACKER_NEU RUFUMLEITUNG_AN RUFUMLEITUNG_AUS
             EINGRIFFSWERKZEUG EINGRIFF_INDIZ KAMERA_BEI_SPERRE MIKROFON_BEI_SPERRE BILDSCHIRM_UEBERTRAGUNG
-            WLAN_UNSICHER WLAN_ZWILLING
+            WLAN_UNSICHER WLAN_ZWILLING NETZ_NEUE_ZIELE NETZ_BEI_SPERRE NETZ_DNS_UMGEHUNG
         """.trim().split(Regex("\\s+")).toSet()
-        assertEquals(43, plan.size)
+        assertEquals(46, plan.size)
         assertEquals(plan, Ereignisart.entries.map { it.name }.toSet())
         Ereignisart.entries.forEach { assertTrue(it.pflicht.containsAll(it.schluessel)) { "$it" } }
     }

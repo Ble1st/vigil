@@ -42,7 +42,17 @@ Felder ohne Standortrecht (`getCurrentSecurityType`, Frequenz, Standard); offen 
 WEP Warnung, OWE Hinweis, „Nur gesicherte WLANs“ wirksam und doch offen Gefahr; Flattern ≤ 10 s einmal, je
 Sicherheitsart höchstens einmal in 24 h, über Neustarts in der Grundlinie; Zwilling, Herabstufung und Vertrauen nur mit
 lesbarem Netznamen (ohne Standortrecht nie – offene Nutzerentscheidung); Detailseite, Wochenbericht-Zeile; kein neues
-Recht; **nicht** am Emulator geprüft.
+Recht; **nicht** am Emulator geprüft. **Funktion „Netzprotokoll-Auswertung“** (Vorschlag Nr. 2, letzter
+Feature-Schritt der Runde, Teilbericht `docs/changelog-teile/1.1.0-netzauswertung.md`): Wächter `NETZ_AUSWERTUNG`
+(Aufzählung `Waechter` jetzt 51), Ereignisarten jetzt **46** (`NETZ_NEUE_ZIELE` HINWEIS/WARNUNG, `NETZ_BEI_SPERRE`
+WARNUNG, `NETZ_DNS_UMGEHUNG` WARNUNG/HINWEIS), ausgewertet im bestehenden Stapelpfad des Netzprotokolls #58 (nur mit
+`network_logging` im Soll und „Domains aufzeichnen“ an, sonst „inaktiv“): neue registrierbare Domains nach der
+Grundlinie, erste Sendung einer stillen App, Verkehr bei Sperre (neuer Sperrverlauf `waechter/sperrverlauf.json`
+≤ 48 h, unklare Lage zählt nie), DNS am Systemresolver vorbei (DoT, feste Liste der DoH-Dienste mit Quellen, TOFU),
+optional viele Verbindungen ohne DNS-Namen; je App und Erkennung höchstens eine Meldung in 24 h, Stapelmarke gegen
+doppelte Stapel, Vertrauen je App mit PIN (Signatur); nie Hostname, Adresse oder Port in Ereignis, Mitteilung oder
+Wochenbericht; Detailseite, Markierungen auf der Seite Netzverkehr, Wochenbericht-Zeile; kein neues Recht;
+**nicht** am Emulator geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -204,6 +214,28 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „Netzprotokoll-Auswertung“ (Vorschlag Nr. 2) – Version 1.1.0 – 25.10.2026
+
+- Recherche (AOSP `android15-release`, Chromium): DNS-Ereignisse mit der UID der anfragenden App, Verbindungen nur
+  TCP über `libnetd_client` (UDP/QUIC unsichtbar); DoT des Systemresolvers (`DnsTlsSocket::tcpConnect`) nie als
+  Verbindung, NetworkStack nur mit DNS-Ereignissen der Private-DNS-Prüfung (ausgenommen); Stapel ≤ 1200 bzw. 90 min,
+  5 min erneut lieferbar; `dpm force-network-logs` für die Shell erlaubt (10 s Drossel); Chrome als DO-Gerät ohne DoH,
+  eigener UDP-Resolver; Firefox-TRR-Name über den Systemresolver; Liste der DoH-/DoT-Dienste mit Quellen.
+- Kern (rein): `auswertung/Netzziele.kt` (registrierbare Domain ohne PSL, Adressen ohne `java.net`, `Dohdienst`),
+  `auswertung/Sperrverlauf.kt` (Sperrverlauf ≤ 48 h, Zuordnung mit eingeklammerter Entsperr-Chronik),
+  `auswertung/Netzauswertung.kt` (Regeln, Drossel 24 h je App und Erkennung mit Steigerung, TOFU, Stapelmarke,
+  Vertrauen, Bilanz, Wochenzeile), `auswertung/Netzverkehr.kt` erweitert (Zähler und Etiketten im 30-Tage-Fenster),
+  `waechter/NetzauswertungWaechter.kt`; Ereignisarten 43 → 46, Reaktionen mit Paket, Standard Melden.
+- Daten/Leser/App: `NetzverkehrSpeicher` erweitert, `SperrverlaufSpeicher` (neu, im Löschen), `waechter/NetzappLeser`
+  (Name, Installation, Signatur, System, Browser nur für Pakete des Stapels), `Sperrverlaufdienst` (Signale hinter
+  `Netzdienst.leser`), Auswertung in `Netzverkehrdienst.aufnehmen`, Wächter in der Wächterliste, Wochenbericht.
+- Oberfläche: Zustand (inaktiv mit Weg, Lernphase, offene Befunde 7 Tage), Detailseite (Stand, offene Befunde mit
+  Vertrauen, vertraute Apps, Was tun, Grenzen), Markierungen auf der Seite Netzverkehr, Texte de/en, Referenzbilder.
+- Debug: `netzverkehr_einspeisen` mit `verbindungen`, `mit_namen`, `vor_minuten`, `wiederholen`, `gesperrt`;
+  `netzauswertung_lauf|_lesen|_vertrauen|_beginn`; Simulator-Fälle.
+- Kein neues Recht, kein Netzwerkcode; Konsist `AuswerterRegelnTest` erweitert; `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-netzauswertung.md` §8; offen für den Core-M6: §9.
 
 ### Funktion „WLAN-Wächter“ (Vorschlag Nr. 20) – Version 1.1.0 – 25.10.2026
 
@@ -2168,6 +2200,23 @@ Vigil sieht sie ohne Standortrecht **nicht**); Prüftabelle `docs/changelog-teil
 | `wlan_lesen` | optional `--ez neu true` | was Android **ohne Standortrecht** herausgibt – je Weg (Rückruf der Wache, synchrones `getNetworkCapabilities`, `getConnectionInfo`) Netzname, BSSID, `networkId`, Sicherheitsart, Frequenz, Standard; Zahl der gespeicherten Netze (`getConfiguredNetworks`, ohne Standortrecht 0); Wache, Lage, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
 | `wlan_vertrauen` | `--es schluessel <k>` (Feld „Network ID“ der Meldung oder `<Prüfwert>-<Art>`) | vertrauen ohne PIN (nur Debug); ohne Netzschlüssel `false` |
 | `simulieren` | `--es art WLAN_UNSICHER\|WLAN_ZWILLING` | Simulator-Fall gegen eine Grundlinien-Kopie (offenes WLAN bei Sperre ⇒ WARNUNG; mit erfundenem Netznamen, den die Kopie als WPA3-Netz kennt ⇒ GEFAHR) |
+
+**Seit 1.1.0 (F-Netzprotokoll-Auswertung)** – `WaechterDebugReceiver` und `AuswerterDebugReceiver` (Ausgabe
+`logcat -d -s VigilDebug:I VigilWaechter:I Vigil:I`); echte Auslöser: Netzprotokoll (Experte, PIN) an, DNS-Verkehr der
+Shell `adb shell ping -c 1 -W 1 <name>` (Schlüssel `android.uid.shell:2000`, Anzeige „Shell“), dann
+`adb shell dpm force-network-logs` (Stapel sofort; ≥ 10 s zwischen zwei Aufrufen), Sperre mit `input keyevent
+KEYCODE_SLEEP`; DoT echt nur, falls `adb shell nc` vorhanden (`nc -w 2 1.1.1.1 853 </dev/null` – prüfen); Lernzeiten
+(3 Tage je App, 7 Tage Sperre, 24-h-Schutzfenster der Etiketten) überbrücken `--ei vor_tagen` und
+`netzauswertung_beginn`; Prüftabelle `docs/changelog-teile/1.1.0-netzauswertung.md` §8:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `netzverkehr_einspeisen` (Auswerter) | wie bisher `--es paket`, `--es domains`, `--ei ohne_name`, `--ei vor_tagen`, `--ez immer`; neu `--es verbindungen "1.1.1.1:853,[2606:4700:4700::1111]:443"` (ohne DNS-Namen im Stapel; `--ez mit_namen true` mit), `--ei vor_minuten n`, `--ei wiederholen n` (alles n-mal im Sekundenabstand), `--ez gesperrt true\|false` (Zeitraum des Stapels ± 1 min im Sperrverlauf vortäuschen) | synthetischer Stapel durch denselben Pfad wie ein echter (`Netzverkehrdienst.aufnehmen` → Wächter `NETZ_AUSWERTUNG`) |
+| `netzauswertung_lauf` | – | Wächterlauf (Zustand, Gesundheit; wertet nichts aus) |
+| `netzauswertung_lesen` | optional `--es paket <p>` | Bereitschaft, Bilanz (offene Befunde, Vertrauen, Lernzeiten, Stapelmarken), Sperrverlauf, Wochenzeile; mit `paket` Zähler, Etiketten, Sperrspur, Meldungen – ohne Domains, Adressen, Ports |
+| `netzauswertung_vertrauen` | `--es paket <p>` | vertrauen ohne PIN (nur Debug) |
+| `netzauswertung_beginn` | optional `--ei vor_tagen n` (Standard 8) | Beginn der Auswertung zurückdatieren (Schutzfenster der Etiketten und Lernzeit „Verkehr bei Sperre“ vorbei) |
+| `simulieren` | `--es art NETZ_NEUE_ZIELE\|NETZ_BEI_SPERRE\|NETZ_DNS_UMGEHUNG` | der echte Wächter gegen eine Kopie (6 neue Domains ⇒ HINWEIS, 25 Anfragen in einer Sperrphase ⇒ WARNUNG, DoT zu 1.1.1.1 ⇒ WARNUNG) |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

@@ -1,5 +1,6 @@
 package de.ble1st.vigil.kern.ereignis
 
+import de.ble1st.vigil.kern.auswertung.Netzbefund
 import de.ble1st.vigil.kern.waechter.Appdetail
 import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.SensorWaechter
@@ -260,6 +261,45 @@ object Meldetexte {
             } else {
                 Meldetext("Möglicher WLAN-Zwilling", zwillingstext(n), ZWILLING_TUN, null)
             }
+            Ereignisart.NETZ_NEUE_ZIELE ->
+                Meldetext("Neue Netzziele einer App", netztext(n, app), NETZ_TUN_ZIELE, detail)
+            Ereignisart.NETZ_BEI_SPERRE ->
+                Meldetext("Netzverkehr bei gesperrtem Gerät", netztext(n, app), NETZ_TUN_SPERRE, detail)
+            Ereignisart.NETZ_DNS_UMGEHUNG ->
+                Meldetext("DNS am Systemresolver vorbei", netztext(n, app), NETZ_TUN_DNS, detail)
+        }
+    }
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): „Was ist passiert“ aus der Nutzlast – ein Satz je Befund mit den Zählern in
+     * Klammern (Zahl nach Doppelpunkt: keine Einzahl/Mehrzahl). **Nie** ein Hostname, eine Adresse oder ein Port – die
+     * Domains zeigt nur die Seite Netzverkehr. Fehlende Werte stehen als „–“. Die Oberfläche baut dieselben Sätze aus
+     * Ressourcen (`Meldetextlokal`).
+     */
+    @Suppress("CyclomaticComplexMethod") // ein Satz je Befund
+    fun netztext(n: Map<String, String>, app: String): String {
+        val anzahl = n[ANZAHL] ?: OHNE_WERT
+        val bisher = n[BISHER] ?: OHNE_WERT
+        val dienst = n[DIENST] ?: OHNE_WERT
+        return when (Netzbefund.ausText(n[BEFUND])) {
+            Netzbefund.NEUE_ZIELE -> "$app hat in 24 Stunden Domains angesprochen, die in ihrer Grundlinie nicht " +
+                "vorkamen (neu: $anzahl, in der Grundlinie: $bisher)."
+            Netzbefund.STILLE_APP -> "$app hatte in der Lernphase keinen Netzverkehr und nimmt jetzt Verbindung auf " +
+                "(DNS-Anfragen und Verbindungen im Stapel: $anzahl)."
+            Netzbefund.OHNE_NAMEN -> "$app baut heute auffällig viele Verbindungen ohne DNS-Namen zu " +
+                "fest eingebauten Adressen auf (heute: $anzahl, sonst im Schnitt: $bisher am Tag)."
+            Netzbefund.SPERRE_ANSTIEG -> "$app war bei gesperrtem Gerät deutlich aktiver als gewohnt " +
+                "(DNS-Anfragen und Verbindungen in einer Sperrphase: $anzahl, in der Lernzeit höchstens: $bisher, " +
+                "Sperrphase bisher ${n[MINUTEN] ?: OHNE_WERT} min)."
+            Netzbefund.SPERRE_NEU -> "$app hat bei gesperrtem Gerät Domains angesprochen, die vorher nie vorkamen " +
+                "(neu in 24 Stunden: $anzahl)."
+            Netzbefund.DOT -> "$app nutzt eine eigene verschlüsselte DNS-Verbindung (DNS-over-TLS, $dienst, " +
+                "im Stapel: $anzahl) – am Systemresolver und am Privaten DNS vorbei."
+            Netzbefund.DOH_ADRESSE -> "$app verbindet sich ohne vorherige DNS-Anfrage direkt mit einem bekannten " +
+                "DoH-Dienst ($dienst, im Stapel: $anzahl) – eigenes DNS über HTTPS am Systemresolver vorbei."
+            Netzbefund.DOH_NAME -> "$app spricht einen bekannten DoH-Dienst an ($dienst, im Stapel: $anzahl) – " +
+                "vermutlich eigenes DNS über HTTPS (etwa „Sicheres DNS“ im Browser) statt des Systemresolvers."
+            null -> "$app hat ungewohnten Netzverkehr."
         }
     }
 
@@ -570,6 +610,29 @@ object Meldetexte {
     private const val HERABSTUFUNG_TUN: String = "Hast du am Router nichts geändert (etwa WPA3 abgeschaltet): das " +
         "Netz trennen und erst wieder verbinden, wenn es mit der gewohnten Sicherheit erscheint. Ist es dein Netz " +
         "und die Änderung gewollt: in Vigil unter Wächter → WLAN-Sicherheit vertrauen (mit PIN)."
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): die Domains nur auf der Seite Netzverkehr ansehen, die App prüfen/pausieren,
+     * gewolltes Verhalten mit PIN vertrauen.
+     */
+    private const val NETZ_TUN_ZIELE: String = "Die Domains der App zeigt nur Vigil unter Protokoll → Netzverkehr " +
+        "(nie in Meldungen). Passen sie nicht zur App oder kennst du die App nicht: prüfen, pausieren oder " +
+        "deinstallieren (Vigil → Apps). Ist das Verhalten in Ordnung (etwa nach einem Update): unter Wächter → " +
+        "Netzprotokoll-Auswertung der App vertrauen (mit PIN)."
+
+    /** F-Netzprotokoll-Auswertung (1.1.0): Verkehr ohne Zutun – Domains ansehen, App anhalten, Hintergrund kappen. */
+    private const val NETZ_TUN_SPERRE: String = "Unter Protokoll → Netzverkehr siehst du, welche Domains die App " +
+        "anspricht. Sendet eine App ohne Grund im Hintergrund: sie pausieren oder deinstallieren, im Pro-App-Menü " +
+        "(Vigil → Apps) ihre Mobilfunkdaten sperren oder in den Android-Einstellungen ihre Hintergrunddaten " +
+        "einschränken. Ist es gewollt (Messenger, Sicherung): unter Wächter → Netzprotokoll-Auswertung der App " +
+        "vertrauen (mit PIN)."
+
+    /** F-Netzprotokoll-Auswertung (1.1.0): eigenes DNS – Browser legitim, sonst App prüfen; Privates DNS. */
+    private const val NETZ_TUN_DNS: String = "Eine App mit eigenem DNS umgeht das Private DNS und den DNS-Wächter " +
+        "von Vigil. Browser mit „Sicherem DNS“ tun das bewusst – dann in den Browser-Einstellungen „Sicheres DNS“ " +
+        "ausschalten oder unter Wächter → Netzprotokoll-Auswertung der App vertrauen (mit PIN). Kennst du die App " +
+        "nicht: prüfen, pausieren oder deinstallieren (Vigil → Apps). " +
+        "Privates DNS stellst du in Vigil unter Schutz ein."
 
     /**
      * F-Bildschirmübertragung (1.1.0): beenden (Schnelleinstellungen, Kabel), die Entwickleroption prüfen, eine

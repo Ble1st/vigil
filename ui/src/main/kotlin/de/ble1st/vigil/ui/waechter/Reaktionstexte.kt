@@ -106,6 +106,9 @@ object Reaktionstexte {
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.ea_bildschirm_uebertragung
         Ereignisart.WLAN_UNSICHER -> R.string.ea_wlan_unsicher
         Ereignisart.WLAN_ZWILLING -> R.string.ea_wlan_zwilling
+        Ereignisart.NETZ_NEUE_ZIELE -> R.string.ea_netz_neue_ziele
+        Ereignisart.NETZ_BEI_SPERRE -> R.string.ea_netz_bei_sperre
+        Ereignisart.NETZ_DNS_UMGEHUNG -> R.string.ea_netz_dns_umgehung
     }
 
     @StringRes

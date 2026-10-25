@@ -54,11 +54,14 @@ data class WaechterZustand(
      * **Zustand** eines Wächters aus seiner Grundlinie – getrennt vom Ausfall ([ausfall]): offen gemeldete Elemente ⇒
      * WARNUNG (ADB: GEFAHR), keine Grundlinie ⇒ HINWEIS, nicht im Soll ⇒ „aus“, sonst in Ordnung.
      */
+    @Suppress("CyclomaticComplexMethod") // eine Zeile je Sonderfall, die Reihenfolge ist der Vorrang
     fun zustand(w: Waechter): Waechterzustand {
         val l = lage ?: return Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
         val g = l.grundlinien
         return when {
             w !in l.verdrahtet -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_kommt)
+            // F-Netzprotokoll-Auswertung (1.1.0): Zustand aus der Auswertung (eigene Datei), inaktiv mit eigenem Text.
+            w == Waechter.NETZ_AUSWERTUNG -> Netzauswertungsanzeige.zustand(l.netz)
             w in l.aus && w in Waechterlogik.AUTOMATIK_EINSTELLUNG ->
                 Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_aus_einstellung)
             w in l.aus -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_aus)
@@ -181,8 +184,8 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
     /**
      * Eine App der Installer-Herkunft ([paket]) mit frischer PIN als bekannt bestätigen (16.10.2026); seit 1.1.0 auch
      * „vertrauen“ eines Eingriffswerkzeugs (F-Eingriffswerkzeuge), eines Displays (F-Bildschirmübertragung,
-     * [paket] = Schlüssel des Ziels) bzw. eines WLANs (F-WLAN-Wächter, [paket] = `<Netzschlüssel>-<Art>`) – je mit
-     * eigenem Erfolgstext.
+     * [paket] = Schlüssel des Ziels), eines WLANs (F-WLAN-Wächter, [paket] = `<Netzschlüssel>-<Art>`) bzw. einer App
+     * mit offenem Netzbefund (F-Netzprotokoll-Auswertung) – je mit eigenem Erfolgstext.
      */
     fun bestaetigen(w: Waechter, paket: String) {
         if (zustand.value.laeuft) return
@@ -191,6 +194,7 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
             Waechter.EINGRIFFSWERKZEUGE -> R.string.w_ew_vertraut_ok
             Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.w_bu_vertraut_ok
             Waechter.WLAN_SICHERHEIT -> R.string.w_wl_vertraut_ok
+            Waechter.NETZ_AUSWERTUNG -> R.string.w_na_vertraut_ok
             else -> R.string.w_installer_bestaetigt
         }
         fluss.mitPin { pin -> abh.eintragBestaetigen(w, paket, pin) }

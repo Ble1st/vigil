@@ -179,7 +179,25 @@ class NetzverkehrTest {
                 assertTrue(a.domains.size <= Netzverkehr.HOECHST_DOMAINS_JE_APP)
                 assertTrue(a.domains.values.all { it.zuletztMs >= jetzt - Netzverkehr.AUFBEWAHRUNG_MS })
                 assertTrue(a.domains.values.all { it.zuletztMs <= jetzt + tag })
-                assertTrue(a.domains.isNotEmpty() || a.ohneName.isNotEmpty())
+                // F-Netzprotokoll-Auswertung (1.1.0): auch eine App nur mit Verbindungen hat Tageszähler.
+                assertTrue(!a.leer)
+                assertTrue(a.tage.keys.all { it * tag >= jetzt - Netzverkehr.AUFBEWAHRUNG_MS - tag })
             }
         }
+
+    @Test
+    fun `F-Netzprotokoll-Auswertung - jedes Ereignis zaehlt je Tag, erstes Ereignis, Lage beim ersten Sehen`() {
+        val s = Netzverkehr.aufnehmen(
+            Netzverkehrstand(),
+            listOf(verbindung("a", false, jetzt - 5), dns("a", "x.example", jetzt - 3), dns("a", "x.example", jetzt)),
+            jetzt,
+        ) { t -> t < jetzt - 1 }
+        val a = s.apps.getValue("a")
+        assertEquals(3L, a.tage.getValue(jetzt.floorDiv(tag)))
+        assertEquals(jetzt - 5, a.erstmalsMs)
+        assertEquals(true, a.domains.getValue("x.example").erstmalsGesperrt)
+        // Nur eine Verbindung mit Namen: die App ist trotzdem bekannt (Netzprotokoll-Auswertung „zuvor still“).
+        val nur = Netzverkehr.aufnehmen(Netzverkehrstand(), listOf(verbindung("b", false)), jetzt)
+        assertTrue("b" in nur.apps && nur.apps.getValue("b").domains.isEmpty())
+    }
 }

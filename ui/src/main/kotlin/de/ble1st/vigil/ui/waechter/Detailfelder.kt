@@ -11,7 +11,9 @@ import de.ble1st.vigil.kern.ereignis.BAND
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
+import de.ble1st.vigil.kern.ereignis.BISHER
 import de.ble1st.vigil.kern.ereignis.DETAIL
+import de.ble1st.vigil.kern.ereignis.DIENST
 import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.FRIST
@@ -96,6 +98,9 @@ object Detailfelder {
         ANMELDESEITE to R.string.m_feld_anmeldeseite,
         MINDESTSICHERHEIT to R.string.m_feld_mindestsicherheit,
         NETZ to R.string.m_feld_netz,
+        // F-Netzprotokoll-Auswertung (1.1.0): Dienst (Etikett) und Vergleichswert aus Grundlinie bzw. Lernzeit.
+        DIENST to R.string.m_feld_dienst,
+        BISHER to R.string.m_feld_bisher,
         "phase" to R.string.m_feld_phase,
         "reparatur" to R.string.m_feld_reparatur,
         "anlass" to R.string.m_feld_anlass,

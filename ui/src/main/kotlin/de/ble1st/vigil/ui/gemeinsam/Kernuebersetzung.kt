@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.auswertung.Dohdienst
+import de.ble1st.vigil.kern.auswertung.Netzbefund
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldetexte
@@ -88,6 +90,9 @@ object Kernuebersetzung {
             Wlanband.entries.forEach { put(it.text, Wlantexte.band(it)) }
             Wlanstandard.entries.forEach { put(it.text, Wlantexte.standard(it)) }
             Wlanbefund.entries.forEach { put(it.text, Wlantexte.befund(it)) }
+            // F-Netzprotokoll-Auswertung (1.1.0): Etiketten der Nutzlast (`befund`, `dienst`).
+            Netzbefund.entries.forEach { put(it.text, Netzauswertungstexte.befund(it)) }
+            Dohdienst.entries.forEach { put(it.text, Netzauswertungstexte.dienst(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.

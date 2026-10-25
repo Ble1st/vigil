@@ -62,5 +62,6 @@ object Waechtertexte {
         Waechter.SENSOR_BEI_SPERRE -> R.string.w_b_sensor_sperre
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.w_b_bildschirm_uebertragung
         Waechter.WLAN_SICHERHEIT -> R.string.w_b_wlan_sicherheit
+        Waechter.NETZ_AUSWERTUNG -> R.string.w_b_netz_auswertung
     }
 }

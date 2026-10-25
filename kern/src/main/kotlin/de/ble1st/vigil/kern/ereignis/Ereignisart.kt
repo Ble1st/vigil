@@ -7,12 +7,12 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **43 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Die **46 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
  * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
  * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`, `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`,
- * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`, `BILDSCHIRM_UEBERTRAGUNG` und `WLAN_UNSICHER`/`WLAN_ZWILLING`) – genau
- * diese, neue nur mit Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`,
- * Konsist-Regel 4) und einen Erzeuger.
+ * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`, `BILDSCHIRM_UEBERTRAGUNG`, `WLAN_UNSICHER`/`WLAN_ZWILLING` und
+ * `NETZ_NEUE_ZIELE`/`NETZ_BEI_SPERRE`/`NETZ_DNS_UMGEHUNG`) – genau diese, neue nur mit Nutzerentscheidung. Jede hat
+ * eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -150,6 +150,28 @@ enum class Ereignisart(
      * um [NETZ].
      */
     WLAN_ZWILLING(Meldestufe.GEFAHR, listOf(BEFUND, SICHERHEIT), schluessel = listOf(BEFUND), fein = listOf(NETZ)),
+
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** eine App spricht nach der Grundlinie viele neue registrierbare Domains an
+     * (HINWEIS), eine zuvor stille App sendet erstmals (WARNUNG) oder baut auffällig viele Verbindungen ohne DNS-Namen
+     * auf (HINWEIS) – `kern/waechter/NetzauswertungWaechter`. [PAKET] und [BEFUND] (festes Etikett) bilden den
+     * Entprell-Schlüssel; die Nutzlast nennt nur Zähler ([ANZAHL], [BISHER]) – **nie** Hostname, Adresse oder Port.
+     */
+    NETZ_NEUE_ZIELE(Meldestufe.HINWEIS, listOf(PAKET, BEFUND)),
+
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** eine App hat bei gesperrtem Gerät deutlich mehr Verkehr als in der
+     * Lernzeit bzw. spricht neue Domains zuerst bei Sperre an – WARNUNG. Schlüssel wie [NETZ_NEUE_ZIELE]; Zähler
+     * [ANZAHL], [BISHER], Dauer der Sperrphase [MINUTEN].
+     */
+    NETZ_BEI_SPERRE(Meldestufe.WARNUNG, listOf(PAKET, BEFUND)),
+
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** eine App nutzt eigenes DNS am Systemresolver vorbei – DNS-over-TLS bzw.
+     * DoH über die feste Adresse eines bekannten Dienstes (WARNUNG) oder DoH über dessen Namen (HINWEIS). [PAKET] und
+     * [BEFUND] bilden den Entprell-Schlüssel, verfeinert um [DIENST] (Etikett aus fester Liste).
+     */
+    NETZ_DNS_UMGEHUNG(Meldestufe.WARNUNG, listOf(PAKET, BEFUND), fein = listOf(DIENST)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -278,3 +300,15 @@ const val MINDESTSICHERHEIT: String = "mindestsicherheit"
  * nur, wenn Android den Namen herausgibt (ohne Standortrecht nie). Nie der Name selbst.
  */
 const val NETZ: String = "netz"
+
+/**
+ * F-Netzprotokoll-Auswertung (1.1.0): lesbares Etikett eines bekannten DNS-Dienstes (`Dohdienst.text`: „Cloudflare“,
+ * „Quad9“, „unbekannter Dienst“ …) – nie eine Adresse oder ein Hostname.
+ */
+const val DIENST: String = "dienst"
+
+/**
+ * F-Netzprotokoll-Auswertung (1.1.0): Vergleichswert aus der Grundlinie bzw. Lernzeit (Domains in der Grundlinie,
+ * höchstens je Sperrphase, Schnitt je Tag) – eine Zahl.
+ */
+const val BISHER: String = "bisher"

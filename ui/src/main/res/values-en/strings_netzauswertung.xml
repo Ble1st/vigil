@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Netzprotokoll-Auswertung (1.1.0): network log analysis watchdog – titles, notifications, labels, detail page -->
+<resources>
+    <string name="kt_w_netz_auswertung">Network log analysis</string>
+    <string name="w_b_netz_auswertung">Analyses the network log (Expert) and reports unusual behaviour per app: many new destinations after the baseline, the first network traffic of a previously silent app, much more traffic while the device is locked, and its own DNS bypassing the system resolver (DNS over TLS, known DoH services). Notifications never name domains, addresses or ports – only the Network traffic page shows the domains.</string>
+    <string name="kt_mt_netz_neue_ziele">New network destinations of an app</string>
+    <string name="kt_mt_netz_bei_sperre">Network traffic while locked</string>
+    <string name="kt_mt_netz_dns_umgehung">DNS bypassing the system resolver</string>
+    <string name="ea_netz_neue_ziele">New network destinations of an app</string>
+    <string name="ea_netz_bei_sperre">Network traffic while locked</string>
+    <string name="ea_netz_dns_umgehung">DNS bypassing the system resolver</string>
+
+    <!-- Labels of the payload `befund` -->
+    <string name="na_bf_neue_ziele">new destinations after the baseline</string>
+    <string name="na_bf_stille_app">first network traffic of a previously silent app</string>
+    <string name="na_bf_ohne_namen">many connections without DNS names</string>
+    <string name="na_bf_sperre_anstieg">much more traffic while locked</string>
+    <string name="na_bf_sperre_neu">new destinations first seen while locked</string>
+    <string name="na_bf_dot">DNS over TLS</string>
+    <string name="na_bf_doh_adresse">known DoH service via a fixed address</string>
+    <string name="na_bf_doh_name">known DoH service</string>
+
+    <!-- Labels of the payload `dienst` -->
+    <string name="na_d_google">Google Public DNS</string>
+    <string name="na_d_cloudflare">Cloudflare</string>
+    <string name="na_d_quad9">Quad9</string>
+    <string name="na_d_opendns">OpenDNS</string>
+    <string name="na_d_adguard">AdGuard DNS</string>
+    <string name="na_d_nextdns">NextDNS</string>
+    <string name="na_d_cleanbrowsing">CleanBrowsing</string>
+    <string name="na_d_dns_sb">DNS.SB</string>
+    <string name="na_d_mullvad">Mullvad DNS</string>
+    <string name="na_d_controld">Control D</string>
+    <string name="na_d_dns4eu">DNS4EU</string>
+    <string name="na_d_unbekannt">unknown service</string>
+
+    <!-- Detections and levels -->
+    <string name="na_e_neue_ziele">New destinations</string>
+    <string name="na_e_bei_sperre">Traffic while locked</string>
+    <string name="na_e_dns_umgehung">DNS bypass</string>
+    <string name="na_e_ohne_namen">Connections without DNS names</string>
+    <string name="na_s_hinweis">notice</string>
+    <string name="na_s_warnung">warning</string>
+    <string name="na_s_gefahr">danger</string>
+
+    <!-- Notification texts -->
+    <string name="mx_na_neue_ziele">In the last 24 hours, domains that were not in the baseline were contacted by %1$s (new: %2$s, in the baseline: %3$s).</string>
+    <string name="mx_na_stille_app">%1$s had no network traffic during the learning phase and is now connecting (DNS queries and connections in the batch: %2$s).</string>
+    <string name="mx_na_ohne_namen">%1$s is making unusually many connections without DNS names to built-in addresses today (today: %2$s, usually on average: %3$s per day).</string>
+    <string name="mx_na_sperre_anstieg">Much more traffic than usual from %1$s while the device was locked (DNS queries and connections in one lock phase: %2$s, at most during learning: %3$s, lock phase so far %4$s min).</string>
+    <string name="mx_na_sperre_neu">While the device was locked, domains that never appeared before were contacted by %1$s (new within 24 hours: %2$s).</string>
+    <string name="mx_na_dot">Own encrypted DNS connection by %1$s (DNS over TLS, %2$s, in the batch: %3$s) – bypassing the system resolver and private DNS.</string>
+    <string name="mx_na_doh_adresse">Direct connection by %1$s to a known DoH service without a prior DNS query (%2$s, in the batch: %3$s) – its own DNS over HTTPS, bypassing the system resolver.</string>
+    <string name="mx_na_doh_name">%1$s contacted a known DoH service (%2$s, in the batch: %3$s) – probably its own DNS over HTTPS (such as “Secure DNS” in a browser) instead of the system resolver.</string>
+    <string name="mx_na_unbekannt">%1$s had unusual network traffic.</string>
+    <string name="mx_tun_netz_neue_ziele">Only Vigil shows the domains of the app, under Log → Network traffic (never in notifications). If they do not fit the app or you do not know the app: check, pause or uninstall it (Vigil → Apps). If the behaviour is fine (for example after an update): trust the app under Watchdogs → Network log analysis (with PIN).</string>
+    <string name="mx_tun_netz_bei_sperre">Under Log → Network traffic you can see which domains the app contacts. If an app sends in the background for no reason: pause or uninstall it, block its mobile data in the per-app menu (Vigil → Apps) or restrict its background data in the Android settings. If it is intended (messenger, backup): trust the app under Watchdogs → Network log analysis (with PIN).</string>
+    <string name="mx_tun_netz_dns">An app with its own DNS bypasses private DNS and the DNS watchdog of Vigil. Browsers with “Secure DNS” do this on purpose – then switch off “Secure DNS” in the browser settings or trust the app under Watchdogs → Network log analysis (with PIN). If you do not know the app: check, pause or uninstall it (Vigil → Apps). You set up private DNS in Vigil under Protection.</string>
+
+    <!-- Notification detail: fields -->
+    <string name="m_feld_dienst">Service</string>
+    <string name="m_feld_bisher">Comparison value (baseline)</string>
+
+    <!-- State -->
+    <string name="w_zustand_na_aus_soll">inactive – network log off (Expert)</string>
+    <string name="w_zustand_na_aus_aufzeichnen">inactive – “Record domains” off</string>
+    <string name="w_zustand_na_lernt">learning – no baseline yet</string>
+    <string name="w_zustand_na_ok">nothing unusual (7 days)</string>
+    <plurals name="w_zustand_na_auffaellig">
+        <item quantity="one">%d app with findings (7 days)</item>
+        <item quantity="other">%d apps with findings (7 days)</item>
+    </plurals>
+    <plurals name="w_zustand_na_hinweise">
+        <item quantity="one">%d app with notices (7 days)</item>
+        <item quantity="other">%d apps with notices (7 days)</item>
+    </plurals>
+
+    <!-- Detail page -->
+    <string name="w_na_aus_soll_titel">Analysis inactive</string>
+    <string name="w_na_aus_soll">The network log (Expert) is off – without it Android delivers no data. Switch it on under Protection → Network log (with PIN); Vigil then learns for 7 days, or you set the baseline on the Network traffic page.</string>
+    <string name="w_na_zu_richtlinie">Switch on the network log (Expert)</string>
+    <string name="w_na_aus_aufzeichnen_titel">Analysis inactive</string>
+    <string name="w_na_aus_aufzeichnen">“Record domains” is off – Vigil stores nothing from the network log and therefore cannot analyse anything. Switch it on on the Network traffic page (with PIN).</string>
+    <string name="w_na_zu_schalter">Go to the Network traffic page (switch)</string>
+    <string name="w_na_stand_titel">Status</string>
+    <string name="w_na_grundlinie_hand">Baseline since %1$s (set with PIN)</string>
+    <string name="w_na_grundlinie_auto">Baseline since %1$s (set automatically after the learning phase)</string>
+    <string name="w_na_lernphase">Learning phase – baseline automatically from %1$s</string>
+    <string name="w_na_lernphase_offen">The learning phase starts with the first batch.</string>
+    <string name="w_na_sperre_lernt">“Traffic while locked” is still learning until %1$s.</string>
+    <string name="w_na_letzter">Last batch: %1$s</string>
+    <string name="w_na_letzter_keiner">No batch yet – Android delivers it after about 1.5 hours or 1200 events.</string>
+    <plurals name="w_na_apps">
+        <item quantity="one">%d app observed</item>
+        <item quantity="other">%d apps observed</item>
+    </plurals>
+    <plurals name="w_na_lernzeit_app">
+        <item quantity="one">New apps learn for %d day before “new destinations” and “traffic while locked” report.</item>
+        <item quantity="other">New apps learn for %d days before “new destinations” and “traffic while locked” report.</item>
+    </plurals>
+    <plurals name="w_na_offen_titel">
+        <item quantity="one">Open findings (%d day)</item>
+        <item quantity="other">Open findings (%d days)</item>
+    </plurals>
+    <string name="w_na_offen_keine">No open findings.</string>
+    <string name="w_na_befund_zeile">%1$s · %2$s · %3$s · %4$d×</string>
+    <string name="w_na_vertrauen">Trust this app (with PIN)</string>
+    <string name="w_na_vertrauen_hinweis">Trust applies to the detections shown and only as long as the app is signed with the same key; a new detection reports again.</string>
+    <string name="w_na_vertraut_titel">Trusted apps</string>
+    <string name="w_na_vertraut_keine">No app trusted.</string>
+    <string name="w_na_vertraut_eintrag">%1$s – %2$s</string>
+    <string name="w_na_vertraut_ok">App trusted.</string>
+    <string name="w_na_tun_titel">What to do</string>
+    <string name="w_na_tun">Only the Network traffic page shows which domains an app contacts (never a notification). If that does not fit the app: check and pause or uninstall it. Against a DNS bypass, private DNS only helps for apps that use the system resolver – the DNS watchdog of Vigil checks the chosen provider.</string>
+    <string name="w_na_zu_netzverkehr">Open network traffic (domains per app)</string>
+    <string name="w_na_zu_apps">Open apps (check, pause)</string>
+    <string name="w_na_zu_dns">Set up private DNS</string>
+    <string name="w_na_grenzen_titel">Limits</string>
+    <string name="w_na_grenze_verzoegert">Delayed: Android delivers the network log only after about 1.5 hours or 1200 events – notifications come correspondingly later.</string>
+    <string name="w_na_grenze_sichtbar">Only DNS queries via the system resolver and TCP connections are visible. Vigil does not see UDP, QUIC/HTTP3 (including DNS over HTTPS with HTTP/3), DNS over QUIC or an app’s own DNS queries via UDP 53 – Chrome, for example, resolves names itself via UDP without private DNS.</string>
+    <string name="w_na_grenze_vpn">Behind a VPN, Vigil only sees the VPN app, not the apps behind it.</string>
+    <string name="w_na_grenze_liste">The list of DNS services is fixed and incomplete; Vigil does not recognise smaller or private resolvers.</string>
+    <string name="w_na_grenze_bewertung">Vigil does not rate domains – no reputation list, no cloud: “new” only means “not seen before”.</string>
+    <string name="w_na_grenze_sperre">Locked only counts what Vigil knows for sure (screen off until unlocking, supplemented by the unlock history); unclear times do not count. “Traffic while locked” learns for 7 days from the first analysis.</string>
+    <string name="w_na_grenze_fenster">Vigil keeps domains and counters for at most 30 days; an app that was silent for longer then counts as new. “Previously silent app” can only be shown while the start of the learning phase is within that window.</string>
+    <string name="w_na_grenze_root">With root, the network log can be bypassed or forged (see the Tampering tools watchdog).</string>
+
+    <!-- Network traffic page: markers per app and domain -->
+    <string name="nv_befunde">Unusual: %1$s</string>
+    <string name="nv_erstmals_gesperrt">first seen while locked</string>
+    <string name="nv_umgehung_titel">DNS bypass</string>
+    <string name="nv_umgehung_zeile">%1$s · %2$s · last %3$s · %4$d×</string>
+    <string name="nv_umgehung_grundlinie">known in the baseline – shown only</string>
+    <string name="nv_umgehung_gemeldet">reported</string>
+    <string name="nv_umgehung_offen">not reported yet</string>
+    <string name="nv_sperre_titel">Traffic while locked</string>
+    <string name="nv_sperre_zeile">At most %1$d in one lock phase (learning), last %2$d.</string>
+    <string name="nv_vertraut">Trusted: %1$s</string>
+</resources>

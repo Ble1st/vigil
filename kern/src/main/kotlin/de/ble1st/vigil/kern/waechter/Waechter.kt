@@ -228,4 +228,13 @@ enum class Waechter(val titel: String) {
      * Meldung je Verbindung und je Netz bzw. Sicherheitsart in 24 h, Flattern ≤ 10 s zählt einmal.
      */
     WLAN_SICHERHEIT("WLAN-Sicherheit"),
+
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** Auffälligkeiten aus dem Netzprotokoll #58 (Experte `network_logging`,
+     * Schalter „Domains aufzeichnen“), ausgewertet im Stapelpfad (`Netzdienst` → `NetzauswertungWaechter.stapel`) –
+     * neue Ziele nach der Grundlinie und erster Verkehr einer stillen App (`NETZ_NEUE_ZIELE`), Verkehr bei Sperre
+     * (`NETZ_BEI_SPERRE`), DNS am Systemresolver vorbei (`NETZ_DNS_UMGEHUNG`). Meldungen nennen nie Hostnamen, Adressen
+     * oder Ports. Je App und Erkennung höchstens eine Meldung in 24 h; Vertrauen je App mit PIN.
+     */
+    NETZ_AUSWERTUNG("Netzprotokoll-Auswertung"),
 }

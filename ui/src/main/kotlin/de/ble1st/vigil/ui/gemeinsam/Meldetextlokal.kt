@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui.gemeinsam
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.auswertung.Netzbefund
 import de.ble1st.vigil.kern.ereignis.ANMELDESEITE
 import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
@@ -10,6 +11,8 @@ import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
+import de.ble1st.vigil.kern.ereignis.BISHER
+import de.ble1st.vigil.kern.ereignis.DIENST
 import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
@@ -125,6 +128,36 @@ object Meldetextlokal {
             // F-WLAN-Wächter (1.1.0): dieselben Sätze wie `Meldetexte.wlantext`/`zwillingstext`, aus Ressourcen.
             Ereignisart.WLAN_UNSICHER -> wlantext(n, t)
             Ereignisart.WLAN_ZWILLING -> zwillingstext(n, t, kern)
+            // F-Netzprotokoll-Auswertung (1.1.0): dieselben Sätze wie `Meldetexte.netztext`, aus Ressourcen.
+            Ereignisart.NETZ_NEUE_ZIELE, Ereignisart.NETZ_BEI_SPERRE, Ereignisart.NETZ_DNS_UMGEHUNG ->
+                netztext(n, app, t, kern)
+        }
+    }
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): ein Satz je Befund mit App, Zählern und Dienst (übersetzt) – deutsch wörtlich
+     * `Meldetexte.netztext`; fehlende Werte „–“.
+     */
+    private fun netztext(
+        n: Map<String, String>,
+        app: String,
+        t: (Int, Array<out Any>) -> String,
+        kern: (String) -> String,
+    ): String {
+        val anzahl = n[ANZAHL] ?: Meldetexte.OHNE_WERT
+        val bisher = n[BISHER] ?: Meldetexte.OHNE_WERT
+        val dienst = n[DIENST]?.let(kern) ?: Meldetexte.OHNE_WERT
+        val minuten = n[MINUTEN] ?: Meldetexte.OHNE_WERT
+        return when (Netzbefund.ausText(n[BEFUND])) {
+            Netzbefund.NEUE_ZIELE -> t(R.string.mx_na_neue_ziele, arrayOf(app, anzahl, bisher))
+            Netzbefund.STILLE_APP -> t(R.string.mx_na_stille_app, arrayOf(app, anzahl))
+            Netzbefund.OHNE_NAMEN -> t(R.string.mx_na_ohne_namen, arrayOf(app, anzahl, bisher))
+            Netzbefund.SPERRE_ANSTIEG -> t(R.string.mx_na_sperre_anstieg, arrayOf(app, anzahl, bisher, minuten))
+            Netzbefund.SPERRE_NEU -> t(R.string.mx_na_sperre_neu, arrayOf(app, anzahl))
+            Netzbefund.DOT -> t(R.string.mx_na_dot, arrayOf(app, dienst, anzahl))
+            Netzbefund.DOH_ADRESSE -> t(R.string.mx_na_doh_adresse, arrayOf(app, dienst, anzahl))
+            Netzbefund.DOH_NAME -> t(R.string.mx_na_doh_name, arrayOf(app, dienst, anzahl))
+            null -> t(R.string.mx_na_unbekannt, arrayOf(app))
         }
     }
 
@@ -286,6 +319,9 @@ object Meldetextlokal {
         } else {
             R.string.mx_tun_wlan_zwilling
         }
+        Ereignisart.NETZ_NEUE_ZIELE -> R.string.mx_tun_netz_neue_ziele
+        Ereignisart.NETZ_BEI_SPERRE -> R.string.mx_tun_netz_bei_sperre
+        Ereignisart.NETZ_DNS_UMGEHUNG -> R.string.mx_tun_netz_dns
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */

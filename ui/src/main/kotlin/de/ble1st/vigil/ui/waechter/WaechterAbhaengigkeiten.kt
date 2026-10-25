@@ -35,6 +35,8 @@ data class Waechterlage(
     val netzwegAusgesetzt: Boolean = false,
     /** #67 Ausweg-Bewerter (M6 Dl. 3): Zustand je Ausweg; `null` = nicht gelesen. */
     val auswege: de.ble1st.vigil.kern.waechter.Auswegbefund? = null,
+    /** F-Netzprotokoll-Auswertung (1.1.0): Lage des Wächters aus `netzverkehr.json`; `null` = nicht gelesen. */
+    val netz: Netzauswertungslage? = null,
 )
 
 /** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */

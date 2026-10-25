@@ -98,6 +98,9 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
 
     private val herkunft = SimulatorHerkunft(context.packageName, ::umgebung)
 
+    /** F-Netzprotokoll-Auswertung (1.1.0): der echte Wächter gegen eine Kopie des Stands im Speicher. */
+    private val netz = SimulatorNetz(context.packageName, ::umgebung)
+
     /** Einen Fall auslösen; Ergebnis als eine Zeile (auch im Logcat, Tag `VigilDebug`). */
     fun ausloesen(art: Ereignisart): String {
         eingespeist = null
@@ -157,6 +160,9 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         // F-WLAN-Wächter (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
         Ereignisart.WLAN_UNSICHER -> herkunft.wlan(zwilling = false)
         Ereignisart.WLAN_ZWILLING -> herkunft.wlan(zwilling = true)
+        // F-Netzprotokoll-Auswertung (1.1.0): echter Wächter, Stand-Kopie und erfundener Stapel (SimulatorNetz).
+        Ereignisart.NETZ_NEUE_ZIELE, Ereignisart.NETZ_BEI_SPERRE, Ereignisart.NETZ_DNS_UMGEHUNG ->
+            netz.fall(art) ?: "nicht simulierbar"
         // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
         else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }

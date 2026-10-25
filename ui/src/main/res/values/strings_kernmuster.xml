@@ -744,4 +744,18 @@
     <string name="km_wl_unlesbar">WLAN-Verbindungen nicht lesbar</string>
     <string name="km_wl_woche">Unsichere WLAN-Verbindungen der letzten 7 Tage: %1$s</string>
     <string name="km_wl_woche_unbekannt">%1$s× ohne bekannte Lage</string>
+    <!-- F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen, Wochenbericht-Zeile -->
+    <string name="km_na_inaktiv_soll">Auswertung inaktiv – Netzprotokoll aus (Experte)</string>
+    <string name="km_na_inaktiv_aufzeichnen">Auswertung inaktiv – Domains aufzeichnen aus</string>
+    <string name="km_na_lernphase">Lernphase – noch keine Grundlinie</string>
+    <string name="km_na_keine">Keine offenen Befunde</string>
+    <string name="km_na_soll_unlesbar">Netzprotokoll-Einstellung nicht lesbar</string>
+    <string name="km_na_unlesbar">Netzverkehr nicht lesbar</string>
+    <string name="km_na_nicht_schreibbar">Netzverkehr nicht schreibbar</string>
+    <string name="km_na_vertraut">Netzverkehr der App vertraut (%1$s): %2$s</string>
+    <string name="km_na_woche">Auffälliger Netzverkehr der letzten 7 Tage (%1$s)</string>
+    <string name="km_na_woche_ziele">Apps mit neuen Zielen: %1$s</string>
+    <string name="km_na_woche_sperre">Apps mit Verkehr bei Sperre: %1$s</string>
+    <string name="km_na_woche_dns">Apps mit DNS-Umgehung: %1$s</string>
+    <string name="km_na_woche_ohne">Apps mit vielen Verbindungen ohne DNS-Namen: %1$s</string>
 </resources>

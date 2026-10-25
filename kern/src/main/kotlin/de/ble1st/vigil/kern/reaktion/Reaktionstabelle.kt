@@ -26,6 +26,9 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.KENNUNG_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KONTO_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.LEIHNUTZER
 import de.ble1st.vigil.kern.ereignis.Ereignisart.MIKROFON_BEI_SPERRE
+import de.ble1st.vigil.kern.ereignis.Ereignisart.NETZ_BEI_SPERRE
+import de.ble1st.vigil.kern.ereignis.Ereignisart.NETZ_DNS_UMGEHUNG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.NETZ_NEUE_ZIELE
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NOTFALL_PIN
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NUTZER_CA_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT
@@ -58,7 +61,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 43 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 46 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -98,6 +101,12 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  *   verbindet nicht mehr) bzw. `add_wifi_config_locked` („Keine neuen WLANs“) über den einen Änderungspfad, und
  *   „WLAN aus“ (`AndroidFunk`). Kein Paket (das Netz ist keine App), Sperren und Neustart trennen kein WLAN; ungefragt
  *   soll Vigil das Café-WLAN des Nutzers nicht abschalten.
+ * * **F-Netzprotokoll-Auswertung (1.1.0):** `NETZ_NEUE_ZIELE`, `NETZ_BEI_SPERRE`, `NETZ_DNS_UMGEHUNG` die volle Menge
+ *   **mit** Paket wie Eingriffswerkzeuge – Pausieren hält eine sendende App sofort an (über den bestehenden Paketpfad,
+ *   Prüfstelle L3), Rechte entziehen begrenzt, was sie mitschicken kann. Standard nur Melden: neue Ziele sind meist ein
+ *   Update, ein Browser mit „Sicherem DNS“ ist legitim – ungefragt soll Vigil keine App anhalten. Eine eigene Aktion
+ *   „Mobilfunkdaten sperren“ (`Auftrag.Mobildaten`) gibt es bewusst nicht: sie ließe WLAN offen, bräuchte eine eigene
+ *   Rücknahme und eine neue Aktion im Reaktionsmodell (Plan §4.3) – sie bleibt im Pro-App-Menü (PIN).
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -136,7 +145,9 @@ object Reaktionstabelle {
         // 16.10.2026: Herkunft und Tracker tragen ein Paket (Pausieren/Rechte wählbar), die Kopplung nicht.
         // F-Eingriffswerkzeuge (1.1.0): das Werkzeug ist eine App (Pausieren/Rechte wählbar), das Anzeichen
         // (Systembau, ohne Paket) nur die Grundmenge wie die Entwarnung der Rufumleitung.
-        INSTALLER_AUFFAELLIG, TRACKER_NEU, EINGRIFFSWERKZEUG -> MIT_PAKET
+        // F-Netzprotokoll-Auswertung (1.1.0): die auffällige App ist bekannt (Pausieren/Rechte wählbar).
+        INSTALLER_AUFFAELLIG, TRACKER_NEU, EINGRIFFSWERKZEUG, NETZ_NEUE_ZIELE, NETZ_BEI_SPERRE, NETZ_DNS_UMGEHUNG,
+        -> MIT_PAKET
         BLUETOOTH_KOPPLUNG, RUFUMLEITUNG_AN -> VOLL
         RUFUMLEITUNG_AUS, EINGRIFF_INDIZ -> GRUND
         // F-Kamera/Mikrofon bei Sperre (1.1.0): die App ist unbekannt (keine Paket-Reaktion); Sperren hilft nicht –
@@ -157,7 +168,7 @@ object Reaktionstabelle {
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
         RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ, KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE,
-        BILDSCHIRM_UEBERTRAGUNG, WLAN_UNSICHER, WLAN_ZWILLING,
+        BILDSCHIRM_UEBERTRAGUNG, WLAN_UNSICHER, WLAN_ZWILLING, NETZ_NEUE_ZIELE, NETZ_BEI_SPERRE, NETZ_DNS_UMGEHUNG,
         -> setOf(Reaktion(MELDEN))
     }
 

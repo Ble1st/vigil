@@ -1,13 +1,17 @@
 package de.ble1st.vigil
 
 import android.content.Context
+import android.util.Log
+import de.ble1st.vigil.kern.auswertung.Netzauswertung
 import de.ble1st.vigil.kern.auswertung.Netzverkehr
 import de.ble1st.vigil.kern.auswertung.Netzverkehrstand
 import de.ble1st.vigil.kern.modell.KatalogId
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
+import de.ble1st.vigil.kern.waechter.Netzbereitschaft
 import de.ble1st.vigil.ui.protokoll.Netzverkehrlage
+import de.ble1st.vigil.ui.waechter.Netzauswertungslage
 import de.ble1st.vigil.waechter.Paketlage
 
 /**
@@ -16,7 +20,9 @@ import de.ble1st.vigil.waechter.Paketlage
  * wirksam ist (Standard: an, solange `network_logging` im Soll steht; unlesbares Soll ⇒ aus, lieber nichts
  * speichern). [pflegen] beschneidet im 6-h-Lauf auf das Fenster (30 Tage, Obergrenzen) und setzt die
  * automatische Grundlinie nach der Lernphase. **Kein Ereignis je Domain** (zu laut), keine Domain im Log oder
- * Protokoll – Logzeilen nennen nur Zahlen.
+ * Protokoll – Logzeilen nennen nur Zahlen. **F-Netzprotokoll-Auswertung (1.1.0):** ist die Auswertung wirksam
+ * ([bereitschaft]), geht der Stapel an den Wächter `NETZ_AUSWERTUNG` (`Dienste.netzauswertung`), der zählt und je App
+ * und Erkennung zusammengefasst meldet – nur Pakete, Etiketten und Zähler, nie Domains, Adressen oder Ports.
  */
 class Netzverkehrdienst(private val d: Dienste, app: Context) {
     private val pakete = Paketlage(app)
@@ -24,8 +30,26 @@ class Netzverkehrdienst(private val d: Dienste, app: Context) {
     /** `network_logging` im Soll; `null` = Soll nicht lesbar. */
     fun imSoll(): Boolean? = runCatching { NETZPROTOKOLL_ID in d.daten.soll.lesen().ids }.getOrNull()
 
-    /** Einen Stapel zählen (Strang); liefert eine Logzeile ohne Domains. */
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** Soll und Schalter „Domains aufzeichnen“ für den Wächter; `null` = Soll
+     * nicht lesbar. Unlesbare Auswertung ⇒ Standard des Schalters (an, wenn im Soll).
+     */
+    fun bereitschaft(): Netzbereitschaft? {
+        val soll = imSoll() ?: return null
+        val stand = d.daten.netzverkehr.lesen().getOrNull() ?: Netzverkehrstand()
+        return Netzbereitschaft(soll, Netzverkehr.aufzeichnen(stand, soll))
+    }
+
+    /**
+     * Einen Stapel zählen (Strang); liefert eine Logzeile ohne Domains. **F-Netzprotokoll-Auswertung (1.1.0):** ist die
+     * Auswertung wirksam, zählt und bewertet der Wächter den Stapel in **einem** Schritt (dieselbe Datei, ein
+     * Schreiben vor den Meldungen); sonst wie bisher nur zählen.
+     */
+    @Suppress("ReturnCount") // ausgewertet, Aufzeichnung aus, gezählt
     fun aufnehmen(neu: List<Netzeintrag>): String {
+        val bericht = runCatching { d.netzauswertung.stapel(neu) }
+            .onFailure { Log.w(TAG, "Netzprotokoll-Auswertung: ${it.javaClass.simpleName}") }.getOrNull()
+        if (bericht != null) return "Netzverkehr: ${bericht.text}"
         val jetzt = d.uhr.wandMs()
         val alt = d.daten.netzverkehr.lesen().getOrNull() ?: Netzverkehrstand()
         if (!Netzverkehr.aufzeichnen(alt, imSoll() == true)) return "Netzverkehr: Aufzeichnung aus"
@@ -76,6 +100,31 @@ class Netzverkehrdienst(private val d: Dienste, app: Context) {
         )
     }
 
+    /**
+     * **F-Netzprotokoll-Auswertung (1.1.0):** Lage des Wächters für die Wächter-Seite – Soll, Schalter und die Zahlen
+     * der Auswertung (offene Befunde, Vertrauen, Lernzeiten; nie Domains), dazu die App-Namen der genannten Pakete.
+     */
+    fun auswertungslage(): Netzauswertungslage {
+        val soll = imSoll()
+        val stand = d.daten.netzverkehr.lesen().getOrNull()
+        val jetzt = d.uhr.wandMs()
+        val bilanz = stand?.let { Netzauswertung.bilanz(it, jetzt) }
+        val genannt = bilanz?.let { it.offen.keys + it.vertraut.keys }.orEmpty().filter { it != Netzverkehr.OHNE_PAKET }
+        return Netzauswertungslage(
+            imSoll = soll,
+            aufzeichnen = Netzverkehr.aufzeichnen(stand ?: Netzverkehrstand(), soll == true),
+            bilanz = bilanz,
+            namen = genannt.associateWith(::anzeigename).filter { (p, n) -> n != p },
+            jetztMs = jetzt,
+        )
+    }
+
+    /** Anzeigename eines Schlüssels (gemeinsame UID: das vertretende Paket). */
+    private fun anzeigename(schluessel: String): String {
+        val gemeinsam = pakete.uidPakete(schluessel)?.let { pakete.anzeigeReihenfolge(schluessel, it) }
+        return pakete.name(gemeinsam?.first() ?: schluessel)
+    }
+
     /** Grundlinie jetzt (nach bestandener PIN aufrufen); Zeile SICHERHEIT ohne Domains. */
     fun grundlinieSetzen(herkunft: String): Result<Netzverkehrstand> {
         val jetzt = d.uhr.wandMs()
@@ -96,6 +145,7 @@ class Netzverkehrdienst(private val d: Dienste, app: Context) {
     }
 
     companion object {
+        private const val TAG = "Vigil"
         val NETZPROTOKOLL_ID: KatalogId = KatalogId("network_logging")
     }
 }

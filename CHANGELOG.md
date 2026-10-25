@@ -296,6 +296,65 @@ Auslöser dort ist das offene „AndroidWifi“ (`svc wifi disable`/`enable`), d
   Wochenbericht, deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 43, `EreignisTest`,
   `MeldetexteTest`, `M5SeitenTest`.
 
+### Funktion „Netzprotokoll-Auswertung“ (Vorschlag Nr. 2) – neuer Wächter `NETZ_AUSWERTUNG`
+
+Teilbericht mit Rechercheergebnis (AOSP-Quellen, Chromium, Anbieter-Dokumentation), Begründungen, Grenzen und
+Prüfanweisungen: `docs/changelog-teile/1.1.0-netzauswertung.md`. Am Emulator **noch nicht** geprüft; echte Auslöser
+dort sind DNS-Anfragen der Shell (`adb shell ping -c 1 <name>`) und `adb shell dpm force-network-logs` (liefert den
+Stapel sofort), Lernzeiten und Sperrlagen ergänzen Debug-Befehle. Der E-14a-Punkt „kein Wächter, keine Ereignisart“ ist
+für diese Funktion aufgehoben (Nutzerauftrag), alles Übrige an E-14/E-14a gilt unverändert.
+
+- **Zweck:** wertet das Netzprotokoll #58 (Experte) aus und **meldet** Auffälligkeiten je App, statt nur die Domains
+  zu zeigen – ohne je einen Hostnamen, eine Adresse oder einen Port in Ereignis, Mitteilung oder Wochenbericht.
+- **Recherche:** DNS-Ereignisse kommen aus netd/DnsResolver mit der UID der anfragenden App (auch hinter Privatem
+  DNS); Verbindungen nur für TCP über `libnetd_client` (UDP/QUIC/eigenes UDP-53-DNS unsichtbar); der Systemresolver
+  verbindet sich für DoT direkt (`DnsTlsSocket::tcpConnect`) und erzeugt **nie** ein Verbindungs-Ereignis, der
+  NetworkStack (`android.uid.networkstack:1073`) nur DNS-Ereignisse für die Prüfung des Privaten DNS – beide
+  ausgenommen. Stapel ≤ 1200 Ereignisse oder 90 min; ein abgeholter Stapel kommt 5 min lang noch einmal, nach einem
+  Neustart beginnen die Token neu. `dpm force-network-logs` ist für die Shell erlaubt (10 s Drossel). Chrome hat als
+  Gerät mit Device Owner kein DoH und löst ohne Privates DNS selbst über UDP auf; Firefox löst den TRR-Namen über den
+  Systemresolver auf. Feste Liste der DoH-/DoT-Dienste mit Quellen (Google, Cloudflare, Quad9, OpenDNS, AdGuard,
+  NextDNS, CleanBrowsing, DNS.SB, Mullvad, Control D, DNS4EU).
+- **Erkennungen** (`kern/auswertung/Netzauswertung.kt`, rein): ≥ 5 neue registrierbare Domains (eTLD+1, feste
+  Suffixliste statt Public Suffix List) in 24 h nach Grundlinie und 3 Tagen Lernzeit der App ⇒ HINWEIS (Browser
+  ausgenommen); eine vor der Lernphase installierte, im Fenster stille Nutzer-App sendet ⇒ WARNUNG; Ereignisse einer
+  Sperrphase ≥ max(20, 5× Lernwert) nach 7 Tagen Lernzeit ⇒ WARNUNG; ≥ 2 neue Domains zuerst bei Sperre ⇒ WARNUNG;
+  Port 853 ⇒ WARNUNG; 443 zu einer DoH-Adresse ohne DNS-Anfrage ⇒ WARNUNG; DoH-Name ⇒ HINWEIS (Browser auch bei fester
+  Adresse nur so); optional heute ≥ 50 und 10× so viele Verbindungen ohne DNS-Namen ⇒ HINWEIS. „Nachts“ bewusst
+  weggelassen (rauscharm nur mit Sperre, die schon zählt). TOFU der DNS-Etiketten bis max(Grundlinie, Beginn + 24 h),
+  je Etikett eine Meldung.
+- **Sperrverlauf** (`kern/auswertung/Sperrverlauf.kt`, `app/Sperrverlaufdienst`, `waechter/sperrverlauf.json` ≤ 48 h):
+  „war das Gerät zu t gesperrt?“ aus Bildschirm aus/an, Entsperren und Zeitumstellung (Wanduhr), Bildschirm aus ohne
+  bestätigte Sperre vorläufig = unklar; Lücken aus der Entsperr-Chronik nur eingeklammert; **unklare Lage zählt nie**.
+  Nur aktiv, solange die Auswertung wirkt.
+- **Drossel und Doppelmeldung:** je App und Erkennung höchstens eine Meldung in 24 h (höhere Stufe meldet nach), je
+  Stapel zusammengefasst; Marke vor den Ereignissen im Stand; Stapelmarke gegen doppelt gelieferte Stapel –
+  Eigenschaftstest über Neustarts und doppelte Stapel. Vertrauen je App mit PIN, gebunden an den Signaturdigest.
+- **Neue Ereignisarten (43 → 46, Nutzerauftrag 25.10.2026):** `NETZ_NEUE_ZIELE` (HINWEIS; stille App WARNUNG),
+  `NETZ_BEI_SPERRE` (WARNUNG), `NETZ_DNS_UMGEHUNG` (WARNUNG; DoH-Name HINWEIS); Nutzlast `paket`, `name`, `befund`,
+  `anzahl`, `bisher`, `minuten`, `dienst` – feste Etiketten, übersetzt. Reaktionen mit Paket (Pausieren, Rechte),
+  Standard **nur Melden**.
+- **Bereitschaft:** wirksam nur mit `network_logging` im Soll **und** „Domains aufzeichnen“ an; sonst Zustand
+  „inaktiv – Netzprotokoll aus (Experte)“ bzw. „… „Domains aufzeichnen“ aus“ mit Knopf dorthin. Ausgewertet wird im
+  bestehenden Stapelpfad (ein Abruf, ein Schreiben), nicht im Takt.
+- **Oberfläche:** Wächter „Netzprotokoll-Auswertung“ (Aufzählung `Waechter` jetzt 51), Zustand (offene Befunde der
+  letzten 7 Tage, nie Gefahr), Detailseite (Stand mit Grundlinie, Lernzeiten, letztem Stapel; offene Befunde mit
+  „Dieser App vertrauen (mit PIN)“; vertraute Apps; Was tun mit Knöpfen zu Netzverkehr, Apps und Privatem DNS; Grenzen),
+  Seite Netzverkehr mit Markierung „Auffällig: …“, Abschnitten DNS-Umgehung/Verkehr bei Sperre/Vertraut und Badge
+  „erstmals bei Sperre“; Texte de/en; Wochenbericht-Zeile nur bei Vorkommen; Referenzbilder
+  `waechter_netzauswertung_*`, `waechter_netzauswertung_aus_*`, `netzverkehr_befunde_*`, `netzverkehr_app_befunde_*`.
+- **Debug (nur Debug-Build):** `netzverkehr_einspeisen` erweitert (`--es verbindungen "1.1.1.1:853,…"`,
+  `--ez mit_namen`, `--ei vor_minuten`, `--ei wiederholen`, `--ez gesperrt true|false`), `netzauswertung_lauf`,
+  `netzauswertung_lesen [--es paket]`, `netzauswertung_vertrauen --es paket`, `netzauswertung_beginn [--ei vor_tagen]`;
+  Simulator-Fälle `NETZ_NEUE_ZIELE`, `NETZ_BEI_SPERRE`, `NETZ_DNS_UMGEHUNG`.
+- **Datenschutz:** abgeleitete Zustände nur als Zähler und Etiketten in `waechter/netzverkehr.json` (30-Tage-Fenster,
+  nie Export/Backup, „Protokoll löschen“), Adressen und Ports nur im Speicher verglichen; Sperrverlauf ≤ 48 h, ebenso
+  gelöscht; Konsist-Regeln erweitert. `PRIVACY.md` nachgezogen. Kein neues Recht, kein Netzwerkcode.
+- **Tests:** `NetzzieleTest`, `SperrverlaufTest`, `NetzauswertungTest`, `NetzauswertungWaechterTest` (mit Eigenschaft),
+  `NetzverkehrTest` (`:kern`); `AuswerterSpeicherTest` (`:daten`); `ArchitekturTest` (46 Arten),
+  `AuswerterRegelnTest` (+3); `NetzauswertungTest` (`:ui`: Bilder, Englisch, deutsch wörtlich), Nutzlast-Proben
+  (`NachtestSechsTest`), `EreignisTest`, `MeldetexteTest`, `M5SeitenTest`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

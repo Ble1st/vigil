@@ -7,6 +7,8 @@ import android.util.Log
 import de.ble1st.vigil.VigilApplication
 import de.ble1st.vigil.kern.auswertung.Entsperrchronik
 import de.ble1st.vigil.kern.auswertung.Netzverkehr
+import de.ble1st.vigil.kern.auswertung.Sperrlage
+import de.ble1st.vigil.kern.auswertung.Sperrverlaeufe
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitslogeintrag
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
@@ -20,7 +22,11 @@ import de.ble1st.vigil.kern.waechter.Sicherheitstag
  * * `netzverkehr_einspeisen --es paket <paket> --es domains "a.example,b.example" [--ei ohne_name 3]
  *   [--ei vor_tagen 0]` – ein synthetischer Stapel (DNS je Domain, `ohne_name` Verbindungen ohne DNS-Namen, Zeit
  *   vor n Tagen); gilt wie ein echter Stapel nur bei wirksamem Schalter „Domains aufzeichnen“, mit `--ez immer true`
- *   auch sonst.
+ *   auch sonst (dann ohne Netzprotokoll-Auswertung). **F-Netzprotokoll-Auswertung (1.1.0):** `[--es verbindungen
+ *   "1.1.1.1:853,8.8.8.8:443"]` Verbindungen mit Adresse und Port (ohne DNS-Namen im Stapel; `--ez mit_namen true`
+ *   mit), `[--ei vor_minuten n]` Zeitversatz, `[--ei wiederholen n]` alles n-mal im Sekundenabstand, `[--ez gesperrt
+ *   true|false]` den Zeitraum des Stapels im Sperrverlauf als gesperrt bzw. entsperrt vortäuschen. Der Stapel geht
+ *   durch denselben Pfad (`Netzverkehrdienst.aufnehmen` → Wächter `NETZ_AUSWERTUNG`).
  * * `netzverkehr_grundlinie` – Grundlinie jetzt (wie der PIN-Knopf, ohne PIN – nur Debug).
  * * `netzverkehr_pflegen` – wie der 6-h-Lauf (Fenster, automatische Grundlinie).
  * * `netzverkehr_stand [--es paket <paket>]` – Zahlen; mit `paket` auch dessen Domains (nur Debug-Log).
@@ -60,11 +66,21 @@ class AuswerterDebugReceiver : BroadcastReceiver() {
         val domains = i.getStringExtra("domains").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
             .take(MAX)
         val ohne = i.getIntExtra("ohne_name", 0).coerceIn(0, MAX)
-        val t = d.uhr.wandMs() - i.getIntExtra("vor_tagen", 0) * Netzverkehr.TAG_MS
-        val stapel = domains.mapIndexed { n, dom -> Netzeintrag(t + n, paket, Netzeintrag.DNS, dom, antworten = 1) } +
+        val t = d.uhr.wandMs() - i.getIntExtra("vor_tagen", 0) * Netzverkehr.TAG_MS -
+            i.getIntExtra("vor_minuten", 0) * MINUTE
+        // F-Netzprotokoll-Auswertung (1.1.0): Verbindungen mit Adresse und Port, ohne bzw. mit DNS-Namen im Stapel.
+        val mitNamen = i.getBooleanExtra("mit_namen", false)
+        val verbindungen = i.getStringExtra("verbindungen").orEmpty().split(',').mapNotNull(::zielPort).take(MAX)
+        val einmal = domains.mapIndexed { n, dom -> Netzeintrag(t + n, paket, Netzeintrag.DNS, dom, antworten = 1) } +
             (0 until ohne).map { n ->
                 Netzeintrag(t + n, paket, Netzeintrag.VERBINDUNG, "192.0.2.${n % ADRESSEN + 1}", HTTPS, ohneName = true)
+            } +
+            verbindungen.mapIndexed { n, (ziel, port) ->
+                Netzeintrag(t + n, paket, Netzeintrag.VERBINDUNG, ziel, port, ohneName = !mitNamen)
             }
+        val wiederholen = i.getIntExtra("wiederholen", 1).coerceIn(1, MAX)
+        val stapel = (0 until wiederholen).flatMap { w -> einmal.map { it.copy(t = it.t + w * SEKUNDE) } }
+        if (i.hasExtra("gesperrt")) sperreVortaeuschen(d, stapel, i.getBooleanExtra("gesperrt", true))
         val text = if (i.getBooleanExtra("immer", false)) {
             val jetzt = d.uhr.wandMs()
             d.daten.netzverkehr.aendern(jetzt) { Netzverkehr.aufnehmen(it, stapel, jetzt) }
@@ -72,7 +88,31 @@ class AuswerterDebugReceiver : BroadcastReceiver() {
         } else {
             d.netz.verkehr.aufnehmen(stapel)
         }
-        Log.i(TAG, "netzverkehr_einspeisen paket=$paket domains=${domains.size} ohne_name=$ohne: $text")
+        Log.i(
+            TAG,
+            "netzverkehr_einspeisen paket=$paket domains=${domains.size} ohne_name=$ohne " +
+                "verbindungen=${verbindungen.size} ereignisse=${stapel.size}: $text",
+        )
+    }
+
+    /** `1.1.1.1:853`, `[2606:4700:4700::1111]:443` → Adresse und Port; `null` = keine Angabe. */
+    private fun zielPort(roh: String): Pair<String, Int>? {
+        val t = roh.trim()
+        val port = t.substringAfterLast(':', "").toIntOrNull() ?: return null
+        val ziel = t.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
+        return (ziel to port).takeIf { ziel.isNotEmpty() }
+    }
+
+    /**
+     * F-Netzprotokoll-Auswertung (1.1.0): den Zeitraum des Stapels (± 1 min) im Sperrverlauf als gesperrt bzw.
+     * entsperrt vortäuschen – so zählt „Verkehr bei Sperre“ ohne echte Sperre zur richtigen Zeit.
+     */
+    private fun sperreVortaeuschen(d: de.ble1st.vigil.Dienste, stapel: List<Netzeintrag>, gesperrt: Boolean) {
+        val von = (stapel.minOfOrNull { it.t } ?: return) - MINUTE
+        val bis = stapel.maxOf { it.t } + MINUTE
+        val lage = if (gesperrt) Sperrlage.GESPERRT else Sperrlage.ENTSPERRT
+        val r = d.daten.sperrverlauf.aendern(d.uhr.wandMs()) { Sperrverlaeufe.ueberschreiben(it, von, bis, lage) }
+        Log.i(TAG, "netzverkehr_einspeisen Sperrverlauf $von..$bis $lage: ${r.isSuccess}")
     }
 
     private fun netzStand(d: de.ble1st.vigil.Dienste, paket: String?) {
@@ -150,6 +190,7 @@ class AuswerterDebugReceiver : BroadcastReceiver() {
         const val MAX = 200
         const val ZEILEN = 20
         const val MINUTE = 60_000L
+        const val SEKUNDE = 1_000L
         const val NACHT_ABSTAND = 20 * 60_000L
         const val NACHT_STUNDE = 23
         const val NACHT_MINUTE = 30
