@@ -99,6 +99,7 @@ import de.ble1st.vigil.kern.waechter.PatchstandWaechter
 import de.ble1st.vigil.kern.waechter.Pruefsalz
 import de.ble1st.vigil.kern.waechter.RestriktionLage
 import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
+import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogquellen
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.SollAbgleich
@@ -129,6 +130,7 @@ import de.ble1st.vigil.laufzeit.Taktwaechter
 import de.ble1st.vigil.laufzeit.VigilStrang
 import de.ble1st.vigil.laufzeit.alarm.Alarme
 import de.ble1st.vigil.laufzeit.anker.Rufumleitungswache
+import de.ble1st.vigil.laufzeit.anker.Sensorwache
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Usbkennung
 import de.ble1st.vigil.laufzeit.anker.Verteiler
@@ -172,6 +174,7 @@ import de.ble1st.vigil.waechter.NutzerCaLeser
 import de.ble1st.vigil.waechter.Paketlage
 import de.ble1st.vigil.waechter.PatchstandLeser
 import de.ble1st.vigil.waechter.RufumleitungLeser
+import de.ble1st.vigil.waechter.SensorLeser
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.SystembauLeser
@@ -425,6 +428,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         planen = { ms, a -> Handler(Looper.getMainLooper()).postDelayed(a, ms) },
     )
 
+    /**
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** Belegung von Kamera und Mikrofon (`CameraManager.AvailabilityCallback`,
+     * `AudioManager.AudioRecordingCallback` – nur Rückrufe), die Sperrphase aus Bildschirm aus/an und Entsperren (als
+     * Signalleser **vor** dem Wächterbereich am Verteiler) und der Zeitgeber der nächsten Schwelle. Lebensdauer =
+     * Prozess; angemeldet beim ersten Wächterlauf (Betriebsstart-Schritt „Wächter“). Kein Recht nötig.
+     */
+    val sensoren: Sensorwache = Sensorwache(app, verteiler::einreihen)
+
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
         Waechterbereich(
@@ -453,7 +464,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Mengenwaechter(
                 STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
             ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
-        ) + rufumleitungswaechter() + eingriffswaechter()
+        ) + rufumleitungswaechter() + eingriffswaechter() +
+            // F-Kamera/Mikrofon bei Sperre (1.1.0): Belegung aus der Wache, Sperre, Anruf, stumm; Schwelle vormerken.
+            SensorWaechter(SensorLeser(app, sensoren::stand), waechterumgebung, sensoren::vormerken)
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
@@ -923,6 +936,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         startroutine()
         // M7-Gesamttest Befund 1: `onEnabled` (ADMIN_AKTIV) stößt den Betriebsstart an.
         verteiler.anmelden(einrichtung)
+        // F-Kamera/Mikrofon bei Sperre (1.1.0): die Wache sieht Bildschirm aus/an und Entsperren **vor** den Wächtern.
+        verteiler.anmelden(sensoren)
         // Wächter K-B: Signale vom Verteiler, und einmal beim Dienststart gegen die Grundlinien (Plan §5.1).
         verteiler.anmelden(waechter)
         // Automaten (M5): Signale vom Verteiler; Dienststart = Lage angleichen, Termine heilen (#50, force-stop).

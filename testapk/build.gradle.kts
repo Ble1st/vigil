@@ -1,6 +1,7 @@
 // :testapk – Installations-Probe für den Emulatortest (M4 Dl. 3, V-M4-08, #13/#15): eine leere App ohne Code
 // (applicationId de.ble1st.vigil.testapp, Activity = android.app.Activity) mit genau einem gefährlichen Recht
-// (CAMERA). Seit 1.1.0 zusätzlich der Bautyp „eingriff“ (Attrappen für den Wächter Eingriffswerkzeuge, siehe unten).
+// (CAMERA). Seit 1.1.0 zusätzlich die Bautypen „eingriff“ (Attrappen für den Wächter Eingriffswerkzeuge) und
+// „lauscher“ (echter Auslöser für den Wächter Kamera/Mikrofon bei Sperre), siehe unten.
 // Hängt von nichts ab (pruefeModulgraph), wird nie ausgeliefert; Signatur = Debug-Schlüssel.
 // SDK-Stufen (compile/min/target) aus dem Version Catalog – eine Quelle mit den Convention-Plugins; die Module
 // nutzen bewusst nicht vigil.android.* (kein Detekt/Robolectric/Lint-Wurzel für eine Probe-App).
@@ -30,6 +31,16 @@ android {
             initWith(getByName("debug"))
             applicationIdSuffix = ".eingriff"
             versionNameSuffix = "-eingriff"
+        }
+        // F-Kamera/Mikrofon bei Sperre (1.1.0): dritte Probe „lauscher“ (…testapp.lauscher, Debug-Schlüssel) – eine
+        // Activity startet einen Vordergrunddienst (Typ microphone bzw. camera), der nach einer Verzögerung N Sekunden
+        // per AudioRecord aufnimmt bzw. die Kamera per Camera2 öffnet; alle Daten werden sofort verworfen (nichts
+        // gespeichert, kein Netz). Quellsatz src/lauscher; gebaut von tools/pruefen.sh (:testapk:assembleLauscher),
+        // Ausgabe testapk/build/outputs/apk/lauscher/testapk-lauscher.apk. Debug und „eingriff“ bleiben unverändert.
+        create("lauscher") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".lauscher"
+            versionNameSuffix = "-lauscher"
         }
     }
 

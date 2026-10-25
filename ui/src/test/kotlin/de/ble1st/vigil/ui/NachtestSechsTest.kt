@@ -27,7 +27,10 @@ import de.ble1st.vigil.kern.automatik.Zubehoer
 import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.kern.bericht.Hinweisgruppe
 import de.ble1st.vigil.kern.ereignis.ABGELAUFEN
+import de.ble1st.vigil.kern.ereignis.ANRUF
+import de.ble1st.vigil.kern.ereignis.AUFNAHMEQUELLE
 import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignis
@@ -45,11 +48,18 @@ import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
+import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
+import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.kern.ereignis.WERT_AN
+import de.ble1st.vigil.kern.ereignis.WERT_AUS
+import de.ble1st.vigil.kern.ereignis.WERT_JA
+import de.ble1st.vigil.kern.ereignis.WERT_NEIN
+import de.ble1st.vigil.kern.ereignis.WERT_UNBEKANNT
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.Einstellwerte
 import de.ble1st.vigil.kern.modell.KatalogId
@@ -60,6 +70,7 @@ import de.ble1st.vigil.kern.waechter.App
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appdetail
 import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
 import de.ble1st.vigil.kern.waechter.Eingriffserkennung
 import de.ble1st.vigil.kern.waechter.Grundlinie
@@ -67,6 +78,8 @@ import de.ble1st.vigil.kern.waechter.Kennung
 import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Kontobefund
 import de.ble1st.vigil.kern.waechter.RufumleitungBewerter
+import de.ble1st.vigil.kern.waechter.Sensor
+import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
 import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.Trackerliste
@@ -207,6 +220,7 @@ internal object Nutzlastproben {
             add(ereignis(Ereignisart.RUFUMLEITUNG_AUS, Waechter.RUFUMLEITUNG, n))
         }
         addAll(eingriffe())
+        addAll(sensoren())
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -259,6 +273,28 @@ internal object Nutzlastproben {
                 val n = mapOf(BEFUND to b.text, DETAIL to "Beleg: $beleg")
                 ereignis(Ereignisart.EINGRIFF_INDIZ, Waechter.EINGRIFFSWERKZEUGE, n)
             }
+        }
+    }
+
+    /**
+     * F-Kamera/Mikrofon bei Sperre (1.1.0): je Sensor jeder Bildschirm-, Anruf- und Stumm-Wert und jede Aufnahmequelle
+     * (einzeln und zu zweit, „ · “ getrennt), wie `SensorWaechter` sie schreibt.
+     */
+    private fun sensoren(): List<Ereignis> = Sensor.entries.flatMap { s ->
+        val art = if (s == Sensor.KAMERA) Ereignisart.KAMERA_BEI_SPERRE else Ereignisart.MIKROFON_BEI_SPERRE
+        val quellen = Aufnahmequelle.entries.filter { it.sensor == s }
+        val listen = quellen.map { listOf(it) } + listOf(quellen.take(2))
+        var i = 0
+        val werte = listOf(true, false, null)
+        val faelle = listOf(WERT_AN, WERT_AUS).flatMap { b ->
+            werte.flatMap { anruf -> werte.map { stumm -> Triple(b, anruf, stumm) } }
+        }
+        (faelle + listen.map { Triple(WERT_AUS, false, false) }).map { (b, anruf, stumm) ->
+            val q = listen[i++ % listen.size]
+            val n = mapOf(BILDSCHIRM to b, SEKUNDEN to "125", ANRUF to SensorWaechter.wert(anruf)) +
+                (if (s == Sensor.MIKROFON) mapOf(STUMM to SensorWaechter.wert(stumm)) else emptyMap()) +
+                mapOf(AUFNAHMEQUELLE to SensorWaechter.quellentext(q))
+            ereignis(art, Waechter.SENSOR_BEI_SPERRE, n)
         }
     }
 
@@ -608,10 +644,10 @@ class NachtestSechsNutzlastTest {
 
     private companion object {
         /** Rohkennungen und Zahlen: bleiben stehen (Paket, Prüfwert, Tag, Einstellung, Katalog-IDs, ms, Zähler). */
-        val ROH = setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT)
+        val ROH = setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN)
 
         /** Freie Kern-Texte bzw. Namen: über die Erzeuger-Proben geprüft. */
-        val FREI = setOf(TEXT, BEFUND, DETAIL, NAME, "reparatur")
+        val FREI = setOf(TEXT, BEFUND, DETAIL, NAME, "reparatur", AUFNAHMEQUELLE)
 
         /** Feste Werte der Erzeuger (Konstanten) je Feld. */
         val AUFGEZAEHLT = mapOf(
@@ -623,6 +659,10 @@ class NachtestSechsNutzlastTest {
             HERKUNFT to listOf(Sicherheitslogwaechter.LAUFEND, Sicherheitslogwaechter.VOR_NEUSTART),
             ROLLE to Nutzlastproben.rollen(),
             "anlass" to listOf("Neustart"),
+            // F-Kamera/Mikrofon bei Sperre (1.1.0)
+            BILDSCHIRM to listOf(WERT_AN, WERT_AUS),
+            ANRUF to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            STUMM to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
         )
     }
 }

@@ -141,11 +141,14 @@ class Waechterbereich(
             Signal.OVERLAY_RECHT to listOf(Waechter.OVERLAY),
             Signal.BILDSCHIRM_AN to listOf(
                 Waechter.GERAETEADMINS, Waechter.AUTOFILL, Waechter.STANDARD_APPS, Waechter.KENNUNGEN,
-                Waechter.BIOMETRIE,
+                Waechter.BIOMETRIE, Waechter.SENSOR_BEI_SPERRE,
             ),
-            // #33: Displaysperre geändert (`onPasswordChanged`) und Entsperren (`USER_PRESENT`).
+            // F-Kamera/Mikrofon bei Sperre (1.1.0): Bildschirm aus beginnt die Sperrphase (Schwelle vormerken).
+            Signal.BILDSCHIRM_AUS to listOf(Waechter.SENSOR_BEI_SPERRE),
+            // #33: Displaysperre geändert (`onPasswordChanged`) und Entsperren (`USER_PRESENT`); das Entsperren beendet
+            // auch die Sitzungen bei Sperre (F-Kamera/Mikrofon bei Sperre).
             Signal.PASSWORT_GEAENDERT to listOf(Waechter.DISPLAYSPERRE),
-            Signal.ENTSPERRT to listOf(Waechter.DISPLAYSPERRE),
+            Signal.ENTSPERRT to listOf(Waechter.DISPLAYSPERRE, Waechter.SENSOR_BEI_SPERRE),
             Signal.PAKET_NEU to PAKET_NEU,
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(
@@ -165,6 +168,10 @@ class Waechterbereich(
             Signal.BLUETOOTH_KOPPLUNG to listOf(Waechter.BLUETOOTH_KOPPLUNG),
             // F-Rufumleitung (1.1.0): Umleitungs-Indikator eines SIM-Abos (Rückruf der Rufumleitungswache, entprellt).
             Signal.RUFUMLEITUNG to listOf(Waechter.RUFUMLEITUNG),
+            // F-Kamera/Mikrofon bei Sperre (1.1.0): Belegung geändert (Sensorwache) und Audio-Modus (Anrufende: das
+            // Mikrofon zählt nach einer Anruf-Ausnahme ab hier neu – der Modus selbst ist nie eine Ausnahme).
+            Signal.SENSOR to listOf(Waechter.SENSOR_BEI_SPERRE),
+            Signal.AUDIOMODUS to listOf(Waechter.SENSOR_BEI_SPERRE),
         )
     }
 }

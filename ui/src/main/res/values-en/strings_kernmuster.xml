@@ -688,4 +688,27 @@
     <string name="km_ew_apk">APK entry %1$s</string>
     <string name="km_ew_eigenschaft">system property %1$s</string>
     <string name="km_ew_debug">debug command eingriff_test</string>
+    <!-- F-Kamera/Mikrofon bei Sperre (1.1.0): camera/microphone while locked watchdog -->
+    <string name="km_ss_kamera_neustart">Camera while locked: session ended with the restart, last seen after %1$s (%2$s)</string>
+    <string name="km_ss_mikrofon_neustart">Microphone while locked: session ended with the restart, last seen after %1$s (%2$s)</string>
+    <string name="km_ss_kamera_ende">Camera while locked: session ended after %1$s (%2$s)</string>
+    <string name="km_ss_mikrofon_ende">Microphone while locked: session ended after %1$s (%2$s)</string>
+    <string name="km_ss_bei_aus">with the screen off</string>
+    <string name="km_ss_nur_an">only with the screen on</string>
+    <string name="km_ss_anruf">during a call</string>
+    <string name="km_ss_stumm">microphone muted</string>
+    <string name="km_ss_gefahr">reported as danger</string>
+    <string name="km_ss_warnung">reported as warning</string>
+    <string name="km_ss_hinweis">logged as notice</string>
+    <string name="km_ss_nicht_anruf">not reported (call)</string>
+    <string name="km_ss_nicht">not reported</string>
+    <string name="km_ss_gl">camera %1$s, microphone %2$s</string>
+    <string name="km_ss_frei">free</string>
+    <string name="km_ss_belegt">in use</string>
+    <string name="km_ss_unlesbar">Camera and microphone not readable</string>
+    <string name="km_ss_kamera_unlesbar">Camera not readable</string>
+    <string name="km_ss_mikrofon_unlesbar">Microphone not readable</string>
+    <string name="km_ss_woche">Sessions in the last 7 days: %1$s</string>
+    <string name="km_ss_woche_kamera">camera %1$s× (%2$s in total)</string>
+    <string name="km_ss_woche_mikrofon">microphone %1$s× (%2$s in total)</string>
 </resources>

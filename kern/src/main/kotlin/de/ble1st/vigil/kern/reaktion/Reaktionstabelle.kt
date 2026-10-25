@@ -20,9 +20,11 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCHE_SCHWELLE
 import de.ble1st.vigil.kern.ereignis.Ereignisart.GERAETEADMIN_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.GESTARTET
 import de.ble1st.vigil.kern.ereignis.Ereignisart.INSTALLER_AUFFAELLIG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.KAMERA_BEI_SPERRE
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KENNUNG_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.KONTO_GEAENDERT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.LEIHNUTZER
+import de.ble1st.vigil.kern.ereignis.Ereignisart.MIKROFON_BEI_SPERRE
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NOTFALL_PIN
 import de.ble1st.vigil.kern.ereignis.Ereignisart.NUTZER_CA_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.OFFLINE_SEIT
@@ -53,7 +55,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 38 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 40 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -80,6 +82,9 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  *   `EINGRIFF_INDIZ` (Systembau, ohne Paket) nur die Grundmenge (Sperren/Neustart ändern den Systembau nicht).
  *   Standard beide nur Melden: gegen ein aktives Root wirkt keine App-Reaktion (der Root-Dienst läuft unabhängig von
  *   der Verwaltungs-App), und ein bewusst genutztes Entwicklerwerkzeug soll nicht ungefragt pausiert werden.
+ * * **F-Kamera/Mikrofon bei Sperre (1.1.0):** `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE` nur die Grundmenge, Standard
+ *   nur Melden – Android verrät die App nicht (kein Pausieren, kein Rechte-Entzug), das Gerät ist schon gesperrt, und
+ *   ein Neustart hielte die Aufnahme nur bis zum nächsten Start der App an. Wählbar bleiben etwa WLAN/Bluetooth aus.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -121,6 +126,9 @@ object Reaktionstabelle {
         INSTALLER_AUFFAELLIG, TRACKER_NEU, EINGRIFFSWERKZEUG -> MIT_PAKET
         BLUETOOTH_KOPPLUNG, RUFUMLEITUNG_AN -> VOLL
         RUFUMLEITUNG_AUS, EINGRIFF_INDIZ -> GRUND
+        // F-Kamera/Mikrofon bei Sperre (1.1.0): die App ist unbekannt (keine Paket-Reaktion); Sperren hilft nicht –
+        // das Gerät ist schon gesperrt, ein Neustart beendet die Aufnahme nur bis zum nächsten Start der App.
+        KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE -> GRUND
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -132,7 +140,7 @@ object Reaktionstabelle {
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
-        RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ,
+        RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ, KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE,
         -> setOf(Reaktion(MELDEN))
     }
 

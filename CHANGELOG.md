@@ -134,6 +134,54 @@ Emulator **noch nicht** geprüft; echter Auslöser dort ist die neue Test-APK `t
   `EingriffTest` (`:ui`: Bilder, Vertrauen-Knopf, Zustand, Reaktionen, englische Detailseite/Meldungen/Zustandszeilen/
   Wochenbericht), Nutzlast-Proben, Architektur-Zähler 38, `EreignisTest`, `MeldetexteTest`, `M5SeitenTest`.
 
+### Funktion „Kamera/Mikrofon bei Sperre“ (Vorschlag Nr. 14) – neuer Wächter `SENSOR_BEI_SPERRE`
+
+Teilbericht mit Begründungen, Grenzen und Prüfanweisungen: `docs/changelog-teile/1.1.0-kamera-mikrofon-sperre.md`. Am
+Emulator **noch nicht** geprüft; echter Auslöser dort ist die neue Test-APK `testapk-lauscher.apk`.
+
+- **Zweck:** meldet, wenn eine fremde App Kamera oder Mikrofon benutzt, während das Gerät gesperrt ist – besonders bei
+  ausgeschaltetem Bildschirm (heimliches Mitschneiden durch Stalkerware/Spyware). Ergänzt die Zugaben der
+  Diebstahl-Sperre „Kamera bei Sperre abschalten“ und „Mikrofon bei Sperre stummschalten“ (verhindern) um das Erkennen.
+- **Erkennung nur über Rückrufe** (`laufzeit/anker/Sensorwache`): `CameraManager.registerAvailabilityCallback`
+  (`onCameraUnavailable` = belegt; der erste Rückruf je Kamera ist Grundlinie), `AudioManager.registerAudioRecording
+  Callback` + `getActiveRecordingConfigurations()` (nur Anzahl, Quelle, `isClientSilenced` – Paket/UID sind für Apps
+  verborgen), Sperrphase aus Bildschirm aus/an und Entsperren, `isDeviceLocked`, `isInteractive`, `isInCall`;
+  Lebensdauer = Prozess, An-/Abmelden idempotent. Vigil öffnet nie eine Kamera und nimmt nie auf (kein Recht dafür).
+- **Bewertung** (`kern/waechter/Sensorsperre.kt`, rein): Kamera ≥ 3 s bei Sperre und ausgeschaltetem Bildschirm ⇒
+  GEFAHR, Bildschirm an (Sperrbildschirm-Kamera) ⇒ HINWEIS; Mikrofon ≥ 15 s ⇒ WARNUNG, > 2 min bei ausgeschaltetem
+  Bildschirm ⇒ GEFAHR, Bildschirm an (Assistent) ⇒ HINWEIS; stummgeschaltet (Restriktion `no_unmute_microphone`,
+  System stumm oder jede Aufnahme `isClientSilenced`) eine Stufe milder mit Zusatz; Anruf (`isInCall`) und nur
+  Mikrofon ⇒ keine Meldung, danach zählt es neu (der Audio-Modus ist nie eine Ausnahme). Höchstens eine Mitteilung je
+  Sensor und Sperrphase, eine Steigerung meldet einmal nach; Sitzungsende nur als Zustandszeile mit Dauer. Phase und
+  offene Sitzungen in der Grundlinie (vor dem Ereignis geschrieben): nach Prozess-Neustart dieselbe Sitzung ohne
+  zweite Meldung (die 2-min-Grenze läuft weiter), nach Geräteneustart neu (Eigenschaftstest). Schwellen per
+  einmaligem Zeitgeber (frühester Termin gewinnt), kein Takt.
+- **Zwei neue Ereignisarten (38 → 40, Nutzerauftrag 25.10.2026):** `KAMERA_BEI_SPERRE` (GEFAHR) und
+  `MIKROFON_BEI_SPERRE` (WARNUNG), Pflicht-/Entprellfeld `bildschirm`; Nutzlast `sekunden`, `anruf`, `stumm`,
+  `aufnahmequelle` – alle Werte übersetzt (`an/aus`, `ja/nein/unbekannt`, Etiketten statt Plattform-Zahlen).
+  Reaktionen Standard **nur Melden**, wählbar nur die Grundmenge (die App ist unbekannt).
+- **App nicht erkennbar** (kein Nutzungsstatistik-Recht, Aufnahmen anonymisiert) – ehrlich in „Grenzen“ mit dem Weg
+  zum Datenschutz-Dashboard; kein „zuletzt im Vordergrund“.
+- **Oberfläche:** Wächter „Kamera/Mikrofon bei Sperre“ (K-B, jede Stufe), Zustand (gemeldete Sitzung in 30 Tagen ⇒
+  Warnung), Detailseite mit den letzten Sitzungen bei Sperre (Zeit, Sensor, Dauer, Bildschirm, Anruf, stumm, Meldung,
+  Quelle), „Was tun“ mit Knopf „Datenschutz öffnen“ und Hinweis auf beide Zugaben, „Grenzen“; Texte de/en
+  (`strings_sensorsperre.xml`, Kern-Vorlagen), Wochenbericht-Zeile „Sitzungen der letzten 7 Tage: Kamera n× (zusammen
+  …), Mikrofon n× (…)“ nur, wenn es Sitzungen gab (`Berichtdienst`). Referenzbilder `waechter_sensor_*`.
+- **Test-APK:** `:testapk` mit neuem Bautyp `lauscher` (`de.ble1st.vigil.testapp.lauscher`, „Vigil-Testapp
+  Lauscher“): Vordergrunddienst (Typ microphone/camera) belegt nach einer Verzögerung das Mikrofon (`AudioRecord`) bzw.
+  die Kamera (Camera2, `ImageReader`) und verwirft alle Daten sofort; Extras `sensor`, `verzoegerung`, `sekunden`,
+  `runden`, `pause`. Gebaut im Gate (`:testapk:assembleLauscher`) – `testapk/build/outputs/apk/lauscher/
+  testapk-lauscher.apk`.
+- **Debug (nur Debug-Build):** `sensor_sperre_test --es sensor kamera|mikrofon --ez an <b> [--ez bildschirm_aus <b>]
+  [--ez gesperrt <b>] [--ez anruf <b>] [--ez stumm <b>] [--ei sekunden <s>] [--ez neu true]`, `sensor_sperre_lesen
+  [--ez neu true]`; Simulator-Fälle `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`.
+- **Kein neues Recht** (`isInCall` nutzt das seit F-Rufumleitung selbst gewährte `READ_PHONE_STATE`). `PRIVACY.md`
+  nachgezogen (gespeichert nur Sitzungszeiten, Sensor, Dauer und Umstände; kein Inhalt, kein Paket).
+- **Tests:** `SensorWaechterTest` (`:kern`, 19 Fälle inkl. Eigenschaft über Prozess- und Geräteneustarts),
+  `SensorSperreTest` (`:ui`: Bilder, Knopf, Zustand, Reaktionen, englische Detailseite/Meldungen/Zeilen/Wochenbericht,
+  deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 40, `EreignisTest`, `MeldetexteTest`,
+  `M5SeitenTest`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

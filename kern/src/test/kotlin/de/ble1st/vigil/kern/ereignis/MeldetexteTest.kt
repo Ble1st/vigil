@@ -22,6 +22,7 @@ class MeldetexteTest {
         Ereignisart.KONTO_GEAENDERT, Ereignisart.DATENTRAEGER_EIN, Ereignisart.DATENTRAEGER_AUS,
         Ereignisart.UHR_VERSTELLT, Ereignisart.INSTALLER_AUFFAELLIG, Ereignisart.BLUETOOTH_KOPPLUNG,
         Ereignisart.TRACKER_NEU, Ereignisart.EINGRIFFSWERKZEUG, Ereignisart.EINGRIFF_INDIZ,
+        Ereignisart.KAMERA_BEI_SPERRE, Ereignisart.MIKROFON_BEI_SPERRE,
     )
 
     /** M5-D3-Befund 4: jede der 33 Arten hat einen echten Klartext – nie leer, nie aus dem Enum-Namen gebaut. */

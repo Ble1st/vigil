@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Kamera/Mikrofon bei Sperre (1.1.0): Wächter, Meldungen, Detail. Meldetexte (mx_*) wörtlich wie :kern/Meldetexte. -->
+<resources>
+    <string name="kt_w_sensor_sperre">Kamera/Mikrofon bei Sperre</string>
+    <string name="w_b_sensor_sperre">Meldet, wenn eine App Kamera oder Mikrofon benutzt, während das Gerät gesperrt ist – ein Hinweis auf heimliches Mitschneiden (Stalkerware, Spyware). Android meldet jede Belegung sofort (Rückrufe, kein Abfragen). Die Kamera bei ausgeschaltetem Bildschirm ist ab 3 Sekunden eine Gefahr; das Mikrofon ab 15 Sekunden eine Warnung, nach 2 Minuten eine Gefahr; bei eingeschaltetem Bildschirm (Kamera am Sperrbildschirm, Sprachassistent) nur ein Hinweis. Während eines Anrufs meldet das Mikrofon nicht; stummgeschaltet eine Stufe milder. Höchstens eine Meldung je Sensor und Sperre, eine Steigerung meldet nach. Welche App es war, verrät Android Vigil nicht – das Datenschutz-Dashboard zeigt sie. Gespeichert werden nur Zeiten, Dauer und Umstände, nie ein Inhalt.</string>
+    <string name="kt_mt_kamera_sperre">Kamera bei Sperre benutzt</string>
+    <string name="kt_mt_mikrofon_sperre">Mikrofon bei Sperre benutzt</string>
+    <string name="ea_kamera_sperre">Kamera bei Sperre benutzt</string>
+    <string name="ea_mikrofon_sperre">Mikrofon bei Sperre benutzt</string>
+    <string name="mx_kamera_sperre">Eine App hat die Kamera bei gesperrtem Gerät benutzt.</string>
+    <string name="mx_mikrofon_sperre">Eine App hat das Mikrofon bei gesperrtem Gerät benutzt.</string>
+    <string name="mx_kamera_sperre_aus">Eine App hat die Kamera %1$s lang bei gesperrtem Gerät und ausgeschaltetem Bildschirm benutzt.</string>
+    <string name="mx_mikrofon_sperre_aus">Eine App hat das Mikrofon %1$s lang bei gesperrtem Gerät und ausgeschaltetem Bildschirm benutzt.</string>
+    <string name="mx_kamera_sperre_an">Eine App hat die Kamera %1$s lang bei gesperrtem Gerät benutzt (Bildschirm an – etwa die Kamera am Sperrbildschirm).</string>
+    <string name="mx_mikrofon_sperre_an">Eine App hat das Mikrofon %1$s lang bei gesperrtem Gerät benutzt (Bildschirm an – etwa der Sprachassistent am Sperrbildschirm).</string>
+    <string name="mx_sensor_stumm">Das Mikrofon war stummgeschaltet – die App nahm nur Stille auf.</string>
+    <string name="mx_sensor_anruf">Dabei lief ein Anruf.</string>
+    <string name="mx_tun_kamera_sperre">Warst du das nicht (etwa die Kamera am Sperrbildschirm): Android zeigt die App im Datenschutz-Dashboard (Einstellungen → Sicherheit &amp; Datenschutz → Datenschutz-Dashboard, je nach Gerät unter „Datenschutz“). Einer unbekannten App das Kamerarecht entziehen oder sie deinstallieren; sofort sperrt die Schnelleinstellung „Kamerazugriff“. Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Kamera bei Sperre abschalten“ einschalten – dann kann bei gesperrtem Gerät keine App die Kamera öffnen.</string>
+    <string name="mx_tun_mikrofon_sperre">Warst du das nicht (etwa Diktiergerät, Schlaf-Tracker oder Sprachassistent): Android zeigt die App im Datenschutz-Dashboard (Einstellungen → Sicherheit &amp; Datenschutz → Datenschutz-Dashboard, je nach Gerät unter „Datenschutz“). Einer unbekannten App das Mikrofonrecht entziehen oder sie deinstallieren; sofort sperrt die Schnelleinstellung „Mikrofonzugriff“. Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Mikrofon bei Sperre stummschalten“ einschalten – dann nimmt bei gesperrtem Gerät jede App nur Stille auf (Anrufe ausgenommen).</string>
+    <string name="m_feld_bildschirm">Bildschirm</string>
+    <string name="m_feld_sekunden">Dauer bis zur Meldung (s)</string>
+    <string name="m_feld_anruf">Anruf</string>
+    <string name="m_feld_stumm">Mikrofon stummgeschaltet</string>
+    <string name="m_feld_aufnahmequelle">Aufnahmequelle</string>
+    <string name="ss_q_standard">Standard-Mikrofon</string>
+    <string name="ss_q_mikrofon">Mikrofon</string>
+    <string name="ss_q_videoaufnahme">Ton einer Videoaufnahme</string>
+    <string name="ss_q_spracherkennung">Spracherkennung</string>
+    <string name="ss_q_sprachkommunikation">Sprachkommunikation</string>
+    <string name="ss_q_unbearbeitet">unbearbeitetes Mikrofon</string>
+    <string name="ss_q_liveaufnahme">Live-Aufnahme</string>
+    <string name="ss_q_anrufton">Anrufton</string>
+    <string name="ss_q_andere">andere Aufnahmequelle</string>
+    <string name="ss_q_rueckkamera">Rückkamera</string>
+    <string name="ss_q_frontkamera">Frontkamera</string>
+    <string name="ss_q_externe_kamera">externe Kamera</string>
+    <string name="ss_q_kamera">Kamera</string>
+    <plurals name="w_zustand_ss_gemeldet">
+        <item quantity="one">%1$d Sitzung bei Sperre gemeldet (30 Tage)</item>
+        <item quantity="other">%1$d Sitzungen bei Sperre gemeldet (30 Tage)</item>
+    </plurals>
+    <plurals name="w_zustand_ss_hinweis">
+        <item quantity="one">%1$d Sitzung bei Sperre, nur Hinweis (30 Tage)</item>
+        <item quantity="other">%1$d Sitzungen bei Sperre, nur Hinweise (30 Tage)</item>
+    </plurals>
+    <string name="w_zustand_ss_keine">keine Benutzung bei Sperre (30 Tage)</string>
+    <string name="w_ss_titel">Letzte Sitzungen bei Sperre (Grundlinie %1$s)</string>
+    <string name="w_ss_keine">Keine Benutzung bei Sperre gespeichert (Sitzungen bleiben 30 Tage).</string>
+    <string name="w_ss_zeile">%1$s · %2$s · %3$s</string>
+    <string name="w_ss_laeuft">%1$s · läuft</string>
+    <string name="w_ss_kamera">Kamera</string>
+    <string name="w_ss_mikrofon">Mikrofon</string>
+    <string name="w_ss_bildschirm_aus">Bildschirm aus</string>
+    <string name="w_ss_bildschirm_an">nur Bildschirm an</string>
+    <string name="w_ss_anruf">Anruf: %1$s</string>
+    <string name="w_ss_stumm">stumm: %1$s</string>
+    <string name="w_ss_ja">ja</string>
+    <string name="w_ss_nein">nein</string>
+    <string name="w_ss_unbekannt">unbekannt</string>
+    <string name="w_ss_gemeldet_gefahr">als Gefahr gemeldet</string>
+    <string name="w_ss_gemeldet_warnung">als Warnung gemeldet</string>
+    <string name="w_ss_hinweis">als Hinweis protokolliert</string>
+    <string name="w_ss_nicht_anruf">nicht gemeldet (Anruf)</string>
+    <string name="w_ss_nicht">nicht gemeldet</string>
+    <string name="w_ss_quelle">Quelle: %1$s</string>
+    <string name="w_ss_tun_titel">Was tun</string>
+    <string name="w_ss_tun">Warst du das nicht: Android zeigt die App im Datenschutz-Dashboard (Einstellungen → Sicherheit &amp; Datenschutz → Datenschutz-Dashboard, je nach Gerät unter „Datenschutz“) und während der Benutzung im grünen Punkt oben am Bildschirm. Einer unbekannten App das Kamera- bzw. Mikrofonrecht entziehen oder sie deinstallieren. Sofort sperren: Schnelleinstellungen „Kamerazugriff“ und „Mikrofonzugriff“. Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Kamera bei Sperre abschalten“ (dann kann bei gesperrtem Gerät keine App die Kamera öffnen) und „Mikrofon bei Sperre stummschalten“ (dann nimmt jede App nur Stille auf, Anrufe ausgenommen) einschalten.</string>
+    <string name="w_ss_datenschutz">Datenschutz öffnen</string>
+    <string name="w_ss_grenzen_titel">Grenzen</string>
+    <string name="w_ss_grenzen">Welche App Kamera oder Mikrofon benutzt, verrät Android Vigil nicht (nicht ohne ein zusätzliches Recht) – das Datenschutz-Dashboard und der grüne Punkt zeigen sie. Privilegierte System- und Hotword-Aufnahmen (etwa der Sprachassistent im Hintergrund) können unsichtbar sein. Kamera am Sperrbildschirm und Sprachassistent sind normal (nur ein Hinweis); bewusste Aufnahmen bei gesperrtem Gerät (Diktiergerät, Schlaf-Tracker, Babyphone) melden ebenfalls. Die Anruf-Ausnahme lässt sich fälschen: eine App kann sich als Anruf ausgeben (eigener ConnectionService); VoIP-Apps ohne diese Anbindung zählen nicht als Anruf. Eine Aufnahme, die vor dem Sperren begann und danach weiterläuft, zählt ab dem Sperren (Bildschirm aus). Smart Lock und andere entsperrte Zustände zählen nicht als gesperrt. Zugriff auf Kamera oder Mikrofon über Root (am System vorbei) ist unsichtbar.</string>
+</resources>

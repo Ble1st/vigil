@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.ereignis
 
 import de.ble1st.vigil.kern.waechter.Appdetail
+import de.ble1st.vigil.kern.waechter.SensorWaechter
 
 /**
  * Klartext einer Meldung (Plan §4.3, E-59; M3-Befund 8 „keine Rohkennungen“).
@@ -244,8 +245,42 @@ object Meldetexte {
                 EINGRIFF_INDIZ_TUN,
                 detail,
             )
+            Ereignisart.KAMERA_BEI_SPERRE ->
+                Meldetext("Kamera bei Sperre benutzt", sensortext(n, kamera = true), KAMERA_TUN, null)
+            Ereignisart.MIKROFON_BEI_SPERRE ->
+                Meldetext("Mikrofon bei Sperre benutzt", sensortext(n, kamera = false), MIKROFON_TUN, null)
         }
     }
+
+    /**
+     * F-Kamera/Mikrofon bei Sperre (1.1.0): „Was ist passiert“ aus der Nutzlast – Sensor (Art), Dauer, Bildschirm; dazu
+     * die Zusätze „stummgeschaltet“ und „Anruf lief“. Die App nennt Android nicht. Die Oberfläche baut dieselben Sätze
+     * aus Ressourcen (`Meldetextlokal`).
+     */
+    fun sensortext(n: Map<String, String>, kamera: Boolean): String {
+        val aus = n[BILDSCHIRM] == WERT_AUS
+        val d = n[SEKUNDEN]?.toLongOrNull()?.let(SensorWaechter::dauer)
+        val wer = if (kamera) "die Kamera" else "das Mikrofon"
+        val haupt = when {
+            d == null -> "Eine App hat $wer bei gesperrtem Gerät benutzt."
+            aus -> "Eine App hat $wer $d lang bei gesperrtem Gerät und ausgeschaltetem Bildschirm benutzt."
+            kamera -> "Eine App hat $wer $d lang bei gesperrtem Gerät benutzt (Bildschirm an – etwa die Kamera am " +
+                "Sperrbildschirm)."
+            else -> "Eine App hat $wer $d lang bei gesperrtem Gerät benutzt (Bildschirm an – etwa der " +
+                "Sprachassistent am Sperrbildschirm)."
+        }
+        val zusatz = listOfNotNull(
+            SENSOR_STUMM.takeIf { !kamera && n[STUMM] == WERT_JA },
+            SENSOR_ANRUF.takeIf { n[ANRUF] == WERT_JA },
+        )
+        return (listOf(haupt) + zusatz).joinToString(" ")
+    }
+
+    /** F-Kamera/Mikrofon bei Sperre: Zusatz bei stummgeschaltetem Mikrofon (eine Stufe milder gemeldet). */
+    const val SENSOR_STUMM: String = "Das Mikrofon war stummgeschaltet – die App nahm nur Stille auf."
+
+    /** F-Kamera/Mikrofon bei Sperre: Zusatz, wenn dabei ein Anruf lief (Kamera, oder Mikrofon neben der Kamera). */
+    const val SENSOR_ANRUF: String = "Dabei lief ein Anruf."
 
     /**
      * **E-1 (Emulator-Nachtest 3, 24.10.2026): die Einzelheiten (`detail`) zum Anzeigen** – ohne den Teil „Paket …“,
@@ -345,4 +380,22 @@ object Meldetexte {
         "Anrufe umgeleitet werden) oder Telefon-App → Einstellungen → Anrufweiterleitung. Hast du sie nicht selbst " +
         "eingerichtet: mit ##21# löschen (##002# löscht alle Umleitungen, auch die zur Mailbox) und deinen " +
         "Mobilfunkanbieter informieren – über eine fremde Umleitung lassen sich Anruf-Codes und die Mailbox abfangen."
+
+    /**
+     * F-Kamera/Mikrofon bei Sperre (1.1.0): die App zeigt nur Android (Datenschutz-Dashboard, grüner Punkt); sofort
+     * sperren über die Schnelleinstellung; vorbeugen mit der Zugabe der Diebstahl-Sperre.
+     */
+    private const val KAMERA_TUN: String = "Warst du das nicht (etwa die Kamera am Sperrbildschirm): Android zeigt " +
+        "die App im Datenschutz-Dashboard (Einstellungen → Sicherheit & Datenschutz → Datenschutz-Dashboard, je nach " +
+        "Gerät unter „Datenschutz“). Einer unbekannten App das Kamerarecht entziehen oder sie deinstallieren; sofort " +
+        "sperrt die Schnelleinstellung „Kamerazugriff“. Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre " +
+        "„Kamera bei Sperre abschalten“ einschalten – dann kann bei gesperrtem Gerät keine App die Kamera öffnen."
+
+    /** F-Kamera/Mikrofon bei Sperre (1.1.0): wie [KAMERA_TUN], Zugabe „Mikrofon bei Sperre stummschalten“. */
+    private const val MIKROFON_TUN: String = "Warst du das nicht (etwa Diktiergerät, Schlaf-Tracker oder " +
+        "Sprachassistent): Android zeigt die App im Datenschutz-Dashboard (Einstellungen → Sicherheit & " +
+        "Datenschutz → Datenschutz-Dashboard, je nach Gerät unter „Datenschutz“). Einer unbekannten App das " +
+        "Mikrofonrecht entziehen oder sie deinstallieren; sofort sperrt die Schnelleinstellung „Mikrofonzugriff“. " +
+        "Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Mikrofon bei Sperre stummschalten“ einschalten – " +
+        "dann nimmt bei gesperrtem Gerät jede App nur Stille auf (Anrufe ausgenommen)."
 }

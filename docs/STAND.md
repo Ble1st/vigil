@@ -15,7 +15,16 @@ Ereignisarten jetzt **38** (`EINGRIFFSWERKZEUG` GEFAHR, `EINGRIFF_INDIZ` WARNUNG
 Paketnamen, Manifest-Metadaten und Zip-Verzeichnis der APKs (`waechter/ApkEingriffspruefer`), Systembau
 (`SystembauLeser`); TOFU, Vertrauen je App mit PIN, Wochenbericht-Zeile; neue Test-APK
 `testapk/build/outputs/apk/eingriff/testapk-eingriff.apk` (Bautyp `eingriff`, im Gate gebaut); kein neues Recht;
-**nicht** am Emulator geprüft.
+**nicht** am Emulator geprüft. **Funktion „Kamera/Mikrofon bei Sperre“** (Vorschlag Nr. 14, Teilbericht
+`docs/changelog-teile/1.1.0-kamera-mikrofon-sperre.md`): Wächter `SENSOR_BEI_SPERRE` (Aufzählung `Waechter` jetzt 48),
+Ereignisarten jetzt **40** (`KAMERA_BEI_SPERRE` GEFAHR/HINWEIS, `MIKROFON_BEI_SPERRE` WARNUNG/GEFAHR/HINWEIS), Belegung
+nur über Rückrufe (`laufzeit/anker/Sensorwache`: `CameraManager.AvailabilityCallback`, `AudioRecordingCallback`),
+Sperrphase aus Bildschirm aus/an und Entsperren, Anruf-Ausnahme über `isInCall`, stummgeschaltet milder; höchstens
+eine Meldung je Sensor und Sperrphase (Steigerung meldet nach), Phase und Sitzung über Prozess-Neustarts in der
+Grundlinie; Detailseite mit den letzten Sitzungen, „Datenschutz öffnen“ und Grenzen (App nicht erkennbar);
+Wochenbericht-Zeile; neue Test-APK `testapk/build/outputs/apk/lauscher/testapk-lauscher.apk` (Bautyp `lauscher`,
+Vordergrunddienst mit `AudioRecord`/Camera2, Daten sofort verworfen, im Gate gebaut); kein neues Recht; **nicht** am
+Emulator geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -177,6 +186,24 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „Kamera/Mikrofon bei Sperre“ (Vorschlag Nr. 14) – Version 1.1.0 – 25.10.2026
+
+- Wächter `SENSOR_BEI_SPERRE` (`kern/waechter/Sensorsperre.kt`: `SensorBewerter` rein – Kamera ≥ 3 s bei Sperre und
+  Bildschirm aus GEFAHR, Mikrofon ≥ 15 s WARNUNG, > 2 min GEFAHR, Bildschirm an HINWEIS, stumm eine Stufe milder,
+  Anruf-Ausnahme nur Mikrofon; `SensorWaechter`; Merkmale `Sperrphase`/`Sitzungseintrag` in `Sensormerkmale.kt`),
+  Wache `:laufzeit/anker/Sensorwache` (Rückrufe, Sperrphase als Signalleser vor den Wächtern, Signal `SENSOR`,
+  `vormerken` als einmaliger Zeitgeber der nächsten Schwelle), Leser `:waechter/SensorLeser` (`isDeviceLocked`,
+  `isInteractive`, `isInCall`, `no_unmute_microphone`/`isMicrophoneMute`, `BOOT_COUNT`); verdrahtet in `Dienste`
+  (Wächterliste, `verteiler.anmelden(sensoren)`), Auslöser `SENSOR`, Bildschirm aus/an, Entsperren, Audio-Modus,
+  Dienststart, 6 h.
+- Ereignisarten 38 → 40, Reaktionen Standard Melden (nur Grundmenge), Konsist-Zähler 40, Simulator-Fälle,
+  Debug-Befehle `sensor_sperre_test|_lesen`.
+- Oberfläche: Zustand (gemeldete Sitzung in 30 Tagen ⇒ Warnung), Detailseite (letzte Sitzungen bei Sperre, Was tun
+  mit „Datenschutz öffnen“, Grenzen), Texte de/en, Referenzbilder; Wochenbericht-Zeile (`Berichtdienst`).
+- Test-APK-Bautyp `lauscher` (`:testapk`, Vordergrunddienst, Daten sofort verworfen), im Gate gebaut; kein neues Recht;
+  `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-kamera-mikrofon-sperre.md` §6; offen für den Core-M6: §7.
 
 ### Funktion „Eingriffswerkzeuge erkennen“ (Vorschlag Nr. 15) – Version 1.1.0 – 25.10.2026
 
@@ -2039,6 +2066,18 @@ echter Auslöser `adb install testapk/build/outputs/apk/eingriff/testapk-eingrif
 | `eingriff_lesen` | – | Systembau, Zusammenfassung, offene und vertraute Befunde der Grundlinie |
 | `eingriff_vertrauen` | `--es paket <pkg>\|@system` | vertrauen ohne PIN (nur Debug) |
 | `simulieren` | `--es art EINGRIFFSWERKZEUG\|EINGRIFF_INDIZ` | Simulator-Fall gegen eine Grundlinien-Kopie |
+
+**Seit 1.1.0 (F-Kamera/Mikrofon bei Sperre)** – `WaechterDebugReceiver` (Ausgabe `logcat -d -s VigilDebug:I
+VigilWaechter:I VigilSensor:I VigilLauscher:I`); echter Auslöser `testapk/build/outputs/apk/lauscher/testapk-lauscher.apk`
+(`adb shell am start -n de.ble1st.vigil.testapp.lauscher/.Start --es sensor mikrofon|kamera --ei verzoegerung 5 --ei
+sekunden 150 [--ei runden n --ei pause s]`, danach `adb shell input keyevent KEYCODE_SLEEP`; Rechte per `pm grant`);
+Prüftabelle `docs/changelog-teile/1.1.0-kamera-mikrofon-sperre.md` §6:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `sensor_sperre_test` | `--es sensor kamera\|mikrofon --ez an true\|false`, optional `--ez bildschirm_aus <b>`, `--ez gesperrt <b>` (je Standard `true`), `--ez anruf <b>`, `--ez stumm <b>`, `--ei sekunden <s>` (Standard Kamera 5, Mikrofon 20), `--ez neu true` | der echte Wächter für einen Lauf mit vorgetäuschten Rückrufen und Lage (Sensor belegt, gesperrt und Bildschirm aus seit `sekunden`); ohne `neu` Fortsetzung der gespeicherten Phase/Sitzung (Steigerung prüfbar), `an false` beendet die Sitzung, `gesperrt false` die Phase; Ereignis, Benachrichtigung, Protokoll, Grundlinie echt |
+| `sensor_sperre_lesen` | optional `--ez neu true` | Wache (angemeldet, belegte Kameras, Aufnahmen, Sperrphase), Lage des Lesers, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
+| `simulieren` | `--es art KAMERA_BEI_SPERRE\|MIKROFON_BEI_SPERRE` | Simulator-Fall gegen eine Grundlinien-Kopie |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Kamera/Mikrofon bei Sperre (1.1.0): watchdog, alerts, detail. -->
+<resources>
+    <string name="kt_w_sensor_sperre">Camera/microphone while locked</string>
+    <string name="w_b_sensor_sperre">Reports when an app uses the camera or microphone while the device is locked – a sign of secret recording (stalkerware, spyware). Android reports every use right away (callbacks, no polling). The camera with the screen off is a danger from 3 seconds; the microphone a warning from 15 seconds and a danger after 2 minutes; with the screen on (lock screen camera, voice assistant) only a notice. During a call the microphone is not reported; when muted, one level milder. At most one alert per sensor and lock, an escalation is reported once more. Android does not tell Vigil which app it was – the privacy dashboard shows it. Only times, duration and circumstances are stored, never any content.</string>
+    <string name="kt_mt_kamera_sperre">Camera used while locked</string>
+    <string name="kt_mt_mikrofon_sperre">Microphone used while locked</string>
+    <string name="ea_kamera_sperre">Camera used while locked</string>
+    <string name="ea_mikrofon_sperre">Microphone used while locked</string>
+    <string name="mx_kamera_sperre">An app used the camera while the device was locked.</string>
+    <string name="mx_mikrofon_sperre">An app used the microphone while the device was locked.</string>
+    <string name="mx_kamera_sperre_aus">An app used the camera for %1$s while the device was locked and the screen was off.</string>
+    <string name="mx_mikrofon_sperre_aus">An app used the microphone for %1$s while the device was locked and the screen was off.</string>
+    <string name="mx_kamera_sperre_an">An app used the camera for %1$s while the device was locked (screen on – for example the lock screen camera).</string>
+    <string name="mx_mikrofon_sperre_an">An app used the microphone for %1$s while the device was locked (screen on – for example the voice assistant on the lock screen).</string>
+    <string name="mx_sensor_stumm">The microphone was muted – the app recorded only silence.</string>
+    <string name="mx_sensor_anruf">A call was in progress.</string>
+    <string name="mx_tun_kamera_sperre">If it was not you (for example the lock screen camera): Android shows the app in the privacy dashboard (Settings → Security &amp; privacy → Privacy dashboard, on some devices under “Privacy”). Revoke the camera permission of an unknown app or uninstall it; the quick setting “Camera access” blocks it at once. To prevent it: in Vigil under Automation → Anti-theft lock, switch on “Turn off the camera when locked” – then no app can open the camera while the device is locked.</string>
+    <string name="mx_tun_mikrofon_sperre">If it was not you (for example a voice recorder, sleep tracker or voice assistant): Android shows the app in the privacy dashboard (Settings → Security &amp; privacy → Privacy dashboard, on some devices under “Privacy”). Revoke the microphone permission of an unknown app or uninstall it; the quick setting “Microphone access” blocks it at once. To prevent it: in Vigil under Automation → Anti-theft lock, switch on “Mute the microphone when locked” – then every app records only silence while the device is locked (calls excepted).</string>
+    <string name="m_feld_bildschirm">Screen</string>
+    <string name="m_feld_sekunden">Duration until alert (s)</string>
+    <string name="m_feld_anruf">Call</string>
+    <string name="m_feld_stumm">Microphone muted</string>
+    <string name="m_feld_aufnahmequelle">Capture source</string>
+    <string name="ss_q_standard">default microphone</string>
+    <string name="ss_q_mikrofon">microphone</string>
+    <string name="ss_q_videoaufnahme">sound of a video recording</string>
+    <string name="ss_q_spracherkennung">voice recognition</string>
+    <string name="ss_q_sprachkommunikation">voice communication</string>
+    <string name="ss_q_unbearbeitet">unprocessed microphone</string>
+    <string name="ss_q_liveaufnahme">live performance recording</string>
+    <string name="ss_q_anrufton">call audio</string>
+    <string name="ss_q_andere">other capture source</string>
+    <string name="ss_q_rueckkamera">rear camera</string>
+    <string name="ss_q_frontkamera">front camera</string>
+    <string name="ss_q_externe_kamera">external camera</string>
+    <string name="ss_q_kamera">camera</string>
+    <plurals name="w_zustand_ss_gemeldet">
+        <item quantity="one">%1$d session while locked reported (30 days)</item>
+        <item quantity="other">%1$d sessions while locked reported (30 days)</item>
+    </plurals>
+    <plurals name="w_zustand_ss_hinweis">
+        <item quantity="one">%1$d session while locked, notice only (30 days)</item>
+        <item quantity="other">%1$d sessions while locked, notices only (30 days)</item>
+    </plurals>
+    <string name="w_zustand_ss_keine">no use while locked (30 days)</string>
+    <string name="w_ss_titel">Recent sessions while locked (baseline %1$s)</string>
+    <string name="w_ss_keine">No use while locked stored (sessions are kept for 30 days).</string>
+    <string name="w_ss_zeile">%1$s · %2$s · %3$s</string>
+    <string name="w_ss_laeuft">%1$s · ongoing</string>
+    <string name="w_ss_kamera">Camera</string>
+    <string name="w_ss_mikrofon">Microphone</string>
+    <string name="w_ss_bildschirm_aus">screen off</string>
+    <string name="w_ss_bildschirm_an">screen on only</string>
+    <string name="w_ss_anruf">call: %1$s</string>
+    <string name="w_ss_stumm">muted: %1$s</string>
+    <string name="w_ss_ja">yes</string>
+    <string name="w_ss_nein">no</string>
+    <string name="w_ss_unbekannt">unknown</string>
+    <string name="w_ss_gemeldet_gefahr">reported as danger</string>
+    <string name="w_ss_gemeldet_warnung">reported as warning</string>
+    <string name="w_ss_hinweis">logged as notice</string>
+    <string name="w_ss_nicht_anruf">not reported (call)</string>
+    <string name="w_ss_nicht">not reported</string>
+    <string name="w_ss_quelle">Source: %1$s</string>
+    <string name="w_ss_tun_titel">What to do</string>
+    <string name="w_ss_tun">If it was not you: Android shows the app in the privacy dashboard (Settings → Security &amp; privacy → Privacy dashboard, on some devices under “Privacy”) and, while in use, with the green dot at the top of the screen. Revoke the camera or microphone permission of an unknown app or uninstall it. Block at once: quick settings “Camera access” and “Microphone access”. To prevent it: in Vigil under Automation → Anti-theft lock, switch on “Turn off the camera when locked” (then no app can open the camera while the device is locked) and “Mute the microphone when locked” (then every app records only silence, calls excepted).</string>
+    <string name="w_ss_datenschutz">Open privacy settings</string>
+    <string name="w_ss_grenzen_titel">Limits</string>
+    <string name="w_ss_grenzen">Android does not tell Vigil which app uses the camera or microphone (not without an extra permission) – the privacy dashboard and the green dot show it. Privileged system and hotword recordings (such as the voice assistant in the background) can be invisible. The lock screen camera and the voice assistant are normal (only a notice); deliberate recordings while locked (voice recorder, sleep tracker, baby monitor) are reported as well. The call exception can be faked: an app can pose as a call (its own ConnectionService); VoIP apps without that integration do not count as a call. A recording that started before locking and continues afterwards counts from the lock (screen off). Smart Lock and other unlocked states do not count as locked. Camera or microphone access via root (bypassing the system) is invisible.</string>
+</resources>

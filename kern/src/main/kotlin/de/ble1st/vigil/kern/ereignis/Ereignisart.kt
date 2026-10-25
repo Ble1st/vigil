@@ -7,11 +7,11 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **38 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Die **40 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
  * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
- * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS` und `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`) – genau diese, neue nur
- * mit Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4)
- * und einen Erzeuger.
+ * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`, `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ` und
+ * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine Zeile in
+ * der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -106,6 +106,21 @@ enum class Ereignisart(
      * Paket. [BEFUND] trennt die Anzeichen im Entprell-Schlüssel.
      */
     EINGRIFF_INDIZ(Meldestufe.WARNUNG, listOf(BEFUND)),
+
+    /**
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** eine fremde App hat die Kamera bei gesperrtem Gerät benutzt
+     * (`kern/waechter/SensorWaechter`) – GEFAHR bei ausgeschaltetem Bildschirm, HINWEIS bei eingeschaltetem
+     * (Sperrbildschirm-Kamera). [BILDSCHIRM] bildet den Entprell-Schlüssel (dazu die Stufe, wenn sie abweicht); nie ein
+     * Paket – Android verrät die App nicht.
+     */
+    KAMERA_BEI_SPERRE(Meldestufe.GEFAHR, listOf(BILDSCHIRM)),
+
+    /**
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** eine fremde App hat das Mikrofon bei gesperrtem Gerät benutzt –
+     * WARNUNG ab 15 s bei ausgeschaltetem Bildschirm, GEFAHR ab 2 min, HINWEIS bei eingeschaltetem; stummgeschaltet
+     * eine Stufe milder; während eines Anrufs (nur Mikrofon) keine Meldung. Schlüssel wie [KAMERA_BEI_SPERRE].
+     */
+    MIKROFON_BEI_SPERRE(Meldestufe.WARNUNG, listOf(BILDSCHIRM)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -146,3 +161,31 @@ const val SCHRITT: String = "schritt"
 
 /** F-Rufumleitung (1.1.0): SIM-Slot, 1-basiert (Nutzlast von `RUFUMLEITUNG_AN`/`_AUS`). */
 const val SLOT: String = "slot"
+
+/**
+ * F-Kamera/Mikrofon bei Sperre (1.1.0): Bildschirm bei der Meldung – [WERT_AN] oder [WERT_AUS] (Nutzlast von
+ * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`, Pflicht und Entprell-Schlüssel).
+ */
+const val BILDSCHIRM: String = "bildschirm"
+
+/** F-Kamera/Mikrofon bei Sperre (1.1.0): Dauer der Benutzung bei Sperre bis zur Meldung, ganze Sekunden. */
+const val SEKUNDEN: String = "sekunden"
+
+/** F-Kamera/Mikrofon bei Sperre (1.1.0): lief ein Anruf ([WERT_JA], [WERT_NEIN], [WERT_UNBEKANNT])? */
+const val ANRUF: String = "anruf"
+
+/** F-Kamera/Mikrofon bei Sperre (1.1.0): Mikrofon stummgeschaltet ([WERT_JA], [WERT_NEIN], [WERT_UNBEKANNT])? */
+const val STUMM: String = "stumm"
+
+/**
+ * F-Kamera/Mikrofon bei Sperre (1.1.0): lesbares Etikett der Aufnahmequelle (`Aufnahmequelle.text`, mehrere mit
+ * „ · “ getrennt) – nie eine rohe Plattform-Konstante.
+ */
+const val AUFNAHMEQUELLE: String = "aufnahmequelle"
+
+/** Werte der Nutzlast-Felder [BILDSCHIRM], [ANRUF], [STUMM] (Kern-Werte, die Oberfläche übersetzt sie). */
+const val WERT_AN: String = "an"
+const val WERT_AUS: String = "aus"
+const val WERT_JA: String = "ja"
+const val WERT_NEIN: String = "nein"
+const val WERT_UNBEKANNT: String = "unbekannt"

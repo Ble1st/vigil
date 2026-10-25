@@ -59,5 +59,6 @@ object Waechtertexte {
         Waechter.TRACKER_SCAN -> R.string.w_b_tracker_scan
         Waechter.RUFUMLEITUNG -> R.string.w_b_rufumleitung
         Waechter.EINGRIFFSWERKZEUGE -> R.string.w_b_eingriffswerkzeuge
+        Waechter.SENSOR_BEI_SPERRE -> R.string.w_b_sensor_sperre
     }
 }

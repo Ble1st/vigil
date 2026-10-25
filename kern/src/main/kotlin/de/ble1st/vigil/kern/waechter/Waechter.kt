@@ -197,4 +197,14 @@ enum class Waechter(val titel: String) {
      * Laufzeit-Seite; kein Netz, keine Root-Befehle. TOFU-Grundlinie, Vertrauen je App mit PIN.
      */
     EINGRIFFSWERKZEUGE("Eingriffswerkzeuge"),
+
+    /**
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** eine fremde App benutzt Kamera oder Mikrofon, während das Gerät
+     * gesperrt ist (`CameraManager.AvailabilityCallback`, `AudioManager.AudioRecordingCallback` in
+     * `:laufzeit/Sensorwache`, nur Rückrufe) – Kamera bei ausgeschaltetem Bildschirm ⇒ GEFAHR (`KAMERA_BEI_SPERRE`),
+     * Mikrofon ab 15 s ⇒ WARNUNG, ab 2 min ⇒ GEFAHR (`MIKROFON_BEI_SPERRE`); Bildschirm an ⇒ HINWEIS, Anruf ⇒ keine
+     * Mikrofon-Meldung, stummgeschaltet ⇒ eine Stufe milder. Höchstens eine Meldung je Sensor und Sperrphase (eine
+     * Steigerung darf nachmelden). Die App ist nicht erkennbar.
+     */
+    SENSOR_BEI_SPERRE("Kamera/Mikrofon bei Sperre"),
 }

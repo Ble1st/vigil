@@ -48,6 +48,10 @@ import java.time.Instant
  * F-Eingriffswerkzeuge (1.1.0, [EingriffDebugBefehle]): `eingriff_test [--es befund <BEFUND>] [--es paket <pkg>]
  * [--es tags <t>] [--es typ <t>]`, `eingriff_pruefen --es paket <pkg>`, `eingriff_lesen`,
  * `eingriff_vertrauen --es paket <pkg|@system>`.
+ *
+ * F-Kamera/Mikrofon bei Sperre (1.1.0, [SensorDebugBefehle]): `sensor_sperre_test --es sensor kamera|mikrofon --ez an
+ * <b> [--ez bildschirm_aus <b>] [--ez gesperrt <b>] [--ez anruf <b>] [--ez stumm <b>] [--ei sekunden <s>] [--ez neu
+ * true]`, `sensor_sperre_lesen [--ez neu true]`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -72,16 +76,24 @@ class WaechterDebugReceiver : BroadcastReceiver() {
                     "datentraeger_test" -> a.datentraegerTest(schalter)
                     "konto_test" -> a.kontoTest(weg = !schalter)
                     in FREMDHAND -> fremdhand(FremdhandDebugBefehle(d), befehl, intent)
-                    in HerkunftDebugBefehle.BEFEHLE -> HerkunftDebugBefehle(app, d).ausfuehren(befehl, intent)
-                    in RufumleitungDebugBefehle.BEFEHLE ->
-                        RufumleitungDebugBefehle(app, d).ausfuehren(befehl, intent)
-                    in EingriffDebugBefehle.BEFEHLE -> EingriffDebugBefehle(app, d).ausfuehren(befehl, intent)
-                    else -> ausfuehren(d, befehl, id, daten)
+                    else -> if (!bereich(app, d, befehl, intent)) ausfuehren(d, befehl, id, daten)
                 }
             }
                 .onFailure { Log.e(TAG, "$befehl: Fehler ${it.javaClass.simpleName}: ${it.message}") }
             ende.finish()
         }
+    }
+
+    /** Befehle der Feature-Runden (16.10.2026, 1.1.0) – je Bereich eine Klasse; `false` = keiner davon. */
+    private fun bereich(app: Context, d: Dienste, befehl: String, i: Intent): Boolean {
+        when (befehl) {
+            in HerkunftDebugBefehle.BEFEHLE -> HerkunftDebugBefehle(app, d).ausfuehren(befehl, i)
+            in RufumleitungDebugBefehle.BEFEHLE -> RufumleitungDebugBefehle(app, d).ausfuehren(befehl, i)
+            in EingriffDebugBefehle.BEFEHLE -> EingriffDebugBefehle(app, d).ausfuehren(befehl, i)
+            in SensorDebugBefehle.BEFEHLE -> SensorDebugBefehle(app, d).ausfuehren(befehl, i)
+            else -> return false
+        }
+        return true
     }
 
     private fun ausfuehren(d: Dienste, befehl: String, id: String?, daten: String?) {

@@ -126,6 +126,30 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "APK-Eintrag {}" to R.string.km_ew_apk,
     "Systemeigenschaft {}" to R.string.km_ew_eigenschaft,
     "Debug-Befehl eingriff_test" to R.string.km_ew_debug,
+    // F-Kamera/Mikrofon bei Sperre (1.1.0): Zustandszeilen (Grundlinie, Ende einer Sitzung samt Merkmalen), Ausfälle
+    // und die Wochenbericht-Zeile (`SensorWaechter`). Die Dauer („2 min 5 s“) ist sprachneutral.
+    "Kamera bei Sperre: Sitzung endete mit dem Neustart, zuletzt nach {} ({})" to R.string.km_ss_kamera_neustart,
+    "Mikrofon bei Sperre: Sitzung endete mit dem Neustart, zuletzt nach {} ({})" to R.string.km_ss_mikrofon_neustart,
+    "Kamera bei Sperre: Sitzung beendet nach {} ({})" to R.string.km_ss_kamera_ende,
+    "Mikrofon bei Sperre: Sitzung beendet nach {} ({})" to R.string.km_ss_mikrofon_ende,
+    "bei ausgeschaltetem Bildschirm" to R.string.km_ss_bei_aus,
+    "nur bei eingeschaltetem Bildschirm" to R.string.km_ss_nur_an,
+    "während eines Anrufs" to R.string.km_ss_anruf,
+    "Mikrofon stummgeschaltet" to R.string.km_ss_stumm,
+    "als Gefahr gemeldet" to R.string.km_ss_gefahr,
+    "als Warnung gemeldet" to R.string.km_ss_warnung,
+    "als Hinweis protokolliert" to R.string.km_ss_hinweis,
+    "nicht gemeldet (Anruf)" to R.string.km_ss_nicht_anruf,
+    "nicht gemeldet" to R.string.km_ss_nicht,
+    "Kamera {}, Mikrofon {}" to R.string.km_ss_gl,
+    "frei" to R.string.km_ss_frei,
+    "belegt" to R.string.km_ss_belegt,
+    "Kamera und Mikrofon nicht lesbar" to R.string.km_ss_unlesbar,
+    "Kamera nicht lesbar" to R.string.km_ss_kamera_unlesbar,
+    "Mikrofon nicht lesbar" to R.string.km_ss_mikrofon_unlesbar,
+    "Sitzungen der letzten 7 Tage: {}" to R.string.km_ss_woche,
+    "Kamera {}× (zusammen {})" to R.string.km_ss_woche_kamera,
+    "Mikrofon {}× (zusammen {})" to R.string.km_ss_woche_mikrofon,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,
@@ -730,7 +754,12 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
  * E-1: Vorlagen, deren Wert eine Liste „a, b, c“ ist – jeder Eintrag wird einzeln übersetzt (die Stichpunkte der
  * Befunde in den Einzelheiten).
  */
-internal val KERNLISTEN: Set<Int> = setOf(R.string.km_d_befunde, R.string.km_ew_offen)
+internal val KERNLISTEN: Set<Int> = setOf(
+    R.string.km_d_befunde, R.string.km_ew_offen,
+    // F-Kamera/Mikrofon bei Sperre (1.1.0): Merkmale einer beendeten Sitzung, Sensoren der Wochenbericht-Zeile.
+    R.string.km_ss_kamera_ende, R.string.km_ss_mikrofon_ende, R.string.km_ss_kamera_neustart,
+    R.string.km_ss_mikrofon_neustart, R.string.km_ss_woche,
+)
 
 /**
  * **E-2 (Emulator-Nachtest 3, 24.10.2026): Einzahl englischer Vorlagen** („1 guards failed“). Vorlage-Ressource →

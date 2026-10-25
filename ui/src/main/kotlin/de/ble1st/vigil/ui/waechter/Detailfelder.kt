@@ -2,8 +2,11 @@ package de.ble1st.vigil.ui.waechter
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
+import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
+import de.ble1st.vigil.kern.ereignis.AUFNAHMEQUELLE
 import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.DETAIL
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.FRIST
@@ -17,9 +20,11 @@ import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
+import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
+import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TAG
 import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.ui.R
@@ -57,6 +62,12 @@ object Detailfelder {
         SCHRITT to R.string.m_feld_schritt,
         // F-Rufumleitung (1.1.0): SIM-Slot (1-basiert).
         SLOT to R.string.m_feld_slot,
+        // F-Kamera/Mikrofon bei Sperre (1.1.0): Bildschirm (an/aus), Dauer bis zur Meldung, Anruf, stumm, Quelle.
+        BILDSCHIRM to R.string.m_feld_bildschirm,
+        SEKUNDEN to R.string.m_feld_sekunden,
+        ANRUF to R.string.m_feld_anruf,
+        STUMM to R.string.m_feld_stumm,
+        AUFNAHMEQUELLE to R.string.m_feld_aufnahmequelle,
         "phase" to R.string.m_feld_phase,
         "reparatur" to R.string.m_feld_reparatur,
         "anlass" to R.string.m_feld_anlass,

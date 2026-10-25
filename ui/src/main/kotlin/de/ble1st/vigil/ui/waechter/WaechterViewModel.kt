@@ -70,11 +70,18 @@ data class WaechterZustand(
             w == Waechter.AUTO_REVOKE -> autoRevoke(l.gesundheit.von(w).gemeldet)
             w in Waechterlogik.ABLAEUFE -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_ablauf)
             g == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
-            // F-Rufumleitung (1.1.0): an ⇒ WARNUNG, keine aktive SIM ⇒ „ruht“ (Merkmal der Gesundheit).
-            w == Waechter.RUFUMLEITUNG -> Rufumleitungsanzeige.zustand(g.von(w), l.gesundheit.von(w).gemeldet)
+            // F-Rufumleitung, F-Kamera/Mikrofon bei Sperre (1.1.0): Zustand aus den eigenen Merkmalen der Grundlinie.
+            w in EIGENER_ZUSTAND -> eigenerZustand(w, g.von(w), l.gesundheit.von(w).gemeldet)
             else -> grundlinie(w, g.von(w))
         }
     }
+
+    /**
+     * F-Rufumleitung (1.1.0): an ⇒ WARNUNG, keine aktive SIM ⇒ „ruht“ (Merkmal der Gesundheit). F-Kamera/Mikrofon bei
+     * Sperre (1.1.0): gemeldete Sitzung (30 Tage) ⇒ WARNUNG, nur Hinweise ⇒ HINWEIS.
+     */
+    private fun eigenerZustand(w: Waechter, g: Grundlinie?, gemeldet: String?): Waechterzustand =
+        if (w == Waechter.RUFUMLEITUNG) Rufumleitungsanzeige.zustand(g, gemeldet) else Sensoranzeige.zustand(g)
 
     private fun auswege(b: de.ble1st.vigil.kern.waechter.Auswegbefund?): Waechterzustand = when {
         b == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
@@ -114,6 +121,11 @@ data class WaechterZustand(
 
     /** **Ausfall** (Gesundheit #23): eigener Eintrag, unabhängig vom Zustand. */
     fun ausfall(w: Waechter): Gesundheitseintrag = lage?.gesundheit?.von(w) ?: Gesundheitseintrag()
+
+    private companion object {
+        /** Wächter mit eigenem Zustand aus ihren Merkmalen (1.1.0: Rufumleitung, Kamera/Mikrofon bei Sperre). */
+        val EIGENER_ZUSTAND: Set<Waechter> = setOf(Waechter.RUFUMLEITUNG, Waechter.SENSOR_BEI_SPERRE)
+    }
 }
 
 /**

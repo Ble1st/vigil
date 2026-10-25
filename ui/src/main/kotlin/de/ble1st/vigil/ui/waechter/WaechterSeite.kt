@@ -319,6 +319,8 @@ private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechte
         Waechter.RUFUMLEITUNG -> RufumleitungDetail(z)
         // F-Eingriffswerkzeuge (1.1.0): Befunde je App mit Vertrauen (PIN), Systembau, Was tun, Grenzen.
         Waechter.EINGRIFFSWERKZEUGE -> EingriffDetail(z, bestaetigen)
+        // F-Kamera/Mikrofon bei Sperre (1.1.0): letzte Sitzungen bei Sperre, Was tun (Datenschutz), Grenzen.
+        Waechter.SENSOR_BEI_SPERRE -> SensorDetail(z)
         else -> Grundlinie(z, w)
     }
 }

@@ -77,6 +77,7 @@ object Kerntexte {
         Waechter.TRACKER_SCAN -> R.string.kt_w_tracker_scan
         Waechter.RUFUMLEITUNG -> R.string.kt_w_rufumleitung
         Waechter.EINGRIFFSWERKZEUGE -> R.string.kt_w_eingriffswerkzeuge
+        Waechter.SENSOR_BEI_SPERRE -> R.string.kt_w_sensor_sperre
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -194,6 +195,9 @@ object Kerntexte {
         // F-Eingriffswerkzeuge (1.1.0)
         Ereignisart.EINGRIFFSWERKZEUG -> e.nutzlast[NAME]?.let { Lokaltext(R.string.kt_mt_eingriffswerkzeug, it) }
         Ereignisart.EINGRIFF_INDIZ -> Lokaltext(R.string.kt_mt_eingriff_indiz)
+        // F-Kamera/Mikrofon bei Sperre (1.1.0)
+        Ereignisart.KAMERA_BEI_SPERRE -> Lokaltext(R.string.kt_mt_kamera_sperre)
+        Ereignisart.MIKROFON_BEI_SPERRE -> Lokaltext(R.string.kt_mt_mikrofon_sperre)
     }
 
     /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */

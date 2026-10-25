@@ -3,8 +3,10 @@ package de.ble1st.vigil.ui.gemeinsam
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
 import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
@@ -13,7 +15,12 @@ import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
 import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
+import de.ble1st.vigil.kern.ereignis.SEKUNDEN
+import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TEXT
+import de.ble1st.vigil.kern.ereignis.WERT_AUS
+import de.ble1st.vigil.kern.ereignis.WERT_JA
+import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.ui.R
 
 /**
@@ -96,7 +103,29 @@ object Meldetextlokal {
             Ereignisart.EINGRIFFSWERKZEUG ->
                 r(R.string.mx_satz, app, n[BEFUND]?.let(kern) ?: r(R.string.mx_eingriffswerkzeug))
             Ereignisart.EINGRIFF_INDIZ -> r(R.string.mx_punkt, n[BEFUND]?.let(kern) ?: r(R.string.mx_eingriff_indiz))
+            // F-Kamera/Mikrofon bei Sperre (1.1.0): dieselben Sätze wie `Meldetexte.sensortext`, aus Ressourcen.
+            Ereignisart.KAMERA_BEI_SPERRE -> sensortext(n, t, kamera = true)
+            Ereignisart.MIKROFON_BEI_SPERRE -> sensortext(n, t, kamera = false)
         }
+    }
+
+    /**
+     * F-Kamera/Mikrofon bei Sperre (1.1.0): Sensor (Art), Dauer (sprachneutral „2 min 5 s“) und Bildschirm, dazu die
+     * Zusätze „stummgeschaltet“ und „Anruf lief“ – deutsch wörtlich `Meldetexte.sensortext`.
+     */
+    private fun sensortext(n: Map<String, String>, t: (Int, Array<out Any>) -> String, kamera: Boolean): String {
+        val d = n[SEKUNDEN]?.toLongOrNull()?.let(SensorWaechter::dauer)
+        val haupt = when {
+            d == null -> t(if (kamera) R.string.mx_kamera_sperre else R.string.mx_mikrofon_sperre, emptyArray())
+            n[BILDSCHIRM] == WERT_AUS ->
+                t(if (kamera) R.string.mx_kamera_sperre_aus else R.string.mx_mikrofon_sperre_aus, arrayOf(d))
+            else -> t(if (kamera) R.string.mx_kamera_sperre_an else R.string.mx_mikrofon_sperre_an, arrayOf(d))
+        }
+        val zusatz = listOfNotNull(
+            t(R.string.mx_sensor_stumm, emptyArray()).takeIf { !kamera && n[STUMM] == WERT_JA },
+            t(R.string.mx_sensor_anruf, emptyArray()).takeIf { n[ANRUF] == WERT_JA },
+        )
+        return (listOf(haupt) + zusatz).joinToString(" ")
     }
 
     /** „Was tun“ je Art (feste Texte). */
@@ -140,6 +169,8 @@ object Meldetextlokal {
         Ereignisart.RUFUMLEITUNG_AUS -> R.string.mx_tun_rufumleitung_aus
         Ereignisart.EINGRIFFSWERKZEUG -> R.string.mx_tun_eingriffswerkzeug
         Ereignisart.EINGRIFF_INDIZ -> R.string.mx_tun_eingriff_indiz
+        Ereignisart.KAMERA_BEI_SPERRE -> R.string.mx_tun_kamera_sperre
+        Ereignisart.MIKROFON_BEI_SPERRE -> R.string.mx_tun_mikrofon_sperre
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */

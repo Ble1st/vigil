@@ -1,6 +1,7 @@
 package de.ble1st.vigil.debug
 
 import de.ble1st.vigil.kern.waechter.App
+import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
 import de.ble1st.vigil.kern.waechter.Bluetoothlage
 import de.ble1st.vigil.kern.waechter.EingriffWaechter
@@ -20,6 +21,9 @@ import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
 import de.ble1st.vigil.kern.waechter.Rufumleitungslage
 import de.ble1st.vigil.kern.waechter.Scanergebnis
 import de.ble1st.vigil.kern.waechter.Scanstatus
+import de.ble1st.vigil.kern.waechter.SensorWaechter
+import de.ble1st.vigil.kern.waechter.Sensorbelegung
+import de.ble1st.vigil.kern.waechter.Sensorlage
 import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
 import de.ble1st.vigil.kern.waechter.Trackermerkmal
@@ -93,7 +97,35 @@ internal class SimulatorHerkunft(
         return "${b.text}; Ereignisse ${b.ereignisse}"
     }
 
+    /**
+     * F-Kamera/Mikrofon bei Sperre (1.1.0): Gerät gesperrt, Bildschirm aus, die Kamera seit 5 s bzw. das Mikrofon seit
+     * 20 s belegt (erfundene Rückrufe), leere Grundlinie ⇒ `KAMERA_BEI_SPERRE` GEFAHR bzw. `MIKROFON_BEI_SPERRE`
+     * WARNUNG.
+     */
+    fun sensor(kamera: Boolean): String {
+        val u = umgebung(Grundlinien().mit(Waechter.SENSOR_BEI_SPERRE, Grundlinie(emptySet())))
+        val seit = u.uhr.laufMs() - if (kamera) KAMERA_MS else MIKROFON_MS
+        val quelle = if (kamera) Aufnahmequelle.RUECKKAMERA else Aufnahmequelle.MIKROFON
+        val belegt = Sensorbelegung(true, seit, quellen = listOf(quelle))
+        val frei = Sensorbelegung(false, seit)
+        val lage = Sensorlage(
+            kamera = if (kamera) belegt else frei,
+            mikrofon = if (kamera) frei else belegt,
+            gesperrt = true,
+            bildschirmAus = true,
+            phaseSeitLaufMs = seit,
+            ausSeitLaufMs = seit,
+            anruf = false,
+            mikrofonStumm = false,
+        )
+        val b = SensorWaechter({ lage }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
     private companion object {
+        const val KAMERA_MS = 5_000L
+        const val MIKROFON_MS = 20_000L
+
         /** Erfundenes SIM-Abo (keine echte Subscription-ID). */
         const val ABO = "simulator-abo"
         const val PAKET = "com.example.vigilsimulator"

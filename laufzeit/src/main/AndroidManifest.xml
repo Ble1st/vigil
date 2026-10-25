@@ -11,7 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- F-Rufumleitung (1.1.0): Umleitungs-Indikator je SIM-Abo (TelephonyCallback.CallForwardingIndicatorListener)
          und Liste der aktiven Abos; Vigil gewährt sich das Recht als Device Owner selbst (kein Dialog). Nicht
-         gelesen: Rufnummer, IMEI, ICCID. -->
+         gelesen: Rufnummer, IMEI, ICCID. F-Kamera/Mikrofon bei Sperre (1.1.0): dazu TelecomManager.isInCall
+         (Anruf-Ausnahme des Mikrofons, :waechter/SensorLeser). -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <application>

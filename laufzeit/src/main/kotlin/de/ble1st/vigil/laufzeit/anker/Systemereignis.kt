@@ -100,6 +100,13 @@ enum class Signal {
      * 5 s entprellt) – **ohne** Zusatz; der Wächter liest die Abos selbst.
      */
     RUFUMLEITUNG,
+
+    /**
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** Kamera oder Mikrofon wurde belegt oder frei (`Sensorwache`, 1 s
+     * entprellt, nur bei ausgeschaltetem Bildschirm oder offener Sperrphase) – **ohne** Zusatz; der Wächter liest den
+     * Stand selbst.
+     */
+    SENSOR,
 }
 
 /**

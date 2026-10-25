@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appquelle
+import de.ble1st.vigil.kern.waechter.Aufnahmequelle
 import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.Eingriffsbefund
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
@@ -72,6 +73,8 @@ object Kernuebersetzung {
             // F-Eingriffswerkzeuge (1.1.0): Satzteil (Nutzlast `befund`) und Stichwort je Befund.
             Eingriffsbefund.entries.forEach { put(it.text, Eingriffstexte.befund(it)) }
             Eingriffsbefund.entries.forEach { put(it.titel, Eingriffstexte.titel(it)) }
+            // F-Kamera/Mikrofon bei Sperre (1.1.0): Etikett der Aufnahmequelle (Nutzlast `aufnahmequelle`).
+            Aufnahmequelle.entries.forEach { put(it.text, Sensortexte.quelle(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.

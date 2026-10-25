@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.waechter.EingriffWaechter
+import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 
 /**
@@ -78,6 +79,10 @@ class Berichtdienst(private val d: Dienste) {
      * offenen Befunde des Wächters Eingriffswerkzeuge als Befunde. Die Eingriffs-Zeile steht in **jedem** Bericht,
      * solange ein Befund offen ist (nicht nur in der Woche, in der er auftauchte): ein Root-Werkzeug ist kein Ereignis
      * der Woche, sondern ein Zustand des Geräts.
+     *
+     * **F-Kamera/Mikrofon bei Sperre (1.1.0):** Zahl und Gesamtdauer der Sitzungen bei Sperre je Sensor in den letzten
+     * 7 Tagen (`SensorWaechter.wochenzeile`) – nur, wenn es welche gab; die Meldungen zählt der Bericht über die
+     * Titel.
      */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
@@ -86,10 +91,13 @@ class Berichtdienst(private val d: Dienste) {
             val e = g.von(w)
             e.ausfall?.let { Waechterbefund(w.titel, Befundart.AUSFALL, it, e.ausfallSeitWandMs ?: jetzt, 0) }
         }
-        val eingriff = runCatching { d.daten.grundlinien.lesen().von(Waechter.EINGRIFFSWERKZEUGE) }.getOrNull()
+        val linien = runCatching { d.daten.grundlinien.lesen() }.getOrNull()
+        val eingriff = linien?.von(Waechter.EINGRIFFSWERKZEUGE)
             ?.let(EingriffWaechter::wochenzeile)
             ?.let { Waechterbefund(Waechter.EINGRIFFSWERKZEUGE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
-        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff)
+        val sensoren = linien?.let { SensorWaechter.wochenzeile(it.von(Waechter.SENSOR_BEI_SPERRE), jetzt) }
+            ?.let { Waechterbefund(Waechter.SENSOR_BEI_SPERRE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren)
     }
 
     companion object {

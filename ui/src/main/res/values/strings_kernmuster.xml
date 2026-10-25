@@ -688,4 +688,27 @@
     <string name="km_ew_apk">APK-Eintrag %1$s</string>
     <string name="km_ew_eigenschaft">Systemeigenschaft %1$s</string>
     <string name="km_ew_debug">Debug-Befehl eingriff_test</string>
+    <!-- F-Kamera/Mikrofon bei Sperre (1.1.0): Zustandszeilen, Ausfälle und Wochenbericht-Zeile des Wächters -->
+    <string name="km_ss_kamera_neustart">Kamera bei Sperre: Sitzung endete mit dem Neustart, zuletzt nach %1$s (%2$s)</string>
+    <string name="km_ss_mikrofon_neustart">Mikrofon bei Sperre: Sitzung endete mit dem Neustart, zuletzt nach %1$s (%2$s)</string>
+    <string name="km_ss_kamera_ende">Kamera bei Sperre: Sitzung beendet nach %1$s (%2$s)</string>
+    <string name="km_ss_mikrofon_ende">Mikrofon bei Sperre: Sitzung beendet nach %1$s (%2$s)</string>
+    <string name="km_ss_bei_aus">bei ausgeschaltetem Bildschirm</string>
+    <string name="km_ss_nur_an">nur bei eingeschaltetem Bildschirm</string>
+    <string name="km_ss_anruf">während eines Anrufs</string>
+    <string name="km_ss_stumm">Mikrofon stummgeschaltet</string>
+    <string name="km_ss_gefahr">als Gefahr gemeldet</string>
+    <string name="km_ss_warnung">als Warnung gemeldet</string>
+    <string name="km_ss_hinweis">als Hinweis protokolliert</string>
+    <string name="km_ss_nicht_anruf">nicht gemeldet (Anruf)</string>
+    <string name="km_ss_nicht">nicht gemeldet</string>
+    <string name="km_ss_gl">Kamera %1$s, Mikrofon %2$s</string>
+    <string name="km_ss_frei">frei</string>
+    <string name="km_ss_belegt">belegt</string>
+    <string name="km_ss_unlesbar">Kamera und Mikrofon nicht lesbar</string>
+    <string name="km_ss_kamera_unlesbar">Kamera nicht lesbar</string>
+    <string name="km_ss_mikrofon_unlesbar">Mikrofon nicht lesbar</string>
+    <string name="km_ss_woche">Sitzungen der letzten 7 Tage: %1$s</string>
+    <string name="km_ss_woche_kamera">Kamera %1$s× (zusammen %2$s)</string>
+    <string name="km_ss_woche_mikrofon">Mikrofon %1$s× (zusammen %2$s)</string>
 </resources>

@@ -101,6 +101,8 @@ object Reaktionstexte {
         Ereignisart.RUFUMLEITUNG_AUS -> R.string.ea_rufumleitung_aus
         Ereignisart.EINGRIFFSWERKZEUG -> R.string.ea_eingriffswerkzeug
         Ereignisart.EINGRIFF_INDIZ -> R.string.ea_eingriff_indiz
+        Ereignisart.KAMERA_BEI_SPERRE -> R.string.ea_kamera_sperre
+        Ereignisart.MIKROFON_BEI_SPERRE -> R.string.ea_mikrofon_sperre
     }
 
     @StringRes
