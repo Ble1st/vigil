@@ -737,4 +737,11 @@
     <string name="km_bu_woche">New displays and casts in the last 7 days: %1$s</string>
     <string name="km_bu_woche_gesperrt">%1$s× while locked</string>
     <string name="km_bu_woche_entsperrt">%1$s× while unlocked</string>
+    <!-- F-WLAN-Wächter (1.1.0): Wi-Fi security watchdog -->
+    <string name="km_wl_gl_verbunden">connected to Wi-Fi (%1$s)</string>
+    <string name="km_wl_gl_keine">no Wi-Fi connection</string>
+    <string name="km_wl_vertraut">trusted as Wi-Fi (%1$s): network ‹%2$s› (%3$s)</string>
+    <string name="km_wl_unlesbar">Wi-Fi connections not readable</string>
+    <string name="km_wl_woche">Insecure Wi-Fi connections in the last 7 days: %1$s</string>
+    <string name="km_wl_woche_unbekannt">%1$s× with unknown lock state</string>
 </resources>

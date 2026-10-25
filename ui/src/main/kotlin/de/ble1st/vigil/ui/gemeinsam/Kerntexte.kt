@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.NAME
@@ -16,6 +17,7 @@ import de.ble1st.vigil.kern.waechter.Ausweg
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Wlanbefund
 import de.ble1st.vigil.ui.R
 
 /**
@@ -79,6 +81,7 @@ object Kerntexte {
         Waechter.EINGRIFFSWERKZEUGE -> R.string.kt_w_eingriffswerkzeuge
         Waechter.SENSOR_BEI_SPERRE -> R.string.kt_w_sensor_sperre
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> R.string.kt_w_bildschirm_uebertragung
+        Waechter.WLAN_SICHERHEIT -> R.string.kt_w_wlan_sicherheit
     }
 
     /** Wächter zu seinem Anzeigenamen (die „Quelle“ in Protokoll und Meldung); `null` = keiner dieser Namen. */
@@ -201,6 +204,12 @@ object Kerntexte {
         Ereignisart.MIKROFON_BEI_SPERRE -> Lokaltext(R.string.kt_mt_mikrofon_sperre)
         // F-Bildschirmübertragung (1.1.0)
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> Lokaltext(R.string.kt_mt_bildschirm_uebertragung)
+        // F-WLAN-Wächter (1.1.0): der Titel des Zwillings hängt am Befund (Herabstufung).
+        Ereignisart.WLAN_UNSICHER -> Lokaltext(R.string.kt_mt_wlan_unsicher)
+        Ereignisart.WLAN_ZWILLING -> Lokaltext(
+            if (Wlanbefund.ausText(e.nutzlast[BEFUND]) ==
+                Wlanbefund.HERABSTUFUNG) R.string.kt_mt_wlan_herab else R.string.kt_mt_wlan_zwilling,
+        )
     }
 
     /** B-7: Titel eines Sicherheitsprotokoll-Tags; deutsch = `Sicherheitstag.titel`. */

@@ -27,9 +27,11 @@ import de.ble1st.vigil.kern.automatik.Zubehoer
 import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.kern.bericht.Hinweisgruppe
 import de.ble1st.vigil.kern.ereignis.ABGELAUFEN
+import de.ble1st.vigil.kern.ereignis.ANMELDESEITE
 import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
 import de.ble1st.vigil.kern.ereignis.AUFNAHMEQUELLE
+import de.ble1st.vigil.kern.ereignis.BAND
 import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRM
 import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
@@ -39,14 +41,17 @@ import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.FRIST
+import de.ble1st.vigil.kern.ereignis.FRUEHER
 import de.ble1st.vigil.kern.ereignis.GESPERRT
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
 import de.ble1st.vigil.kern.ereignis.IDS
 import de.ble1st.vigil.kern.ereignis.KENNUNG
+import de.ble1st.vigil.kern.ereignis.MINDESTSICHERHEIT
 import de.ble1st.vigil.kern.ereignis.MINUTEN
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.NETZ
 import de.ble1st.vigil.kern.ereignis.OFFEN
 import de.ble1st.vigil.kern.ereignis.PAKET
 import de.ble1st.vigil.kern.ereignis.RICHTUNG
@@ -55,6 +60,7 @@ import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SHA256
 import de.ble1st.vigil.kern.ereignis.SICHER
+import de.ble1st.vigil.kern.ereignis.SICHERHEIT
 import de.ble1st.vigil.kern.ereignis.SLOT
 import de.ble1st.vigil.kern.ereignis.SPRUNG_MS
 import de.ble1st.vigil.kern.ereignis.STUMM
@@ -65,6 +71,7 @@ import de.ble1st.vigil.kern.ereignis.WERT_AUS
 import de.ble1st.vigil.kern.ereignis.WERT_JA
 import de.ble1st.vigil.kern.ereignis.WERT_NEIN
 import de.ble1st.vigil.kern.ereignis.WERT_UNBEKANNT
+import de.ble1st.vigil.kern.ereignis.WLANSTANDARD
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ereignis.ZIEL
 import de.ble1st.vigil.kern.modell.Einstellwerte
@@ -92,6 +99,11 @@ import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.Trackerliste
 import de.ble1st.vigil.kern.waechter.Trackerscan
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Wlanband
+import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlaneinordnung
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
+import de.ble1st.vigil.kern.waechter.Wlanstandard
 import de.ble1st.vigil.testing.Beispiele
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.protokoll.Berichttexte
@@ -229,6 +241,7 @@ internal object Nutzlastproben {
         addAll(eingriffe())
         addAll(sensoren())
         addAll(uebertragungen())
+        addAll(wlan())
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -333,6 +346,60 @@ internal object Nutzlastproben {
                 }
             }
         }
+    }
+
+    /**
+     * F-WLAN-Wächter (1.1.0): jede unsichere Sicherheitsart mit jedem Wert von gesperrt, Richtlinie und Anmeldeseite
+     * (Band und Standard reihum, mit und ohne Netzschlüssel), dazu Zwilling und Herabstufung mit jeder früheren und
+     * jetzigen Sicherheitsart – wie `WlanWaechter` sie schreibt. Nie ein Netzname.
+     */
+    private fun wlan(): List<Ereignis> {
+        val werte = listOf(true, false, null)
+        val baender = Wlanband.entries.map { it.text } + listOf<String?>(null)
+        val standards = Wlanstandard.entries.map { it.text } + listOf<String?>(null)
+        val netz = Wlaneinordnung.schluessel("Heimnetz")
+        var i = 0
+        fun funk(): Map<String, String> {
+            val b = baender[i % baender.size]
+            val s = standards[i++ % standards.size]
+            return listOfNotNull(b?.let { BAND to it }, s?.let { WLANSTANDARD to it }).toMap()
+        }
+        val unsicher = Wlansicherheit.entries.filter { it.meldbar }.flatMap { s ->
+            werte.flatMap { g ->
+                werte.flatMap { m ->
+                    werte.map { a ->
+                        val n = mapOf(
+                            SICHERHEIT to s.text, GESPERRT to SensorWaechter.wert(g),
+                            MINDESTSICHERHEIT to SensorWaechter.wert(m),
+                        ) + funk() + (a?.let { mapOf(ANMELDESEITE to SensorWaechter.wert(it)) } ?: emptyMap()) +
+                            (if (i % 2 == 0) mapOf(NETZ to netz) else emptyMap())
+                        ereignis(Ereignisart.WLAN_UNSICHER, Waechter.WLAN_SICHERHEIT, n)
+                    }
+                }
+            }
+        }
+        val zwilling = Wlansicherheit.entries.filter { it.meldbar }.flatMap { s ->
+            Wlansicherheit.entries.filter { it.rang >= Wlansicherheit.PSK.rang }.flatMap { f ->
+                werte.map { g ->
+                    val n = mapOf(
+                        BEFUND to Wlanbefund.ZWILLING.text, SICHERHEIT to s.text, FRUEHER to f.text,
+                        GESPERRT to SensorWaechter.wert(g), MINDESTSICHERHEIT to SensorWaechter.wert(g),
+                        ANMELDESEITE to SensorWaechter.wert(g), NETZ to netz,
+                    ) + funk()
+                    ereignis(Ereignisart.WLAN_ZWILLING, Waechter.WLAN_SICHERHEIT, n, Meldestufe.GEFAHR)
+                }
+            }
+        }
+        val herab = Wlansicherheit.entries.filter { !it.meldbar }.flatMap { s ->
+            Wlansicherheit.entries.filter { s.schwaecherAls(it) || it == Wlansicherheit.UNBEKANNT }.map { f ->
+                val n = mapOf(
+                    BEFUND to Wlanbefund.HERABSTUFUNG.text, SICHERHEIT to s.text, FRUEHER to f.text,
+                    GESPERRT to WERT_NEIN, MINDESTSICHERHEIT to WERT_NEIN, NETZ to netz,
+                ) + funk()
+                ereignis(Ereignisart.WLAN_ZWILLING, Waechter.WLAN_SICHERHEIT, n, Meldestufe.WARNUNG)
+            }
+        }
+        return unsicher + zwilling + herab
     }
 
     private val ROLLENMUSTER = Regex("""RoleManager\.ROLE_[A-Z]+ to "([^"]+)"""")
@@ -681,8 +748,9 @@ class NachtestSechsNutzlastTest {
 
     private companion object {
         /** Rohkennungen und Zahlen: bleiben stehen (Paket, Prüfwert, Tag, Einstellung, Katalog-IDs, ms, Zähler). */
-        val ROH =
-            setOf(PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN, ZIEL, AUFLOESUNG)
+        val ROH = setOf(
+            PAKET, SHA256, TAG, KENNUNG, SPRUNG_MS, IDS, "anzahl", MINUTEN, SLOT, SEKUNDEN, ZIEL, AUFLOESUNG, NETZ,
+        )
 
         /** Freie Kern-Texte bzw. Namen: über die Erzeuger-Proben geprüft. */
         val FREI = setOf(TEXT, BEFUND, DETAIL, NAME, "reparatur", AUFNAHMEQUELLE)
@@ -706,6 +774,13 @@ class NachtestSechsNutzlastTest {
             SICHER to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
             GESPERRT to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
             BILDSCHIRMAUFNAHME to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            // F-WLAN-Wächter (1.1.0)
+            SICHERHEIT to Wlansicherheit.entries.map { it.text },
+            FRUEHER to Wlansicherheit.entries.filter { it.rang >= Wlansicherheit.PSK.rang }.map { it.text },
+            BAND to Wlanband.entries.map { it.text },
+            WLANSTANDARD to Wlanstandard.entries.map { it.text },
+            ANMELDESEITE to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
+            MINDESTSICHERHEIT to listOf(WERT_JA, WERT_NEIN, WERT_UNBEKANNT),
         )
     }
 }

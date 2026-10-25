@@ -18,6 +18,8 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Neu: Wächter „Bildschirmübertragung“ – meldet neue Displays und Übertragungen (HDMI/USB-C, Miracast, virtuelle und
   simulierte Displays, Bildschirmaufnahme mit Vigil im Bild), besonders bei gesperrtem Gerät; eigene Monitore mit PIN
   vertrauen.
+- Neu: Wächter „WLAN-Sicherheit“ – meldet Verbindungen mit offenen, WEP- und OWE-WLANs, besonders das Auto-Verbinden
+  bei gesperrtem Gerät (Muster eines „bösen Zwillings“); ohne Standortrecht, ohne Scan, Netznamen nie gespeichert.
 
 ## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
 

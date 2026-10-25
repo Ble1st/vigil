@@ -57,6 +57,10 @@ import java.time.Instant
  * extern|virtuell|uebertragung|simuliert|aufnahme --ez an <b> [--es name <n>] [--ez sicher <b>] [--ez gesperrt <b>]
  * [--ez bildschirm_aus <b>] [--ei breite <px> --ei hoehe <px>] [--ez neu true]`, `anzeige_lesen [--ez neu true]`,
  * `anzeige_vertrauen --es schluessel <k>`.
+ *
+ * F-WLAN-Wächter (1.1.0, [WlanDebugBefehle]): `wlan_test [--es sicherheit offen|wep|owe|wpa2|wpa3|eap|unbekannt]
+ * [--es ssid <s>] [--es frueher <art>] [--ez gesperrt <b>] [--ez anmeldeseite <b>] [--ei frequenz <MHz>] [--ez mindest
+ * <b>] [--ez neu true] [--ez trennen true]`, `wlan_lesen [--ez neu true]`, `wlan_vertrauen --es schluessel <k>`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -97,6 +101,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             in EingriffDebugBefehle.BEFEHLE -> EingriffDebugBefehle(app, d).ausfuehren(befehl, i)
             in SensorDebugBefehle.BEFEHLE -> SensorDebugBefehle(app, d).ausfuehren(befehl, i)
             in UebertragungDebugBefehle.BEFEHLE -> UebertragungDebugBefehle(app, d).ausfuehren(befehl, i)
+            in WlanDebugBefehle.BEFEHLE -> WlanDebugBefehle(app, d).ausfuehren(befehl, i)
             else -> return false
         }
         return true

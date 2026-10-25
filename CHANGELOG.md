@@ -242,6 +242,60 @@ Emulator **noch nicht** geprüft; echte Auslöser dort sind die Entwickleroption
   Wochenbericht, deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 41, `EreignisTest`,
   `MeldetexteTest`, `M5SeitenTest`.
 
+### Funktion „WLAN-Wächter“ (Vorschlag Nr. 20) – neuer Wächter `WLAN_SICHERHEIT`
+
+Teilbericht mit Rechercheergebnis (AOSP-Quellen), Begründungen, Grenzen, offener Nutzerentscheidung „Standortrecht“
+und Prüfanweisungen: `docs/changelog-teile/1.1.0-wlan-waechter.md`. Am Emulator **noch nicht** geprüft; echter
+Auslöser dort ist das offene „AndroidWifi“ (`svc wifi disable`/`enable`), die Evil-Twin-Konfiguration mit
+`cmd wifi add-network VigilTest wpa2 …`/`… open` belegt die Grenze.
+
+- **Zweck:** meldet Verbindungen mit offenen, WEP- und OWE-WLANs – besonders das Auto-Verbinden bei gesperrtem Gerät,
+  über das ein „böser Zwilling“ greift; ergänzt „Nur gesicherte WLANs“ (`wifi_min_security`) und „Keine neuen WLANs“
+  (`add_wifi_config_locked`) um das Erkennen.
+- **Recherche (ohne Standortrecht):** `WifiInfo.getCurrentSecurityType()` wird nie geschwärzt (Kopierkonstruktor
+  `WifiInfo(source, redactions)`), Frequenz, Standard und Datenraten ebenso; Netzname (`<unknown ssid>`), BSSID
+  (`02:00:00:00:00:00`) und `networkId` (−1) schon – im Rückruf ohne `FLAG_INCLUDE_LOCATION_INFO`, synchron immer und
+  über `getConnectionInfo()` ohne Ausnahme für den Device Owner. `getConfiguredNetworks()` liefert einem DO ohne
+  Standortrecht eine **leere Liste** (`enforceCanAccessScanResults` vor `isAdmin`). `CONFIGURED_NETWORKS_CHANGE` ist
+  empfangbar, aber ohne Daten und verrauscht (Netzvorschläge, Boot, WLAN-Neustart) – **nicht benutzt**. OWE zählt bei
+  der Mindeststufe als offen, WEP als „Personal“; Anheben trennt die Verbindung. `no_add_wifi_config` sperrt weder
+  Shell noch DO.
+- **Erkennung** (`laufzeit/anker/Wlanwache`): ein eigener `NetworkCallback` auf `TRANSPORT_WIFI` (nur `NOT_VPN`) –
+  der Standardnetz-Rückruf des Ankers (#39/#40, unverändert) sieht WLAN hinter einem VPN oder mit Anmeldeseite nicht.
+  Lage beim Verbinden im Rückruf; nur wesentliche Änderungen (nie Signalpegel), Signal `WLAN` 2 s entprellt; Leser
+  `waechter/WlanLeser` (Mindeststufe wirksam, `DISALLOW_ADD_WIFI_CONFIG`, `BOOT_COUNT`). Kein Scan, kein neues Recht.
+- **Bewertung** (`kern/waechter/WlanBewerter.kt`, rein): offen bei gesperrtem Gerät oder unbekannter Lage ⇒ WARNUNG,
+  entsperrt ⇒ HINWEIS; WEP ⇒ WARNUNG; OWE ⇒ HINWEIS; „Nur gesicherte WLANs“ im Soll **und** wirksam und doch
+  offen/OWE ⇒ GEFAHR (umgangen). Flattern ≤ 10 s zählt einmal; dieselbe Verbindung (Handle und `BOOT_COUNT`) einmal,
+  auch nach Prozess-Neustart; je Eimer – ohne Netzname je Sicherheitsart – höchstens einmal in **24 h**, eine höhere
+  Stufe meldet nach, über Prozess- und Geräteneustart (Eigenschaftstest). TOFU (am Emulator: „AndroidWifi“ offen ⇒ nur
+  Zustand). **Nur mit lesbarem Netznamen** (ohne Standortrecht nie, im Debug-Build prüfbar): Verlauf je Prüfwert ⇒
+  `WLAN_ZWILLING` (gesichert → offen GEFAHR, Herabstufung WARNUNG), Vertrauen je Netz mit PIN (Schlüssel und
+  Sicherheitsart).
+- **Neue Ereignisarten (41 → 43, Nutzerauftrag 25.10.2026):** `WLAN_UNSICHER` (Standard WARNUNG), `WLAN_ZWILLING`
+  (Standard GEFAHR); Nutzlast `sicherheit`, `gesperrt`, `mindestsicherheit`, `band`, `wlanstandard`, `anmeldeseite`,
+  nur mit Netzname `netz` (Prüfwert), `befund`, `frueher` – alle Werte übersetzt; **nie** Netzname, BSSID, MAC.
+  Reaktionen Standard **nur Melden**, wählbar die Grundmenge (darin „Richtlinie einschalten“ mit `wifi_min_security`
+  bzw. `add_wifi_config_locked` und „WLAN aus“).
+- **Oberfläche:** Wächter „WLAN-Sicherheit“ (K-B, jede Stufe), Zustand (gemeldet in 30 Tagen ⇒ Warnung, gerade
+  unsicher verbunden ⇒ Hinweis), Detailseite mit aktueller Verbindung (Sicherheit, Band, Standard, Prüfung, Netzname
+  „nicht lesbar“), beiden Richtlinien, gespeicherten Netzen (ehrlich: nicht lesbar), vertrauten Netzen, letzten
+  unsicheren Verbindungen (Vertrauen nur mit Netzschlüssel), „Was tun“ (trennen/entfernen über die
+  WLAN-Einstellungen per Knopf, beide Richtlinien, VPN neutral – Vigil hat keins) und „Grenzen“; Texte de/en
+  (`strings_wlan.xml`, Kern-Vorlagen); Wochenbericht-Zeile nur bei Vorkommen; Referenzbilder `waechter_wlan_*`.
+- **Offene Nutzerentscheidung:** ein vom Nutzer erteiltes Standortrecht (plus eingeschaltete Standortfunktion) brächte
+  Netznamen und gespeicherte Netze – Nutzen und Kosten im Teilbericht §6; diese Runde nimmt es **nicht** auf.
+- **Debug (nur Debug-Build):** `wlan_test [--es sicherheit offen|wep|owe|wpa2|wpa3|eap|unbekannt] [--es ssid <s>]
+  [--es frueher <art>] [--ez gesperrt <b>] [--ez anmeldeseite <b>] [--ei frequenz <MHz>] [--ez mindest <b>]
+  [--ez neu true] [--ez trennen true]`, `wlan_lesen [--ez neu true]` (zeigt, was ohne Standortrecht lesbar ist),
+  `wlan_vertrauen --es schluessel <k>`; Simulator-Fälle `WLAN_UNSICHER`, `WLAN_ZWILLING`.
+- **Datenschutz:** gespeichert nur Sicherheitsart, Band, Standard, Zeiten, Lage und eine Verbindungs-Nummer; Netznamen
+  nie im Klartext (nur HMAC-Prüfwert, und nur wenn lesbar); `PRIVACY.md` nachgezogen. Kein neues Recht.
+- **Tests:** `WlanWaechterTest` (`:kern`, 18 Fälle inkl. Eigenschaft über Prozess- und Geräteneustarts), `WlanTest`
+  (`:ui`: Bilder, Knopf, Vertrauen nur mit Schlüssel, Zustand, Reaktionen, englische Detailseite/Meldungen/Zeilen/
+  Wochenbericht, deutsch wörtlich), Nutzlast-Proben (`NachtestSechsTest`), Architektur-Zähler 43, `EreignisTest`,
+  `MeldetexteTest`, `M5SeitenTest`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

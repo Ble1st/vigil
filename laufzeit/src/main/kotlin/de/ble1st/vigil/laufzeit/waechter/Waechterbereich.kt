@@ -176,6 +176,8 @@ class Waechterbereich(
             Signal.AUDIOMODUS to listOf(Waechter.SENSOR_BEI_SPERRE),
             // F-Bildschirmübertragung (1.1.0): Display bzw. Aufnahme geändert (Displaywache, 2 s entprellt).
             Signal.UEBERTRAGUNG to listOf(Waechter.BILDSCHIRM_UEBERTRAGUNG),
+            // F-WLAN-Wächter (1.1.0): WLAN verbunden, getrennt oder Merkmal geändert (Wlanwache, 2 s entprellt).
+            Signal.WLAN to listOf(Waechter.WLAN_SICHERHEIT),
         )
     }
 }

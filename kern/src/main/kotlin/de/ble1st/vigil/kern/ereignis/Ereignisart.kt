@@ -7,12 +7,12 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **41 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Die **43 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
  * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
  * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`, `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`,
- * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE` und `BILDSCHIRM_UEBERTRAGUNG`) – genau diese, neue nur mit
- * Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und
- * einen Erzeuger.
+ * `KAMERA_BEI_SPERRE`/`MIKROFON_BEI_SPERRE`, `BILDSCHIRM_UEBERTRAGUNG` und `WLAN_UNSICHER`/`WLAN_ZWILLING`) – genau
+ * diese, neue nur mit Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`,
+ * Konsist-Regel 4) und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -133,6 +133,23 @@ enum class Ereignisart(
      * bildet den Entprell-Schlüssel, [DISPLAYART] ist Pflicht.
      */
     BILDSCHIRM_UEBERTRAGUNG(Meldestufe.WARNUNG, listOf(ZIEL, DISPLAYART), schluessel = listOf(ZIEL)),
+
+    /**
+     * **F-WLAN-Wächter (1.1.0):** das Gerät hat sich mit einem offenen, WEP- oder OWE-WLAN verbunden
+     * (`kern/waechter/WlanWaechter`) – WARNUNG (offen bei gesperrtem Gerät oder unbekannter Lage, WEP), HINWEIS (offen
+     * bei entsperrtem Gerät, OWE), GEFAHR (`wifi_min_security` im Soll und wirksam und doch offen/OWE). [SICHERHEIT]
+     * (lesbares Etikett) bildet den Entprell-Schlüssel, verfeinert um [NETZ] (Prüfwert des Netznamens, nur wenn
+     * lesbar). Nie Netzname, BSSID oder MAC.
+     */
+    WLAN_UNSICHER(Meldestufe.WARNUNG, listOf(SICHERHEIT), fein = listOf(NETZ)),
+
+    /**
+     * **F-WLAN-Wächter (1.1.0):** Muster eines „bösen Zwillings“ – ein Netz gleichen Namens war bisher gesichert und
+     * ist jetzt offen/WEP/OWE (GEFAHR) – bzw. einer Herabstufung (schwächere Sicherheit als zuvor, WARNUNG). Braucht
+     * einen lesbaren Netznamen (ohne Standortrecht nie). [BEFUND] (Kern-Wert) bildet den Entprell-Schlüssel, verfeinert
+     * um [NETZ].
+     */
+    WLAN_ZWILLING(Meldestufe.GEFAHR, listOf(BEFUND, SICHERHEIT), schluessel = listOf(BEFUND), fein = listOf(NETZ)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
@@ -228,3 +245,36 @@ const val WERT_AUS: String = "aus"
 const val WERT_JA: String = "ja"
 const val WERT_NEIN: String = "nein"
 const val WERT_UNBEKANNT: String = "unbekannt"
+
+/**
+ * F-WLAN-Wächter (1.1.0): lesbares Etikett der Sicherheitsart der Verbindung (`Wlansicherheit.text`: „offen“, „WEP“,
+ * „Enhanced Open (OWE)“, „WPA/WPA2-Personal“ …) – nie eine Plattform-Konstante.
+ */
+const val SICHERHEIT: String = "sicherheit"
+
+/** F-WLAN-Wächter (1.1.0): die stärkste zuvor gesehene Sicherheitsart desselben Netzes (`WLAN_ZWILLING`). */
+const val FRUEHER: String = "frueher"
+
+/** F-WLAN-Wächter (1.1.0): Frequenzband der Verbindung (`Wlanband.text`: „2,4 GHz“, „5 GHz“, „6 GHz“, „60 GHz“). */
+const val BAND: String = "band"
+
+/** F-WLAN-Wächter (1.1.0): WLAN-Standard der Verbindung (`Wlanstandard.text`: „Wi-Fi 6 (802.11ax)“ …). */
+const val WLANSTANDARD: String = "wlanstandard"
+
+/**
+ * F-WLAN-Wächter (1.1.0): das Netz verlangt eine Anmeldeseite (`NET_CAPABILITY_CAPTIVE_PORTAL`) – [WERT_JA]/
+ * [WERT_NEIN]/[WERT_UNBEKANNT].
+ */
+const val ANMELDESEITE: String = "anmeldeseite"
+
+/**
+ * F-WLAN-Wächter (1.1.0): „Mindestsicherheit für WLAN“ (`wifi_min_security`) im Soll **und** wirksam – [WERT_JA]/
+ * [WERT_NEIN]/[WERT_UNBEKANNT].
+ */
+const val MINDESTSICHERHEIT: String = "mindestsicherheit"
+
+/**
+ * F-WLAN-Wächter (1.1.0): Netzschlüssel – Prüfwert (HMAC-SHA256, gerätelokaler Schlüssel, 16 Hex) des Netznamens;
+ * nur, wenn Android den Namen herausgibt (ohne Standortrecht nie). Nie der Name selbst.
+ */
+const val NETZ: String = "netz"

@@ -154,6 +154,9 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         Ereignisart.MIKROFON_BEI_SPERRE -> herkunft.sensor(kamera = false)
         // F-Bildschirmübertragung (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> herkunft.uebertragung()
+        // F-WLAN-Wächter (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
+        Ereignisart.WLAN_UNSICHER -> herkunft.wlan(zwilling = false)
+        Ereignisart.WLAN_ZWILLING -> herkunft.wlan(zwilling = true)
         // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
         else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }

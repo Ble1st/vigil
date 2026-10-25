@@ -1,0 +1,178 @@
+package de.ble1st.vigil.kern.waechter
+
+import de.ble1st.vigil.kern.ereignis.ANMELDESEITE
+import de.ble1st.vigil.kern.ereignis.BAND
+import de.ble1st.vigil.kern.ereignis.BEFUND
+import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.FRUEHER
+import de.ble1st.vigil.kern.ereignis.GESPERRT
+import de.ble1st.vigil.kern.ereignis.MINDESTSICHERHEIT
+import de.ble1st.vigil.kern.ereignis.Meldestufe
+import de.ble1st.vigil.kern.ereignis.NETZ
+import de.ble1st.vigil.kern.ereignis.SICHERHEIT
+import de.ble1st.vigil.kern.ereignis.WLANSTANDARD
+import de.ble1st.vigil.kern.modell.KatalogId
+
+/**
+ * **F-WLAN-Wächter (1.1.0): Wächter** (`Waechter.WLAN_SICHERHEIT`, Ereignisarten `WLAN_UNSICHER` und
+ * `WLAN_ZWILLING`). Leser `:waechter/WlanLeser` (Verbindungen aus `:laufzeit/Wlanwache` – ein
+ * `NetworkCallback` auf `TRANSPORT_WIFI`, nur Felder ohne Standortrecht –, `getMinimumRequiredWifiSecurityLevel`,
+ * `DISALLOW_ADD_WIFI_CONFIG`, `BOOT_COUNT`), Bewerter [WlanBewerter], Grundlinie in `waechter/grundlinien.json`.
+ * [soll] = die Katalog-IDs im Soll (`:app/Dienste`); der Wächter prüft darin [MINDEST_ID] und [KONFIG_ID].
+ *
+ * Auslöser: Rückrufe der Wache (Signal `WLAN`, 2 s entprellt), Dienststart und 6 h. Wache nicht angemeldet ⇒
+ * **Ausfall**, nie „kein WLAN“. Grundlinie **vor** den Ereignissen gespeichert (nur wenn geändert): nach Prozess- oder
+ * Geräteneustart meldet dieselbe Verbindung nicht erneut.
+ *
+ * **Stufenzuordnung:** läuft in jeder Stufe und schon während der Einführung – nur lesend, keine Gerätewirkung,
+ * Rückrufe statt Abfragen; keine Katalog-ID, kein Schalter. **Reaktionen:** Standard nur Melden, wählbar die Grundmenge
+ * – darin „Richtlinie einschalten“ mit `wifi_min_security` (Mindestsicherheit „Personal“: Android trennt offene/OWE-
+ * Netze und verbindet nicht mehr) bzw. `add_wifi_config_locked` und „WLAN aus“, beides über den einen Änderungspfad.
+ * **Vertrauen** je Netz mit PIN ([bestaetigen]) – nur mit lesbarem Netznamen (ohne Standortrecht nie).
+ */
+class WlanWaechter(
+    private val leser: WaechterLeser<Wlanlage>,
+    private val u: Waechterumgebung,
+    private val soll: () -> Set<KatalogId>? = { null },
+) : Waechterlauf {
+    override val waechter: Waechter = Waechter.WLAN_SICHERHEIT
+
+    override fun laufen(): Laufbericht = pruefen(runCatching { leser.lesen() }.getOrNull())
+
+    /**
+     * Bewertet [lage] (öffentlich für den Debug-Befehl `wlan_test`: synthetische Verbindung, echte Pipeline);
+     * [mindestSoll] ersetzt dort „`wifi_min_security` im Soll“ (`null` = das echte Soll).
+     */
+    fun pruefen(lage: Wlanlage?, mindestSoll: Boolean? = null): Laufbericht {
+        val alle = runCatching { u.ablage.lesen() }.getOrNull()
+        return when {
+            lage?.verbindungen == null -> u.ausfall(waechter, "WLAN-Verbindungen nicht lesbar")
+            alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            else -> bewerten(lage, alle, mindestSoll)
+        }
+    }
+
+    private fun bewerten(lage: Wlanlage, alle: Grundlinien, mindestSoll: Boolean?): Laufbericht {
+        val ids = runCatching { soll() }.getOrNull()
+        val mindest = mindestSoll ?: ids?.let { MINDEST_ID in it }
+        val konfig = ids?.let { KONFIG_ID in it }
+        val b = WlanBewerter.bewerten(alle.von(waechter), lage, mindest, konfig, u.uhr.wandMs(), u.uhr.laufMs())
+        val gespeichert = !b.geaendert || u.ablage.schreiben(alle.mit(waechter, b.grundlinie)).isSuccess
+        if (b.ersterLauf) u.zustand(waechter, grundlinientext(Wlanstand.aus(b.grundlinie)))
+        b.meldungen.forEach { u.ereignis(ereignis(it)) }
+        if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
+        u.gesundheit.erfolg(waechter)
+        return Laufbericht(waechter, berichtstext(lage, b), b.meldungen.size)
+    }
+
+    private fun ereignis(m: Wlanmeldung): Ereignis {
+        val s = m.sitzung
+        val nutzlast = mapOf(
+            SICHERHEIT to s.sicherheit.text,
+            GESPERRT to SensorWaechter.wert(s.gesperrt),
+            MINDESTSICHERHEIT to SensorWaechter.wert(s.mindest),
+        ) + listOfNotNull(
+            s.band?.let { BAND to it.text },
+            s.standard?.let { WLANSTANDARD to it.text },
+            s.anmeldeseite?.let { ANMELDESEITE to SensorWaechter.wert(it) },
+            s.befund?.let { BEFUND to it.text },
+            s.frueher?.let { FRUEHER to it.text },
+            s.schluessel?.let { NETZ to it },
+        )
+        return Ereignis(m.art, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast, m.stufe)
+    }
+
+    /**
+     * „Vertrauen“ (mit frischer PIN): das Netz [schluessel] gilt als eigenes – `<Netzschlüssel>-<Sicherheitsart>` (wie
+     * die Oberfläche ihn übergibt) oder nur der Netzschlüssel aus der Meldung (dann die Sicherheitsart seiner jüngsten
+     * Sitzung). Gebunden an Schlüssel **und** Sicherheitsart; ohne lesbaren Netznamen gibt es keinen Schlüssel – dann
+     * `false`. Die offene Sitzung zählt ab jetzt als vertraut.
+     */
+    override fun bestaetigen(schluessel: String, nachweis: String): Boolean {
+        val alle = runCatching { u.ablage.lesen() }.getOrNull()
+        val g = alle?.von(waechter)
+        val s = g?.let { sitzung(it, schluessel) }
+        val k = s?.vertrauensschluessel
+        val neu = if (g != null && s != null && k != null) vertraut(g, s, k) else null
+        val ok = alle != null && neu != null && u.ablage.schreiben(alle.mit(waechter, neu)).isSuccess
+        if (ok) u.zustand(waechter, "als WLAN vertraut ($nachweis): Netz ‹${s?.schluessel}› (${s?.sicherheit?.text})")
+        return ok
+    }
+
+    private fun vertraut(g: Grundlinie, s: Wlansitzung, k: String): Grundlinie {
+        val v = Wlanvertrauen(s.sicherheit, u.uhr.wandMs())
+        val offen = sitzungen(g).filter { it.offen && it.vertrauensschluessel == k }
+            .associate { OFFEN + it.id to it.copy(grund = Wlanohnemeldung.VERTRAUT, stufe = null).text }
+        val namen = g.namen + mapOf(VERTRAUT + k to v.text) + offen
+        return g.copy(bekannt = namen.keys.toSortedSet(), gemeldet = g.gemeldet - offen.keys, namen = namen)
+    }
+
+    private fun berichtstext(lage: Wlanlage, b: Wlanergebnis): String {
+        val v = lage.verbindungen.orEmpty()
+        return "WLAN ${v.size} (${v.joinToString { it.sicherheit.name }}), getrennt ${lage.getrennt.size}, " +
+            "Name lesbar ${v.any { it.schluessel != null }}, Mindestsicherheit wirksam ${lage.mindestWirksam}, " +
+            "Konfigurationssperre wirksam ${lage.konfigsperreWirksam}, gemeldet ${b.meldungen.size}"
+    }
+
+    companion object {
+        /** „Nur gesicherte WLANs“ im Soll und wirksam ⇒ eine offene oder OWE-Verbindung ist GEFAHR. */
+        val MINDEST_ID: KatalogId = KatalogId("wifi_min_security")
+
+        /** „Keine neuen WLANs“ im Soll und wirksam (Anzeige der Detailseite). */
+        val KONFIG_ID: KatalogId = KatalogId("add_wifi_config_locked")
+
+        /** Grundlinien-Schlüssel der Lage für die Detailseite. */
+        const val STAND: String = "stand"
+
+        /** Präfixe: offene Sitzung, beendete Sitzung (Liste), Meldedrossel, Verlauf je Netz, vertrautes Netz. */
+        const val OFFEN: String = "offen-"
+        const val LISTE: String = "l"
+        const val DROSSEL: String = "d-"
+        const val VERLAUF: String = "n-"
+        const val VERTRAUT: String = "v-"
+
+        private const val WOCHE_MS = 7L * 24 * 60 * 60_000L
+
+        /**
+         * Die Sitzung [schluessel] (`<Netzschlüssel>-<Art>` oder nur der Netzschlüssel): die offene, sonst die jüngste;
+         * `null` = unbekannt oder ohne Netzschlüssel.
+         */
+        private fun sitzung(g: Grundlinie, schluessel: String): Wlansitzung? = sitzungen(g)
+            .filter { it.schluessel != null && (it.vertrauensschluessel == schluessel || it.schluessel == schluessel) }
+            .sortedWith(compareByDescending<Wlansitzung> { it.offen }.thenByDescending { it.beginnWandMs })
+            .firstOrNull()
+
+        /** Alle Sitzungen (offene und beendete, auch Grundlinie und vertraute), neueste zuerst. */
+        fun sitzungen(g: Grundlinie?): List<Wlansitzung> = g?.namen.orEmpty()
+            .filterKeys { it.startsWith(OFFEN) || it.startsWith(LISTE) }.values.mapNotNull(Wlansitzung::lesen)
+            .sortedByDescending { it.beginnWandMs }
+
+        /** Die Sitzungen für Liste, Zustand und Wochenbericht – ohne Grundlinie und vertraute, neueste zuerst. */
+        fun gezaehlt(g: Grundlinie?): List<Wlansitzung> = sitzungen(g)
+            .filter { it.grund != Wlanohnemeldung.GRUNDLINIE && it.grund != Wlanohnemeldung.VERTRAUT }
+
+        /** Zustandszeile der ersten Grundlinie: die Verbindung jetzt (Sicherheitsart) oder keine. */
+        fun grundlinientext(st: Wlanstand?): String = st?.sicherheit?.let {
+            "Grundlinie gesetzt: verbunden mit WLAN (${it.text})"
+        } ?: "Grundlinie gesetzt: keine WLAN-Verbindung"
+
+        /**
+         * Wochenbericht-Zeile (`Berichtdienst`): unsichere Verbindungen (und Befunde) der letzten 7 Tage je Lage –
+         * `null`, wenn es keine gab (die Meldungen selbst zählt der Bericht über ihre Titel).
+         */
+        fun wochenzeile(g: Grundlinie?, jetztWandMs: Long): String? {
+            val woche = gezaehlt(g).filter { it.beginnWandMs >= jetztWandMs - WOCHE_MS }
+            val teile = listOfNotNull(
+                woche.count { it.gesperrt == true }.takeIf { it > 0 }?.let { "$it× bei gesperrtem Gerät" },
+                woche.count { it.gesperrt == false }.takeIf { it > 0 }?.let { "$it× bei entsperrtem Gerät" },
+                woche.count { it.gesperrt == null }.takeIf { it > 0 }?.let { "$it× ohne bekannte Lage" },
+            )
+            return "Unsichere WLAN-Verbindungen der letzten 7 Tage: ${teile.joinToString(", ")}"
+                .takeIf { teile.isNotEmpty() }
+        }
+
+        /** Gemeldete Sitzungen (Warnung/Gefahr) einer Grundlinie – Zustand der Oberfläche. */
+        fun gemeldet(g: Grundlinie?): List<Wlansitzung> =
+            gezaehlt(g).filter { (it.stufe ?: Meldestufe.HINWEIS) > Meldestufe.HINWEIS }
+    }
+}

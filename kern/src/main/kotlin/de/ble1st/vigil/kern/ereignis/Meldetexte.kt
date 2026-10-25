@@ -3,6 +3,8 @@ package de.ble1st.vigil.kern.ereignis
 import de.ble1st.vigil.kern.waechter.Appdetail
 import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.SensorWaechter
+import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
 
 /**
  * Klartext einer Meldung (Plan §4.3, E-59; M3-Befund 8 „keine Rohkennungen“).
@@ -252,8 +254,101 @@ object Meldetexte {
                 Meldetext("Mikrofon bei Sperre benutzt", sensortext(n, kamera = false), MIKROFON_TUN, null)
             Ereignisart.BILDSCHIRM_UEBERTRAGUNG ->
                 Meldetext("Bildschirmübertragung erkannt", uebertragungstext(n), UEBERTRAGUNG_TUN, null)
+            Ereignisart.WLAN_UNSICHER -> Meldetext("Unsicheres WLAN verbunden", wlantext(n), WLAN_TUN, null)
+            Ereignisart.WLAN_ZWILLING -> if (Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG) {
+                Meldetext("WLAN-Sicherheit herabgestuft", zwillingstext(n), HERABSTUFUNG_TUN, null)
+            } else {
+                Meldetext("Möglicher WLAN-Zwilling", zwillingstext(n), ZWILLING_TUN, null)
+            }
         }
     }
+
+    /**
+     * F-WLAN-Wächter (1.1.0): „Was ist passiert“ einer unsicheren Verbindung aus der Nutzlast – Hauptsatz je
+     * Sicherheitsart, Lage beim Verbinden, dazu das Risiko, die Anmeldeseite und eine umgangene Richtlinie. Nie ein
+     * Netzname (Android gibt ihn ohne Standortrecht nicht heraus, Vigil speichert ihn nie). Die Oberfläche baut
+     * dieselben Sätze aus Ressourcen (`Meldetextlokal`).
+     */
+    fun wlantext(n: Map<String, String>): String {
+        val s = Wlansicherheit.ausText(n[SICHERHEIT])
+        val haupt = when (s) {
+            Wlansicherheit.OFFEN -> "Das Gerät hat sich mit einem offenen WLAN ohne Verschlüsselung verbunden"
+            Wlansicherheit.WEP -> "Das Gerät hat sich mit einem WLAN mit veralteter WEP-Verschlüsselung verbunden"
+            Wlansicherheit.OWE -> "Das Gerät hat sich mit einem WLAN mit „Enhanced Open“ (OWE) verbunden"
+            else -> "Das Gerät hat sich mit einem unsicheren WLAN verbunden"
+        }
+        val lage = wlanlage(n)
+        val zusatz = listOfNotNull(
+            when (s) {
+                Wlansicherheit.OFFEN -> WLAN_RISIKO_OFFEN
+                Wlansicherheit.WEP -> WLAN_RISIKO_WEP
+                Wlansicherheit.OWE -> WLAN_RISIKO_OWE
+                else -> null
+            },
+            WLAN_ANMELDESEITE.takeIf { n[ANMELDESEITE] == WERT_JA },
+            WLAN_UMGANGEN.takeIf {
+                n[MINDESTSICHERHEIT] == WERT_JA && (s == Wlansicherheit.OFFEN || s == Wlansicherheit.OWE)
+            },
+        )
+        return (listOf(if (lage == null) "$haupt." else "$haupt – $lage.") + zusatz).joinToString(" ")
+    }
+
+    /**
+     * F-WLAN-Wächter (1.1.0): „Was ist passiert“ eines Zwillings bzw. einer Herabstufung – zuvor gesehene und jetzige
+     * Sicherheitsart, Lage, das Muster; dazu Anmeldeseite und umgangene Richtlinie wie [wlantext].
+     */
+    fun zwillingstext(n: Map<String, String>): String {
+        val vorher = n[FRUEHER] ?: OHNE_WERT
+        val jetzt = n[SICHERHEIT] ?: OHNE_WERT
+        val herab = Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG
+        val haupt = if (herab) {
+            "Ein bekanntes WLAN nutzt eine schwächere Sicherheit als zuvor (zuvor $vorher, jetzt $jetzt)"
+        } else {
+            "Das Gerät hat sich mit einem WLAN gleichen Namens wie ein bisher gesichertes Netz verbunden (zuvor " +
+                "$vorher, jetzt $jetzt)"
+        }
+        val lage = wlanlage(n)
+        val zusatz = listOfNotNull(
+            if (herab) WLAN_MUSTER_HERAB else WLAN_MUSTER_ZWILLING,
+            WLAN_ANMELDESEITE.takeIf { n[ANMELDESEITE] == WERT_JA },
+            WLAN_UMGANGEN.takeIf {
+                val s = Wlansicherheit.ausText(n[SICHERHEIT])
+                n[MINDESTSICHERHEIT] == WERT_JA && (s == Wlansicherheit.OFFEN || s == Wlansicherheit.OWE)
+            },
+        )
+        return (listOf(if (lage == null) "$haupt." else "$haupt – $lage.") + zusatz).joinToString(" ")
+    }
+
+    /** F-WLAN-Wächter: die Lage beim Verbinden; `null` = unbekannt (schon vor Vigil verbunden). */
+    private fun wlanlage(n: Map<String, String>): String? = when (n[GESPERRT]) {
+        WERT_JA -> WLAN_GESPERRT
+        WERT_NEIN -> UE_ENTSPERRT
+        else -> null
+    }
+
+    /** F-WLAN-Wächter: Lage „gesperrt“ – ohne Zutun des Nutzers (Satzende nach „ – “). */
+    const val WLAN_GESPERRT: String = "bei gesperrtem Gerät, also ohne dein Zutun"
+
+    /** F-WLAN-Wächter: das Risiko je Sicherheitsart (eigener Satz). */
+    const val WLAN_RISIKO_OFFEN: String = "Ohne Verschlüsselung kann jeder in der Nähe mitlesen, und wer das Netz " +
+        "betreibt oder unter gleichem Namen vortäuscht („böser Zwilling“), kann Seiten fälschen."
+    const val WLAN_RISIKO_WEP: String = "WEP lässt sich in Minuten knacken – wer in der Nähe ist, kann mitlesen."
+    const val WLAN_RISIKO_OWE: String = "„Enhanced Open“ verschlüsselt, prüft aber nicht, wer das Netz betreibt – " +
+        "auch ein vorgetäuschtes Netz sieht den Verkehr."
+
+    /** F-WLAN-Wächter: Zusatz bei einer Anmeldeseite (Captive Portal). */
+    const val WLAN_ANMELDESEITE: String =
+        "Das Netz verlangt eine Anmeldeseite – dort keine Passwörter eingeben, die du anderswo nutzt."
+
+    /** F-WLAN-Wächter: Zusatz, wenn „Nur gesicherte WLANs“ wirksam ist und doch offen/OWE verbunden (GEFAHR). */
+    const val WLAN_UMGANGEN: String =
+        "„Nur gesicherte WLANs“ ist eingeschaltet und wirksam – diese Verbindung hätte Android nicht zulassen dürfen."
+
+    /** F-WLAN-Wächter: das Muster hinter `WLAN_ZWILLING`. */
+    const val WLAN_MUSTER_ZWILLING: String =
+        "Muster eines „bösen Zwillings“: jemand täuscht den bekannten Netznamen ohne Passwort vor."
+    const val WLAN_MUSTER_HERAB: String =
+        "Muster einer Herabstufung: jemand erzwingt die ältere, leichter angreifbare Verschlüsselung."
 
     /**
      * F-Kamera/Mikrofon bei Sperre (1.1.0): „Was ist passiert“ aus der Nutzlast – Sensor (Art), Dauer, Bildschirm; dazu
@@ -453,6 +548,28 @@ object Meldetexte {
         "Mikrofonrecht entziehen oder sie deinstallieren; sofort sperrt die Schnelleinstellung „Mikrofonzugriff“. " +
         "Vorbeugen: in Vigil unter Automatik → Diebstahl-Sperre „Mikrofon bei Sperre stummschalten“ einschalten – " +
         "dann nimmt bei gesperrtem Gerät jede App nur Stille auf (Anrufe ausgenommen)."
+
+    /**
+     * F-WLAN-Wächter (1.1.0): trennen und vergessen (sonst verbindet sich das Gerät wieder von selbst), im Netz
+     * vorsichtig sein, ein VPN (neutral, Vigil hat keins); vorbeugen mit den beiden Richtlinien (Zusatz Unterwegs),
+     * auch als Reaktion.
+     */
+    private const val WLAN_TUN: String = "Brauchst du das Netz nicht: in den WLAN-Einstellungen trennen und " +
+        "„Entfernen“ wählen – sonst verbindet sich das Gerät wieder von selbst. Im offenen Netz nur Seiten mit " +
+        "https öffnen und auf Anmeldeseiten keine Passwörter eingeben; unterwegs schützt ein VPN deines Vertrauens " +
+        "den Verkehr (Vigil selbst hat kein VPN). Vorbeugen: in Vigil unter Schutz „Nur gesicherte WLANs“ (keine " +
+        "offenen Netze mehr) und „Keine neuen WLANs“ (keine untergeschobenen Netze) einschalten – beide Zusatz " +
+        "Unterwegs; unter Wächter → Reaktionen lassen sie sich auch als Reaktion „Richtlinie einschalten“ wählen."
+
+    /** F-WLAN-Wächter (1.1.0): ein möglicher Zwilling – sofort trennen, nichts eingeben, vorbeugen. */
+    private const val ZWILLING_TUN: String = "Sofort trennen: in den WLAN-Einstellungen das Netz trennen und, wenn " +
+        "es dort ohne Passwort gespeichert ist, „Entfernen“ wählen. Keine Passwörter eingeben, bis du wieder im " +
+        "echten Netz bist. Vorbeugen: in Vigil unter Schutz „Nur gesicherte WLANs“ und „Keine neuen WLANs“ einschalten."
+
+    /** F-WLAN-Wächter (1.1.0): eine Herabstufung – Router prüfen, sonst trennen. */
+    private const val HERABSTUFUNG_TUN: String = "Hast du am Router nichts geändert (etwa WPA3 abgeschaltet): das " +
+        "Netz trennen und erst wieder verbinden, wenn es mit der gewohnten Sicherheit erscheint. Ist es dein Netz " +
+        "und die Änderung gewollt: in Vigil unter Wächter → WLAN-Sicherheit vertrauen (mit PIN)."
 
     /**
      * F-Bildschirmübertragung (1.1.0): beenden (Schnelleinstellungen, Kabel), die Entwickleroption prüfen, eine

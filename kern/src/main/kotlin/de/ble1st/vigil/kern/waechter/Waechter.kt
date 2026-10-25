@@ -218,4 +218,14 @@ enum class Waechter(val titel: String) {
      * Display mit PIN.
      */
     BILDSCHIRM_UEBERTRAGUNG("Bildschirmübertragung"),
+
+    /**
+     * **F-WLAN-Wächter (1.1.0):** Verbindungen mit offenen, WEP- und OWE-Netzen (`NetworkCallback` auf `TRANSPORT_WIFI`
+     * in `:laufzeit/Wlanwache`, nur Felder ohne Standortrecht) – `WLAN_UNSICHER`: offen bei gesperrtem Gerät oder
+     * unbekannter Lage WARNUNG, entsperrt HINWEIS, WEP WARNUNG, OWE HINWEIS, `wifi_min_security` wirksam und doch offen
+     * GEFAHR; mit lesbarem Netznamen (nur mit Standortrecht – offene Nutzerentscheidung) zusätzlich `WLAN_ZWILLING`
+     * (gleicher Name zuvor gesichert ⇒ GEFAHR, Herabstufung ⇒ WARNUNG) und Vertrauen je Netz mit PIN. Höchstens eine
+     * Meldung je Verbindung und je Netz bzw. Sicherheitsart in 24 h, Flattern ≤ 10 s zählt einmal.
+     */
+    WLAN_SICHERHEIT("WLAN-Sicherheit"),
 }

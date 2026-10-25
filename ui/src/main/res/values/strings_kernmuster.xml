@@ -737,4 +737,11 @@
     <string name="km_bu_woche">Neue Displays und Übertragungen der letzten 7 Tage: %1$s</string>
     <string name="km_bu_woche_gesperrt">%1$s× bei gesperrtem Gerät</string>
     <string name="km_bu_woche_entsperrt">%1$s× bei entsperrtem Gerät</string>
+    <!-- F-WLAN-Wächter (1.1.0): Grundlinie, Vertrauen, Ausfall, Wochenbericht-Zeile -->
+    <string name="km_wl_gl_verbunden">verbunden mit WLAN (%1$s)</string>
+    <string name="km_wl_gl_keine">keine WLAN-Verbindung</string>
+    <string name="km_wl_vertraut">als WLAN vertraut (%1$s): Netz ‹%2$s› (%3$s)</string>
+    <string name="km_wl_unlesbar">WLAN-Verbindungen nicht lesbar</string>
+    <string name="km_wl_woche">Unsichere WLAN-Verbindungen der letzten 7 Tage: %1$s</string>
+    <string name="km_wl_woche_unbekannt">%1$s× ohne bekannte Lage</string>
 </resources>

@@ -121,6 +121,7 @@ import de.ble1st.vigil.kern.waechter.Waechter.STANDARD_APPS
 import de.ble1st.vigil.kern.waechter.Waechter.TRACKER_SCAN
 import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
+import de.ble1st.vigil.kern.waechter.WlanWaechter
 import de.ble1st.vigil.kern.waechter.ZeroTrustWaechter
 import de.ble1st.vigil.laufzeit.Ablaeufe
 import de.ble1st.vigil.laufzeit.Einrichtung
@@ -136,6 +137,7 @@ import de.ble1st.vigil.laufzeit.anker.Sensorwache
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Usbkennung
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.anker.Wlanwache
 import de.ble1st.vigil.laufzeit.automatik.AutomatikAusfuehrer
 import de.ble1st.vigil.laufzeit.automatik.Automatikumgebung
 import de.ble1st.vigil.laufzeit.automatik.Lagequelle
@@ -182,6 +184,7 @@ import de.ble1st.vigil.waechter.StandardAppsLeser
 import de.ble1st.vigil.waechter.SystembauLeser
 import de.ble1st.vigil.waechter.UebertragungLeser
 import de.ble1st.vigil.waechter.UhrLeser
+import de.ble1st.vigil.waechter.WlanLeser
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -447,6 +450,14 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      */
     val uebertragung: Displaywache = Displaywache(app, verteiler::einreihen)
 
+    /**
+     * **F-WLAN-Wächter (1.1.0):** WLAN-Verbindungen (`NetworkCallback` auf `TRANSPORT_WIFI` – neben dem Standardnetz-
+     * Rückruf des Ankers, der WLAN hinter einem VPN oder ohne Internet-Prüfung nicht sieht), nur Felder ohne
+     * Standortrecht. Lebensdauer = Prozess; angemeldet beim ersten Wächterlauf. Kein neues Recht
+     * (`ACCESS_NETWORK_STATE`).
+     */
+    val wlan: Wlanwache = Wlanwache(app, verteiler::einreihen)
+
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
         Waechterbereich(
@@ -484,7 +495,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 waechterumgebung,
                 n5ImSoll = { BILDSCHIRMAUFNAHME_ID in daten.soll.lesen().ids },
                 nachpruefen = uebertragung::vormerken,
-            )
+            ) +
+            // F-WLAN-Wächter (1.1.0): Verbindungen aus der Wache; die beiden WLAN-Richtlinien prüft er im Soll.
+            WlanWaechter(WlanLeser(app, wlan::stand), waechterumgebung) { daten.soll.lesen().ids }
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und

@@ -114,6 +114,13 @@ enum class Signal {
      * Wächter liest den Stand selbst.
      */
     UEBERTRAGUNG,
+
+    /**
+     * **F-WLAN-Wächter (1.1.0):** ein WLAN wurde verbunden, getrennt oder änderte ein Merkmal (Sicherheitsart, Band,
+     * Standard, Internet-Prüfung, Anmeldeseite – nie Signalstärke) (`Wlanwache`, 2 s entprellt) – **ohne** Zusatz; der
+     * Wächter liest den Stand selbst.
+     */
+    WLAN,
 }
 
 /**

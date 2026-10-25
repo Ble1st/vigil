@@ -33,7 +33,16 @@ entsperrt Hinweis, gesperrt Warnung, gesperrt und Bildschirm aus oder ohne siche
 Stufe milder; unter 2 s eine Zeile, höchstens eine Meldung je Ziel und Sperrphase, über Prozess- und Geräteneustarts
 in der Grundlinie; Vertrauen je Display mit PIN; Detailseite, Wochenbericht-Zeile; neue Test-APK
 `testapk/build/outputs/apk/anzeige/testapk-anzeige.apk` (Bautyp `anzeige`: öffentliches virtuelles Display bzw.
-MediaProjection-Aufnahme, Bilder sofort verworfen, im Gate gebaut); **nicht** am Emulator geprüft.
+MediaProjection-Aufnahme, Bilder sofort verworfen, im Gate gebaut); **nicht** am Emulator geprüft. **Funktion
+„WLAN-Wächter“** (Vorschlag Nr. 20, Teilbericht `docs/changelog-teile/1.1.0-wlan-waechter.md`): Wächter
+`WLAN_SICHERHEIT` (Aufzählung `Waechter` jetzt 50), Ereignisarten jetzt **43** (`WLAN_UNSICHER` HINWEIS/WARNUNG/GEFAHR,
+`WLAN_ZWILLING` WARNUNG/GEFAHR), Verbindungen nur über einen eigenen `NetworkCallback` auf `TRANSPORT_WIFI`
+(`laufzeit/anker/Wlanwache`; der Standardnetz-Rückruf des Ankers sieht WLAN hinter VPN/mit Anmeldeseite nicht) und nur
+Felder ohne Standortrecht (`getCurrentSecurityType`, Frequenz, Standard); offen bei Sperre Warnung, entsperrt Hinweis,
+WEP Warnung, OWE Hinweis, „Nur gesicherte WLANs“ wirksam und doch offen Gefahr; Flattern ≤ 10 s einmal, je
+Sicherheitsart höchstens einmal in 24 h, über Neustarts in der Grundlinie; Zwilling, Herabstufung und Vertrauen nur mit
+lesbarem Netznamen (ohne Standortrecht nie – offene Nutzerentscheidung); Detailseite, Wochenbericht-Zeile; kein neues
+Recht; **nicht** am Emulator geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -195,6 +204,28 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „WLAN-Wächter“ (Vorschlag Nr. 20) – Version 1.1.0 – 25.10.2026
+
+- Recherche (AOSP `android15-release`): ohne Standortrecht lesbar `getCurrentSecurityType()`, Frequenz, Standard;
+  geschwärzt Netzname, BSSID, `networkId` (auch für den Device Owner, auch synchron); `getConfiguredNetworks()` leer;
+  `CONFIGURED_NETWORKS_CHANGE` ohne Daten und verrauscht (nicht benutzt); OWE zählt bei der Mindeststufe als offen.
+- Wächter `WLAN_SICHERHEIT` (`kern/waechter/Wlan.kt`: Etiketten, `Wlaneinordnung` – Netzschlüssel = HMAC-Prüfwert –,
+  `Wlanverbindung`, `Wlanlage`; `WlanBewerter.kt` rein – offen gesperrt/unbekannt WARNUNG, entsperrt HINWEIS, WEP
+  WARNUNG, OWE HINWEIS, Richtlinie umgangen GEFAHR, Flattern ≤ 10 s, Drossel 24 h je Sicherheitsart bzw. Netz,
+  Steigerung, mit Netzname Zwilling/Herabstufung/Vertrauen –; `Wlanmerkmale.kt`; `WlanWaechter.kt`), Wache
+  `:laufzeit/anker/Wlanwache` (eigener `NetworkCallback` auf `TRANSPORT_WIFI` neben dem unveränderten
+  Standardnetz-Rückruf des Ankers, nur wesentliche Änderungen, Signal `WLAN` 2 s entprellt), Leser
+  `:waechter/WlanLeser` (Mindeststufe, `DISALLOW_ADD_WIFI_CONFIG`, `BOOT_COUNT`); verdrahtet in `Dienste`
+  (Wächterliste mit den Soll-IDs), Auslöser `WLAN`, Dienststart, 6 h.
+- Ereignisarten 41 → 43 (`WLAN_UNSICHER` WARNUNG, `WLAN_ZWILLING` GEFAHR), Reaktionen Standard Melden (Grundmenge,
+  darin Richtlinie ein mit `wifi_min_security`/`add_wifi_config_locked` und WLAN aus), Konsist-Zähler 43,
+  Simulator-Fälle, Debug-Befehle `wlan_test|_lesen|_vertrauen`.
+- Oberfläche: Zustand, Detailseite (aktuelle Verbindung, Richtlinien, gespeicherte Netze „nicht lesbar“, vertraute
+  Netze, letzte unsichere Verbindungen, Was tun mit Knopf zu den WLAN-Einstellungen, Grenzen), Texte de/en,
+  Referenzbilder; Wochenbericht-Zeile.
+- Kein neues Recht; offene Nutzerentscheidung Standortrecht (Teilbericht §6); `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-wlan-waechter.md` §8; offen für den Core-M6: §9.
 
 ### Funktion „Bildschirmübertragung“ (Vorschlag Nr. 5) – Version 1.1.0 – 25.10.2026
 
@@ -2122,6 +2153,21 @@ de.ble1st.vigil.testapp.anzeige/.Start --es art virtuell|aufnahme --ei verzoeger
 | `anzeige_lesen` | optional `--ez neu true` | Wache (angemeldet, Aufnahme-Rückruf, Ziele mit Schlüssel, eingebaute, entfernte, verborgene IDs, Aufnahme, Sperrphase, Simulation, Route), Lage des Lesers, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
 | `anzeige_vertrauen` | `--es schluessel <k>` (aus der Meldung, „Target ID“) | vertrauen ohne PIN (nur Debug); die Aufnahme (`aufnahme`) lässt sich nicht vertrauen |
 | `simulieren` | `--es art BILDSCHIRM_UEBERTRAGUNG` | Simulator-Fall gegen eine Grundlinien-Kopie (externer Bildschirm mit sicherer Ausgabe bei Sperre ⇒ WARNUNG) |
+
+**Seit 1.1.0 (F-WLAN-Wächter)** – `WaechterDebugReceiver` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I
+VigilWlan:I VigilSignal:I`); echte Auslöser: das offene Emulator-Netz „AndroidWifi“ (`adb shell cmd wifi status` zeigt
+`Security type: 0`; Neuverbindung mit `adb shell svc wifi disable` und `adb shell svc wifi enable`, gesperrt nach
+`input keyevent KEYCODE_SLEEP`), die Richtlinie „Nur gesicherte WLANs“ (trennt „AndroidWifi“ sofort) und eine
+Evil-Twin-Konfiguration ohne Zugangspunkt (`adb shell cmd wifi add-network VigilTest wpa2 passwort123`, dann
+`adb shell cmd wifi add-network VigilTest open`; `cmd wifi list-networks`, Aufräumen `cmd wifi forget-network <id>` –
+Vigil sieht sie ohne Standortrecht **nicht**); Prüftabelle `docs/changelog-teile/1.1.0-wlan-waechter.md` §8:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `wlan_test` | optional `--es sicherheit offen\|wep\|owe\|wpa2\|wpa3\|eap\|unbekannt` (Standard `offen`), `--es ssid <s>` (lesbarer Netzname wie mit Standortrecht – nur Speicher, gespeichert der Prüfwert), `--es frueher <art>` (dasselbe Netz vorher mit dieser Sicherheit ⇒ Verlauf für Zwilling/Herabstufung), `--ez gesperrt <b>` (Standard `true`), `--ez anmeldeseite <b>`, `--ei frequenz <MHz>` (Standard 2437), `--ez mindest <b>` („Nur gesicherte WLANs“ im Soll und wirksam vortäuschen), `--ez neu true` (neue Verbindung), `--ez trennen true` | der echte Wächter für einen Lauf mit der echten Lage und einer vorgetäuschten Verbindung (seit 3 s); ohne `neu` Fortsetzung derselben Verbindung (keine Doppelmeldung), `trennen` trennt sie (Flattern ≤ 10 s prüfbar); Ereignis, Benachrichtigung, Protokoll, Grundlinie echt |
+| `wlan_lesen` | optional `--ez neu true` | was Android **ohne Standortrecht** herausgibt – je Weg (Rückruf der Wache, synchrones `getNetworkCapabilities`, `getConnectionInfo`) Netzname, BSSID, `networkId`, Sicherheitsart, Frequenz, Standard; Zahl der gespeicherten Netze (`getConfiguredNetworks`, ohne Standortrecht 0); Wache, Lage, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
+| `wlan_vertrauen` | `--es schluessel <k>` (Feld „Network ID“ der Meldung oder `<Prüfwert>-<Art>`) | vertrauen ohne PIN (nur Debug); ohne Netzschlüssel `false` |
+| `simulieren` | `--es art WLAN_UNSICHER\|WLAN_ZWILLING` | Simulator-Fall gegen eine Grundlinien-Kopie (offenes WLAN bei Sperre ⇒ WARNUNG; mit erfundenem Netznamen, den die Kopie als WPA3-Netz kennt ⇒ GEFAHR) |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

@@ -14,6 +14,7 @@ import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.kern.waechter.UebertragungWaechter
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.WlanWaechter
 
 /**
  * **Wochenbericht** (#54, M6 Dl. 3, Warden `data/SecurityReport.kt`): sammelt die Berichtsfakten (Protokoll der
@@ -87,6 +88,9 @@ class Berichtdienst(private val d: Dienste) {
      *
      * **F-Bildschirmübertragung (1.1.0):** neue Displays und Übertragungen der letzten 7 Tage je Lage (gesperrt/
      * entsperrt, `UebertragungWaechter.wochenzeile`) – nur, wenn es welche gab.
+     *
+     * **F-WLAN-Wächter (1.1.0):** unsichere WLAN-Verbindungen der letzten 7 Tage je Lage (`WlanWaechter.wochenzeile`) –
+     * nur, wenn es welche gab.
      */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
@@ -103,7 +107,9 @@ class Berichtdienst(private val d: Dienste) {
             ?.let { Waechterbefund(Waechter.SENSOR_BEI_SPERRE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
         val ziele = linien?.let { UebertragungWaechter.wochenzeile(it.von(Waechter.BILDSCHIRM_UEBERTRAGUNG), jetzt) }
             ?.let { Waechterbefund(Waechter.BILDSCHIRM_UEBERTRAGUNG.titel, Befundart.ZUSTAND, it, jetzt, 0) }
-        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren, ziele)
+        val wlan = linien?.let { WlanWaechter.wochenzeile(it.von(Waechter.WLAN_SICHERHEIT), jetzt) }
+            ?.let { Waechterbefund(Waechter.WLAN_SICHERHEIT.titel, Befundart.ZUSTAND, it, jetzt, 0) }
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren, ziele, wlan)
     }
 
     companion object {

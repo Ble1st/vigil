@@ -176,6 +176,15 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Neue Displays und Übertragungen der letzten 7 Tage: {}" to R.string.km_bu_woche,
     "{}× bei gesperrtem Gerät" to R.string.km_bu_woche_gesperrt,
     "{}× bei entsperrtem Gerät" to R.string.km_bu_woche_entsperrt,
+    // F-WLAN-Wächter (1.1.0): Grundlinie, Vertrauen, Ausfall, Wochenbericht-Zeile und der Titel der Herabstufung
+    // (`WlanWaechter`, `Meldetexte`). Der Netzschlüssel ‹…› ist ein Prüfwert und bleibt wie er ist.
+    "verbunden mit WLAN ({})" to R.string.km_wl_gl_verbunden,
+    "keine WLAN-Verbindung" to R.string.km_wl_gl_keine,
+    "als WLAN vertraut ({}): Netz ‹{}› ({})" to R.string.km_wl_vertraut,
+    "WLAN-Verbindungen nicht lesbar" to R.string.km_wl_unlesbar,
+    "Unsichere WLAN-Verbindungen der letzten 7 Tage: {}" to R.string.km_wl_woche,
+    "{}× ohne bekannte Lage" to R.string.km_wl_woche_unbekannt,
+    "WLAN-Sicherheit herabgestuft" to R.string.kt_mt_wlan_herab,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,
@@ -788,6 +797,8 @@ internal val KERNLISTEN: Set<Int> = setOf(
     // F-Bildschirmübertragung (1.1.0): Merkmale einer Sitzung, Teile der Wochenbericht-Zeile.
     R.string.km_bu_neustart, R.string.km_bu_ende, R.string.km_bu_kurz, R.string.km_bu_aufnahme_neustart,
     R.string.km_bu_aufnahme_ende, R.string.km_bu_aufnahme_kurz, R.string.km_bu_woche,
+    // F-WLAN-Wächter (1.1.0): Teile der Wochenbericht-Zeile.
+    R.string.km_wl_woche,
 )
 
 /**

@@ -18,6 +18,10 @@ import de.ble1st.vigil.kern.waechter.Eingriffsbefund
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Wlanband
+import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
+import de.ble1st.vigil.kern.waechter.Wlanstandard
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.waechter.Reaktionstexte
 
@@ -78,6 +82,12 @@ object Kernuebersetzung {
             Aufnahmequelle.entries.forEach { put(it.text, Sensortexte.quelle(it)) }
             // F-Bildschirmübertragung (1.1.0): Etikett der Art des Ziels (Nutzlast `displayart`, Zustandszeilen).
             Displayart.entries.forEach { put(it.text, Uebertragungstexte.art(it)) }
+            // F-WLAN-Wächter (1.1.0): Etiketten der Nutzlast (`sicherheit`, `frueher`, `band`, `wlanstandard`,
+            // `befund`).
+            Wlansicherheit.entries.forEach { put(it.text, Wlantexte.sicherheit(it)) }
+            Wlanband.entries.forEach { put(it.text, Wlantexte.band(it)) }
+            Wlanstandard.entries.forEach { put(it.text, Wlantexte.standard(it)) }
+            Wlanbefund.entries.forEach { put(it.text, Wlantexte.befund(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.

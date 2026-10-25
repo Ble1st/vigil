@@ -323,6 +323,8 @@ private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechte
         Waechter.SENSOR_BEI_SPERRE -> SensorDetail(z)
         // F-Bildschirmübertragung (1.1.0): aktive und letzte Ziele mit Vertrauen (PIN), Was tun, Grenzen.
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> UebertragungDetail(z, bestaetigen)
+        // F-WLAN-Wächter (1.1.0): aktuelle Verbindung, Richtlinien, letzte unsichere Verbindungen, Was tun, Grenzen.
+        Waechter.WLAN_SICHERHEIT -> WlanDetail(z, bestaetigen)
         else -> Grundlinie(z, w)
     }
 }

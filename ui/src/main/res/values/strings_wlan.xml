@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-WLAN-Wächter (1.1.0): Wächter, Meldungen, Detail. Meldetexte (mx_*) wörtlich wie :kern/Meldetexte. -->
+<resources>
+    <string name="kt_w_wlan_sicherheit">WLAN-Sicherheit</string>
+    <string name="w_b_wlan_sicherheit">Meldet, wenn sich das Gerät mit einem offenen WLAN ohne Verschlüsselung, einem WLAN mit gebrochener WEP-Verschlüsselung oder mit „Enhanced Open“ (OWE: verschlüsselt, aber ohne Anmeldung) verbindet. Verbindet es sich bei gesperrtem Gerät von selbst mit einem offenen Netz – so greift ein „böser Zwilling“, der den Namen eines Café-, Bahn- oder Hotel-WLANs vortäuscht –, ist das eine Warnung, bei entsperrtem Gerät nur ein Hinweis; WEP ist immer eine Warnung, OWE ein Hinweis. Ist „Nur gesicherte WLANs“ eingeschaltet und wirksam und kommt trotzdem eine offene Verbindung zustande, ist das eine Gefahr. Eine Wiederverbindung unter 10 Sekunden zählt einmal, dieselbe Verbindung meldet nur einmal, und ohne Netznamen meldet Vigil je Sicherheitsart höchstens einmal in 24 Stunden. Vigil liest nur, was Android ohne Standortrecht herausgibt (ein Rückruf, kein Scan); den Netznamen speichert Vigil nie.</string>
+    <string name="kt_mt_wlan_unsicher">Unsicheres WLAN verbunden</string>
+    <string name="kt_mt_wlan_zwilling">Möglicher WLAN-Zwilling</string>
+    <string name="kt_mt_wlan_herab">WLAN-Sicherheit herabgestuft</string>
+    <string name="ea_wlan_unsicher">Unsicheres WLAN verbunden</string>
+    <string name="ea_wlan_zwilling">Möglicher WLAN-Zwilling oder Herabstufung</string>
+    <!-- Etiketten (Kern-Werte der Nutzlast, Wlantexte) -->
+    <string name="wl_s_offen">offen</string>
+    <string name="wl_s_wep">WEP</string>
+    <string name="wl_s_owe">Enhanced Open (OWE)</string>
+    <string name="wl_s_psk">WPA/WPA2-Personal</string>
+    <string name="wl_s_wapi_psk">WAPI-PSK</string>
+    <string name="wl_s_sae">WPA3-Personal</string>
+    <string name="wl_s_eap">WPA/WPA2-Enterprise</string>
+    <string name="wl_s_wapi_cert">WAPI-CERT</string>
+    <string name="wl_s_passpoint">Passpoint</string>
+    <string name="wl_s_dpp">Wi-Fi Easy Connect (DPP)</string>
+    <string name="wl_s_eap_wpa3">WPA3-Enterprise</string>
+    <string name="wl_s_eap_192">WPA3-Enterprise 192-Bit</string>
+    <string name="wl_s_unbekannt">unbekannt</string>
+    <string name="wl_b_2">2,4 GHz</string>
+    <string name="wl_b_5">5 GHz</string>
+    <string name="wl_b_6">6 GHz</string>
+    <string name="wl_b_60">60 GHz</string>
+    <string name="wl_st_alt">802.11a/b/g</string>
+    <string name="wl_st_n">Wi-Fi 4 (802.11n)</string>
+    <string name="wl_st_ac">Wi-Fi 5 (802.11ac)</string>
+    <string name="wl_st_ax">Wi-Fi 6 (802.11ax)</string>
+    <string name="wl_st_ad">WiGig (802.11ad)</string>
+    <string name="wl_st_be">Wi-Fi 7 (802.11be)</string>
+    <string name="wl_bf_zwilling">gleicher Netzname wie ein gesichertes Netz, jetzt ohne Schutz</string>
+    <string name="wl_bf_herab">bekanntes Netz mit schwächerer Sicherheit als zuvor</string>
+    <!-- Meldetexte -->
+    <string name="mx_wl_offen">Das Gerät hat sich mit einem offenen WLAN ohne Verschlüsselung verbunden</string>
+    <string name="mx_wl_wep">Das Gerät hat sich mit einem WLAN mit veralteter WEP-Verschlüsselung verbunden</string>
+    <string name="mx_wl_owe">Das Gerät hat sich mit einem WLAN mit „Enhanced Open“ (OWE) verbunden</string>
+    <string name="mx_wl_unbekannt">Das Gerät hat sich mit einem unsicheren WLAN verbunden</string>
+    <string name="mx_wl_herab">Ein bekanntes WLAN nutzt eine schwächere Sicherheit als zuvor (zuvor %1$s, jetzt %2$s)</string>
+    <string name="mx_wl_zwilling">Das Gerät hat sich mit einem WLAN gleichen Namens wie ein bisher gesichertes Netz verbunden (zuvor %1$s, jetzt %2$s)</string>
+    <string name="mx_wl_gesperrt">bei gesperrtem Gerät, also ohne dein Zutun</string>
+    <string name="mx_wl_risiko_offen">Ohne Verschlüsselung kann jeder in der Nähe mitlesen, und wer das Netz betreibt oder unter gleichem Namen vortäuscht („böser Zwilling“), kann Seiten fälschen.</string>
+    <string name="mx_wl_risiko_wep">WEP lässt sich in Minuten knacken – wer in der Nähe ist, kann mitlesen.</string>
+    <string name="mx_wl_risiko_owe">„Enhanced Open“ verschlüsselt, prüft aber nicht, wer das Netz betreibt – auch ein vorgetäuschtes Netz sieht den Verkehr.</string>
+    <string name="mx_wl_anmeldeseite">Das Netz verlangt eine Anmeldeseite – dort keine Passwörter eingeben, die du anderswo nutzt.</string>
+    <string name="mx_wl_umgangen">„Nur gesicherte WLANs“ ist eingeschaltet und wirksam – diese Verbindung hätte Android nicht zulassen dürfen.</string>
+    <string name="mx_wl_muster_zwilling">Muster eines „bösen Zwillings“: jemand täuscht den bekannten Netznamen ohne Passwort vor.</string>
+    <string name="mx_wl_muster_herab">Muster einer Herabstufung: jemand erzwingt die ältere, leichter angreifbare Verschlüsselung.</string>
+    <string name="mx_tun_wlan_unsicher">Brauchst du das Netz nicht: in den WLAN-Einstellungen trennen und „Entfernen“ wählen – sonst verbindet sich das Gerät wieder von selbst. Im offenen Netz nur Seiten mit https öffnen und auf Anmeldeseiten keine Passwörter eingeben; unterwegs schützt ein VPN deines Vertrauens den Verkehr (Vigil selbst hat kein VPN). Vorbeugen: in Vigil unter Schutz „Nur gesicherte WLANs“ (keine offenen Netze mehr) und „Keine neuen WLANs“ (keine untergeschobenen Netze) einschalten – beide Zusatz Unterwegs; unter Wächter → Reaktionen lassen sie sich auch als Reaktion „Richtlinie einschalten“ wählen.</string>
+    <string name="mx_tun_wlan_zwilling">Sofort trennen: in den WLAN-Einstellungen das Netz trennen und, wenn es dort ohne Passwort gespeichert ist, „Entfernen“ wählen. Keine Passwörter eingeben, bis du wieder im echten Netz bist. Vorbeugen: in Vigil unter Schutz „Nur gesicherte WLANs“ und „Keine neuen WLANs“ einschalten.</string>
+    <string name="mx_tun_wlan_herab">Hast du am Router nichts geändert (etwa WPA3 abgeschaltet): das Netz trennen und erst wieder verbinden, wenn es mit der gewohnten Sicherheit erscheint. Ist es dein Netz und die Änderung gewollt: in Vigil unter Wächter → WLAN-Sicherheit vertrauen (mit PIN).</string>
+    <!-- Meldungsdetail -->
+    <string name="m_feld_sicherheit">Sicherheit</string>
+    <string name="m_feld_frueher">Zuvor gesehen</string>
+    <string name="m_feld_band">Frequenzband</string>
+    <string name="m_feld_wlanstandard">WLAN-Standard</string>
+    <string name="m_feld_anmeldeseite">Anmeldeseite (Captive Portal)</string>
+    <string name="m_feld_mindestsicherheit">„Nur gesicherte WLANs“ (Richtlinie)</string>
+    <string name="m_feld_netz">Netzkennung (Prüfwert)</string>
+    <!-- Zustand und Detail -->
+    <plurals name="w_zustand_wl_gemeldet">
+        <item quantity="one">%1$d unsichere WLAN-Verbindung gemeldet (30 Tage)</item>
+        <item quantity="other">%1$d unsichere WLAN-Verbindungen gemeldet (30 Tage)</item>
+    </plurals>
+    <string name="w_zustand_wl_verbunden">mit unsicherem WLAN verbunden</string>
+    <string name="w_zustand_wl_keine">keine gemeldete unsichere Verbindung (30 Tage)</string>
+    <string name="w_wl_jetzt_titel">Aktuelle Verbindung</string>
+    <string name="w_wl_jetzt_keine">Keine WLAN-Verbindung.</string>
+    <string name="w_wl_sicherheit">Sicherheit: %1$s</string>
+    <string name="w_wl_seit">Verbunden seit %1$s</string>
+    <string name="w_wl_pruefung">Internet geprüft: %1$s · Anmeldeseite: %2$s</string>
+    <string name="w_wl_name_nicht">Netzname: nicht lesbar – ohne Standortrecht gibt Android ihn nicht heraus.</string>
+    <string name="w_wl_name_pruefwert">Netzname: lesbar, gespeichert nur als Prüfwert.</string>
+    <string name="w_wl_richtlinien_titel">Richtlinien</string>
+    <string name="w_wl_mindest">„Nur gesicherte WLANs“ im Soll und wirksam: %1$s</string>
+    <string name="w_wl_konfig">„Keine neuen WLANs“ im Soll und wirksam: %1$s</string>
+    <string name="w_wl_gespeichert_titel">Gespeicherte Netze</string>
+    <string name="w_wl_gespeichert">Nicht lesbar: Android gibt die Liste der gespeicherten Netze (Name, Sicherheitsart) auch einem Geräteverwalter nur mit Standortrecht und eingeschalteter Standortfunktion heraus. Vigil hat kein Standortrecht und erteilt es sich nie – darum sieht Vigil weder ein untergeschobenes offenes Netz mit dem Namen deines Heimnetzes noch eine Herabstufung von WPA3 auf WPA2.</string>
+    <string name="w_wl_vertraut_titel">Vertraute Netze</string>
+    <string name="w_wl_vertraut_keins">Ohne Netznamen kann Vigil keinem Netz vertrauen. Ohne Standortrecht meldet Vigil offene Verbindungen deshalb höchstens einmal je 24 Stunden je Sicherheitsart.</string>
+    <string name="w_wl_vertraut_eintrag">Netz ‹%1$s› · %2$s</string>
+    <string name="w_wl_vertraut_hinweis">Vertrauen gilt nur für genau dieses Netz mit genau dieser Sicherheitsart – ein gleichnamiges Netz ohne Passwort meldet weiter.</string>
+    <string name="w_wl_liste_titel">Letzte unsichere Verbindungen (Grundlinie %1$s)</string>
+    <string name="w_wl_liste_keine">Keine unsicheren Verbindungen gespeichert (Einträge bleiben 30 Tage).</string>
+    <string name="w_wl_laeuft">%1$s · verbunden</string>
+    <string name="w_wl_netz">Netz ‹%1$s›</string>
+    <string name="w_wl_lage_unbekannt">Lage unbekannt</string>
+    <string name="w_wl_anmeldeseite">mit Anmeldeseite</string>
+    <string name="w_wl_mindest_kurz">„Nur gesicherte WLANs“ wirksam</string>
+    <string name="w_wl_zwilling_kurz">Zwilling eines Netzes mit %1$s</string>
+    <string name="w_wl_herab_kurz">herabgestuft von %1$s</string>
+    <string name="w_wl_schon">in den letzten 24 h schon gemeldet</string>
+    <string name="w_wl_vertrauen">Diesem Netz vertrauen (mit PIN)</string>
+    <string name="w_wl_vertraut_ok">Netz vertraut.</string>
+    <string name="w_wl_einstellungen">WLAN-Einstellungen öffnen (trennen, entfernen)</string>
+    <string name="w_wl_grenzen">Ohne Standortrecht gibt Android weder den Netznamen (SSID) noch die Adresse des Zugangspunkts (BSSID) noch die Liste der gespeicherten Netze heraus – Vigil sieht nur die Sicherheitsart, das Band, den Standard und ob eine Anmeldeseite verlangt wird. Darum kann Vigil Netze nicht unterscheiden: kein Vertrauen je Netz, offene Verbindungen höchstens einmal je 24 Stunden je Sicherheitsart. Einen „bösen Zwilling“ mit derselben Sicherheit und bekanntem Passwort (etwa dem WPA2-Passwort eines Cafés) erkennt Vigil nie, ebenso wenig einen Zwilling, der sich als verstecktes Netz ausgibt, oder eine Herabstufung von WPA3 auf WPA2 – das ginge nur mit Netznamen. Mit Root lässt sich all das am System vorbei verbergen. „Nur gesicherte WLANs“ verhindert offene und OWE-Verbindungen (WEP bleibt erlaubt), „Keine neuen WLANs“ sperrt das Hinzufügen in den Einstellungen, durch QR-Codes und alte Apps – nicht aber über USB-Debugging (adb) oder durch Geräteverwalter.</string>
+</resources>

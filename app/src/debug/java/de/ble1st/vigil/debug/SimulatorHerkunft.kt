@@ -17,6 +17,7 @@ import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Herkunftsmerkmal
 import de.ble1st.vigil.kern.waechter.InstallerHerkunftWaechter
 import de.ble1st.vigil.kern.waechter.Installerherkunft
+import de.ble1st.vigil.kern.waechter.Netzverlauf
 import de.ble1st.vigil.kern.waechter.Rufabo
 import de.ble1st.vigil.kern.waechter.Rufmerkmal
 import de.ble1st.vigil.kern.waechter.RufumleitungBewerter
@@ -34,6 +35,11 @@ import de.ble1st.vigil.kern.waechter.UebertragungWaechter
 import de.ble1st.vigil.kern.waechter.Uebertragungslage
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.Waechterumgebung
+import de.ble1st.vigil.kern.waechter.WlanWaechter
+import de.ble1st.vigil.kern.waechter.Wlaneinordnung
+import de.ble1st.vigil.kern.waechter.Wlanlage
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
+import de.ble1st.vigil.kern.waechter.Wlanverbindung
 
 /**
  * **Nur Debug-Build – Simulator-Fälle Installer-Herkunft, Bluetooth-Kopplung, Tracker-Scan** (16.10.2026): je Art
@@ -147,7 +153,31 @@ internal class SimulatorHerkunft(
         return "${b.text}; Ereignisse ${b.ereignisse}"
     }
 
+    /**
+     * F-WLAN-Wächter (1.1.0): Gerät gesperrt, seit 3 s mit einem offenen WLAN verbunden (erfundener Rückruf und
+     * Handle), leere Grundlinie ⇒ `WLAN_UNSICHER` WARNUNG; mit [zwilling] trägt die Verbindung den erfundenen Namen
+     * „Vigil-Simulator“, den die Grundlinie als WPA3-Netz kennt (nur der Prüfwert) ⇒ `WLAN_ZWILLING` GEFAHR.
+     */
+    fun wlan(zwilling: Boolean): String {
+        val verlauf = if (zwilling) {
+            val k = WlanWaechter.VERLAUF + Wlaneinordnung.schluessel(WLAN_NAME)
+            mapOf(k to Netzverlauf(Wlansicherheit.SAE, 0).text)
+        } else {
+            emptyMap()
+        }
+        val u = umgebung(Grundlinien().mit(Waechter.WLAN_SICHERHEIT, Grundlinie(verlauf.keys, namen = verlauf)))
+        val v = Wlanverbindung(
+            WLAN_HANDLE, Wlansicherheit.OFFEN, u.uhr.laufMs() - UEBERTRAGUNG_MS, gesperrt = true, aus = true,
+            frequenzMhz = WLAN_FREQUENZ, ssid = "\"$WLAN_NAME\"".takeIf { zwilling },
+        )
+        val b = WlanWaechter({ Wlanlage(listOf(v), mindestWirksam = false, konfigsperreWirksam = false) }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
     private companion object {
+        const val WLAN_HANDLE = 9_999_000_000L
+        const val WLAN_FREQUENZ = 2_437
+        const val WLAN_NAME = "Vigil-Simulator"
         const val UEBERTRAGUNG_MS = 3_000L
         const val DISPLAY_ID = 9_998
         const val BREITE = 1_920

@@ -104,6 +104,8 @@ object Reaktionstexte {
         Ereignisart.KAMERA_BEI_SPERRE -> R.string.ea_kamera_sperre
         Ereignisart.MIKROFON_BEI_SPERRE -> R.string.ea_mikrofon_sperre
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.ea_bildschirm_uebertragung
+        Ereignisart.WLAN_UNSICHER -> R.string.ea_wlan_unsicher
+        Ereignisart.WLAN_ZWILLING -> R.string.ea_wlan_zwilling
     }
 
     @StringRes

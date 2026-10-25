@@ -3,6 +3,7 @@ package de.ble1st.vigil.ui.gemeinsam
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import de.ble1st.vigil.kern.ereignis.ANMELDESEITE
 import de.ble1st.vigil.kern.ereignis.ANRUF
 import de.ble1st.vigil.kern.ereignis.ANZAHL
 import de.ble1st.vigil.kern.ereignis.AUFLOESUNG
@@ -12,8 +13,10 @@ import de.ble1st.vigil.kern.ereignis.BILDSCHIRMAUFNAHME
 import de.ble1st.vigil.kern.ereignis.DISPLAYART
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.FRUEHER
 import de.ble1st.vigil.kern.ereignis.GESPERRT
 import de.ble1st.vigil.kern.ereignis.HERKUNFT
+import de.ble1st.vigil.kern.ereignis.MINDESTSICHERHEIT
 import de.ble1st.vigil.kern.ereignis.MINUTEN
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
@@ -22,6 +25,7 @@ import de.ble1st.vigil.kern.ereignis.ROLLE
 import de.ble1st.vigil.kern.ereignis.SCHRITT
 import de.ble1st.vigil.kern.ereignis.SEKUNDEN
 import de.ble1st.vigil.kern.ereignis.SICHER
+import de.ble1st.vigil.kern.ereignis.SICHERHEIT
 import de.ble1st.vigil.kern.ereignis.STUMM
 import de.ble1st.vigil.kern.ereignis.TEXT
 import de.ble1st.vigil.kern.ereignis.WERT_AUS
@@ -29,6 +33,8 @@ import de.ble1st.vigil.kern.ereignis.WERT_JA
 import de.ble1st.vigil.kern.ereignis.WERT_NEIN
 import de.ble1st.vigil.kern.waechter.Displayart
 import de.ble1st.vigil.kern.waechter.SensorWaechter
+import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
 import de.ble1st.vigil.ui.R
 
 /**
@@ -116,8 +122,68 @@ object Meldetextlokal {
             Ereignisart.MIKROFON_BEI_SPERRE -> sensortext(n, t, kamera = false)
             // F-Bildschirmübertragung (1.1.0): dieselben Sätze wie `Meldetexte.uebertragungstext`, aus Ressourcen.
             Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> uebertragungstext(n, t)
+            // F-WLAN-Wächter (1.1.0): dieselben Sätze wie `Meldetexte.wlantext`/`zwillingstext`, aus Ressourcen.
+            Ereignisart.WLAN_UNSICHER -> wlantext(n, t)
+            Ereignisart.WLAN_ZWILLING -> zwillingstext(n, t, kern)
         }
     }
+
+    /**
+     * F-WLAN-Wächter (1.1.0): Hauptsatz je Sicherheitsart, Lage beim Verbinden, Risiko, Anmeldeseite, umgangene
+     * Richtlinie – deutsch wörtlich `Meldetexte.wlantext`.
+     */
+    private fun wlantext(n: Map<String, String>, t: (Int, Array<out Any>) -> String): String {
+        val s = Wlansicherheit.ausText(n[SICHERHEIT])
+        val haupt = when (s) {
+            Wlansicherheit.OFFEN -> R.string.mx_wl_offen
+            Wlansicherheit.WEP -> R.string.mx_wl_wep
+            Wlansicherheit.OWE -> R.string.mx_wl_owe
+            else -> R.string.mx_wl_unbekannt
+        }
+        val risiko = when (s) {
+            Wlansicherheit.OFFEN -> R.string.mx_wl_risiko_offen
+            Wlansicherheit.WEP -> R.string.mx_wl_risiko_wep
+            Wlansicherheit.OWE -> R.string.mx_wl_risiko_owe
+            else -> null
+        }
+        val zusatz = listOfNotNull(risiko?.let { t(it, emptyArray()) }) + wlanzusatz(n, s, t)
+        return (listOf(wlansatz(t(haupt, emptyArray()), n, t)) + zusatz).joinToString(" ")
+    }
+
+    /** F-WLAN-Wächter (1.1.0): Zwilling bzw. Herabstufung – deutsch wörtlich `Meldetexte.zwillingstext`. */
+    private fun zwillingstext(n: Map<String, String>, t: (Int, Array<out Any>) -> String, kern: (String) -> String):
+        String {
+        val herab = Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG
+        val vorher = n[FRUEHER]?.let(kern) ?: Meldetexte.OHNE_WERT
+        val jetzt = n[SICHERHEIT]?.let(kern) ?: Meldetexte.OHNE_WERT
+        val haupt = t(if (herab) R.string.mx_wl_herab else R.string.mx_wl_zwilling, arrayOf(vorher, jetzt))
+        val muster = t(if (herab) R.string.mx_wl_muster_herab else R.string.mx_wl_muster_zwilling, emptyArray())
+        val zusatz = listOf(muster) + wlanzusatz(n, Wlansicherheit.ausText(n[SICHERHEIT]), t)
+        return (listOf(wlansatz(haupt, n, t)) + zusatz).joinToString(" ")
+    }
+
+    /** F-WLAN-Wächter: der Satz mit der Lage beim Verbinden (unbekannt ⇒ ohne Lage). */
+    private fun wlansatz(haupt: String, n: Map<String, String>, t: (Int, Array<out Any>) -> String): String {
+        val lage = when (n[GESPERRT]) {
+            WERT_JA -> R.string.mx_wl_gesperrt
+            WERT_NEIN -> R.string.mx_bu_entsperrt
+            else -> null
+        }
+        return lage?.let { t(R.string.mx_bu_satz_lage, arrayOf(haupt, t(it, emptyArray()))) }
+            ?: t(R.string.mx_bu_satz, arrayOf(haupt))
+    }
+
+    /** F-WLAN-Wächter: Anmeldeseite und umgangene Richtlinie (nur bei offen/OWE). */
+    private fun wlanzusatz(
+        n: Map<String, String>,
+        s: Wlansicherheit?,
+        t: (Int, Array<out Any>) -> String,
+    ): List<String> = listOfNotNull(
+        t(R.string.mx_wl_anmeldeseite, emptyArray()).takeIf { n[ANMELDESEITE] == WERT_JA },
+        t(R.string.mx_wl_umgangen, emptyArray()).takeIf {
+            n[MINDESTSICHERHEIT] == WERT_JA && (s == Wlansicherheit.OFFEN || s == Wlansicherheit.OWE)
+        },
+    )
 
     /**
      * F-Bildschirmübertragung (1.1.0): Art des Ziels mit Name (Fremdtext, unübersetzt) und Auflösung, Lage beim
@@ -214,6 +280,12 @@ object Meldetextlokal {
         Ereignisart.KAMERA_BEI_SPERRE -> R.string.mx_tun_kamera_sperre
         Ereignisart.MIKROFON_BEI_SPERRE -> R.string.mx_tun_mikrofon_sperre
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.mx_tun_bildschirm_uebertragung
+        Ereignisart.WLAN_UNSICHER -> R.string.mx_tun_wlan_unsicher
+        Ereignisart.WLAN_ZWILLING -> if (Wlanbefund.ausText(e.nutzlast[BEFUND]) == Wlanbefund.HERABSTUFUNG) {
+            R.string.mx_tun_wlan_herab
+        } else {
+            R.string.mx_tun_wlan_zwilling
+        }
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */

@@ -41,6 +41,8 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.TRACKER_NEU
 import de.ble1st.vigil.kern.ereignis.Ereignisart.UHR_VERSTELLT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.UNERWARTETER_NEUSTART
 import de.ble1st.vigil.kern.ereignis.Ereignisart.USB_BEI_SPERRE
+import de.ble1st.vigil.kern.ereignis.Ereignisart.WLAN_UNSICHER
+import de.ble1st.vigil.kern.ereignis.Ereignisart.WLAN_ZWILLING
 import de.ble1st.vigil.kern.ereignis.Ereignisart.ZUGRIFF_NEU
 import de.ble1st.vigil.kern.reaktion.Aktion.BT_AUS
 import de.ble1st.vigil.kern.reaktion.Aktion.KIOSK_EIN
@@ -56,7 +58,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 41 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 43 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -91,6 +93,11 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  *   schwarz, über den einen Änderungspfad) und WLAN aus (beendet Miracast). Kein Paket (Kabel, Empfänger), Sperren
  *   hilft nicht (meist schon gesperrt), ein Neustart trennt kein Kabel; ungefragt soll Vigil die eigene Präsentation
  *   des Nutzers nicht abbrechen.
+ * * **F-WLAN-Wächter (1.1.0):** `WLAN_UNSICHER` und `WLAN_ZWILLING` nur die Grundmenge, Standard nur Melden – darin
+ *   „Richtlinie einschalten“ mit `wifi_min_security` („Nur gesicherte WLANs“: Android trennt offene und OWE-Netze und
+ *   verbindet nicht mehr) bzw. `add_wifi_config_locked` („Keine neuen WLANs“) über den einen Änderungspfad, und
+ *   „WLAN aus“ (`AndroidFunk`). Kein Paket (das Netz ist keine App), Sperren und Neustart trennen kein WLAN; ungefragt
+ *   soll Vigil das Café-WLAN des Nutzers nicht abschalten.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -136,7 +143,8 @@ object Reaktionstabelle {
         // das Gerät ist schon gesperrt, ein Neustart beendet die Aufnahme nur bis zum nächsten Start der App.
         KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE -> GRUND
         // F-Bildschirmübertragung (1.1.0): Richtlinie ein (N5) und WLAN aus wirken; Sperren/Neustart trennen nichts.
-        BILDSCHIRM_UEBERTRAGUNG -> GRUND
+        // F-WLAN-Wächter (1.1.0): ebenso – Richtlinie ein (wifi_min_security, add_wifi_config_locked), WLAN aus.
+        BILDSCHIRM_UEBERTRAGUNG, WLAN_UNSICHER, WLAN_ZWILLING -> GRUND
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -149,7 +157,7 @@ object Reaktionstabelle {
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
         RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ, KAMERA_BEI_SPERRE, MIKROFON_BEI_SPERRE,
-        BILDSCHIRM_UEBERTRAGUNG,
+        BILDSCHIRM_UEBERTRAGUNG, WLAN_UNSICHER, WLAN_ZWILLING,
         -> setOf(Reaktion(MELDEN))
     }
 
