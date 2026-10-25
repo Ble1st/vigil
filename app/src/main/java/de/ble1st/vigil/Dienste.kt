@@ -295,8 +295,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         },
         // M6: Vigil-Kiosk (#46–#48) – Zustand, Lock Task, Besitzliste `kiosk`, Android-Version (L2C).
         Kioskumgebung(daten.kiosk, lockTask, daten.besitz, LockTask::androidVersion),
-        // M5-Gesamttest Befund 5/9: nach jedem ausgeführten Richtlinien-Auftrag die Termine sofort heilen.
-        nachRichtlinie = { strang.einreihen { automatik.selbstheilung() } },
+        // M5-Gesamttest Befund 5/9: nach jedem ausgeführten Richtlinien-Auftrag die Termine sofort heilen; B-1 (1.1.1):
+        // dazu die Wächter, deren Seite eine Richtlinie „im Soll und wirksam“ zeigt (`Richtliniennachlauf`).
+        nachRichtlinie = { a -> strang.einreihen { richtlinieAusgefuehrt(a) } },
         // F1: befristete Lockerung – Merker in `fristen.json`, Neustartzähler, Meldung an die Wächter-Gesundheit.
         frist = Fristumgebung(
             daten.fristen,

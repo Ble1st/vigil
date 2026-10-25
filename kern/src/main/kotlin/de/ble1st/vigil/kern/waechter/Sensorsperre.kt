@@ -57,6 +57,9 @@ enum class Aufnahmequelle(val sensor: Sensor, val text: String) {
  *   unbekannt, gezählt ab der Anmeldung).
  * @property quellen Etiketten (Kamera: Ausrichtung; Mikrofon: Aufnahmequelle).
  * @property stumm nur Mikrofon: **jede** aktive Aufnahme ist vom System stummgeschaltet (`isClientSilenced`).
+ * @property bereit **I-1 (Feature-Test 1, 1.1.1):** der Ist bei der Anmeldung ist schon gemeldet (Kamera: jede Kamera
+ *   hatte ihren ersten Rückruf). `false` ⇒ [belegt] ist noch unbekannt: der Bewerter lässt den Sensor in diesem Lauf
+ *   aus (eine offene Sitzung bleibt offen), und der Erstlauf setzt noch keine Grundlinie.
  */
 data class Sensorbelegung(
     val belegt: Boolean,
@@ -64,6 +67,7 @@ data class Sensorbelegung(
     val bekannt: Boolean = true,
     val quellen: List<Aufnahmequelle> = emptyList(),
     val stumm: Boolean = false,
+    val bereit: Boolean = true,
 )
 
 /**
@@ -94,6 +98,9 @@ data class Sensorlage(
     val boot: Long = -1L,
 ) {
     fun belegung(s: Sensor): Sensorbelegung? = if (s == Sensor.KAMERA) kamera else mikrofon
+
+    /** I-1 (1.1.1): jeder lesbare Sensor hat seinen Ist bei der Anmeldung gemeldet ([Sensorbelegung.bereit]). */
+    val bereit: Boolean get() = kamera?.bereit != false && mikrofon?.bereit != false
 }
 
 /** F-Kamera/Mikrofon bei Sperre: eine fällige Meldung. [sekunden] = Dauer der für die Stufe maßgeblichen Strecke. */
@@ -249,10 +256,13 @@ private class Bewertung(
             ?: Sperrphase(l.boot, seit, ausSeitLaufMs = aus)
     }
 
-    /** Sperrphase zu Ende (entsperrt): offene Sitzungen enden jetzt – ein schon freier Sensor beim Freiwerden. */
+    /**
+     * Sperrphase zu Ende (entsperrt): offene Sitzungen enden jetzt – ein schon freier Sensor beim Freiwerden (I-1:
+     * nur, wenn sein Ist schon gemeldet ist).
+     */
     private fun phaseSchliessen(ende: Long) {
         offen.toMap().forEach { (s, e) ->
-            schliessen(s, e, l.belegung(s)?.takeIf { !it.belegt }?.seitLaufMs ?: ende)
+            schliessen(s, e, l.belegung(s)?.takeIf { !it.belegt && it.bereit }?.seitLaufMs ?: ende)
         }
         phase = null
     }
@@ -267,7 +277,8 @@ private class Bewertung(
     }
 
     private fun sensor(s: Sensor) {
-        val b = l.belegung(s) ?: return
+        // I-1 (1.1.1): Ist noch nicht gemeldet ⇒ in diesem Lauf nichts entscheiden (keine Sitzung endet oder beginnt).
+        val b = l.belegung(s)?.takeIf { it.bereit } ?: return
         val e = offen[s]
         if (!b.belegt) {
             if (e != null) schliessen(s, e, b.seitLaufMs)
@@ -354,18 +365,42 @@ private class Bewertung(
         }
         kandidaten.filter { (ms, stufe) -> ms >= 0 && (gemeldet == null || stufe > gemeldet) }
             .minOfOrNull { it.first }?.let { vormerken(it + SensorBewerter.ZUGABE_MS) }
+        // I-2 (Feature-Test 1, 1.1.1): auch eine Sitzung, deren Stufe in dieser Phase schon gemeldet ist, wird ab der
+        // Schwelle gezählt (Liste, Zustand, Wochenzahl) – einmal nachprüfen, sobald sie die Schwelle erreicht.
+        val gezaehlt = offen[s]?.gezaehlt == true
+        if (!gezaehlt && zaehlMs < SensorBewerter.schwelle(s)) {
+            vormerken(SensorBewerter.schwelle(s) - zaehlMs + SensorBewerter.ZUGABE_MS)
+        }
     }
 
     private fun vormerken(ms: Long) {
         pruefen = minOf(pruefen ?: ms, ms)
     }
 
-    /** Sitzung beenden: gezählt ⇒ in die Liste (Dauer bis [ende], sonst die zuletzt bewertete) und eine Zeile. */
+    /**
+     * Sitzung beenden: gezählt ⇒ in die Liste (Dauer bis [ende], sonst die zuletzt bewertete) und eine Zeile.
+     *
+     * **I-2 (Feature-Test 1, 1.1.1):** „gezählt“ entscheidet auch das Ende selbst – eine Sitzung über der Schwelle, die
+     * kein Lauf über der Schwelle sah (zweite Sitzung derselben Sperrphase unterhalb der gemeldeten Stufe: kein
+     * Zeitgeber für ihre Schwelle), wurde bisher verworfen. Sie kommt jetzt mit Endzeile in Liste und Wochenzahl,
+     * „nicht gemeldet“ (keine Mitteilung); „bei ausgeschaltetem Bildschirm“ ebenso nach dem Ende bestimmt.
+     */
     private fun schliessen(s: Sensor, e: Sitzungseintrag, ende: Long?, neustart: Boolean = false) {
         offen.remove(s)
-        if (!e.gezaehlt) return
-        val sek = ende?.takeIf { it >= e.sperrSeitLaufMs }?.let { (it - e.sperrSeitLaufMs) / MS } ?: e.sekunden
-        val fertig = e.copy(sekunden = maxOf(sek, e.sekunden), offen = false)
+        val bisEnde = ende?.takeIf { it >= e.sperrSeitLaufMs }
+        val sekBisEnde = bisEnde?.let { (it - e.sperrSeitLaufMs) / MS }
+        val schwelle = SensorBewerter.schwelle(s)
+        val dauerMs = bisEnde?.let { it - e.sperrSeitLaufMs } ?: (e.sekunden * MS)
+        if (!e.gezaehlt && dauerMs < schwelle) return
+        val ausSeit = phase?.ausSeitLaufMs
+        val zaehlSeit = maxOf(e.sperrSeitLaufMs, e.nachAnrufLaufMs ?: e.sperrSeitLaufMs)
+        val ausMs = if (bisEnde != null && ausSeit != null) bisEnde - maxOf(zaehlSeit, ausSeit) else 0L
+        val fertig = e.copy(
+            sekunden = maxOf(sekBisEnde ?: e.sekunden, e.sekunden),
+            offen = false,
+            gezaehlt = true,
+            aus = e.aus || ausMs >= schwelle,
+        )
         liste[fertig.listenschluessel] = fertig
         beendet += Sitzungsende(fertig, neustart)
     }
@@ -419,6 +454,9 @@ class SensorWaechter(
             lage == null || (lage.kamera == null && lage.mikrofon == null) ->
                 u.ausfall(waechter, "Kamera und Mikrofon nicht lesbar")
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            // I-1 (Feature-Test 1, 1.1.1): die erste Grundlinie erst mit dem gemeldeten Ist beider Sensoren – sonst
+            // wäre eine schon belegte Kamera „frei“ und meldete im nächsten Lauf als neue Sitzung.
+            alle.von(waechter) == null && !lage.bereit -> Laufbericht(waechter, NICHT_BEREIT)
             else -> bewerten(lage, alle)
         }
     }
@@ -459,6 +497,9 @@ class SensorWaechter(
     companion object {
         /** Grundlinien-Schlüssel der offenen Sperrphase. */
         const val PHASE: String = "phase"
+
+        /** I-1 (1.1.1): Text des Laufberichts, solange der Ist der Kamera noch fehlt (nur Log, nie Protokoll). */
+        const val NICHT_BEREIT: String = "Kamera-Rückrufe noch nicht vollständig – Lauf folgt"
 
         /** Präfix der beendeten Sitzungen in der Grundlinie. */
         const val LISTE: String = "l"

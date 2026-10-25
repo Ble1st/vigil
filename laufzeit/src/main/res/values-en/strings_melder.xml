@@ -19,4 +19,9 @@
     <!-- Long text (BigText) like Meldetext.lang in :kern. -->
     <string name="melder_was_tun">What to do: %1$s</string>
     <string name="melder_detail">Detail: %1$s</string>
+
+    <!-- I-3 (feature test 1, 1.1.1): combined notification per channel – older notifications make way so that Vigil
+         stays safely below Android's limit (50 active per app). The alerts themselves stay in Vigil. -->
+    <string name="melder_sammel_titel">Older notifications combined</string>
+    <string name="melder_sammel_text">Older notifications combined: %1$d. All alerts are in Vigil under “Alerts”.</string>
 </resources>

@@ -409,9 +409,24 @@ private class UebertragungsBewertung(
         vorNeustart.clear()
     }
 
-    /** Nach einem Geräteneustart noch verbunden: dieselbe Sitzung, die Dauer läuft weiter (kein erneutes Melden). */
-    private fun wiederbeleben(s: Zielsitzung, z: Displaysicht): Zielsitzung =
-        s.copy(boot = l.boot, seitLaufMs = z.seitLaufMs - s.sekunden * MS).also { offen[it.schluessel] = it }
+    /**
+     * Nach einem Geräteneustart noch verbunden: dieselbe Sitzung, die Dauer läuft weiter (kein erneutes Melden).
+     *
+     * **I-5 (Feature-Test 1, 1.1.1):** die Dauer läuft über die Wanduhr ab dem gespeicherten Beginn weiter – bisher
+     * zählte sie nur die Zeit bis zum letzten Lauf vor dem Neustart plus die seit der Anmeldung danach
+     * (`elapsedRealtime` beginnt neu), die Zeit dazwischen fehlte („entfernt nach 1 min 11 s“ statt 2 min 20 s). Sicher
+     * ist das nur, wenn die Wanduhr mindestens die sicher gezählte Zeit zeigt und die Lücke (Herunterfahren, Neustart,
+     * Anmeldung) nicht länger als [NEUSTART_LUECKE_MS] ist; sonst bleibt die sicher gezählte Zeit, gekennzeichnet als
+     * „mindestens“.
+     */
+    private fun wiederbeleben(s: Zielsitzung, z: Displaysicht): Zielsitzung {
+        val gezaehlt = s.sekunden * MS + (laufMs - z.seitLaufMs).coerceAtLeast(0L)
+        val spanne = wandMs - s.beginnWandMs
+        val sicher = spanne >= gezaehlt && spanne - gezaehlt <= NEUSTART_LUECKE_MS
+        val seit = if (sicher) laufMs - spanne else z.seitLaufMs - s.sekunden * MS
+        return s.copy(boot = l.boot, seitLaufMs = seit, mindestens = s.mindestens || !sicher)
+            .also { offen[it.schluessel] = it }
+    }
 
     private fun fortsetzen(s: Zielsitzung, z: Displaysicht) {
         val seit = minOf(s.seitLaufMs, z.seitLaufMs)
@@ -565,5 +580,8 @@ private class UebertragungsBewertung(
         const val KURZ = UebertragungBewerter.KURZ_MS
         const val FRUEHERE_PHASEN = 4
         const val BREITE = 13
+
+        /** I-5: so lang darf die Lücke eines Geräteneustarts sein, damit die Dauer über die Wanduhr als sicher gilt. */
+        const val NEUSTART_LUECKE_MS = 10L * 60_000L
     }
 }

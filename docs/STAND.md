@@ -1,6 +1,19 @@
 # Stand Vigil
 
-**Feature-Runde 1.1.0 (25.10.2026, in Arbeit, Details `CHANGELOG.md` „1.1.0 (in Arbeit)“):** Version **1.1.0**
+**Kurzstatus (25.10.2026):** Version **1.1.1** (versionCode 33; Update-Probe 1.1.1-probe, vc 34): Befunde des
+Emulator-Feature-Tests 1 der Runde 1.1.0 (`GERAETETEST-EMULATOR-2026-10-25.md`, I-1…I-5, Beobachtungen B-1…B-7)
+behoben, Details `CHANGELOG.md` „1.1.1“ und je Funktion „Umsetzung in 1.1.1“ im Teilbericht. Wächter warten auf den
+ersten vollständigen Rückruf-Stand (WLAN: Momentaufnahme der bestehenden Netze, Bereitschaft, Sicherheitsnetz im
+Bewerter – kein Fehlalarm im Erstlauf, I-1; Kamera der Sensorwache: gleiches Muster behoben), der Melder bleibt unter
+der Grenze von Android (höchstens 40 aktive, Sammelmitteilung je Kanal, Gefahr nie verloren, ehrliches „Mitteilung
+nicht angezeigt“, „Gelesen“/„Alle gelesen“ entfernt die Mitteilungen, I-3/B-6), zweite Sitzung derselben Sperrphase
+gezählt (I-2), Rückwärtsauflösungen keine Domain (I-4), Display-Dauer über einen Neustart per Wanduhr bzw. „mindestens“
+(I-5); Richtlinien-Nachlauf der Wächterseiten (B-1), Wochenzeile der Rufumleitung (B-2), inaktive SIM-Abos (B-3),
+Reaktionsergebnis als Wort (B-5), neutraler Sammeltitel im Wochenbericht und Anleitungen (B-7). Kein neues Recht.
+**Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 2 am Ende des Berichts.
+
+**Feature-Runde 1.1.0 (25.10.2026, abgeschlossen, Details `CHANGELOG.md` „1.1.0“; am Emulator geprüft im
+Feature-Test 1, `GERAETETEST-EMULATOR-2026-10-25.md` – Befunde behoben in 1.1.1):** Version **1.1.0**
 (versionCode 32; Update-Probe 1.1.0-probe, vc 33). Restbefunde des Emulator-Nachtests 6
 (`GERAETETEST-EMULATOR-2026-10-24.md`, H-1…H-3) behoben – Nutzlast-Werte im Meldungsdetail übersetzt (H-1,
 `Detailfelder.zeilen`), alle Zeilen der Automaten und der Laufzeit mit Vorlagen und getriebenen Erzeuger-Proben
@@ -215,6 +228,31 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 
 ## Erledigt
 
+### Befunde Emulator-Feature-Test 1 (I-1…I-5, B-1…B-7) – Version 1.1.1 – 25.10.2026
+
+- Feature-Test 1 (1.1.0, vc 32): kein Absturz, kein ANR, alle sechs Funktionen am Emulator belegt; Befunde I-1
+  (mittel), I-3 (mittel), I-2, I-4 (niedrig), I-5 (sehr niedrig), Beobachtungen B-1…B-7.
+- **I-1:** `Wlanwache` mit Momentaufnahme (`getAllNetworks`), Bereitschaft (`Wlanrueckrufe.bereit`/`Wlanlage.bereit`)
+  und Nachlauf; `WlanWaechter` wartet; `WlanBewerter` Sicherheitsnetz „schon bei der Grundlinie da“ und Ende einer
+  wieder gemeldeten Sitzung gelöscht. Gleiches Muster: `Sensorwache` Kamera (`Sensorbelegung.bereit`, Erstlauf wartet).
+  Geprüft und nicht betroffen: Mikrofon, Displaywache, Rufumleitungswache, Eingriffswerkzeuge, Netzauswertung,
+  Sperrverlauf.
+- **I-3/B-6:** `laufzeit/melder/Mitteilungsgrenze` (≤ 40, Sammelmitteilung je Kanal, Gefahr erst über 48),
+  `Meldungsport.melden` → `Meldeausgang`, `Reaktionen` protokolliert „Mitteilung nicht angezeigt: …“;
+  `Melder.entfernen` hinter „Gelesen“/„Alle gelesen“ (`WaechterAbhaengigkeiten.mitteilungenEntfernen`); Mitteilungen
+  wegwischbar (geprüft); Debug `mitteilungen_test`, `mitteilungen_lesen`.
+- **I-2:** `Sensorsperre.schliessen` zählt nach dem Ende, Zeitgeber für die Schwelle einer ungezählten Sitzung.
+- **I-4:** `Netzprotokoll.rueckwaerts`; `:geraet/Netzprotokolle` übernimmt PTR nicht, `Netzverkehr` blendet und
+  beschneidet gespeicherte „null“.
+- **I-5:** `UebertragungsBewertung.wiederbeleben` über die Wanduhr, sonst `Zielsitzung.mindestens` („mindestens …“).
+- **B-1** `app/Richtliniennachlauf.kt`; **B-2** `RufumleitungWaechter.wochenzeile`; **B-3** `Rufmerkmal.aktiv`;
+  **B-5** `Reaktionen.ergebnistext`; **B-7** `Wochenberichte.sammeltitel`, Anleitungen in den Teilberichten; **B-4**
+  gewollt (Anleitung).
+- Tests: `WlanWaechterTest`, `SensorWaechterTest`, `UebertragungWaechterTest`, `RufumleitungWaechterTest`,
+  `ReaktionTest`, `NetzverkehrTest`, `WochenberichtTest`, `MitteilungsgrenzeTest`, `MelderTest`, `RufumleitungTest`,
+  `UebertragungTest`, `M4SeitenTest` (je mit Eigenschaften für I-1, I-2, I-3).
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.1“.
+
 ### Funktion „Netzprotokoll-Auswertung“ (Vorschlag Nr. 2) – Version 1.1.0 – 25.10.2026
 
 - Recherche (AOSP `android15-release`, Chromium): DNS-Ereignisse mit der UID der anfragenden App, Verbindungen nur
@@ -323,7 +361,7 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 - `READ_PHONE_STATE` selbst gewährt (`Selbstgewaehrung.telefonie`); Anruf-Erkennung `isInManagedCall`; `PRIVACY.md`.
 - Prüfanweisungen: `docs/changelog-teile/1.1.0-rufumleitung.md` §6; offen für den Core-M6: §7.
 
-### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – 1.1.0 (in Arbeit) – 25.10.2026
+### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – Version 1.1.0 – 25.10.2026
 
 - Nachtest 6 (1.0.9): G-1…G-3 am Emulator bestätigt, kein Absturz, keine Rückschritte; neu H-1, H-2 (niedrig), H-3
   (sehr niedrig), nur Sprache/Wortlaut.

@@ -117,8 +117,15 @@ class M4SeitenTest {
         vm.detail(m.first())
         assertEquals(setOf(5L), ui.gelesenNr)
         assertEquals(2, vm.stand.value.ungelesen)
+        // B-6 (1.1.1): „Gelesen“ entfernt die Mitteilung dieser Meldung, ein zweites Öffnen nichts mehr.
+        assertEquals(listOf(setOf(m.first().ereignis.schluessel)), ui.entfernt)
+        vm.detail(null)
+        vm.detail(m.first())
+        assertEquals(1, ui.entfernt.size)
         vm.alleGelesen()
         assertEquals(setOf(1L, 2L, 5L), ui.gelesenNr)
+        // „Alle gelesen“ entfernt alle Meldungs-Mitteilungen (samt Sammelmitteilung).
+        assertEquals(null, ui.entfernt.last())
         assertEquals(M4Beispiele.zeilen, ui.zeilen) // Protokoll unberührt
     }
 

@@ -157,7 +157,10 @@ private class WlanBewertung(
         val laufend = offen[id]
         val flatternd = if (laufend == null) flattern(c) else null
         when {
-            laufend != null -> offen[id] = fortsetzen(laufend, c)
+            // I-1 (1.1.1): verbunden ⇒ kein Ende. Ein Lauf vor den ersten Rückrufen nach einer Neuanmeldung hatte der
+            // Sitzung ein Ende gesetzt („Wache meldete sich neu an“); blieb es stehen, schloss ein späterer Lauf die
+            // noch bestehende Verbindung ab, und der nächste meldete sie als neu.
+            laufend != null -> offen[id] = fortsetzen(laufend.copy(endeLaufMs = null), c)
             flatternd != null -> {
                 offen.remove(flatternd.id)
                 offen[id] = fortsetzen(flatternd.copy(id = id, endeLaufMs = null), c)
@@ -197,12 +200,27 @@ private class WlanBewertung(
         }
         if (!c.sicherheit.meldbar && befund == null) return
         val basis = sitzung(c, befund, frueher.takeIf { befund != null })
-        val s = when {
-            alt == null -> basis.copy(grund = Wlanohnemeldung.GRUNDLINIE)
-            basis.vertrauensschluessel?.let { it in vertraut } == true -> basis.copy(grund = Wlanohnemeldung.VERTRAUT)
-            else -> melden(basis)
-        }
+        val s = ohneMeldung(basis, c)?.let { basis.copy(grund = it) } ?: melden(basis)
         offen[s.id] = s
+    }
+
+    /** Warum eine neue Sitzung nicht meldet: Grundlinie (erster Lauf, I-1: schon bei ihr da) oder vertraut. */
+    private fun ohneMeldung(basis: Wlansitzung, c: Wlanverbindung): Wlanohnemeldung? = when {
+        alt == null || schonBeiGrundlinie(c) -> Wlanohnemeldung.GRUNDLINIE
+        basis.vertrauensschluessel?.let { it in vertraut } == true -> Wlanohnemeldung.VERTRAUT
+        else -> null
+    }
+
+    /**
+     * **I-1 (Feature-Test 1, 1.1.1):** eine Verbindung, die schon bei der Anmeldung der Wache bestand
+     * ([Wlanverbindung.bekannt] `false`, Beginn = Anmeldung) und **nicht nach** dem Setzen der Grundlinie begann, war
+     * beim Setzen schon da – sie gehört zur Grundlinie und ist nie neu, auch wenn ihr Rückruf erst nach dem ersten Lauf
+     * kam. Nach einem späteren Prozess- oder Geräteneustart liegt die Anmeldung nach der Grundlinie: dann gilt die
+     * Regel für „schon da“ (fortsetzen bzw. Lage unbekannt).
+     */
+    private fun schonBeiGrundlinie(c: Wlanverbindung): Boolean {
+        val gesetzt = alt?.gesetztWandMs ?: return false
+        return !c.bekannt && wandMs - (laufMs - c.seitLaufMs).coerceAtLeast(0L) <= gesetzt
     }
 
     private fun sitzung(c: Wlanverbindung, befund: Wlanbefund?, frueher: Wlansicherheit?): Wlansitzung = Wlansitzung(

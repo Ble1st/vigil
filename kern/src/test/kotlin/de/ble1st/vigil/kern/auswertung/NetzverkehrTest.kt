@@ -1,6 +1,7 @@
 package de.ble1st.vigil.kern.auswertung
 
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
+import de.ble1st.vigil.kern.protokoll.Netzprotokoll
 import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.arbitrary
@@ -43,6 +44,45 @@ class NetzverkehrTest {
         assertEquals(setOf("cdn.example.net"), s.apps.getValue("b").domains.keys)
         assertEquals(setOf("x.example"), s.apps.getValue(Netzverkehr.OHNE_PAKET).domains.keys)
         assertEquals(jetzt - 1000, s.beginnMs)
+    }
+
+    /**
+     * **I-4 (Feature-Test 1, 1.1.1):** Android liefert für PTR-Abfragen (Rückwärtsauflösung, etwa durch `ping`) den
+     * Text „null“ als Hostnamen – die Seite „Netzverkehr“ zeigte eine Domain „null“ und zählte sie in Domains und neue
+     * Ziele. Jetzt ist eine Rückwärtsauflösung („null“, leer, `*.in-addr.arpa`, `*.ip6.arpa`) keine Domain; ein
+     * gespeicherter Eintrag „null“ fällt beim nächsten Schreiben heraus und wird bis dahin nicht angezeigt.
+     */
+    @Test
+    fun `I-4 Rueckwaertsaufloesung ist keine Domain - nicht gezaehlt, gespeicherte fallen beim Schreiben heraus`() {
+        listOf("null", "NULL", "", " ", "4.3.2.1.in-addr.arpa", "1.0.0.0.ip6.arpa.", "in-addr.arpa").forEach {
+            assertTrue(Netzprotokoll.rueckwaerts(it), it)
+            assertNull(Netzverkehr.name(it), it)
+        }
+        listOf("example.org", "nullable.example", "arpa.example.org").forEach {
+            assertFalse(Netzprotokoll.rueckwaerts(it), it)
+        }
+        assertTrue(Netzprotokoll.rueckwaerts(null as String?))
+        val vorher = Netzverkehr.grundlinieSetzen(
+            Netzverkehr.aufnehmen(Netzverkehrstand(), listOf(dns("shell", "example.org", jetzt - 2000)), jetzt - 2000),
+            jetzt - 1000,
+        )
+        val ptr = listOf(dns("shell", "null"), dns("shell", "1.2.0.192.in-addr.arpa"))
+        val neu = Netzverkehr.aufnehmen(vorher, ptr, jetzt)
+        assertEquals(setOf("example.org"), neu.apps.getValue("shell").domains.keys)
+        assertEquals(0, neu.neuLetzterLauf)
+        // Ein Stand aus 1.1.0 mit einer Domain „null“: nicht angezeigt, beim nächsten Schreiben verworfen.
+        val shell = neu.apps.getValue("shell")
+        val mitNull = shell.copy(domains = shell.domains + ("null" to Domainspur(jetzt - 500, jetzt - 500, 3)))
+        val alt = neu.copy(apps = neu.apps + ("shell" to mitNull))
+        assertEquals(listOf("example.org"), Netzverkehr.domains(alt, "shell").map { it.first })
+        assertEquals(1, Netzverkehr.uebersicht(alt).single().domains)
+        assertEquals(0 to 0, Netzverkehr.neuGesamt(alt))
+        assertEquals(setOf("example.org"), Netzverkehr.beschneiden(alt, jetzt).apps.getValue("shell").domains.keys)
+        // Das Rohprotokoll (Netzprotokoll) verwirft sie ebenso bei der Bereinigung; Verbindungen bleiben.
+        val roh = listOf(
+            dns("shell", "null", jetzt - 10), dns("shell", "example.org", jetzt - 5), verbindung("a", true),
+        )
+        assertEquals(listOf("example.org", "192.0.2.1"), Netzprotokoll.bereinigen(roh, jetzt).map { it.ziel })
     }
 
     @Test

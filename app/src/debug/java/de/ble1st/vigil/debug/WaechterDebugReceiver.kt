@@ -65,6 +65,9 @@ import java.time.Instant
  * F-Netzprotokoll-Auswertung (1.1.0, [NetzauswertungDebugBefehle]): `netzauswertung_lauf`, `netzauswertung_lesen
  * [--es paket <p>]`, `netzauswertung_vertrauen --es paket <p>`, `netzauswertung_beginn [--ei vor_tagen 8]`; Stapel
  * einspeisen mit `AuswerterDebugReceiver` `netzverkehr_einspeisen` (`--es verbindungen`, `--ez gesperrt`).
+ *
+ * I-3 (Feature-Test 1, 1.1.1, [MelderDebugBefehle]): `mitteilungen_test --ei anzahl <n> [--es stufe WARNUNG|GEFAHR]
+ * [--ei ab <k>] [--ez reaktion true]`, `mitteilungen_lesen` – viele verschiedene Mitteilungen durch den echten Melder.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -107,6 +110,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
             in UebertragungDebugBefehle.BEFEHLE -> UebertragungDebugBefehle(app, d).ausfuehren(befehl, i)
             in WlanDebugBefehle.BEFEHLE -> WlanDebugBefehle(app, d).ausfuehren(befehl, i)
             in NetzauswertungDebugBefehle.BEFEHLE -> NetzauswertungDebugBefehle(d).ausfuehren(befehl, i)
+            in MelderDebugBefehle.BEFEHLE -> MelderDebugBefehle(d).ausfuehren(befehl, i)
             else -> return false
         }
         return true

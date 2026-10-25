@@ -54,11 +54,28 @@ interface NeustartMerker {
 }
 
 /**
+ * **I-3 (Feature-Test 1, 1.1.1): was der Melder mit einer Meldung tat.** Die Reaktion `MELDEN` protokolliert das
+ * ehrlich – bisher stand „MELDEN – ausgeführt“ auch dann, wenn Android die Mitteilung verwarf (Grenze von 50 aktiven
+ * Mitteilungen je App) oder der Kanal stumm war.
+ */
+sealed interface Meldeausgang {
+    /** Gepostet: Android hat die Mitteilung angenommen, soweit Vigil das sehen kann. */
+    data object Gezeigt : Meldeausgang
+
+    /** Bewusst ohne Mitteilung: HINWEIS (E-59) oder eine stumme Art (#43, Notfall-PIN). */
+    data object OhneMitteilung : Meldeausgang
+
+    /** Nicht gezeigt – [grund] (Recht fehlt, Kanal stumm, Grenze der Mitteilungen erreicht, Posten gescheitert). */
+    data class NichtGezeigt(val grund: String) : Meldeausgang
+}
+
+/**
  * Port: Benachrichtigungen (`:laufzeit/melder/Melder`, 3 Kanäle, E-59). Die Stufe wählt den Kanal
  * ([de.ble1st.vigil.kern.ereignis.Meldekanal.fuer]); **HINWEIS erzeugt nie eine Benachrichtigung**.
  */
 interface Meldungsport {
-    fun melden(ereignis: Ereignis, stufe: Meldestufe)
+    /** Meldet [ereignis] in der Stufe [stufe]; I-3 (1.1.1): mit dem ehrlichen [Meldeausgang]. */
+    fun melden(ereignis: Ereignis, stufe: Meldestufe): Meldeausgang
 
     /** Wächter-Ausfall (Warnung, färbt die Startseite) – kein Ereignis, keine Reaktion. */
     fun ausfall(befund: Waechterbefund)
@@ -149,11 +166,10 @@ class Reaktionen(
     private fun ausfuehren(e: Ereignis, b: Befehl, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht =
         when (b) {
             is Befehl.Uebersprungen -> Reaktionsbericht(b, ok = true, text = "übersprungen: ${b.grund}")
-            is Befehl.Melden -> bericht(b, runCatching { ports.melder.melden(e, b.stufe) })
+            is Befehl.Melden -> melden(e, b)
             is Befehl.Aenderung -> {
                 val r = aenderungen.ausfuehren(b.auftrag, Freigabe.KEINE, quellen.fakten)
-                val codes = (r as? Ergebnis.Verweigert)?.codes.orEmpty()
-                val text = r.javaClass.simpleName + if (codes.isEmpty()) "" else " $codes"
+                val text = ergebnistext(r)
                 // M6: Kiosk eingeschaltet ⇒ den Kiosk-Bildschirm zeigen (er heftet an).
                 val gezeigt = if (b.aktion == Aktion.KIOSK_EIN && r is Ergebnis.Ausgefuehrt) {
                     if (runCatching { ports.geraet.kioskEin() }.getOrElse { Result.failure(it) }.isSuccess) {
@@ -264,10 +280,41 @@ class Reaktionen(
     }
 
     private fun bericht(b: Befehl, r: Result<Unit>): Reaktionsbericht =
-        Reaktionsbericht(b, r.isSuccess, if (r.isSuccess) "ausgeführt" else "fehlgeschlagen")
+        Reaktionsbericht(b, r.isSuccess, if (r.isSuccess) AUSGEFUEHRT else "fehlgeschlagen")
+
+    /**
+     * I-3 (1.1.1): „ausgeführt“ nur, wenn die Mitteilung gezeigt wurde (oder bewusst keine kam); sonst ehrlich
+     * „Mitteilung nicht angezeigt: <Grund>“ – das Ereignis selbst steht im Protokoll und auf der Seite „Meldungen“.
+     */
+    private fun melden(e: Ereignis, b: Befehl.Melden): Reaktionsbericht =
+        when (val a = ports.melder.melden(e, b.stufe)) {
+            Meldeausgang.Gezeigt, Meldeausgang.OhneMitteilung -> Reaktionsbericht(b, true, AUSGEFUEHRT)
+            is Meldeausgang.NichtGezeigt -> Reaktionsbericht(b, false, "Mitteilung nicht angezeigt: ${a.grund}")
+        }
+
+    /**
+     * **B-5 (Feature-Test 1, 1.1.1):** das Ergebnis des Änderungspfads als Wort wie bei den übrigen Befehlen –
+     * bisher stand der Klassenname („PAKETE_PAUSIEREN – Ausgefuehrt“) neben „MELDEN – ausgeführt“. Alte Zeilen
+     * bleiben, wie sie sind (Hash-Kette); Prüfcodes einer Verweigerung bleiben Rohkennungen (Beleg).
+     */
+    private fun ergebnistext(r: Ergebnis): String = when (r) {
+        is Ergebnis.Ausgefuehrt -> when {
+            r.abbruch != null -> "teilweise ausgeführt: ${r.abbruch}"
+            !r.sollBestaetigt -> "ausgeführt, Rücklesen nicht bestätigt"
+            else -> AUSGEFUEHRT
+        }
+        is Ergebnis.BrauchtBestaetigung -> "nicht ausgeführt – Rückfrage nötig"
+        is Ergebnis.BrauchtFrischePin -> "nicht ausgeführt – frische PIN nötig"
+        is Ergebnis.Verweigert -> "verweigert" + if (r.codes.isEmpty()) "" else " ${r.codes}"
+        is Ergebnis.Abgebrochen -> "abgebrochen: ${r.grund}"
+    }
 
     private fun protokollieren(e: Ereignis, r: Reaktionsbericht) {
         val text = "${e.art}: ${r.befehl.aktion} – ${r.text}"
         buch.eintragen(Eintraege.text(Eintragstyp.REAKTION, uhr.wandMs(), uhr.laufMs(), text))
+    }
+
+    private companion object {
+        const val AUSGEFUEHRT = "ausgeführt"
     }
 }

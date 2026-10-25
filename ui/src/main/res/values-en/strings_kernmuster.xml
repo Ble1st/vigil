@@ -250,6 +250,7 @@
     <string name="km_melder_herab">channel %1$s downgraded</string>
     <string name="km_melder_nicht_erlaubt">Notifications not allowed</string>
     <string name="km_melder_posten">Posting failed: %1$s</string>
+    <string name="km_melder_grenze">Notification limit reached</string>
     <string name="km_nutzer_angelegt">Vigil created the guest user (%1$s users on the device).</string>
     <string name="km_nutzer_angelegt_1">Vigil created the guest user (%1$s user on the device).</string>
     <string name="km_nutzer_angelegt_unlesbar">Vigil created the guest user (number of users not readable).</string>
@@ -675,6 +676,7 @@
     <string name="km_rf_ruht">No active SIM – watchdog idle</string>
     <string name="km_rf_unlesbar">Call forwarding not readable (permission READ_PHONE_STATE?)</string>
     <string name="km_rf_slot">SIM slot %1$s</string>
+    <string name="km_rf_woche">Call forwarding on: SIM slot %1$s</string>
     <!-- F-Eingriffswerkzeuge (1.1.0): tampering tools watchdog -->
     <string name="km_ew_gl">apps %1$s, open findings %2$s</string>
     <string name="km_ew_offen">Open findings: %1$s (%2$s)</string>
@@ -733,6 +735,7 @@
     <string name="km_bu_n5">screen capture blocked</string>
     <string name="km_bu_schon">already reported during this lock</string>
     <string name="km_bu_kurz_nicht">not reported (under 2 s)</string>
+    <string name="km_bu_mindestens">at least %1$s</string>
     <string name="km_bu_unlesbar">Displays not readable</string>
     <string name="km_bu_woche">New displays and casts in the last 7 days: %1$s</string>
     <string name="km_bu_woche_gesperrt">%1$s× while locked</string>

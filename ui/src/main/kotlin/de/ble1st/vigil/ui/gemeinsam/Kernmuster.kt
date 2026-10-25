@@ -113,6 +113,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Keine aktive SIM – Wächter ruht" to R.string.km_rf_ruht,
     "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)" to R.string.km_rf_unlesbar,
     "SIM-Slot {}" to R.string.km_rf_slot,
+    // B-2 (Feature-Test 1, 1.1.1): Zustandszeile des Wochenberichts („Wächter“), solange eine Umleitung an ist.
+    "Rufumleitung an: SIM-Slot {}" to R.string.km_rf_woche,
     // F-Eingriffswerkzeuge (1.1.0): Zustandszeilen, Zusammenfassung (auch Wochenbericht) und Belege der Meldung.
     "Apps {}, offene Befunde {}" to R.string.km_ew_gl,
     "Offene Befunde: {} ({})" to R.string.km_ew_offen,
@@ -172,6 +174,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Bildschirmaufnahme gesperrt" to R.string.km_bu_n5,
     "in dieser Sperre schon gemeldet" to R.string.km_bu_schon,
     "nicht gemeldet (unter 2 s)" to R.string.km_bu_kurz_nicht,
+    // I-5 (Feature-Test 1, 1.1.1): Dauer über einen Geräteneustart, die nicht sicher bestimmbar war.
+    "mindestens {}" to R.string.km_bu_mindestens,
     "Displays nicht lesbar" to R.string.km_bu_unlesbar,
     "Neue Displays und Übertragungen der letzten 7 Tage: {}" to R.string.km_bu_woche,
     "{}× bei gesperrtem Gerät" to R.string.km_bu_woche_gesperrt,
@@ -505,6 +509,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Kanal {} herabgestuft" to R.string.km_melder_herab,
     "Benachrichtigungen nicht erlaubt" to R.string.km_melder_nicht_erlaubt,
     "Posten gescheitert: {}" to R.string.km_melder_posten,
+    // I-3 (Feature-Test 1, 1.1.1): Ausfall des Melders, wenn Android eine Mitteilung nicht mehr zeigen könnte.
+    "Grenze der Mitteilungen erreicht" to R.string.km_melder_grenze,
     "Vigil hat den Leihnutzer angelegt ({} Nutzer auf dem Gerät)." to R.string.km_nutzer_angelegt,
     "Vigil hat den Leihnutzer angelegt (Nutzeranzahl nicht lesbar)." to R.string.km_nutzer_angelegt_unlesbar,
     "Ein weiterer Nutzer oder ein Profil wurde angelegt " +

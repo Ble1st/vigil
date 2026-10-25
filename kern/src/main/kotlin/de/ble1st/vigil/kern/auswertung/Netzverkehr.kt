@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.auswertung
 
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
+import de.ble1st.vigil.kern.protokoll.Netzprotokoll
 
 /**
  * Eine Domain einer App im Auswerter „Netzverkehr“: erstmals/zuletzt gesehen (Wanduhr) und wie oft.
@@ -175,10 +176,16 @@ object Netzverkehr {
     /** Schlüssel für Ereignisse ohne Paketnamen (Android liefert manchmal keinen). */
     const val OHNE_PAKET: String = "?"
 
-    /** Hostname vereinheitlichen: klein, ohne Schlusspunkt; `null` = leer oder kein Hostname. */
+    /**
+     * Hostname vereinheitlichen: klein, ohne Schlusspunkt; `null` = leer oder kein Hostname. I-4 (1.1.1): auch eine
+     * Rückwärtsauflösung ([Netzprotokoll.rueckwaerts], Hostname „null“ oder `*.arpa`) ist keine Domain.
+     */
     fun name(roh: String): String? {
         val n = roh.trim().trimEnd('.').lowercase()
-        return n.takeIf { it.isNotEmpty() && it.length <= HOECHST_NAMENSLAENGE && it.none(Char::isWhitespace) }
+        return n.takeIf {
+            it.isNotEmpty() && it.length <= HOECHST_NAMENSLAENGE && it.none(Char::isWhitespace) &&
+                !Netzprotokoll.rueckwaerts(it)
+        }
     }
 
     /** Schlüssel einer App im Stand (leerer Paketname ⇒ [OHNE_PAKET]). */
@@ -273,9 +280,13 @@ object Netzverkehr {
         )
     }
 
-    /** Eine App auf das Fenster beschneiden (Domains, Tageszähler, Etiketten, Meldungen, Sperrphase). */
+    /**
+     * Eine App auf das Fenster beschneiden (Domains, Tageszähler, Etiketten, Meldungen, Sperrphase). I-4 (1.1.1):
+     * gespeicherte Einträge, die keine Domain sind (Rückwärtsauflösung „null“ aus 1.1.0), fallen dabei heraus.
+     */
     private fun fenster(a: Appverkehr, grenze: Long, zukunft: Long, tage: LongRange): Appverkehr {
-        val domains = a.domains.filterValues { it.zuletztMs in grenze..zukunft && it.erstmalsMs <= zukunft }
+        val domains = a.domains
+            .filter { (n, s) -> name(n) != null && s.zuletztMs in grenze..zukunft && s.erstmalsMs <= zukunft }
             .entries.sortedWith(compareByDescending<Map.Entry<String, Domainspur>> { it.value.zuletztMs }
                 .thenBy { it.key })
             .take(HOECHST_DOMAINS_JE_APP)
@@ -328,22 +339,23 @@ object Netzverkehr {
     fun uebersicht(stand: Netzverkehrstand): List<Appzeile> = stand.apps.map { (p, a) ->
         val ab = (stand.letzterLaufMs ?: 0L) - Netzauswertung.OFFEN_TAGE * TAG_MS
         val befunde = a.meldungen.filter { (k, m) -> m.wandMs >= ab && k !in a.vertraut }.keys
-        Appzeile(
-            p, a.domains.size, a.domains.values.count(stand::neu), a.ohneNameGesamt, a.zuletztMs, befunde,
-            a.umgehung.isNotEmpty(),
-        )
+        val d = echte(a)
+        Appzeile(p, d.size, d.values.count(stand::neu), a.ohneNameGesamt, a.zuletztMs, befunde, a.umgehung.isNotEmpty())
     }.sortedWith(compareByDescending<Appzeile> { it.neu }.thenByDescending { it.zuletztMs }.thenBy { it.paket })
+
+    /** I-4 (1.1.1): die Domains einer App ohne gespeicherte Rückwärtsauflösungen (bis zum nächsten Schreiben). */
+    private fun echte(a: Appverkehr): Map<String, Domainspur> = a.domains.filterKeys { name(it) != null }
 
     /** Domains einer App, zuletzt gesehen zuerst; [nurNeue] = nur „neu seit Grundlinie“. */
     fun domains(stand: Netzverkehrstand, paket: String, nurNeue: Boolean = false): List<Pair<String, Domainspur>> =
-        stand.apps[paket]?.domains.orEmpty().entries
+        stand.apps[paket]?.let(::echte).orEmpty().entries
             .filter { !nurNeue || stand.neu(it.value) }
             .sortedWith(compareByDescending<Map.Entry<String, Domainspur>> { it.value.zuletztMs }.thenBy { it.key })
             .map { it.key to it.value }
 
     /** Neue Domains und Apps mit neuen Domains insgesamt (Kopf der Seite). */
     fun neuGesamt(stand: Netzverkehrstand): Pair<Int, Int> {
-        val je = stand.apps.values.map { a -> a.domains.values.count(stand::neu) }
+        val je = stand.apps.values.map { a -> echte(a).values.count(stand::neu) }
         return je.sum() to je.count { it > 0 }
     }
 

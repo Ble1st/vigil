@@ -180,8 +180,11 @@ private fun meldungen(): List<Ereignis> {
 /** Jede Zustandszeile, Ausfall und Wochenbericht-Zeile, wie der Wächter sie schreibt. */
 private fun zeilen(): List<String> {
     val alle = offen + beendet
+    // I-5 (1.1.1): jede Endzeile auch mit „mindestens …“ (Dauer über einen Neustart nicht sicher bestimmbar).
     val ende = alle.flatMap { s ->
-        listOf(false, true).map { neu -> UebertragungWaechter.endzeile(s.copy(offen = false), neu) }
+        listOf(false, true).flatMap { neu ->
+            listOf(false, true).map { m -> UebertragungWaechter.endzeile(s.copy(offen = false, mindestens = m), neu) }
+        }
     }
     val kurz = alle.map { UebertragungWaechter.kurzzeile(it.copy(grund = Ohnemeldung.KURZ, stufe = null)) }
     val sonst = listOf(0, 1, 3).map(UebertragungWaechter::grundlinientext) +
@@ -319,6 +322,18 @@ class UebertragungEnglischTest {
         assertTrue(t.toString(), t.any { "Block screen capture" in it && "On-the-Go add-on" in it })
     }
 
+    /** I-5 (1.1.1): eine über einen Geräteneustart nicht sicher bestimmbare Dauer steht als „at least …“. */
+    @Test
+    fun `I-5 Detailseite - nicht sicher bestimmbare Dauer als at least`() {
+        val m = texte {
+            WaechterDetailInhalt(
+                zustand(grundlinie(b = listOf(beendet[0].copy(mindestens = true)))),
+                Waechter.BILDSCHIRM_UEBERTRAGUNG.name, {}, {}, {},
+            )
+        }
+        assertTrue(m.toString(), m.any { it.endsWith(" · virtual display · at least 12 min 34 s") })
+    }
+
     @Test
     fun `Meldung - jede Form englisch in Benachrichtigung und Meldungsdetail, deutsch woertlich`() {
         val en = ressourcen(Locale.ENGLISH)
@@ -379,6 +394,14 @@ class UebertragungEnglischTest {
         assertEquals(
             "Screen recording showing Vigil ended after 3 s (while unlocked, logged as notice)",
             englisch(UebertragungWaechter.endzeile(beendet[2])),
+        )
+        // I-5 (1.1.1): über einen Geräteneustart nicht sicher bestimmbar ⇒ „mindestens …“ / „at least …“.
+        val mindestens = beendet[0].copy(mindestens = true)
+        assertTrue(UebertragungWaechter.endzeile(mindestens).contains(" entfernt nach mindestens 12 min 34 s ("))
+        assertEquals(
+            "Display “Capture” (virtual display) removed after at least 12 min 34 s (while locked, with the screen " +
+                "off, without secure output, reported as danger)",
+            englisch(UebertragungWaechter.endzeile(mindestens)),
         )
         assertEquals(
             "Display “Blitz” (external display) present for only 1 s (while locked, with the screen off, without " +

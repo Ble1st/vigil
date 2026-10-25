@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.NetzauswertungWaechter
+import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
 import de.ble1st.vigil.kern.waechter.SensorWaechter
 import de.ble1st.vigil.kern.waechter.UebertragungWaechter
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -96,6 +97,9 @@ class Berichtdienst(private val d: Dienste) {
      * **F-Netzprotokoll-Auswertung (1.1.0):** Zahl der Apps mit neuen Zielen, Verkehr bei Sperre, DNS-Umgehung bzw.
      * vielen Verbindungen ohne DNS-Namen in den letzten 7 Tagen (`NetzauswertungWaechter.wochenzeile`) – nur, wenn es
      * welche gab; nie eine Domain.
+     *
+     * **B-2 (Feature-Test 1, 1.1.1):** Rufumleitung – eine eingeschaltete Umleitung in einer aktiven SIM
+     * (`RufumleitungWaechter.wochenzeile`) steht wie ein offener Eingriffs-Befund in jedem Bericht, solange sie an ist.
      */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
@@ -105,6 +109,9 @@ class Berichtdienst(private val d: Dienste) {
             e.ausfall?.let { Waechterbefund(w.titel, Befundart.AUSFALL, it, e.ausfallSeitWandMs ?: jetzt, 0) }
         }
         val linien = runCatching { d.daten.grundlinien.lesen() }.getOrNull()
+        val ruf = linien?.von(Waechter.RUFUMLEITUNG)
+            ?.let(RufumleitungWaechter::wochenzeile)
+            ?.let { Waechterbefund(Waechter.RUFUMLEITUNG.titel, Befundart.ZUSTAND, it, jetzt, 0) }
         val eingriff = linien?.von(Waechter.EINGRIFFSWERKZEUGE)
             ?.let(EingriffWaechter::wochenzeile)
             ?.let { Waechterbefund(Waechter.EINGRIFFSWERKZEUGE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
@@ -116,7 +123,7 @@ class Berichtdienst(private val d: Dienste) {
             ?.let { Waechterbefund(Waechter.WLAN_SICHERHEIT.titel, Befundart.ZUSTAND, it, jetzt, 0) }
         val netz = NetzauswertungWaechter.wochenzeile(d.daten.netzverkehr.lesen().getOrNull(), jetzt)
             ?.let { Waechterbefund(Waechter.NETZ_AUSWERTUNG.titel, Befundart.ZUSTAND, it, jetzt, 0) }
-        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff, sensoren, ziele, wlan, netz)
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), ruf, eingriff, sensoren, ziele, wlan, netz)
     }
 
     companion object {

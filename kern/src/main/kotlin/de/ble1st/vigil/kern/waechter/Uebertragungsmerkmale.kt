@@ -54,6 +54,9 @@ enum class Ohnemeldung(val kurz: String) {
  * @property stufe höchste gemeldete Stufe; `null` = nicht gemeldet ([grund]).
  * @property grund warum nicht gemeldet; `null` = gemeldet (bzw. noch offen bewertet).
  * @property offen läuft noch; dann gelten [boot] und [seitLaufMs] für die Fortsetzung nach einem Prozess-Neustart.
+ * @property mindestens **I-5 (Feature-Test 1, 1.1.1):** die Sitzung lief über einen Geräteneustart, dessen Dauer
+ *   nicht sicher bestimmbar war (Wanduhr unplausibel oder das Gerät länger aus als ein Neustart) – [sekunden] ist dann
+ *   nur die sicher gezählte Zeit (vor dem Neustart plus seit der Anmeldung danach), angezeigt als „mindestens …“.
  */
 data class Zielsitzung(
     val schluessel: String,
@@ -72,6 +75,7 @@ data class Zielsitzung(
     val offen: Boolean = true,
     val boot: Long = -1L,
     val seitLaufMs: Long = 0L,
+    val mindestens: Boolean = false,
 ) {
     /** Auflösung „1920 × 1080“ (sprachneutral); `null` ohne Größe (Aufnahme). */
     val aufloesung: String? get() = if (breite != null && hoehe != null) "$breite × $hoehe" else null
@@ -88,7 +92,7 @@ data class Zielsitzung(
                 "t" to "$beginnWandMs", "d" to "$sekunden", "g" to Merkmalfelder.wahr(gesperrt),
                 "x" to Merkmalfelder.wahr(aus), "f" to Merkmalfelder.wahr(n5), "u" to Merkmalfelder.stufe(stufe),
                 "r" to (grund?.kurz ?: "-"), "o" to Merkmalfelder.wahr(offen), "b" to "$boot", "e" to "$seitLaufMs",
-            ),
+            ) + listOfNotNull(("m" to Merkmalfelder.wahr(true)).takeIf { mindestens }),
         )
 
     companion object {
@@ -118,6 +122,7 @@ data class Zielsitzung(
                 offen = Merkmalfelder.wahr(f["o"]) == true,
                 boot = f["b"]?.toLongOrNull() ?: -1L,
                 seitLaufMs = f["e"]?.toLongOrNull() ?: 0L,
+                mindestens = Merkmalfelder.wahr(f["m"]) == true,
             )
         }
     }

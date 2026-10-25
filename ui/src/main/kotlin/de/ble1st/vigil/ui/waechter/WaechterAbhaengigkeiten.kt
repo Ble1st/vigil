@@ -61,6 +61,13 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
     suspend fun gelesen(): Set<Long>
 
     suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean
+
+    /**
+     * **B-6/I-3 (Feature-Test 1, 1.1.1):** die Mitteilungen gelesener Meldungen entfernen – [sachen] = ihre Sachen
+     * (`Ereignis.schluessel`), `null` = „Alle gelesen“ (alle Meldungs-Mitteilungen samt Sammelmitteilungen). Ergebnis =
+     * Zahl der entfernten. Standard: nichts (Tests, Bilder).
+     */
+    suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = 0
 }
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */

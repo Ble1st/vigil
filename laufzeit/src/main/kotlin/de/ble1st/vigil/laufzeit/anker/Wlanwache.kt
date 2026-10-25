@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.kern.waechter.Wlaneinordnung
+import de.ble1st.vigil.kern.waechter.Wlanrueckrufe
 import de.ble1st.vigil.kern.waechter.Wlansicherheit
 import de.ble1st.vigil.kern.waechter.Wlanstandard
 import de.ble1st.vigil.kern.waechter.Wlanverbindung
@@ -37,11 +38,20 @@ import java.util.concurrent.atomic.AtomicLong
  * im Speicher, der Kern macht daraus einen Prüfwert.
  *
  * Lage beim Verbinden (`onAvailable`): `isDeviceLocked`, `isInteractive`. Verbindungen, die schon bei der Anmeldung
- * bestehen (Android meldet sie gleich nach dem Anmelden), gelten als „schon da“ ([ANMELDUNG_MS]). Getrennte merkt die
- * Wache mit Ende ([HOECHSTENS_GETRENNT]) – für das Flattern (≤ 10 s zählt einmal). Jede **wesentliche** Änderung
- * (verbunden, getrennt, Sicherheitsart, Band, Standard, Prüfung, Anmeldeseite – **nicht** Signalstärke oder
- * Datenrate, die `onCapabilitiesChanged` laufend meldet) reiht **2 s entprellt** ([ENTPRELLUNG_MS]) das Signal
- * [Signal.WLAN] ein.
+ * bestehen (Android meldet sie gleich nach dem Anmelden), gelten als „schon da“: in der Momentaufnahme der bestehenden
+ * WLAN-Netze bei der Anmeldung (`getAllNetworks`, einmalig) oder binnen [ANMELDUNG_MS] gemeldet; ihr Beginn ist die
+ * Anmeldung. Getrennte merkt die Wache mit Ende ([HOECHSTENS_GETRENNT]) – für das Flattern (≤ 10 s zählt einmal).
+ * Jede **wesentliche** Änderung (verbunden, getrennt, Sicherheitsart, Band, Standard, Prüfung, Anmeldeseite –
+ * **nicht** Signalstärke oder Datenrate, die `onCapabilitiesChanged` laufend meldet) reiht **2 s entprellt**
+ * ([ENTPRELLUNG_MS]) das Signal [Signal.WLAN] ein.
+ *
+ * **I-1 (Feature-Test 1, 1.1.1): Bereitschaft.** Android stellt die Rückrufe der bestehenden Verbindungen erst **nach**
+ * `registerNetworkCallback` über den Hauptfaden zu; der Lauf, der die Wache anmeldet, las bisher sofort danach „keine
+ * WLAN-Verbindung“ als Grundlinie, und die drei Sekunden später gemeldete, längst bestehende offene Verbindung galt als
+ * neu (WARNUNG). Jetzt ist der Stand erst [Wlanrueckrufe.bereit], wenn jede Verbindung der Momentaufnahme ihre
+ * Fähigkeiten gemeldet hat (oder getrennt ist) – ohne lesbare Momentaufnahme nach [ANMELDUNG_MS], spätestens nach
+ * [HOECHSTENS_WARTEN_MS]; bis dahin wartet der Wächter. Den Nachlauf reiht die Wache selbst ein (einmalige Zeitgeber
+ * nach der Anmeldung, nur solange noch kein Lauf „bereit“ bekam).
  *
  * **Lebensdauer:** Teil der Dienste des Prozesses; angemeldet beim ersten Wächterlauf ([stand] → [sicherstellen]).
  * [abmelden] meldet den Rückruf ab und vergisst den Stand (höchstens ein Rückruf, kein Leck).
@@ -57,6 +67,19 @@ class Wlanwache(
     private var rueckruf: ConnectivityManager.NetworkCallback? = null
     private var angemeldetLaufMs = 0L
     private val generation = AtomicLong()
+
+    /** I-1: Nummer der Anmeldung (ein Nachlauf-Zeitgeber einer früheren Anmeldung wirkt nicht mehr). */
+    private var anmeldung = 0L
+
+    /** I-1: die bei der Anmeldung bestehenden WLAN-Netze (Handles); `null` = Momentaufnahme nicht lesbar. */
+    private var beiAnmeldung: Set<Long>? = null
+
+    /** I-1: Netze, deren Fähigkeiten seit der Anmeldung kamen oder die getrennt wurden. */
+    private val erledigt = HashSet<Long>()
+
+    /** I-1: einmal bereit, bleibt bereit (bis zur nächsten Anmeldung); ein Lauf bekam schon „bereit“. */
+    private var bereitSeit = false
+    private var bereitGeliefert = false
 
     /** Verbundene WLANs (Network-Handle → Verbindung) und die zuletzt getrennten. */
     private val verbunden = LinkedHashMap<Long, Wlanverbindung>()
@@ -82,10 +105,17 @@ class Wlanwache(
             .build()
         return runCatching {
             angemeldetLaufMs = SystemClock.elapsedRealtime()
+            // I-1: erst die Momentaufnahme, dann anmelden – ein Netz, das dazwischen kommt, meldet Android binnen
+            // [ANMELDUNG_MS] (also „schon da“); eines, das dazwischen geht, wartet höchstens [HOECHSTENS_WARTEN_MS].
+            beiAnmeldung = bestehende(cm)
+            erledigt.clear()
+            bereitSeit = false
+            bereitGeliefert = false
             // Rückrufe über den Hauptfaden-Handler (wie Display- und Sensorwache): der Strang hält diese Wache nie
             // während eines Binder-Aufrufs, der auf einen Rückruf wartet.
             cm.registerNetworkCallback(anfrage, cb, Handler(Looper.getMainLooper()))
             rueckruf = cb
+            nachlaufPlanen(++anmeldung)
             true
         }.getOrElse {
             Log.w(TAG, "WLAN-Rückruf anmelden: ${it.javaClass.simpleName}")
@@ -102,23 +132,72 @@ class Wlanwache(
         rueckruf = null
         verbunden.clear()
         getrennt.clear()
+        beiAnmeldung = null
+        erledigt.clear()
+        anmeldung++
         generation.incrementAndGet()
     }
 
     /**
      * Der Stand für den Leser (auf dem Strang; meldet bei Bedarf erst an): die Verbindungen jetzt (`null` = nicht
-     * angemeldet ⇒ Ausfall) und die zuletzt getrennten.
+     * angemeldet ⇒ Ausfall), die zuletzt getrennten und – I-1 – ob der erste vollständige Rückruf-Stand da ist.
      */
     @Synchronized
-    fun stand(): Pair<List<Wlanverbindung>?, List<Wlanverbindung>> {
+    fun stand(): Wlanrueckrufe {
         sicherstellen()
-        return (if (angemeldet) verbunden.values.toList() else null) to getrennt.toList()
+        if (!angemeldet) return Wlanrueckrufe(null, getrennt.toList())
+        val b = bereit(SystemClock.elapsedRealtime())
+        if (b) bereitGeliefert = true
+        return Wlanrueckrufe(verbunden.values.toList(), getrennt.toList(), b)
     }
 
-    /** Debug/Log: angemeldet, Verbindungen (ohne Netzname), Zahl der getrennten. */
+    /** Debug/Log: angemeldet, bereit, Verbindungen (ohne Netzname), Zahl der getrennten, Momentaufnahme. */
     @Synchronized
     override fun toString(): String =
-        "Wlanwache(angemeldet=$angemeldet, verbunden=${verbunden.values}, getrennt=${getrennt.size})"
+        "Wlanwache(angemeldet=$angemeldet, bereit=$bereitSeit, verbunden=${verbunden.values}, " +
+            "getrennt=${getrennt.size}, beiAnmeldung=${beiAnmeldung?.size}, erledigt=${erledigt.size})"
+
+    /**
+     * I-1: bereit, sobald jede Verbindung der Momentaufnahme ihre Fähigkeiten gemeldet hat oder getrennt ist; ohne
+     * lesbare Momentaufnahme nach [ANMELDUNG_MS]; spätestens nach [HOECHSTENS_WARTEN_MS] (ein Netz, das zwischen
+     * Momentaufnahme und Anmeldung ging, meldet sich nie). Einmal bereit, bleibt es bis zur nächsten Anmeldung.
+     */
+    private fun bereit(jetzt: Long): Boolean {
+        if (bereitSeit) return true
+        val seit = jetzt - angemeldetLaufMs
+        val vollstaendig = beiAnmeldung?.let { erledigt.containsAll(it) }
+        bereitSeit = seit >= HOECHSTENS_WARTEN_MS || vollstaendig == true ||
+            (vollstaendig == null && seit >= ANMELDUNG_MS)
+        return bereitSeit
+    }
+
+    /** I-1: die bestehenden WLAN-Netze (ohne VPN) – eine Momentaufnahme, kein Abfragen; `null` = nicht lesbar. */
+    @Suppress("DEPRECATION") // allNetworks: einmalige Momentaufnahme bei der Anmeldung, kein Dauer-Abfragen (wie Funk)
+    private fun bestehende(cm: ConnectivityManager): Set<Long>? = runCatching {
+        cm.allNetworks.filter { n ->
+            val c = cm.getNetworkCapabilities(n)
+            c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        }.map { it.networkHandle }.toSet()
+    }.getOrNull()
+
+    /**
+     * I-1: der einmalige Nachlauf – nach dem Anmeldefenster und nach der Obergrenze je ein Signal, solange noch kein
+     * Lauf „bereit“ bekam (danach tragen die Rückrufe selbst die Läufe).
+     */
+    private fun nachlaufPlanen(nr: Long) {
+        listOf(ANMELDUNG_MS, HOECHSTENS_WARTEN_MS).forEach { ms ->
+            runCatching { planen(ms + NACHLAUF_ZUGABE_MS) { nachlauf(nr) } }
+        }
+    }
+
+    private fun nachlauf(nr: Long) {
+        if (!nachlaufNoetig(nr)) return
+        signal(Systemereignis(Signal.WLAN, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
+    }
+
+    @Synchronized
+    private fun nachlaufNoetig(nr: Long): Boolean = nr == anmeldung && rueckruf != null && !bereitGeliefert
 
     /**
      * Nur Debug-Build (`wlan_lesen`): der Netzname der Verbindungen **live**, solange Android ihn herausgibt – ohne
@@ -127,16 +206,19 @@ class Wlanwache(
     @Synchronized
     fun namenLive(): List<String?> = verbunden.values.map { Wlaneinordnung.name(it.ssid) }
 
-    /** Rückruf (Hauptfaden): verbunden – Lage beim Verbinden; schon bei der Anmeldung da ⇒ „schon da“. */
+    /**
+     * Rückruf (Hauptfaden): verbunden – Lage beim Verbinden; schon bei der Anmeldung da (Momentaufnahme oder
+     * Anmeldefenster) ⇒ „schon da“ mit Beginn = Anmeldung (I-1).
+     */
     @Synchronized
     private fun verbunden(network: Network) {
         val jetzt = SystemClock.elapsedRealtime()
-        val schonDa = jetzt - angemeldetLaufMs < ANMELDUNG_MS
+        val schonDa = beiAnmeldung?.contains(network.networkHandle) == true || jetzt - angemeldetLaufMs < ANMELDUNG_MS
         val alt = verbunden[network.networkHandle]
         verbunden[network.networkHandle] = alt ?: Wlanverbindung(
             netz = network.networkHandle,
             sicherheit = Wlansicherheit.UNBEKANNT,
-            seitLaufMs = jetzt,
+            seitLaufMs = if (schonDa) angemeldetLaufMs else jetzt,
             bekannt = !schonDa,
             gesperrt = gesperrt(),
             aus = bildschirmAus(),
@@ -162,6 +244,7 @@ class Wlanwache(
             ssid = info?.ssid?.takeIf { Wlaneinordnung.name(it) != null } ?: alt.ssid,
         )
         verbunden[network.networkHandle] = neu
+        erledigt += network.networkHandle
         // Android sendet die Fähigkeiten bei jedem Sprung von Signalpegel, Bandbreite oder Kanal neu
         // (`ClientModeImpl`, Teilbericht §2.7): nur eine Änderung der Merkmale löst einen Lauf aus.
         if (merkmale(neu) == merkmale(alt)) return
@@ -172,6 +255,7 @@ class Wlanwache(
     /** Rückruf (Hauptfaden): getrennt – mit Ende merken (höchstens [HOECHSTENS_GETRENNT]). */
     @Synchronized
     private fun weg(network: Network) {
+        erledigt += network.networkHandle
         val v = verbunden.remove(network.networkHandle) ?: return
         getrennt.addLast(v.copy(endeLaufMs = SystemClock.elapsedRealtime()))
         while (getrennt.size > HOECHSTENS_GETRENNT) getrennt.removeFirst()
@@ -206,6 +290,12 @@ class Wlanwache(
 
         /** So kurz nach der Anmeldung gemeldete Verbindungen bestanden schon (Android meldet sie sofort). */
         const val ANMELDUNG_MS: Long = 3_000L
+
+        /** I-1: so lange wartet ein Lauf höchstens auf die Rückrufe der Momentaufnahme. */
+        const val HOECHSTENS_WARTEN_MS: Long = 15_000L
+
+        /** I-1: Zugabe auf die Nachlauf-Zeitgeber (der Lauf kommt sicher nach der Grenze). */
+        const val NACHLAUF_ZUGABE_MS: Long = 500L
 
         /** So viele getrennte Verbindungen merkt die Wache (für das Flattern). */
         const val HOECHSTENS_GETRENNT: Int = 16

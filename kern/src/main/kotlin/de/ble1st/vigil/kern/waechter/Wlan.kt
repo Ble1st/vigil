@@ -159,7 +159,8 @@ object Wlaneinordnung {
  *   gleich, wechselt bei jeder neuen Verbindung; nach einem Geräteneustart kann sie wiederkehren ⇒ zusammen mit
  *   `BOOT_COUNT`). Keine Netz- oder Geräteadresse.
  * @property sicherheit `WifiInfo.getCurrentSecurityType()`.
- * @property seitLaufMs seit wann verbunden (`elapsedRealtime`, Rückruf `onAvailable`).
+ * @property seitLaufMs seit wann verbunden (`elapsedRealtime`, Rückruf `onAvailable`); bei einer schon bei der
+ *   Anmeldung bestehenden Verbindung die Anmeldung (I-1, 1.1.1: Beginn unbekannt, gezählt ab der Anmeldung).
  * @property bekannt das Verbinden kam als Rückruf; `false` = schon bei der Anmeldung verbunden (Beginn unbekannt).
  * @property gesperrt Gerät beim Verbinden gesperrt (`isDeviceLocked` im Rückruf); `null` = unbekannt.
  * @property aus Bildschirm beim Verbinden aus.
@@ -204,6 +205,9 @@ data class Wlanverbindung(
  *   (Stand am Gerät, egal wer ihn setzte); ob `wifi_min_security` im **Soll** steht, gibt `:app/Dienste` mit.
  * @property konfigsperreWirksam `UserManager.hasUserRestriction(DISALLOW_ADD_WIFI_CONFIG)`.
  * @property boot `BOOT_COUNT` (−1 = unbekannt).
+ * @property bereit **I-1 (Feature-Test 1, 1.1.1):** die Wache hat den ersten vollständigen Rückruf-Stand nach ihrer
+ *   Anmeldung ([Wlanrueckrufe.bereit]); `false` ⇒ der Lauf wartet (keine Grundlinie, keine Meldung, kein Ausfall), die
+ *   Wache reiht den Nachlauf selbst ein.
  */
 data class Wlanlage(
     val verbindungen: List<Wlanverbindung>?,
@@ -211,4 +215,21 @@ data class Wlanlage(
     val mindestWirksam: Boolean? = null,
     val konfigsperreWirksam: Boolean? = null,
     val boot: Long = -1L,
+    val bereit: Boolean = true,
+)
+
+/**
+ * **F-WLAN-Wächter: der Stand der Wache** (`:laufzeit/Wlanwache.stand`) für den Leser.
+ *
+ * @property verbindungen die Verbindungen jetzt; `null` = Rückruf nicht angemeldet ⇒ Ausfall.
+ * @property getrennt die zuletzt getrennten Verbindungen (älteste zuerst).
+ * @property bereit **I-1 (Feature-Test 1, 1.1.1):** Android hat nach der Anmeldung die Rückrufe der schon bestehenden
+ *   Verbindungen geliefert (Anmeldefenster vorbei und jede bei der Anmeldung bestehende WLAN-Verbindung mit ihren
+ *   Fähigkeiten gemeldet, höchstens bis zur Obergrenze der Wache). Vorher sähe ein Lauf „keine WLAN-Verbindung“ – die
+ *   danach eintreffende, längst bestehende Verbindung wäre „neu“ (Fehlalarm im Erstlauf).
+ */
+data class Wlanrueckrufe(
+    val verbindungen: List<Wlanverbindung>?,
+    val getrennt: List<Wlanverbindung> = emptyList(),
+    val bereit: Boolean = true,
 )

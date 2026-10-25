@@ -6,7 +6,7 @@ import android.os.UserManager
 import android.provider.Settings
 import de.ble1st.vigil.kern.waechter.WaechterLeser
 import de.ble1st.vigil.kern.waechter.Wlanlage
-import de.ble1st.vigil.kern.waechter.Wlanverbindung
+import de.ble1st.vigil.kern.waechter.Wlanrueckrufe
 
 /**
  * **F-WLAN-Wächter (1.1.0): Leser des Wächters** – nur lesend, **ohne Standortrecht**. Die Verbindungen kommen aus dem
@@ -23,24 +23,26 @@ import de.ble1st.vigil.kern.waechter.Wlanverbindung
  * (`WifiServiceImpl.getConfiguredNetworks` → `enforceCanAccessScanResults`); Vigil erteilt sich das Recht nie (Plan
  * §4.1, E-112) und erzwingt den Standort nie (E-6) – offene Nutzerentscheidung.
  *
- * Nicht angemeldeter Rückruf ⇒ `verbindungen = null` ⇒ Ausfall des Wächters, nie „kein WLAN“.
+ * Nicht angemeldeter Rückruf ⇒ `verbindungen = null` ⇒ Ausfall des Wächters, nie „kein WLAN“. **I-1 (1.1.1):** die
+ * Bereitschaft der Wache ([Wlanrueckrufe.bereit]) geht unverändert in die Lage – vor dem ersten vollständigen
+ * Rückruf-Stand wartet der Wächter.
  */
 class WlanLeser(
     context: Context,
-    private val stand: () -> Pair<List<Wlanverbindung>?, List<Wlanverbindung>>,
+    private val stand: () -> Wlanrueckrufe,
 ) : WaechterLeser<Wlanlage> {
     private val app: Context = context.applicationContext
 
     override fun lesen(): Wlanlage? {
-        val (verbindungen, getrennt) = stand()
-        if (verbindungen == null) return null
+        val r = stand()
+        val verbindungen = r.verbindungen ?: return null
         val mindest = runCatching {
             app.getSystemService(DevicePolicyManager::class.java)?.minimumRequiredWifiSecurityLevel
         }.getOrNull()?.let { it >= DevicePolicyManager.WIFI_SECURITY_PERSONAL }
         val sperre = runCatching {
             app.getSystemService(UserManager::class.java)?.hasUserRestriction(UserManager.DISALLOW_ADD_WIFI_CONFIG)
         }.getOrNull()
-        return Wlanlage(verbindungen, getrennt, mindest, sperre, boot())
+        return Wlanlage(verbindungen, r.getrennt, mindest, sperre, boot(), r.bereit)
     }
 
     private fun boot(): Long = runCatching {

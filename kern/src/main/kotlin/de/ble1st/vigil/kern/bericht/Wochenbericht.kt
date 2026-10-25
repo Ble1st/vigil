@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
+import de.ble1st.vigil.kern.ereignis.NAME
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.modell.Protokollzeile
 import de.ble1st.vigil.kern.modell.Vorgangsentscheidung
@@ -57,7 +58,8 @@ data class Hinweisgruppe(val bereich: String, val text: String, val anzahl: Int)
  * @property gezaehlt Zählerstände der nur gezählten Zustandswechsel (E-63: Bildschirm aus, Entsperrt, Gestartet).
  * @property exportZeile Zeile der Export-Erinnerung (#55, [Exporterinnerung]); `null` = kein Export fällig.
  * @property entprellt / [wirkungen] weitere Zähler (entprellte Ereignisse, E-77 Laufzeitwirkungen).
- * @property artTitel Klartext je Ereignisart im Zeitraum (Melder-Titel).
+ * @property artTitel Klartext je Ereignisart im Zeitraum (Melder-Titel); B-7 (1.1.1): bei verschiedenen Titeln einer
+ *   Art ein Sammeltitel ([Wochenberichte.sammeltitel]).
  * @property ausfaelleWoche Ausfall-Zeilen der Wächter im Zeitraum (Protokoll), zusätzlich zu den offenen [ausfaelle].
  * @property sicherheit Zeilen SICHERHEIT im Zeitraum (PIN, Codes, Export, Schlüssel …).
  * @property aenderungen Vorgangs-Kopfzeilen im Zeitraum (Änderungspfad: Stufe, Einzelschalter, Reaktionen …).
@@ -191,7 +193,7 @@ object Wochenberichte {
             gezaehlt = f.gezaehlt.filterValues { it > 0 }.toSortedMap(),
             entprellt = f.entprellt.filterValues { it > 0 }.toSortedMap(),
             wirkungen = f.wirkungen.filterValues { it > 0 }.toSortedMap(),
-            artTitel = gelesen.associate { it.art to titel(it) }.toSortedMap(),
+            artTitel = gelesen.groupBy { it.art }.mapValues { (_, es) -> sammeltitel(es) }.toSortedMap(),
             ausfaelleWoche = zeilen.mapNotNull(Eintraege::alsWaechterbefund).count { it.art == Befundart.AUSFALL },
             sicherheit = zeilen.count { it.typ == Eintragstyp.SICHERHEIT.name },
             aenderungen = zeilen.count { it.typ == Eintragstyp.VORGANG.name },
@@ -210,6 +212,25 @@ object Wochenberichte {
 
     /** Melder-Titel eines Ereignisses (Klartext), sonst der Name der Art. */
     private fun titel(e: Ereignis): String = runCatching { Meldetexte.fuer(e).titel }.getOrDefault(e.art.name)
+
+    /**
+     * **B-7 (Feature-Test 1, 1.1.1): Titel einer Art für die Zählzeile.** Bisher stand dort der Titel des **letzten**
+     * Ereignisses – irreführend, wenn die Titel einer Art verschieden sind („Möglicher WLAN-Zwilling: 3“ zählte auch
+     * Herabstufungen, „Installer-Herkunft: <letzte App>: 26“ mehrere Apps). Jetzt: alle gleich ⇒ dieser Titel;
+     * verschieden nur im Namen der App ⇒ der Titel mit „…“ statt des Namens; sonst die verschiedenen Titel, sortiert
+     * und mit „; “ verbunden (jeder Teil ein bekannter Meldungstitel – die Oberfläche übersetzt ihn einzeln).
+     */
+    internal fun sammeltitel(es: List<Ereignis>): String {
+        val titel = es.map(::titel).distinct()
+        if (titel.size <= 1) return titel.singleOrNull().orEmpty()
+        val ohneName = es.map { e ->
+            if (NAME in e.nutzlast) titel(e.copy(nutzlast = e.nutzlast + (NAME to AUSLASSUNG))) else titel(e)
+        }.distinct()
+        return ohneName.singleOrNull() ?: titel.sorted().joinToString("; ")
+    }
+
+    /** B-7: steht statt des App-Namens im Sammeltitel. */
+    const val AUSLASSUNG: String = "…"
 
     /** Text einer **ausgeführten** Vorgangs-Kopfzeile (`Protokollzeile.text`), `null` wenn unlesbar oder abgelehnt. */
     private fun vorgangstext(z: Kettenzeile): String? = runCatching {

@@ -191,7 +191,7 @@ class UebertragungWaechter(
         /** Zustandszeile am Ende einer Sitzung (nur Protokoll, keine Meldung). */
         fun endzeile(s: Zielsitzung, neustart: Boolean = false): String {
             val wie = merkmale(s).joinToString(", ")
-            val d = SensorWaechter.dauer(s.sekunden)
+            val d = dauer(s)
             return when {
                 s.art == Displayart.AUFNAHME && neustart ->
                     "Bildschirmaufnahme mit Vigil im Bild endete mit dem Neustart, zuletzt nach $d ($wie)"
@@ -200,6 +200,16 @@ class UebertragungWaechter(
                 else -> "Display „${s.name}“ (${s.art.text}) entfernt nach $d ($wie)"
             }
         }
+
+        /**
+         * Dauer einer Sitzung, sprachneutral („2 min 5 s“); **I-5 (1.1.1):** über einen Geräteneustart nicht sicher
+         * bestimmbar ⇒ „mindestens …“ (Kern-Vorlage, die Oberfläche übersetzt sie).
+         */
+        fun dauer(s: Zielsitzung): String =
+            SensorWaechter.dauer(s.sekunden).let { if (s.mindestens) "$MINDESTENS $it" else it }
+
+        /** I-5: Vorsatz einer nicht sicher bestimmbaren Dauer. */
+        const val MINDESTENS: String = "mindestens"
 
         /** Zustandszeile einer Verbindung unter 2 s (hinzugefügt und gleich wieder entfernt). */
         fun kurzzeile(s: Zielsitzung): String {

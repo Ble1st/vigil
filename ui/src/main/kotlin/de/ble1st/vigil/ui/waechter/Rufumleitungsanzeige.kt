@@ -32,11 +32,12 @@ object Rufumleitungsanzeige {
 
     /**
      * Umleitung an ⇒ **WARNUNG** (Zahl der SIM; nie GEFAHR: eine bekannte, eigene Umleitung ist kein Angriff),
-     * keine aktive SIM ⇒ HINWEIS „ruht“, alle bekannt aus ⇒ in Ordnung, sonst „noch unbekannt“.
+     * keine aktive SIM ⇒ HINWEIS „ruht“, alle bekannt aus ⇒ in Ordnung, sonst „noch unbekannt“. **B-3 (1.1.1):** nur
+     * aktive Abos zählen – ein entnommenes oder ersetztes Abo bleibt gemerkt, hält den Zustand aber nicht mehr.
      */
     fun zustand(g: Grundlinie?, gemeldet: String?): Waechterzustand {
-        val a = g?.let(::abos).orEmpty()
-        val an = a.count { it.second.umleitung == true }
+        val a = g?.let(::abos).orEmpty().filter { it.second.aktiv }
+        val an = a.count { it.second.an }
         return when {
             an > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_rf_an, an)
             gemeldet == RufumleitungWaechter.RUHT -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_rf_ruht)
@@ -69,6 +70,10 @@ fun RufumleitungDetail(z: WaechterZustand) {
                     null -> R.string.w_rf_unbekannt
                 }
                 Text(stringResource(wort), style = MaterialTheme.typography.bodyMedium)
+                // B-3 (1.1.1): ein nicht mehr aktives Abo bleibt sichtbar, zählt aber nicht zum Zustand.
+                if (!m.aktiv) {
+                    Text(stringResource(R.string.w_rf_inaktiv), style = MaterialTheme.typography.bodySmall)
+                }
                 m.neuSeitWandMs?.let {
                     Text(stringResource(R.string.w_rf_neu_seit, zeit(it)), style = MaterialTheme.typography.bodySmall)
                 }

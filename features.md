@@ -239,7 +239,11 @@ mit eigener Ereignisart statt `KENNUNG_GEAENDERT`) und **F4** um die Kamera erg�
 | Befund B-1 | **N14 Direct Boot:** Rückrufe der Policy-Engine vor der ersten Entsperrung werden gepuffert und danach ausgewertet. | umgesetzt, Emulatortest 16.10.2026 grün |
 | Befund B-3 | **Englische Oberfläche:** Startseite und Export-Seite ohne deutsche Kern-Texte (Restliste offen). | teilweise umgesetzt, Emulatortest 16.10.2026 grün |
 
-### 7.3 Nachtrag 25.10.2026 – Feature-Runde 1.1.0 (Details `CHANGELOG.md` „1.1.0 (in Arbeit)“)
+### 7.3 Nachtrag 25.10.2026 – Feature-Runde 1.1.0 (Details `CHANGELOG.md` „1.1.0“)
+
+Alle sechs Funktionen am Emulator geprüft im Feature-Test 1 (`docs/GERAETETEST-EMULATOR-2026-10-25.md`); dessen
+Befunde (I-1…I-5, B-1…B-7) sind in 1.1.1 behoben (`CHANGELOG.md` „1.1.1“), der Feature-Test 2 steht aus. Der Status
+„Emulatortest offen“ unten heißt deshalb: Feature-Test 1 bestanden mit Befunden, Nachprüfung offen.
 
 | Bereich | Funktion | Status |
 |---|---|---|

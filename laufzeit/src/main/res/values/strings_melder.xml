@@ -19,4 +19,9 @@
     <!-- Langtext (BigText) wie Meldetext.lang in :kern: deutsch wörtlich gleich (MelderTest). -->
     <string name="melder_was_tun">Was tun: %1$s</string>
     <string name="melder_detail">Detail: %1$s</string>
+
+    <!-- I-3 (Feature-Test 1, 1.1.1): Sammelmitteilung je Kanal – ältere Mitteilungen weichen, damit Vigil sicher unter
+         der Grenze von Android (50 aktive je App) bleibt. Die Meldungen selbst stehen weiter in Vigil. -->
+    <string name="melder_sammel_titel">Ältere Mitteilungen zusammengefasst</string>
+    <string name="melder_sammel_text">Ältere Mitteilungen zusammengefasst: %1$d. Alle Meldungen stehen in Vigil unter „Meldungen“.</string>
 </resources>

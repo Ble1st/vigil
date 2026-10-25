@@ -94,13 +94,23 @@ class MeldungenViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel()
 
     fun filter(f: Meldungsfilter) = zustand.update { it.copy(filter = f) }
 
-    /** Detail öffnen markiert die Meldung als gelesen (lokal). */
+    /**
+     * Detail öffnen markiert die Meldung als gelesen (lokal); B-6 (1.1.1): ihre Mitteilung verschwindet dann aus der
+     * Leiste.
+     */
     fun detail(m: Meldung?) {
         zustand.update { it.copy(detail = m) }
-        if (m != null && m.n !in zustand.value.gelesenNr) merken(zustand.value.gelesenNr + m.n)
+        if (m != null && m.n !in zustand.value.gelesenNr) {
+            merken(zustand.value.gelesenNr + m.n)
+            viewModelScope.launch { abh.mitteilungenEntfernen(setOf(m.ereignis.schluessel)) }
+        }
     }
 
-    fun alleGelesen() = merken(zustand.value.gelesenNr + zustand.value.meldungen.orEmpty().map { it.n })
+    /** „Alle gelesen“; B-6 (1.1.1): entfernt auch alle Meldungs-Mitteilungen samt Sammelmitteilungen. */
+    fun alleGelesen() {
+        merken(zustand.value.gelesenNr + zustand.value.meldungen.orEmpty().map { it.n })
+        viewModelScope.launch { abh.mitteilungenEntfernen(null) }
+    }
 
     private fun merken(nr: Set<Long>) {
         zustand.update { it.copy(gelesenNr = nr) }

@@ -1,9 +1,99 @@
 # Änderungen
 
-## 1.1.0 (in Arbeit) – Feature-Runde 1.1.0 (Nutzerauftrag 25.10.2026) und Restbefunde Emulator-Nachtest 6
+## 1.1.1 – Befunde Emulator-Feature-Test 1 25.10.2026 (I-1…I-5) behoben, Grenze der Mitteilungen, Wächter warten auf den ersten Rückruf (versionCode 33) – 25.10.2026
+
+**Version 1.1.1 (versionCode 33; Update-Probe 1.1.1-probe, vc 34).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+(Feature-Test 1 der Runde 1.1.0, API 35). Jede Ursache im Code bestätigt; am Emulator **noch nicht** nachgeprüft –
+Prüfanweisungen für den Feature-Test 2 am Ende des Berichts („Umsetzung in 1.1.1“). Je Funktion ergänzt der Abschnitt
+„Umsetzung in 1.1.1“ des Teilberichts (`docs/changelog-teile/1.1.0-*.md`) die Einzelheiten.
+
+### Befunde
+
+- **I-1 Fehlalarm des WLAN-Wächters im Erstlauf (mittel).** **Befund:** nach dem Update bzw. „Grundlinie
+  zurücksetzen“ + Prozessneustart Grundlinie „keine WLAN-Verbindung“, drei Sekunden später WARNUNG „Insecure Wi-Fi
+  connected“ für das längst verbundene offene „AndroidWifi“. **Ursache:** `Wlanwache.stand()` meldete den
+  `NetworkCallback` erst im ersten Wächterlauf an und las die Liste sofort; Android stellt die Rückrufe der bestehenden
+  Verbindungen erst danach über den Hauptfaden zu. **Fix:** Momentaufnahme der bestehenden WLAN-Netze bei der Anmeldung
+  (`getAllNetworks`, einmalig) – jede davon (und jede binnen 3 s gemeldete) ist „schon da“ mit Beginn = Anmeldung; der
+  Stand ist erst **bereit**, wenn jede Verbindung der Momentaufnahme ihre Fähigkeiten gemeldet hat (sonst nach 3 s,
+  spätestens nach 15 s) – bis dahin wartet der Wächter (keine Grundlinie, keine Meldung, kein Ausfall), den Nachlauf
+  reiht die Wache ein; im Bewerter gehört eine „schon da“-Verbindung, die nicht nach dem Setzen der Grundlinie begann,
+  immer zur Grundlinie; eine wieder gemeldete offene Sitzung verliert ihr vorläufiges Ende (sonst nach einem
+  Prozessneustart später eine Doppelmeldung). **Gleiches Muster in den anderen fünf Wachen geprüft:** betroffen nur die
+  **Kamera** der Sensorwache (die ersten `AvailabilityCallback`-Rückrufe kommen nach dem Anmelden; Erstlauf „Kamera
+  frei“, nach einem Prozessneustart vorzeitiges Sitzungsende) – behoben mit `Sensorbelegung.bereit` (alle Kameras aus
+  `cameraIdList` gemeldet, sonst nach 1 s, spätestens 5 s; Erstlauf wartet, offene Sitzung bleibt offen). Nicht
+  betroffen: Mikrofon und Displays (Ist synchron gelesen), Rufumleitung (erster Wert `null` geht still in die
+  Grundlinie), Eingriffswerkzeuge, Netzauswertung und Sperrverlauf (kein Rückruf beim Anmelden). **Tests:**
+  `WlanWaechterTest` (drei Fälle, Eigenschaft „schon bei der Anmeldung bestehende Verbindungen melden nie, egal wann
+  der Rückruf kommt“), `SensorWaechterTest` (zwei Kamera-Fälle).
+- **I-3 Grenze von 50 Mitteilungen (mittel).** **Befund:** bei 48–50 offenen Vigil-Mitteilungen verwarf Android eine
+  neue WARNUNG still („Package has already posted or enqueued 50 notifications“), das Protokoll sagte „MELDEN –
+  ausgeführt“. **Ursache:** jede Sache hat eine eigene Nummer, nichts begrenzte die Zahl der aktiven; `Melder.melden`
+  gab kein Ergebnis zurück. **Fix:** vor jedem neuen Posten hält der Melder höchstens **40** eigene aktive Mitteilungen
+  (`laufzeit/melder/Mitteilungsgrenze`, rein): die ältesten Berichte, dann Warnungen und Ausfälle weichen in eine
+  **Sammelmitteilung je Kanal** („Ältere Mitteilungen zusammengefasst: n. Alle Meldungen stehen in Vigil unter
+  „Meldungen“.“, leise, Antippen öffnet die Meldungen); **GEFAHR geht nie verloren** – Gefahr-Mitteilungen weichen nie
+  für die weiche Grenze, erst über 48 wird die älteste in die Gefahr-Sammelmitteilung gefaltet, die neue wird immer
+  gezeigt. `Meldungsport.melden` liefert jetzt einen `Meldeausgang` (gezeigt, bewusst ohne Mitteilung, nicht gezeigt
+  mit Grund); die Reaktion protokolliert ehrlich „MELDEN – Mitteilung nicht angezeigt: <Grund>“ (Recht fehlt, Kanal
+  stumm, Grenze erreicht, Posten gescheitert) und der Melder meldet den Ausfall wie bisher. **B-6 geprüft:**
+  Vigil-Mitteilungen sind wegwischbar (`setAutoCancel`, weder `ongoing` noch `FLAG_NO_CLEAR`; KONZEPT/PLAN sehen nichts
+  anderes vor) – der Logcat des Tests zeigt eine Wegwisch-Entfernung (`notification_canceled` Grund 2) und eine durch
+  Antippen (Grund 1); der Wisch des Testwerkzeugs griff nur nicht. Neu: „Gelesen“ (Detail geöffnet) entfernt die
+  Mitteilung dieser Meldung, „Alle gelesen“ alle Meldungs-Mitteilungen samt Sammelmitteilungen (Ausfälle, Berichte und
+  Reaktions-Mitteilungen bleiben); jede Mitteilung trägt dafür ihre Art und Sache in den Extras. Neuer Debug-Befehl
+  `mitteilungen_test` / `mitteilungen_lesen`. **Tests:** `MitteilungsgrenzeTest` (Fälle, Eigenschaft „Gefahr zuletzt,
+  nie über 50“), `MelderTest` (Grenze, Gefahr bleibt, wegwischbar, Gelesen/Alle gelesen, ehrlicher Ausgang),
+  `ReaktionTest`, `M4SeitenTest`.
+- **I-2 Zweite Aufnahme-Sitzung derselben Sperrphase fehlte (niedrig).** **Ursache:** nach der ersten Meldung kein
+  Zeitgeber für die Schwelle der nächsten Sitzung, `gezaehlt` blieb `false`, `schliessen` verwarf sie. **Fix:**
+  „gezählt“ entscheidet auch das Ende (Dauer ≥ Schwelle), „bei ausgeschaltetem Bildschirm“ ebenso; Zeitgeber für die
+  Schwelle einer noch nicht gezählten Sitzung. Endzeile „… nicht gemeldet“, Liste und Wochenzahl zählen jede Sitzung ab
+  der Schwelle, keine neue Mitteilung. **Tests:** `SensorWaechterTest` (Fall und Eigenschaft).
+- **I-4 Domain „null“ auf „Netzverkehr“ (niedrig).** **Ursache:** Android liefert für PTR-Abfragen den Text „null“ als
+  Hostnamen. **Fix:** Rückwärtsauflösungen („null“, leer, `*.in-addr.arpa`, `*.ip6.arpa`, `Netzprotokoll.rueckwaerts`)
+  werden nicht übernommen, sind keine Domain und zählen nirgends; gespeicherte fallen beim nächsten Schreiben heraus
+  (Fenster/Bereinigung, keine Löschfunktion, E-8) und sind bis dahin ausgeblendet. **Tests:** `NetzverkehrTest`.
+- **I-5 Dauer eines Displays nach einem Geräteneustart (sehr niedrig).** **Ursache:** die Dauer setzte beim
+  Wiederbeleben mit der Zeit bis zum letzten Lauf vor dem Neustart fort. **Fix:** über die Wanduhr ab dem gespeicherten
+  Beginn; nicht sicher bestimmbar (Lücke > 10 min, Uhr zurückgestellt) ⇒ die sicher gezählte Zeit als „mindestens …“
+  (Endzeile, Detailseite, en „at least …“). Sensorwache geprüft: Sitzungen enden mit dem Neustart („zuletzt nach …“).
+  **Tests:** `UebertragungWaechterTest`, `UebertragungTest`.
+
+### Beobachtungen
+
+- **B-1** Richtlinienzeilen der Seiten WLAN-Wächter/Bildschirmübertragung zeigten den Stand des letzten Laufs: nach
+  einem ausgeführten Richtlinien-Auftrag mit `wifi_min_security`, `add_wifi_config_locked`, `screen_capture_disabled`
+  oder `network_logging` läuft der zugehörige Wächter sofort nach (`app/Richtliniennachlauf.kt`).
+- **B-2** Wochenbericht „Wächter“ ohne Zeile für die Rufumleitung: angeglichen – „Zustand – Rufumleitung: Rufumleitung
+  an: SIM-Slot n“, solange eine Umleitung in einer aktiven SIM an ist; die Prüftabelle (Grundlinien-Zeile dort) ist
+  korrigiert (die steht wie bei allen Wächtern unter „Hinweise der Woche“).
+- **B-3** abgemeldetes/ersetztes SIM-Abo hielt „Rufumleitung an“: inaktive Abos bleiben gemerkt (`Rufmerkmal.aktiv`,
+  Zusatz `|a=0`), fallen aber aus Zustand, `gemeldet` und Wochenzeile; Wiederkommen ohne Fehlalarm.
+- **B-4** Diebstahl-Sperre blockiert `svc wifi`: gewollt, nur die Anleitung des WLAN-Teilberichts beschreibt den Umweg.
+- **B-5** „EINGRIFFSWERKZEUG: PAKETE_PAUSIEREN – Ausgefuehrt“: das Ergebnis des Änderungspfads steht jetzt als Wort
+  („ausgeführt“, „verweigert [Codes]“, …) statt des Klassennamens; alte Zeilen bleiben (Hash-Kette); die Seite
+  „Protokoll“ bleibt bewusst deutsch.
+- **B-6** siehe I-3.
+- **B-7** Anleitungen korrigiert (Namen mit Leerzeichen bei `adb shell` quoten, `vor_minuten` relativ zur Grundlinie,
+  Flatter-Abstand ≥ 12 s für `svc wifi`); Wochenbericht: verschiedene Titel einer Art stehen unter einem neutralen
+  Sammeltitel (nur der Name verschieden ⇒ „…“ statt des Namens, sonst die Titel mit „; “ – etwa „Möglicher
+  WLAN-Zwilling; WLAN-Sicherheit herabgestuft: 3“), nicht mehr unter dem Titel des letzten Ereignisses.
+
+### Sprache, Rechte, Datenschutz
+
+Neue Kern-Texte mit englischer Vorlage (`Kernmuster`): „Rufumleitung an: SIM-Slot {}“, „mindestens {}“, „Grenze der
+Mitteilungen erreicht“; neue Ressourcen de/en: Sammelmitteilung (`strings_melder`), „SIM-Abo nicht mehr aktiv …“,
+„mindestens %1$s“. Keine neue Berechtigung, keine neuen gespeicherten Daten (die Extras der Mitteilungen enthalten nur
+Art, Sache und eine Folgenummer – wie die Mitteilung selbst nur auf dem Gerät), kein Netzwerkcode.
+
+## 1.1.0 – Feature-Runde 1.1.0 (Nutzerauftrag 25.10.2026) und Restbefunde Emulator-Nachtest 6 (versionCode 32) – 25.10.2026
 
 **Version 1.1.0 (versionCode 32; Update-Probe 1.1.0-probe, vc 33)** – gesetzt mit dem Teil „Rufumleitung“; die
 übrigen Teile der Runde ergänzen hier. Teilberichte mit Prüfanweisungen: `docs/changelog-teile/1.1.0-*.md`.
+**Abgeschlossen am 25.10.2026;** am Emulator geprüft im Feature-Test 1 (`docs/GERAETETEST-EMULATOR-2026-10-25.md`:
+kein Absturz, alle sechs Funktionen belegt, Befunde I-1…I-5 und Beobachtungen B-1…B-7) – behoben in 1.1.1.
 
 ### Restbefunde Emulator-Nachtest 6 (H-1…H-3) – Sprache der Anzeige
 

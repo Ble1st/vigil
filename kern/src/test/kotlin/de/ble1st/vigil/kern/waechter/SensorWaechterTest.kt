@@ -16,6 +16,7 @@ import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -45,6 +46,9 @@ private class Wachenbild(private val welt: WaechterWelt) {
     var boot = 7L
     var kameraLesbar = true
     var mikrofonLesbar = true
+
+    /** I-1 (1.1.1): die ersten Kamera-Rückrufe sind da (sonst meldet die Wache „frei“, nicht bereit). */
+    var kameraBereit = true
 
     /** Zahl der Sperrphasen (zum Prüfen „höchstens eine Meldung je Sensor und Phase“). */
     var phaseNr = 0
@@ -129,8 +133,10 @@ private class Wachenbild(private val welt: WaechterWelt) {
     }
 
     fun lage(): Sensorlage = Sensorlage(
-        kamera = Sensorbelegung(kamera, kameraSeit, kameraBekannt, listOf(Aufnahmequelle.RUECKKAMERA).filter { kamera })
-            .takeIf { kameraLesbar },
+        kamera = Sensorbelegung(
+            kamera && kameraBereit, kameraSeit, kameraBekannt,
+            listOf(Aufnahmequelle.RUECKKAMERA).filter { kamera && kameraBereit }, bereit = kameraBereit,
+        ).takeIf { kameraLesbar },
         mikrofon = Sensorbelegung(
             mikrofon, mikrofonSeit, mikrofonBekannt, listOf(Aufnahmequelle.MIKROFON).filter { mikrofon }, silenced,
         ).takeIf { mikrofonLesbar },
@@ -441,6 +447,122 @@ class SensorWaechterTest {
         assertEquals(2, meldungen().size)
     }
 
+    /**
+     * **I-2 (Feature-Test 1, 1.1.1):** Lauscher mit zwei Runden à 30 s in einer Sperre. Die zweite Sitzung erreicht die
+     * schon gemeldete Stufe nicht – bisher gab es für sie keinen Zeitgeber, kein Lauf sah sie über der Schwelle, und
+     * `schliessen` verwarf sie (`if (!e.gezaehlt) return`). Jetzt: zweite Endzeile „nicht gemeldet“, zwei Sitzungen in
+     * Liste und Wochenzahl, keine zweite Meldung.
+     */
+    @Test
+    fun `I-2 zweite Sitzung derselben Sperrphase unter der gemeldeten Stufe - gezaehlt mit Endzeile, nicht gemeldet`() {
+        grundlinie()
+        wache.ausschalten()
+        wache.mikrofon(true)
+        laufen()
+        weiter(16)
+        assertEquals(1, laufen().ereignisse)
+        weiter(14)
+        wache.mikrofon(false)
+        laufen()
+        weiter(10)
+        wache.mikrofon(true)
+        laufen()
+        // Zeitgeber für die Schwelle der zweiten Sitzung (15 s + Zugabe), obwohl ihre Stufe schon gemeldet ist.
+        assertEquals(15_500L, nachgeprueft.last())
+        // Worst Case: der Zeitgeber kommt nicht – die Sitzung endet ohne Lauf über der Schwelle.
+        weiter(30)
+        wache.mikrofon(false)
+        assertEquals(0, laufen().ereignisse)
+        assertEquals(1, meldungen().size)
+        assertEquals(
+            listOf(
+                "Mikrofon bei Sperre: Sitzung beendet nach 30 s (bei ausgeschaltetem Bildschirm, als Warnung gemeldet)",
+                "Mikrofon bei Sperre: Sitzung beendet nach 30 s (bei ausgeschaltetem Bildschirm, nicht gemeldet)",
+            ),
+            zeilen(),
+        )
+        val liste = SensorWaechter.sitzungen(linie())
+        assertEquals(2, liste.size)
+        assertTrue(liste.all { it.gezaehlt && !it.offen })
+        assertEquals(
+            "Sitzungen der letzten 7 Tage: Mikrofon 2× (zusammen 1 min)",
+            SensorWaechter.wochenzeile(linie(), welt.uhr.wand),
+        )
+        // Unter der Schwelle (10 s) bleibt es still: keine Zeile, kein Eintrag.
+        weiter(5)
+        wache.mikrofon(true)
+        laufen()
+        weiter(10)
+        wache.mikrofon(false)
+        laufen()
+        assertEquals(2, zeilen().size)
+        assertEquals(2, SensorWaechter.sitzungen(linie()).size)
+    }
+
+    /**
+     * **I-1 (Feature-Test 1, 1.1.1), Kamera:** der Lauf, der die Wache anmeldet, kommt vor den ersten
+     * Kamera-Rückrufen (Android stellt sie erst danach über den Hauptfaden zu). Bisher war die Grundlinie dann „Kamera
+     * frei“, obwohl die Kamera schon belegt war. Jetzt wartet die erste Grundlinie auf den Ist; die schon belegte
+     * Kamera zählt – wie das Mikrofon – ab der Anmeldung (Beginn unbekannt) und meldet erst, wenn sie danach bei Sperre
+     * die Schwelle erreicht.
+     */
+    @Test
+    fun `I-1 Lauf vor dem ersten Kamera-Rueckruf - keine Grundlinie, danach Kamera belegt in der Grundlinie`() {
+        wache.ausschalten()
+        wache.kamera(true)
+        wache.prozessNeustart()
+        wache.kameraBereit = false
+        weiter(1)
+        val b = laufen()
+        assertEquals(SensorWaechter.NICHT_BEREIT, b.text)
+        assertEquals(0, b.ereignisse)
+        assertTrue(zeilen().isEmpty())
+        assertNull(welt.linien.g.von(Waechter.SENSOR_BEI_SPERRE))
+        assertTrue(welt.ausfaelle().isEmpty())
+        wache.kameraBereit = true
+        weiter(1)
+        assertEquals(0, laufen().ereignisse)
+        assertEquals(listOf("Grundlinie gesetzt: Kamera belegt, Mikrofon frei"), zeilen())
+        // Dieselbe Sitzung, gezählt ab der Anmeldung: GEFAHR erst nach der Schwelle, mit der Dauer seit der Anmeldung.
+        weiter(60)
+        assertEquals(1, laufen().ereignisse)
+        assertEquals(Meldestufe.GEFAHR, meldungen().single().stufe)
+        assertEquals("62", meldungen().single().nutzlast[SEKUNDEN])
+        assertEquals(1, SensorWaechter.sitzungen(linie()).size)
+    }
+
+    /**
+     * **I-1 (1.1.1), Prozess-Neustart:** ein Lauf vor den ersten Kamera-Rückrufen („frei“, nicht bereit) beendet die
+     * offene Kamera-Sitzung nicht mehr vorzeitig – eine Sitzung, eine Endzeile, keine zweite Meldung.
+     */
+    @Test
+    fun `I-1 Prozess-Neustart - Lauf vor dem Kamera-Rueckruf beendet die offene Sitzung nicht`() {
+        grundlinie()
+        wache.ausschalten()
+        wache.kamera(true)
+        weiter(5)
+        assertEquals(1, laufen().ereignisse)
+        weiter(10)
+        wache.prozessNeustart()
+        w = neuerWaechter()
+        wache.kameraBereit = false
+        laufen()
+        assertTrue(zeilen().isEmpty())
+        wache.kameraBereit = true
+        weiter(20)
+        assertEquals(0, laufen().ereignisse)
+        wache.kamera(false)
+        weiter(1)
+        laufen()
+        assertEquals(1, meldungen().size)
+        assertEquals(
+            listOf(
+                "Kamera bei Sperre: Sitzung beendet nach 35 s (bei ausgeschaltetem Bildschirm, als Gefahr gemeldet)",
+            ),
+            zeilen(),
+        )
+    }
+
     @Test
     fun `Prozess-Neustart - dieselbe Phase und Sitzung, keine zweite Meldung, die 2-min-Grenze bleibt`() {
         grundlinie()
@@ -661,6 +783,43 @@ class SensorWaechterTest {
         gesehen.forEach { (k, stufen) ->
             stufen.zipWithNext().forEach { (a, b) -> assertTrue(b > a, "$k: $stufen") }
         }
+    }
+
+    /**
+     * **I-2 (Feature-Test 1, 1.1.1), Eigenschaft:** in **einer** Sperrphase (Bildschirm aus) beliebig viele
+     * Mikrofon-Sitzungen beliebiger Dauer, gelaufen wird nur bei Beginn und Ende (kein Zeitgeber – der schlimmste
+     * Fall): jede Sitzung ab der Schwelle (15 s) steht mit ihrer genauen Dauer als Endzeile und in der Liste, jede
+     * kürzere nicht; die Wochenzahl zählt genau diese.
+     */
+    @Test
+    fun `Eigenschaft I-2 - jede Sitzung ab der Schwelle wird gezaehlt, auch ohne Lauf ueber der Schwelle`() = fuerAlle(
+        Arb.list(Arb.long(1L..200L), 1..6),
+        Arb.list(Arb.long(1L..30L), 6..6),
+        durchlaeufe = 300,
+    ) { dauern, pausen ->
+        val welt = WaechterWelt()
+        val wache = Wachenbild(welt)
+        val w = SensorWaechter({ wache.lage() }, welt.umgebung)
+        w.laufen()
+        welt.befunde.clear()
+        wache.ausschalten()
+        dauern.forEachIndexed { i, d ->
+            wache.mikrofon(true)
+            w.laufen()
+            welt.uhr.weiter(d * 1_000L)
+            wache.mikrofon(false)
+            w.laufen()
+            welt.uhr.weiter(pausen[i] * 1_000L)
+        }
+        val erwartet = dauern.filter { it * 1_000L >= SensorBewerter.MIKROFON_MS }
+        val enden = welt.zustaende().filter { it.startsWith("Mikrofon bei Sperre: Sitzung beendet nach ") }
+        assertEquals(erwartet.map { "nach ${SensorWaechter.dauer(it)} (" }, enden.map { z ->
+            "nach " + z.substringAfter(" nach ").substringBefore(" (") + " ("
+        }, "$dauern")
+        val g = checkNotNull(welt.linien.g.von(Waechter.SENSOR_BEI_SPERRE))
+        assertEquals(erwartet.sorted(), SensorWaechter.sitzungen(g).map { it.sekunden }.sorted())
+        val woche = SensorWaechter.wochenzeile(g, welt.uhr.wand)
+        if (erwartet.isEmpty()) assertNull(woche) else assertTrue(woche!!.contains("Mikrofon ${erwartet.size}×"), woche)
     }
 
     /** Ein Schritt der Eigenschaft (außer Neustarts und ausgelassenem Lauf) an der Wache bzw. der Uhr. */

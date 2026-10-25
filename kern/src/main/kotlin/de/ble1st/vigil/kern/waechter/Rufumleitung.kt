@@ -38,16 +38,30 @@ data class Rufumleitungslage(val abos: List<Rufabo>, val gesperrt: Boolean?)
  * **F-Rufumleitung: Merkmal eines Abos in der Grundlinie** (`Grundlinie.namen`, Schlüssel = [Rufabo.schluessel]):
  * Slot, angenommener Zustand ([umleitung], `null` = noch unbekannt) und für ein **nach** der ersten Grundlinie
  * gesehenes Abo (neue SIM, neue eSIM) die Wandzeit des ersten Sehens ([neuSeitWandMs]). Text `s=0|u=1|n=176…`.
+ *
+ * **B-3 (Feature-Test 1, 1.1.1):** [aktiv] = das Abo war im letzten Lauf aktiv. Ein abgemeldetes oder ersetztes Abo
+ * bleibt mit seinem Zustand in der Grundlinie (kommt es wieder, gilt der gemerkte Zustand – kein Fehlalarm „neue SIM“
+ * und kein „an“ ohne Übergang, auch wenn die Abo-Liste beim Start kurz leer ist), zählt aber nicht mehr zum Zustand
+ * („Rufumleitung an (n SIM)“). Nur ein inaktives Abo trägt den Zusatz `|a=0` (aktive bleiben im bisherigen Text).
  */
-data class Rufmerkmal(val slot: Int, val umleitung: Boolean?, val neuSeitWandMs: Long? = null) {
-    val text: String get() = "s=$slot|u=${zeichen(umleitung)}|n=${neuSeitWandMs ?: ""}"
+data class Rufmerkmal(
+    val slot: Int,
+    val umleitung: Boolean?,
+    val neuSeitWandMs: Long? = null,
+    val aktiv: Boolean = true,
+) {
+    val text: String get() = "s=$slot|u=${zeichen(umleitung)}|n=${neuSeitWandMs ?: ""}" + if (aktiv) "" else INAKTIV
+
+    /** Zählt zum Zustand „Rufumleitung an“: aktiv und an. */
+    val an: Boolean get() = aktiv && umleitung == true
 
     /** Ist das Abo „neu“ (erst seit weniger als [RufumleitungBewerter.NEU_MS] bekannt)? */
     fun neu(wandMs: Long): Boolean =
         neuSeitWandMs?.let { wandMs - it in 0 until RufumleitungBewerter.NEU_MS } == true
 
     companion object {
-        private val FORM = Regex("""s=(-?\d+)\|u=([01?])\|n=(\d*)""")
+        private const val INAKTIV = "|a=0"
+        private val FORM = Regex("""s=(-?\d+)\|u=([01?])\|n=(\d*)(\|a=0)?""")
 
         private fun zeichen(u: Boolean?): String = when (u) {
             true -> "1"
@@ -62,7 +76,7 @@ data class Rufmerkmal(val slot: Int, val umleitung: Boolean?, val neuSeitWandMs:
                 "0" -> false
                 else -> null
             }
-            Rufmerkmal(slot.toInt(), umleitung, neu.toLongOrNull())
+            Rufmerkmal(slot.toInt(), umleitung, neu.toLongOrNull(), aktiv = !t.endsWith(INAKTIV))
         }
     }
 }
@@ -103,6 +117,9 @@ data class Rufbefund(
  *
  * Gespeichert wird je Abo nur Slot, Zustand und ggf. der Zeitpunkt des ersten Sehens ([Rufmerkmal]) – keine Rufnummer,
  * kein Ziel. Höchstens [HOECHSTENS] Abos (ältere, nicht mehr aktive fallen zuerst heraus).
+ *
+ * **B-3 (1.1.1):** ein Abo, das nicht mehr aktiv ist, bleibt gemerkt, aber inaktiv ([Rufmerkmal.aktiv]): es fällt
+ * aus [Grundlinie.gemeldet] und damit aus dem Zustand; kommt es wieder, wird es wieder aktiv und behält seinen Zustand.
  */
 object RufumleitungBewerter {
     /** „aus“ zählt erst nach so langer Ruhe (5 min). */
@@ -118,13 +135,16 @@ object RufumleitungBewerter {
         val k = Kontext(alt == null, lage.gesperrt, wandMs, laufMs)
         val vorher = alt?.namen.orEmpty().mapNotNull { (s, t) -> Rufmerkmal.lesen(t)?.let { s to it } }.toMap()
         val neu = vorher.toMutableMap()
+        val aktiv = lage.abos.map { it.schluessel }.toSet()
+        // B-3: nicht mehr aktive Abos bleiben gemerkt, zählen aber nicht mehr zum Zustand.
+        (neu.keys - aktiv).forEach { k -> neu[k] = neu.getValue(k).copy(aktiv = false) }
         val schritte = lage.abos.sortedBy { it.slot }.map { abo ->
-            schritt(vorher[abo.schluessel], abo, k).also { neu[abo.schluessel] = it.merkmal }
+            schritt(vorher[abo.schluessel]?.copy(aktiv = true), abo, k).also { neu[abo.schluessel] = it.merkmal }
         }
-        val behalten = begrenzen(neu, lage.abos.map { it.schluessel }.toSet())
+        val behalten = begrenzen(neu, aktiv)
         val grundlinie = Grundlinie(
             bekannt = behalten.keys,
-            gemeldet = behalten.filterValues { it.umleitung == true }.keys,
+            gemeldet = behalten.filterValues { it.an }.keys,
             namen = behalten.mapValues { it.value.text },
             gesetztWandMs = alt?.gesetztWandMs ?: wandMs,
         )
@@ -273,15 +293,27 @@ class RufumleitungWaechter(
         /** Merkmal der Gesundheit „keine aktive SIM“ (die Oberfläche zeigt dann „ruht“). */
         const val RUHT: String = "ruht"
 
-        /** Zustandszeile der ersten Grundlinie: Zahl der SIM und Slots mit Umleitung. */
+        /** Zustandszeile der ersten Grundlinie: Zahl der SIM und Slots mit Umleitung (nur aktive Abos). */
         fun grundlinientext(g: Grundlinie): String {
-            val merkmale = g.namen.values.mapNotNull(Rufmerkmal::lesen)
-            val an = merkmale.filter { it.umleitung == true }.map { it.slot + 1 }.sorted()
+            val merkmale = g.namen.values.mapNotNull(Rufmerkmal::lesen).filter { it.aktiv }
+            val an = merkmale.filter { it.an }.map { it.slot + 1 }.sorted()
             return if (an.isEmpty()) {
                 "Grundlinie gesetzt: ${merkmale.size} SIM, keine Rufumleitung"
             } else {
                 "Grundlinie gesetzt: ${merkmale.size} SIM, Rufumleitung an in Slot ${an.joinToString()}"
             }
+        }
+
+        /**
+         * **B-2 (Feature-Test 1, 1.1.1): Wochenbericht-Zeile** (`Berichtdienst`, Abschnitt „Wächter“): eine
+         * eingeschaltete Umleitung in einer aktiven SIM ist ein Zustand des Geräts (wie ein offener Befund der
+         * Eingriffswerkzeuge) und steht in **jedem** Bericht, solange sie an ist; ohne Umleitung `null` – wie bei den
+         * übrigen Wächtern nur, wenn es etwas gibt. Die Übergänge zählt der Bericht über die Meldungstitel.
+         */
+        fun wochenzeile(g: Grundlinie?): String? {
+            val an = g?.namen?.values.orEmpty().mapNotNull(Rufmerkmal::lesen).filter { it.an }
+                .map { it.slot + 1 }.distinct().sorted()
+            return if (an.isEmpty()) null else "Rufumleitung an: SIM-Slot ${an.joinToString()}"
         }
     }
 }

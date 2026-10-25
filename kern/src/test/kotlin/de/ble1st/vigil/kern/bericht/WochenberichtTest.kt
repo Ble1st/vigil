@@ -1,11 +1,15 @@
 package de.ble1st.vigil.kern.bericht
 
 import de.ble1st.vigil.kern.automatik.Besitzer
+import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
+import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.ereignis.PAKET
+import de.ble1st.vigil.kern.ereignis.SICHERHEIT
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ereignis.Zaehlerstand
 import de.ble1st.vigil.kern.ereignis.Zusammenfassung
@@ -17,6 +21,8 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.kern.reaktion.ReaktionsWelt
+import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlansicherheit
 import de.ble1st.vigil.testing.Beispiele
 import de.ble1st.vigil.testing.Eigenschaft.fuerAlle
 import de.ble1st.vigil.testing.FakeProtokollSchluessel
@@ -83,6 +89,40 @@ class WochenberichtTest {
         assertEquals(1L, b.exportAlterTage)
         assertFalse(b.exportErinnerung)
         assertEquals(Eintragstyp.BERICHT, Wochenberichte.eintrag(b, 1).typ)
+    }
+
+    /**
+     * **B-7 (Feature-Test 1, 1.1.1):** die Zählzeile je Art trug den Titel des **letzten** Ereignisses – „Möglicher
+     * WLAN-Zwilling: 3“ zählte auch Herabstufungen. Jetzt: gleiche Titel bleiben; nur im App-Namen verschieden ⇒ „…“
+     * statt des Namens; sonst die verschiedenen Titel, sortiert und mit „; “ verbunden.
+     */
+    @Test
+    fun `B-7 Sammeltitel - gleich bleibt, verschiedene Namen mit Auslassung, Zwilling und Herabstufung beide`() {
+        val zwilling = Ereignis(
+            Ereignisart.WLAN_ZWILLING, jetzt, 1, "Test",
+            mapOf(BEFUND to Wlanbefund.ZWILLING.text, SICHERHEIT to Wlansicherheit.OFFEN.text), Meldestufe.GEFAHR,
+        )
+        val herab = zwilling.copy(
+            nutzlast = mapOf(BEFUND to Wlanbefund.HERABSTUFUNG.text, SICHERHEIT to Wlansicherheit.PSK.text),
+            stufe = Meldestufe.WARNUNG,
+        )
+        val tz = Meldetexte.fuer(zwilling).titel
+        val th = Meldetexte.fuer(herab).titel
+        assertTrue(tz != th)
+        assertEquals(tz, Wochenberichte.sammeltitel(listOf(zwilling, zwilling)))
+        val beide = "Möglicher WLAN-Zwilling; WLAN-Sicherheit herabgestuft"
+        assertEquals(beide, Wochenberichte.sammeltitel(listOf(zwilling, herab, zwilling)))
+        val a = Ereignis(
+            Ereignisart.EINGRIFFSWERKZEUG, jetzt, 1, "Test", mapOf(PAKET to "a.b", BEFUND to "x", NAME to "App A"),
+        )
+        val b = a.copy(nutzlast = a.nutzlast + (PAKET to "c.d") + (NAME to "App B"))
+        assertEquals("Eingriffswerkzeug: App A", Wochenberichte.sammeltitel(listOf(a, a)))
+        assertEquals("Eingriffswerkzeug: …", Wochenberichte.sammeltitel(listOf(a, b)))
+        // Im Bericht: die Zählzeile der Art.
+        val zeilen = kette(listOf(Eintraege.ereignis(zwilling), Eintraege.ereignis(herab)))
+        val bericht = Wochenberichte.erstellen(zeilen, fakten())
+        assertEquals(beide, bericht.artTitel[Ereignisart.WLAN_ZWILLING])
+        assertEquals(2, bericht.jeArt[Ereignisart.WLAN_ZWILLING])
     }
 
     @Test

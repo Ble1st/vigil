@@ -48,10 +48,28 @@ object Netzprotokoll {
     const val FALTEN_MS: Long = 10 * 60_000L
 
     /**
+     * **I-4 (Feature-Test 1, 1.1.1): Rückwärtsauflösung** (PTR-Abfrage, etwa von `ping`): Android liefert als
+     * `DnsEvent.getHostname()` den **Text** „null“ (sonst leer oder `*.in-addr.arpa`/`*.ip6.arpa`) – kein angefragter
+     * Name einer App. Solche DNS-Einträge werden weder angezeigt noch gezählt (Netzprotokoll, Domains, neue Ziele);
+     * gespeicherte fallen beim nächsten Schreiben über [bereinigen] bzw. das Fenster des Netzverkehrs heraus.
+     */
+    fun rueckwaerts(hostname: String?): Boolean {
+        val n = hostname?.trim()?.trimEnd('.')?.lowercase().orEmpty()
+        return n.isEmpty() || n == "null" || n == ARPA_V4 || n == ARPA_V6 || n.endsWith(".$ARPA_V4") ||
+            n.endsWith(".$ARPA_V6")
+    }
+
+    private const val ARPA_V4 = "in-addr.arpa"
+    private const val ARPA_V6 = "ip6.arpa"
+
+    /** I-4: ein DNS-Eintrag einer Rückwärtsauflösung (Verbindungen nie). */
+    fun rueckwaerts(e: Netzeintrag): Boolean = e.art == Netzeintrag.DNS && rueckwaerts(e.ziel)
+
+    /**
      * Bereinigen: nichts älter als [AUFBEWAHRUNG_MS] vor [jetztMs] und nichts aus der Zukunft jenseits von
      * [jetztMs] + [TAG_MS] (N19 – eine zurückgestellte Uhr hält alte Einträge nicht am Leben, eine vorgestellte
      * nicht neue), höchstens [HOECHST_EINTRAEGE] und [HOECHST_BYTES] (gemessen mit [groesse]), neueste bleiben.
-     * Ergebnis zeitlich aufsteigend.
+     * Ergebnis zeitlich aufsteigend. I-4 (1.1.1): ohne Rückwärtsauflösungen ([rueckwaerts]).
      */
     fun bereinigen(
         eintraege: List<Netzeintrag>,
@@ -59,7 +77,9 @@ object Netzprotokoll {
         groesse: (Netzeintrag) -> Int = { it.toString().length + 1 },
     ): List<Netzeintrag> {
         val grenze = jetztMs - AUFBEWAHRUNG_MS
-        val frisch = eintraege.filter { e -> (e.bisMs ?: e.t) >= grenze && e.t >= grenze && e.t <= jetztMs + TAG_MS }
+        val frisch = eintraege.filter { e ->
+            (e.bisMs ?: e.t) >= grenze && e.t >= grenze && e.t <= jetztMs + TAG_MS && !rueckwaerts(e)
+        }
             .sortedBy { it.t }
             .takeLast(HOECHST_EINTRAEGE)
         var bytes = 0L

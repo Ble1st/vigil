@@ -15,6 +15,7 @@ import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
 import de.ble1st.vigil.kern.reaktion.Belegung
 import de.ble1st.vigil.kern.reaktion.Geraetezustand
+import de.ble1st.vigil.kern.reaktion.Meldeausgang
 import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.reaktion.NeustartMerker
 import de.ble1st.vigil.kern.reaktion.Neustartmarke
@@ -74,14 +75,18 @@ class FakeNeustartMerker(var marke: Neustartmarke? = null, var schreibenScheiter
     }
 }
 
-/** Melder-Fälschung (Port Meldungsport), die Meldungen und Ausfälle sammelt. */
-class FakeMelder : Meldungsport {
+/**
+ * Melder-Fälschung (Port Meldungsport), die Meldungen und Ausfälle sammelt. [ausgang] = was [melden] zurückgibt
+ * (I-3, 1.1.1: z. B. „nicht angezeigt – Grenze“).
+ */
+class FakeMelder(var ausgang: Meldeausgang = Meldeausgang.Gezeigt) : Meldungsport {
     val meldungen: MutableList<Pair<Ereignis, Meldestufe>> = mutableListOf()
     val ausfaelle: MutableList<Waechterbefund> = mutableListOf()
     val mitteilungen: MutableList<Mitteilung> = mutableListOf()
 
-    override fun melden(ereignis: Ereignis, stufe: Meldestufe) {
+    override fun melden(ereignis: Ereignis, stufe: Meldestufe): Meldeausgang {
         meldungen += ereignis to stufe
+        return ausgang
     }
 
     override fun ausfall(befund: Waechterbefund) {

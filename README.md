@@ -8,7 +8,16 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
-## Neu in 1.1.0 (Feature-Runde 1.1.0, in Arbeit)
+## Neu in 1.1.1 (Befunde Emulator-Feature-Test 1)
+
+- Kein Fehlalarm mehr im Erstlauf: WLAN-Wächter und Kamera warten auf den ersten vollständigen Rückruf-Stand.
+- Mitteilungen: Vigil bleibt sicher unter der Grenze von Android (50 je App) – ältere Warnungen und Berichte werden
+  je Kanal zusammengefasst, Gefahr geht nie verloren, eine nicht gezeigte Mitteilung steht ehrlich im Protokoll;
+  „Gelesen“ und „Alle gelesen“ auf der Seite Meldungen räumen die Mitteilungen weg.
+- Kamera/Mikrofon bei Sperre zählt jede Sitzung ab der Schwelle; „Netzverkehr“ ohne Rückwärtsauflösungen („null“);
+  Display-Dauer über einen Neustart; Rufumleitung ohne alte SIM-Abos im Zustand; Wochenbericht mit Sammeltiteln.
+
+## Neu in 1.1.0 (Feature-Runde 1.1.0)
 
 - Neu: Wächter „Rufumleitung“ – meldet eine eingeschaltete Umleitung aller Anrufe je SIM (Anruf-Codes, Mailbox).
 - Neu: Wächter „Eingriffswerkzeuge“ – findet Root- und Hooking-Werkzeuge (Magisk, KernelSU, APatch, LSPosed/Xposed und

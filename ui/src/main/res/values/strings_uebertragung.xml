@@ -52,6 +52,7 @@
     <string name="w_bu_liste_titel">Letzte Displays und Übertragungen (Grundlinie %1$s)</string>
     <string name="w_bu_liste_keine">Keine Displays oder Übertragungen gespeichert (Einträge bleiben 30 Tage).</string>
     <string name="w_bu_zeile">%1$s · %2$s · %3$s</string>
+    <string name="w_bu_mindestens">mindestens %1$s</string>
     <string name="w_bu_laeuft">%1$s · läuft</string>
     <string name="w_bu_gesperrt">bei gesperrtem Gerät</string>
     <string name="w_bu_entsperrt">bei entsperrtem Gerät</string>

@@ -497,6 +497,9 @@ class Bedienung(
     override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean =
         strang(false) { d.daten.oberflaeche.gelesenSetzen(laufnummern).isSuccess }
 
+    /** B-6/I-3 (1.1.1): „Gelesen“ bzw. „Alle gelesen“ räumt die zugehörigen Mitteilungen aus der Leiste. */
+    override suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = strang(0) { d.melder.entfernen(sachen) }
+
     override suspend fun appslage(): Appslage? = strang(null) { lagen.apps() }
 
     override suspend fun eingabelage(): Eingabelage? = strang(null) { lagen.eingabe() }

@@ -162,6 +162,39 @@ class ReaktionTest {
         assertTrue(w.pfad.speicher.soll.ids.containsAll(Profile.ALLTAG))
     }
 
+    /**
+     * **B-5 und I-3 (Feature-Test 1, 1.1.1):** die Protokollzeile der Reaktion sagt „ausgeführt“ als Wort (bisher
+     * „PAKETE_PAUSIEREN – Ausgefuehrt“, der Klassenname) und bei einer Mitteilung, die Android nicht zeigen kann,
+     * ehrlich „Mitteilung nicht angezeigt“ statt „MELDEN – ausgeführt“.
+     */
+    @Test
+    fun `B-5 und I-3 - Ergebnis als Wort, eine nicht gezeigte Mitteilung ehrlich im Protokoll`() {
+        val w = ReaktionsWelt()
+        w.pfad.reaktionsSpeicher.belegung = Belegung().mit(
+            Ereignisart.BEDIENUNGSHILFE_NEU,
+            setOf(Reaktion(Aktion.MELDEN), Reaktion(Aktion.PAKETE_PAUSIEREN)),
+        )
+        val r = w.reaktionen.reagieren(w.ereignis(Ereignisart.BEDIENUNGSHILFE_NEU), false)
+        assertTrue(r.all { it.ok }) { "$r" }
+        val zeilen = { w.buch.eintraege.filter { it.typ == Eintragstyp.REAKTION }.map { it.inhalt } }
+        assertTrue("BEDIENUNGSHILFE_NEU: MELDEN – ausgeführt" in zeilen()) { "${zeilen()}" }
+        assertTrue("BEDIENUNGSHILFE_NEU: PAKETE_PAUSIEREN – ausgeführt" in zeilen()) { "${zeilen()}" }
+        assertTrue(zeilen().none { "Ausgefuehrt" in it })
+        // I-3: Android kann die Mitteilung nicht zeigen (Grenze der Mitteilungen) – kein „ausgeführt“.
+        w.melder.ausgang = Meldeausgang.NichtGezeigt("Grenze der Mitteilungen erreicht")
+        val nicht = w.reaktionen.reagieren(w.ereignis(Ereignisart.ADB_AN), false)
+            .single { it.befehl.aktion == Aktion.MELDEN }
+        assertFalse(nicht.ok)
+        assertEquals("Mitteilung nicht angezeigt: Grenze der Mitteilungen erreicht", nicht.text)
+        assertTrue("ADB_AN: MELDEN – Mitteilung nicht angezeigt: Grenze der Mitteilungen erreicht" in zeilen())
+        // Bewusst ohne Mitteilung (HINWEIS, stumme Art) bleibt es „ausgeführt“.
+        w.melder.ausgang = Meldeausgang.OhneMitteilung
+        val still = w.reaktionen.reagieren(w.ereignis(Ereignisart.ADB_AN), false)
+            .single { it.befehl.aktion == Aktion.MELDEN }
+        assertTrue(still.ok)
+        assertEquals("ausgeführt", still.text)
+    }
+
     @Test
     fun `Pakete nur nach L3 - Notfall-App nie, fremde App ja`() {
         val w = ReaktionsWelt()

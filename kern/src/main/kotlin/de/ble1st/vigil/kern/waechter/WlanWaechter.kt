@@ -48,6 +48,9 @@ class WlanWaechter(
         return when {
             lage?.verbindungen == null -> u.ausfall(waechter, "WLAN-Verbindungen nicht lesbar")
             alle == null -> u.ausfall(waechter, "Grundlinie nicht lesbar")
+            // I-1 (Feature-Test 1, 1.1.1): die Rückrufe der schon bestehenden Verbindungen fehlen noch – weder eine
+            // Grundlinie „keine WLAN-Verbindung“ noch das vorzeitige Ende einer offenen Sitzung; die Wache läuft nach.
+            !lage.bereit -> Laufbericht(waechter, NICHT_BEREIT)
             else -> bewerten(lage, alle, mindestSoll)
         }
     }
@@ -123,6 +126,9 @@ class WlanWaechter(
 
         /** Grundlinien-Schlüssel der Lage für die Detailseite. */
         const val STAND: String = "stand"
+
+        /** I-1 (1.1.1): Text des Laufberichts, solange die Wache noch nicht bereit ist (nur Log, nie Protokoll). */
+        const val NICHT_BEREIT: String = "WLAN-Rückrufe noch nicht vollständig – Lauf folgt"
 
         /** Präfixe: offene Sitzung, beendete Sitzung (Liste), Meldedrossel, Verlauf je Netz, vertrautes Netz. */
         const val OFFEN: String = "offen-"

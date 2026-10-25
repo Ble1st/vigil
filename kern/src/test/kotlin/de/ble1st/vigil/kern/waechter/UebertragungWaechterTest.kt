@@ -498,6 +498,55 @@ class UebertragungWaechterTest {
         assertTrue(zeilen().single().contains("entfernt nach 20 s"), zeilen().toString())
     }
 
+    /**
+     * **I-5 (Feature-Test 1, 1.1.1):** nach einem Geräteneustart zählte die Dauer eines noch offenen Displays nur ab
+     * dem Neustart (dazu die Zeit bis zum letzten Lauf davor) – „entfernt nach 1 min 11 s“ statt rund 2 min 20 s. Jetzt
+     * läuft sie über die Wanduhr ab dem gespeicherten Beginn weiter; ist das nicht sicher (Lücke länger als ein
+     * Neustart, Uhr zurückgestellt), steht die sicher gezählte Zeit als „mindestens …“ da.
+     */
+    @Test
+    fun `I-5 Geraeteneustart - die Dauer eines noch verbundenen Displays laeuft ueber die Wanduhr weiter`() {
+        assertEquals("entfernt nach 2 min 40 s (", neustartDauer(luecke = 70L))
+    }
+
+    @Test
+    fun `I-5 Geraeteneustart - lange Luecke oder zurueckgestellte Uhr - mindestens die sicher gezaehlte Zeit`() {
+        assertEquals("entfernt nach mindestens 30 s (", neustartDauer(luecke = 3L * 60 * 60))
+        assertEquals("entfernt nach mindestens 30 s (", neustartDauer(luecke = -60L * 60))
+        val s = UebertragungWaechter.sitzungen(linie()).single()
+        assertTrue(s.mindestens)
+        assertEquals(s, Zielsitzung.lesen(s.text))
+        assertFalse(checkNotNull(Zielsitzung.lesen(s.copy(mindestens = false).text)).mindestens)
+    }
+
+    /**
+     * Display entsperrt angesteckt, ein Lauf nach 2 s, dann 60 s ohne Lauf bis zum Herunterfahren; der Neustart dauert
+     * [luecke] Sekunden Wanduhr (negativ: Uhr zurückgestellt), die Wache meldet sich danach an, 10 s später läuft der
+     * Wächter, 18 s später wird das Display entfernt. Ergebnis: der Teil „entfernt nach … (“ der Endzeile.
+     */
+    private fun neustartDauer(luecke: Long): String {
+        welt.linien.g = Grundlinien()
+        welt.befunde.clear()
+        bild.ziele.clear()
+        bild.entsperren()
+        w = neuerWaechter()
+        grundlinie()
+        val id = bild.anstecken()
+        weiter(2)
+        laufen()
+        weiter(60)
+        welt.uhr.wand += luecke * 1_000L
+        bild.geraeteneustart()
+        w = neuerWaechter()
+        weiter(10)
+        assertEquals(0, laufen().ereignisse)
+        weiter(18)
+        bild.abziehen(id)
+        assertEquals(0, laufen().ereignisse)
+        val ende = zeilen().single { it.startsWith("Display „Living room TV“") }
+        return "entfernt nach " + ende.substringAfter("entfernt nach ").substringBefore("(") + "("
+    }
+
     @Test
     fun `Vertrauen - mit PIN, gebunden an Schluessel und Art, Aufnahme und Unbekanntes nicht`() {
         grundlinie()

@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.app.admin.DnsEvent
 import android.content.Context
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
+import de.ble1st.vigil.kern.protokoll.Netzprotokoll
 
 /**
  * **Netzprotokoll des Device Owners** (#58, E-14) – die **einzige** Stelle mit `retrieveNetworkLogs` (Konsist). Holt
@@ -16,6 +17,10 @@ import de.ble1st.vigil.kern.protokoll.Netzeintrag
  * DNS-Antworten **desselben Stapels** fehlt, bekommt `ohneName = true` – fest eingetragene Adressen, eigenes DoH einer
  * App, oder eine Antwort aus einem früheren Stapel. Die Antwortadressen werden dafür nur hier im Speicher verglichen,
  * nie gespeichert. Verbindungen zu Loopback/Any-Adressen zählen nicht.
+ *
+ * **I-4 (Feature-Test 1, 1.1.1):** Rückwärtsauflösungen (PTR, Hostname „null“, leer oder `*.arpa` –
+ * [Netzprotokoll.rueckwaerts]) werden gar nicht erst übernommen: sie sind kein angefragter Name einer App und
+ * erschienen sonst auf der Seite „Netzverkehr“ als Domain „null“.
  */
 class Netzprotokolle(context: Context) {
     private val app: Context = context.applicationContext
@@ -28,13 +33,15 @@ class Netzprotokolle(context: Context) {
             .flatMapTo(HashSet()) { d -> d.inetAddresses.orEmpty().mapNotNull { it?.hostAddress } }
         return stapel.mapNotNull { e ->
             when (e) {
-                is DnsEvent -> Netzeintrag(
-                    t = e.timestamp,
-                    paket = e.packageName,
-                    art = Netzeintrag.DNS,
-                    ziel = e.hostname.orEmpty(),
-                    antworten = e.totalResolvedAddressCount,
-                )
+                is DnsEvent -> e.hostname.takeUnless { Netzprotokoll.rueckwaerts(it) }?.let { name ->
+                    Netzeintrag(
+                        t = e.timestamp,
+                        paket = e.packageName,
+                        art = Netzeintrag.DNS,
+                        ziel = name,
+                        antworten = e.totalResolvedAddressCount,
+                    )
+                }
                 is ConnectEvent -> Netzeintrag(
                     t = e.timestamp,
                     paket = e.packageName,

@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.ble1st.vigil.design.StatusStufe
 import de.ble1st.vigil.design.VigilTheme
+import de.ble1st.vigil.kern.bericht.Berichtsformen
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Meldestufe
@@ -124,6 +125,12 @@ class RufumleitungBilderTest {
         val unbekannt = grundlinie.copy(gemeldet = emptySet(), namen = mapOf("1" to Rufmerkmal(0, null).text))
         assertEquals(StatusStufe.HINWEIS, Rufumleitungsanzeige.zustand(unbekannt, null).stufe)
         assertEquals(StatusStufe.HINWEIS, zustand(null).zustand(Waechter.RUFUMLEITUNG).stufe)
+        // B-3 (1.1.1): ein nicht mehr aktives Abo mit Umleitung hält den Zustand „an“ nicht mehr.
+        val weg = grundlinie.copy(
+            gemeldet = emptySet(),
+            namen = mapOf("1" to Rufmerkmal(0, true, aktiv = false).text, "4" to Rufmerkmal(1, false).text),
+        )
+        assertEquals(StatusStufe.OK, Rufumleitungsanzeige.zustand(weg, null).stufe)
     }
 
     @Test
@@ -171,6 +178,15 @@ class RufumleitungEnglischTest {
         assertTrue(t.toString(), t.any { it.startsWith("The indicator only shows forwarding of all calls") })
     }
 
+    /** B-3 (1.1.1): ein nicht mehr aktives Abo bleibt sichtbar, gekennzeichnet, englisch. */
+    @Test
+    fun `B-3 Detailseite - nicht mehr aktives Abo gekennzeichnet`() {
+        val weg = grundlinie.copy(namen = grundlinie.namen + ("1" to Rufmerkmal(0, true, aktiv = false).text))
+        val tw = texte { WaechterDetailInhalt(zustand(weg), Waechter.RUFUMLEITUNG.name, {}, {}, {}) }
+        pruefeAlle(tw.map { it to it })
+        assertTrue(tw.toString(), tw.any { it.startsWith("SIM subscription no longer active (removed or replaced)") })
+    }
+
     @Test
     fun `Meldung - jede Fassung englisch in Benachrichtigung und Meldungsdetail, deutsch woertlich`() {
         val en = ressourcen(Locale.ENGLISH)
@@ -206,6 +222,8 @@ class RufumleitungEnglischTest {
             RufumleitungWaechter.grundlinientext(grundlinie.copy(namen = mapOf("1" to Rufmerkmal(0, false).text))),
             "Neue SIM in Slot 2 – Grundlinie ergänzt", "Keine aktive SIM – Wächter ruht",
             "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)",
+            // B-2 (1.1.1): Zustandszeile des Abschnitts „Wächter“, solange eine Umleitung an ist.
+            checkNotNull(RufumleitungWaechter.wochenzeile(grundlinie)),
         )
         assertEquals("Grundlinie gesetzt: 2 SIM, Rufumleitung an in Slot 1", zeilen[0])
         assertEquals("Baseline set: 2 SIM, call forwarding on in slot 1", englisch(zeilen[0]))
@@ -215,6 +233,11 @@ class RufumleitungEnglischTest {
         pruefeAlle(zeilen.map { it to englisch(it) } + bericht.map { it to Berichttexte.zeile(it, ::englisch) })
         val aus = Berichttexte.zeile("$q: Rufumleitung ausgeschaltet", ::englisch)
         assertEquals("Call forwarding: Call forwarding switched off", aus)
+        assertEquals("Rufumleitung an: SIM-Slot 1", zeilen.last())
+        assertEquals(
+            "State – Call forwarding: Call forwarding on: SIM slot 1",
+            Berichttexte.zeile("Zustand – $q: ${zeilen.last()}", Berichtsformen.WAECHTER, ::englisch),
+        )
         // Deutsch bleibt jede Zeile wörtlich.
         bericht.forEach { assertEquals(it, Berichttexte.zeile(it) { t -> t }) }
     }

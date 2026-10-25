@@ -40,6 +40,13 @@ private class Funkbild(private val welt: WaechterWelt) {
     var mindest: Boolean? = false
     var konfigsperre: Boolean? = false
     var lesbar = true
+
+    /**
+     * I-1 (1.1.1): die Wache ist noch nicht bereit ([bereit] = `false`) bzw. Android hat für diese Verbindungen noch
+     * keinen Rückruf geliefert ([ohneRueckruf] – sie fehlen in der Lage).
+     */
+    var bereit = true
+    val ohneRueckruf = mutableSetOf<Long>()
     private var naechster = 100L
 
     private val jetzt: Long get() = welt.uhr.lauf
@@ -86,11 +93,12 @@ private class Funkbild(private val welt: WaechterWelt) {
     }
 
     fun lage(): Wlanlage = Wlanlage(
-        verbindungen = if (lesbar) verbunden.values.toList() else null,
+        verbindungen = if (lesbar) verbunden.values.filter { it.netz !in ohneRueckruf } else null,
         getrennt = getrennt.toList(),
         mindestWirksam = mindest,
         konfigsperreWirksam = konfigsperre,
         boot = boot,
+        bereit = bereit,
     )
 
     companion object {
@@ -470,6 +478,140 @@ class WlanWaechterTest {
             }
             // Mindestens eine Folge meldet überhaupt (sonst prüfte die Eigenschaft nichts).
             if (schritte.containsAll(listOf(Schritt.OFFEN, Schritt.WEP))) assertTrue(f.eimer.isNotEmpty())
+        }
+    }
+
+    /**
+     * **I-1 (Feature-Test 1, 1.1.1):** der Lauf, der die Wache anmeldet, kam vor den ersten Rückrufen – Grundlinie
+     * „keine WLAN-Verbindung“, drei Sekunden später WARNUNG für das längst verbundene offene „AndroidWifi“. Jetzt
+     * wartet der Lauf (keine Grundlinie, keine Meldung, kein Ausfall), bis die Wache bereit ist.
+     */
+    @Test
+    fun `I-1 Lauf vor dem ersten Rueckruf - keine Grundlinie, kein Ausfall, danach die offene Verbindung still`() {
+        val n = bild.verbinden(Wlansicherheit.OFFEN)
+        weiter(600)
+        bild.prozessNeustart()
+        bild.bereit = false
+        bild.ohneRueckruf += n
+        val b = laufen()
+        assertEquals(WlanWaechter.NICHT_BEREIT, b.text)
+        assertEquals(0, b.ereignisse)
+        assertTrue(zeilen().isEmpty())
+        assertNull(welt.linien.g.von(Waechter.WLAN_SICHERHEIT))
+        assertTrue(welt.ausfaelle().isEmpty())
+        // Die Rückrufe kommen („schon da“), die Wache ist bereit.
+        weiter(3)
+        bild.ohneRueckruf.clear()
+        bild.bereit = true
+        assertEquals(0, laufen().ereignisse)
+        assertEquals(listOf("Grundlinie gesetzt: verbunden mit WLAN (offen)"), zeilen())
+        weiter(60)
+        assertEquals(0, laufen().ereignisse)
+        assertTrue(meldungen().isEmpty())
+    }
+
+    /**
+     * **I-1 (1.1.1), Sicherheitsnetz:** kam der Rückruf einer schon bei der Anmeldung bestehenden Verbindung erst nach
+     * der ersten Grundlinie (die Wache wartete höchstens bis zur Obergrenze), gehört sie trotzdem zur Grundlinie – sie
+     * begann nicht nach ihr.
+     */
+    @Test
+    fun `I-1 Rueckruf erst nach der ersten Grundlinie - die schon bestehende Verbindung gehoert zur Grundlinie`() {
+        bild.gesperrt = true
+        val n = bild.verbinden(Wlansicherheit.OFFEN)
+        weiter(600)
+        bild.prozessNeustart()
+        bild.ohneRueckruf += n
+        weiter(15)
+        laufen()
+        assertEquals(listOf("Grundlinie gesetzt: keine WLAN-Verbindung"), zeilen())
+        bild.ohneRueckruf.clear()
+        weiter(2)
+        assertEquals(0, laufen().ereignisse)
+        assertEquals(Wlanohnemeldung.GRUNDLINIE, WlanWaechter.sitzungen(linie()).single().grund)
+        // Eine danach neu aufgebaute Verbindung ist dagegen neu und meldet wie immer.
+        bild.trennen(n)
+        weiter(15)
+        laufen()
+        bild.verbinden(Wlansicherheit.OFFEN)
+        weiter(2)
+        assertEquals(1, laufen().ereignisse)
+        assertEquals(Meldestufe.WARNUNG, meldungen().single().stufe)
+    }
+
+    /**
+     * **I-1 (1.1.1), Prozess-Neustart:** sah ein Lauf nach der Neuanmeldung die Verbindung noch nicht, bekam ihre
+     * offene Sitzung ein Ende; kam die Verbindung danach wieder, blieb das Ende stehen – ein späterer Lauf schloss die
+     * noch bestehende Verbindung ab, und nach Ablauf der 24-h-Drossel meldete der nächste sie ein zweites Mal.
+     */
+    @Test
+    fun `I-1 Prozess-Neustart - ein Lauf ohne die Verbindung laesst ihre Sitzung nicht enden, keine Doppelmeldung`() {
+        grundlinie()
+        bild.gesperrt = true
+        val n = bild.verbinden(Wlansicherheit.OFFEN)
+        weiter(2)
+        assertEquals(1, laufen().ereignisse)
+        weiter(60)
+        bild.prozessNeustart()
+        w = neuerWaechter()
+        bild.ohneRueckruf += n
+        laufen()
+        bild.ohneRueckruf.clear()
+        weiter(2)
+        laufen()
+        weiter(25L * 60 * 60)
+        assertEquals(0, laufen().ereignisse)
+        weiter(1)
+        assertEquals(0, laufen().ereignisse)
+        assertEquals(1, meldungen().size)
+        assertTrue(WlanWaechter.sitzungen(linie()).single().offen)
+    }
+
+    private enum class Rueckrufschritt { LAUF_WARTET, LAUF_BEREIT, RUECKRUF, WARTEN, SPERREN }
+
+    /**
+     * **I-1 (1.1.1), Eigenschaft „Lauf vor dem ersten Rückruf“:** beliebig viele Verbindungen bestehen schon bei der
+     * Anmeldung der Wache; Läufe kommen vor, zwischen und nach ihren Rückrufen, mit wartender oder (nach der
+     * Obergrenze) schon bereiter Wache, gesperrt oder nicht. Keine dieser Verbindungen meldet je – sie waren nie neu.
+     */
+    @Test
+    fun `Eigenschaft I-1 - schon bei der Anmeldung bestehende Verbindungen melden nie, egal wann der Rueckruf kommt`() {
+        fuerAlle(
+            Arb.list(Arb.enum<Wlansicherheit>(), 0..4),
+            Arb.list(Arb.enum<Rueckrufschritt>(), 0..12),
+            durchlaeufe = 400,
+        ) { arten, schritte ->
+            val welt = WaechterWelt()
+            val f = Funkbild(welt)
+            val n = arten.map { f.verbinden(it) }
+            welt.uhr.weiter(60_000L)
+            f.prozessNeustart()
+            f.bereit = false
+            f.ohneRueckruf += n
+            val w = WlanWaechter({ f.lage() }, welt.umgebung)
+            schritte.forEach { s ->
+                when (s) {
+                    Rueckrufschritt.LAUF_WARTET -> {
+                        f.bereit = f.ohneRueckruf.isEmpty()
+                        w.laufen()
+                    }
+                    Rueckrufschritt.LAUF_BEREIT -> {
+                        f.bereit = true
+                        w.laufen()
+                    }
+                    Rueckrufschritt.RUECKRUF -> f.ohneRueckruf.firstOrNull()?.let(f.ohneRueckruf::remove)
+                    Rueckrufschritt.WARTEN -> welt.uhr.weiter(5_000L)
+                    Rueckrufschritt.SPERREN -> f.gesperrt = !f.gesperrt
+                }
+            }
+            f.ohneRueckruf.clear()
+            f.bereit = true
+            w.laufen()
+            welt.uhr.weiter(30_000L)
+            w.laufen()
+            assertTrue(welt.ereignisse.isEmpty()) { "Fehlalarm: ${welt.ereignisse} ($arten, $schritte)" }
+            val g = checkNotNull(welt.linien.g.von(Waechter.WLAN_SICHERHEIT))
+            assertTrue(WlanWaechter.sitzungen(g).all { it.grund == Wlanohnemeldung.GRUNDLINIE }) { "$arten $schritte" }
         }
     }
 

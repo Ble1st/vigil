@@ -26,6 +26,7 @@
     <string name="w_rf_aus">Call forwarding off</string>
     <string name="w_rf_unbekannt">Call forwarding not known yet</string>
     <string name="w_rf_neu_seit">new SIM since %1$s</string>
+    <string name="w_rf_inaktiv">SIM subscription no longer active (removed or replaced) – not counted in the state</string>
     <string name="w_rf_tun_titel">Check and delete</string>
     <string name="w_rf_grenzen_titel">Limits</string>
     <string name="w_rf_grenzen">The indicator only shows forwarding of all calls – not where to, and not conditional forwarding (when busy, unanswered or unreachable). Some networks do not report it or report it late. Switching it off only counts after 5 minutes of calm (networks briefly report “off” while registering). Vigil cannot delete a forwarding itself – only the short code or the Phone app can.</string>

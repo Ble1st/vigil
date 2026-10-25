@@ -26,6 +26,7 @@
     <string name="w_rf_aus">Rufumleitung aus</string>
     <string name="w_rf_unbekannt">Rufumleitung noch unbekannt</string>
     <string name="w_rf_neu_seit">neue SIM seit %1$s</string>
+    <string name="w_rf_inaktiv">SIM-Abo nicht mehr aktiv (entnommen oder ersetzt) – zählt nicht zum Zustand</string>
     <string name="w_rf_tun_titel">Prüfen und löschen</string>
     <string name="w_rf_grenzen_titel">Grenzen</string>
     <string name="w_rf_grenzen">Der Indikator zeigt nur die Umleitung aller Anrufe – nicht wohin, und nicht die bedingte Umleitung (bei besetzt, keine Antwort, nicht erreichbar). Manche Netze melden ihn nicht oder verspätet. Ein Ausschalten zählt erst nach 5 Minuten Ruhe (Netze melden beim Anmelden kurz „aus“). Vigil kann eine Umleitung nicht selbst löschen – das geht nur über die Kurzwahl oder die Telefon-App.</string>

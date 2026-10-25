@@ -320,6 +320,11 @@ class TestOberflaeche(
 
     override suspend fun gelesenSetzen(laufnummern: Set<Long>): Boolean = true.also { gelesenNr = laufnummern }
 
+    /** B-6 (1.1.1): entfernte Mitteilungen gelesener Meldungen (`null` = alle). */
+    val entfernt: MutableList<Set<String>?> = mutableListOf()
+
+    override suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = 0.also { entfernt += sachen }
+
     override suspend fun appslage(): Appslage? = apps
 
     override suspend fun eingabelage(): Eingabelage? = eingabe

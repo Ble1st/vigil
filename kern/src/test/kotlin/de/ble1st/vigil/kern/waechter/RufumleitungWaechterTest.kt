@@ -193,6 +193,62 @@ class RufumleitungWaechterTest {
         assertTrue("20" in g.bekannt)
     }
 
+    private fun linie(): Grundlinie = checkNotNull(welt.linien.g.von(Waechter.RUFUMLEITUNG))
+
+    /**
+     * **B-3 (Feature-Test 1, 1.1.1):** ein abgemeldetes oder ersetztes SIM-Abo blieb mit Indikator „an“ in der
+     * Grundlinie und hielt „Rufumleitung an (n SIM)“. Jetzt fällt es aus dem Zustand (und aus der Wochenzeile, B-2),
+     * bleibt aber gemerkt: kommt es wieder, gilt sein Zustand – weder „neue SIM“ noch „an“ ohne Übergang.
+     */
+    @Test
+    fun `B-3 nicht mehr aktives Abo - faellt aus dem Zustand, bleibt gemerkt, kommt ohne Fehlalarm wieder`() {
+        w.laufen()
+        abos = listOf(abo("1", 0, false), abo("9", 1, true))
+        w.laufen()
+        assertEquals(1, an().size)
+        assertEquals(setOf("9"), linie().gemeldet)
+        assertEquals("Rufumleitung an: SIM-Slot 2", RufumleitungWaechter.wochenzeile(linie()))
+        // Die SIM ist weg: nicht mehr im Zustand, aber gemerkt (Zusatz nur beim inaktiven Abo).
+        abos = listOf(abo("1", 0, false))
+        assertEquals(0, w.laufen().ereignisse)
+        assertTrue(linie().gemeldet.isEmpty())
+        assertNull(RufumleitungWaechter.wochenzeile(linie()))
+        val weg = linie().namen.getValue("9")
+        assertTrue(weg.endsWith("|a=0"), weg)
+        val m = checkNotNull(Rufmerkmal.lesen(weg))
+        assertFalse(m.aktiv)
+        assertEquals(true, m.umleitung)
+        assertFalse(m.an)
+        assertEquals("s=0|u=0|n=", linie().namen.getValue("1"))
+        // Sie kommt wieder, die Umleitung ist noch an: kein Fehlalarm, wieder im Zustand.
+        abos = listOf(abo("1", 0, false), abo("9", 1, true))
+        assertEquals(0, w.laufen().ereignisse)
+        assertEquals(setOf("9"), linie().gemeldet)
+        assertTrue(checkNotNull(Rufmerkmal.lesen(linie().namen.getValue("9"))).aktiv)
+        // Beim Start ist die Abo-Liste kurz leer: alles inaktiv, danach wieder da – still.
+        abos = emptyList()
+        w.laufen()
+        abos = listOf(abo("1", 0, false), abo("9", 1, true))
+        assertEquals(0, w.laufen().ereignisse)
+        assertEquals(1, an().size)
+        assertTrue(aus().isEmpty())
+        // Merkmal: ein Text aus 1.1.0 (ohne Zusatz) ist ein aktives Abo.
+        assertEquals(Rufmerkmal(1, true, 5L), Rufmerkmal.lesen("s=1|u=1|n=5"))
+        assertEquals(Rufmerkmal(1, true, 5L, aktiv = false), Rufmerkmal.lesen("s=1|u=1|n=5|a=0"))
+    }
+
+    /** **B-2 (1.1.1):** Wochenbericht-Zeile nur, solange eine Umleitung in einer aktiven SIM an ist. */
+    @Test
+    fun `B-2 Wochenzeile - nur bei eingeschalteter Umleitung in einer aktiven SIM`() {
+        assertNull(RufumleitungWaechter.wochenzeile(null))
+        abos = listOf(abo("1", 0, false), abo("2", 1, false))
+        w.laufen()
+        assertNull(RufumleitungWaechter.wochenzeile(linie()))
+        abos = listOf(abo("1", 0, true), abo("2", 1, true))
+        w.laufen()
+        assertEquals("Rufumleitung an: SIM-Slot 1, 2", RufumleitungWaechter.wochenzeile(linie()))
+    }
+
     @Test
     fun `Meldetexte - Titel, Was tun mit Kurzwahl, Detail mit Slot, keine Rufnummer`() {
         abos = listOf(abo("1", 0, true))

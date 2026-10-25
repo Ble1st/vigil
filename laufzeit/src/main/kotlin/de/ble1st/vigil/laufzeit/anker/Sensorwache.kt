@@ -38,6 +38,14 @@ import java.util.concurrent.atomic.AtomicLong
  * dem Strang. Die nächste Schwelle (3 s, 15 s, 2 min) merkt der Wächter über [vormerken] als **einmaligen**
  * Zeitgeber vor (der früheste Termin gewinnt). Gespeichert wird hier nur im Speicher, nie ein Inhalt.
  *
+ * **I-1 (Feature-Test 1, 1.1.1): Bereitschaft der Kamera.** Die ersten Kamera-Rückrufe (der Ist je Kamera) stellt
+ * Android erst **nach** `registerAvailabilityCallback` über den Hauptfaden zu – der Lauf, der die Wache anmeldet, sah
+ * bisher immer „Kamera frei“: im Erstlauf wäre eine schon belegte Kamera nicht Teil der Grundlinie, nach einem
+ * Prozess-Neustart endete eine offene Kamera-Sitzung vorzeitig. Jetzt ist die Kamera erst [Sensorbelegung.bereit],
+ * wenn jede Kamera aus `cameraIdList` (bei der Anmeldung, ohne Recht) ihren ersten Rückruf hatte – ohne lesbare Liste
+ * nach [KAMERA_FENSTER_MS], spätestens nach [KAMERA_HOECHSTENS_MS]; der Nachlauf kommt als einmaliger Zeitgeber. Das
+ * Mikrofon liest seinen Ist synchron (`getActiveRecordingConfigurations`) und ist sofort bereit.
+ *
  * **Lebensdauer:** wie die Rufumleitungswache Teil der Dienste des Prozesses (den hält der Prozessanker am Leben);
  * angemeldet beim ersten Wächterlauf (Betriebsstart-Schritt „Wächter“; [stand] → [sicherstellen]). [abmelden] meldet
  * beide Rückrufe ab und vergisst den Stand; ein neues [sicherstellen] beginnt mit einer frischen Grundlinie (kein
@@ -66,6 +74,13 @@ class Sensorwache(
     private val gesehen = HashSet<String>()
     private val ausrichtung = HashMap<String, Aufnahmequelle>()
     private var kamera: Sensorbelegung? = null
+
+    /** I-1: Kameras laut `cameraIdList` bei der Anmeldung (`null` = nicht lesbar), Anmeldezeit, Bereitschaft. */
+    private var kamerasErwartet: Set<String>? = null
+    private var kameraAngemeldetLaufMs = 0L
+    private var kameraBereitSeit = false
+    private var kameraBereitGeliefert = false
+    private var anmeldung = 0L
 
     private var aufnahmen: List<AudioRecordingConfiguration> = emptyList()
     private var mikrofon: Sensorbelegung? = null
@@ -102,6 +117,8 @@ class Sensorwache(
         audioRueckruf = null
         belegteKameras.clear()
         gesehen.clear()
+        kamerasErwartet = null
+        anmeldung++
         aufnahmen = emptyList()
         kamera = null
         mikrofon = null
@@ -129,8 +146,10 @@ class Sensorwache(
         if (bildschirmAus == false) ausSeit = null
         // Etiketten erst hier (Strang): getCameraCharacteristics nie aus einem Rückruf heraus.
         val quellen = belegteKameras.map(::etikett).distinct().sorted()
+        val bereit = kameraBereit(jetzt)
+        if (bereit) kameraBereitGeliefert = true
         return Sensorlage(
-            kamera = kamera?.copy(quellen = quellen),
+            kamera = kamera?.copy(quellen = quellen, bereit = bereit),
             mikrofon = mikrofon,
             gesperrt = gesperrt,
             bildschirmAus = bildschirmAus,
@@ -186,7 +205,8 @@ class Sensorwache(
 
     /** Debug/Log: angemeldet, belegte Kameras, Aufnahmen, Sperrphase. */
     @Synchronized
-    override fun toString(): String = "Sensorwache(angemeldet=$angemeldet, kameras=${gesehen.sorted()}, " +
+    override fun toString(): String = "Sensorwache(angemeldet=$angemeldet, kameraBereit=$kameraBereitSeit, " +
+        "erwartet=${kamerasErwartet?.sorted()}, kameras=${gesehen.sorted()}, " +
         "belegt=$belegteKameras, aufnahmen=${aufnahmen.map { quelle(it.clientAudioSource) to it.isClientSilenced }}, " +
         "kamera=$kamera, mikrofon=$mikrofon, phaseSeit=$phaseSeit/$phaseBekannt, ausSeit=$ausSeit/$ausBekannt)"
 
@@ -213,10 +233,18 @@ class Sensorwache(
             override fun onCameraAvailable(cameraId: String) = kameraWechsel(cameraId, belegt = false)
         }
         kamera = Sensorbelegung(false, jetzt, bekannt = false)
+        // I-1: welche Kameras einen ersten Rückruf schulden (ohne Recht lesbar; nicht lesbar ⇒ nur das Zeitfenster).
+        kamerasErwartet = runCatching { cm.cameraIdList.toSet() }.getOrNull()
+        kameraAngemeldetLaufMs = jetzt
+        kameraBereitSeit = false
+        kameraBereitGeliefert = false
         // Rückrufe über den Hauptfaden-Handler: Android stellt sie dann außerhalb seiner eigenen Sperre zu (mit
         // `Runnable::run` liefen sie unter ihr, während der Strang diese Wache hält – Verklemmungsgefahr).
         runCatching { cm.registerAvailabilityCallback(cb, Handler(Looper.getMainLooper())) }
-            .onSuccess { kameraRueckruf = cb }
+            .onSuccess {
+                kameraRueckruf = cb
+                nachlaufPlanen(++anmeldung)
+            }
             .onFailure {
                 kamera = null
                 Log.w(TAG, "Kamera anmelden: ${it.javaClass.simpleName}")
@@ -240,6 +268,34 @@ class Sensorwache(
             Log.w(TAG, "Mikrofon anmelden: ${it.javaClass.simpleName}")
         }
     }
+
+    /**
+     * I-1: die Kamera ist bereit, sobald jede erwartete Kamera ihren ersten Rückruf hatte; ohne lesbare Liste nach
+     * [KAMERA_FENSTER_MS], spätestens nach [KAMERA_HOECHSTENS_MS]. Einmal bereit, bleibt es bis zur nächsten Anmeldung.
+     */
+    private fun kameraBereit(jetzt: Long): Boolean {
+        if (kameraBereitSeit || kameraRueckruf == null) return true
+        val seit = jetzt - kameraAngemeldetLaufMs
+        val vollstaendig = kamerasErwartet?.let { gesehen.containsAll(it) }
+        kameraBereitSeit = seit >= KAMERA_HOECHSTENS_MS || vollstaendig == true ||
+            (vollstaendig == null && seit >= KAMERA_FENSTER_MS)
+        return kameraBereitSeit
+    }
+
+    /** I-1: der einmalige Nachlauf nach Fenster und Obergrenze, solange noch kein Lauf eine bereite Kamera bekam. */
+    private fun nachlaufPlanen(nr: Long) {
+        listOf(KAMERA_FENSTER_MS, KAMERA_HOECHSTENS_MS).forEach { ms ->
+            runCatching { planen(ms + NACHLAUF_ZUGABE_MS) { nachlauf(nr) } }
+        }
+    }
+
+    private fun nachlauf(nr: Long) {
+        if (!nachlaufNoetig(nr)) return
+        signal(Systemereignis(Signal.SENSOR, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
+    }
+
+    @Synchronized
+    private fun nachlaufNoetig(nr: Long): Boolean = nr == anmeldung && kameraRueckruf != null && !kameraBereitGeliefert
 
     /** Rückruf einer Kamera (Hauptfaden). Der erste je ID ist der Ist-Zustand (Grundlinie, kein Übergang). */
     @Synchronized
@@ -311,6 +367,15 @@ class Sensorwache(
     companion object {
         /** Ruhezeit vor dem Signal: mehrere Rückrufe (mehrere Kameras, Start einer Aufnahme) ergeben einen Lauf. */
         const val ENTPRELLUNG_MS: Long = 1_000L
+
+        /** I-1: ohne lesbare Kamera-Liste gilt die Kamera so lange nach der Anmeldung als noch nicht bereit. */
+        const val KAMERA_FENSTER_MS: Long = 1_000L
+
+        /** I-1: so lange wartet ein Lauf höchstens auf die ersten Kamera-Rückrufe. */
+        const val KAMERA_HOECHSTENS_MS: Long = 5_000L
+
+        /** I-1: Zugabe auf die Nachlauf-Zeitgeber. */
+        const val NACHLAUF_ZUGABE_MS: Long = 500L
         private const val TAG = "VigilSensor"
 
         /** `AudioRecordingConfiguration.getClientAudioSource()` → lesbares Etikett (nie die rohe Zahl). */

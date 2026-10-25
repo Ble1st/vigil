@@ -52,6 +52,7 @@
     <string name="w_bu_liste_titel">Recent displays and casts (baseline %1$s)</string>
     <string name="w_bu_liste_keine">No displays or casts stored (entries are kept for 30 days).</string>
     <string name="w_bu_zeile">%1$s · %2$s · %3$s</string>
+    <string name="w_bu_mindestens">at least %1$s</string>
     <string name="w_bu_laeuft">%1$s · ongoing</string>
     <string name="w_bu_gesperrt">while locked</string>
     <string name="w_bu_entsperrt">while unlocked</string>

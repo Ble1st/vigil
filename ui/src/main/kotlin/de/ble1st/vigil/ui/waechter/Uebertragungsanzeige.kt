@@ -118,7 +118,10 @@ fun UebertragungDetail(z: WaechterZustand, bestaetigen: (Waechter, String) -> Un
 private fun Zielzeile(s: Zielsitzung, aktiv: Boolean, vertrauen: (() -> Unit)?, laeuft: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = VigilAbstand.xs)) {
         val art = stringResource(Uebertragungstexte.art(s.art))
-        val kopf = stringResource(R.string.w_bu_zeile, zeit(s.beginnWandMs), art, SensorWaechter.dauer(s.sekunden))
+        // I-5 (1.1.1): über einen Geräteneustart nicht sicher bestimmbar ⇒ „mindestens …“.
+        val d = SensorWaechter.dauer(s.sekunden)
+        val dauer = if (s.mindestens) stringResource(R.string.w_bu_mindestens, d) else d
+        val kopf = stringResource(R.string.w_bu_zeile, zeit(s.beginnWandMs), art, dauer)
         val zeile = if (aktiv) stringResource(R.string.w_bu_laeuft, kopf) else kopf
         Text(zeile, style = MaterialTheme.typography.titleSmall)
         if (s.art != Displayart.AUFNAHME) {

@@ -18,10 +18,12 @@ import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
+import de.ble1st.vigil.kern.reaktion.Meldeausgang
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.melder.Benachrichtigungssprache
 import de.ble1st.vigil.laufzeit.melder.Kanaele
 import de.ble1st.vigil.laufzeit.melder.Melder
+import de.ble1st.vigil.laufzeit.melder.Mitteilungsgrenze
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -193,8 +195,104 @@ class MelderTest {
     @Test
     fun `ohne Benachrichtigungsrecht kein Posten, sondern Ausfall-Grund`() {
         shadowOf(nm).setNotificationsEnabled(false)
-        melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
+        val a = melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR)
         assertTrue(shadowOf(nm).allNotifications.isEmpty())
         assertEquals(listOf("Benachrichtigungen nicht erlaubt"), fehler)
+        // I-3 (1.1.1): ehrlich „nicht gezeigt“ statt „ausgeführt“.
+        assertEquals(Meldeausgang.NichtGezeigt("Benachrichtigungen nicht erlaubt"), a)
+    }
+
+    /** Eine Warnung (eigene Sache je [i]) bzw. eine Gefahr. */
+    private fun warnung(i: Int) =
+        Ereignis(Ereignisart.SOLL_ABWEICHUNG, 1L, 2L, "Soll-Abgleich", mapOf(IDS to "id_$i"), Meldestufe.WARNUNG)
+
+    private fun gefahr(i: Int) =
+        Ereignis(Ereignisart.PROTOKOLL_BRUCH, 1L, 2L, "Soll-Abgleich", mapOf(BEFUND to "Zeile $i"), Meldestufe.GEFAHR)
+
+    private fun aktiv() = nm.activeNotifications.toList()
+
+    private fun art(n: Notification) = n.extras.getString("de.ble1st.vigil.extra.MITTEILUNG_ART")
+
+    private fun sachen() =
+        aktiv().mapNotNull { it.notification.extras.getString("de.ble1st.vigil.extra.MITTEILUNG_SACHE") }
+
+    /**
+     * **I-3 (Feature-Test 1, 1.1.1):** Android verwirft ab 50 aktiven Mitteilungen einer App jede neue still. Vigil
+     * hält die Zahl unter der Grenze: ältere Warnungen weichen in die Sammelmitteilung ihres Kanals (mit Anzahl), jede
+     * neue Meldung wird gezeigt, „Gezeigt“ ist ehrlich.
+     */
+    @Test
+    fun `I-3 Grenze - hoechstens 40 aktiv, aeltere Warnungen in der Sammelmitteilung, jede neue gezeigt`() {
+        Kanaele.anlegen(app)
+        val ausgaenge = (1..60).map { melder.melden(warnung(it), Meldestufe.WARNUNG) }
+        assertTrue(ausgaenge.all { it == Meldeausgang.Gezeigt })
+        val a = aktiv()
+        assertTrue("${a.size}", a.size <= Mitteilungsgrenze.HOECHSTENS)
+        val sammel = a.single { art(it.notification) == "sammel" }
+        assertEquals("warnungen", sammel.notification.channelId)
+        val zusammengefasst = sammel.notification.extras.getInt("de.ble1st.vigil.extra.MITTEILUNG_ANZAHL")
+        assertEquals(60 - (a.size - 1), zusammengefasst)
+        assertEquals(
+            "Ältere Mitteilungen zusammengefasst: $zusammengefasst. Alle Meldungen stehen in Vigil unter „Meldungen“.",
+            sammel.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
+        // Die jüngste Warnung ist gezeigt, die älteste gewichen.
+        assertTrue(warnung(60).schluessel in sachen())
+        assertTrue(warnung(1).schluessel !in sachen())
+        assertTrue(fehler.isEmpty())
+        // „Alle gelesen“ (B-6): alle Meldungs-Mitteilungen samt Sammelmitteilung weg.
+        assertEquals(a.size, melder.entfernen(null))
+        assertTrue(aktiv().isEmpty())
+    }
+
+    @Test
+    fun `I-3 Gefahr geht nie verloren - Warnungen weichen zuerst, alle Gefahr-Mitteilungen bleiben`() {
+        Kanaele.anlegen(app)
+        (1..30).forEach { melder.melden(gefahr(it), Meldestufe.GEFAHR) }
+        (1..30).forEach { melder.melden(warnung(it), Meldestufe.WARNUNG) }
+        (31..35).forEach { assertEquals(Meldeausgang.Gezeigt, melder.melden(gefahr(it), Meldestufe.GEFAHR)) }
+        val a = aktiv()
+        assertTrue("${a.size}", a.size <= Mitteilungsgrenze.HOECHSTENS)
+        assertEquals(35, a.count { it.notification.channelId == "gefahr" && art(it.notification) == "meldung" })
+        assertTrue(a.any { art(it.notification) == "sammel" && it.notification.channelId == "warnungen" })
+    }
+
+    /**
+     * **B-6 (Feature-Test 1, 1.1.1):** Vigil-Mitteilungen sind wegwischbar (`setAutoCancel`, kein `ongoing`, kein
+     * `FLAG_NO_CLEAR`); „Gelesen“ bzw. „Alle gelesen“ auf der Seite „Meldungen“ entfernt die zugehörigen.
+     */
+    @Test
+    fun `B-6 wegwischbar, Gelesen entfernt die Mitteilung der Meldung, Alle gelesen alle Meldungen samt Sammel`() {
+        Kanaele.anlegen(app)
+        val e = warnung(1)
+        melder.melden(e, Meldestufe.WARNUNG)
+        melder.melden(warnung(2), Meldestufe.WARNUNG)
+        melder.ausfall(Waechterbefund(Waechter.SOLL_ABGLEICH.titel, Befundart.AUSFALL, "Gerät nicht lesbar", 1L, 2L))
+        melder.berichten("Wochenbericht", "ruhig", Meldeziel.WOCHENBERICHT)
+        aktiv().forEach { sbn ->
+            val f = sbn.notification.flags
+            assertEquals(0, f and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR))
+            assertTrue(f and Notification.FLAG_AUTO_CANCEL != 0)
+        }
+        assertEquals(1, melder.entfernen(setOf(e.schluessel)))
+        assertEquals(3, aktiv().size)
+        assertTrue(e.schluessel !in sachen())
+        assertEquals(1, melder.entfernen(null))
+        assertEquals(setOf("ausfall", "bericht"), aktiv().mapNotNull { art(it.notification) }.toSet())
+    }
+
+    @Test
+    fun `I-3 stummer Kanal und HINWEIS - ehrlicher Ausgang`() {
+        nm.createNotificationChannel(
+            android.app.NotificationChannel("gefahr", "Gefahr", NotificationManager.IMPORTANCE_NONE),
+        )
+        Kanaele.anlegen(app)
+        assertEquals(
+            Meldeausgang.NichtGezeigt("Kanal gefahr stummgeschaltet"),
+            melder.melden(ereignis(Ereignisart.PROTOKOLL_BRUCH), Meldestufe.GEFAHR),
+        )
+        val hinweis = melder.melden(ereignis(Ereignisart.BILDSCHIRM_AUS), Meldestufe.HINWEIS)
+        assertEquals(Meldeausgang.OhneMitteilung, hinweis)
+        assertEquals(Meldeausgang.Gezeigt, melder.melden(ereignis(Ereignisart.SOLL_ABWEICHUNG), Meldestufe.WARNUNG))
     }
 }
