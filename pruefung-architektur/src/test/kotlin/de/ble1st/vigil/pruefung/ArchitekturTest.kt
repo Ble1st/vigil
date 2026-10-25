@@ -328,7 +328,7 @@ class ArchitekturTest {
     @Test
     fun `jede Ereignisart hat einen Produktionserzeuger`() {
         assertTrue(OFFEN.isEmpty()) { "OFFEN muss leer sein: $OFFEN" }
-        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "36 Ereignisarten erwartet: ${ereignisarten().size}" }
+        assertTrue(ereignisarten().size == ANZAHL_ARTEN) { "38 Ereignisarten erwartet: ${ereignisarten().size}" }
         erwarteLeer("jede Ereignisart mit Produktionserzeuger (Plan §6.4 Regel 4)", ohneErzeuger(ereignisarten()))
     }
 
@@ -481,7 +481,7 @@ class ArchitekturTest {
 
     /**
      * Erzeuger-Regel vollständig (M4-DoD, M5): jede Art hat einen Produktionserzeuger ([ERZEUGT]), keine steht mehr in
-     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 36 Arten** ab (K-B,
+     * [OFFEN], und der Debug-Simulator (`Simulator.kt` + `SimulatorFremdhand.kt`) deckt **alle 38 Arten** ab (K-B,
      * K-C und die nur gezählten Zustandswechsel, M5 Dl. 4) – jede Art mit eigenem Fall `Ereignisart.X`.
      */
     @Test
@@ -676,7 +676,7 @@ class ArchitekturTest {
         const val TAG_TABELLE = "/kern/src/main/kotlin/de/ble1st/vigil/kern/waechter/Sicherheitsprotokoll.kt"
         const val BEOBACHTETER_TAG = "WIPE_FAILURE"
         const val MIN_BEGRUENDUNG = 20
-        const val ANZAHL_EREIGNISARTEN = 36
+        const val ANZAHL_EREIGNISARTEN = 38
 
         /**
          * Ereignisarten mit echtem Erzeuger: M4 Dl. 1 (Boot, Prozessanker, Soll-Abgleich, Kettenprüfung), M4 Dl. 2
@@ -700,6 +700,8 @@ class ArchitekturTest {
             "INSTALLER_AUFFAELLIG", "BLUETOOTH_KOPPLUNG", "TRACKER_NEU",
             // F-Rufumleitung (1.1.0): kern/waechter/RufumleitungWaechter
             "RUFUMLEITUNG_AN", "RUFUMLEITUNG_AUS",
+            // F-Eingriffswerkzeuge (1.1.0): kern/waechter/EingriffWaechter
+            "EINGRIFFSWERKZEUG", "EINGRIFF_INDIZ",
         )
 
         /** Die 20 K-B-Arten (Plan §5.1, §5.4) – M4 vollständig. */
@@ -722,9 +724,9 @@ class ArchitekturTest {
         /** Bezeichner des Debug-Simulators (Klasse, Seite). */
         val SIMULATOR = Regex("\\bSimulator\\w*\\b")
 
-        /** Seit M5 Dl. 3 leer: alle Arten haben einen Produktionserzeuger (seit 1.1.0: 36). */
+        /** Seit M5 Dl. 3 leer: alle Arten haben einen Produktionserzeuger (seit 1.1.0: 38). */
         val OFFEN: List<String> = emptyList()
-        const val ANZAHL_ARTEN = 36
+        const val ANZAHL_ARTEN = 38
         const val ANZAHL_ALARME = 5
         const val ALARM_DATEI = "/kern/src/main/kotlin/de/ble1st/vigil/kern/automatik/Automatik.kt"
         const val OFFLINE_CODE = 4207

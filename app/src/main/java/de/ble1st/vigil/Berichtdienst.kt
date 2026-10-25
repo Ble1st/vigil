@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
+import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.Waechter
 
 /**
@@ -72,7 +73,12 @@ class Berichtdienst(private val d: Dienste) {
         return Wochenberichte.erstellen(zeilen, f)
     }
 
-    /** Offene Ausfälle aus der Wächter-Gesundheit und der Ausweg-Zustand (#67) als Befunde. */
+    /**
+     * Offene Ausfälle aus der Wächter-Gesundheit, der Ausweg-Zustand (#67) und – **F-Eingriffswerkzeuge (1.1.0)** – die
+     * offenen Befunde des Wächters Eingriffswerkzeuge als Befunde. Die Eingriffs-Zeile steht in **jedem** Bericht,
+     * solange ein Befund offen ist (nicht nur in der Woche, in der er auftauchte): ein Root-Werkzeug ist kein Ereignis
+     * der Woche, sondern ein Zustand des Geräts.
+     */
     private fun waechterbefunde(): List<Waechterbefund> {
         val g = runCatching { d.gesundheit.stand() }.getOrNull() ?: return emptyList()
         val jetzt = d.uhr.wandMs()
@@ -80,7 +86,10 @@ class Berichtdienst(private val d: Dienste) {
             val e = g.von(w)
             e.ausfall?.let { Waechterbefund(w.titel, Befundart.AUSFALL, it, e.ausfallSeitWandMs ?: jetzt, 0) }
         }
-        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt))
+        val eingriff = runCatching { d.daten.grundlinien.lesen().von(Waechter.EINGRIFFSWERKZEUGE) }.getOrNull()
+            ?.let(EingriffWaechter::wochenzeile)
+            ?.let { Waechterbefund(Waechter.EINGRIFFSWERKZEUGE.titel, Befundart.ZUSTAND, it, jetzt, 0) }
+        return ausfaelle + listOfNotNull(d.auswege.zustandsbefund(jetzt), eingriff)
     }
 
     companion object {

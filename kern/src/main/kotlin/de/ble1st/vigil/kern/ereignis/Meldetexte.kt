@@ -232,6 +232,18 @@ object Meldetexte {
                 "Nichts zu tun, wenn du die Umleitung selbst ausgeschaltet hast.",
                 n[SLOT]?.let { "SIM-Slot $it" },
             )
+            Ereignisart.EINGRIFFSWERKZEUG -> Meldetext(
+                "Eingriffswerkzeug: $name",
+                "$app ${n[BEFUND] ?: "ist ein Werkzeug für Eingriffe in das laufende System"}.",
+                EINGRIFF_TUN,
+                detail,
+            )
+            Ereignisart.EINGRIFF_INDIZ -> Meldetext(
+                "Anzeichen für verändertes System",
+                "${n[BEFUND] ?: "Der Systembau deutet auf ein verändertes System hin"}.",
+                EINGRIFF_INDIZ_TUN,
+                detail,
+            )
         }
     }
 
@@ -310,6 +322,20 @@ object Meldetexte {
     }
 
     private const val TRENNER = " · "
+
+    /**
+     * F-Eingriffswerkzeuge (1.1.0): ein Root-/Hooking-Werkzeug sieht in jede App und kann Vigils Schutz umgehen –
+     * entfernen, im Zweifel neu aufsetzen; wer es bewusst nutzt, vertraut ihm in Vigil (mit PIN).
+     */
+    private const val EINGRIFF_TUN: String = "Kennst du die App nicht: deinstallieren (Einstellungen → Apps) und " +
+        "das Gerät prüfen – ein Root- oder Hooking-Werkzeug kann in jede App sehen und Vigils Schutz umgehen; im " +
+        "Zweifel Gerät zurücksetzen und den Bootloader sperren. Nutzt du das Werkzeug bewusst (Entwicklung, " +
+        "Test): in Vigil unter Wächter → Eingriffswerkzeuge vertrauen (mit PIN)."
+
+    /** F-Eingriffswerkzeuge (1.1.0): Anzeichen im Systembau – Hersteller-Firmware, Boot-Integrität. */
+    private const val EINGRIFF_INDIZ_TUN: String = "Hast du kein eigenes System aufgespielt: Hersteller-Firmware " +
+        "neu aufspielen lassen und in Vigil die Boot-Integrität prüfen. Ist es Absicht (eigenes System, " +
+        "Testgerät): in Vigil unter Wächter → Eingriffswerkzeuge vertrauen (mit PIN)."
 
     /**
      * F-Rufumleitung (1.1.0): prüfen mit `*#21#` (unbedingte Umleitung, zeigt auch das Ziel), löschen mit `##21#`;

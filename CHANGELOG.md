@@ -86,6 +86,54 @@ Teilbericht mit Begründungen, Grenzen und Prüfanweisungen: `docs/changelog-tei
   Zustand, Reaktionen, englische Detailseite/Meldung/Zustandszeilen/Wochenbericht), Erzeuger-/Nutzlast-Proben,
   Architektur-Zähler 36, `EreignisTest`, `M5SeitenTest`.
 
+### Funktion „Eingriffswerkzeuge erkennen“ (Vorschlag Nr. 15) – neuer Wächter `EINGRIFFSWERKZEUGE`
+
+Teilbericht mit Begründungen, Grenzen und Prüfanweisungen: `docs/changelog-teile/1.1.0-eingriffswerkzeuge.md`. Am
+Emulator **noch nicht** geprüft; echter Auslöser dort ist die neue Test-APK `testapk-eingriff.apk`.
+
+- **Zweck:** die Boot-Integrität prüft die Startkette; der neue Wächter sucht die Werkzeuge, mit denen ein System
+  **nach** dem Start verändert wird – Root-Verwaltungen (Magisk, KernelSU, APatch …), Hooking-Rahmen (LSPosed, Xposed
+  …) und ihre Module, das Frida-Gadget in Apps, mit LSPatch umgebaute Apps – sowie Anzeichen im Systembau. Nur mit
+  dem, was jede App lesen darf: Paketname (feste Liste, 17 Einträge mit Quelle im KDoc), Schlüssel der
+  Manifest-Metadaten (`xposedmodule`/`xposedminversion`/`xposeddescription`), **Namen** im Zip-Zentralverzeichnis der
+  Basis- und Split-APKs (`lib/<abi>/libfrida-gadget*.so`, `assets/xposed_init`, `META-INF/xposed/`,
+  `assets/lspatch/`), `Build.TAGS`/`Build.TYPE`. **Kein Netz** (keine Portabfrage, auch nicht localhost), **kein
+  Root-Befehl**, keine Dateiprobe im System (SELinux-Lärm auf `userdebug`, bei getarntem Root wirkungslos).
+- **Zwei neue Ereignisarten (36 → 38, Nutzerauftrag 25.10.2026):** `EINGRIFFSWERKZEUG` (GEFAHR, Pflicht/Entprellung
+  `paket` + `befund`, je Befund ein Ereignis) und `EINGRIFF_INDIZ` (WARNUNG, `befund`; Test-/Entwicklerschlüssel,
+  `userdebug`/`eng`). Reaktionen Standard **nur Melden**; wählbar beim Werkzeug die volle Menge **mit** Paket
+  (Pausieren, Rechte entziehen über den Paketpfad), beim Anzeichen die Grundmenge.
+- **Grundlinie (TOFU)** beim ersten Lauf ohne Ereignis, aber sichtbar (Zustand GEFAHR „n Apps mit offenem Befund“ bzw.
+  WARNUNG „Anzeichen für verändertes System“, Zustandszeilen, Detailseite, Wochenbericht). Danach meldet jeder Befund
+  **einmal** (Merkmal je App `k|s|b|m|v|t|i` in `waechter/grundlinien.json`, vor den Ereignissen geschrieben) – keine
+  Doppelmeldung nach Neustart oder Update (Eigenschaftstest). Geprüft werden nur neue/geänderte Nutzer-Apps
+  (`lastUpdateTime` + Signaturdigest wie beim Tracker-Scan), höchstens 5 s je Lauf, Rest nach 60 s; Apps der ersten
+  Inventur melden nie, ein Update beendet die Inventur. System-Apps nur am Paketnamen. Nicht lesbar ⇒ „nicht prüfbar“.
+- **Vertrauen je App mit PIN** („Als Werkzeug vertrauen“, `Dienste.eintragBestaetigen` → `bestaetigen`), gebunden an
+  die jetzigen Befunde und das Signaturzertifikat – ein neuer Befund oder ein anderer Herausgeber meldet wieder; der
+  Systembau lässt sich ebenso vertrauen (gilt über Systemupdates).
+- **Tracker-Scan geprüft, nicht mitgenutzt:** er streamt DEX-Inhalte mit 10-s-Budget, überspringt große/kaputte DEX
+  und hätte für den Bestand nach dem Update keine Daten – GEFAHR soll nicht hinter seinem Rückstand warten. Gemeinsam
+  bleiben App-Leser, APK-Dateien, Prüfschlüssel und das Budget-/Fortsetzungsmuster; der eigene Durchlauf liest nur
+  Namen (Millisekunden je APK). Auslöser: Paket neu/ersetzt (vor dem Tracker-Scan), entfernt, Dienststart, 6-h-Lauf.
+- **Oberfläche:** Wächter „Eingriffswerkzeuge“ (K-B, jede Stufe), Detailseite mit offenen Befunden je App/Systembau
+  und Knopf „Als Werkzeug vertrauen (mit PIN)“, vertrauten Werkzeugen, Prüfstand, „Was tun“ und „Grenzen“ (u. a.: „Ein
+  versteckter frida-server oder ein gut getarntes Root (z. B. Magisk mit DenyList/Zygisk-Tarnung) ist für eine App
+  nicht erkennbar; auf einem Gerät mit gesperrtem Bootloader setzt Root praktisch einen Boot-Befund voraus – siehe
+  Boot-Integrität.“; versteckter Magisk-Manager ohne robustes Merkmal). Texte de/en (`strings_eingriff.xml`,
+  Kern-Vorlagen), Wochenbericht-Zeile „Zustand – Eingriffswerkzeuge: Offene Befunde: n (…)“ in jedem Bericht, solange
+  offen (`Berichtdienst`). Referenzbilder `waechter_eingriff_*`.
+- **Test-APK:** `:testapk` mit neuem Bautyp `eingriff` (`de.ble1st.vigil.testapp.eingriff`, Textattrappen eines
+  Xposed-Moduls und eines Frida-Gadgets, kein Code), gebaut im Gate (`:testapk:assembleEingriff`, `tools/pruefen.sh`) –
+  `testapk/build/outputs/apk/eingriff/testapk-eingriff.apk`.
+- **Debug (nur Debug-Build):** `eingriff_test [--es befund <B>] [--es paket <p>] [--es tags <t>] [--es typ <t>]`,
+  `eingriff_pruefen --es paket <p>`, `eingriff_lesen`, `eingriff_vertrauen --es paket <p|@system>`; Simulator-Fälle
+  `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`.
+- **Kein neues Recht.** `PRIVACY.md` nachgezogen (gelesen nur Namen, gespeichert nur Befund-Kürzel und Prüfstand).
+- **Tests:** `EingriffWaechterTest` (`:kern`, 16 Fälle inkl. Eigenschaft), `ApkEingriffsprueferTest` (`:waechter`),
+  `EingriffTest` (`:ui`: Bilder, Vertrauen-Knopf, Zustand, Reaktionen, englische Detailseite/Meldungen/Zustandszeilen/
+  Wochenbericht), Nutzlast-Proben, Architektur-Zähler 38, `EreignisTest`, `MeldetexteTest`, `M5SeitenTest`.
+
 ## 1.0.9 – Befunde Emulator-Nachtest 5 24.10.2026 (G-1…G-3) behoben, Listentrenner, freie Erzeuger-Texte und Kongruenz (versionCode 31) – 24.10.2026
 
 Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-24.md`, Abschnitt „Nachtest 5 (1.0.8)“ (API 35). Letzter

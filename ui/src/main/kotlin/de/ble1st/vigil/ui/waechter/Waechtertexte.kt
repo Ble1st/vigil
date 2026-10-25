@@ -58,5 +58,6 @@ object Waechtertexte {
         Waechter.BLUETOOTH_KOPPLUNG -> R.string.w_b_bluetooth_kopplung
         Waechter.TRACKER_SCAN -> R.string.w_b_tracker_scan
         Waechter.RUFUMLEITUNG -> R.string.w_b_rufumleitung
+        Waechter.EINGRIFFSWERKZEUGE -> R.string.w_b_eingriffswerkzeuge
     }
 }

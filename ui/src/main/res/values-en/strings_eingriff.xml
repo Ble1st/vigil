@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Eingriffswerkzeuge (1.1.0): tampering tools watchdog, alerts, detail. -->
+<resources>
+    <string name="kt_w_eingriffswerkzeuge">Tampering tools</string>
+    <string name="w_b_eingriffswerkzeuge">Looks for tools that change an Android system after it has started: root managers (Magisk, KernelSU, APatch), hooking frameworks (LSPosed, Xposed) and their modules, the Frida gadget inside apps and apps rebuilt with LSPatch. Vigil checks package names, manifest entries and the table of contents of the APKs – without network access and without any root command; only new or changed apps, at start, after every installation and every 6 hours. A finding in an app is a danger, test keys or a developer build of the system a warning. What is already there when the watchdog starts is not reported, but shown. Complements boot integrity (start chain) with the runtime side.</string>
+    <string name="kt_mt_eingriffswerkzeug">Tampering tool: %1$s</string>
+    <string name="kt_mt_eingriff_indiz">Sign of a modified system</string>
+    <string name="ea_eingriffswerkzeug">Tampering tool found</string>
+    <string name="ea_eingriff_indiz">Sign of a modified system</string>
+    <string name="mx_eingriffswerkzeug">is a tool for interfering with the running system</string>
+    <string name="mx_eingriff_indiz">The system build points to a modified system</string>
+    <string name="mx_tun_eingriffswerkzeug">If you do not know the app: uninstall it (Settings → Apps) and check the device – a root or hooking tool can look into every app and bypass the protection of Vigil; if in doubt, reset the device and lock the bootloader. If you use the tool on purpose (development, testing): trust it in Vigil under Watchdogs → Tampering tools (with PIN).</string>
+    <string name="mx_tun_eingriff_indiz">If you did not install a custom system: have the manufacturer firmware reinstalled and check boot integrity in Vigil. If it is intended (custom system, test device): trust it in Vigil under Watchdogs → Tampering tools (with PIN).</string>
+    <string name="kt_eb_root">is a root manager (Magisk, KernelSU, APatch or similar)</string>
+    <string name="kt_eb_hook">is the manager of a hooking framework (LSPosed, Xposed or similar)</string>
+    <string name="kt_eb_xposed">is an Xposed/LSPosed module and can interfere with other apps</string>
+    <string name="kt_eb_frida">contains the Frida gadget (a tool for interfering at runtime)</string>
+    <string name="kt_eb_lspatch">has been rebuilt with LSPatch (embedded hooking framework)</string>
+    <string name="kt_eb_test_keys">The system is signed with test or developer keys (test-keys/dev-keys)</string>
+    <string name="kt_eb_entwicklerbau">The system is a developer build (userdebug/eng) – root via adb is possible there</string>
+    <string name="kt_et_root">Root manager</string>
+    <string name="kt_et_hook">Hooking manager</string>
+    <string name="kt_et_xposed">Xposed module</string>
+    <string name="kt_et_frida">Frida gadget</string>
+    <string name="kt_et_lspatch">LSPatch rebuild</string>
+    <string name="kt_et_test_keys">Test keys</string>
+    <string name="kt_et_entwicklerbau">Developer build</string>
+    <plurals name="w_zustand_ew_offen">
+        <item quantity="one">%1$d app with an open finding</item>
+        <item quantity="other">%1$d apps with open findings</item>
+    </plurals>
+    <string name="w_zustand_ew_system">sign of a modified system</string>
+    <string name="w_zustand_ew_laeuft">check running (%1$d pending)</string>
+    <plurals name="w_zustand_ew_ungeprueft">
+        <item quantity="one">%1$d app not checkable</item>
+        <item quantity="other">%1$d apps not checkable</item>
+    </plurals>
+    <plurals name="w_zustand_ew_keine">
+        <item quantity="one">no tampering tools (%1$d app)</item>
+        <item quantity="other">no tampering tools (%1$d apps)</item>
+    </plurals>
+    <string name="w_ew_systembau">System build</string>
+    <string name="w_ew_offen_titel">Open findings</string>
+    <string name="w_ew_offen_keine">No open findings.</string>
+    <string name="w_ew_vertrauen">Trust as a tool (with PIN)</string>
+    <string name="w_ew_vertrauen_hinweis">Only trust a tool you use on purpose (development, testing). The trust covers the current findings and the current signature of the app – a new finding or a different publisher is reported again.</string>
+    <string name="w_ew_vertraut_titel">Trusted tools</string>
+    <string name="w_ew_vertraut_eintrag">%1$s – %2$s</string>
+    <string name="w_ew_vertraut_ok">Trusted as a tool.</string>
+    <string name="w_ew_pruefung_titel">Checks (baseline %1$s)</string>
+    <string name="w_ew_pruefung">Apps checked: %1$d · pending: %2$d · not checkable: %3$d</string>
+    <plurals name="w_ew_liste">
+        <item quantity="one">Fixed list: %1$d known root or hooking manager (no import, no network)</item>
+        <item quantity="other">Fixed list: %1$d known root and hooking managers (no import, no network)</item>
+    </plurals>
+    <string name="w_ew_tun_titel">What to do</string>
+    <string name="w_ew_grenzen_titel">Limits</string>
+    <string name="w_ew_grenzen">A hidden frida-server or well-disguised root (for example Magisk with DenyList/Zygisk hiding) cannot be detected by an app; on a device with a locked bootloader, root practically requires a boot finding – see Boot integrity. Equally invisible are a hidden Magisk manager (random package name and name), tools that fake the package list for apps (for example Hide My Applist), a renamed Frida gadget and code that is only loaded at runtime. Vigil checks system apps by package name only. A finding means “tool present”, not “active”.</string>
+</resources>

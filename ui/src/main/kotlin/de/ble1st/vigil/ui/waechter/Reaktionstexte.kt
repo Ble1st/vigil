@@ -99,6 +99,8 @@ object Reaktionstexte {
         Ereignisart.TRACKER_NEU -> R.string.ea_tracker_neu
         Ereignisart.RUFUMLEITUNG_AN -> R.string.ea_rufumleitung_an
         Ereignisart.RUFUMLEITUNG_AUS -> R.string.ea_rufumleitung_aus
+        Ereignisart.EINGRIFFSWERKZEUG -> R.string.ea_eingriffswerkzeug
+        Ereignisart.EINGRIFF_INDIZ -> R.string.ea_eingriff_indiz
     }
 
     @StringRes

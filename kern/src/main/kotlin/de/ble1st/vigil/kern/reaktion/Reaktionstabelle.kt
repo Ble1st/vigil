@@ -12,6 +12,8 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart.BLUETOOTH_KOPPLUNG
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_AUS
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DATENTRAEGER_EIN
 import de.ble1st.vigil.kern.ereignis.Ereignisart.DISPLAYSPERRE_SCHWAECHER
+import de.ble1st.vigil.kern.ereignis.Ereignisart.EINGRIFFSWERKZEUG
+import de.ble1st.vigil.kern.ereignis.Ereignisart.EINGRIFF_INDIZ
 import de.ble1st.vigil.kern.ereignis.Ereignisart.ENTSPERRT
 import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCH
 import de.ble1st.vigil.kern.ereignis.Ereignisart.FEHLVERSUCHE_SCHWELLE
@@ -51,7 +53,7 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
 /**
  * Reaktionstabelle (Plan §4.3, E-13): je [Ereignisart] die **erlaubte Aktionsmenge** und die
  * **Standardbelegung**. Der Nutzer wählt innerhalb der erlaubten Menge (Auftrag `Reaktionswahl`, nur Oberfläche
- * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 36 Arten, Konsist-Regel 4).
+ * mit frischer PIN); jede Zeile steht hier ausdrücklich (`when` über alle 38 Arten, Konsist-Regel 4).
  *
  * Mengen:
  * * **Grundmenge** für jede Art außer der **Ausnahmeliste** [AUSNAHMEN_GRUNDMENGE]: `MELDEN`, `RICHTLINIE_EIN`,
@@ -73,6 +75,11 @@ import de.ble1st.vigil.kern.reaktion.Aktion.WLAN_AUS
  * * **F-Rufumleitung (1.1.0):** `RUFUMLEITUNG_AN` die volle Menge (ohne Paket), `RUFUMLEITUNG_AUS` (Hinweis) nur die
  *   Grundmenge; Standard beide nur Melden – die Abhilfe (Umleitung löschen) kann Vigil nicht selbst, Sperren oder
  *   Neustart helfen gegen eine Umleitung aus dem Netz nicht.
+ * * **F-Eingriffswerkzeuge (1.1.0):** `EINGRIFFSWERKZEUG` (GEFAHR, mit Paket) die volle Menge **mit** Paket –
+ *   Pausieren hält eine App mit Frida-Gadget oder ein Modul-Werkzeug an, Rechte entziehen begrenzt eine gehookte App;
+ *   `EINGRIFF_INDIZ` (Systembau, ohne Paket) nur die Grundmenge (Sperren/Neustart ändern den Systembau nicht).
+ *   Standard beide nur Melden: gegen ein aktives Root wirkt keine App-Reaktion (der Root-Dienst läuft unabhängig von
+ *   der Verwaltungs-App), und ein bewusst genutztes Entwicklerwerkzeug soll nicht ungefragt pausiert werden.
  *
  * Standard (Plan §4.3): `USB_BEI_SPERRE`, `FEHLVERSUCHE_SCHWELLE`, `NOTFALL_PIN` → Neustart (bei
  * `USB_BEI_SPERRE` nur mit Einzelschalter `forensik_schutz`), `SIM_ENTNOMMEN_GESPERRT` → Sperren, alle → Melden.
@@ -109,10 +116,11 @@ object Reaktionstabelle {
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET -> GRUND
         LEIHNUTZER -> NUR_SPUR
         // 16.10.2026: Herkunft und Tracker tragen ein Paket (Pausieren/Rechte wählbar), die Kopplung nicht.
-        INSTALLER_AUFFAELLIG, TRACKER_NEU -> MIT_PAKET
-        BLUETOOTH_KOPPLUNG -> VOLL
-        RUFUMLEITUNG_AN -> VOLL
-        RUFUMLEITUNG_AUS -> GRUND
+        // F-Eingriffswerkzeuge (1.1.0): das Werkzeug ist eine App (Pausieren/Rechte wählbar), das Anzeichen
+        // (Systembau, ohne Paket) nur die Grundmenge wie die Entwarnung der Rufumleitung.
+        INSTALLER_AUFFAELLIG, TRACKER_NEU, EINGRIFFSWERKZEUG -> MIT_PAKET
+        BLUETOOTH_KOPPLUNG, RUFUMLEITUNG_AN -> VOLL
+        RUFUMLEITUNG_AUS, EINGRIFF_INDIZ -> GRUND
     }
 
     /** Standardbelegung je Art (⊆ [erlaubt], nie leer). */
@@ -124,7 +132,7 @@ object Reaktionstabelle {
         DATENTRAEGER_EIN, DATENTRAEGER_AUS, UHR_VERSTELLT, SOLL_ABWEICHUNG, PROTOKOLL_BRUCH, FEHLVERSUCH,
         DISPLAYSPERRE_SCHWAECHER, BIOMETRIE_NEU, ABGESICHERTER_START, UNERWARTETER_NEUSTART, OFFLINE_SEIT,
         BILDSCHIRM_AUS, ENTSPERRT, GESTARTET, LEIHNUTZER, INSTALLER_AUFFAELLIG, BLUETOOTH_KOPPLUNG, TRACKER_NEU,
-        RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS,
+        RUFUMLEITUNG_AN, RUFUMLEITUNG_AUS, EINGRIFFSWERKZEUG, EINGRIFF_INDIZ,
         -> setOf(Reaktion(MELDEN))
     }
 

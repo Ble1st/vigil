@@ -188,4 +188,13 @@ enum class Waechter(val titel: String) {
      * Dienststart und 6 h; Recht `READ_PHONE_STATE` (selbst gewährt).
      */
     RUFUMLEITUNG("Rufumleitung"),
+
+    /**
+     * **F-Eingriffswerkzeuge (1.1.0):** Werkzeuge, mit denen das System **nach** dem Start verändert wird – Root- und
+     * Hooking-Verwaltungen (feste Paketliste), Xposed-/LSPosed-Module (Manifest-Metadaten, `META-INF/xposed/`),
+     * Frida-Gadget und LSPatch in APKs (Einträge des Zip-Verzeichnisses) ⇒ GEFAHR (`EINGRIFFSWERKZEUG`); Test-Schlüssel
+     * und Entwicklerbau des Systems ⇒ WARNUNG (`EINGRIFF_INDIZ`). Ergänzt die Boot-Integrität (Startkette) um die
+     * Laufzeit-Seite; kein Netz, keine Root-Befehle. TOFU-Grundlinie, Vertrauen je App mit PIN.
+     */
+    EINGRIFFSWERKZEUGE("Eingriffswerkzeuge"),
 }

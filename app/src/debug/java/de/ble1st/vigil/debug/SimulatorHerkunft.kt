@@ -3,6 +3,11 @@ package de.ble1st.vigil.debug
 import de.ble1st.vigil.kern.waechter.App
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
 import de.ble1st.vigil.kern.waechter.Bluetoothlage
+import de.ble1st.vigil.kern.waechter.EingriffWaechter
+import de.ble1st.vigil.kern.waechter.Eingriffsbefund
+import de.ble1st.vigil.kern.waechter.Eingriffsmerkmal
+import de.ble1st.vigil.kern.waechter.Eingriffsprobe
+import de.ble1st.vigil.kern.waechter.Eingriffsstatus
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Herkunftsmerkmal
@@ -15,6 +20,7 @@ import de.ble1st.vigil.kern.waechter.RufumleitungWaechter
 import de.ble1st.vigil.kern.waechter.Rufumleitungslage
 import de.ble1st.vigil.kern.waechter.Scanergebnis
 import de.ble1st.vigil.kern.waechter.Scanstatus
+import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.TrackerWaechter
 import de.ble1st.vigil.kern.waechter.Trackermerkmal
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -67,6 +73,23 @@ internal class SimulatorHerkunft(
         val seit = u.uhr.laufMs() - if (an) 0L else RufumleitungBewerter.ENTWARNUNG_MS
         val lage = Rufumleitungslage(listOf(Rufabo(ABO, 0, an, seit, bereit = true)), gesperrt = false)
         val b = RufumleitungWaechter({ lage }, u).laufen()
+        return "${b.text}; Ereignisse ${b.ereignisse}"
+    }
+
+    /**
+     * F-Eingriffswerkzeuge (1.1.0): eine erfundene App, Grundlinie ohne Befund ⇒ ihr Update bringt das Frida-Gadget ⇒
+     * `EINGRIFFSWERKZEUG` GEFAHR; bzw. Systembau mit Hersteller-Schlüsseln ⇒ Test-Schlüssel ⇒ `EINGRIFF_INDIZ` WARNUNG.
+     */
+    fun eingriff(app: Boolean): String {
+        val a = App(PAKET, NAME, false, aktualisiertMs = 2)
+        val sauber = Eingriffsmerkmal("1:-", Eingriffsstatus.GEPRUEFT).text
+        val namen = mapOf(PAKET to sauber, EingriffWaechter.SYSTEM to sauber)
+        val basis = Grundlinie(namen.keys, namen = namen)
+        val u = umgebung(Grundlinien().mit(Waechter.EINGRIFFSWERKZEUGE, basis))
+        val beleg = "APK-Eintrag lib/arm64-v8a/libfrida-gadget.so (Simulator)"
+        val apk = if (app) mapOf(Eingriffsbefund.FRIDA_GADGET to beleg) else emptyMap()
+        val bau = if (app) Systembau("release-keys", "user") else Systembau("test-keys", "user")
+        val b = EingriffWaechter({ listOf(a) }, { Eingriffsprobe.Gelesen(apk) }, { bau }, eigenesPaket, u).laufen()
         return "${b.text}; Ereignisse ${b.ereignisse}"
     }
 

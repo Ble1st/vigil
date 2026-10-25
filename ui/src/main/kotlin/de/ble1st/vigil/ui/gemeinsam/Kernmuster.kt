@@ -113,6 +113,19 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Keine aktive SIM – Wächter ruht" to R.string.km_rf_ruht,
     "Rufumleitung nicht lesbar (Recht READ_PHONE_STATE?)" to R.string.km_rf_unlesbar,
     "SIM-Slot {}" to R.string.km_rf_slot,
+    // F-Eingriffswerkzeuge (1.1.0): Zustandszeilen, Zusammenfassung (auch Wochenbericht) und Belege der Meldung.
+    "Apps {}, offene Befunde {}" to R.string.km_ew_gl,
+    "Offene Befunde: {} ({})" to R.string.km_ew_offen,
+    "Keine offenen Befunde (Apps geprüft: {}, nicht prüfbar: {})" to R.string.km_ew_keine_rest,
+    "Keine offenen Befunde (Apps geprüft: {})" to R.string.km_ew_keine,
+    "als Werkzeug vertraut ({}): {}" to R.string.km_ew_vertraut,
+    "Systembau" to R.string.km_ew_systembau,
+    "Beleg: {}" to R.string.km_ew_beleg,
+    "bekannter Paketname ({})" to R.string.km_ew_paketname,
+    "Manifest-Eintrag {}" to R.string.km_ew_manifest,
+    "APK-Eintrag {}" to R.string.km_ew_apk,
+    "Systemeigenschaft {}" to R.string.km_ew_eigenschaft,
+    "Debug-Befehl eingriff_test" to R.string.km_ew_debug,
     // H-2: Ablehnungsgründe des Änderungspfads (Kachel, Laufzeitwirkung, Kiosk) und die Zeilen von Kachel, Kiosk und
     // Nutzer-Erzeugern in `:app` (`NachtestSechsTest`: Quelltext der Erzeuger).
     "{} ändert keine Apps" to R.string.km_ap_aendert_keine_apps,
@@ -717,7 +730,7 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
  * E-1: Vorlagen, deren Wert eine Liste „a, b, c“ ist – jeder Eintrag wird einzeln übersetzt (die Stichpunkte der
  * Befunde in den Einzelheiten).
  */
-internal val KERNLISTEN: Set<Int> = setOf(R.string.km_d_befunde)
+internal val KERNLISTEN: Set<Int> = setOf(R.string.km_d_befunde, R.string.km_ew_offen)
 
 /**
  * **E-2 (Emulator-Nachtest 3, 24.10.2026): Einzahl englischer Vorlagen** („1 guards failed“). Vorlage-Ressource →

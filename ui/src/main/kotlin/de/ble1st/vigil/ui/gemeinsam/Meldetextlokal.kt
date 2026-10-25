@@ -92,6 +92,10 @@ object Meldetextlokal {
             // F-Rufumleitung (1.1.0): der Erzeuger-Text („Rufumleitung in SIM-Slot 1 eingeschaltet …“) übersetzt.
             Ereignisart.RUFUMLEITUNG_AN -> r(R.string.mx_punkt, frei(R.string.mx_rufumleitung_an))
             Ereignisart.RUFUMLEITUNG_AUS -> r(R.string.mx_punkt, frei(R.string.mx_rufumleitung_aus))
+            // F-Eingriffswerkzeuge (1.1.0): der Befund (Satzteil bzw. Satz) aus der Nutzlast übersetzt.
+            Ereignisart.EINGRIFFSWERKZEUG ->
+                r(R.string.mx_satz, app, n[BEFUND]?.let(kern) ?: r(R.string.mx_eingriffswerkzeug))
+            Ereignisart.EINGRIFF_INDIZ -> r(R.string.mx_punkt, n[BEFUND]?.let(kern) ?: r(R.string.mx_eingriff_indiz))
         }
     }
 
@@ -134,6 +138,8 @@ object Meldetextlokal {
         Ereignisart.TRACKER_NEU -> R.string.mx_tun_tracker
         Ereignisart.RUFUMLEITUNG_AN -> R.string.mx_tun_rufumleitung_an
         Ereignisart.RUFUMLEITUNG_AUS -> R.string.mx_tun_rufumleitung_aus
+        Ereignisart.EINGRIFFSWERKZEUG -> R.string.mx_tun_eingriffswerkzeug
+        Ereignisart.EINGRIFF_INDIZ -> R.string.mx_tun_eingriff_indiz
     }
 
     /** F-1: Zähler genau 1 ⇒ Einzahl-Ressource `…_1` (deutsch wörtlich der Kern-Text). */

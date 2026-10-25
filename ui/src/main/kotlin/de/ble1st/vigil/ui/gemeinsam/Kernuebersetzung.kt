@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.Ausweg
+import de.ble1st.vigil.kern.waechter.Eingriffsbefund
 import de.ble1st.vigil.kern.waechter.Sicherheitstag
 import de.ble1st.vigil.kern.waechter.Trackerkategorie
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -68,6 +69,9 @@ object Kernuebersetzung {
             Appquelle.entries.forEach { put(it.text, Appdetailtexte.appquelle(it)) }
             Updateregel.entries.forEach { put(it.titel, Kerntexte.updateregel(it)) }
             Trackerkategorie.entries.forEach { put(it.titel, Kerntexte.trackerkategorie(it)) }
+            // F-Eingriffswerkzeuge (1.1.0): Satzteil (Nutzlast `befund`) und Stichwort je Befund.
+            Eingriffsbefund.entries.forEach { put(it.text, Eingriffstexte.befund(it)) }
+            Eingriffsbefund.entries.forEach { put(it.titel, Eingriffstexte.titel(it)) }
             Sicherheitstag.entries.forEach { put(it.titel, Kerntexte.sicherheitstag(it)) }
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.

@@ -118,10 +118,14 @@ class Waechterbereich(
         /** Nur im 24-h-Lauf (und nach Paket-Signalen): Berechtigungs-Wächter #15, Auto-Revoke #16. */
         val TAEGLICH: List<Waechter> = listOf(Waechter.BERECHTIGUNGEN, Waechter.AUTO_REVOKE)
 
-        /** Paket-Signale: Zero-Trust **zuerst** (sofort pausieren), dann App-Prüfung und die übrigen. */
+        /**
+         * Paket-Signale: Zero-Trust **zuerst** (sofort pausieren), dann App-Prüfung und die übrigen.
+         * F-Eingriffswerkzeuge (1.1.0) **vor** dem Tracker-Scan: dessen Budget (bis 30 s für die erste App) soll eine
+         * GEFAHR nicht aufhalten.
+         */
         private val PAKET_NEU = listOf(
             Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.BERECHTIGUNGEN, Waechter.OVERLAY,
-            Waechter.INSTALL_ERLAUBNIS, Waechter.INSTALLER_HERKUNFT, Waechter.TRACKER_SCAN,
+            Waechter.INSTALL_ERLAUBNIS, Waechter.INSTALLER_HERKUNFT, Waechter.EINGRIFFSWERKZEUGE, Waechter.TRACKER_SCAN,
         )
 
         /**
@@ -146,7 +150,7 @@ class Waechterbereich(
             Signal.PAKET_ERSETZT to PAKET_NEU - Waechter.ZERO_TRUST,
             Signal.PAKET_ENTFERNT to listOf(
                 Waechter.ZERO_TRUST, Waechter.APP_PRUEFUNG, Waechter.OVERLAY, Waechter.INSTALL_ERLAUBNIS,
-                Waechter.STANDARD_APPS, Waechter.INSTALLER_HERKUNFT,
+                Waechter.STANDARD_APPS, Waechter.INSTALLER_HERKUNFT, Waechter.EINGRIFFSWERKZEUGE,
             ),
             Signal.SICHERHEITSPROTOKOLL to listOf(Waechter.SICHERHEITSPROTOKOLL),
             Signal.KENNUNG to listOf(Waechter.KENNUNGEN),

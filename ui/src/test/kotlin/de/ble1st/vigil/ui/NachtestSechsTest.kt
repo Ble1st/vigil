@@ -61,12 +61,14 @@ import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appdetail
 import de.ble1st.vigil.kern.waechter.Appquelle
 import de.ble1st.vigil.kern.waechter.BluetoothWaechter
+import de.ble1st.vigil.kern.waechter.Eingriffserkennung
 import de.ble1st.vigil.kern.waechter.Grundlinie
 import de.ble1st.vigil.kern.waechter.Kennung
 import de.ble1st.vigil.kern.waechter.KontenWaechter
 import de.ble1st.vigil.kern.waechter.Kontobefund
 import de.ble1st.vigil.kern.waechter.RufumleitungBewerter
 import de.ble1st.vigil.kern.waechter.Sicherheitslogwaechter
+import de.ble1st.vigil.kern.waechter.Systembau
 import de.ble1st.vigil.kern.waechter.Trackerliste
 import de.ble1st.vigil.kern.waechter.Trackerscan
 import de.ble1st.vigil.kern.waechter.Waechter
@@ -204,6 +206,7 @@ internal object Nutzlastproben {
             val n = mapOf(SLOT to "${s + 1}", TEXT to RufumleitungBewerter.aus(s))
             add(ereignis(Ereignisart.RUFUMLEITUNG_AUS, Waechter.RUFUMLEITUNG, n))
         }
+        addAll(eingriffe())
         // Rohkennungen und Zahlen (bleiben stehen): Uhr, Soll, Fehlversuche, Offline, Zertifikat.
         add(ereignis(Ereignisart.UHR_VERSTELLT, Waechter.UHR, mapOf(SPRUNG_MS to "600000")))
         add(ereignis(Ereignisart.SOLL_ABWEICHUNG, Waechter.SOLL_ABGLEICH, mapOf(IDS to "auto_time,usb_otg")))
@@ -234,6 +237,29 @@ internal object Nutzlastproben {
             TEXT to Trackerscan.beschreibung(ids), DETAIL to "Signaturen ${ids.joinToString()}",
         )
         add(ereignis(Ereignisart.TRACKER_NEU, Waechter.TRACKER_SCAN, tracker))
+    }
+
+    /**
+     * F-Eingriffswerkzeuge (1.1.0): jeder Befund mit einem Beleg, wie die Erkennung ihn schreibt (Paketname,
+     * Manifest-Eintrag, Zip-Eintrag, Systemeigenschaft) – an einer App bzw. am Systembau.
+     */
+    private fun eingriffe(): List<Ereignis> {
+        val e = Eingriffserkennung
+        val belege = listOf("com.topjohnwu.magisk", "org.lsposed.manager").flatMap { e.ausPaket(it).toList() } +
+            e.ausMetadaten(listOf("xposedmodule")).toList() +
+            listOf(
+                "META-INF/xposed/java_init.list", "assets/xposed_init", "lib/arm64-v8a/libfrida-gadget.so",
+                "assets/lspatch/config.json",
+            ).mapNotNull(e::ausEintrag) + e.ausSystembau(Systembau("test-keys", "userdebug")).toList()
+        return belege.map { (b, beleg) ->
+            if (b.app) {
+                val n = mapOf(PAKET to "com.fremd", NAME to "Fremd", BEFUND to b.text, DETAIL to "Beleg: $beleg")
+                ereignis(Ereignisart.EINGRIFFSWERKZEUG, Waechter.EINGRIFFSWERKZEUGE, n)
+            } else {
+                val n = mapOf(BEFUND to b.text, DETAIL to "Beleg: $beleg")
+                ereignis(Ereignisart.EINGRIFF_INDIZ, Waechter.EINGRIFFSWERKZEUGE, n)
+            }
+        }
     }
 
     private val ROLLENMUSTER = Regex("""RoleManager\.ROLE_[A-Z]+ to "([^"]+)"""")

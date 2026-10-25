@@ -11,6 +11,8 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 ## Neu in 1.1.0 (Feature-Runde 1.1.0, in Arbeit)
 
 - Neu: Wächter „Rufumleitung“ – meldet eine eingeschaltete Umleitung aller Anrufe je SIM (Anruf-Codes, Mailbox).
+- Neu: Wächter „Eingriffswerkzeuge“ – findet Root- und Hooking-Werkzeuge (Magisk, KernelSU, APatch, LSPosed/Xposed und
+  Module, Frida-Gadget, LSPatch) und Anzeichen im Systembau; ergänzt die Boot-Integrität um die Laufzeit-Seite.
 
 ## Neu seit 0.9.8 (unveröffentlicht, Feature-Runde 2 vom 16.10.2026)
 

@@ -35,11 +35,18 @@ import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
  * Detail (16.10.2026) – die Merkmale stehen in `Grundlinie.namen` (`:kern`, `Herkunftsmerkmal`/`Trackermerkmal`).
  */
 object Herkunftsanzeige {
-    /** Wächter mit eigener Zustandsauswertung statt „n gemeldet / n bekannt“. */
-    val EIGENE_LAGE: Set<Waechter> = setOf(Waechter.INSTALLER_HERKUNFT, Waechter.TRACKER_SCAN)
+    /**
+     * Wächter mit eigener Zustandsauswertung statt „n gemeldet / n bekannt“ – seit 1.1.0 auch die Eingriffswerkzeuge
+     * (`Eingriffsanzeige`).
+     */
+    val EIGENE_LAGE: Set<Waechter> =
+        setOf(Waechter.INSTALLER_HERKUNFT, Waechter.TRACKER_SCAN, Waechter.EINGRIFFSWERKZEUGE)
 
-    fun zustand(w: Waechter, g: Grundlinie): Waechterzustand =
-        if (w == Waechter.TRACKER_SCAN) trackerZustand(g) else installerZustand(g)
+    fun zustand(w: Waechter, g: Grundlinie): Waechterzustand = when (w) {
+        Waechter.TRACKER_SCAN -> trackerZustand(g)
+        Waechter.EINGRIFFSWERKZEUGE -> Eingriffsanzeige.zustand(g)
+        else -> installerZustand(g)
+    }
 
     /** Offene Apps der Installer-Herkunft: Paket → Merkmal (nur gültige Merkmale), sortiert. */
     fun offen(g: Grundlinie): List<Pair<String, Herkunftsmerkmal>> =

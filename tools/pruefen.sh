@@ -36,8 +36,10 @@ fi
 [[ -n "$JAVA_HOME" && -x "$JAVA_HOME/bin/java" ]] || { echo "pruefen: kein JDK 25 unter ~/.gradle/jdks" >&2; exit 1; }
 export JAVA_HOME
 
+# F-Eingriffswerkzeuge (1.1.0): :testapk:assembleEingriff baut die zweite Probe (Attrappen Xposed-Modul/Frida-Gadget,
+# testapk/build/outputs/apk/eingriff/testapk-eingriff.apk) für den Emulatortest im selben Lauf.
 AUFGABEN=(pruefeModulgraph spotlessCheck testDebugUnitTest verifyRoborazziDebug lintDebug detekt assembleDebug
-    :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test)
+    :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test :testapk:assembleEingriff)
 echo "pruefen: ./gradlew --no-daemon ${AUFGABEN[*]} (wartet auf ~/.warden-build.lock)"
 flock -w 3600 "$HOME/.warden-build.lock" ./gradlew --no-daemon "${AUFGABEN[@]}" || { echo "pruefen: ROT" >&2; exit 2; }
 # Commit/Arbeitsbaum nur ausweisen, wenn ein Git-Repo da ist (das Verzeichnis kann ein Export ohne .git sein).

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Eingriffswerkzeuge (1.1.0): Wächter, Meldungen, Detail. Meldetexte (mx_*) und Befunde (kt_eb_*, kt_et_*)
+     wörtlich wie :kern (Meldetexte, Eingriffsbefund). -->
+<resources>
+    <string name="kt_w_eingriffswerkzeuge">Eingriffswerkzeuge</string>
+    <string name="w_b_eingriffswerkzeuge">Sucht Werkzeuge, mit denen ein Android-System nach dem Start verändert wird: Root-Verwaltungen (Magisk, KernelSU, APatch), Hooking-Rahmen (LSPosed, Xposed) samt ihrer Module, das Frida-Gadget in Apps und mit LSPatch umgebaute Apps. Vigil prüft dazu Paketnamen, Manifest-Einträge und das Inhaltsverzeichnis der APKs – ohne Netz und ohne Root-Befehl; nur neue oder geänderte Apps, beim Start, nach jeder Installation und alle 6 Stunden. Ein Fund an einer App ist eine Gefahr, Test-Schlüssel oder ein Entwicklerbau des Systems eine Warnung. Was beim Einschalten schon da ist, wird nicht gemeldet, aber angezeigt. Ergänzt die Boot-Integrität (Startkette) um die Laufzeit-Seite.</string>
+    <string name="kt_mt_eingriffswerkzeug">Eingriffswerkzeug: %1$s</string>
+    <string name="kt_mt_eingriff_indiz">Anzeichen für verändertes System</string>
+    <string name="ea_eingriffswerkzeug">Eingriffswerkzeug gefunden</string>
+    <string name="ea_eingriff_indiz">Anzeichen für verändertes System</string>
+    <string name="mx_eingriffswerkzeug">ist ein Werkzeug für Eingriffe in das laufende System</string>
+    <string name="mx_eingriff_indiz">Der Systembau deutet auf ein verändertes System hin</string>
+    <string name="mx_tun_eingriffswerkzeug">Kennst du die App nicht: deinstallieren (Einstellungen → Apps) und das Gerät prüfen – ein Root- oder Hooking-Werkzeug kann in jede App sehen und Vigils Schutz umgehen; im Zweifel Gerät zurücksetzen und den Bootloader sperren. Nutzt du das Werkzeug bewusst (Entwicklung, Test): in Vigil unter Wächter → Eingriffswerkzeuge vertrauen (mit PIN).</string>
+    <string name="mx_tun_eingriff_indiz">Hast du kein eigenes System aufgespielt: Hersteller-Firmware neu aufspielen lassen und in Vigil die Boot-Integrität prüfen. Ist es Absicht (eigenes System, Testgerät): in Vigil unter Wächter → Eingriffswerkzeuge vertrauen (mit PIN).</string>
+    <string name="kt_eb_root">ist eine Root-Verwaltung (Magisk, KernelSU, APatch o. Ä.)</string>
+    <string name="kt_eb_hook">ist die Verwaltung eines Hooking-Rahmens (LSPosed, Xposed o. Ä.)</string>
+    <string name="kt_eb_xposed">ist ein Xposed-/LSPosed-Modul und kann in andere Apps eingreifen</string>
+    <string name="kt_eb_frida">enthält das Frida-Gadget (Werkzeug für Eingriffe zur Laufzeit)</string>
+    <string name="kt_eb_lspatch">ist mit LSPatch verändert (eingebetteter Hooking-Rahmen)</string>
+    <string name="kt_eb_test_keys">Das System ist mit Test- oder Entwicklerschlüsseln signiert (test-keys/dev-keys)</string>
+    <string name="kt_eb_entwicklerbau">Das System ist ein Entwicklerbau (userdebug/eng) – dort ist Root über adb möglich</string>
+    <string name="kt_et_root">Root-Verwaltung</string>
+    <string name="kt_et_hook">Hooking-Verwaltung</string>
+    <string name="kt_et_xposed">Xposed-Modul</string>
+    <string name="kt_et_frida">Frida-Gadget</string>
+    <string name="kt_et_lspatch">LSPatch-Umbau</string>
+    <string name="kt_et_test_keys">Test-Schlüssel</string>
+    <string name="kt_et_entwicklerbau">Entwicklerbau</string>
+    <plurals name="w_zustand_ew_offen">
+        <item quantity="one">%1$d App mit offenem Befund</item>
+        <item quantity="other">%1$d Apps mit offenem Befund</item>
+    </plurals>
+    <string name="w_zustand_ew_system">Anzeichen für verändertes System</string>
+    <string name="w_zustand_ew_laeuft">Prüfung läuft (%1$d ausstehend)</string>
+    <plurals name="w_zustand_ew_ungeprueft">
+        <item quantity="one">%1$d App nicht prüfbar</item>
+        <item quantity="other">%1$d Apps nicht prüfbar</item>
+    </plurals>
+    <plurals name="w_zustand_ew_keine">
+        <item quantity="one">keine Eingriffswerkzeuge (%1$d App)</item>
+        <item quantity="other">keine Eingriffswerkzeuge (%1$d Apps)</item>
+    </plurals>
+    <string name="w_ew_systembau">Systembau</string>
+    <string name="w_ew_offen_titel">Offene Befunde</string>
+    <string name="w_ew_offen_keine">Keine offenen Befunde.</string>
+    <string name="w_ew_vertrauen">Als Werkzeug vertrauen (mit PIN)</string>
+    <string name="w_ew_vertrauen_hinweis">Vertraue nur einem Werkzeug, das du bewusst nutzt (Entwicklung, Test). Das Vertrauen gilt für die jetzigen Befunde und die jetzige Signatur der App – ein neuer Befund oder ein anderer Herausgeber wird wieder gemeldet.</string>
+    <string name="w_ew_vertraut_titel">Vertraute Werkzeuge</string>
+    <string name="w_ew_vertraut_eintrag">%1$s – %2$s</string>
+    <string name="w_ew_vertraut_ok">Als Werkzeug vertraut.</string>
+    <string name="w_ew_pruefung_titel">Prüfung (Grundlinie %1$s)</string>
+    <string name="w_ew_pruefung">Geprüfte Apps: %1$d · ausstehend: %2$d · nicht prüfbar: %3$d</string>
+    <plurals name="w_ew_liste">
+        <item quantity="one">Feste Liste: %1$d bekannte Root- oder Hooking-Verwaltung (kein Import, kein Netz)</item>
+        <item quantity="other">Feste Liste: %1$d bekannte Root- und Hooking-Verwaltungen (kein Import, kein Netz)</item>
+    </plurals>
+    <string name="w_ew_tun_titel">Was tun</string>
+    <string name="w_ew_grenzen_titel">Grenzen</string>
+    <string name="w_ew_grenzen">Ein versteckter frida-server oder ein gut getarntes Root (z. B. Magisk mit DenyList/Zygisk-Tarnung) ist für eine App nicht erkennbar; auf einem Gerät mit gesperrtem Bootloader setzt Root praktisch einen Boot-Befund voraus – siehe Boot-Integrität. Ebenso unsichtbar bleiben ein versteckter Magisk-Manager (zufälliger Paketname und Name), Werkzeuge, die Apps die Paketliste fälschen (z. B. Hide My Applist), ein umbenanntes Frida-Gadget und Code, der erst zur Laufzeit nachgeladen wird. System-Apps prüft Vigil nur am Paketnamen. Ein Fund heißt „Werkzeug vorhanden“, nicht „aktiv“.</string>
+</resources>

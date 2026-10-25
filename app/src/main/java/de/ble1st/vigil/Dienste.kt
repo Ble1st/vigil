@@ -85,6 +85,7 @@ import de.ble1st.vigil.kern.waechter.BootspurWaechter
 import de.ble1st.vigil.kern.waechter.Bootspurquellen
 import de.ble1st.vigil.kern.waechter.DatentraegerWaechter
 import de.ble1st.vigil.kern.waechter.DisplaysperreWaechter
+import de.ble1st.vigil.kern.waechter.EingriffWaechter
 import de.ble1st.vigil.kern.waechter.Element
 import de.ble1st.vigil.kern.waechter.FehlversuchsWaechter
 import de.ble1st.vigil.kern.waechter.Fremddienststand
@@ -152,6 +153,7 @@ import de.ble1st.vigil.laufzeit.takt.Takte
 import de.ble1st.vigil.laufzeit.waechter.Waechterbereich
 import de.ble1st.vigil.ui.schutz.Richtlinientexte
 import de.ble1st.vigil.waechter.AdbLeser
+import de.ble1st.vigil.waechter.ApkEingriffspruefer
 import de.ble1st.vigil.waechter.ApkTrackerScanner
 import de.ble1st.vigil.waechter.AppLeser
 import de.ble1st.vigil.waechter.AppOpsLeser
@@ -172,6 +174,7 @@ import de.ble1st.vigil.waechter.PatchstandLeser
 import de.ble1st.vigil.waechter.RufumleitungLeser
 import de.ble1st.vigil.waechter.SperrLeser
 import de.ble1st.vigil.waechter.StandardAppsLeser
+import de.ble1st.vigil.waechter.SystembauLeser
 import de.ble1st.vigil.waechter.UhrLeser
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -450,7 +453,7 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             Mengenwaechter(
                 STANDARD_APPS, Ereignisart.STANDARD_APP_GEAENDERT, StandardAppsLeser(app, paketlage), waechterumgebung,
             ) { e -> Mengenwaechter.standardNutzlast(e) + (ROLLE to e.schluessel.substringBefore('=')) },
-        ) + rufumleitungswaechter()
+        ) + rufumleitungswaechter() + eingriffswaechter()
 
     /**
      * 16.10.2026: Installer-Herkunft und Tracker-Scan (beide über den einen App-Leser der App-Wächter) und
@@ -485,6 +488,32 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 waechter.laufen(Waechter.RUFUMLEITUNG)
             }
         }, ms + RUFUMLEITUNG_ZUGABE_MS)
+    }
+
+    /**
+     * **F-Eingriffswerkzeuge (1.1.0):** derselbe App-Leser wie App-Prüfung, Installer-Herkunft und Tracker-Scan; je
+     * neuer oder geänderter Nutzer-App Manifest-Metadaten und Zip-Verzeichnis ([ApkEingriffspruefer]), dazu der
+     * Systembau. Höchstens [EingriffWaechter.BUDGET_MS] je Lauf auf dem Strang, den Rest setzt [eingriffFortsetzen]
+     * eine Minute später fort.
+     */
+    private fun eingriffswaechter(): List<Waechterlauf> = listOf(
+        EingriffWaechter(
+            appquellen.leser, ApkEingriffspruefer(app), SystembauLeser(), app.packageName, waechterumgebung,
+            fortsetzen = ::eingriffFortsetzen,
+        ),
+    )
+
+    private val eingriffGeplant = AtomicBoolean(false)
+
+    /** F-Eingriffswerkzeuge: Rückstand einmal (nicht mehrfach) eine Minute später auf dem Strang weiterprüfen. */
+    private fun eingriffFortsetzen() {
+        if (!eingriffGeplant.compareAndSet(false, true)) return
+        Handler(Looper.getMainLooper()).postDelayed({
+            strang.einreihen {
+                eingriffGeplant.set(false)
+                waechter.laufen(Waechter.EINGRIFFSWERKZEUGE)
+            }
+        }, TRACKER_PAUSE_MS)
     }
 
     private val trackerGeplant = AtomicBoolean(false)

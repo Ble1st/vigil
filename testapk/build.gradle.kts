@@ -1,6 +1,7 @@
 // :testapk – Installations-Probe für den Emulatortest (M4 Dl. 3, V-M4-08, #13/#15): eine leere App ohne Code
 // (applicationId de.ble1st.vigil.testapp, Activity = android.app.Activity) mit genau einem gefährlichen Recht
-// (CAMERA). Hängt von nichts ab (pruefeModulgraph), wird nie ausgeliefert; Signatur = Debug-Schlüssel.
+// (CAMERA). Seit 1.1.0 zusätzlich der Bautyp „eingriff“ (Attrappen für den Wächter Eingriffswerkzeuge, siehe unten).
+// Hängt von nichts ab (pruefeModulgraph), wird nie ausgeliefert; Signatur = Debug-Schlüssel.
 // SDK-Stufen (compile/min/target) aus dem Version Catalog – eine Quelle mit den Convention-Plugins; die Module
 // nutzen bewusst nicht vigil.android.* (kein Detekt/Robolectric/Lint-Wurzel für eine Probe-App).
 plugins {
@@ -17,6 +18,26 @@ android {
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+    }
+
+    // F-Eingriffswerkzeuge (1.1.0): zweite Probe als Bautyp „eingriff“ (eigene applicationId …testapp.eingriff, Debug-
+    // Schlüssel) mit ATTRAPPEN eines Xposed-Moduls (Manifest-Metadaten, assets/xposed_init, META-INF/xposed/) und eines
+    // Frida-Gadgets (lib/<abi>/libfrida-gadget.so als Textdatei) – kein Xposed-, kein Frida-Code. Quellsatz
+    // src/eingriff; gebaut von tools/pruefen.sh (:testapk:assembleEingriff), Ausgabe
+    // testapk/build/outputs/apk/eingriff/testapk-eingriff.apk. Der Debug-Bautyp (testapk-debug.apk) bleibt unverändert.
+    buildTypes {
+        create("eingriff") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".eingriff"
+            versionNameSuffix = "-eingriff"
+        }
+    }
+
+    // Die Attrappe ist kein ELF: nicht strippen (sonst Warnung „Unable to strip“), unverändert verpacken.
+    packaging {
+        jniLibs {
+            keepDebugSymbols += "**/libfrida-gadget.so"
+        }
     }
 
     lint {

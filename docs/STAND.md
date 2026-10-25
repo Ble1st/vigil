@@ -9,7 +9,13 @@
 `Waechter` jetzt 46), Ereignisarten jetzt **36** (`RUFUMLEITUNG_AN` WARNUNG/GEFAHR, `RUFUMLEITUNG_AUS` HINWEIS),
 Indikator je SIM-Abo über `TelephonyCallback` (`laufzeit/anker/Rufumleitungswache`, Lebensdauer = Prozess), neues
 selbst gewährtes Recht `READ_PHONE_STATE` (Anruf-Erkennung dafür auf `isInManagedCall`); **nicht** am Emulator
-geprüft.
+geprüft. **Funktion „Eingriffswerkzeuge erkennen“** (Vorschlag Nr. 15, Teilbericht
+`docs/changelog-teile/1.1.0-eingriffswerkzeuge.md`): Wächter `EINGRIFFSWERKZEUGE` (Aufzählung `Waechter` jetzt 47),
+Ereignisarten jetzt **38** (`EINGRIFFSWERKZEUG` GEFAHR, `EINGRIFF_INDIZ` WARNUNG), Root-/Hooking-Werkzeuge über
+Paketnamen, Manifest-Metadaten und Zip-Verzeichnis der APKs (`waechter/ApkEingriffspruefer`), Systembau
+(`SystembauLeser`); TOFU, Vertrauen je App mit PIN, Wochenbericht-Zeile; neue Test-APK
+`testapk/build/outputs/apk/eingriff/testapk-eingriff.apk` (Bautyp `eingriff`, im Gate gebaut); kein neues Recht;
+**nicht** am Emulator geprüft.
 
 **Kurzstatus (24.10.2026):** Version **1.0.9** (versionCode 31; Update-Probe 1.0.9-probe, vc 32): Befunde des
 Emulator-Nachtests 5 vom 24.10.2026 (`GERAETETEST-EMULATOR-2026-10-24.md`, G-1…G-3) behoben, letzter
@@ -171,6 +177,20 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „Eingriffswerkzeuge erkennen“ (Vorschlag Nr. 15) – Version 1.1.0 – 25.10.2026
+
+- Wächter `EINGRIFFSWERKZEUGE` (`kern/waechter/Eingriffswerkzeuge.kt`: feste `Werkzeugliste`, reine
+  `Eingriffserkennung`, `EingriffBewerter`, `EingriffWaechter` mit TOFU, Inventur über Läufe, 5-s-Budget, Vertrauen mit
+  Signaturbindung), Prüfer `:waechter/ApkEingriffspruefer` (Metadaten-Schlüssel, Zip-Zentralverzeichnis von Basis- und
+  Split-APKs) und `SystembauLeser`, verdrahtet in `Dienste.eingriffswaechter()` (Fortsetzung nach 60 s); Auslöser im
+  `Waechterbereich` (Paket neu/ersetzt vor dem Tracker-Scan, entfernt), Dienststart, 6 h.
+- Ereignisarten 36 → 38, Reaktionen Standard Melden (Werkzeug: volle Menge mit Paket, Anzeichen: Grundmenge),
+  Konsist-Zähler 38, Simulator-Fälle, Debug-Befehle `eingriff_test|_pruefen|_lesen|_vertrauen`.
+- Oberfläche: Zustand (GEFAHR/WARNUNG/HINWEIS/OK), Detailseite (offene Befunde mit Vertrauen per PIN, vertraute
+  Werkzeuge, Prüfstand, Was tun, Grenzen), Texte de/en, Referenzbilder; Wochenbericht-Zeile (`Berichtdienst`).
+- Test-APK-Bautyp `eingriff` (`:testapk`, Attrappen ohne Code), im Gate gebaut; kein neues Recht; `PRIVACY.md`.
+- Prüfanweisungen: `docs/changelog-teile/1.1.0-eingriffswerkzeuge.md` §6; offen für den Core-M6: §7.
 
 ### Funktion „Rufumleitung“ (Vorschlag Nr. 3) – Version 1.1.0 – 25.10.2026
 
@@ -2007,6 +2027,18 @@ VigilRufumleitung:I`); Prüftabelle `docs/changelog-teile/1.1.0-rufumleitung.md`
 | `rufumleitung_signal` | `--ei slot <n> --ez an true\|false` | ein Rückruf in die echte Wache (nur aktiver Slot): Signal nach 5 s, Leser mit echtem Sperrzustand |
 | `rufumleitung_lesen` | – | Wache (angemeldet, Rückrufe, Werte), Lage des Lesers, Grundlinie |
 | `simulieren` | `--es art RUFUMLEITUNG_AN\|RUFUMLEITUNG_AUS` | Simulator-Fall gegen eine Grundlinien-Kopie |
+
+**Seit 1.1.0 (F-Eingriffswerkzeuge)** – `WaechterDebugReceiver` (Ausgabe `logcat -d -s VigilDebug:I VigilWaechter:I`);
+echter Auslöser `adb install testapk/build/outputs/apk/eingriff/testapk-eingriff.apk`; Prüftabelle
+`docs/changelog-teile/1.1.0-eingriffswerkzeuge.md` §6:
+
+| Befehl | Extras | Wirkung |
+|---|---|---|
+| `eingriff_test` | optional `--es befund <BEFUND>` (mit `--es paket <pkg>` für App-Befunde), `--es tags <ro.build.tags>`, `--es typ <ro.build.type>` | der echte Wächter für einen Lauf mit erfundenem Befund und/oder Systembau; Ereignis, Benachrichtigung, Protokoll, Grundlinie echt; der nächste normale Lauf liest wieder den echten Stand |
+| `eingriff_pruefen` | `--es paket <pkg>` | Manifest-Metadaten und Zip-Verzeichnis einer App direkt prüfen (ohne Merkmal, ohne Ereignis) |
+| `eingriff_lesen` | – | Systembau, Zusammenfassung, offene und vertraute Befunde der Grundlinie |
+| `eingriff_vertrauen` | `--es paket <pkg>\|@system` | vertrauen ohne PIN (nur Debug) |
+| `simulieren` | `--es art EINGRIFFSWERKZEUG\|EINGRIFF_INDIZ` | Simulator-Fall gegen eine Grundlinien-Kopie |
 
 ## Emulatortest M3 (Gesamt) – Anleitung für Sonnet
 

@@ -44,6 +44,10 @@ import java.time.Instant
  *
  * F-Rufumleitung (1.1.0, [RufumleitungDebugBefehle]): `rufumleitung_test --ei slot <n> --ez an <b> [--ez gesperrt
  * <b>] [--ez neu true] [--ez sofort true]`, `rufumleitung_signal --ei slot <n> --ez an <b>`, `rufumleitung_lesen`.
+ *
+ * F-Eingriffswerkzeuge (1.1.0, [EingriffDebugBefehle]): `eingriff_test [--es befund <BEFUND>] [--es paket <pkg>]
+ * [--es tags <t>] [--es typ <t>]`, `eingriff_pruefen --es paket <pkg>`, `eingriff_lesen`,
+ * `eingriff_vertrauen --es paket <pkg|@system>`.
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -71,6 +75,7 @@ class WaechterDebugReceiver : BroadcastReceiver() {
                     in HerkunftDebugBefehle.BEFEHLE -> HerkunftDebugBefehle(app, d).ausfuehren(befehl, intent)
                     in RufumleitungDebugBefehle.BEFEHLE ->
                         RufumleitungDebugBefehle(app, d).ausfuehren(befehl, intent)
+                    in EingriffDebugBefehle.BEFEHLE -> EingriffDebugBefehle(app, d).ausfuehren(befehl, intent)
                     else -> ausfuehren(d, befehl, id, daten)
                 }
             }

@@ -146,6 +146,9 @@ internal class Simulator(private val context: Context, private val d: Dienste) {
         // F-Rufumleitung (1.1.0): der echte Rufumleitungs-Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
         Ereignisart.RUFUMLEITUNG_AN -> herkunft.rufumleitung(an = true)
         Ereignisart.RUFUMLEITUNG_AUS -> herkunft.rufumleitung(an = false)
+        // F-Eingriffswerkzeuge (1.1.0): der echte Wächter gegen eine Grundlinien-Kopie (SimulatorHerkunft).
+        Ereignisart.EINGRIFFSWERKZEUG -> herkunft.eingriff(app = true)
+        Ereignisart.EINGRIFF_INDIZ -> herkunft.eingriff(app = false)
         // M5 Dl. 4: K-C und Zustandswechsel (SimulatorFremdhand nennt jede Art einzeln, Konsist).
         else -> fremdhand.fall(art) ?: "nicht simulierbar"
     }

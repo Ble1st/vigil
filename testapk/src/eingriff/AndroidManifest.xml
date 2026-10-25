@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Eingriffswerkzeuge (1.1.0): Bautyp „eingriff“ der Installations-Probe (de.ble1st.vigil.testapp.eingriff) – echter
+     Auslöser des Wächters Eingriffswerkzeuge am Emulator. Nur ATTRAPPEN, kein Xposed- und kein Frida-Code: die
+     Metadaten eines (alten) Xposed-Moduls, dazu (Quellsatz src/eingriff) assets/xposed_init,
+     META-INF/xposed/java_init.list und lib/<abi>/libfrida-gadget.so als Textdatei. Die App hat keinen Code und lädt
+     nichts; sie zeigt nur, dass Vigil die Merkmale im Manifest und im Zip-Verzeichnis findet. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:label="Vigil-Testapp Eingriff"
+        tools:replace="android:label">
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="Vigil-Testattrappe ohne Code (Wächter Eingriffswerkzeuge)" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+    </application>
+
+</manifest>

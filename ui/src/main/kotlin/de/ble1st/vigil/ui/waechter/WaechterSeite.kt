@@ -294,15 +294,7 @@ fun WaechterDetailInhalt(
         ) { Text(stringResource(if (z.laeuft) R.string.w_pruefen_laeuft else R.string.w_pruefen)) }
         if (w == Waechter.AUSWEGE) AuswegDetail(z.lage?.auswege)
         if (w == Waechter.AUTO_REVOKE) AutoRevokeDetail(z.ausfall(w).gemeldet)
-        when (w) {
-            // 16.10.2026: eigene Detailansichten statt der Rohgrundlinie (Merkmale, Prüfwerte).
-            Waechter.INSTALLER_HERKUNFT -> InstallerDetail(z, bestaetigen)
-            Waechter.BLUETOOTH_KOPPLUNG -> BluetoothDetail(z)
-            Waechter.TRACKER_SCAN -> TrackerDetail(z)
-            // F-Rufumleitung (1.1.0): je SIM-Abo Zustand, Prüfen/Löschen und Grenzen.
-            Waechter.RUFUMLEITUNG -> RufumleitungDetail(z)
-            else -> Grundlinie(z, w)
-        }
+        Detailansicht(z, w, bestaetigen)
         if (z.lage?.uebernehmbar?.contains(w) == true) {
             OutlinedButton(
                 onClick = { uebernehmen(w) },
@@ -312,6 +304,22 @@ fun WaechterDetailInhalt(
             Text(stringResource(R.string.w_uebernehmen_hinweis), style = MaterialTheme.typography.bodySmall)
         }
         LetzteEreignisse(z, w)
+    }
+}
+
+/** Detailansicht je Wächter: eigene Ansichten statt der Rohgrundlinie (Merkmale, Prüfwerte), sonst die Grundlinie. */
+@Composable
+private fun Detailansicht(z: WaechterZustand, w: Waechter, bestaetigen: (Waechter, String) -> Unit) {
+    when (w) {
+        // 16.10.2026: eigene Detailansichten statt der Rohgrundlinie (Merkmale, Prüfwerte).
+        Waechter.INSTALLER_HERKUNFT -> InstallerDetail(z, bestaetigen)
+        Waechter.BLUETOOTH_KOPPLUNG -> BluetoothDetail(z)
+        Waechter.TRACKER_SCAN -> TrackerDetail(z)
+        // F-Rufumleitung (1.1.0): je SIM-Abo Zustand, Prüfen/Löschen und Grenzen.
+        Waechter.RUFUMLEITUNG -> RufumleitungDetail(z)
+        // F-Eingriffswerkzeuge (1.1.0): Befunde je App mit Vertrauen (PIN), Systembau, Was tun, Grenzen.
+        Waechter.EINGRIFFSWERKZEUGE -> EingriffDetail(z, bestaetigen)
+        else -> Grundlinie(z, w)
     }
 }
 

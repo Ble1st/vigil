@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Vigil
 
-**Stand:** 25.10.2026 · Version 1.1.0 (Wächter Rufumleitung); davor 16.10.2026 · Version 0.9.8 und Änderungen danach
+**Stand:** 25.10.2026 · Version 1.1.0 (Wächter Rufumleitung, Eingriffswerkzeuge); davor 16.10.2026 · Version 0.9.8 und Änderungen danach
 
 Vigil ist ein privates Sicherheitsprojekt für ein einzelnes Android-Gerät (Device Owner). Diese
 Erklärung beschreibt, welche Daten die App verarbeitet, wo sie liegen und welche Rechte du hast.
@@ -26,6 +26,7 @@ Privates Projekt (`de.ble1st.vigil`). Kontakt über das Repository.
 | Entsperr-Chronik (nur mit Sicherheitsprotokoll) | Entsperrungen und Fehlversuche nachvollziehen | Zeitpunkt, Art (entsperrt, Versuch ok/fehlgeschlagen, gesperrt), Methode (Displaysperre/Biometrie/unbekannt). Interner Speicher (`waechter/entsperrungen.json`), ≤ 30 Tage, ≤ 3 000 Einträge; nicht im Export, nicht im Backup |
 | Installer-Herkunft und Tracker-Scan (Wächter) | Apps aus unbekannten Quellen, Installer-Wechsel und Tracker-Bibliotheken erkennen | je installierter Nutzer-App der Paketname des installierenden, anstoßenden und Ursprungs-Installers sowie die IDs gefundener Tracker-Signaturen und der Prüfstand (Aktualisierungszeit, gekürzter Signaturdigest); lokal in `waechter/grundlinien.json`, nie übertragen |
 | Gekoppelte Bluetooth-Geräte (Wächter Bluetooth-Kopplung) | neue Kopplungen erkennen | nur ein gesalzener Prüfwert der Geräteadresse – weder Adresse noch Name; angezeigt wird eine 8-stellige Kurzkennung |
+| Eingriffswerkzeuge (Wächter Eingriffswerkzeuge, seit 1.1.0) | Root- und Hooking-Werkzeuge erkennen, die das System nach dem Start verändern | gelesen werden nur **Namen**: Paketnamen, die **Schlüssel** der Manifest-Metadaten (nie die Werte), die Einträge des Zip-Inhaltsverzeichnisses der APKs (nie ein Inhalt), `ro.build.tags`/`ro.build.type`. Gespeichert je Nutzer-App (und je System-App mit Befund) Prüfschlüssel (Aktualisierungszeit, gekürzter Signaturdigest), Prüfstand und Befund-Kürzel (gefunden, gemeldet, vertraut), beim Vertrauen der gekürzte Signaturdigest; für den Systembau nur die Kürzel – in `waechter/grundlinien.json`; im Protokoll je Ereignis Paketname, App-Name, Befund und Beleg (Paketname, Metadaten-Schlüssel, Zip-Eintrag oder Systemeigenschaft). Kein neues Recht, kein Netz, kein Root-Befehl |
 | Rufumleitung je SIM-Abo (Wächter Rufumleitung, seit 1.1.0) | eine heimlich eingeschaltete Umleitung aller Anrufe erkennen (Abfangen von Anruf-Codes und Mailbox) | je SIM-Abo die **Subscription-ID** (lokale Laufnummer des Geräts), der **SIM-Slot**, Umleitung an/aus/unbekannt und ggf. der Zeitpunkt, zu dem eine neue SIM/eSIM zuerst gesehen wurde; höchstens 16 Abos, in `waechter/grundlinien.json`; im Protokoll je Ereignis Slot und Klartext. **Nie** Rufnummer, Umleitungsziel (Android liefert keins), IMEI, ICCID, Anbieter- oder Zelldaten |
 | Anzeige auf dem Sperrbildschirm (Experte, Standard **aus**): Organisationsname, eigener Sperrbildschirm-Text (seit 0.9.7) | von dir eingegebener Text, den Vigil am Gerät setzt und wiederherstellt | Klartext **nur** im Soll-Speicher (`zustand/werte.json`, intern, nicht im Backup, nicht im Export); im Protokoll nur als Prüfwert (Länge + HMAC-SHA-256 mit gerätelokalem Schlüssel, 16 Zeichen) – nie der Text |
 | Fehlversuche an der Vigil-PIN und an Wiederherstellungscodes (seit 1.0.4) | Rateversuche an Vigils Schutz sichtbar machen | Protokollzeile mit Weg (PIN oder Code), Zähler und Sperrfrist – nie die Eingabe, nie ihre Länge |
@@ -67,6 +68,13 @@ läuft (`isInManagedCall`, für die Neustart-Regel). Vigil liest damit **keine**
 Umleitungsziel, keine IMEI/ICCID, keinen Anbieter und keine Funkzellen. Der Indikator lebt nur im Arbeitsspeicher; auf
 der Platte steht je Abo nur Slot, an/aus und ggf. „neue SIM seit“ (Grundlinie). Zurücksetzen löscht die Grundlinie,
 „Protokoll löschen“ die Protokollzeilen.
+
+**Wächter Eingriffswerkzeuge (seit 1.1.0):** Vigil liest dafür nur, was jede App lesen darf – Paketnamen (Recht
+`QUERY_ALL_PACKAGES`, schon vorhanden), die Schlüssel der Manifest-Metadaten, das Inhaltsverzeichnis der APK-Dateien
+(dieselben Dateien wie beim Tracker-Scan, nur die Namen der Einträge) und zwei öffentliche Systemeigenschaften
+(`ro.build.tags`, `ro.build.type`). Es gibt keine Port- oder Netzabfrage, keinen Root-Befehl und keine Dateiprobe im
+System. Gespeichert werden nur Befund-Kürzel und Prüfstand je App (Grundlinie); Zurücksetzen löscht sie, „Protokoll
+löschen“ die Protokollzeilen.
 
 **Wächter Installer-Herkunft, Tracker-Scan, Bluetooth-Kopplung:** Vigil speichert lokal (nie übertragen) je
 installierter Nutzer-App den Paketnamen des installierenden, anstoßenden und Ursprungs-Installers sowie die IDs
@@ -151,7 +159,7 @@ des eigenen Geräts); bei rein privater Nutzung die Haushaltsausnahme (Art. 2 Ab
 
 | Tätigkeit | Daten | Ort | Dauer |
 |---|---|---|---|
-| Wächter (#1–#43, #58, #68; seit 1.1.0 Rufumleitung) | Ereignisse, Zustände, Prüfwerte; Rufumleitung: Subscription-ID, Slot, an/aus | interner Speicher | bis Löschung/Kürzung |
+| Wächter (#1–#43, #58, #68; seit 1.1.0 Rufumleitung, Eingriffswerkzeuge) | Ereignisse, Zustände, Prüfwerte; Rufumleitung: Subscription-ID, Slot, an/aus; Eingriffswerkzeuge: Befund-Kürzel und Prüfstand je App | interner Speicher | bis Löschung/Kürzung |
 | Protokoll | verkettete, ECDSA-signierte Zeilen | interner Speicher | 2 000 Zeilen (Kürzung) |
 | Netzprotokoll (Experte, Standard aus) | Zeitpunkt, Paketname, Zielhost, Port | interner Speicher (`waechter/netzprotokoll.jsonl`) | ≤ 7 Tage, ≤ 5 000 Einträge; Löschung mit „Protokoll löschen“ |
 | Auswertung „Netzverkehr“ (nur mit Netzprotokoll, Schalter „Domains aufzeichnen“, Standard an solange `network_logging` im Soll) | Paketname, angefragter Hostname, erstmals/zuletzt gesehen, Anzahl; je Tag nur die **Zahl** der Verbindungen ohne DNS-Namen – **keine** Adressen, Ports oder Inhalte | interner Speicher (`waechter/netzverkehr.json`) | ≤ 30 Tage, ≤ 300 Domains je App, ≤ 150 Apps; Löschung mit „Protokoll löschen“; nicht im Export, nicht im Backup |

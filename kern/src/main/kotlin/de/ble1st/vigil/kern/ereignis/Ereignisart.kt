@@ -7,10 +7,11 @@ package de.ble1st.vigil.kern.ereignis
 enum class Meldestufe { HINWEIS, WARNUNG, GEFAHR }
 
 /**
- * Die **36 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
+ * Die **38 Ereignisarten** von Vigil (Plan §5.5: 30; seit 16.10.2026 auf Nutzerauftrag `LEIHNUTZER` und drei
  * Wächter-Arten dazu: `INSTALLER_AUFFAELLIG`, `BLUETOOTH_KOPPLUNG`, `TRACKER_NEU`; seit 1.1.0 (Nutzerauftrag
- * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS`) – genau diese, neue nur mit Nutzerentscheidung. Jede hat eine
- * Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4) und einen Erzeuger.
+ * 25.10.2026) `RUFUMLEITUNG_AN`/`RUFUMLEITUNG_AUS` und `EINGRIFFSWERKZEUG`/`EINGRIFF_INDIZ`) – genau diese, neue nur
+ * mit Nutzerentscheidung. Jede hat eine Zeile in der Reaktionstabelle (`reaktion/Reaktionstabelle`, Konsist-Regel 4)
+ * und einen Erzeuger.
  *
  * Gespeichert wird der Name (Protokoll, Reaktionstabelle): nie umbenennen.
  *
@@ -92,6 +93,19 @@ enum class Ereignisart(
 
     /** **F-Rufumleitung (1.1.0):** die Umleitung ist wieder aus (nach 5 min Ruhe) – HINWEIS, nur Protokoll. */
     RUFUMLEITUNG_AUS(Meldestufe.HINWEIS, listOf(SLOT)),
+
+    /**
+     * **F-Eingriffswerkzeuge (1.1.0):** eine App ist ein Werkzeug für Eingriffe in das laufende System – Root- oder
+     * Hooking-Verwaltung, Xposed-/LSPosed-Modul, Frida-Gadget oder LSPatch (`kern/waechter/EingriffWaechter`) – GEFAHR.
+     * [PAKET] und [BEFUND] (Text des `Eingriffsbefund`) bilden den Entprell-Schlüssel; je Befund ein Ereignis.
+     */
+    EINGRIFFSWERKZEUG(Meldestufe.GEFAHR, listOf(PAKET, BEFUND)),
+
+    /**
+     * **F-Eingriffswerkzeuge (1.1.0):** ein Anzeichen im Systembau (Test-Schlüssel, Entwicklerbau) – WARNUNG, ohne
+     * Paket. [BEFUND] trennt die Anzeichen im Entprell-Schlüssel.
+     */
+    EINGRIFF_INDIZ(Meldestufe.WARNUNG, listOf(BEFUND)),
 }
 
 /** Namen der Nutzlast-Felder (Konstanten, damit Erzeuger und Leser dieselben Schlüssel benutzen). */
