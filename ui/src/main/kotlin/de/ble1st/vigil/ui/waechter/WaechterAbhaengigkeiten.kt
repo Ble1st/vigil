@@ -1,6 +1,7 @@
 package de.ble1st.vigil.ui.waechter
 
 import de.ble1st.vigil.kern.ereignis.Ereignis
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldekanal
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
@@ -99,8 +100,12 @@ object Waechterlogik {
             }
         }.take(hoechstens).toList()
 
-    /** Deutscher Meldungstitel eines Ereignisses (Fallback der Anzeige); unlesbar ⇒ Name der Art. */
-    private fun titel(e: Ereignis): String = runCatching { Meldetexte.fuer(e).titel }.getOrDefault(e.art.name)
+    /**
+     * Deutscher Meldungstitel eines Ereignisses (Fallback der Anzeige); unlesbar ⇒ Anzeigename der Art (J-3, 1.1.2:
+     * nie der rohe Name).
+     */
+    private fun titel(e: Ereignis): String =
+        runCatching { Meldetexte.fuer(e).titel }.getOrDefault(Ereignisnamen.von(e.art))
 
     /** Bereiche der Wächter-Seite: K-B (#1–#20) und die Abläufe (#21–#23, Boot, #68 DNS-Wächter). */
     val ABLAEUFE: List<Waechter> =

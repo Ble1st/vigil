@@ -1,5 +1,100 @@
 # Änderungen
 
+## 1.1.2 – Befunde Emulator-Feature-Test 2 25.10.2026 (J-1…J-3) behoben, Buch der Mitteilungen, Gefahr je Vorfall, Wochenbericht ohne rohe Namen (versionCode 34) – 25.10.2026
+
+**Version 1.1.2 (versionCode 34; Update-Probe 1.1.2-probe, vc 35).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 2 (1.1.1)“ (§16 Befunde J-1…J-3, §17 Umgebungshinweise U-2 und Anleitungsabweichungen). Jede Ursache im
+Code bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 3 am Ende des Berichts
+(„Umsetzung in 1.1.2“). Je betroffener Funktion ergänzt „Umsetzung in 1.1.2“ im Teilbericht die Einzelheiten.
+
+### Befunde
+
+- **J-1 Zahl der Sammelmitteilung bei schnellen Folgen falsch (niedrig).** **Befund:** nach einem Stoß von 60
+  Meldungen „Older notifications combined: 11“ statt 66, der erste Stoß aus dem leeren Zustand „2“ statt der
+  gefalteten. **Ursache (im Code bestätigt):** `Melder.platzSchaffen` las vor jedem Posten die bisherige Zahl aus den
+  Extras der Sammelmitteilung in `getActiveNotifications()` und rechnete von dort weiter. Android stellt `notify()` und
+  `cancel()` aber über den Handler des Systemdienstes verzögert zu und **verwirft Aktualisierungen einer schon
+  gezeigten Mitteilung**, solange die App mehr als 5 Aufträge je Sekunde stellt („Package enqueue rate … Shedding“) –
+  bei einem Stoß blieb die Sammelmitteilung auf einem frühen Stand, jede weitere Faltung rechnete von dort; gerade
+  entfernte, noch gelistete Mitteilungen wurden erneut „gefaltet“. **Fix:** `laufzeit/melder/Mitteilungsbuch` (rein):
+  Vigil hält die Menge der gezeigten Nummern und den Zähler je Kanal selbst, alle Fäden posten unter **einer** Sperre
+  des Melders (Buch, Grenze, `notify()`); Android dient nur dem Abgleich (weggewischt/angetippt ⇒ weg; unbekannt ⇒
+  übernommen). Nach jeder Änderung einer Sammelmitteilung postet der Melder sie 2 s später noch einmal leise mit der
+  Zahl des Buchs (**Nachzug**, Logcat „Sammelmitteilung nachgezogen: warnungen=n“) – so kommt auch der letzte Stand
+  eines Stoßes an. **Zurückgesetzt** wird der Zähler, wenn die Sammelmitteilung weggewischt oder angetippt wurde, mit
+  „Alle gelesen“, beim Paketersatz und nach einem Geräteneustart (Android entfernt dann alle Mitteilungen von Vigil);
+  ein Prozess-Neustart übernimmt die Zahl aus den Extras. **Tests:** `MitteilungsbuchTest` mit einer trägen
+  Nachbildung von Android (verzögerte Zustellung, verworfene Aktualisierungen, Zurückstellungen): Stoß von 60 nach 45
+  einzelnen (66), Eigenschaft „beliebige Stöße, Verzögerung und Pausen ⇒ Zahl = gefaltete, ≤ 50 aktiv“, vier Fäden
+  parallel, Zurücksetzen.
+- **J-2 Mischsprache „Entprellt (Sicherheitsprotokoll: …; Security log: …)“ im englischen Wochenbericht (niedrig,
+  Rückschritt aus B-7).** **Ursache:** `Berichttexte.zeile` übersetzte bei einer Zählzeile zuerst den Teil vor „: n“;
+  bei „Entprellt (Titel; Titel)“ griff dort die Verknüpfung „{}; {}“ die ganze Klammer („Entprellt (Titel“ und
+  „Titel)“) und ließ Rahmen und ersten Titel deutsch. **Fix:** die Entprellt-Zeile wird als Rahmen über die Vorlage
+  „Entprellt ({}): {}“ und jeder Einzeltitel des Sammeltitels für sich übersetzt (`Berichttexte.titel`), ebenso in
+  „Ereignisse der Woche“ und „Hinweise der Woche“. **Tests:** `FeatureTestZweiTest` (die Zeile des Befunds wörtlich,
+  Schutztest über alle Arten und Abschnitte).
+- **J-3 rohe Ereignisart-Namen im deutschen Wochenbericht (niedrig, alt).** **Ursache:** `Berichtsform` setzte für
+  eine Art ohne Titel der Woche `art.name` ein („Entprellt (UHR_VERSTELLT): 4“), die englische Oberfläche übersetzte
+  ihn, die deutsche nicht. **Fix:** `kern/ereignis/Ereignisnamen` – jede der 46 Arten hat einen deutschen
+  Anzeigenamen (wörtlich die deutsche Ressource `ea_*`, `when` ohne `else`), die Oberfläche übersetzt ihn über
+  dieselbe Ressource; verwendet in Berichtsform (Ereignisse, Nur gezählt, Entprellt), Kurzzeile des Berichts
+  („gezählt Bildschirm aus 12, Gerät entsperrt 9“), Titel-Ersatz von Wochenbericht und Wächter-Detailseite.
+  Gespeicherte Berichte bis 1.1.1 schreibt die Seite in beiden Sprachen um. Dieselbe Suche (`.name`/`simpleName` in
+  Anzeige- und Berichtspfaden) fand und behob: „Stufe: FESTUNG“ im Wochenbericht (`Stufe.anzeigename`), „Kiosk:
+  Strenge der Kachel STANDARD → STRENG“ auf der Kiosk-Detailseite (`KioskStrenge.anzeigename`), „(Reaktion
+  FEHLVERSUCHE_SCHWELLE)“ in der Boot-Spur-Zeile eines von Vigil veranlassten Neustarts, den Klassennamen einer
+  Rückfrage im Ausfall „Laufzeitwirkung: …“ der Automaten (im R8-Bau verschleiert). Bewusst geblieben (Kennungen, kein
+  Anzeigename): Prüfcodes (`L3_…`), der Tag des Sicherheitsprotokolls im Detail („Tag: ADB_SHELL_INTERACTIVE“),
+  Verified-Boot-Zustände der Attestierung, Kanal-IDs, Ausnahme-Klassen in Ausfällen, die Felder von
+  `lagebericht.json` (maschinenlesbar). **Tests:** `FeatureTestZweiTest` (Schutztest über `Ereignisart.entries` und
+  beide Sprachen, Muster `[A-Z]{2,}_[A-Z_]+` und jeder Art- und Stufenname; Ressource = Anzeigename; Altform),
+  `WochenberichtTest` (J-3), `ReaktionTest`; Referenzbilder `wochenbericht_hell`/`_dunkel` neu (der gespeicherte
+  Beispielbericht zeigt jetzt „Stufe: Alltag“ statt „Stufe: ALLTAG“, sonst unverändert).
+
+### Umgebung und Beobachtungen
+
+- **U-2 „Geister“ in `getActiveNotifications()` (bewertet, behoben).** Android listet zurückgestellte Mitteilungen
+  weiter in der Liste der App – auch nachdem Vigil sie entfernt hat, bis die Zurückstellung abläuft; ein Nutzer, der eine
+  Vigil-Mitteilung zurückstellt, löst das am Gerät genauso aus. Bis 1.1.1 zählten sie dauerhaft zur Grenze und wurden
+  bei jeder Meldung erneut gefaltet. Jetzt: eine zurückgestellte zählt, bis sie selbst weicht, danach ist sie ein Geist
+  (von Vigil entfernt, von Android weiter gelistet) – zählt nicht, ihre Nummer wird gemieden; die Grenze füllt sie nie
+  dauerhaft, eine neue Gefahr verdrängt sie nie.
+- **Entscheidung: Gefahr-Mitteilungen haben eine Nummer je Vorfall.** Android verwirft jeden Posten einer gerade
+  zurückgestellten Nummer bis zum Ablauf (im Test 24 h über `cmd notification snooze`, in der Leiste bis 2 h; nach einem
+  Neustart auch die gespeicherten Zurückstellungen) – eine neue Gefahr derselben Sache (gleiche Nummer = Sache + Stufe)
+  wäre so stumm geblieben, `notify()` meldet keinen Fehler. Eine neue Gefahr nimmt jetzt eine neue Nummer und entfernt
+  die ältere derselben Sache: weiter **eine** Mitteilung je Sache (Ersetzung bleibt), sofort sichtbar, mit Ton; die
+  zurückgestellte ältere taucht nicht wieder auf. Warnungen, Ausfälle, Berichte und Reaktions-Mitteilungen behalten die
+  Nummer je Sache – die Zurückstellung des Nutzers gilt für dieselbe Sache weiter (Android zeigt danach die neueste
+  Fassung).
+- **I-3c Schritt 2 am Emulator prüfbar:** `POST_NOTIFICATIONS` ist am Emulator `POLICY_FIXED` (Device Owner), Kanäle
+  lassen sich nicht stummschalten. Debug `mitteilungen_test … --es zwinge kanal_stumm|app_aus|grenze|aus [--es kanal
+  gefahr]` täuscht im Debug-Bau eines der drei Hindernisse vor (`app/src/debug/Meldezwaenge`; der Release liefert immer
+  `null`, kein Schalter) – derselbe Weg über `Melder`/`Meldungsport`, dieselben Gründe, Ausfälle und Proben;
+  `lauf --es id MELDER` ist verdrahtet (Probe wie die Ausfall-Nachprüfung, `Laufzeit.melderPruefen`).
+- **WLAN „Lage unbekannt“ nach einem Neustart (bewertet, behoben).** Ohne Debug-Befehl erreichbar: eine Grundlinie mit
+  offenem WLAN (frische Installation, Update ohne WLAN-Grundlinie, fehlende oder unlesbare Grundlinie) legt keine
+  Meldedrossel an, eine entsperrt aufgebaute Verbindung meldet nur HINWEIS, die Drossel läuft nach 24 h ab (täglicher
+  Neustart) – der nächste Geräteneustart meldete die längst bestehende Verbindung als neue WARNUNG. Jetzt setzt eine
+  Verbindung „schon da“ nach dem Neustart die beim Herunterfahren offene Sitzung desselben Netzes fort (gleiche
+  Sicherheitsart, gleicher Netzschlüssel bzw. beide ohne lesbaren Namen), wenn ihr letzter Stand höchstens 24 h
+  zurückliegt (wie die Drossel; trennte Android das WLAN erst beim Herunterfahren, höchstens 10 min vor dem Start);
+  eine andere Sicherheitsart, eine erst nach Vigils Start aufgebaute Verbindung oder ein
+  länger ausgeschaltetes Gerät bleiben neu. **Tests:** `WlanNeustartTest` (Grundlinie, Hinweis, drei Neustarts; andere
+  Art, Verbindung nach Vigil, > 24 h; Eigenschaft über Geräte-/Prozess-Neustarts), `WlanWaechterTest` angepasst.
+- **Anleitungsabweichungen** (§17 Punkte 1–6) in den Prüftabellen der Teilberichte und im Testbericht korrigiert:
+  Lauscher-App vor `kill -9`-Proben vertrauen; B-3 „gleiches Abo“ (ohne vorheriges `neu`); Reihenfolge der Logzeilen
+  bei I-1b; `lauf --es id MELDER` verdrahtet; `netzverkehr_einspeisen` nur über den `AuswerterDebugReceiver`;
+  „Ausschalten mit Ruhe“ ohne `lauf alle` vor Ablauf der 5 min.
+
+### Sprache, Rechte, Datenschutz
+
+Neue Kern-Texte mit englischer Vorlage: die 46 Anzeigenamen der Arten (bestehende Ressourcen `ea_*`), „Alltag“/„Festung“
+(`stufe_*`), „Streng“/„Standard“/„Schnell“ (`ki_*`), „nicht ausgeführt – Rückfrage nötig“/„… frische PIN nötig“
+(`km_lw_*`). Keine neue Berechtigung, kein Netzwerkcode, keine neuen gespeicherten Daten (das Buch der Mitteilungen
+liegt nur im Speicher; die Extras der Mitteilungen tragen zusätzlich den Platz – wie die Sache nur auf dem Gerät).
+
 ## 1.1.1 – Befunde Emulator-Feature-Test 1 25.10.2026 (I-1…I-5) behoben, Grenze der Mitteilungen, Wächter warten auf den ersten Rückruf (versionCode 33) – 25.10.2026
 
 **Version 1.1.1 (versionCode 33; Update-Probe 1.1.1-probe, vc 34).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

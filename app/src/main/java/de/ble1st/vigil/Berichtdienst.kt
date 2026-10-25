@@ -72,7 +72,8 @@ class Berichtdienst(private val d: Dienste) {
             exportGrenze = lage.grenze,
             entprellt = z.entprellt,
             wirkungen = z.wirkungen,
-            stufe = runCatching { d.daten.soll.lesen().wahl.stufe?.name }.getOrNull(),
+            // J-3 (Feature-Test 2, 1.1.2): Anzeigename („Stufe: Festung“) statt des rohen Namens.
+            stufe = runCatching { d.daten.soll.lesen().wahl.stufe?.anzeigename }.getOrNull(),
             kioskAktiv = d.daten.kiosk.lesen().getOrNull()?.aktiv,
         )
         return Wochenberichte.erstellen(zeilen, f)

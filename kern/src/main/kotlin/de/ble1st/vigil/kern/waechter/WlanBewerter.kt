@@ -36,9 +36,15 @@ data class Wlanergebnis(
  *
  * **Entprellung und keine Doppelmeldung:** eine Wiederverbindung binnen [FLATTERN_MS] (10 s) setzt die Sitzung fort;
  * eine laufende Verbindung (gleicher Network-Handle und `BOOT_COUNT`) wird nur einmal bewertet – auch nach einem
- * Prozess-Neustart. Gemeldet wird je Eimer (Netz und Sicherheitsart, ohne Namen je Sicherheitsart) höchstens einmal je
- * [DROSSEL_MS] (24 h), eine höhere Stufe darf nachmelden – die Drossel steht in der Grundlinie und überdauert Prozess-
- * und Geräteneustart. **Grundlinie (TOFU):** der erste Lauf meldet nichts (die Verbindung jetzt steht im Zustand).
+ * Prozess-Neustart. **Geräteneustart (Feature-Test 2, 1.1.2):** eine Verbindung, die schon vor Vigil bestand („schon
+ * da“), setzt die beim Herunterfahren noch offene Sitzung desselben Netzes (gleiche Sicherheitsart, gleicher
+ * Netzschlüssel bzw. beide ohne lesbaren Namen) fort, wenn seit deren letztem Stand höchstens [DROSSEL_MS] vergingen –
+ * dieselbe Lage meldet binnen 24 h nicht noch einmal (bis 1.1.1 war sie nach dem Neustart neu, „Lage unbekannt“ ⇒
+ * WARNUNG, sobald die Drossel fehlte: nach einer Grundlinie ohne Meldung, einer zuvor nur als Hinweis gemeldeten
+ * Verbindung oder dem täglichen Neustart). Gemeldet wird je Eimer (Netz und Sicherheitsart, ohne Namen je
+ * Sicherheitsart) höchstens einmal je [DROSSEL_MS] (24 h), eine höhere Stufe darf nachmelden – die Drossel steht in der
+ * Grundlinie und überdauert Prozess- und Geräteneustart. **Grundlinie (TOFU):** der erste Lauf meldet nichts (die
+ * Verbindung jetzt steht im Zustand).
  */
 object WlanBewerter {
     /** Eine Wiederverbindung binnen 10 s zählt als dieselbe Sitzung (Flattern). */
@@ -46,6 +52,12 @@ object WlanBewerter {
 
     /** Je Eimer höchstens eine Meldung (gleicher oder niedrigerer Stufe) in 24 h. */
     const val DROSSEL_MS: Long = 24L * 60 * 60_000L
+
+    /**
+     * Feature-Test 2 (1.1.2): so lange darf eine beim Herunterfahren getrennte Sitzung vor dem Gerätestart enden, um
+     * sich mit der Verbindung „schon da“ fortzusetzen (Herunterfahren, Neustart, Anmeldung – wie bei den Displays).
+     */
+    const val NEUSTART_LUECKE_MS: Long = 10L * 60_000L
 
     /** Höchstens so viele beendete Sitzungen in der Liste (älteste zuerst heraus). */
     const val HOECHSTENS: Int = 20
@@ -109,6 +121,9 @@ private class WlanBewertung(
     private val vertraut: Map<String, Wlanvertrauen> = lesen(WlanWaechter.VERTRAUT, Wlanvertrauen::lesen)
     private val meldungen = mutableListOf<Wlanmeldung>()
 
+    /** Beim Geräteneustart noch offene Sitzungen des früheren Starts (Kandidaten zum Fortsetzen, 1.1.2). */
+    private val vorNeustart = mutableListOf<Wlansitzung>()
+
     /** Einträge mit Präfix [praefix], Schlüssel ohne Präfix (die Liste beginnt mit „l“ – Präfixe sind eindeutig). */
     private fun <T> lesen(praefix: String, lies: (String) -> T?): Map<String, T> =
         namen.filterKeys { it.startsWith(praefix) }
@@ -123,6 +138,7 @@ private class WlanBewertung(
         offen.values.filter { it.id !in ids && it.endeLaufMs == null }
             .forEach { offen[it.id] = it.copy(endeLaufMs = laufMs) }
         jetzt.sortedBy { it.seitLaufMs }.forEach(::verbindung)
+        vorNeustart.forEach(::schliessen)
         abschliessen()
         drossel.entries.removeAll { !imFenster(it.value) }
         val g = grundlinie(jetzt)
@@ -133,13 +149,46 @@ private class WlanBewertung(
 
     /**
      * Ein anderer `BOOT_COUNT` (oder eine Laufzeit vor dem gespeicherten Beginn – `elapsedRealtime` beginnt nach einem
-     * Neustart bei 0): die offenen Sitzungen des früheren Gerätestarts enden (Ende unbekannt).
+     * Neustart bei 0): die offenen Sitzungen des früheren Gerätestarts enden (Ende unbekannt) – außer eine noch
+     * verbundene mit jüngstem Stand im Fenster ([fortsetzbar]): sie wartet in [vorNeustart] auf ihre Verbindung „schon
+     * da“ ([wiederbeleben]), sonst endet sie nach den Verbindungen dieses Laufs.
      */
     private fun geraetestart() {
         offen.values.filter { it.boot != l.boot || it.seitLaufMs > laufMs }.forEach {
             offen.remove(it.id)
-            schliessen(it)
+            if (fortsetzbar(it)) vorNeustart += it else schliessen(it)
         }
+    }
+
+    /**
+     * Feature-Test 2 (1.1.2): beim Herunterfahren noch verbunden (kein Ende) und der letzte Stand der Sitzung (Beginn
+     * plus gezählte Dauer) liegt höchstens [WlanBewerter.DROSSEL_MS] vor dem Start dieses Geräts (Wanduhr minus
+     * Laufzeit) – wie die Drossel: eine zurückgestellte Uhr zählt mit, lieber still als doppelt. Trennte Android das
+     * WLAN erst beim Herunterfahren (ein Rückruf `onLost` vor dem Ende des Prozesses setzt ein Ende), zählt die Sitzung
+     * auch, wenn das Ende höchstens [WlanBewerter.NEUSTART_LUECKE_MS] vor dem Start liegt.
+     */
+    private fun fortsetzbar(s: Wlansitzung): Boolean {
+        val start = wandMs - laufMs
+        val zuletzt = s.beginnWandMs + s.sekunden * MS
+        return if (s.endeLaufMs == null) {
+            kotlin.math.abs(start - zuletzt) < WlanBewerter.DROSSEL_MS
+        } else {
+            start - zuletzt in 0..WlanBewerter.NEUSTART_LUECKE_MS
+        }
+    }
+
+    /**
+     * Feature-Test 2 (1.1.2): eine Verbindung „schon da“ nach einem Geräteneustart setzt die beim Herunterfahren offene
+     * Sitzung desselben Netzes fort (gleiche Sicherheitsart und gleicher Netzschlüssel – ohne lesbaren Namen beide
+     * `null`): neue Kennung und Start, Bewertung, Stufe, Grund und Beginn bleiben, die Dauer zählt weiter (ohne die
+     * Zeit des Neustarts). `null` = keine solche Sitzung.
+     */
+    private fun wiederbeleben(c: Wlanverbindung): Wlansitzung? {
+        val s = vorNeustart.firstOrNull { !c.bekannt && it.sicherheit == c.sicherheit && it.schluessel == c.schluessel }
+            ?: return null
+        vorNeustart.remove(s)
+        val seit = c.seitLaufMs - s.sekunden * MS
+        return s.copy(id = id(c), boot = l.boot, seitLaufMs = seit, endeLaufMs = null, offen = true)
     }
 
     /** Getrennte Verbindungen (Wache): das genaue Ende für offene Sitzungen ohne Ende (Flatter-Fenster beginnt). */
@@ -156,6 +205,7 @@ private class WlanBewertung(
         val id = id(c)
         val laufend = offen[id]
         val flatternd = if (laufend == null) flattern(c) else null
+        val wieder = if (laufend == null && flatternd == null) wiederbeleben(c) else null
         when {
             // I-1 (1.1.1): verbunden ⇒ kein Ende. Ein Lauf vor den ersten Rückrufen nach einer Neuanmeldung hatte der
             // Sitzung ein Ende gesetzt („Wache meldete sich neu an“); blieb es stehen, schloss ein späterer Lauf die
@@ -165,6 +215,7 @@ private class WlanBewertung(
                 offen.remove(flatternd.id)
                 offen[id] = fortsetzen(flatternd.copy(id = id, endeLaufMs = null), c)
             }
+            wieder != null -> offen[id] = fortsetzen(wieder, c)
             else -> neu(c)
         }
         merken(c)

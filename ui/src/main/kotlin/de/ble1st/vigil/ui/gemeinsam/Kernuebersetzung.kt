@@ -8,8 +8,11 @@ import de.ble1st.vigil.kern.auswertung.Dohdienst
 import de.ble1st.vigil.kern.auswertung.Netzbefund
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
+import de.ble1st.vigil.kern.modell.KioskStrenge
+import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.update.Updateregel
 import de.ble1st.vigil.kern.waechter.Appbefund
 import de.ble1st.vigil.kern.waechter.Appquelle
@@ -97,7 +100,20 @@ object Kernuebersetzung {
             meldetitelFest().forEach { (t, r) -> put(t, r) }
             // D-1: rohe Ereignisart-Namen in Kern-Texten (Sammelmeldung „… (ADB_AN) …“) → Anzeigename.
             Ereignisart.entries.forEach { put(it.name, Reaktionstexte.art(it)) }
+            // J-3 (Feature-Test 2, 1.1.2): die deutschen Anzeigenamen der Arten (`Ereignisnamen`, wörtlich die deutsche
+            // Ressource `ea_*`), der Stufen und der Kiosk-Strengen – ein schon belegter Text behält seine Übersetzung.
+            Ereignisart.entries.forEach { dazu(Ereignisnamen.von(it), Reaktionstexte.art(it)) }
+            dazu(Stufe.ALLTAG.anzeigename, R.string.stufe_alltag)
+            dazu(Stufe.FESTUNG.anzeigename, R.string.stufe_festung)
+            dazu(KioskStrenge.STRENG.anzeigename, R.string.ki_streng)
+            dazu(KioskStrenge.STANDARD.anzeigename, R.string.ki_standard)
+            dazu(KioskStrenge.SCHNELL.anzeigename, R.string.ki_schnell)
         }
+    }
+
+    /** J-3: [text] → [res], wenn der Text noch keine Übersetzung hat. */
+    private fun MutableMap<String, Int>.dazu(text: String, res: Int) {
+        if (text !in this) put(text, res)
     }
 
     /**

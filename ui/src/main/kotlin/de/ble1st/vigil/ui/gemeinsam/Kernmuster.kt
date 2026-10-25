@@ -90,6 +90,9 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Laufzeitwirkung: {}" to R.string.km_lw_ausfall,
     "TEILABBRUCH {}" to R.string.km_lw_teilabbruch,
     "ABGEBROCHEN {}" to R.string.km_lw_abgebrochen,
+    // J-3 (Feature-Test 2, 1.1.2): Rückfrage/frische PIN einer Laufzeitwirkung als Wort statt Klassenname.
+    "nicht ausgeführt – Rückfrage nötig" to R.string.km_lw_rueckfrage,
+    "nicht ausgeführt – frische PIN nötig" to R.string.km_lw_frische_pin,
     "nicht wirksam: {}" to R.string.km_lw_nicht_wirksam,
     "nichts gesetzt" to R.string.km_lw_nichts_gesetzt,
     "nichts ausgesetzt" to R.string.km_lw_nichts_ausgesetzt,

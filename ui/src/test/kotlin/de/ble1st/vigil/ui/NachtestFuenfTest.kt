@@ -297,7 +297,7 @@ private fun bericht(
     aenderungen = 0,
     kioskEin = 0,
     kioskAus = 0,
-    stufe = "FESTUNG",
+    stufe = "Festung",
     kioskAktiv = false,
 )
 

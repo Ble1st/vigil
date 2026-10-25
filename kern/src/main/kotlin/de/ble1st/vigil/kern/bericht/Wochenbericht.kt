@@ -3,6 +3,7 @@ package de.ble1st.vigil.kern.bericht
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
@@ -125,11 +126,14 @@ data class Wochenbericht(
             "Export ${exportAlterTage?.let { "vor $it Tagen" } ?: "nie"} · Kette ${kettentext(kette)}" +
             zaehlertext() + (if (nurGezaehlt > gezaehlt.values.sum()) " · nur gezählt gesamt $nurGezaehlt" else "")
 
-    /** E-63: „ · gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9“ (leer ohne Zähler). */
+    /**
+     * E-63: „ · gezählt Bildschirm aus 12, Gerät entsperrt 9“ (leer ohne Zähler); J-3 (1.1.2): mit Anzeigenamen statt
+     * der rohen Namen (bis 1.1.1 „gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9“ – ältere Protokollzeilen bleiben so).
+     */
     private fun zaehlertext(): String = if (gezaehlt.isEmpty()) {
         ""
     } else {
-        " · gezählt " + gezaehlt.entries.sortedBy { it.key }.joinToString { "${it.key.name} ${it.value}" }
+        " · gezählt " + gezaehlt.entries.sortedBy { it.key }.joinToString { "${Ereignisnamen.von(it.key)} ${it.value}" }
     }
 
     /** Abschnitt „Hinweise der Woche“ (leer = keine Zeile), höchstens [Wochenberichte.HINWEIS_ZEILEN] Gruppen. */
@@ -210,8 +214,9 @@ object Wochenberichte {
     private const val KIOSK_EIN = "Kiosk ein"
     private const val KIOSK_AUS = "Kiosk aus"
 
-    /** Melder-Titel eines Ereignisses (Klartext), sonst der Name der Art. */
-    private fun titel(e: Ereignis): String = runCatching { Meldetexte.fuer(e).titel }.getOrDefault(e.art.name)
+    /** Melder-Titel eines Ereignisses (Klartext), sonst der Anzeigename der Art (J-3, 1.1.2: nie der rohe Name). */
+    private fun titel(e: Ereignis): String =
+        runCatching { Meldetexte.fuer(e).titel }.getOrDefault(Ereignisnamen.von(e.art))
 
     /**
      * **B-7 (Feature-Test 1, 1.1.1): Titel einer Art für die Zählzeile.** Bisher stand dort der Titel des **letzten**

@@ -2,6 +2,7 @@ package de.ble1st.vigil.kern.bericht
 
 import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import kotlinx.serialization.Serializable
@@ -59,19 +60,28 @@ object Berichtsformen {
         kurzzeile = b.kurzzeile,
     )
 
-    /** Zustandswechsel im Klartext (nur gezählt, E-63). */
+    /** Zustandswechsel im Klartext (nur gezählt, E-63); J-3 (1.1.2): andere Arten mit Anzeigenamen, nie roh. */
     fun zustandswechsel(art: Ereignisart): String = when (art) {
         Ereignisart.BILDSCHIRM_AUS -> "Bildschirm aus"
         Ereignisart.ENTSPERRT -> "Entsperrt"
         Ereignisart.GESTARTET -> "Gerät gestartet"
-        else -> art.name
+        else -> Ereignisnamen.von(art)
     }
+
+    /**
+     * **J-3 (Feature-Test 2, 1.1.2):** Titel einer Art in den Zählzeilen – der (Sammel-)Titel der Woche, sonst der
+     * Anzeigename ([Ereignisnamen]); bis 1.1.1 der rohe Name („Entprellt (UHR_VERSTELLT): 4“).
+     */
+    fun artTitel(b: Wochenbericht, art: Ereignisart): String = b.artTitel[art] ?: Ereignisnamen.von(art)
+
+    /** J-2 (1.1.2): die Vorlage der Entprellt-Zeile (die Oberfläche übersetzt jeden Einzeltitel des Sammeltitels). */
+    const val ENTPRELLT: String = "Entprellt ({}): {}"
 
     private fun ereignisse(b: Wochenbericht): List<String> {
         val stufen = "Gefahr ${b.gefahren} · Warnung ${b.jeStufe[Meldestufe.WARNUNG] ?: 0} · " +
             "Hinweis ${b.jeStufe[Meldestufe.HINWEIS] ?: 0}"
         return listOf("Protokollzeilen: ${b.zeilen}", "Ereignisse: ${b.jeArt.values.sum()} ($stufen)") +
-            b.jeArt.entries.sortedByDescending { it.value }.map { (art, n) -> "${b.artTitel[art] ?: art.name}: $n" } +
+            b.jeArt.entries.sortedByDescending { it.value }.map { (art, n) -> "${artTitel(b, art)}: $n" } +
             listOfNotNull(
                 "Vom Flutschutz zusammengefasst: ${b.zusammengefasst}".takeIf { b.zusammengefasst > 0 },
                 "Unlesbare Ereigniszeilen: ${b.unlesbar}".takeIf { b.unlesbar > 0 },
@@ -91,7 +101,7 @@ object Berichtsformen {
     /** H-3 (Emulator-Nachtest 6): Laufzeitwirkungen mit Anzeigenamen ([Besitzer.wirkung]) statt Zählschlüssel. */
     private fun gezaehlt(b: Wochenbericht): List<String> {
         val z = b.gezaehlt.map { (art, n) -> "${zustandswechsel(art)}: $n" } +
-            b.entprellt.map { (art, n) -> "Entprellt (${b.artTitel[art] ?: art.name}): $n" } +
+            b.entprellt.map { (art, n) -> "Entprellt (${artTitel(b, art)}): $n" } +
             b.wirkungen.map { (k, n) -> "Laufzeitwirkung ${Besitzer.wirkung(k)}: $n" }
         return z.ifEmpty { listOf("Nichts gezählt.") }
     }

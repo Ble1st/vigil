@@ -4,6 +4,7 @@ import de.ble1st.vigil.kern.aenderung.Aenderungen
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Mitteilung
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
@@ -195,7 +196,9 @@ class Reaktionen(
         }
 
     private fun neustart(e: Ereignis, b: Befehl.Geraet, lage: Reaktionslage, marke: Neustartmarke?): Reaktionsbericht {
-        val neu = Neustartmarke(lage.boot, lage.laufMs, "Reaktion ${e.art}")
+        // J-3 (Feature-Test 2, 1.1.2): der Grund nennt die Art mit Anzeigenamen (Boot-Spur-Zeile „… (Reaktion
+        // Fehlversuche über der Schwelle)“), nicht roh – gespeicherte ältere Marken bleiben, wie sie sind.
+        val neu = Neustartmarke(lage.boot, lage.laufMs, "Reaktion ${Ereignisnamen.von(e.art)}")
         if (runCatching { ports.merker.schreiben(neu) }.getOrElse { Result.failure(it) }.isFailure) {
             return Reaktionsbericht(b, false, "Neustart-Merker nicht schreibbar – kein Neustart (Schleifenschutz)")
         }

@@ -396,7 +396,7 @@ class NachtestVierTrennerTest {
             aenderungen = 5,
             kioskEin = 1,
             kioskAus = 1,
-            stufe = "FESTUNG",
+            stufe = "Festung", // J-3 (1.1.2): Anzeigename der Stufe wie `Berichtdienst`
             kioskAktiv = kiosk,
         )
 

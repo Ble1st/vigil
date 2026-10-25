@@ -158,6 +158,20 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         return if (anlass != null && bereit) boot(anlass) else null
     }
 
+    /**
+     * **I-3c (Feature-Test 2, 1.1.2):** die Probe der Benachrichtigungen jetzt, wie in der Ausfall-Nachprüfung
+     * (Kanalproblem ⇒ Ausfall wiederholt, offener Ausfall und „darf posten“ ⇒ Erfolg) – für den Debug-Befehl
+     * `lauf --es id MELDER` (bisher „nicht verdrahtet“: der Melder ist kein Wächterlauf). Gepostet wird nichts.
+     */
+    fun melderPruefen(): String {
+        val ergebnis = melderNachpruefen()
+        val darf = ablaeufe.melderBereit?.let { runCatching(it).getOrDefault(false) }
+        return ergebnis ?: when (darf) {
+            false -> "Benachrichtigungen nicht erlaubt (Ausfall erst mit der nächsten Meldung)"
+            else -> "Benachrichtigungen in Ordnung"
+        }
+    }
+
     /** Benachrichtigungen mit offenem Ausfall: darf Vigil wieder posten ⇒ Erfolg (Ausfall endet). */
     private fun melderNachpruefen(): String? {
         // W-05: ein herabgestufter oder fehlender Kanal ist ein Ausfall, der bei jedem Lauf erneut gemeldet wird.

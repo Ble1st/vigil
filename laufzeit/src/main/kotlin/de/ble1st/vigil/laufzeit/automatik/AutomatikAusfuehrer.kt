@@ -284,11 +284,16 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
         runCatching { if (ok) u.gesundheit.erfolg(w) else u.gesundheit.ausfall(w, grund) }
     }
 
+    /**
+     * J-3 (Feature-Test 2, 1.1.2): jede Art des Ergebnisses als Wort – bis 1.1.1 stand für eine Rückfrage der
+     * Klassenname (`javaClass.simpleName`, im R8-Bau verschleiert) im Ausfall „Laufzeitwirkung: …“.
+     */
     private fun text(r: Ergebnis): String = when (r) {
         is Ergebnis.Ausgefuehrt -> if (r.abbruch == null) "AUSGEFUEHRT" else "TEILABBRUCH ${r.abbruch}"
         is Ergebnis.Verweigert -> "VERWEIGERT ${r.grund} codes=${r.codes}"
         is Ergebnis.Abgebrochen -> "ABGEBROCHEN ${r.grund}"
-        else -> r.javaClass.simpleName
+        is Ergebnis.BrauchtBestaetigung -> RUECKFRAGE
+        is Ergebnis.BrauchtFrischePin -> FRISCHE_PIN
     }
 
     private fun ok(r: Result<*>): String =
@@ -296,6 +301,10 @@ class AutomatikAusfuehrer(private val u: Automatikumgebung) : Signalleser {
 
     companion object {
         private const val TAG = "VigilAutomatik"
+
+        /** J-3 (1.1.2): Ergebnis „Rückfrage“ bzw. „frische PIN“ einer Laufzeitwirkung (Kern-Text, übersetzt). */
+        const val RUECKFRAGE: String = "nicht ausgeführt – Rückfrage nötig"
+        const val FRISCHE_PIN: String = "nicht ausgeführt – frische PIN nötig"
 
         /** Gesundheit je Automat: der gleichnamige `Waechter`. */
         fun waechter(a: Automat): Waechter = Waechter.valueOf(a.name)

@@ -122,7 +122,7 @@ class ReaktionTest {
         assertEquals(listOf(Aktion.MELDEN, Aktion.NEUSTART_BFU), berichte.map { it.befehl.aktion })
         assertTrue(berichte.all { it.ok })
         assertEquals(listOf("neustart"), w.laufzeit.aufrufe)
-        assertEquals(Neustartmarke(1, w.pfad.uhr.lauf, "Reaktion FEHLVERSUCHE_SCHWELLE"), w.merker.marke)
+        assertEquals(Neustartmarke(1, w.pfad.uhr.lauf, "Reaktion Fehlversuche über der Schwelle"), w.merker.marke)
         val texte = w.buch.eintraege.filter { it.typ == Eintragstyp.REAKTION }.map { it.inhalt }
         assertTrue(texte.any { it.contains("Neustart wird ausgelöst") })
         // Zweites Ereignis innerhalb von 10 min: kein zweiter Neustart.

@@ -30,6 +30,9 @@ import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.bericht.Berichtsform
 import de.ble1st.vigil.kern.bericht.Berichtsformen
+import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
+import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.kernText
@@ -181,9 +184,9 @@ object Berichttexte {
      * Die Zeile [roh] in der Sprache von [k]. [abschnitt] (Überschrift, deutsch): im Abschnitt „Wächter“ gibt es keine
      * Zählzeilen – „Zustand – Quelle: Grundlinie gesetzt: 3“ endet nur zufällig auf eine Zahl (G-2).
      */
-    @Suppress("ReturnCount") // je Zeilenform (Zustand, Zählzeile, ganz, Quelle: Text) ein eigener Ausgang
+    @Suppress("ReturnCount") // je Zeilenform (Zustand, Entprellt, Zählzeile, ganz, Quelle: Text) ein eigener Ausgang
     fun zeile(roh: String, abschnitt: String?, k: (String) -> String): String {
-        val t = wirkung(roh)
+        val t = altform(wirkung(roh))
         val anzahl = ANZAHL.find(t)
         val rumpf = anzahl?.let { t.substring(0, it.range.first) } ?: t
         val rest = anzahl?.value.orEmpty()
@@ -193,9 +196,16 @@ object Berichttexte {
             val quelle = k(rumpf.substring(0, zustand))
             return "$quelle (${k(ZUSTAND_WORT)}): ${k(rumpf.substring(zustand + ZUSTAND.length))}$rest"
         }
+        // J-2 (Feature-Test 2, 1.1.2): „Entprellt (Titel; Titel): n“ – der Rahmen über die Vorlage, jeder Einzeltitel
+        // für sich (sonst griff „{}; {}“ die ganze Zeile und ließ „Entprellt“ und den ersten Titel deutsch).
+        ENTPRELLT.matchEntire(rumpf)?.let { m ->
+            val vorlage = Berichtsformen.ENTPRELLT.replaceFirst(PLATZHALTER, PLATZ)
+            val rahmen = k(vorlage.replace(PLATZHALTER, m.groupValues[2]))
+            if (PLATZ in rahmen) return rahmen.replace(PLATZ, titel(m.groupValues[1], k)) + rest
+        }
         // Zählzeile „Titel: n“ zuerst, wenn der Titel bekannt ist; sonst die ganze Zeile („Protokollzeilen: 181“).
         ZAEHLZEILE.matchEntire(rumpf)?.takeIf { abschnitt != Berichtsformen.WAECHTER }?.let { z ->
-            val titel = k(z.groupValues[1])
+            val titel = titel(z.groupValues[1], k)
             if (titel != z.groupValues[1]) return "$titel: ${z.groupValues[2]}$rest"
         }
         // G-2: Hinweiszeile „Quelle: Titel“ mit bekannter Quelle (ein ganzer Kern-Text, etwa ein Wächtername) und
@@ -204,13 +214,34 @@ object Berichttexte {
         val trenner = rumpf.indexOf(": ")
         val teile = if (trenner > 0) rumpf.substring(0, trenner) to rumpf.substring(trenner + 2) else null
         if (teile != null && Kernuebersetzung.bekannt(teile.first)) {
-            val t = k(teile.second)
+            val t = titel(teile.second, k)
             if (t != teile.second) return "${k(teile.first)}: $t$rest"
         }
         val ganz = k(rumpf)
         if (ganz != rumpf) return ganz + rest
         if (teile == null) return rumpf + rest
         return "${k(teile.first)}: ${k(teile.second)}$rest"
+    }
+
+    /**
+     * **J-2 (Feature-Test 2, 1.1.2): ein Titel oder ein Sammeltitel** („Titel; Titel“, `Wochenberichte.sammeltitel`)
+     * – jeder Einzeltitel für sich übersetzt, in allen Abschnitten (Ereignisse, Nur gezählt, Entprellt, Hinweise).
+     */
+    fun titel(t: String, k: (String) -> String): String =
+        if (SEMIKOLON in t) t.split(SEMIKOLON).joinToString(SEMIKOLON) { k(it) } else k(t)
+
+    /**
+     * **J-3 (Feature-Test 2, 1.1.2):** gespeicherte Berichte bis 1.1.1 tragen rohe Namen („Entprellt (UHR_VERSTELLT):
+     * 4“, „Stufe: FESTUNG“) – in beiden Sprachen auf die Anzeigenamen eines neuen Berichts umschreiben
+     * ([Ereignisnamen], [Stufe.anzeigename]), wie H-3 die Laufzeitwirkungen.
+     */
+    private fun altform(t: String): String {
+        STUFE_ALT.matchEntire(t)?.let { m ->
+            Stufe.entries.firstOrNull { it.name == m.groupValues[1] }?.let { return "Stufe: ${it.anzeigename}" }
+        }
+        return ROH.replace(t) { m ->
+            Ereignisart.entries.firstOrNull { it.name == m.value }?.let(Ereignisnamen::von) ?: m.value
+        }
     }
 
     /**
@@ -226,6 +257,16 @@ object Berichttexte {
         Regex("""Laufzeitwirkung ([a-z_]+ (?:${Besitzer.SETZEN}|${Besitzer.ZURUECKNEHMEN})): (\d+)""")
     private const val ZUSTAND = " (Zustand): "
     private const val ZUSTAND_WORT = "Zustand"
+    private const val PLATZHALTER = "{}"
+    private const val SEMIKOLON = "; "
+
+    /** J-2: steht im Rahmen für den Titel (keine Vorlage greift ihn, die Übersetzung lässt ihn stehen). */
+    private const val PLATZ = "\u0002"
+    private val ENTPRELLT = Regex("""Entprellt \((.+)\): (\d+)""")
+    private val STUFE_ALT = Regex("""Stufe: ([A-Z]+)""")
+
+    /** J-3: ein Wort aus Großbuchstaben (mit „_“) – ist es der Name einer Ereignisart, steht ihr Anzeigename dort. */
+    private val ROH = Regex("""\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*\b""")
 }
 
 private fun datum(wandMs: Long): String =

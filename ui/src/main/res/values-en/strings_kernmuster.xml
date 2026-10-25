@@ -602,6 +602,8 @@
     <string name="km_lw_ausfall">Runtime effect: %1$s</string>
     <string name="km_lw_teilabbruch">partly aborted – %1$s</string>
     <string name="km_lw_abgebrochen">aborted – %1$s</string>
+    <string name="km_lw_rueckfrage">not carried out – confirmation needed</string>
+    <string name="km_lw_frische_pin">not carried out – fresh PIN needed</string>
     <string name="km_lw_nicht_wirksam">not effective: %1$s</string>
     <string name="km_lw_nichts_gesetzt">nothing set</string>
     <string name="km_lw_nichts_ausgesetzt">nothing suspended</string>

@@ -602,6 +602,8 @@
     <string name="km_lw_ausfall">Laufzeitwirkung: %1$s</string>
     <string name="km_lw_teilabbruch">TEILABBRUCH %1$s</string>
     <string name="km_lw_abgebrochen">ABGEBROCHEN %1$s</string>
+    <string name="km_lw_rueckfrage">nicht ausgeführt – Rückfrage nötig</string>
+    <string name="km_lw_frische_pin">nicht ausgeführt – frische PIN nötig</string>
     <string name="km_lw_nicht_wirksam">nicht wirksam: %1$s</string>
     <string name="km_lw_nichts_gesetzt">nichts gesetzt</string>
     <string name="km_lw_nichts_ausgesetzt">nichts ausgesetzt</string>

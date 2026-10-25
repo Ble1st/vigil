@@ -9,8 +9,12 @@ data class Aenderung(val vorher: Set<KatalogId>, val nachher: Set<KatalogId>) {
     val neu: Set<KatalogId> get() = nachher - vorher
 }
 
-/** Kiosk-Strenge (Warden `SentinelTriggerProfile`): nur [STRENG] verlangt die Notruf-Bestätigung (L2C). */
-enum class KioskStrenge { STRENG, STANDARD, SCHNELL }
+/**
+ * Kiosk-Strenge (Warden `SentinelTriggerProfile`): nur [STRENG] verlangt die Notruf-Bestätigung (L2C). J-3
+ * (Feature-Test 2, 1.1.2): [anzeigename] ist der deutsche Name der Kiosk-Seite (Ressource `ki_*`) für Kern-Texte wie
+ * „Kiosk: Strenge der Kachel Standard → Streng“ – gespeichert bleibt der Name.
+ */
+enum class KioskStrenge(val anzeigename: String) { STRENG("Streng"), STANDARD("Standard"), SCHNELL("Schnell") }
 
 /**
  * Anfrage an die Prüfstelle. Die Art bestimmt, wie streng L1/L5 schauen (Übergang oder Zielmenge), ob ein

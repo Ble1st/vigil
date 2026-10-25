@@ -8,6 +8,15 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.2 (Befunde Emulator-Feature-Test 2)
+
+- Mitteilungen: Vigil zählt die zusammengefassten Mitteilungen selbst – die Zahl stimmt auch bei vielen Meldungen in
+  kurzer Folge; zurückgestellte Mitteilungen füllen die Grenze nicht mehr dauerhaft, und eine zurückgestellte
+  Gefahr-Mitteilung verschluckt keine neue Gefahr derselben Sache (Gefahr je Vorfall).
+- Wochenbericht: jeder Titel eines Sammeltitels übersetzt, keine rohen Kennungen mehr („Entprellt (Uhr verstellt)“,
+  „Stufe: Festung“).
+- WLAN-Wächter: eine schon bestehende Verbindung meldet nach einem Geräteneustart nicht noch einmal.
+
 ## Neu in 1.1.1 (Befunde Emulator-Feature-Test 1)
 
 - Kein Fehlalarm mehr im Erstlauf: WLAN-Wächter und Kamera warten auf den ersten vollständigen Rückruf-Stand.

@@ -314,17 +314,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         SperrenJetzt(zugriff), Neustart(zugriff, zustand), funk::aus,
     ) { runCatching { kiosk.zeigen() } }
 
-    /**
-     * Melder (E-59): drei Kanäle, private Inhalte; gescheitertes Posten = Ausfall „Benachrichtigungen“ – solange Vigil
-     * noch nicht Device Owner ist, nur „wartet auf Geräteverwaltung“ (`Gesundheit`, M7-Gesamttest Befund 1).
-     */
-    val melder: Melder = Melder(
-        app,
-        // D-1: Titel und Texte in der App-Sprache, derselbe Übersetzungsweg wie die Oberfläche.
-        sprache = Meldungssprache,
-        fehler = { grund -> gesundheit.ausfall(Waechter.MELDER, grund) },
-        erfolg = { gesundheit.erfolg(Waechter.MELDER) },
-    )
+    /** Melder (E-59, [appMelder]): Ausfall „Benachrichtigungen“ an die Gesundheit, I-3c-Hindernis nur im Debug-Bau. */
+    val melder: Melder = appMelder(app) { gesundheit }
 
     /** Reaktionen (Pipeline) und der Neustart von Hand (Neustart-Kachel, mit PIN). */
     val reaktionen: Reaktionen = Reaktionen(

@@ -606,7 +606,8 @@ class Bedienung(
             d.nachweis.mitPin(pin) {
                 val s = d.daten.kiosk.lesen().getOrThrow()
                 if (d.daten.kiosk.schreiben(s.copy(vorgabe = strenge)).isSuccess) {
-                    d.nachweis.notieren("Kiosk: Strenge der Kachel ${s.vorgabe} → $strenge")
+                    // J-3 (1.1.2): Anzeigenamen statt der rohen Namen (Kiosk-Detailseite, beide Sprachen).
+                    d.nachweis.notieren("Kiosk: Strenge der Kachel ${s.vorgabe.anzeigename} → ${strenge.anzeigename}")
                 }
             }
         }

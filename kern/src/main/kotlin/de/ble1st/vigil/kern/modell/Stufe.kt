@@ -1,7 +1,11 @@
 package de.ble1st.vigil.kern.modell
 
-/** Stufen (E-5): Alltag (= Warden „Produktiv“) ⊂ Festung. Keine weiteren Profile (V6). */
-enum class Stufe { ALLTAG, FESTUNG }
+/**
+ * Stufen (E-5): Alltag (= Warden „Produktiv“) ⊂ Festung. Keine weiteren Profile (V6). J-3 (Feature-Test 2, 1.1.2):
+ * [anzeigename] ist der deutsche Name der Oberfläche (Ressource `stufe_*`) für Kern-Texte wie die Wochenbericht-Zeile
+ * „Stufe: Festung“ – gespeichert bleibt der Name.
+ */
+enum class Stufe(val anzeigename: String) { ALLTAG("Alltag"), FESTUNG("Festung") }
 
 /** Additive Zusätze über der Stufe: nur Unterwegs (= Warden Reise + Grenzübertritt, W1 §2.1). */
 enum class Zusatz { UNTERWEGS }

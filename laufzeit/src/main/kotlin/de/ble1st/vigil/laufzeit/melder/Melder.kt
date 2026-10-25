@@ -2,13 +2,16 @@ package de.ble1st.vigil.laufzeit.melder
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.service.notification.StatusBarNotification
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -30,6 +33,20 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
+ * **J-1 (Feature-Test 2, 1.1.2): Android hinter dem Melder** – posten, entfernen, die eigenen aktiven lesen. Im Betrieb
+ * `NotificationManager`; `MelderTest` setzt eine träge Nachbildung ein (verzögerte Zustellung, verworfene schnelle
+ * Aktualisierungen, zurückgestellte „Geister“).
+ */
+internal interface Mitteilungsablage {
+    /** Die eigenen aktiven Mitteilungen (Android: samt eingereihter und zurückgestellter); `null` = nicht lesbar. */
+    fun aktive(): List<Systemmitteilung>?
+
+    fun zeigen(nummer: Int, n: Notification)
+
+    fun entfernen(tag: String?, nummer: Int)
+}
+
+/**
  * **Der Melder** (Plan §2.5, §4.6; E-59; Warden `data/PrivateBenachrichtigung.kt`): Port [Meldungsport] aus `:kern`.
  * Titel, Text, „Was tun“ und Detail kommen aus `kern/ereignis/Meldetexte` (Paketnamen nur im Detail).
  * Die Stufe wählt den Kanal ([Meldekanal.fuer]); **HINWEIS postet nie**. Jede Meldung ist `VISIBILITY_PRIVATE` mit
@@ -44,31 +61,68 @@ import java.util.concurrent.atomic.AtomicLong
  * der eigenen aktiven Mitteilungen nach [Mitteilungsgrenze] unter der Grenze von Android (50 je App, darüber verwirft
  * Android still): ältere Berichte und Warnungen weichen in eine Sammelmitteilung je Kanal, Gefahr nie für die weiche
  * Grenze. [melden] liefert den ehrlichen [Meldeausgang] – „nicht angezeigt“ statt „ausgeführt“, wenn Android sie nicht
- * zeigen kann (Recht, Kanal stumm, Grenze, Posten gescheitert). Jede Mitteilung trägt in den Extras ihre Art, bei einer
- * Meldung die Sache ([entfernen]: „Gelesen“ auf der Seite „Meldungen“ räumt die zugehörigen Mitteilungen weg, B-6).
+ * zeigen kann (Recht, Kanal stumm, Grenze, Posten gescheitert). Jede Mitteilung trägt in den Extras ihre Art, ihren
+ * Platz und bei einer Meldung die Sache ([entfernen]: „Gelesen“ auf der Seite „Meldungen“ räumt die zugehörigen
+ * Mitteilungen weg, B-6).
+ *
+ * **J-1/U-2 (Feature-Test 2, 1.1.2):** die gezeigten Nummern und die Zahl jeder Sammelmitteilung hält das
+ * [Mitteilungsbuch] selbst, unter **einer** Sperre für alle Fäden ([posten], [entfernen], Nachzug) – Android stellt
+ * `notify()` verzögert zu und verwirft schnelle Aktualisierungen derselben Mitteilung, das Zurücklesen ergab bei Stößen
+ * eine viel zu kleine Zahl. Nach jeder Änderung einer Sammelmitteilung postet der Melder sie [NACHZUG_MS] später noch
+ * einmal mit der Zahl des Buchs (leise), damit auch der letzte Stand eines Stoßes ankommt. **Gefahr-Mitteilungen
+ * haben eine Nummer je Vorfall:** die neue ersetzt die ältere derselben Sache (entfernen, dann neu posten) – eine vom
+ * Nutzer zurückgestellte Gefahr-Mitteilung verschluckt so keine neue Gefahr derselben Sache (Android verwirft jeden
+ * Posten einer zurückgestellten Nummer bis zum Ablauf). Warnungen, Ausfälle, Berichte und Reaktions-Mitteilungen
+ * behalten die Nummer je Platz (die Zurückstellung des Nutzers gilt für dieselbe Sache weiter); eine Nummer, die
+ * Android nach dem Entfernen weiter als zurückgestellt führt, meidet der Melder ([Mitteilungsbuch.frei]).
  *
  * @param sprache übersetzt die deutschen Kern-Texte (`:app`: die Anzeige-Übersetzung von `:ui`); Standard unverändert.
  * @param fehler meldet ein gescheitertes Posten (keine Berechtigung, Kanal aus) an die Wächter-Gesundheit;
  *   [erfolg] hebt einen solchen Ausfall wieder auf.
+ * @param zwang I-3c (1.1.2): ein vorgetäuschtes Hindernis ([Meldezwang]) – nur der Debug-Bau liefert je eines.
  */
-class Melder(
+@Suppress("LongParameterList") // der interne Konstruktor nimmt für Tests auch Ablage, Nachzug und Uhr
+class Melder internal constructor(
     context: Context,
-    private val sprache: Benachrichtigungssprache = Benachrichtigungssprache.KERN,
-    private val fehler: (String) -> Unit = {},
-    private val erfolg: () -> Unit = {},
+    private val sprache: Benachrichtigungssprache,
+    private val fehler: (String) -> Unit,
+    private val erfolg: () -> Unit,
+    private val zwang: () -> Meldezwang?,
+    ablage: Mitteilungsablage?,
+    private val nachziehen: (Long, () -> Unit) -> Unit,
+    private val uhrMs: () -> Long,
 ) : Meldungsport {
+    constructor(
+        context: Context,
+        sprache: Benachrichtigungssprache = Benachrichtigungssprache.KERN,
+        fehler: (String) -> Unit = {},
+        erfolg: () -> Unit = {},
+        zwang: () -> Meldezwang? = { null },
+    ) : this(
+        context, sprache, fehler, erfolg, zwang, null,
+        { ms, a -> Handler(Looper.getMainLooper()).postDelayed(a, ms) }, SystemClock::elapsedRealtime,
+    )
+
     private val app: Context = context.applicationContext
+    private val ablage: Mitteilungsablage = ablage ?: Androidablage(app)
     private val gepostet = ConcurrentHashMap<Meldekanal, AtomicInteger>()
 
     /** I-3: Reihenfolge des Postens (monoton, über Prozesse grob nach der Wanduhr) – die älteste weicht zuerst. */
     private val folge = AtomicLong()
+
+    /** J-1: das Buch der gezeigten Mitteilungen; nur unter `synchronized(this)`. */
+    private val buch = Mitteilungsbuch()
+
+    /** J-1: nur der zuletzt geplante Nachzug postet (Stand je Planung). */
+    private var nachzugStand = 0L
 
     /**
      * N7: Nummer je Sache (gleiche Sache ⇒ gleiche Nummer ⇒ ersetzt die ältere). Befund 8: die Nummer ist aus
      * dem Schlüssel **abgeleitet** (stabil über Prozessneustarts – sonst erschiene dieselbe Sache nach einem
      * Neustart doppelt, und ein Zähler ab 1 träfe fremde Meldungen) und die Tabelle der in diesem Prozess
      * vergebenen Nummern ist **begrenzt** (LRU, [MAX_NUMMERN]); Kollisionen zweier Sachen im Prozess löst lineares
-     * Weiterzählen auf.
+     * Weiterzählen auf. J-1 (1.1.2): vor dem Posten prüft der Melder die Nummer zusätzlich am [Mitteilungsbuch]
+     * (belegt von einem anderen Platz, Geist ⇒ weiterzählen).
      */
     private val nummern = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>): Boolean =
@@ -80,7 +134,7 @@ class Melder(
         nummern[sache]?.let { return it }
         val belegt = nummern.values.toHashSet()
         var n = ID_MIN + Math.floorMod(sache.hashCode(), ID_RAUM)
-        while (n in belegt) n = if (n + 1 >= ID_MIN + ID_RAUM) ID_MIN else n + 1
+        while (n in belegt) n = naechste(n)
         nummern[sache] = n
         return n
     }
@@ -90,10 +144,13 @@ class Melder(
         val kanal = Meldekanal.fuerEreignis(ereignis.art, stufe) ?: return Meldeausgang.OhneMitteilung
         val k = Sprachkontext.fuer(app)
         val t = runCatching { sprache.meldung(k, ereignis) }.getOrElse { Meldetexte.fuer(ereignis) }
-        // Nummer je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1).
-        val nummer = nummerFuer(ereignis.schluessel + "|" + stufe)
-        val art = Art(ART_MELDUNG, ereignis.schluessel)
-        return posten(k, kanal, nummer, t.titel, lang(k, t), Meldeziel.MELDUNGEN, t.text, art = art)
+        // Platz je Sache und Stufe: eine Warnung ersetzt keine Gefahr-Meldung derselben Sache (M4-Dl.-1-Befund 1);
+        // J-1/U-2 (1.1.2): eine Gefahr bekommt je Vorfall eine neue Nummer und ersetzt die ältere derselben Sache.
+        val platz = Platz(
+            ereignis.schluessel + "|" + stufe, ART_MELDUNG, ereignis.schluessel,
+            vorfall = kanal == Meldekanal.GEFAHR,
+        )
+        return posten(k, kanal, platz, t.titel, lang(k, t), Meldeziel.MELDUNGEN, t.text)
     }
 
     override fun ausfall(befund: Waechterbefund) {
@@ -101,8 +158,7 @@ class Melder(
             ?: Meldeziel.MELDUNGEN
         val k = Sprachkontext.fuer(app)
         val titel = k.getString(R.string.melder_ausfall, text(k, befund.quelle))
-        val nummer = nummerFuer("ausfall:" + befund.quelle)
-        posten(k, Meldekanal.AUSFALL, nummer, titel, text(k, befund.text), ziel, art = Art(ART_AUSFALL))
+        posten(k, Meldekanal.AUSFALL, Platz("ausfall:" + befund.quelle, ART_AUSFALL), titel, text(k, befund.text), ziel)
     }
 
     /**
@@ -117,8 +173,8 @@ class Melder(
         val lang = listOfNotNull(kurz, m.detail?.let { k.getString(R.string.melder_detail, text(k, it)) })
             .joinToString("\n")
         val aktion = m.aktion?.let { text(k, it) }
-        val nummer = nummerFuer("mitteilung:" + m.schluessel)
-        posten(k, kanal, nummer, text(k, m.titel), lang, m.ziel, kurz, aktion, Art(ART_MITTEILUNG))
+        val platz = Platz("mitteilung:" + m.schluessel, ART_MITTEILUNG)
+        posten(k, kanal, platz, text(k, m.titel), lang, m.ziel, kurz, aktion)
     }
 
     /**
@@ -127,29 +183,31 @@ class Melder(
      */
     fun berichten(titel: String, text: String, ziel: String) {
         val k = Sprachkontext.fuer(app)
-        val nummer = nummerFuer("bericht:" + titel)
-        posten(k, Meldekanal.BERICHT, nummer, text(k, titel), text(k, text), ziel, art = Art(ART_BERICHT))
+        posten(k, Meldekanal.BERICHT, Platz("bericht:" + titel, ART_BERICHT), text(k, titel), text(k, text), ziel)
     }
 
     /**
      * **B-6/I-3 (Feature-Test 1, 1.1.1): Mitteilungen gelesener Meldungen entfernen** (Seite „Meldungen“: Detail
      * geöffnet bzw. „Alle gelesen“). [sachen] = die Sachen (`Ereignis.schluessel`) der gelesenen Meldungen; `null` =
-     * alle Meldungs-Mitteilungen samt Sammelmitteilungen. Ausfälle, Reaktions-Mitteilungen und Berichte bleiben (sie
-     * stehen nicht auf der Seite). Von jedem Faden; Ergebnis = Zahl der entfernten.
+     * alle Meldungs-Mitteilungen samt Sammelmitteilungen (ihre Zähler beginnen von vorn, J-1). Ausfälle,
+     * Reaktions-Mitteilungen und Berichte bleiben (sie stehen nicht auf der Seite). Von jedem Faden; Ergebnis = Zahl
+     * der entfernten.
      */
-    fun entfernen(sachen: Set<String>?): Int {
-        val nm = NotificationManagerCompat.from(app)
-        val weg = aktive().filter { sbn ->
-            val x = sbn.notification?.extras ?: return@filter false
-            val art = x.getString(EXTRA_ART)
+    fun entfernen(sachen: Set<String>?): Int = synchronized(this) {
+        buch.abgleichen(ablage.aktive(), uhrMs())
+        val weg = buch.aktiv.filter { e ->
             when {
-                sachen == null -> art == ART_MELDUNG || art == ART_SAMMEL
-                else -> art == ART_MELDUNG && x.getString(EXTRA_SACHE) in sachen
+                sachen == null -> e.art == ART_MELDUNG || e.sammel
+                else -> e.art == ART_MELDUNG && e.sache in sachen
             }
         }
-        weg.forEach { sbn -> runCatching { nm.cancel(sbn.tag, sbn.id) } }
+        weg.forEach { e ->
+            runCatching { ablage.entfernen(null, e.nummer) }
+            buch.entfernen(e.nummer)
+        }
+        if (sachen == null) buch.alleGelesen()
         if (weg.isNotEmpty()) Log.i(TAG, "Mitteilungen entfernt (gelesen): ${weg.size}")
-        return weg.size
+        weg.size
     }
 
     /** Ein Kern-Text in der Sprache von [k]; scheitert die Übersetzung, bleibt der Kern-Text (nie keine Meldung). */
@@ -165,9 +223,10 @@ class Melder(
     /**
      * Darf Vigil jetzt posten (Recht `POST_NOTIFICATIONS` und Benachrichtigungen an)? Probe ohne Posten – damit
      * hebt die Ausfall-Nachprüfung einen Ausfall „Benachrichtigungen“ auf, sobald das Recht da ist (M7-Gesamttest
-     * Befund 1), statt bis zur nächsten echten Meldung zu warten.
+     * Befund 1), statt bis zur nächsten echten Meldung zu warten. I-3c (1.1.2): ein vorgetäuschtes „App aus“ zählt.
      */
     fun bereit(): Boolean {
+        if (zwang()?.hindernis == Meldehindernis.APP_AUS) return false
         val recht = ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS)
         val an = NotificationManagerCompat.from(app).areNotificationsEnabled()
         return recht == PackageManager.PERMISSION_GRANTED && an
@@ -176,7 +235,8 @@ class Melder(
     /**
      * W-05: Zustand der Kanäle `gefahr` und `warnungen`: `null` = in Ordnung, sonst ein kurzer Grund (Kanal fehlt,
      * stummgeschaltet oder unter der von Vigil gesetzten Wichtigkeit herabgestuft). Wird im 6-h-Lauf geprüft und
-     * als Ausfall des Melders wiederholt gemeldet, nicht erst beim nächsten Posten.
+     * als Ausfall des Melders wiederholt gemeldet, nicht erst beim nächsten Posten. I-3c (1.1.2): ein vorgetäuscht
+     * stummer Kanal zählt.
      */
     fun kanalproblem(): String? {
         val nm = NotificationManagerCompat.from(app)
@@ -184,7 +244,7 @@ class Melder(
             val ist = runCatching { nm.getNotificationChannel(k.id)?.importance }.getOrNull()
             when {
                 ist == null -> "Kanal ${k.id} fehlt"
-                ist == NotificationManager.IMPORTANCE_NONE -> "Kanal ${k.id} stummgeschaltet"
+                ist == NotificationManager.IMPORTANCE_NONE || stummGezwungen(k) -> "Kanal ${k.id} stummgeschaltet"
                 ist < Kanaele.wichtigkeit(k) -> "Kanal ${k.id} herabgestuft"
                 else -> null
             }
@@ -192,107 +252,179 @@ class Melder(
         return probleme.joinToString().ifEmpty { null }
     }
 
+    private fun stummGezwungen(k: Meldekanal): Boolean =
+        zwang()?.let { it.hindernis == Meldehindernis.KANAL_STUMM && it.kanal == k } == true
+
     /** Gepostete Meldungen je Kanal seit Prozessstart (Debug). */
     fun zaehler(): Map<Meldekanal, Int> = gepostet.mapValues { it.value.get() }
 
-    /** Debug (`melder_lesen`): aktive eigene Mitteilungen je Art bzw. Kanal und die Zahl in den Sammelmitteilungen. */
-    fun aktivStand(): String {
-        val a = aktive()
-        val jeArt = a.groupingBy { it.notification?.extras?.getString(EXTRA_ART) ?: "?" }.eachCount().toSortedMap()
-        val jeKanal = a.groupingBy { it.notification?.channelId ?: "?" }.eachCount().toSortedMap()
-        val sammel = a.filter { it.notification?.extras?.getString(EXTRA_ART) == ART_SAMMEL }
-            .associate { it.notification.channelId to it.notification.extras.getInt(EXTRA_ANZAHL) }
-        return "aktiv=${a.size} (Grenze ${Mitteilungsgrenze.HOECHSTENS}/${Mitteilungsgrenze.ANDROID}), " +
-            "je Art=$jeArt, je Kanal=$jeKanal, zusammengefasst=$sammel"
+    /**
+     * Debug (`mitteilungen_lesen`): aktive eigene Mitteilungen laut Buch je Art bzw. Kanal, die Zahl in den
+     * Sammelmitteilungen, dazu Androids Liste (samt der zurückgestellten „Geister“, U-2) und ein vorgetäuschtes
+     * Hindernis.
+     */
+    fun aktivStand(): String = synchronized(this) {
+        val system = ablage.aktive()
+        buch.abgleichen(system, uhrMs())
+        val a = buch.aktiv
+        val jeArt = a.groupingBy { it.art ?: "?" }.eachCount().toSortedMap()
+        val jeKanal = a.groupingBy { it.kanal ?: "?" }.eachCount().toSortedMap()
+        "aktiv=${a.size} (Grenze ${Mitteilungsgrenze.HOECHSTENS}/${Mitteilungsgrenze.ANDROID}), " +
+            "je Art=$jeArt, je Kanal=$jeKanal, zusammengefasst=${buch.zusammengefasst}, " +
+            "Android listet=${system?.size ?: "nicht lesbar"} (davon zurückgestellt/entfernt=${buch.ausgeblendet}, " +
+            "fremd=${buch.fremde}), Zwang=${zwang()?.let { "${it.hindernis.befehl}/${it.kanal.id}" } ?: "-"}"
     }
 
-    /** Die eigenen aktiven Mitteilungen; leer = nicht lesbar. */
-    private fun aktive(): List<StatusBarNotification> = runCatching {
-        app.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty().toList()
-    }.getOrDefault(emptyList())
+    /**
+     * Ein Platz: [schluessel] bestimmt die Nummer (gleicher Platz ersetzt), [vorfall] = neue Nummer je Posten, die die
+     * älteren desselben Platzes ersetzt (Gefahr, J-1/U-2).
+     */
+    private data class Platz(
+        val schluessel: String,
+        val art: String,
+        val sache: String? = null,
+        val vorfall: Boolean = false,
+    )
 
-    /** I-3: Art der Mitteilung (Extras) und bei einer Meldung ihre Sache (`Ereignis.schluessel`). */
-    private data class Art(val art: String, val sache: String? = null)
+    /** Inhalt einer Mitteilung (Titel, Langtext, Kurztext, Knopf, Ziel beim Antippen). */
+    private data class Inhalt(
+        val titel: String,
+        val text: String,
+        val ziel: String,
+        val kurz: String = text,
+        val aktion: String? = null,
+    )
 
-    // Recht in [bereit] geprüft (M7-Gesamttest Befund 1: gemeinsame Probe); eine SecurityException fängt runCatching.
-    @SuppressLint("MissingPermission")
-    @Suppress("LongParameterList", "ReturnCount") // Kurztext, Knopf, Art; je Hindernis ein ehrlicher Ausgang
+    /** Was der Gesundheit nach dem Posten zu sagen ist (erst nach der Sperre, [posten]). */
+    private class Rueckmeldung {
+        val fehler = mutableListOf<String>()
+        var erfolg = false
+    }
+
+    /**
+     * Posten unter der Sperre des Melders (J-1: ein Faden zur Zeit – Buch, Grenze, Sammelmitteilung und `notify()`
+     * bleiben beieinander). Ausfall und Erfolg gehen erst **nach** der Sperre an die Gesundheit: sie meldet selbst
+     * über den Melder (Ausfall-Mitteilung, Rollenverlust) und hält dabei ihre eigene Sperre – so verschränken sich die
+     * beiden Sperren nie.
+     */
+    @Suppress("LongParameterList") // Kurztext, Knopf
     private fun posten(
         k: Context,
         kanal: Meldekanal,
-        nummer: Int,
+        platz: Platz,
         titel: String,
         text: String,
         ziel: String,
         kurz: String = text,
         aktion: String? = null,
-        art: Art,
     ): Meldeausgang {
-        val nm = NotificationManagerCompat.from(app)
-        if (!bereit()) {
-            Log.w(TAG, "Benachrichtigungen nicht erlaubt – $kanal nicht gepostet")
-            fehler("Benachrichtigungen nicht erlaubt")
-            return Meldeausgang.NichtGezeigt("Benachrichtigungen nicht erlaubt")
-        }
-        // M2: ein stummgeschalteter Kanal (IMPORTANCE_NONE) verwirft notify() lautlos – das zählt als Ausfall,
-        // sonst schweigt ein blockierter „gefahr“-Kanal sämtliche Alarme, ohne den Melder zu melden.
-        val wichtigkeit = runCatching { nm.getNotificationChannel(kanal.id)?.importance }.getOrNull()
-        if (wichtigkeit == NotificationManager.IMPORTANCE_NONE) {
-            Log.w(TAG, "Kanal ${kanal.id} stummgeschaltet – $kanal nicht gepostet")
-            fehler("Kanal ${kanal.id} stummgeschaltet")
-            return Meldeausgang.NichtGezeigt("Kanal ${kanal.id} stummgeschaltet")
-        }
+        val r = Rueckmeldung()
+        val inhalt = Inhalt(titel, text, ziel, kurz, aktion)
+        val ausgang = synchronized(this) { gesperrtPosten(k, kanal, platz, inhalt, r) }
+        r.fehler.forEach(fehler)
+        if (r.erfolg) erfolg()
+        return ausgang
+    }
+
+    /** [posten] unter der Sperre; Recht in [bereit] geprüft, eine SecurityException fängt runCatching. */
+    @Suppress("ReturnCount") // je Hindernis (Recht/Kanal, Grenze) ein ehrlicher Ausgang
+    private fun gesperrtPosten(k: Context, kanal: Meldekanal, platz: Platz, i: Inhalt, r: Rueckmeldung): Meldeausgang {
+        val wichtigkeit = runCatching {
+            NotificationManagerCompat.from(app).getNotificationChannel(kanal.id)?.importance
+        }.getOrNull()
+        hindernis(kanal, wichtigkeit, r)?.let { return it }
+        buch.abgleichen(ablage.aktive(), uhrMs())
+        val f = naechsteFolge()
+        val gewaehlt = waehlen(platz, f)
         // I-3: unter der Grenze von Android bleiben (ältere weichen in die Sammelmitteilung ihres Kanals).
-        if (!platzSchaffen(k, nm, kanal, nummer)) {
-            Log.w(TAG, "Grenze der Mitteilungen erreicht – $kanal nicht gepostet")
-            // Als Literal (= [GRENZE]): so prüft `KernuebersetzungTest` den Ausfall-Text wie die übrigen Gründe.
-            fehler("Grenze der Mitteilungen erreicht")
-            return Meldeausgang.NichtGezeigt(GRENZE)
-        }
+        grenze(k, kanal, gewaehlt, r)?.let { return it }
+        val nummer = gewaehlt.first
         // W-05: auch eine Herabstufung (Kanal auf LOW/MIN: kein Ton, kein Aufpoppen) ist ein Ausfall – gepostet
         // wird trotzdem, die Gesundheit sagt es (und der 6-h-Lauf wiederholt es, [kanalproblem]).
         val herabgestuft = wichtigkeit != null && wichtigkeit < Kanaele.wichtigkeit(kanal) &&
             kanal != Meldekanal.BERICHT
-        if (herabgestuft) fehler("Kanal ${kanal.id} herabgestuft")
-        val oeffentlich = NotificationCompat.Builder(app, kanal.id)
-            .setSmallIcon(R.drawable.vigil_meldung)
-            .setContentTitle(k.getString(oeffentlichTitel(kanal)))
-            .setContentText(k.getString(R.string.melder_oeffentlich_text))
-            .build()
+        if (herabgestuft) r.fehler += "Kanal ${kanal.id} herabgestuft"
         val n = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
-            .setContentTitle(titel)
-            .setContentText(kurz)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(i.titel)
+            .setContentText(i.kurz)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(i.text))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(oeffentlich)
+            .setPublicVersion(oeffentlich(k, kanal))
             .setGroup(GRUPPE + kanal.id)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(prioritaet(kanal))
-            .setContentIntent(oeffnen(ziel, nummer))
+            .setContentIntent(oeffnen(i.ziel, nummer))
             .setAutoCancel(true)
-            .addExtras(extras(art.art, art.sache))
-            .apply { aktion?.let { addAction(0, it, oeffnen(ziel, nummer)) } }
+            .addExtras(extras(platz, f))
+            .apply { i.aktion?.let { addAction(0, it, oeffnen(i.ziel, nummer)) } }
             .build()
-        return runCatching { nm.notify(nummer, n) }
+        return runCatching { ablage.zeigen(nummer, n) }
             .map {
+                buch.gepostet(eintrag(nummer, kanal, platz, f))
                 gepostet.getOrPut(kanal) { AtomicInteger() }.incrementAndGet()
                 // W-05: ein Post in einen herabgestuften Kanal hebt den Ausfall nicht auf.
-                if (!herabgestuft) erfolg()
+                r.erfolg = !herabgestuft
                 Meldeausgang.Gezeigt
             }
             .getOrElse {
                 Log.w(TAG, "Posten gescheitert: ${it.javaClass.simpleName}")
-                fehler("Posten gescheitert: ${it.javaClass.simpleName}")
+                r.fehler += "Posten gescheitert: ${it.javaClass.simpleName}"
                 Meldeausgang.NichtGezeigt("Posten gescheitert: ${it.javaClass.simpleName}")
             }
     }
 
-    /** I-3: Extras jeder Mitteilung – Art, ggf. Sache, Folge (älteste zuerst). */
-    private fun extras(art: String, sache: String?): Bundle = Bundle().apply {
-        putString(EXTRA_ART, art)
-        sache?.let { putString(EXTRA_SACHE, it) }
-        putLong(EXTRA_FOLGE, naechsteFolge())
+    /**
+     * Ein Hindernis vor dem Posten – Recht bzw. Benachrichtigungen aus, Kanal stumm (echt oder vorgetäuscht, I-3c) –
+     * als ehrlicher Ausgang samt Ausfall; `null` = keines. M2: ein stummgeschalteter Kanal (IMPORTANCE_NONE) verwirft
+     * notify() lautlos – das zählt als Ausfall, sonst schweigt ein blockierter „gefahr“-Kanal sämtliche Alarme, ohne
+     * den Melder zu melden.
+     */
+    private fun hindernis(kanal: Meldekanal, wichtigkeit: Int?, r: Rueckmeldung): Meldeausgang? {
+        val grund = when {
+            !bereit() -> "Benachrichtigungen nicht erlaubt"
+            wichtigkeit == NotificationManager.IMPORTANCE_NONE || stummGezwungen(kanal) ->
+                "Kanal ${kanal.id} stummgeschaltet"
+            else -> return null
+        }
+        Log.w(TAG, "$grund – $kanal nicht gepostet")
+        r.fehler += grund
+        return Meldeausgang.NichtGezeigt(grund)
+    }
+
+    /** I-3: Platz schaffen; `null` = gelungen, sonst der ehrliche Ausgang „Grenze“ (echt oder vorgetäuscht, I-3c). */
+    private fun grenze(k: Context, kanal: Meldekanal, gewaehlt: Pair<Int, List<Int>>, r: Rueckmeldung): Meldeausgang? {
+        val (nummer, ersetzt) = gewaehlt
+        if (zwang()?.hindernis != Meldehindernis.GRENZE && platzSchaffen(k, kanal, nummer, ersetzt)) return null
+        Log.w(TAG, "Grenze der Mitteilungen erreicht – $kanal nicht gepostet")
+        // Als Literal (= [GRENZE]): so prüft `KernuebersetzungTest` den Ausfall-Text wie die übrigen Gründe.
+        r.fehler += "Grenze der Mitteilungen erreicht"
+        return Meldeausgang.NichtGezeigt(GRENZE)
+    }
+
+    private fun eintrag(nummer: Int, kanal: Meldekanal, p: Platz, f: Long) =
+        Mitteilungsbuch.Eintrag(nummer, kanal.id, f, p.art, p.schluessel, p.sache, uhrMs())
+
+    /**
+     * J-1/U-2: die Nummer eines Postens und die Nummern, die er ersetzt. Gleicher Platz ⇒ dieselbe Nummer (ersetzt),
+     * sonst die abgeleitete; ein Vorfall (Gefahr) nimmt eine neue und ersetzt die älteren seines Platzes. Belegt von
+     * einem anderen Platz oder ein Geist (zurückgestellt, Android verschluckte den Posten) ⇒ weiterzählen.
+     */
+    private fun waehlen(p: Platz, f: Long): Pair<Int, List<Int>> {
+        val alt = buch.mitSchluessel(p.schluessel).map { it.nummer }
+        if (!p.vorfall && alt.isNotEmpty()) return alt.first() to alt.drop(1)
+        var n = nummerFuer(if (p.vorfall) "${p.schluessel}|$f" else p.schluessel)
+        var proben = 0
+        while (!buch.frei(n, p.schluessel) && proben++ < ID_RAUM) n = naechste(n)
+        return n to alt.filter { it != n }
+    }
+
+    /** I-3: Extras jeder Mitteilung – Art, Platz, ggf. Sache, Folge (älteste zuerst). */
+    private fun extras(p: Platz, f: Long): Bundle = Bundle().apply {
+        putString(EXTRA_ART, p.art)
+        putString(EXTRA_PLATZ, p.schluessel)
+        p.sache?.let { putString(EXTRA_SACHE, it) }
+        putLong(EXTRA_FOLGE, f)
     }
 
     private fun naechsteFolge(): Long =
@@ -300,54 +432,43 @@ class Melder(
 
     /**
      * I-3: vor dem Posten der Nummer [nummer] Platz schaffen ([Mitteilungsgrenze]); die weichenden zählen in die
-     * Sammelmitteilung ihres Kanals. `false` = es bliebe über der Grenze von Android (nicht posten). Nicht lesbar ⇒
-     * wie bisher posten.
+     * Sammelmitteilung ihres Kanals, die [ersetzt]en (ältere Gefahr derselben Sache) fallen weg. `false` = es bliebe
+     * über der Grenze von Android (nicht posten, nichts entfernt). J-1 (1.1.2): Stand und Zahlen aus dem Buch.
      */
-    @SuppressLint("MissingPermission") // nur nach bereit() (posten)
-    private fun platzSchaffen(k: Context, nm: NotificationManagerCompat, kanal: Meldekanal, nummer: Int): Boolean {
-        val roh = runCatching { app.getSystemService(NotificationManager::class.java)?.activeNotifications }
-            .getOrNull() ?: return true
-        val aktiv = roh.map { sbn ->
-            val x = sbn.notification?.extras
-            Aktivmitteilung(
-                nummer = sbn.id,
-                tag = sbn.tag,
-                kanal = sbn.notification?.channelId,
-                folge = x?.getLong(EXTRA_FOLGE, 0L)?.takeIf { it > 0L } ?: (sbn.postTime * FOLGE_JE_MS),
-                sammel = x?.getString(EXTRA_ART) == ART_SAMMEL,
-            )
-        }
+    private fun platzSchaffen(k: Context, kanal: Meldekanal, nummer: Int, ersetzt: List<Int>): Boolean {
+        val aktiv = buch.fuerGrenze(ohne = ersetzt.toSet())
         val plan = Mitteilungsgrenze.planen(aktiv, nummer, kanal.id)
+        if (!plan.zeigen) return false
+        ersetzt.forEach { n ->
+            runCatching { ablage.entfernen(null, n) }
+            buch.entfernen(n)
+        }
         if (plan.weichen.isNotEmpty()) {
-            plan.weichen.forEach { m -> runCatching { nm.cancel(m.tag, m.nummer) } }
-            val schon = roh.filter { it.notification?.extras?.getString(EXTRA_ART) == ART_SAMMEL }
-                .associate { it.notification.channelId to it.notification.extras.getInt(EXTRA_ANZAHL, 0) }
-            plan.weichen.groupingBy { it.kanal }.eachCount().forEach { (id, n) ->
-                Meldekanal.entries.firstOrNull { it.id == id }?.let { k2 -> sammeln(k, nm, k2, (schon[id] ?: 0) + n) }
+            plan.weichen.forEach { m -> runCatching { ablage.entfernen(m.tag, m.nummer) } }
+            buch.falten(plan.weichen.map { it.nummer }).forEach { (id, n) ->
+                Meldekanal.entries.firstOrNull { it.id == id }?.let { k2 -> sammeln(k, k2, n) }
             }
             Log.i(TAG, "Grenze der Mitteilungen: ${plan.weichen.size} ältere zusammengefasst (aktiv ${aktiv.size})")
         }
-        return plan.zeigen
+        return true
     }
 
-    /** I-3: die Sammelmitteilung eines Kanals setzen bzw. ersetzen – leise (der neue Post meldet sich selbst). */
-    @SuppressLint("MissingPermission") // nur nach bereit() (posten)
-    private fun sammeln(k: Context, nm: NotificationManagerCompat, kanal: Meldekanal, anzahl: Int) {
-        val nummer = nummerFuer(SAMMEL + kanal.id)
-        val titel = k.getString(R.string.melder_sammel_titel)
+    /**
+     * I-3: die Sammelmitteilung eines Kanals setzen bzw. ersetzen – leise (der neue Post meldet sich selbst). J-1: die
+     * Zahl kommt aus dem Buch; ohne [nachzug] plant der Melder den Nachzug ([NACHZUG_MS]).
+     */
+    private fun sammeln(k: Context, kanal: Meldekanal, anzahl: Int, nachzug: Boolean = false) {
+        val platz = Platz(SAMMEL + kanal.id, ART_SAMMEL)
+        val f = naechsteFolge()
+        val (nummer, _) = waehlen(platz, f)
         val text = k.getString(R.string.melder_sammel_text, anzahl)
-        val oeffentlich = NotificationCompat.Builder(app, kanal.id)
-            .setSmallIcon(R.drawable.vigil_meldung)
-            .setContentTitle(k.getString(oeffentlichTitel(kanal)))
-            .setContentText(k.getString(R.string.melder_oeffentlich_text))
-            .build()
         val n = NotificationCompat.Builder(app, kanal.id)
             .setSmallIcon(R.drawable.vigil_meldung)
-            .setContentTitle(titel)
+            .setContentTitle(k.getString(R.string.melder_sammel_titel))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(oeffentlich)
+            .setPublicVersion(oeffentlich(k, kanal))
             .setGroup(GRUPPE + kanal.id)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(prioritaet(kanal))
@@ -355,10 +476,43 @@ class Melder(
             .setSilent(true)
             .setContentIntent(oeffnen(Meldeziel.MELDUNGEN, nummer))
             .setAutoCancel(true)
-            .addExtras(extras(ART_SAMMEL, null).apply { putInt(EXTRA_ANZAHL, anzahl) })
+            .addExtras(extras(platz, f).apply { putInt(EXTRA_ANZAHL, anzahl) })
             .build()
-        runCatching { nm.notify(nummer, n) }.onFailure { Log.w(TAG, "Sammelmitteilung: ${it.javaClass.simpleName}") }
+        runCatching { ablage.zeigen(nummer, n) }
+            .onSuccess { buch.gepostet(eintrag(nummer, kanal, platz, f)) }
+            .onFailure { Log.w(TAG, "Sammelmitteilung: ${it.javaClass.simpleName}") }
+        if (!nachzug) nachzugPlanen()
     }
+
+    /**
+     * J-1: Android verwirft Aktualisierungen einer gezeigten Mitteilung, solange die App mehr als 5 je Sekunde postet
+     * – bei einem Stoß bliebe die Sammelmitteilung auf einem frühen Stand. Der Nachzug postet sie nach der Ruhe von
+     * [NACHZUG_MS] noch einmal mit der Zahl des Buchs (nur der zuletzt geplante; weggewischte nicht).
+     */
+    private fun nachzugPlanen() {
+        val stand = ++nachzugStand
+        runCatching { nachziehen(NACHZUG_MS) { nachzug(stand) } }
+            .onFailure { Log.w(TAG, "Nachzug nicht geplant: ${it.javaClass.simpleName}") }
+    }
+
+    private fun nachzug(stand: Long) = synchronized(this) {
+        if (stand != nachzugStand || !bereit()) return@synchronized
+        buch.abgleichen(ablage.aktive(), uhrMs())
+        val k = Sprachkontext.fuer(app)
+        buch.zusammengefasst.forEach { (id, n) ->
+            val kanal = Meldekanal.entries.firstOrNull { it.id == id } ?: return@forEach
+            if (buch.mitSchluessel(SAMMEL + id).isNotEmpty()) {
+                sammeln(k, kanal, n, nachzug = true)
+                Log.i(TAG, "Sammelmitteilung nachgezogen: $id=$n")
+            }
+        }
+    }
+
+    private fun oeffentlich(k: Context, kanal: Meldekanal): Notification = NotificationCompat.Builder(app, kanal.id)
+        .setSmallIcon(R.drawable.vigil_meldung)
+        .setContentTitle(k.getString(oeffentlichTitel(kanal)))
+        .setContentText(k.getString(R.string.melder_oeffentlich_text))
+        .build()
 
     /** Startet die App (Haupt-Activity) mit dem Ziel als Extra. */
     private fun oeffnen(ziel: String, nummer: Int): PendingIntent {
@@ -389,8 +543,9 @@ class Melder(
         const val ID_RAUM = 1 shl 16
         const val GRUPPE = "vigil_"
 
-        /** I-3: Extras jeder Mitteilung (Art, Sache, Folge; Sammelmitteilung: Anzahl). */
+        /** I-3: Extras jeder Mitteilung (Art, Platz, Sache, Folge; Sammelmitteilung: Anzahl). */
         const val EXTRA_ART = "de.ble1st.vigil.extra.MITTEILUNG_ART"
+        const val EXTRA_PLATZ = "de.ble1st.vigil.extra.MITTEILUNG_PLATZ"
         const val EXTRA_SACHE = "de.ble1st.vigil.extra.MITTEILUNG_SACHE"
         const val EXTRA_FOLGE = "de.ble1st.vigil.extra.MITTEILUNG_FOLGE"
         const val EXTRA_ANZAHL = "de.ble1st.vigil.extra.MITTEILUNG_ANZAHL"
@@ -402,10 +557,44 @@ class Melder(
         const val SAMMEL = "sammel:"
         const val FOLGE_JE_MS = 1_000L
 
+        /** J-1: so lange nach der letzten Änderung einer Sammelmitteilung postet der Melder sie noch einmal. */
+        const val NACHZUG_MS = 2_000L
+
         /** I-3: Grund, wenn Android die Mitteilung nicht zeigen könnte (Protokoll der Reaktion, Melder-Ausfall). */
         const val GRENZE = "Grenze der Mitteilungen erreicht"
         const val OEFFNEN =
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         const val PENDING = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+        fun naechste(n: Int): Int = if (n + 1 >= ID_MIN + ID_RAUM) ID_MIN else n + 1
+
+        /** Eine eigene Mitteilung (Nummer, Tag, Inhalt, Postzeit) so, wie das [Mitteilungsbuch] sie braucht. */
+        fun systemmitteilung(nummer: Int, tag: String?, n: Notification?, postZeitMs: Long): Systemmitteilung {
+            val x = n?.extras
+            return Systemmitteilung(
+                nummer = nummer,
+                tag = tag,
+                kanal = n?.channelId,
+                folge = x?.getLong(EXTRA_FOLGE, 0L)?.takeIf { it > 0L } ?: (postZeitMs * FOLGE_JE_MS),
+                art = x?.getString(EXTRA_ART),
+                schluessel = x?.getString(EXTRA_PLATZ),
+                sache = x?.getString(EXTRA_SACHE),
+                anzahl = x?.getInt(EXTRA_ANZAHL, 0) ?: 0,
+            )
+        }
     }
+}
+
+/** J-1: Android – `NotificationManager` der App. */
+private class Androidablage(private val app: Context) : Mitteilungsablage {
+    override fun aktive(): List<Systemmitteilung>? = runCatching {
+        app.getSystemService(NotificationManager::class.java)?.activeNotifications?.map { sbn ->
+            Melder.systemmitteilung(sbn.id, sbn.tag, sbn.notification, sbn.postTime)
+        }
+    }.getOrNull()
+
+    @SuppressLint("MissingPermission") // nur nach Melder.bereit()
+    override fun zeigen(nummer: Int, n: Notification) = NotificationManagerCompat.from(app).notify(nummer, n)
+
+    override fun entfernen(tag: String?, nummer: Int) = NotificationManagerCompat.from(app).cancel(tag, nummer)
 }

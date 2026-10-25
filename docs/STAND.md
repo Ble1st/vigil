@@ -1,6 +1,17 @@
 # Stand Vigil
 
-**Kurzstatus (25.10.2026):** Version **1.1.1** (versionCode 33; Update-Probe 1.1.1-probe, vc 34): Befunde des
+**Kurzstatus (25.10.2026):** Version **1.1.2** (versionCode 34; Update-Probe 1.1.2-probe, vc 35): Befunde des
+Emulator-Feature-Tests 2 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 2 (1.1.1)“, J-1…J-3, U-2, Anleitungen)
+behoben, Details `CHANGELOG.md` „1.1.2“ und „Umsetzung in 1.1.2“ unten sowie in den Teilberichten (Kamera/Mikrofon,
+WLAN, Rufumleitung, Netzauswertung). Das **Buch der Mitteilungen** hält Nummern und Zahl der Sammelmitteilung in Vigil
+selbst (eine Sperre, Nachzug nach 2 s – J-1), zurückgestellte Mitteilungen füllen die Grenze nicht dauerhaft (U-2),
+**Gefahr je Vorfall** eine neue Nummer (eine zurückgestellte verschluckt keine neue Gefahr derselben Sache),
+vorgetäuschte Hindernisse im Debug-Bau (`--es zwinge …`, I-3c) und `lauf --es id MELDER`; Wochenbericht ohne
+Mischsprache (J-2) und ohne rohe Namen (J-3, `Ereignisnamen`, Stufen- und Kiosk-Namen); WLAN-Sitzung über einen
+Geräteneustart fortgesetzt (kein „Lage unbekannt“ für die schon bestehende Verbindung). Kein neues Recht. **Nicht** am
+Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 3 am Ende des Berichts.
+
+**Version 1.1.1** (versionCode 33; Update-Probe 1.1.1-probe, vc 34, am Emulator geprüft im Feature-Test 2): Befunde des
 Emulator-Feature-Tests 1 der Runde 1.1.0 (`GERAETETEST-EMULATOR-2026-10-25.md`, I-1…I-5, Beobachtungen B-1…B-7)
 behoben, Details `CHANGELOG.md` „1.1.1“ und je Funktion „Umsetzung in 1.1.1“ im Teilbericht. Wächter warten auf den
 ersten vollständigen Rückruf-Stand (WLAN: Momentaufnahme der bestehenden Netze, Bereitschaft, Sicherheitsnetz im
@@ -10,7 +21,7 @@ nicht angezeigt“, „Gelesen“/„Alle gelesen“ entfernt die Mitteilungen, 
 gezählt (I-2), Rückwärtsauflösungen keine Domain (I-4), Display-Dauer über einen Neustart per Wanduhr bzw. „mindestens“
 (I-5); Richtlinien-Nachlauf der Wächterseiten (B-1), Wochenzeile der Rufumleitung (B-2), inaktive SIM-Abos (B-3),
 Reaktionsergebnis als Wort (B-5), neutraler Sammeltitel im Wochenbericht und Anleitungen (B-7). Kein neues Recht.
-**Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 2 am Ende des Berichts.
+Am Emulator nachgeprüft im Feature-Test 2 (alle Zeilen bestätigt, I-3c Schritt 2 erst mit 1.1.2 prüfbar).
 
 **Feature-Runde 1.1.0 (25.10.2026, abgeschlossen, Details `CHANGELOG.md` „1.1.0“; am Emulator geprüft im
 Feature-Test 1, `GERAETETEST-EMULATOR-2026-10-25.md` – Befunde behoben in 1.1.1):** Version **1.1.0**
@@ -227,6 +238,39 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Feature-Test 2 (J-1…J-3, U-2) – Version 1.1.2 – 25.10.2026 (Umsetzung in 1.1.2)
+
+- Feature-Test 2 (1.1.1, vc 33): alle Zeilen der Tabelle „Umsetzung in 1.1.1“ bestätigt (I-3c nur Schritt 1), kein
+  Absturz, kein ANR; Befunde J-1 (Funktion, niedrig), J-2, J-3 (Sprache, niedrig), Umgebung U-2, Anleitungen §17.
+- **J-1:** `laufzeit/melder/Mitteilungsbuch` (rein): gezeigte Nummern und Zahl je Kanal in Vigil, Abgleich mit Android
+  (weggewischt/angetippt ⇒ weg, Sammelmitteilung weg ⇒ Zähler von vorn, unbekannt ⇒ übernommen), Gnadenfrist 5 s für
+  die verzögerte Zustellung; `Melder` postet unter einer Sperre, Nachzug der Sammelmitteilung nach 2 s
+  (`Melder.NACHZUG_MS`, gegen das Verwerfen schneller Aktualisierungen durch Android), `Mitteilungsablage` als Naht für
+  Tests; Extras tragen den Platz (`MITTEILUNG_PLATZ`). Zurücksetzen: weggewischt/angetippt, „Alle gelesen“, Paketersatz,
+  Geräteneustart; Prozess-Neustart übernimmt die Zahl.
+- **U-2:** zurückgestellte Mitteilungen (von Android weiter gelistet) zählen nur bis zum Weichen, danach Geister
+  (nicht gezählt, Nummer gemieden, `Mitteilungsbuch.frei`); `mitteilungen_lesen` zeigt „Android listet=n (davon
+  zurückgestellt/entfernt=g …)“. **Entscheidung:** Gefahr je Vorfall eine neue Nummer, die ältere derselben Sache wird
+  entfernt (eine Mitteilung je Sache bleibt); Warnungen und übrige je Sache (Zurückstellung gilt weiter).
+- **I-3c:** `laufzeit/melder/Meldezwang` + `app/src/debug/Meldezwaenge` (Release `src/release`: immer `null`), Debug
+  `mitteilungen_test … --es zwinge kanal_stumm|app_aus|grenze|aus [--es kanal gefahr]`; `Laufzeit.melderPruefen` hinter
+  `lauf --es id MELDER`; der Melder wird in `app/Meldungssprache.kt` (`appMelder`) gebaut.
+- **J-2:** `Berichttexte` – Entprellt-Rahmen über die Vorlage, jeder Einzeltitel für sich (`Berichttexte.titel`) in
+  Ereignissen, Nur gezählt, Entprellt, Hinweisen.
+- **J-3:** `kern/ereignis/Ereignisnamen` (46 Arten, = Ressource `ea_*`), `Stufe.anzeigename`,
+  `KioskStrenge.anzeigename`; `Berichtsform`, Kurzzeile, `Wochenberichte.titel`, `WaechterAbhaengigkeiten.titel`,
+  Neustartmarke der Reaktionen, Kiosk-Nachweis, `AutomatikAusfuehrer.text` ohne rohe Namen; Altform gespeicherter
+  Berichte in beiden Sprachen umgeschrieben; `Kernuebersetzung.exakt` ergänzt.
+- **WLAN nach Neustart:** `WlanBewertung` – beim Herunterfahren offene Sitzung (`vorNeustart`, letzter Stand ≤ 24 h;
+  beim Herunterfahren getrennt ≤ 10 min vor dem Start) setzt sich mit der Verbindung „schon da“ desselben Netzes fort
+  (`wiederbeleben`).
+- Anleitungen: Teilberichte Kamera/Mikrofon (Lauscher vertrauen), WLAN (Reihenfolge der Logzeilen), Rufumleitung
+  (gleiches Abo, Ruhe ohne `lauf alle`), Netzauswertung (`$A` für `netzverkehr_einspeisen`); Testbericht ebenso.
+- Tests: `MitteilungsbuchTest` (neu: Stoß 60, Eigenschaft, vier Fäden, Zurücksetzen, U-2, Gefahr je Vorfall, I-3c),
+  `MelderTest`, `WlanNeustartTest` (neu, mit Eigenschaft), `WlanWaechterTest`, `WochenberichtTest`, `ReaktionTest`,
+  `FeatureTestZweiTest` (neu: J-2, Schutztest J-3 über alle Arten und beide Sprachen), `NachtestVier/Fuenf/SechsTest`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.2“ (Feature-Test 3).
 
 ### Befunde Emulator-Feature-Test 1 (I-1…I-5, B-1…B-7) – Version 1.1.1 – 25.10.2026
 

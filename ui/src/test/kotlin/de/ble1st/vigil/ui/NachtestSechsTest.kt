@@ -574,6 +574,8 @@ internal object Laufzeitproben {
             "TEILABBRUCH nicht wirksam: [no_config_wifi]", "ABGEBROCHEN Besitzliste nicht lesbar",
             "ABGEBROCHEN Soll nicht lesbar", "ABGEBROCHEN Besitzliste nicht schreibbar – nichts gesetzt",
             "ABGEBROCHEN Besitzliste nicht schreibbar – nichts ausgesetzt", "ABGEBROCHEN Protokoll nicht schreibbar",
+            // J-3 (Feature-Test 2, 1.1.2): Rückfrage und frische PIN als Wort (vorher der Klassenname).
+            "nicht ausgeführt – Rückfrage nötig", "nicht ausgeführt – frische PIN nötig",
         )
         val wirkung = gruende.map {
             Waechterbefund(Waechter.DIEBSTAHL_SPERRE.titel, Befundart.AUSFALL, "Laufzeitwirkung: $it", T, 1)
@@ -698,7 +700,7 @@ private fun berichtszeilen(
         jeStufe = emptyMap(), unlesbar = 0, zusammengefasst = 0, hinweise = hinweise, exportAlterTage = 1,
         ausfaelle = ausfaelle, zustaende = zustaende, kette = de.ble1st.vigil.kern.protokoll.Kettenbefund.Intakt(181),
         gezaehlt = emptyMap(), exportZeile = null, entprellt = emptyMap(), artTitel = emptyMap(),
-        ausfaelleWoche = ausfaelle.size, sicherheit = 0, aenderungen = 0, kioskEin = 0, kioskAus = 0, stufe = "FESTUNG",
+        ausfaelleWoche = ausfaelle.size, sicherheit = 0, aenderungen = 0, kioskEin = 0, kioskAus = 0, stufe = "Festung",
         kioskAktiv = false, wirkungen = wirkungen,
     )
     val f = Berichtsformen.aus(b, vonHand = false)

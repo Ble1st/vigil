@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test
  * bei Android; nach einem Prozess-Neustart sind die Verbindungen „schon da“ (Beginn = Anmeldung), nach einem
  * Geräteneustart verbindet sich das Gerät mit neuem Handle neu (vor Vigil, `bekannt = false`).
  */
-private class Funkbild(private val welt: WaechterWelt) {
+internal class Funkbild(private val welt: WaechterWelt) {
     val verbunden = linkedMapOf<Long, Wlanverbindung>()
     val getrennt = mutableListOf<Wlanverbindung>()
     var gesperrt = false
@@ -374,7 +374,8 @@ class WlanWaechterTest {
         laufen()
         assertEquals(1, meldungen().size)
         assertEquals(1, WlanWaechter.sitzungen(linie()).count { it.offen })
-        // Geräteneustart: neue Verbindung vor Vigil (Lage unbekannt) – innerhalb von 24 h schon gemeldet.
+        // Geräteneustart: dieselbe Verbindung vor Vigil („schon da“) – Feature-Test 2 (1.1.2): sie setzt die beim
+        // Herunterfahren offene, schon gemeldete Sitzung fort (Bewertung bleibt, keine zweite Zeile in der Liste).
         weiter(600)
         bild.geraeteneustart()
         w = neuerWaechter()
@@ -382,10 +383,15 @@ class WlanWaechterTest {
         laufen()
         assertEquals(1, meldungen().size)
         val s = WlanWaechter.sitzungen(linie())
-        assertEquals(Wlanohnemeldung.SCHON_GEMELDET, s.first { it.offen }.grund)
-        assertNull(s.first { it.offen }.gesperrt)
-        assertEquals(1, s.count { !it.offen })
-        // Nach 24 h: der nächste Neustart meldet wieder – Lage unbekannt zählt wie gesperrt (ohne Zutun).
+        val fort = s.single { it.offen }
+        assertEquals(Meldestufe.WARNUNG, fort.stufe)
+        assertNull(fort.grund)
+        assertEquals(true, fort.gesperrt)
+        assertTrue(fort.id.startsWith("${bild.boot}-"), fort.id)
+        assertEquals(0, s.count { !it.offen })
+        assertTrue(fort.sekunden >= 30, "${fort.sekunden}")
+        // Nach 24 h ohne Lauf (Gerät lange aus): der nächste Neustart meldet wieder – die Lage ist nicht mehr dieselbe,
+        // „schon da“ zählt wie gesperrt (ohne Zutun).
         welt.uhr.wand += 24 * 3_600_000L
         bild.geraeteneustart()
         w = neuerWaechter()

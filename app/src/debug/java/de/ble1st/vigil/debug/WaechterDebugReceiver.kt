@@ -68,6 +68,8 @@ import java.time.Instant
  *
  * I-3 (Feature-Test 1, 1.1.1, [MelderDebugBefehle]): `mitteilungen_test --ei anzahl <n> [--es stufe WARNUNG|GEFAHR]
  * [--ei ab <k>] [--ez reaktion true]`, `mitteilungen_lesen` – viele verschiedene Mitteilungen durch den echten Melder.
+ * I-3c (Feature-Test 2, 1.1.2): `mitteilungen_test … --es zwinge kanal_stumm|app_aus|grenze|aus [--es kanal
+ * warnungen|gefahr]` (vorgetäuschtes Hindernis) und `lauf --es id MELDER` (Probe der Benachrichtigungen).
  */
 class WaechterDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -167,6 +169,12 @@ class WaechterDebugReceiver : BroadcastReceiver() {
         Waechter.valueOf(requireNotNull(id) { "--es id <WAECHTER> fehlt" }.uppercase())
 
     private fun lauf(d: Dienste, id: String?) {
+        // I-3c (Feature-Test 2, 1.1.2): der Melder ist kein Wächterlauf – `lauf --es id MELDER` prüft ihn wie die
+        // Ausfall-Nachprüfung (Kanäle, Recht; ein vorgetäuschtes Hindernis aus `mitteilungen_test --es zwinge` zählt).
+        if (id.equals(Waechter.MELDER.name, ignoreCase = true)) {
+            Log.i(TAG, "lauf MELDER: ${d.laufzeit.melderPruefen()}")
+            return
+        }
         val berichte = if (id.equals("alle", ignoreCase = true)) {
             d.waechter.alle()
         } else {

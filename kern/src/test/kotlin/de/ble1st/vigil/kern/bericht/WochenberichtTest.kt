@@ -5,6 +5,7 @@ import de.ble1st.vigil.kern.ereignis.BEFUND
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignis
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.ereignis.Ereignisnamen
 import de.ble1st.vigil.kern.ereignis.Meldestufe
 import de.ble1st.vigil.kern.ereignis.Meldetexte
 import de.ble1st.vigil.kern.ereignis.NAME
@@ -13,6 +14,7 @@ import de.ble1st.vigil.kern.ereignis.SICHERHEIT
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ereignis.Zaehlerstand
 import de.ble1st.vigil.kern.ereignis.Zusammenfassung
+import de.ble1st.vigil.kern.modell.Stufe
 import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
@@ -37,6 +39,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+
+/** J-3: Muster eines rohen Enum-Namens („UHR_VERSTELLT“, „ADB_AN“). */
+private val ROH = Regex("[A-Z]{2,}_[A-Z_]+")
 
 class WochenberichtTest {
     private val jetzt = Beispiele.JETZT
@@ -147,8 +152,34 @@ class WochenberichtTest {
         val f = fakten().copy(gezaehlt = mapOf(Ereignisart.ENTSPERRT to 9L, Ereignisart.BILDSCHIRM_AUS to 12L))
         val b = Wochenberichte.erstellen(leer, f)
         assertEquals(mapOf(Ereignisart.BILDSCHIRM_AUS to 12L, Ereignisart.ENTSPERRT to 9L), b.gezaehlt)
-        assertTrue(b.kurzzeile.endsWith(" · gezählt BILDSCHIRM_AUS 12, ENTSPERRT 9")) { b.kurzzeile }
+        // J-3 (Feature-Test 2, 1.1.2): Anzeigenamen statt „BILDSCHIRM_AUS 12, ENTSPERRT 9“.
+        assertTrue(b.kurzzeile.endsWith(" · gezählt Bildschirm aus 12, Gerät entsperrt 9")) { b.kurzzeile }
         assertFalse(Wochenberichte.erstellen(leer, fakten()).kurzzeile.contains("gezählt"))
+    }
+
+    /**
+     * **J-3 (Feature-Test 2, 1.1.2):** jede Ereignisart – mit Protokollzeile (Ereignisse, Hinweise), nur gezählt und
+     * entprellt ohne Zeile der Woche – erscheint im gespeicherten Bericht mit Anzeigenamen, nie roh (bis 1.1.1
+     * „Entprellt (UHR_VERSTELLT): 4“, „gezählt BILDSCHIRM_AUS 12“, „Stufe: FESTUNG“). Die Oberfläche prüft dieselben
+     * Zeilen in beiden Sprachen (`ui` `FeatureTestZweiTest`).
+     */
+    @Test
+    fun `J-3 jede Art und die Stufe mit Anzeigenamen, kein roher Name in einer Zeile`() {
+        val alle = Ereignisart.entries.associateWith { 3L }
+        val f = fakten().copy(gezaehlt = alle, entprellt = alle, stufe = Stufe.FESTUNG.anzeigename)
+        val ohneZeile = Berichtsformen.aus(Wochenberichte.erstellen(emptyList(), f), vonHand = true)
+        val mitZeile = Ereignisart.entries.flatMap { a -> Meldestufe.entries.map { ereignis(a, jetzt - 60_000L, it) } }
+        val voll = Berichtsformen.aus(Wochenberichte.erstellen(kette(mitZeile), f), vonHand = false)
+        val zeilen = listOf(ohneZeile, voll).flatMap { b -> b.abschnitte.flatMap { it.zeilen } + b.kurzzeile }
+        val namen = Ereignisart.entries.map { it.name } + Stufe.entries.map { it.name }
+        zeilen.forEach { z ->
+            assertFalse(ROH.containsMatchIn(z)) { z }
+            namen.forEach { n -> assertFalse(Regex("\\b$n\\b").containsMatchIn(z)) { "$n in $z" } }
+        }
+        assertTrue("Entprellt (Uhr verstellt): 3" in ohneZeile.abschnitte.flatMap { it.zeilen })
+        assertTrue("Stufe: Festung" in ohneZeile.abschnitte.flatMap { it.zeilen })
+        // Jede Art hat ihren eigenen Namen (kein Rückfall, keine Doppelung).
+        assertEquals(Ereignisart.entries.size, Ereignisart.entries.map(Ereignisnamen::von).toSet().size)
     }
 
     @Test
