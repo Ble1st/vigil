@@ -1,5 +1,76 @@
 # Änderungen
 
+## 1.1.5 – Befund Emulator-Feature-Test 5 26.10.2026 (N-B1) behoben, Export passt zum Löschvermerk, Löschvermerk lesbar, DoT in der Lernphase, ein Zurück nach Meldezielen (versionCode 37) – 26.10.2026
+
+**Version 1.1.5 (versionCode 37; Update-Probe 1.1.5-probe, vc 38).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 5 (1.1.4)“ (§9 P-1/P-2, §11 Befund N-B1 und Beobachtungen O-1…O-6, §17 Fazit). Jede Ursache im Code
+bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 6 (Abschluss) am Ende des
+Berichts („Umsetzung in 1.1.5“). Teilbericht Netzauswertung ergänzt „Umsetzung in 1.1.5“ (§14).
+
+### Befund und Beobachtungen
+
+- **N-B1 Abgleich eines Exports mit dem Löschvermerk lieferte nie `passt=true` (niedrig, Prüfwerkzeug).** **Ursache
+  (im Code bestätigt):** `Exportpruefung.ausVorkette` verlangte `ende.n == letzteN(vermerk)` und denselben Kopf-Hash.
+  Jeder Export zieht aber selbst die Zeile SICHERHEIT „Export geschrieben (… bis Laufnummer n …)“ nach sich
+  (`Exportdienst`); ein Export direkt vor „Protokoll löschen“ endet deshalb immer eine Zeile vor der gelöschten Kette
+  (Test: Export bis 230, Vermerk „letzte Laufnummer 231“). **Entscheidung:** der Vermerk nennt zusätzlich den **Anker
+  des letzten Exports** – „…, archivierte Ketten 0, letzter Export bis Laufnummer 230 mit Kopf-Hash g)“
+  (`Neubeginn.bestand` liest die letzte Exportzeile der alten Kette, `Exportformat.vermerkBis`; Laufnummer und Hash
+  ihrer Zeile 230, keine Inhalte). Nur an den zwei genannten Stellen (Ende der Kette, letzter Export) lässt sich die
+  letzte Exportzeile per Hash mit der gelöschten Kette verbinden; daraus die abgestufte Antwort
+  `Praefixbefund.AusVorkette(bisN, abgleich, fehlend)` (`Vorkettenabgleich`, `Exportpruefung.vorkette`):
+  **PASST** (Ende der Kette, oder Anker des letzten Exports und danach nur dessen eigener Exportvermerk),
+  **LUECKE** (Anker stimmt, danach kamen k weitere Zeilen – `fehlend` = k ohne den Exportvermerk), **UNBELEGT**
+  (älterer Export oder Vermerk ohne Anker: nicht prüfbar, `fehlend` = Zeilen bis zum Ende der gelöschten Kette – ein
+  älterer Export gilt nie als vollständig), **WIDERSPRICHT** (gleiche Laufnummer wie eine genannte Stelle, anderer
+  Hash, oder über das Ende hinaus: andere Kette oder verändert). Seite „Export prüfen“ mit je einem Text (de/en,
+  Zähler als Plural); Vermerke von 1.1.4 (ohne Anker) bleiben lesbar und übersetzt. `Exportformat.vermerk` baut die
+  Exportzeile jetzt in `:kern` (wortgleich wie bisher). **PC-Werkzeug:** `tools/protokoll-pruefen.sh --loeschvermerk
+  <export-danach.zip> <export.zip>` rechnet dieselbe Regel („Abgleich mit dem Löschvermerk …: passt / Lücke / nicht
+  prüfbar / passt NICHT“, Hinweis – Befund und Exit-Code unverändert); die Zeile „Löschvermerk in Zeile n=1“ nennt den
+  Anker. Neue Fixtures `geloescht-nach-export.zip`, `geloescht-luecke.zip`, `vor-loeschen-frueh.zip` (Export direkt
+  vor dem Löschen, letzter Export mit Folgezeilen, älterer Export; `intakt-mac-alt.zip` als fremde Kette);
+  `ExportpruefungTest` prüft dieselben Fixtures mit der App-Regel (Gleichlauf). **Tests:** `ExportpruefungTest`
+  (Export direkt vor dem Löschen, letzter Export mit 12 Folgezeilen, älterer Export, fremde Kette bei Anker, Ende und
+  darüber hinaus, Vermerk ohne Anker, Exportzeile, Fixtures), `ProtokollDateiTest` (der echte Löschweg schreibt den
+  Anker), Selbsttest des PC-Werkzeugs (+7 Abgleiche).
+- **O-1 Löschvermerk für en-Nutzer unvollständig.** **Ursache:** die Liste kürzt jeden Text auf 140 Zeichen
+  (`ProtokollZustand.kurz`) – der Vermerk mit vollem Kopf-Hash brach vor „also deleted: …“ ab; das Detail zeigte immer
+  den gespeicherten (deutschen) Rohtext. **Fix:** der Löschvermerk steht in der Liste ganz, nur seine Prüfwerte auf
+  12 Zeichen + „…“ gekürzt (`ProtokollZustand.hashKurz`); das Detail (`ProtokollDetailInhalt`) zeigt Sicherheitszeilen
+  mit Vorlage unter „Content“ in der Sprache der Oberfläche (wie die Liste) und den gespeicherten Text darunter als
+  „Original (log)“ / „Original (Protokoll)“ – auf Deutsch (keine Übersetzung) nur den Text wie bisher; Zeilen ohne
+  Vorlage („Vigil-PIN falsch …“, „Export geschrieben …“) unverändert. **Referenzbilder neu:**
+  `protokoll_loeschvermerk_en`, `protokoll_detail_loeschvermerk_en`. **Tests:** `FeatureTestFuenfTest`,
+  `-ProtokollTest` (en/de), `-BilderTest`.
+- **O-3 Netzauswertung nach „Protokoll löschen“.** **Im Code geprüft:** die Lernphase endet von selbst 7 Tage nach dem
+  ersten Stapel mit Domains (`Netzverkehr.lernphase`), vorher nur mit „Grundlinie jetzt setzen“ (PIN). Die
+  DNS-Umgehung schwieg bis dahin über den TOFU aller Etiketten – auch DoT, das kein „neu für diese App“ ist.
+  **Entscheidung:** DoT meldet immer (auch ohne Grundlinie, auch für Etiketten aus der Lernphase) – eine Verbindung zu
+  Port 853 baut der Systemresolver nie über das Netzprotokoll auf, sie ist stets das eigene DNS einer App; der TOFU
+  bleibt für DoH (Browser mit „Sicherem DNS“, Webseiten auf Resolver-Adressen). `Netzauswertung.bekannt(s, u, spur)`;
+  ein offener Befund geht im Zustand vor „Lernphase“ (Wächter-Zeile und Seite); die Seite „Netzauswertung“ sagt in der
+  Lernphase, was schon meldet und was erst nach der Grundlinie. **Tests:** kern `NetzauswertungTest`,
+  `NetzauswertungWaechterTest`; ui `NetzauswertungTest`.
+- **O-4 Rückstapel durch Meldeziele.** **Ursache:** `VigilNavigation` öffnete jedes Meldeziel mit `nav.navigate(ziel)`
+  ohne Optionen – jede Mitteilung (bzw. `am start … ZIEL`) legte eine Seite obenauf (nach 31 Zielen über 20 × Zurück).
+  **Fix:** `meldezielOeffnen`: `popUpTo<Start>` (Start bleibt) und `launchSingleTop` – es bleibt höchstens
+  „Startseite → Ziel“, ein Zurück führt zur Startseite, die oben beginnt (M-1 aus 1.1.4 unverändert). Wie ein Zurück
+  verwirft das eine offene Unterseite (etwa eine PIN-Eingabe); die Einführung setzt am ersten offenen Schritt fort.
+  **Test:** `FeatureTestFuenfNavigationTest` (17 Ziele nacheinander, darunter immer die Startseite; ein Zurück, Startseite
+  oben).
+- **Anleitungen (nur Bericht):** O-2 `am force-stop` wirkt auf Vigil nicht (gewollt, `setUserControlDisabledPackages`) –
+  Kaltstart im Debug-Bau mit `run-as de.ble1st.vigil kill -9 <pid>`; O-3 DoH-Regression vor „Protokoll löschen“ oder
+  mit Grundlinie; O-5 der echte WLAN-Umweg ist 24 h gedrosselt – Debug mit neuem Netznamen; O-6 Altformen nach dem
+  Löschen am Emulator nicht prüfbar (Kern-Tests).
+
+### Sprache, Rechte, Datenschutz
+
+Neue Texte mit englischer Fassung: `km_lv_vermerk_export` (Vorlage des Vermerks mit Anker), `ex_p_vor_loeschung_*`
+(Abgleich-Stufen, Plural), `prot_feld_original`, `w_na_lernphase_dot`. Kein neues Recht, kein Netzwerkcode. Der
+Löschvermerk speichert zusätzlich Laufnummer und Hash der letzten Zeile des letzten Exports (kein Inhalt;
+`PRIVACY.md` ergänzt).
+
 ## 1.1.4 – Befunde Emulator-Feature-Test 4 26.10.2026 (L-B1) behoben, Startseite beginnt oben, Plakette wächst mit, „Protokoll löschen“ mit Spur (versionCode 36) – 26.10.2026
 
 **Version 1.1.4 (versionCode 36; Update-Probe 1.1.4-probe, vc 37).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

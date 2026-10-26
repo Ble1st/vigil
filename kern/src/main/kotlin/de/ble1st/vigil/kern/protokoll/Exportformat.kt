@@ -109,4 +109,35 @@ object Exportformat {
 
     /** Dateiname im Archiv-Ordner des ZIP. */
     fun archivname(datei: String): String = ARCHIV + datei
+
+    /** Anfang der Zeile SICHERHEIT, die jeder Export nach sich zieht ([vermerk], `app/Exportdienst`). */
+    const val VERMERK: String = "Export geschrieben ("
+
+    private val VERMERK_BIS =
+        Regex("""^Export geschrieben \(.*, \d+ Zeilen bis Laufnummer (\d+), \d+ Archive, Manifest [0-9a-f]*…\)$""")
+
+    /** Länge des Manifest-Prüfwerts im [vermerk] (Hex-Zeichen, danach „…“). */
+    private const val MANIFEST_KURZ = 12
+
+    /**
+     * Die Zeile SICHERHEIT nach einem Export: „Export geschrieben (signiert, 230 Zeilen bis Laufnummer 230, 0 Archive,
+     * Manifest b87198810a78…)“. [signatur] ist „signiert“ oder der Grund ohne Signatur; [bisN] `null` = leere Kette
+     * („bis Laufnummer –“). Seit 1.1.5 hier gebaut (vorher in `app/Exportdienst`, wortgleich), damit [vermerkBis]
+     * dieselbe Form liest.
+     */
+    fun vermerk(signatur: String, zeilen: Int, bisN: Long?, archive: Int, manifestSha256: String): String =
+        "$VERMERK$signatur, $zeilen Zeilen bis Laufnummer ${bisN ?: "–"}, $archive Archive, " +
+            "Manifest ${manifestSha256.take(MANIFEST_KURZ)}…)"
+
+    /**
+     * **N-B1 (Feature-Test 5, 1.1.5):** bis zu welcher Laufnummer reichte der Export, den die Zeile [z] vermerkt?
+     * `null` = keine Exportzeile (anderer Typ oder Text) bzw. leere Kette. Grundlage des Exportankers im Löschvermerk
+     * ([Neubeginn.bestand]): der letzte Export vor „Protokoll löschen“ zieht selbst diese Zeile nach sich und endet
+     * deshalb immer eine Zeile vor der gelöschten Kette.
+     */
+    fun vermerkBis(z: Kettenzeile): Long? = if (z.typ == Eintragstyp.SICHERHEIT.name) {
+        VERMERK_BIS.find(z.inhalt)?.groupValues?.get(1)?.toLongOrNull()
+    } else {
+        null
+    }
 }

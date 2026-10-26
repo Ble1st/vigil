@@ -11,6 +11,7 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.protokoll.Neubeginn
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
@@ -115,8 +116,18 @@ data class ProtokollZustand(
          * Rohkennungen – Herkunft und Ergebnis als Wort, Katalog-IDs über [name] als Klartextname (unbekannt ⇒ ID).
          * Feature-Test 4 (1.1.4): Sicherheitszeilen gehen durch [kern] (die Übersetzung der Kern-Texte) – so steht der
          * Löschvermerk nach „Protokoll löschen“ in der Sprache der Oberfläche; Unbekanntes bleibt wörtlich.
+         * **O-1 (Feature-Test 5, 1.1.5):** der Löschvermerk steht ganz da (ohne die Kürzung auf [KURZ] Zeichen) – nur
+         * seine Prüfwerte gekürzt ([hashKurz]); vorher fiel „– mit gelöscht: …“ hinter „…“ weg.
          */
-        fun kurz(z: Kettenzeile, name: (String) -> String = { it }, kern: (String) -> String = { it }): String {
+        fun kurz(z: Kettenzeile, name: (String) -> String = { it }, kern: (String) -> String = { it }): String =
+            if (z.typ == Eintragstyp.SICHERHEIT.name && Neubeginn.ist(z)) {
+                kern(hashKurz(z.inhalt))
+            } else {
+                gekuerzt(z, name, kern)
+            }
+
+        /** [kurz] für alle Zeilen außer dem Löschvermerk: lesbar und auf [KURZ] Zeichen gekürzt. */
+        private fun gekuerzt(z: Kettenzeile, name: (String) -> String, kern: (String) -> String): String {
             val vorgang = if (z.typ == Eintragstyp.VORGANG.name || z.typ == Eintragstyp.SCHRITT.name) {
                 runCatching { Eintraege.json.decodeFromString(Protokollzeile.serializer(), z.inhalt) }.getOrNull()
             } else {
@@ -182,6 +193,19 @@ data class ProtokollZustand(
                 "$quelle: $art – $text"
             }
 
+        /**
+         * **O-1 (Feature-Test 5, 1.1.5):** Inhalt einer Zeile für das Detail in der Sprache der Oberfläche – nur
+         * Sicherheitszeilen mit Vorlage (wie in der Liste, [kern]); `null` = keine Übersetzung (deutsch, ohne Vorlage
+         * oder anderer Typ) – dann zeigt das Detail nur den Rohtext. Sonst steht der Rohtext als „Original“ darunter.
+         */
+        fun inhaltUebersetzt(z: Kettenzeile, kern: (String) -> String): String? =
+            if (z.typ == Eintragstyp.SICHERHEIT.name) kern(z.inhalt).takeIf { it != z.inhalt } else null
+
+        /** Jeder SHA-256-Wert (64 Hex) auf [HASH_KURZ] Zeichen + „…“ (Liste; das Detail zeigt ihn ganz). */
+        fun hashKurz(text: String): String = HASH64.replace(text) { it.value.take(HASH_KURZ) + "…" }
+
+        private val HASH64 = Regex("(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+        private const val HASH_KURZ = 12
         private const val KURZ = 140
     }
 }

@@ -87,6 +87,7 @@
     <string name="w_na_grundlinie_auto">Grundlinie seit %1$s (automatisch nach der Lernphase)</string>
     <string name="w_na_lernphase">Lernphase – Grundlinie automatisch ab %1$s</string>
     <string name="w_na_lernphase_offen">Die Lernphase beginnt mit dem ersten Stapel.</string>
+    <string name="w_na_lernphase_dot">In der Lernphase meldet nur „DNS-over-TLS“ – eine eigene DNS-Verbindung zu Port 853 ist nie der Systemresolver. DoH-Dienste, neue Ziele und Verkehr bei Sperre melden erst nach der Grundlinie; DoH nur für das, was danach erstmals auftritt (frühestens 24 Stunden nach Beginn der Auswertung).</string>
     <string name="w_na_sperre_lernt">„Verkehr bei Sperre“ lernt noch bis %1$s.</string>
     <string name="w_na_letzter">Letzter Stapel: %1$s</string>
     <string name="w_na_letzter_keiner">Noch kein Stapel – Android liefert ihn nach etwa 1,5 Stunden oder 1200 Ereignissen.</string>

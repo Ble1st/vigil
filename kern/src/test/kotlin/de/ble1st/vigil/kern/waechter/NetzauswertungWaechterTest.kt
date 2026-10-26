@@ -105,6 +105,25 @@ class NetzauswertungWaechterTest {
         )
     }
 
+    /**
+     * **O-3 (Feature-Test 5, 1.1.5):** nach „Protokoll löschen“ (leerer Stand, Lernphase) meldet DoT sofort – der
+     * Zustand nennt dann den offenen Befund statt „Lernphase“; ein DoH-Name derselben Lernphase bleibt still (TOFU).
+     */
+    @Test
+    fun `Lernphase - DoT meldet ohne Grundlinie, DoH bleibt still, Zustand nennt den Befund`() {
+        val w = waechter()
+        w.laufen()
+        assertEquals(listOf(NetzauswertungWaechter.LERNPHASE), welt.zustaende())
+        val doh = Netzeintrag(welt.uhr.wand - 5, B, Netzeintrag.DNS, "dns.google", antworten = 1)
+        assertEquals(0, w.stapel(listOf(doh))?.ereignisse)
+        assertEquals(1, w.stapel(listOf(dot()))?.ereignisse)
+        val e = welt.ereignisse.single()
+        assertEquals(Ereignisart.NETZ_DNS_UMGEHUNG to Meldestufe.WARNUNG, e.art to e.stufe)
+        assertEquals("DNS-over-TLS", e.nutzlast[BEFUND])
+        assertNull(ablage.s.grundlinieMs)
+        assertEquals(listOf(NetzauswertungWaechter.LERNPHASE, "Offene Befunde: 1 ($A)"), welt.zustaende())
+    }
+
     @Test
     fun `Stapel - Ereignis nur mit Paket, Name, Etikett, Zaehler, Dienst und nach dem Speichern`() {
         ablage.s = grundlinie()

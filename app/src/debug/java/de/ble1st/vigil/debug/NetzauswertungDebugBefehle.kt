@@ -87,7 +87,7 @@ internal class NetzauswertungDebugBefehle(private val d: Dienste) {
                 "sperre=${a.sperre} vertraut=${a.vertraut} bindung=${a.bindung}",
         )
         a.umgehung.forEach { (u, spur) ->
-            val bekannt = Netzauswertung.bekannt(s, spur)
+            val bekannt = Netzauswertung.bekannt(s, u, spur)
             Log.i(TAG, "netzauswertung_lesen $paket etikett ${u.art}/${u.dienst} $spur bekannt=$bekannt")
         }
         a.meldungen.forEach { (e, m) -> Log.i(TAG, "netzauswertung_lesen $paket meldung $e $m") }

@@ -150,15 +150,16 @@ data class Netzbilanz(
  *    Sperre ist selten, mit Sperre schon erfasst – eine eigene Regel brächte nur Rauschen (Sicherungen, Updates).
  * 3. **DNS-Umgehung:** Verbindung auf Port [DOT_PORT] (DNS-over-TLS) ⇒ WARNUNG; auf [HTTPS_PORT] zu einer Adresse
  *    eines bekannten DoH-Dienstes ([Dohdienst]) **ohne** DNS-Anfrage im Stapel ⇒ WARNUNG, mit Anfrage bzw. eine
- *    DNS-Anfrage nach einem DoH-Namen ⇒ HINWEIS. Je Etikett eine Meldung; bekannt vor
- *    `max(Grundlinie, Beginn + 24 h)` ⇒ nur angezeigt (TOFU). Ausgenommen: Vigil, der Systemresolver
- *    ([systemresolver]).
+ *    DNS-Anfrage nach einem DoH-Namen ⇒ HINWEIS. Je Etikett eine Meldung; DoH bekannt vor
+ *    `max(Grundlinie, Beginn + 24 h)` ⇒ nur angezeigt (TOFU). **DoT meldet immer** – auch in der Lernphase und ohne
+ *    Grundlinie ([bekannt], O-3, 1.1.5): der Systemresolver erzeugt nie eine Verbindung zu Port 853, sie ist stets das
+ *    eigene DNS einer App. Ausgenommen: Vigil, der Systemresolver ([systemresolver]).
  * 4. **Verbindungen ohne Namen:** heute mindestens [OHNE_NAMEN_MINDESTENS] und das [OHNE_NAMEN_FAKTOR]-fache des
  *    Schnitts der letzten [OHNE_NAMEN_VORTAGE] Tage ⇒ HINWEIS.
  *
- * Neue Apps lernen [LERNZEIT_APP_TAGE] Tage (Regeln 1, 2, 4), ohne Grundlinie meldet nichts. **Drossel:** je App und
- * Erkennung höchstens eine Meldung in [DROSSEL_MS] (eine höhere Stufe darf nachmelden), die Marke steht vor den
- * Meldungen im Stand – nach Prozess- und Geräteneustart meldet nichts doppelt; ein doppelt gelieferter Stapel
+ * Neue Apps lernen [LERNZEIT_APP_TAGE] Tage (Regeln 1, 2, 4), ohne Grundlinie meldet nichts außer DoT. **Drossel:**
+ * je App und Erkennung höchstens eine Meldung in [DROSSEL_MS] (eine höhere Stufe darf nachmelden), die Marke steht
+ * vor den Meldungen im Stand – nach Prozess- und Geräteneustart meldet nichts doppelt; ein doppelt gelieferter Stapel
  * ([Stapelmarke]) zählt nicht. **Vertrauen** je App und Erkennung mit PIN, gebunden an den Signaturdigest.
  */
 @Suppress("TooManyFunctions") // je Regel eine Funktion (Etikett, TOFU, Drossel, Offen, Vertrauen, Bilanz, Woche)
@@ -422,17 +423,28 @@ object Netzauswertung {
     /**
      * TOFU der DNS-Etiketten: bekannt vor `max(Grundlinie, Beginn der Auswertung + 24 h)` bzw. ohne Grundlinie ⇒ nur
      * angezeigt, nie gemeldet (ein Browser mit „Sicherem DNS“ aus der Lernphase meldet nicht).
+     *
+     * **O-3 (Feature-Test 5, 1.1.5): DNS-over-TLS ist nie „bekannt“.** Bis 1.1.4 schwieg auch DoT bis zur Grundlinie
+     * (nach „Protokoll löschen“ bis zu 7 Tage, und was in der Lernphase auftrat, galt danach dauerhaft als bekannt).
+     * DoT ist aber kein „neu für diese App“: eine Verbindung zu Port 853 baut der Systemresolver nie über das
+     * Netzprotokoll auf (Teilbericht §2.1) – sie ist immer das eigene DNS einer App, am Privaten DNS vorbei. Der TOFU
+     * schützt nur DoH (Browser mit „Sicherem DNS“, Webseiten auf Resolver-Adressen). Bewusst eingesetzte DoT-Apps
+     * (etwa ein eigener DNS-Filter) meldet Vigil einmal je Etikett; „Vertrauen“ (PIN) stellt sie still.
      */
-    fun bekannt(s: Netzverkehrstand, spur: Umgehungsspur): Boolean {
-        val g = s.grundlinieMs ?: return true
-        return spur.erstmalsMs < maxOf(g, (s.auswertungBeginnMs ?: g) + TAG_MS)
+    fun bekannt(s: Netzverkehrstand, u: Umgehung, spur: Umgehungsspur): Boolean {
+        val g = s.grundlinieMs
+        return when {
+            u.art == Netzbefund.DOT -> false
+            g == null -> true
+            else -> spur.erstmalsMs < maxOf(g, (s.auswertungBeginnMs ?: g) + TAG_MS)
+        }
     }
 
-    /** Regel 3: neue Etiketten dieses Stapels nach dem Schutzfenster (TOFU), je Etikett einmal. */
+    /** Regel 3: neue Etiketten dieses Stapels nach dem Schutzfenster (TOFU, nicht für DoT), je Etikett einmal. */
     private fun umgehung(p: String, a: Appverkehr, etiketten: Map<Umgehung, Long>, s: Netzverkehrstand): Kandidat? {
         val neu = etiketten.keys.filter { u ->
             val spur = a.umgehung[u]
-            spur != null && !spur.gemeldet && !bekannt(s, spur)
+            spur != null && !spur.gemeldet && !bekannt(s, u, spur)
         }
         val staerkste = neu.minByOrNull { it.art.ordinal } ?: return null
         return Kandidat(staerkste.art, p, neu.sumOf { etiketten[it] ?: 0L }, dienst = staerkste.dienst, etiketten = neu)

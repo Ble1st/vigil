@@ -506,6 +506,9 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Pro-App-Regeln" to R.string.km_pro_app,
     "Protokoll: Schreiben unterbrochen (Zeile {}: {})" to R.string.km_kw_unterbrochen,
     // Feature-Test 4 (1.1.4): Löschvermerk, erste Zeile der neuen Kette nach „Protokoll löschen“ (`Neubeginn`).
+    // N-B1 (Feature-Test 5, 1.1.5): mit dem Anker des letzten Exports – vor der kürzeren Form (spezifisch zuerst).
+    "Protokoll gelöscht (vorherige Kette: Zeilen {}, letzte Laufnummer {}, Kopf-Hash {}, archivierte Ketten {}, " +
+        "letzter Export bis Laufnummer {} mit Kopf-Hash {})" to R.string.km_lv_vermerk_export,
     "Protokoll gelöscht (vorherige Kette: Zeilen {}, letzte Laufnummer {}, Kopf-Hash {}, archivierte Ketten {})" to
         R.string.km_lv_vermerk,
     "Protokoll gelöscht (vorherige Kette nicht lesbar)" to R.string.km_lv_unlesbar,

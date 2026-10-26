@@ -87,6 +87,7 @@
     <string name="w_na_grundlinie_auto">Baseline since %1$s (set automatically after the learning phase)</string>
     <string name="w_na_lernphase">Learning phase – baseline automatically from %1$s</string>
     <string name="w_na_lernphase_offen">The learning phase starts with the first batch.</string>
+    <string name="w_na_lernphase_dot">During the learning phase only “DNS over TLS” reports – a DNS connection of its own to port 853 is never the system resolver. DoH services, new destinations and traffic while locked report only after the baseline; DoH only for what first appears after it (at the earliest 24 hours after the analysis started).</string>
     <string name="w_na_sperre_lernt">“Traffic while locked” is still learning until %1$s.</string>
     <string name="w_na_letzter">Last batch: %1$s</string>
     <string name="w_na_letzter_keiner">No batch yet – Android delivers it after about 1.5 hours or 1200 events.</string>

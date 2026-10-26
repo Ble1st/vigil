@@ -6,11 +6,14 @@ import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
 import de.ble1st.vigil.daten.speicher.NetzprotokollSpeicher
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Ereignisart
+import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
+import de.ble1st.vigil.kern.protokoll.Exportformat
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.LetzterExport
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
 import de.ble1st.vigil.kern.protokoll.Neubeginn
 import de.ble1st.vigil.kern.protokoll.ProtokollDatei
@@ -328,6 +331,28 @@ class ProtokollDateiTest {
         val zweiter = checkNotNull(Kette.lesen(w.datei.zeilen().single()))
         assertTrue(zweiter.inhalt, zweiter.inhalt.startsWith("Protokoll gelöscht (vorherige Kette: Zeilen 2, "))
         assertTrue(zweiter.inhalt, zweiter.inhalt.endsWith("archivierte Ketten 0)"))
+    }
+
+    /**
+     * **N-B1 (Feature-Test 5, 1.1.5):** der Vermerk nennt den Anker des letzten Exports – die Zeile, bis zu der er
+     * reichte („Export geschrieben (… bis Laufnummer x …)“), mit ihrem Hash; ohne Export bleibt der Teil weg.
+     */
+    @Test
+    fun `loeschen nach einem Export - der Vermerk nennt den letzten Export`() {
+        val w = welt()
+        w.schreiben(4)
+        val ende = checkNotNull(Kette.lesen(w.datei.zeilen().last()))
+        val vermerk = Exportformat.vermerk("signiert", 4, ende.n, 0, "c".repeat(64))
+        w.protokoll.eintragen(Eintraege.text(Eintragstyp.SICHERHEIT, 5L, 5L, vermerk)).getOrThrow()
+        w.schreiben(2)
+        w.protokoll.loeschen().getOrThrow()
+        val neu = checkNotNull(Kette.lesen(w.datei.zeilen().single()))
+        assertEquals(LetzterExport(ende.n, Kette.hash(ende)), Neubeginn.letzterExport(neu))
+        assertEquals(ende.n + 3, Neubeginn.letzteN(neu))
+        assertTrue(
+            neu.inhalt,
+            neu.inhalt.endsWith(", letzter Export bis Laufnummer ${ende.n} mit Kopf-Hash ${Kette.hash(ende)})"),
+        )
     }
 
     /**

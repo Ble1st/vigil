@@ -62,9 +62,19 @@
     <string name="ex_p_teil">Export ist Teil der heutigen Kette bis Laufnummer %1$d</string>
     <string name="ex_p_abweichend">abweichend ab Laufnummer %1$d (%2$s)</string>
     <string name="ex_p_vorher">liegt vor der heutigen Kette (gekürzt), bis Laufnummer %1$d</string>
-    <!-- Feature-Test 4 (1.1.4): die heutige Kette beginnt mit dem Löschvermerk von „Protokoll löschen“. -->
-    <string name="ex_p_vor_loeschung_passt">stammt aus der Kette vor „Protokoll löschen“ – bis Laufnummer %1$d, die letzte Zeile passt zum Löschvermerk</string>
-    <string name="ex_p_vor_loeschung">stammt aus einer Kette vor „Protokoll löschen“ – bis Laufnummer %1$d (nicht bis zur letzten gelöschten Zeile)</string>
+    <!-- Feature-Test 4 (1.1.4): die heutige Kette beginnt mit dem Löschvermerk von „Protokoll löschen“.
+         N-B1 (Feature-Test 5, 1.1.5): abgestuft – vollständig, Lücke nach dem letzten Export, nicht belegbar, widerspricht. -->
+    <string name="ex_p_vor_loeschung_passt">stammt aus der Kette vor „Protokoll löschen“ – bis Laufnummer %1$d, vollständig bis zur Löschung (danach höchstens sein eigener Exportvermerk); passt zum Löschvermerk</string>
+    <plurals name="ex_p_vor_loeschung_luecke">
+        <item quantity="one">stammt aus der Kette vor „Protokoll löschen“ – bis Laufnummer %1$d; passt zum Löschvermerk, aber danach kam noch %2$d weitere Zeile (außer seinem Exportvermerk), die hier fehlt</item>
+        <item quantity="other">stammt aus der Kette vor „Protokoll löschen“ – bis Laufnummer %1$d; passt zum Löschvermerk, aber danach kamen noch %2$d weitere Zeilen (außer seinem Exportvermerk), die hier fehlen</item>
+    </plurals>
+    <plurals name="ex_p_vor_loeschung_unbelegt">
+        <item quantity="one">stammt aus einer Kette vor „Protokoll löschen“ – bis Laufnummer %1$d; bis zur Löschung folgte noch %2$d Zeile. Der Löschvermerk nennt Laufnummer %1$d nicht – damit nicht prüfbar</item>
+        <item quantity="other">stammt aus einer Kette vor „Protokoll löschen“ – bis Laufnummer %1$d; bis zur Löschung folgten noch %2$d Zeilen. Der Löschvermerk nennt Laufnummer %1$d nicht – damit nicht prüfbar</item>
+    </plurals>
+    <string name="ex_p_vor_loeschung_unbekannt">stammt aus einer Kette vor „Protokoll löschen“ – bis Laufnummer %1$d; der Löschvermerk nennt kein Ende der gelöschten Kette – damit nicht prüfbar</string>
+    <string name="ex_p_vor_loeschung_fremd">passt nicht zum Löschvermerk am Anfang des heutigen Protokolls – bis Laufnummer %1$d (andere Kette oder verändert)</string>
     <string name="ex_zeilen">Zeilen (Laufnummern)</string>
     <string name="ex_erstellt">Erstellt</string>
     <plurals name="ex_archiv_wert">

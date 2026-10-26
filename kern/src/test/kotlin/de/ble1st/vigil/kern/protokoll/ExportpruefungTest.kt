@@ -29,6 +29,27 @@ class ExportpruefungTest {
             check(schreiber.eintragen(e).isSuccess)
         }
 
+        /**
+         * N-B1 (1.1.5): Export wie am Gerät – danach die Zeile „Export geschrieben (… bis Laufnummer n …)“
+         * (`Exportdienst` über [Exportformat.vermerk]).
+         */
+        fun exportMitVermerk(): Map<String, ByteArray> {
+            val bis = datei.kopf()?.n
+            val e = export()
+            val v = Exportformat.vermerk("signiert", datei.inhalt.size, bis, 0, "b87198810a78" + "0".repeat(52))
+            check(schreiber.eintragen(Eintraege.text(Eintragstyp.SICHERHEIT, 1_500L + i, 15L + i, v)).isSuccess)
+            return e
+        }
+
+        /** „Protokoll löschen“ wie `DatenProtokoll.loeschen`: Bestand, leeren, Vermerk als erste Zeile. */
+        fun loeschen(): Kettenzeile {
+            val bestand = Neubeginn.bestand(datei.zeilen(), datei.kopf(), 0, listOf(Neubeginn.SPERRVERLAUF))
+            datei.inhalt.clear()
+            datei.gespeicherterKopf = null
+            check(schreiber.eintragen(Neubeginn.eintrag(Neubeginn.text(bestand), 2_000L, 20L)).isSuccess)
+            return Kette.lesen(datei.inhalt.first())!!
+        }
+
         fun rohzeilen(): ByteArray = datei.inhalt.joinToString("") { it + "\n" }.toByteArray(Charsets.UTF_8)
 
         fun kopf(): ByteArray = datei.kopf()!!.let { k ->
@@ -79,8 +100,9 @@ class ExportpruefungTest {
         w.datei.gespeicherterKopf = null
         check(w.schreiber.eintragen(Neubeginn.eintrag(Neubeginn.text(bestand), 2_000L, 20L)).isSuccess)
         w.schreiben(2)
-        assertEquals(Praefixbefund.AusVorkette(8, passt = true), pruefen(voll, w).praefix)
-        assertEquals(Praefixbefund.AusVorkette(5, passt = false), pruefen(frueh, w).praefix)
+        assertEquals(Praefixbefund.AusVorkette(8, Vorkettenabgleich.PASST, 0L), pruefen(voll, w).praefix)
+        // Ein älterer Export: der Vermerk nennt Laufnummer 5 nicht (ohne Exportzeile kein Anker) – 3 Zeilen fehlen.
+        assertEquals(Praefixbefund.AusVorkette(5, Vorkettenabgleich.UNBELEGT, 3L), pruefen(frueh, w).praefix)
         assertEquals(Exporturteil.INTAKT, pruefen(voll, w).urteil)
         assertEquals(Praefixbefund.Teil(3), pruefen(w.export(), w).praefix)
         // Der Vermerk selbst: Zahlen und Hash, keine Inhalte der gelöschten Zeilen.
@@ -88,6 +110,125 @@ class ExportpruefungTest {
         assertEquals(8L, Neubeginn.letzteN(vermerk))
         assertFalse("Zeile 1" in vermerk.inhalt)
         assertTrue(vermerk.inhalt.endsWith("archivierte Ketten 0) – mit gelöscht: Sperrverlauf"), vermerk.inhalt)
+    }
+
+    /**
+     * **N-B1 (Feature-Test 5, 1.1.5):** am Gerät zieht jeder Export die Zeile „Export geschrieben …“ nach sich – ein
+     * Export direkt vor „Protokoll löschen“ endete deshalb immer eine Zeile vor der gelöschten Kette und passte nie
+     * (1.1.4: `AusVorkette(bisN=230, passt=false)`). Jetzt nennt der Vermerk den Anker des letzten Exports.
+     */
+    @Test
+    fun `N-B1 Export direkt vor dem Loeschen passt, danach nur sein Exportvermerk`() {
+        val w = Welt(schluessel)
+        w.schreiben(5)
+        val export = w.exportMitVermerk()
+        val vermerk = w.loeschen()
+        assertEquals(6L, Neubeginn.letzteN(vermerk))
+        val anker = Neubeginn.letzterExport(vermerk)!!
+        assertEquals(5L, anker.bisN)
+        val ende = Kette.lesen(String(export.getValue(Exportformat.PROTOKOLL)).trim().lines().last())!!
+        assertEquals(Kette.hash(ende), anker.kopfHash)
+        w.schreiben(2)
+        val b = pruefen(export, w)
+        assertEquals(Praefixbefund.AusVorkette(5, Vorkettenabgleich.PASST, 0L), b.praefix)
+        assertEquals(Exporturteil.INTAKT, b.urteil)
+        val teil = ", letzter Export bis Laufnummer 5 mit Kopf-Hash ${anker.kopfHash})"
+        assertTrue(teil in vermerk.inhalt, vermerk.inhalt)
+    }
+
+    @Test
+    fun `N-B1 letzter Export mit vielen Folgezeilen - Luecke mit Zahl, aelterer Export nicht pruefbar`() {
+        val w = Welt(schluessel)
+        w.schreiben(3)
+        val alt = w.exportMitVermerk() // bis 3, Vermerk #4
+        w.schreiben(2)
+        val letzter = w.exportMitVermerk() // bis 6, Vermerk #7
+        w.schreiben(12) // #8 … #19
+        w.loeschen()
+        // Der letzte Export: Anker stimmt, aber danach kamen außer seinem Vermerk noch 12 Zeilen.
+        assertEquals(Praefixbefund.AusVorkette(6, Vorkettenabgleich.LUECKE, 12L), pruefen(letzter, w).praefix)
+        // Ein älterer Export gilt nie als vollständig: der Vermerk nennt Laufnummer 3 nicht, 16 Zeilen folgten.
+        assertEquals(Praefixbefund.AusVorkette(3, Vorkettenabgleich.UNBELEGT, 16L), pruefen(alt, w).praefix)
+    }
+
+    @Test
+    fun `N-B1 fremde Kette - gleiche Laufnummer wie Anker oder Ende, anderer Hash, oder darueber hinaus`() {
+        val w = Welt(schluessel)
+        w.schreiben(5)
+        w.exportMitVermerk() // bis 5, Vermerk #6
+        w.loeschen()
+        val fremd = Welt(FakeProtokollSchluessel.fremd()) // andere Signaturen, damit andere Hashes
+        fremd.schreiben(5)
+        val beiAnker = fremd.export() // endet bei 5 = Anker
+        assertEquals(Praefixbefund.AusVorkette(5, Vorkettenabgleich.WIDERSPRICHT, null), pruefen(beiAnker, w).praefix)
+        fremd.schreiben(1)
+        val beiEnde = fremd.export() // endet bei 6 = Ende der gelöschten Kette
+        assertEquals(Praefixbefund.AusVorkette(6, Vorkettenabgleich.WIDERSPRICHT, null), pruefen(beiEnde, w).praefix)
+        fremd.schreiben(3)
+        val darueber = fremd.export() // 9 > 6
+        assertEquals(Praefixbefund.AusVorkette(9, Vorkettenabgleich.WIDERSPRICHT, null), pruefen(darueber, w).praefix)
+    }
+
+    @Test
+    fun `N-B1 Vermerk von 1_1_4 ohne Anker - Export eine Zeile davor ist nicht pruefbar, nie passt`() {
+        val w = Welt(schluessel)
+        w.schreiben(5)
+        val export = w.exportMitVermerk()
+        val b = Neubeginn.bestand(w.datei.zeilen(), w.datei.kopf(), 0).copy(export = null)
+        w.datei.inhalt.clear()
+        w.datei.gespeicherterKopf = null
+        check(w.schreiber.eintragen(Neubeginn.eintrag(Neubeginn.text(b), 2_000L, 20L)).isSuccess)
+        assertEquals(Praefixbefund.AusVorkette(5, Vorkettenabgleich.UNBELEGT, 1L), pruefen(export, w).praefix)
+        val unlesbar = Kette.lesen(w.datei.inhalt.first())!!.copy(inhalt = Neubeginn.UNLESBAR)
+        val ende = Kette.lesen(String(export.getValue(Exportformat.PROTOKOLL)).trim().lines().last())!!
+        assertEquals(Vorkettenabgleich.UNBELEGT to null, Exportpruefung.vorkette(unlesbar, ende))
+    }
+
+    @Test
+    fun `N-B1 Exportzeile - Form und Laufnummer, andere Zeilen ohne Anker`() {
+        val v = Exportformat.vermerk("signiert", 230, 230L, 0, "b87198810a78" + "f".repeat(52))
+        assertEquals(
+            "Export geschrieben (signiert, 230 Zeilen bis Laufnummer 230, 0 Archive, Manifest b87198810a78…)",
+            v,
+        )
+        fun zeile(typ: Eintragstyp, inhalt: String) = Kettenzeile(1, 1, 1, typ.name, inhalt, Kette.ANFANG, sig = "x")
+        assertEquals(230L, Exportformat.vermerkBis(zeile(Eintragstyp.SICHERHEIT, v)))
+        val ohne = Exportformat.vermerk("OHNE Signatur (Protokollschlüssel rechnet nicht)", 3, 3L, 1, "ab".repeat(32))
+        assertEquals(3L, Exportformat.vermerkBis(zeile(Eintragstyp.SICHERHEIT, ohne)))
+        val leer = Exportformat.vermerk("x", 0, null, 0, "")
+        assertEquals(null, Exportformat.vermerkBis(zeile(Eintragstyp.SICHERHEIT, leer)))
+        assertEquals(null, Exportformat.vermerkBis(zeile(Eintragstyp.BERICHT, v)))
+        val fremd = "Vigil-PIN falsch (bis Laufnummer 3, x)"
+        assertEquals(null, Exportformat.vermerkBis(zeile(Eintragstyp.SICHERHEIT, fremd)))
+    }
+
+    /**
+     * **N-B1, Gleichlauf mit dem PC-Werkzeug:** dieselben Fixtures wie `tools/protokoll-pruefen-selbsttest.sh`
+     * (`--loeschvermerk`) ergeben am Gerät dieselben Stufen und Zahlen.
+     */
+    @Test
+    fun `N-B1 Fixtures des PC-Werkzeugs - gleiche Stufen wie tools protokoll-pruefen`() {
+        fun zeilen(name: String): List<Kettenzeile> {
+            val datei = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+                .map { java.io.File(it, "tools/testdaten/protokoll/$name") }.first { it.isFile }
+            java.util.zip.ZipInputStream(datei.inputStream()).use { zip ->
+                generateSequence { zip.nextEntry }.forEach { e ->
+                    if (e.name == Exportformat.PROTOKOLL) {
+                        return String(zip.readBytes(), Charsets.UTF_8).lines().filter { it.isNotEmpty() }
+                            .map { Kette.lesen(it)!! }
+                    }
+                }
+            }
+            error("$name ohne ${Exportformat.PROTOKOLL}")
+        }
+        fun abgleich(export: String, bezug: String) =
+            Exportpruefung.vorkette(zeilen(bezug).first(), zeilen(export).last())
+        assertEquals(Vorkettenabgleich.PASST to 0L, abgleich("intakt-sig.zip", "geloescht-nach-export.zip"))
+        assertEquals(Vorkettenabgleich.PASST to 0L, abgleich("intakt-sig.zip", "geloescht-neue-kette.zip"))
+        assertEquals(Vorkettenabgleich.LUECKE to 3L, abgleich("intakt-sig.zip", "geloescht-luecke.zip"))
+        assertEquals(Vorkettenabgleich.UNBELEGT to 3L, abgleich("vor-loeschen-frueh.zip", "geloescht-nach-export.zip"))
+        val fremd = abgleich("intakt-mac-alt.zip", "geloescht-nach-export.zip")
+        assertEquals(Vorkettenabgleich.WIDERSPRICHT to null, fremd)
     }
 
     @Test

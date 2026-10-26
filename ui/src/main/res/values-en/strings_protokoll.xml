@@ -42,6 +42,7 @@
     <string name="prot_feld_lauf">Uptime (ms since start)</string>
     <string name="prot_feld_typ">Type</string>
     <string name="prot_feld_inhalt">Content</string>
+    <string name="prot_feld_original">Original (log)</string>
     <string name="prot_feld_prev">Predecessor (SHA-256)</string>
     <string name="prot_feld_sig">Signature (E-45: ECDSA; legacy chain: HMAC)</string>
 

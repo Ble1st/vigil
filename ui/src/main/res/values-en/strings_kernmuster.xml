@@ -248,6 +248,7 @@
     <string name="km_dns_zurueck">Private DNS “%1$s” reset – the network did not validate (previous state restored)</string>
     <string name="km_melder_eingeschraenkt">Notifications restricted: %1$s</string>
     <!-- Feature test 4 (1.1.4): deletion note after "Delete log" and debug failure. -->
+    <string name="km_lv_vermerk_export">Log deleted (previous chain: entries %1$s, last entry number %2$s, head hash %3$s, archived chains %4$s, last export up to entry %5$s with head hash %6$s)</string>
     <string name="km_lv_vermerk">Log deleted (previous chain: entries %1$s, last entry number %2$s, head hash %3$s, archived chains %4$s)</string>
     <string name="km_lv_unlesbar">Log deleted (previous chain not readable)</string>
     <string name="km_lv_mit">also deleted: %1$s</string>

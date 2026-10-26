@@ -41,10 +41,37 @@ sealed interface Praefixbefund {
 
     /**
      * **Feature-Test 4 (1.1.4):** die heutige Kette beginnt mit einem Löschvermerk ([Neubeginn]) und der Export
-     * stammt aus der Zeit davor (bis Laufnummer [bisN]). [passt]: seine letzte Zeile ist genau die, die der Vermerk
-     * nennt (Laufnummer und Kopf-Hash) – der Export ist die gelöschte Kette bis zu ihrem Ende.
+     * stammt aus der Zeit davor (bis Laufnummer [bisN]). **N-B1 (Feature-Test 5, 1.1.5):** abgestuft
+     * ([Vorkettenabgleich]); [fehlend] = Zeilen der gelöschten Kette, die nach dem Export noch kamen (bei
+     * [Vorkettenabgleich.LUECKE] ohne seinen eigenen Exportvermerk; `null` = nicht bestimmbar).
      */
-    data class AusVorkette(val bisN: Long, val passt: Boolean) : Praefixbefund
+    data class AusVorkette(val bisN: Long, val abgleich: Vorkettenabgleich, val fehlend: Long?) : Praefixbefund
+}
+
+/**
+ * **N-B1 (Feature-Test 5, 1.1.5): wie ein Export von vor „Protokoll löschen“ zum Löschvermerk steht.** Der Vermerk
+ * nennt zwei prüfbare Stellen der gelöschten Kette: ihr Ende (letzte Laufnummer, Kopf-Hash) und – seit 1.1.5 – den
+ * letzten Export ([LetzterExport]). Nur dort lässt sich die letzte Exportzeile per Hash mit der gelöschten Kette
+ * verbinden; überall sonst ist „passt“ nicht belegbar.
+ */
+enum class Vorkettenabgleich {
+    /**
+     * Vollständig bis zur Löschung: die letzte Exportzeile ist das Ende der gelöschten Kette, oder sie ist der Anker
+     * des letzten Exports und danach kam nur dessen eigener Exportvermerk.
+     */
+    PASST,
+
+    /** Der Anker des letzten Exports stimmt, aber danach kamen noch weitere Zeilen (Zahl in `fehlend`). */
+    LUECKE,
+
+    /**
+     * Ein älterer Export (oder ein Vermerk ohne Anker, vor 1.1.5): der Vermerk nennt seine letzte Zeile nicht – nicht
+     * prüfbar; `fehlend` = Zeilen bis zum Ende der gelöschten Kette.
+     */
+    UNBELEGT,
+
+    /** Gleiche Laufnummer wie eine genannte Stelle, aber anderer Hash – oder über das Ende hinaus: andere Kette. */
+    WIDERSPRICHT,
 }
 
 /** Gesamturteil für die Seite (Reihenfolge = Vorrang). */
@@ -177,8 +204,34 @@ object Exportpruefung {
     private fun ausVorkette(export: List<Kettenzeile>, erste: Kettenzeile): Praefixbefund? {
         if (erste.n != 1L || !Neubeginn.ist(erste) || Kette.hash(export.first()) == Kette.hash(erste)) return null
         val ende = export.last()
-        val passt = ende.n == Neubeginn.letzteN(erste) && Kette.hash(ende) == Neubeginn.kopfHash(erste)
-        return Praefixbefund.AusVorkette(ende.n, passt)
+        val (abgleich, fehlend) = vorkette(erste, ende)
+        return Praefixbefund.AusVorkette(ende.n, abgleich, fehlend)
+    }
+
+    /**
+     * **N-B1 (Feature-Test 5, 1.1.5):** die letzte Exportzeile [ende] gegen den Löschvermerk [vermerk] – Regel siehe
+     * [Vorkettenabgleich]. `tools/protokoll-pruefen.kts` (`--loeschvermerk`) rechnet dieselbe Regel; die Fixtures
+     * `tools/testdaten/protokoll/geloescht-*.zip` prüft `ExportpruefungTest` gegen beide.
+     */
+    @Suppress("ReturnCount") // je Stelle des Vermerks ein früher Ausstieg
+    fun vorkette(vermerk: Kettenzeile, ende: Kettenzeile): Pair<Vorkettenabgleich, Long?> {
+        val letzteN = Neubeginn.letzteN(vermerk)
+        val kopf = Neubeginn.kopfHash(vermerk)
+        if (letzteN == null || kopf == null) return Vorkettenabgleich.UNBELEGT to null
+        val h = Kette.hash(ende)
+        val anker = Neubeginn.letzterExport(vermerk)
+        return when {
+            ende.n > letzteN -> Vorkettenabgleich.WIDERSPRICHT to null
+            ende.n == letzteN && h == kopf -> Vorkettenabgleich.PASST to 0L
+            ende.n == letzteN -> Vorkettenabgleich.WIDERSPRICHT to null
+            anker != null && ende.n == anker.bisN -> when {
+                h != anker.kopfHash -> Vorkettenabgleich.WIDERSPRICHT to null
+                // Danach kam der eigene Exportvermerk – und ggf. weitere Zeilen, die im Export fehlen.
+                letzteN - ende.n <= 1 -> Vorkettenabgleich.PASST to 0L
+                else -> Vorkettenabgleich.LUECKE to letzteN - ende.n - 1
+            }
+            else -> Vorkettenabgleich.UNBELEGT to letzteN - ende.n
+        }
     }
 
     private fun dateifehler(m: Manifest, dateien: Map<String, ByteArray>): List<Dateifehler> {

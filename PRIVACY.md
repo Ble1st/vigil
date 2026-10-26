@@ -193,8 +193,9 @@ Netzprotokoll-Auswertung im Protokoll tragen nur Paket, App-Name, Etikett und Za
   bleibt wie das gesicherte Sicherheitsprotokoll, aus dem sie stammt, bis höchstens 30 Tage bestehen); die
   Deinstallation löscht alle übrigen App-Daten. Seit 1.1.4 beginnt die neue Kette mit einem **Löschvermerk**: Zahl der
   gelöschten Zeilen, letzte Laufnummer, Kopf-Hash (SHA-256 der letzten Zeile – kein Inhalt, nicht umkehrbar),
-  Zahl der archivierten Ketten und die Namen der mit gelöschten Ablagen. Er belegt, **dass** gelöscht wurde, nicht
-  **was** in den Zeilen stand, und verbindet einen früheren Export mit der Löschung.
+  Zahl der archivierten Ketten, seit 1.1.5 die Laufnummer und der Hash der letzten Zeile des **letzten Exports** (falls
+  es einen gab – ebenfalls kein Inhalt) und die Namen der mit gelöschten Ablagen. Er belegt, **dass** gelöscht wurde,
+  nicht **was** in den Zeilen stand, und verbindet einen früheren Export mit der Löschung.
   (Erst mit der Änderung vom 13.10.2026, nach Version 0.9.6, ist das Netzprotokoll Teil dieser Löschung; in
   0.9.6 und früher blieb es bis zu 7 Tage bzw. bis zur Deinstallation bestehen.)
 - **Berichtigung (Art. 16):** Die beiden Anzeigetexte kannst du jederzeit ändern oder leeren (mit PIN); sonst nicht

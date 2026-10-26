@@ -1,14 +1,24 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.4** (versionCode 36; Update-Probe 1.1.4-probe, vc 37): Befund und
+**Kurzstatus (26.10.2026):** Version **1.1.5** (versionCode 37; Update-Probe 1.1.5-probe, vc 38): Befund und
+Beobachtungen des Emulator-Feature-Tests 5 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 5 (1.1.4)“, N-B1,
+O-1…O-6) umgesetzt, Details `CHANGELOG.md` „1.1.5“ und „Umsetzung in 1.1.5“ unten. Der Löschvermerk nennt den Anker
+des letzten Exports; die Export-Prüfung (am Gerät und `tools/protokoll-pruefen.sh --loeschvermerk`) antwortet
+abgestuft – passt / Lücke mit Zahl / nicht prüfbar mit Zahl / passt nicht (N-B1: ein Export direkt vor dem Löschen
+passte nie, weil er selbst die Zeile „Export geschrieben“ nach sich zieht). Seite „Protokoll“: Löschvermerk in der
+Liste ganz (Prüfwerte gekürzt), Detail übersetzt samt Original (O-1). Netzauswertung: DoT meldet auch in der
+Lernphase (O-3). Meldeziele hinterlassen höchstens „Startseite → Ziel“ (O-4). Kein neues Recht. **Nicht** am Emulator
+nachgeprüft – Prüfanweisungen für den Feature-Test 6 (Abschluss) am Ende des Berichts.
+
+**Version 1.1.4** (versionCode 36; Update-Probe 1.1.4-probe, vc 37, am Emulator geprüft im Feature-Test 5): Befund und
 Beobachtungen des Emulator-Feature-Tests 4 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 4 (1.1.3)“, L-B1, §16)
 umgesetzt, Details `CHANGELOG.md` „1.1.4“ und „Umsetzung in 1.1.4“ unten. Die Startseite beginnt bei jeder Rückkehr oben
 (das Ausfall-Banner lag nach „Zurück“ oberhalb des sichtbaren Bereichs, weil der Scroll-Stand über die Navigation
 gemerkt wurde – im Abzug fehlte es); die Plakette wächst mit mehrzeiligem Text (L-B1); Rechte in fester Folge nach
 Kennung (eine Wochenbericht-Zeile je Sachverhalt); Ausfalltext „Benachrichtigungen“ bei gleichem Hindernis-Stand gleich;
 „Protokoll löschen“ beginnt die neue Kette mit einem Löschvermerk (Zahlen und Kopf-Hash, keine Inhalte; Export-Prüfung
-und `tools/protokoll-pruefen.sh` kennen ihn); Debug-Ausfall englisch. Kein neues Recht. **Nicht** am Emulator
-nachgeprüft – Prüfanweisungen für den Feature-Test 5 am Ende des Berichts.
+und `tools/protokoll-pruefen.sh` kennen ihn); Debug-Ausfall englisch. Kein neues Recht. Am Emulator nachgeprüft im
+Feature-Test 5 (alle prüfbaren Zeilen bestätigt bis auf `passt=true` – Befund N-B1 und Beobachtungen O-1…O-6 → 1.1.5).
 
 **Version 1.1.3** (versionCode 35; Update-Probe 1.1.3-probe, vc 36, am Emulator geprüft im Feature-Test 4): Befunde des
 Emulator-Feature-Tests 3 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 3 (1.1.2)“, K-1…K-3, Beobachtungen,
@@ -259,6 +269,32 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befund Emulator-Feature-Test 5 (N-B1, Beobachtungen O-1…O-6) – Version 1.1.5 – 26.10.2026 (Umsetzung in 1.1.5)
+
+- Feature-Test 5 (1.1.4, vc 36): alle am Emulator prüfbaren Zeilen der Tabelle „Umsetzung in 1.1.4“ bestätigt (M-1a…f,
+  L-B1a/b, W-1, N-1, P-1 bis auf `passt=true`, P-2, D-1), Rückschritt-Proben R-1…R-7 grün; kein Absturz, kein ANR.
+  Neu: N-B1 (niedrig, Prüfwerkzeug) und Beobachtungen O-1…O-6.
+- **N-B1:** `kern/protokoll/Neubeginn`: `LetzterExport`, `Vorkette.export`, Vermerk „…, letzter Export bis Laufnummer x
+  mit Kopf-Hash g)“, `letzterExport(z)`; `Exportformat.vermerk`/`vermerkBis` (die Exportzeile, `app/Exportdienst`);
+  `Exportpruefung.vorkette` → `Praefixbefund.AusVorkette(bisN, abgleich, fehlend)` mit `Vorkettenabgleich` (PASST,
+  LUECKE, UNBELEGT, WIDERSPRICHT); `ui/protokoll/ExportSeite` je Stufe ein Text (`ex_p_vor_loeschung_*`);
+  `Kernmuster` `km_lv_vermerk_export`; `tools/protokoll-pruefen.kts` `--loeschvermerk` (gleiche Regel), Fixtures
+  `geloescht-nach-export.zip`, `geloescht-luecke.zip`, `vor-loeschen-frueh.zip`, Selbsttest +7. Entscheidung: ein
+  Anker im Vermerk statt einer Ausnahme „eine Zeile davor passt“ – nur der Hash belegt die Verbindung; ein älterer
+  Export bleibt „nicht prüfbar“ mit der Zahl der fehlenden Zeilen, nie „passt“.
+- **O-1:** `ProtokollZustand.kurz` (Vermerk ungekürzt, `hashKurz`), `inhaltUebersetzt`, `ProtokollDetailInhalt`
+  („Original (Protokoll)“); Referenzbilder `protokoll_loeschvermerk_en`, `protokoll_detail_loeschvermerk_en`.
+- **O-3:** `Netzauswertung.bekannt(s, u, spur)` – DoT nie bekannt (TOFU nur DoH), offene Befunde vor „Lernphase“
+  (`NetzauswertungWaechter.zusammenfassung`, `Netzauswertungsanzeige.zustand`), Text `w_na_lernphase_dot`; Teilbericht
+  Netzauswertung §14 (Entscheidung, Lernphase endet von selbst nach 7 Tagen ab dem ersten Stapel mit Domains).
+- **O-4:** `VigilNavigation`: `meldezielRoute`, `meldezielOeffnen` (`popUpTo<Start>`, `launchSingleTop`).
+- Anleitungen O-2 (Kaltstart mit `run-as … kill -9`), O-3 (DoH-Regression), O-5 (WLAN-Drossel 24 h), O-6 (Altformen)
+  im Testbericht.
+- Tests: `ExportpruefungTest`, `ProtokollDateiTest`, kern `NetzauswertungTest`, `NetzauswertungWaechterTest`, ui
+  `NetzauswertungTest`, `FeatureTestFuenfTest` (neu: -ProtokollTest, -BilderTest, -ExportTest, -NavigationTest),
+  Selbsttest `tools/protokoll-pruefen-selbsttest.sh`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.5“ (Feature-Test 6, Abschluss).
 
 ### Befund Emulator-Feature-Test 4 (L-B1, Beobachtungen §16) – Version 1.1.4 – 26.10.2026 (Umsetzung in 1.1.4)
 

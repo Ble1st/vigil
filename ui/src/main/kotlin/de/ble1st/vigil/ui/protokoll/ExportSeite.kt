@@ -33,6 +33,7 @@ import de.ble1st.vigil.kern.protokoll.Exporturteil
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Praefixbefund
 import de.ble1st.vigil.kern.protokoll.Signaturbefund
+import de.ble1st.vigil.kern.protokoll.Vorkettenabgleich
 import de.ble1st.vigil.kern.waechter.Schluesselattestierung
 import de.ble1st.vigil.ui.R
 import de.ble1st.vigil.ui.einstellungen.stufeKurz
@@ -353,8 +354,21 @@ private fun praefixText(p: Praefixbefund): String = when (p) {
     is Praefixbefund.Vorher -> stringResource(R.string.ex_p_vorher, p.bisN)
     is Praefixbefund.Unbekannt -> p.grund
     // Feature-Test 4 (1.1.4): Export aus der Kette vor „Protokoll löschen“ (Löschvermerk am Anfang der heutigen).
-    is Praefixbefund.AusVorkette ->
-        stringResource(if (p.passt) R.string.ex_p_vor_loeschung_passt else R.string.ex_p_vor_loeschung, p.bisN)
+    is Praefixbefund.AusVorkette -> vorketteText(p)
+}
+
+/** N-B1 (Feature-Test 5, 1.1.5): abgestuft – vollständig, Lücke nach dem letzten Export, nicht prüfbar, fremd. */
+@Composable
+private fun vorketteText(p: Praefixbefund.AusVorkette): String {
+    val fehlend = p.fehlend
+    return when {
+        p.abgleich == Vorkettenabgleich.PASST -> stringResource(R.string.ex_p_vor_loeschung_passt, p.bisN)
+        p.abgleich == Vorkettenabgleich.WIDERSPRICHT -> stringResource(R.string.ex_p_vor_loeschung_fremd, p.bisN)
+        fehlend == null -> stringResource(R.string.ex_p_vor_loeschung_unbekannt, p.bisN)
+        p.abgleich == Vorkettenabgleich.LUECKE ->
+            pluralStringResource(R.plurals.ex_p_vor_loeschung_luecke, mehrzahlMenge(fehlend), p.bisN, fehlend)
+        else -> pluralStringResource(R.plurals.ex_p_vor_loeschung_unbelegt, mehrzahlMenge(fehlend), p.bisN, fehlend)
+    }
 }
 
 private fun datum(wandMs: Long): String =

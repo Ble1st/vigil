@@ -19,6 +19,9 @@ ist **nicht** gepinnt; der Selbsttest übergibt sie mit `--wurzel`. `daten/Schlu
 | `intakt-mac-alt.zip` | 5 Zeilen mit `mac` (Alt-Format) | INTAKT, Exit 0 |
 | `migration-mit-archiv.zip` | neue Kette (`sig`) beginnt mit Schlüsselwechsel-Vermerk, Archiv (`mac`) liegt bei | INTAKT, Exit 0 (Archiv-Hinweise) |
 | `geloescht-neue-kette.zip` | neue Kette nach „Protokoll löschen“ beginnt mit dem Löschvermerk (Feature-Test 4, 1.1.4) | INTAKT, Exit 0 (Hinweis „Löschvermerk in Zeile n=1“) |
+| `geloescht-nach-export.zip` | Löschvermerk mit dem Anker des letzten Exports (N-B1, 1.1.5): gelöschte Kette = `intakt-sig.zip` + dessen Exportzeile (#6) | INTAKT, Exit 0; mit `--loeschvermerk` passt `intakt-sig.zip` („danach nur sein eigener Exportvermerk“) |
+| `geloescht-luecke.zip` | wie oben, nach der Exportzeile noch 3 Zeilen | INTAKT, Exit 0; `intakt-sig.zip` dagegen: „Lücke … 3 weitere Zeilen“ |
+| `vor-loeschen-frueh.zip` | älterer Export derselben Kette (Zeilen 1–3) | INTAKT, Exit 0; gegen `geloescht-nach-export.zip`: „nicht prüfbar … 3 Zeilen“; `intakt-mac-alt.zip` (andere Kette, n=5) dagegen: „passt NICHT“ |
 | `gekuerzt-mit-vermerk.zip` | Kürzung mit verkettetem Vermerk | INTAKT, Exit 0 |
 | `ohne-kopf.jsonl` | reine JSONL, Dateiende unbestätigt | ABBRUCH, Exit 3 |
 | `unvollstaendig-letzte-zeile.zip` | letzte Zeile abgeschnitten, Kopf = Zeile davor | ABBRUCH, Exit 3 |
@@ -42,6 +45,8 @@ Prüfen:
 ```bash
 tools/protokoll-pruefen-selbsttest.sh                       # alle Fixtures gegen erwartet.txt
 tools/protokoll-pruefen.sh tools/testdaten/protokoll/manipuliert-zeile.zip
+tools/protokoll-pruefen.sh --loeschvermerk tools/testdaten/protokoll/geloescht-nach-export.zip \
+    tools/testdaten/protokoll/intakt-sig.zip                # Abgleich mit dem Löschvermerk (N-B1, 1.1.5)
 python3 tools/testdaten/protokoll/erzeugen.py               # Fixtures neu erzeugen (deterministisch, braucht
                                                             # das Python-Paket cryptography >= 44)
 ```

@@ -8,6 +8,16 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.5 (Befund und Beobachtungen Emulator-Feature-Test 5)
+
+- „Protokoll löschen“: der Löschvermerk nennt auch den letzten Export (Laufnummer, Kopf-Hash) – ein Export direkt vor
+  dem Löschen gilt jetzt als „vollständig bis zur Löschung“; ältere Exporte bekommen eine ehrliche Zwischenstufe mit
+  der Zahl der fehlenden Zeilen (am Gerät und mit `tools/protokoll-pruefen.sh --loeschvermerk`).
+- Seite „Protokoll“: der Löschvermerk steht in der Liste ganz (Prüfwerte gekürzt), das Detail zeigt Sicherheitszeilen
+  in der Sprache der Oberfläche, darunter das Original.
+- Netzauswertung: DNS-over-TLS meldet auch in der Lernphase (etwa gleich nach „Protokoll löschen“).
+- Mitteilungen: ein angetipptes Meldeziel hinterlässt höchstens „Startseite → Ziel“ – ein Zurück zur Startseite.
+
 ## Neu in 1.1.4 (Befund und Beobachtungen Emulator-Feature-Test 4)
 
 - Startseite: beginnt bei jeder Rückkehr oben – ein Ausfall-Banner liegt nie mehr unbemerkt oberhalb des sichtbaren

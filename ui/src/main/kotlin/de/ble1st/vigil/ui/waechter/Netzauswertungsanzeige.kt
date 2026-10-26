@@ -60,9 +60,10 @@ object Netzauswertungsanzeige {
 
     /**
      * **Stufenzuordnung des Zustands:** inaktiv (Netzprotokoll nicht im Soll bzw. Aufzeichnung aus) ⇒ HINWEIS wie ein
-     * nicht eingeschalteter Wächter – kein Fehler, eine Expertenwahl; Lernphase ⇒ HINWEIS; offener Befund ab WARNUNG
-     * (7 Tage, nicht vertraut) ⇒ WARNUNG; nur Hinweise ⇒ HINWEIS; sonst in Ordnung. Nie GEFAHR: kein Befund dieses
-     * Wächters belegt allein einen Angriff.
+     * nicht eingeschalteter Wächter – kein Fehler, eine Expertenwahl; offener Befund ab WARNUNG (7 Tage, nicht
+     * vertraut) ⇒ WARNUNG – seit 1.1.5 (O-3) auch in der Lernphase, denn DoT meldet ohne Grundlinie; Lernphase ⇒
+     * HINWEIS; nur Hinweise ⇒ HINWEIS; sonst in Ordnung. Nie GEFAHR: kein Befund dieses Wächters belegt allein einen
+     * Angriff.
      */
     fun zustand(l: Netzauswertungslage?): Waechterzustand {
         val b = l?.bilanz
@@ -71,9 +72,9 @@ object Netzauswertungsanzeige {
             !l.imSoll -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_na_aus_soll)
             !l.aufzeichnen -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_na_aus_aufzeichnen)
             b == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_unbekannt)
-            b.grundlinieMs == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_na_lernt)
             b.stufe != null && b.stufe != Meldestufe.HINWEIS ->
                 Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_na_auffaellig, b.offen.size)
+            b.grundlinieMs == null -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_na_lernt)
             b.stufe == Meldestufe.HINWEIS ->
                 Waechterzustand.gezaehlt(StatusStufe.HINWEIS, R.plurals.w_zustand_na_hinweise, b.offen.size)
             else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_na_ok)
@@ -173,6 +174,14 @@ private fun Stand(b: Netzbilanz, jetzt: Long) {
             else -> stringResource(R.string.w_na_lernphase_offen)
         }
         Text(grundlinie, style = MaterialTheme.typography.bodyLarge)
+        // O-3 (Feature-Test 5, 1.1.5): was in der Lernphase schon meldet (DoT) und was erst nach der Grundlinie.
+        if (g == null) {
+            Text(
+                stringResource(R.string.w_na_lernphase_dot),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("na_lernphase_dot"),
+            )
+        }
         b.sperreLernBisMs?.takeIf { it > jetzt }?.let { bis ->
             Text(stringResource(R.string.w_na_sperre_lernt, zeit(bis)), style = MaterialTheme.typography.bodyMedium)
         }

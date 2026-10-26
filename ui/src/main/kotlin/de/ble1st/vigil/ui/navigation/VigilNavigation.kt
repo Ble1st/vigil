@@ -145,17 +145,7 @@ fun VigilNavigation(
     // Antippen einer Benachrichtigung (E-59): `Meldungen` oder `Waechter/{id}`, je Antippen einmal.
     LaunchedEffect(ziel) {
         val z = ziel?.ziel ?: return@LaunchedEffect
-        val id = Meldeziel.waechterId(z)
-        when {
-            id != null -> nav.navigate(WaechterDetail(id))
-            z == Meldeziel.MELDUNGEN -> nav.navigate(Meldungen)
-            z == Meldeziel.APPS -> nav.navigate(Apps)
-            z == Meldeziel.EXPORT -> nav.navigate(Export)
-            z == Meldeziel.WOCHENBERICHT -> nav.navigate(Wochenbericht)
-            z == Meldeziel.UPDATE -> nav.navigate(Update)
-            z == Meldeziel.INFO -> nav.navigate(Info)
-            z == Meldeziel.LEIHNUTZER -> nav.navigate(Leihnutzer)
-        }
+        meldezielRoute(z)?.let { nav.meldezielOeffnen(it) }
     }
     CompositionLocalProvider(
         LocalCodesOeffnen provides { nav.navigate(Codes) },
@@ -165,6 +155,34 @@ fun VigilNavigation(
             Ziele(abh, nav, modifier, oeffnen, zurueck, zusatz)
         }
     }
+}
+
+/** Route eines Meldeziels (`Meldeziel.EXTRA`); `null` = unbekanntes Ziel (nichts öffnen). */
+internal fun meldezielRoute(z: String): Any? {
+    val id = Meldeziel.waechterId(z)
+    return when {
+        id != null -> WaechterDetail(id)
+        z == Meldeziel.MELDUNGEN -> Meldungen
+        z == Meldeziel.APPS -> Apps
+        z == Meldeziel.EXPORT -> Export
+        z == Meldeziel.WOCHENBERICHT -> Wochenbericht
+        z == Meldeziel.UPDATE -> Update
+        z == Meldeziel.INFO -> Info
+        z == Meldeziel.LEIHNUTZER -> Leihnutzer
+        else -> null
+    }
+}
+
+/**
+ * **O-4 (Feature-Test 5, 1.1.5): ein Meldeziel ersetzt alles über der Startseite.** Bis 1.1.4 legte sich jede per
+ * Mitteilung (bzw. `am start … ZIEL`) geöffnete Seite auf den Rückstapel – nach 31 Zielen brauchte es über 20 × Zurück
+ * bis zur Startseite. Jetzt bleibt höchstens „Startseite → Ziel“: ein Zurück führt zur Startseite, die oben beginnt
+ * (1.1.4, M-1). Wie ein Zurück verwirft das auch eine offene Unterseite (etwa eine PIN-Eingabe); die Einführung setzt
+ * am ersten offenen Schritt fort (ihr Stand ist gespeichert).
+ */
+internal fun NavHostController.meldezielOeffnen(route: Any) = navigate(route) {
+    popUpTo<Start> { inclusive = false }
+    launchSingleTop = true
 }
 
 /**

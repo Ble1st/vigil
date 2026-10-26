@@ -3,6 +3,9 @@ intakt-sig.zip 0 INTAKT
 intakt-mac-alt.zip 0 INTAKT
 migration-mit-archiv.zip 0 INTAKT
 geloescht-neue-kette.zip 0 INTAKT
+geloescht-nach-export.zip 0 INTAKT
+geloescht-luecke.zip 0 INTAKT
+vor-loeschen-frueh.zip 0 INTAKT
 gekuerzt-mit-vermerk.zip 0 INTAKT
 ohne-kopf.jsonl 3 ABBRUCH
 unvollstaendig-letzte-zeile.zip 3 ABBRUCH

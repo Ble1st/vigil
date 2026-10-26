@@ -123,6 +123,28 @@ loesch = (
 nach_loeschen = zeilen_bauen([("SICHERHEIT", loesch), "Eintrag nach dem Löschen"])
 zip_schreiben("geloescht-neue-kette.zip", {"protokoll.jsonl": text(nach_loeschen), "kopf.json": kopf(nach_loeschen)})
 
+# 9c. N-B1 (Feature-Test 5, 1.1.5): Löschvermerk mit dem Anker des letzten Exports. Gelöschte Kette = `kette` (5 Zeilen,
+#     wie intakt-sig.zip) + die Zeile „Export geschrieben (… bis Laufnummer 5 …)“ (#6) [+ 3 weitere Zeilen]. Abgleich mit
+#     `--loeschvermerk` (Selbsttest): intakt-sig.zip passt (nach-export) bzw. Lücke 3 (luecke); vor-loeschen-frueh.zip
+#     (bis 3) nicht prüfbar; intakt-mac-alt.zip (andere Kette, ebenfalls n=5) passt NICHT. Alle drei INTAKT, Exit 0.
+def loeschvermerk(alt, anker=None, mit="Netzprotokoll"):
+    teil = f", letzter Export bis Laufnummer {anker['n']} mit Kopf-Hash {kettenhash(anker)}" if anker else ""
+    return (
+        f"Protokoll gelöscht (vorherige Kette: Zeilen {len(alt)}, letzte Laufnummer {alt[-1]['n']}, "
+        f"Kopf-Hash {kettenhash(alt[-1])}, archivierte Ketten 0{teil}) – mit gelöscht: {mit}"
+    )
+
+
+exportzeile = ("SICHERHEIT", "Export geschrieben (signiert, 5 Zeilen bis Laufnummer 5, 0 Archive, Manifest 0123456789ab…)")
+mit_export = kette + zeilen_bauen([exportzeile], start_n=6, prev=kettenhash(kette[-1]))
+nach_export = zeilen_bauen([("SICHERHEIT", loeschvermerk(mit_export, kette[-1])), "Eintrag nach dem Löschen"])
+zip_schreiben("geloescht-nach-export.zip", {"protokoll.jsonl": text(nach_export), "kopf.json": kopf(nach_export)})
+weiter = [f"Eintrag nach dem Export {i}" for i in range(1, 4)]
+mit_luecke = mit_export + zeilen_bauen(weiter, start_n=7, prev=kettenhash(mit_export[-1]))
+luecke = zeilen_bauen([("SICHERHEIT", loeschvermerk(mit_luecke, kette[-1])), "Eintrag nach dem Löschen"])
+zip_schreiben("geloescht-luecke.zip", {"protokoll.jsonl": text(luecke), "kopf.json": kopf(luecke)})
+zip_schreiben("vor-loeschen-frueh.zip", {"protokoll.jsonl": text(kette[:3]), "kopf.json": kopf(kette[:3])})
+
 # 10. Kürzung: Zeilen 1-2 entfernt, verketteter Vermerk als letzte Zeile -> INTAKT
 lang = zeilen_bauen([f"Eintrag {i}" for i in range(1, 6)])
 kv = json.dumps(

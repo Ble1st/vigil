@@ -146,14 +146,17 @@ class NetzauswertungWaechter(
         const val LERNPHASE: String = "Lernphase – noch keine Grundlinie"
         const val KEINE: String = "Keine offenen Befunde"
 
-        /** Die Zusammenfassung (Zustand bei Änderung): nur Pakete und Zahlen, nie Domains. */
+        /**
+         * Die Zusammenfassung (Zustand bei Änderung): nur Pakete und Zahlen, nie Domains. O-3 (1.1.5): offene Befunde
+         * vor der Lernphase – DoT meldet auch ohne Grundlinie, dann zählt der Befund, nicht das Lernen.
+         */
         fun zusammenfassung(b: Netzbereitschaft, s: Netzverkehrstand, jetztMs: Long): String {
             val offen = Netzauswertung.bilanz(s, jetztMs).offen
             return when {
                 !b.imSoll -> INAKTIV_SOLL
                 !b.aufzeichnen -> INAKTIV_AUFZEICHNEN
-                s.grundlinieMs == null -> LERNPHASE
                 offen.isNotEmpty() -> "Offene Befunde: ${offen.size} (${Appnamen.liste(offen.keys)})"
+                s.grundlinieMs == null -> LERNPHASE
                 else -> KEINE
             }
         }

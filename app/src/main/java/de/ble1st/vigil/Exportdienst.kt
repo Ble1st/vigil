@@ -13,6 +13,7 @@ import de.ble1st.vigil.kern.bericht.Lagebericht
 import de.ble1st.vigil.kern.bericht.Lagewaechter
 import de.ble1st.vigil.kern.ereignis.Meldeziel
 import de.ble1st.vigil.kern.protokoll.Exportbefund
+import de.ble1st.vigil.kern.protokoll.Exportformat
 import de.ble1st.vigil.kern.protokoll.Exportpruefung
 import de.ble1st.vigil.kern.sicherheit.Bestaetigungswort
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
@@ -45,9 +46,9 @@ class Exportdienst(private val d: Dienste) {
         letzterBericht = bericht
         val gemerkt = d.daten.export.merken(jetzt, bericht.bisN).isSuccess
         val signatur = if (bericht.signiert) "signiert" else "OHNE Signatur (Protokollschlüssel rechnet nicht)"
+        // N-B1 (1.1.5): die Form baut `Exportformat.vermerk` – der Löschvermerk liest daraus den Exportanker.
         d.nachweis.notieren(
-            "Export geschrieben ($signatur, ${bericht.zeilen} Zeilen bis Laufnummer ${bericht.bisN ?: "–"}, " +
-                "${bericht.archive} Archive, Manifest ${bericht.manifestSha256.take(KURZ)}…)",
+            Exportformat.vermerk(signatur, bericht.zeilen, bericht.bisN, bericht.archive, bericht.manifestSha256),
         )
         return gemerkt
     }
@@ -152,7 +153,6 @@ class Exportdienst(private val d: Dienste) {
 
     companion object {
         private const val TAG = "Vigil"
-        private const val KURZ = 12
         const val TITEL: String = "Protokoll exportieren"
         const val EINFUEHRUNG_OFFEN: String = "Export-Erinnerung: Einführung offen – keine Meldung"
 

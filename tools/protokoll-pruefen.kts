@@ -61,11 +61,20 @@ import kotlin.system.exitProcess
  *   **nicht**: die alte Kette ist „unprüfbar archiviert“ (kein Schlüssel für ihre Signaturen/MACs).
  * * **Löschvermerk (Feature-Test 4, 1.1.4):** Nach „Protokoll löschen“ beginnt die neue Kette mit einer Zeile Typ
  *   SICHERHEIT „Protokoll gelöscht (vorherige Kette: Zeilen n, letzte Laufnummer x, Kopf-Hash h, archivierte Ketten
- *   k)[ – mit gelöscht: …]“ – nur Zahlen und der Hash, keine Inhalte. Das Werkzeug meldet ihn als Hinweis (Befund und
- *   Exit-Code unverändert); „Kopf-Hash“ ist der Hash, den ein früherer Export als Kopf (`kopf.json`) trägt – die
- *   Kopfzeile der Ausgabe nennt ihn dafür mit.
+ *   k[, letzter Export bis Laufnummer e mit Kopf-Hash g])[ – mit gelöscht: …]“ – nur Zahlen und Hashes, keine Inhalte.
+ *   Das Werkzeug meldet ihn als Hinweis (Befund und Exit-Code unverändert); „Kopf-Hash“ ist der Hash, den ein
+ *   früherer Export als Kopf (`kopf.json`) trägt – die Kopfzeile der Ausgabe nennt ihn dafür mit.
+ * * **Abgleich mit dem Löschvermerk (N-B1, Feature-Test 5, 1.1.5):** `--loeschvermerk <export-danach.zip>` stellt
+ *   den geprüften (früheren) Export neben den Löschvermerk in Zeile n=1 des anderen Exports – dieselbe Regel wie die
+ *   Export-Prüfung am Gerät (`kern/protokoll/Exportpruefung.vorkette`): **passt** (die letzte Zeile ist das Ende der
+ *   gelöschten Kette, oder sie ist der Anker des letzten Exports und danach kam nur dessen eigener Exportvermerk),
+ *   **Lücke** (Anker stimmt, danach kamen k weitere Zeilen), **nicht prüfbar** (ein älterer Export: der Vermerk nennt
+ *   seine letzte Zeile nicht; k Zeilen folgten), **passt NICHT** (gleiche Laufnummer, anderer Hash, oder über das Ende
+ *   hinaus). Nur ein Hinweis: Befund und Exit-Code bleiben die des geprüften Exports; die Echtheit des anderen
+ *   Exports prüft ein eigener Aufruf.
  *
- * Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>
+ * Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--loeschvermerk <export-danach.zip>]
+ *   <export.zip | protokoll.jsonl>
  * Selbsttest mit den Fixtures: tools/testdaten/protokoll/README.md (`tools/protokoll-pruefen-selbsttest.sh`).
  * Exit: 0 INTAKT · 1 Lesefehler · 2 Aufruf · 3 ABBRUCH · 4 BRUCH (auch: `sig`, Export-Signatur oder Manifest passt
  * nicht) · 5 UNBELEGT (Kette intakt, aber `schluessel.json` vorhanden und die Echtheit nicht belegt: Attestierung
@@ -84,6 +93,7 @@ val LOESCH_PRAEFIX = "Protokoll gelöscht ("
 val LOESCH_LETZTE = Regex("""letzte Laufnummer (\d+)""")
 val LOESCH_HASH = Regex("""Kopf-Hash ([0-9a-f]{64})""")
 val LOESCH_MIT = Regex(""" – mit gelöscht: (.+)$""")
+val LOESCH_EXPORT = Regex("""letzter Export bis Laufnummer (\d+) mit Kopf-Hash ([0-9a-f]{64})""")
 val JSON = Json
 
 /** Eine gelesene Kettenzeile (Felder wie `Kettenzeile`): [sig] oder [mac] ist gesetzt, nie beide. */
@@ -609,19 +619,81 @@ fun wurzelnLesen(pfade: List<String>): Set<String> = pfade.flatMap { p ->
         .map { sha256(it.publicKey.encoded) }
 }.toSet()
 
+// --- N-B1 (1.1.5): Abgleich eines früheren Exports mit dem Löschvermerk (wie `Exportpruefung.vorkette`) ---
+
+/** Ist [z] ein Löschvermerk (`Neubeginn.ist`)? */
+fun loeschvermerk(z: Zeile): Boolean = z.typ == "SICHERHEIT" && z.inhalt.startsWith(LOESCH_PRAEFIX)
+
+/**
+ * Die letzte Zeile [ende] des geprüften Exports gegen den Löschvermerk [v] – gleiche Stufen und Zahlen wie
+ * `Exportpruefung.vorkette` in der App (passt, Lücke, nicht prüfbar, passt NICHT).
+ */
+fun vorkette(v: Zeile, ende: Zeile): String {
+    val letzteN = LOESCH_LETZTE.find(v.inhalt)?.groupValues?.get(1)?.toLongOrNull()
+    val kopfHash = LOESCH_HASH.find(v.inhalt)?.groupValues?.get(1)
+    if (letzteN == null || kopfHash == null) {
+        return "nicht prüfbar – bis Laufnummer ${ende.n}; der Löschvermerk nennt kein Ende der gelöschten Kette"
+    }
+    val h = hash(ende)
+    val anker = LOESCH_EXPORT.find(v.inhalt)?.groupValues?.let { (it[1].toLongOrNull() ?: -1L) to it[2] }
+    val fremd = "passt NICHT – bis Laufnummer ${ende.n} (andere Kette oder verändert)"
+    return when {
+        ende.n > letzteN -> fremd
+        ende.n == letzteN && h == kopfHash ->
+            "passt – bis Laufnummer ${ende.n}, vollständig bis zur Löschung (Ende der Kette)"
+        ende.n == letzteN -> fremd
+        anker != null && ende.n == anker.first -> when {
+            h != anker.second -> fremd
+            letzteN - ende.n <= 1 ->
+                "passt – bis Laufnummer ${ende.n}, vollständig bis zur Löschung (danach nur sein eigener Exportvermerk)"
+            else -> "Lücke – bis Laufnummer ${ende.n} passt zum Löschvermerk, danach " +
+                zeilen(letzteN - ende.n - 1, "fehlt", "fehlen", "weitere ") + " (außer seinem Exportvermerk)"
+        }
+        else -> "nicht prüfbar – bis Laufnummer ${ende.n}, bis zur Löschung " +
+            zeilen(letzteN - ende.n, "folgte", "folgten") + "; der Löschvermerk nennt Laufnummer ${ende.n} nicht"
+    }
+}
+
+/** „folgte 1 Zeile“ / „folgten 3 Zeilen“ (Verb und Wort nach der Zahl). */
+fun zeilen(n: Long, eins: String, mehr: String, vor: String = ""): String =
+    if (n == 1L) "$eins 1 ${vor}Zeile" else "$mehr $n ${vor}Zeilen"
+
+/** Der Hinweis „Abgleich mit dem Löschvermerk …“ für [gelesen] (geprüfter Export) und den Export [bezugPfad]. */
+fun abgleich(bezugPfad: String, gelesen: List<Zeile>, kettenbefund: String): String {
+    val ort = "Abgleich mit dem Löschvermerk aus $bezugPfad"
+    val bezug = runCatching { liesEingabe(bezugPfad) }.getOrElse { return "$ort: nicht lesbar (${it.message})" }
+    val bezugBefund = pruefen(bezug.zeilen, bezug.kopf)
+    if (bezugBefund.startsWith("BRUCH")) return "$ort: dessen Kette ist gebrochen – nicht abgeglichen ($bezugBefund)"
+    val erste = bezug.zeilen.firstOrNull { it.isNotEmpty() }?.let(::zeileLesen)
+    if (erste == null || erste.n != 1L || !loeschvermerk(erste)) return "$ort: kein Löschvermerk in Zeile n=1"
+    if (kettenbefund.startsWith("BRUCH")) return "$ort: übersprungen – die Kette dieses Exports ist gebrochen"
+    val ende = gelesen.lastOrNull() ?: return "$ort: dieser Export hat keine lesbare Zeile"
+    if (gelesen.first().let { it.n == 1L && hash(it) == hash(erste) }) {
+        return "$ort: dieser Export beginnt selbst mit dem Löschvermerk (neue Kette) – nichts abzugleichen"
+    }
+    return "$ort: ${vorkette(erste, ende)}"
+}
+
 // --- Aufruf ---
 
-val AUFRUF = "Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>"
+val AUFRUF = "Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--loeschvermerk <export-danach.zip>] " +
+    "<export.zip | protokoll.jsonl>"
 val wurzelPfade = mutableListOf<String>()
 val positionen = mutableListOf<String>()
+var loeschvermerkPfad: String? = null
 run {
     var i = 0
     while (i < args.size) {
-        if (args[i] == "--wurzel" && i + 1 < args.size) {
-            wurzelPfade += args[i + 1]
-            i += 2
-        } else {
-            positionen += args[i++]
+        when {
+            args[i] == "--wurzel" && i + 1 < args.size -> {
+                wurzelPfade += args[i + 1]
+                i += 2
+            }
+            args[i] == "--loeschvermerk" && i + 1 < args.size && loeschvermerkPfad == null -> {
+                loeschvermerkPfad = args[i + 1]
+                i += 2
+            }
+            else -> positionen += args[i++]
         }
     }
 }
@@ -660,12 +732,17 @@ gelesen.filter { it.typ == "KUERZUNG" }.forEach {
     }
 }
 // Feature-Test 4 (1.1.4): Löschvermerk nach „Protokoll löschen“ (nur Hinweis, Befund unverändert).
-gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(LOESCH_PRAEFIX) }.forEach { z ->
+gelesen.filter(::loeschvermerk).forEach { z ->
     val letzteN = LOESCH_LETZTE.find(z.inhalt)?.groupValues?.get(1) ?: "?"
     val kopfHash = LOESCH_HASH.find(z.inhalt)?.groupValues?.get(1) ?: "?"
+    // N-B1 (1.1.5): der Anker des letzten Exports (ältere Vermerke haben ihn nicht).
+    val export = LOESCH_EXPORT.find(z.inhalt)?.groupValues
+        ?.let { "; letzter Export bis Laufnummer ${it[1]}, Kopf-Hash ${it[2]}" } ?: ""
     val mit = LOESCH_MIT.find(z.inhalt)?.groupValues?.get(1)?.let { "; mit gelöscht: $it" } ?: ""
     val ort = if (z.n == 1L) "" else " (nicht am Anfang der Kette)"
-    println("Löschvermerk in Zeile n=${z.n}$ort: vorherige Kette bis Laufnummer $letzteN, Kopf-Hash $kopfHash$mit")
+    println(
+        "Löschvermerk in Zeile n=${z.n}$ort: vorherige Kette bis Laufnummer $letzteN, Kopf-Hash $kopfHash$export$mit",
+    )
 }
 // Migration (E-38/E-45): Schlüsselwechsel-Vermerke und – bei ZIP – das mitgelieferte Archiv (nur Hinweise).
 gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(WECHSEL_PRAEFIX) }.forEach { z ->
@@ -694,6 +771,8 @@ gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(WECHSEL_PRAEFIX)
     }
 }
 val kettenbefund = pruefen(zeilen, kopf)
+// N-B1 (1.1.5): früherer Export gegen den Löschvermerk eines Exports von danach (nur Hinweis).
+loeschvermerkPfad?.let { println(abgleich(it, gelesen, kettenbefund)) }
 // N13: Echtheit nur, wenn die Kette nicht schon gebrochen ist (sonst zählt der Bruch).
 val echtheit = if (kettenbefund.startsWith("BRUCH")) {
     null

@@ -62,9 +62,19 @@
     <string name="ex_p_teil">Export is part of today’s chain up to entry %1$d</string>
     <string name="ex_p_abweichend">deviating from entry %1$d (%2$s)</string>
     <string name="ex_p_vorher">precedes today’s chain (truncated), up to entry %1$d</string>
-    <!-- Feature test 4 (1.1.4): today's chain starts with the deletion note of "Delete log". -->
-    <string name="ex_p_vor_loeschung_passt">comes from the chain before “Delete log” – up to entry %1$d, the last entry matches the deletion note</string>
-    <string name="ex_p_vor_loeschung">comes from a chain before “Delete log” – up to entry %1$d (not up to the last deleted entry)</string>
+    <!-- Feature test 4 (1.1.4): today's chain starts with the deletion note of "Delete log".
+         N-B1 (feature test 5, 1.1.5): graded – complete, gap after the last export, not verifiable, contradicts. -->
+    <string name="ex_p_vor_loeschung_passt">comes from the chain before “Delete log” – up to entry %1$d, complete up to the deletion (at most its own export note followed); matches the deletion note</string>
+    <plurals name="ex_p_vor_loeschung_luecke">
+        <item quantity="one">comes from the chain before “Delete log” – up to entry %1$d; matches the deletion note, but %2$d more entry was written after it (besides its export note) and is missing here</item>
+        <item quantity="other">comes from the chain before “Delete log” – up to entry %1$d; matches the deletion note, but %2$d more entries were written after it (besides its export note) and are missing here</item>
+    </plurals>
+    <plurals name="ex_p_vor_loeschung_unbelegt">
+        <item quantity="one">comes from a chain before “Delete log” – up to entry %1$d; %2$d more entry followed until the deletion. The deletion note does not name entry %1$d – so it cannot be checked against it</item>
+        <item quantity="other">comes from a chain before “Delete log” – up to entry %1$d; %2$d more entries followed until the deletion. The deletion note does not name entry %1$d – so it cannot be checked against it</item>
+    </plurals>
+    <string name="ex_p_vor_loeschung_unbekannt">comes from a chain before “Delete log” – up to entry %1$d; the deletion note names no end of the deleted chain – so it cannot be checked against it</string>
+    <string name="ex_p_vor_loeschung_fremd">does not match the deletion note at the start of today’s log – up to entry %1$d (another chain or altered)</string>
     <string name="ex_zeilen">Entries (entry numbers)</string>
     <string name="ex_erstellt">Created</string>
     <plurals name="ex_archiv_wert">

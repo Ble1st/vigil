@@ -404,7 +404,7 @@ private fun Auswertung(s: Netzverkehrstand, a: Appverkehr, zone: ZoneId) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 val stand = when {
-                    Netzauswertung.bekannt(s, spur) -> R.string.nv_umgehung_grundlinie
+                    Netzauswertung.bekannt(s, u, spur) -> R.string.nv_umgehung_grundlinie
                     spur.gemeldet -> R.string.nv_umgehung_gemeldet
                     else -> R.string.nv_umgehung_offen
                 }

@@ -240,8 +240,12 @@ class NetzauswertungBilderTest {
         val aufzeichnenAus = Netzauswertungsanzeige.zustand(lage(aufzeichnen = false))
         assertEquals(R.string.w_zustand_na_aus_aufzeichnen, aufzeichnenAus.text)
         assertEquals(StatusStufe.HINWEIS, Netzauswertungsanzeige.zustand(lage(imSoll = false)).stufe)
-        val lernt = bilanz.copy(grundlinieMs = null)
+        val lernt = bilanz.copy(grundlinieMs = null, offen = sortedMapOf())
         assertEquals(R.string.w_zustand_na_lernt, Netzauswertungsanzeige.zustand(lage(b = lernt)).text)
+        // O-3 (1.1.5): DoT meldet auch in der Lernphase – eine offene Warnung geht dann vor „lernt“.
+        val lerntMitWarnung = Netzauswertungsanzeige.zustand(lage(b = bilanz.copy(grundlinieMs = null)))
+        assertEquals(StatusStufe.WARNUNG, lerntMitWarnung.stufe)
+        assertEquals(R.plurals.w_zustand_na_auffaellig, lerntMitWarnung.text)
         val hinweise = bilanz.copy(offen = sortedMapOf(FIREFOX to bilanz.offen.getValue(FIREFOX)))
         assertEquals(StatusStufe.HINWEIS, Netzauswertungsanzeige.zustand(lage(b = hinweise)).stufe)
         val ruhig = bilanz.copy(offen = sortedMapOf())
@@ -275,6 +279,26 @@ class NetzauswertungEnglischTest {
         regel.waitForIdle()
         return regel.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
             .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { it.text } }
+    }
+
+    /**
+     * **O-3 (Feature-Test 5, 1.1.5):** in der Lernphase sagt die Seite, was schon meldet (DoT) und was erst nach der
+     * Grundlinie; eine offene DoT-Warnung geht im Zustand vor „lernt“.
+     */
+    @Test
+    fun `Detailseite Lernphase - DoT meldet schon, DoH und neue Ziele erst nach der Grundlinie`() {
+        val lernt = bilanz.copy(grundlinieMs = null, vonHand = false, automatischAbMs = T + 6 * TAG)
+        val t = texte { WaechterDetailInhalt(zustand(lage(b = lernt)), Waechter.NETZ_AUSWERTUNG.name, {}, {}, {}) }
+        pruefeAlle(t.filterNot { it in namen.values || it in namen.keys }.map { it to it })
+        assertTrue(t.toString(), t.any { it.startsWith("Learning phase – baseline automatically from ") })
+        assertTrue(
+            t.toString(),
+            "During the learning phase only “DNS over TLS” reports – a DNS connection of its own to port 853 is " +
+                "never the system resolver. DoH services, new destinations and traffic while locked report only " +
+                "after the baseline; DoH only for what first appears after it (at the earliest 24 hours after the " +
+                "analysis started)." in t,
+        )
+        assertTrue(t.toString(), "State: 2 apps with findings (7 days)" in t)
     }
 
     @Test

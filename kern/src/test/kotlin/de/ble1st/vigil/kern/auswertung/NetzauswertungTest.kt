@@ -231,14 +231,22 @@ class NetzauswertungTest {
     }
 
     @Test
-    fun `DNS-Umgehung - TOFU, Vigil und Systemresolver ausgenommen, Browser milder, ohne Grundlinie still`() {
+    fun `DNS-Umgehung - TOFU fuer DoH, Vigil und Systemresolver ausgenommen, Browser milder, Lernphase nur DoT`() {
+        val alt = Umgehungsspur(t0 - 9 * tag, t0 - tag, 4)
+        val doh = Umgehung(Netzbefund.DOH_NAME, Dohdienst.GOOGLE)
         val bekannt = grundlinie().let { g ->
-            val alt = Umgehungsspur(t0 - 9 * tag, t0 - tag, 4)
-            val a = g.apps.getValue(A).copy(umgehung = mapOf(Umgehung(Netzbefund.DOT, Dohdienst.CLOUDFLARE) to alt))
-            g.copy(apps = mapOf(A to a))
+            g.copy(apps = mapOf(A to g.apps.getValue(A).copy(umgehung = mapOf(doh to alt))))
         }
-        assertTrue(auswerten(bekannt, listOf(verbindung(A, "1.1.1.1", 853, t0)), t0 + min).meldungen.isEmpty())
-        assertTrue(Netzauswertung.bekannt(bekannt, bekannt.apps.getValue(A).umgehung.values.single()))
+        assertTrue(auswerten(bekannt, listOf(dns(A, "dns.google", t0)), t0 + min).meldungen.isEmpty())
+        assertTrue(Netzauswertung.bekannt(bekannt, doh, bekannt.apps.getValue(A).umgehung.values.single()))
+        // O-3 (Feature-Test 5, 1.1.5): DoT ist nie „bekannt“ – auch ein Etikett aus der Zeit vor der Grundlinie meldet.
+        val dot = Umgehung(Netzbefund.DOT, Dohdienst.CLOUDFLARE)
+        val dotAlt = bekannt.copy(apps = mapOf(A to bekannt.apps.getValue(A).copy(umgehung = mapOf(dot to alt))))
+        assertFalse(Netzauswertung.bekannt(dotAlt, dot, alt))
+        assertEquals(
+            Netzbefund.DOT,
+            auswerten(dotAlt, listOf(verbindung(A, "1.1.1.1", 853, t0)), t0 + min).meldungen.single().befund,
+        )
         val ausgenommen = auswerten(
             grundlinie(),
             listOf(
@@ -253,8 +261,18 @@ class NetzauswertungTest {
         apps[A] = app("Browser", browser = true)
         val browser = auswerten(grundlinie(), listOf(verbindung(A, "8.8.8.8", 443, t0)), t0 + min)
         assertEquals(Netzbefund.DOH_NAME, browser.meldungen.single().befund)
+        // Ohne Grundlinie (Lernphase, etwa nach „Protokoll löschen“): DoH schweigt (TOFU), DoT meldet als WARNUNG –
+        // einmal je Etikett, auch nach 24 h nicht wieder (es bleibt angezeigt).
+        apps[A] = app("App A", seit = t0 - 5 * tag)
         val ohne = Netzverkehrstand(apps = grundlinie().apps)
-        assertTrue(auswerten(ohne, listOf(verbindung(A, "1.1.1.1", 853, t0)), t0 + min).meldungen.isEmpty())
+        assertTrue(auswerten(ohne, listOf(dns(A, "dns.google", t0), verbindung(A, "8.8.8.8", 443, t0)), t0 + min)
+            .meldungen.isEmpty())
+        val lernt = auswerten(ohne, listOf(verbindung(A, "1.1.1.1", 853, t0)), t0 + min)
+        val m = lernt.meldungen.single()
+        assertEquals(Netzbefund.DOT to Meldestufe.WARNUNG, m.befund to m.befund.stufe)
+        assertEquals(null, lernt.stand.grundlinieMs)
+        val spaeter = auswerten(lernt.stand, listOf(verbindung(A, "1.1.1.1", 853, t0 + 2 * tag)), t0 + 2 * tag + min)
+        assertTrue(spaeter.meldungen.isEmpty())
     }
 
     @Test

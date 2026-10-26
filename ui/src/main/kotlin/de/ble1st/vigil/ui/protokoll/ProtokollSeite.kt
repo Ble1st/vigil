@@ -239,25 +239,35 @@ private fun Detail(k: Kettenzeile, onSchliessen: () -> Unit) {
         properties = sichereDialogEigenschaften(),
         shape = VigilFormen.sehrGross,
         title = { Text(stringResource(R.string.prot_detail, k.n), style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(VigilAbstand.s),
-            ) {
-                Wertzeile(stringResource(R.string.prot_feld_n), k.n.toString())
-                Wertzeile(stringResource(R.string.prot_feld_wand), zeit(k.wandMs))
-                Wertzeile(stringResource(R.string.prot_feld_lauf), k.laufMs.toString())
-                Wertzeile(stringResource(R.string.prot_feld_typ), k.typ)
-                Text(stringResource(R.string.prot_feld_inhalt), style = MaterialTheme.typography.titleSmall)
-                Text(k.inhalt, style = VigilTypo.code)
-                Text(stringResource(R.string.prot_feld_prev), style = MaterialTheme.typography.titleSmall)
-                Text(k.prev, style = VigilTypo.code)
-                Text(stringResource(R.string.prot_feld_sig), style = MaterialTheme.typography.titleSmall)
-                Text(Kette.auth(k) ?: "–", style = VigilTypo.code)
-            }
-        },
+        text = { ProtokollDetailInhalt(k, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { Button(onClick = onSchliessen) { Text(stringResource(R.string.verstanden)) } },
     )
+}
+
+/**
+ * Felder des Details. **O-1 (Feature-Test 5, 1.1.5):** Sicherheitszeilen mit Vorlage (etwa der Löschvermerk) stehen
+ * unter „Inhalt“ in der Sprache der Oberfläche, der gespeicherte deutsche Text darunter als „Original (Protokoll)“ –
+ * bis 1.1.4 zeigte das Detail auch englisch nur den Rohtext.
+ */
+@Composable
+internal fun ProtokollDetailInhalt(k: Kettenzeile, modifier: Modifier = Modifier) {
+    val uebersetzt = ProtokollZustand.inhaltUebersetzt(k, Kernuebersetzung.uebersetzer())
+    Column(modifier.testTag("detail_${k.n}"), verticalArrangement = Arrangement.spacedBy(VigilAbstand.s)) {
+        Wertzeile(stringResource(R.string.prot_feld_n), k.n.toString())
+        Wertzeile(stringResource(R.string.prot_feld_wand), zeit(k.wandMs))
+        Wertzeile(stringResource(R.string.prot_feld_lauf), k.laufMs.toString())
+        Wertzeile(stringResource(R.string.prot_feld_typ), k.typ)
+        Text(stringResource(R.string.prot_feld_inhalt), style = MaterialTheme.typography.titleSmall)
+        if (uebersetzt != null) {
+            Text(uebersetzt, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.prot_feld_original), style = MaterialTheme.typography.titleSmall)
+        }
+        Text(k.inhalt, style = VigilTypo.code)
+        Text(stringResource(R.string.prot_feld_prev), style = MaterialTheme.typography.titleSmall)
+        Text(k.prev, style = VigilTypo.code)
+        Text(stringResource(R.string.prot_feld_sig), style = MaterialTheme.typography.titleSmall)
+        Text(Kette.auth(k) ?: "–", style = VigilTypo.code)
+    }
 }
 
 private fun zeit(wandMs: Long): String = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")

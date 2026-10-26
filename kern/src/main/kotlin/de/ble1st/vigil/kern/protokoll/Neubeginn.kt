@@ -1,9 +1,18 @@
 package de.ble1st.vigil.kern.protokoll
 
 /**
+ * **N-B1 (Feature-Test 5, 1.1.5): der letzte Export vor „Protokoll löschen“** – Laufnummer [bisN] seiner letzten Zeile
+ * und deren Hash ([kopfHash], = `kopf.json` des Exports). Jeder Export zieht selbst eine Zeile SICHERHEIT „Export
+ * geschrieben …“ nach sich; ohne diesen Anker konnte ein Export direkt vor dem Löschen nie zum Vermerk passen (er endet
+ * eine Zeile vor der gelöschten Kette).
+ */
+data class LetzterExport(val bisN: Long, val kopfHash: String)
+
+/**
  * Was „Protokoll löschen“ (E-108) entfernt – **ohne Inhalt** der alten Zeilen: ihre Zahl, die letzte Laufnummer, der
  * Kopf-Hash ([Kette.hash] der letzten lesbaren Zeile, sonst der gespeicherte Kopf), die Zahl der archivierten Ketten
- * (E-38) und die Namen der weiteren Ablagen, die mit gingen ([Neubeginn.NETZPROTOKOLL] …).
+ * (E-38), seit 1.1.5 der [export]-Anker (N-B1; `null` = kein Export in der alten Kette bzw. seine Zeile nicht mehr da)
+ * und die Namen der weiteren Ablagen, die mit gingen ([Neubeginn.NETZPROTOKOLL] …).
  */
 data class Vorkette(
     val zeilen: Int,
@@ -11,6 +20,7 @@ data class Vorkette(
     val kopfHash: String,
     val archive: Int,
     val weitere: List<String> = emptyList(),
+    val export: LetzterExport? = null,
 )
 
 /**
@@ -47,24 +57,42 @@ object Neubeginn {
     private const val PRAEFIX = "Protokoll gelöscht ("
     private val LETZTE = Regex("""letzte Laufnummer (\d+)""")
     private val HASH = Regex("""Kopf-Hash ([0-9a-f]{64})""")
+    private val EXPORT = Regex("""letzter Export bis Laufnummer (\d+) mit Kopf-Hash ([0-9a-f]{64})""")
 
-    /** Bestand der alten Kette aus ihren rohen Zeilen und dem Kopf; [archive] = Zahl der archivierten Ketten. */
+    /**
+     * Bestand der alten Kette aus ihren rohen Zeilen und dem Kopf; [archive] = Zahl der archivierten Ketten. Seit 1.1.5
+     * mit dem Anker des **letzten Exports** (N-B1): die letzte Zeile „Export geschrieben (… bis Laufnummer x …)“
+     * ([Exportformat.vermerkBis]) nennt x, der Anker ist Laufnummer und Hash der Zeile x – fehlt sie (gekürzt,
+     * unlesbar), gibt es keinen Anker.
+     */
     fun bestand(zeilen: List<String>, kopf: Kettenkopf?, archive: Int, weitere: List<String> = emptyList()) =
         zeilen.filter { it.isNotEmpty() }.let { roh ->
-            val letzte = roh.asReversed().firstNotNullOfOrNull(Kette::lesen)
+            val gelesen = roh.mapNotNull(Kette::lesen)
+            val letzte = gelesen.lastOrNull()
             Vorkette(
                 zeilen = roh.size,
                 letzteN = letzte?.n ?: kopf?.n ?: 0L,
                 kopfHash = letzte?.let(Kette::hash) ?: kopf?.hash ?: Kette.ANFANG,
                 archive = archive,
                 weitere = weitere,
+                export = letzterExport(gelesen),
             )
         }
 
-    /** Der Text des Vermerks (eine Zeile, ohne Zeilenumbruch). */
+    /** Anker des letzten Exports in [gelesen] (älteste zuerst); `null` = kein Export oder seine Zeile fehlt. */
+    private fun letzterExport(gelesen: List<Kettenzeile>): LetzterExport? {
+        val bis = gelesen.asReversed().firstNotNullOfOrNull(Exportformat::vermerkBis) ?: return null
+        return gelesen.firstOrNull { it.n == bis }?.let { LetzterExport(it.n, Kette.hash(it)) }
+    }
+
+    /**
+     * Der Text des Vermerks (eine Zeile, ohne Zeilenumbruch). Seit 1.1.5 mit „, letzter Export bis Laufnummer x mit
+     * Kopf-Hash h“ vor der Klammer, wenn es einen Export gab (N-B1); ältere Vermerke haben den Teil nicht.
+     */
     fun text(b: Vorkette): String = mitWeiteren(
         "${PRAEFIX}vorherige Kette: Zeilen ${b.zeilen}, letzte Laufnummer ${b.letzteN}, " +
-            "Kopf-Hash ${b.kopfHash}, archivierte Ketten ${b.archive})",
+            "Kopf-Hash ${b.kopfHash}, archivierte Ketten ${b.archive}" +
+            (b.export?.let { ", letzter Export bis Laufnummer ${it.bisN} mit Kopf-Hash ${it.kopfHash}" } ?: "") + ")",
         b.weitere,
     )
 
@@ -84,4 +112,11 @@ object Neubeginn {
 
     /** Kopf-Hash der gelöschten Kette laut Vermerk [z] (`null`: kein Vermerk oder nicht lesbar). */
     fun kopfHash(z: Kettenzeile): String? = if (ist(z)) HASH.find(z.inhalt)?.groupValues?.get(1) else null
+
+    /** Anker des letzten Exports laut Vermerk [z] (N-B1, seit 1.1.5; `null`: kein Export genannt, älterer Vermerk). */
+    fun letzterExport(z: Kettenzeile): LetzterExport? = if (ist(z)) {
+        EXPORT.find(z.inhalt)?.let { m -> m.groupValues[1].toLongOrNull()?.let { LetzterExport(it, m.groupValues[2]) } }
+    } else {
+        null
+    }
 }
