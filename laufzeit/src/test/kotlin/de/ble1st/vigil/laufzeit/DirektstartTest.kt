@@ -19,6 +19,7 @@ import de.ble1st.vigil.laufzeit.anker.Richtlinienabfluss
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
 import de.ble1st.vigil.laufzeit.anker.Verteiler
+import de.ble1st.vigil.laufzeit.anker.VigilAdminEmpfaenger
 import de.ble1st.vigil.laufzeit.takt.Abgleichbericht
 import de.ble1st.vigil.laufzeit.takt.Richtlinienrueckruf
 import org.junit.Assert.assertEquals
@@ -27,8 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -159,5 +162,81 @@ class DirektstartTest {
         // Entsperrt: sofort, ohne Empfänger.
         Direktstart.nachEntsperren(app) { gestartet++ }
         assertEquals(2, gestartet)
+    }
+
+    private fun strangLeer() {
+        val fertig = CountDownLatch(1)
+        app.strang.einreihen { fertig.countDown() }
+        assertTrue("Strang hängt", fertig.await(10, TimeUnit.SECONDS))
+    }
+
+    /**
+     * V-B1 Nebenbefund: den Start im Direktstart verschieben, dann entsperren **ohne** den Broadcast (so steht es auf
+     * dem Gerät zwischen Entsperrung und `ACTION_USER_UNLOCKED`). Die Folge auf dem Strang hält [folge] fest.
+     */
+    private fun wartenderStart(folge: MutableList<String>) {
+        app.laufzeit.verteiler.anmelden { folge += "Signal ${it.signal}" }
+        entsperrt(false)
+        Direktstart.nachEntsperren(app) { app.strang.einreihen { folge += "Startroutine" } }
+        assertTrue("im Direktstart nichts gestartet", folge.isEmpty())
+        entsperrt(true)
+    }
+
+    private class Empfaenger : VigilAdminEmpfaenger()
+
+    @Test
+    fun `V-B1 nachholen - wartender Start laeuft sofort und genau einmal, der spaete Broadcast ohne Wirkung`() {
+        var gestartet = 0
+        assertFalse("nichts wartet", Direktstart.nachholen(app, "Test"))
+        entsperrt(false)
+        Direktstart.nachEntsperren(app) { gestartet++ }
+        assertFalse("noch gesperrt: kein CE-Zugriff", Direktstart.nachholen(app, "Test"))
+        assertEquals(0, gestartet)
+        entsperrt(true)
+        assertTrue(Direktstart.nachholen(app, "Test"))
+        assertEquals(1, gestartet)
+        assertFalse("schon gelaufen", Direktstart.nachholen(app, "Test"))
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("der Empfänger ist abgemeldet", 1, gestartet)
+    }
+
+    /**
+     * **V-B1 Nebenbefund (Feature-Test 9, K-3): der Prozessanker im Direktstart.** Android bindet ihn gleich nach der
+     * Entsperrung, vor `ACTION_USER_UNLOCKED` – bis 1.1.8 stand `ANKER_GEBUNDEN` deshalb vor der Startroutine auf dem
+     * Strang und fand keine Leser („Prozessstart schon früh gezählt“ fehlte in allen Boot-Läufen). Jetzt holt der
+     * Anker den Start zuerst nach: Startroutine, dann sein Signal.
+     */
+    @Test
+    fun `V-B1 Prozessanker zwischen Entsperrung und USER_UNLOCKED - die Startroutine steht vor ANKER_GEBUNDEN`() {
+        val folge = CopyOnWriteArrayList<String>()
+        wartenderStart(folge)
+        Prozessmarke.zuruecksetzen()
+        val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
+        shadowOf(Looper.getMainLooper()).idle()
+        strangLeer()
+        assertEquals("$folge", "Startroutine", folge.first())
+        assertTrue("$folge", folge.indexOf("Signal ${Signal.ANKER_GEBUNDEN}") > 0)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        strangLeer()
+        assertEquals("$folge", 1, folge.count { it == "Startroutine" })
+        ctl.destroy()
+    }
+
+    @Test
+    fun `V-B1 Device-Admin- und Richtlinien-Rueckruf vor USER_UNLOCKED - erst die Startroutine, dann das Signal`() {
+        val folge = CopyOnWriteArrayList<String>()
+        wartenderStart(folge)
+        // Etwa der Lock Task der Kiosk-Fläche gleich nach dem Neustart (onLockTaskModeEntering).
+        Empfaenger().onLockTaskModeEntering(app, Intent(), app.packageName)
+        rueckruf(PolicyUpdateResult.RESULT_POLICY_SET, "lockTask")
+        strangLeer()
+        assertEquals(
+            "$folge",
+            listOf("Startroutine", "Signal ${Signal.SPERRMODUS_EIN}", "Signal ${Signal.RICHTLINIE}"),
+            folge.toList(),
+        )
+        assertFalse("entsperrt: nichts gepuffert", puffer.datei.exists())
     }
 }

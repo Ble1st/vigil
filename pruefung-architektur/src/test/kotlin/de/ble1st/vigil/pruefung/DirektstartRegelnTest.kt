@@ -59,6 +59,35 @@ class DirektstartRegelnTest {
         assertTrue(frueh.isEmpty()) { "onCreate greift vor der Entsperrung zu: $frueh" }
     }
 
+    /**
+     * **V-B1 Nebenbefund (Emulator-Feature-Test 9, 1.1.9):** Android bindet den Prozessanker und startet die
+     * Kiosk-Fläche gleich nach der Entsperrung, vor `ACTION_USER_UNLOCKED`. Jede dieser Komponenten holt den wartenden
+     * Prozessstart **vor** ihrem ersten Einreihen nach (`Direktstart.nachholen`) – sonst stehen ihre Signale vor der
+     * Startroutine und finden keine Leser; im Richtlinien-Empfänger erst nach der Prüfung des Sperrzustands.
+     */
+    @Test
+    fun `Komponenten nach der Entsperrung holen den Start vor dem Einreihen nach`() {
+        fun code(pfad: String) = nurCode(produktion().single { it.path.endsWith(pfad) }.text)
+        val anker = code(ANKER).let { it.substring(it.indexOf("override fun onCreate()")) }
+        assertTrue(anker.indexOf(NACHHOLEN) in 0 until anker.indexOf("ANKER_GEBUNDEN")) {
+            "Prozessanker: nachholen fehlt oder steht nach ANKER_GEBUNDEN"
+        }
+        assertTrue(anker.indexOf(NACHHOLEN) < anker.indexOf("Anker(")) { "Prozessanker: nachholen nach der Anmeldung" }
+        val admin = code(ADMIN).let { it.substring(it.indexOf("protected fun einreihen(")) }
+        assertTrue(admin.indexOf(NACHHOLEN) in 0 until admin.indexOf("strang.einreihen")) {
+            "Device-Admin-Empfänger: nachholen fehlt oder steht nach dem Einreihen"
+        }
+        val richtlinie = code(EMPFAENGER).let { it.substring(it.indexOf("private fun einreihen(")) }
+        val geprueft = richtlinie.indexOf("Direktstart.entsperrt(")
+        assertTrue(richtlinie.indexOf(NACHHOLEN) in geprueft until richtlinie.indexOf("strang.einreihen")) {
+            "Richtlinien-Empfänger: nachholen nicht zwischen Sperrprüfung und Einreihen"
+        }
+        val flaeche = code(KIOSK).let { it.substring(it.indexOf("override fun onCreate(")) }
+        assertTrue(flaeche.indexOf(NACHHOLEN) in 0 until flaeche.indexOf(".dienste")) {
+            "Kiosk-Fläche: nachholen fehlt oder steht nach dem ersten Zugriff auf die Dienste"
+        }
+    }
+
     private fun nurCode(text: String): String = text
         .replace(Regex("/\\*[\\s\\S]*?\\*/"), " ")
         .replace(Regex("\"(?:\\\\.|[^\"\\\\])*\""), " ")
@@ -71,6 +100,10 @@ class DirektstartRegelnTest {
 private const val PRUEFMODUL = "pruefung-architektur"
 private const val EMPFAENGER = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/anker/RichtlinienEmpfaenger.kt"
 private const val APPLICATION = "/app/src/main/java/de/ble1st/vigil/VigilApplication.kt"
+private const val ANKER = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/VigilAdminService.kt"
+private const val ADMIN = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/anker/VigilAdminEmpfaenger.kt"
+private const val KIOSK = "/app/src/main/java/de/ble1st/vigil/KioskActivity.kt"
+private const val NACHHOLEN = "Direktstart.nachholen("
 private val BLOCKIERT = Regex("""\b(warten|runBlocking|goAsync|sleep|await)\s*\(""")
 private val EINREIHEN = Regex("""strang\.einreihen\s*\{\s*wirt\.laufzeit\.verteiler\.""")
 

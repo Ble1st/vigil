@@ -251,8 +251,10 @@ bestätigt; dessen Befunde P-B1 (eine Haupt-Activity) und P-B2 (Typ im Protokoll
 (`CHANGELOG.md` „1.1.6“) und im Feature-Test 7 (Bestätigung) bestätigt; dessen Befund T-B1 (Kiosk-Ende nach „Home“)
 ist in 1.1.7 behoben (`CHANGELOG.md` „1.1.7“) und im Feature-Test 8 (Bestätigung) für das Beenden bestätigt; dessen
 Befunde U-B1 (Rückschritt durch 1.1.7: „Home“ im Kiosk in einer Endlosschleife) und U-B2 (Notruf-Knopf im Kiosk
-abgefangen) sind in 1.1.8 behoben (`CHANGELOG.md` „1.1.8“), der Feature-Test 9 (Bestätigung) steht aus. Der Status
-„Emulatortest offen“ unten heißt deshalb: Feature-Tests 1 bis 8 bestanden mit Befunden, Nachprüfung offen.
+abgefangen) sind in 1.1.8 behoben (`CHANGELOG.md` „1.1.8“) und im Feature-Test 9 (Bestätigung) bestätigt; dessen
+Befund V-B1 (Lock Task nach einem Neustart mit aktivem Kiosk teils erst nach ≈ 20–25 s) ist in 1.1.9 behoben
+(`CHANGELOG.md` „1.1.9“), der Feature-Test 10 (Bestätigung) steht aus. Der Status „Emulatortest offen“ unten heißt
+deshalb: Feature-Tests 1 bis 9 bestanden mit Befunden, Nachprüfung offen.
 
 | Bereich | Funktion | Status |
 |---|---|---|

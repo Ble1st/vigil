@@ -4,6 +4,7 @@ import android.app.admin.DeviceAdminService
 import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.laufzeit.anker.Anker
+import de.ble1st.vigil.laufzeit.anker.Direktstart
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
 import java.util.concurrent.CountDownLatch
@@ -23,6 +24,10 @@ class VigilAdminService : DeviceAdminService() {
 
     override fun onCreate() {
         super.onCreate()
+        // V-B1 Nebenbefund (1.1.9): im Direktstart bindet Android den Anker gleich nach der Entsperrung, vor
+        // ACTION_USER_UNLOCKED – den wartenden Prozessstart zuerst nachholen, damit die Startroutine (und mit ihr die
+        // Anmeldung der Leser) vor den Signalen dieses Ankers auf dem Strang steht. Sonst ohne Wirkung.
+        Direktstart.nachholen(this, "Prozessanker")
         // Die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang – nie hier auf dem Hauptfaden.
         val wirt = applicationContext as? LaufzeitWirt
         val ziel: (Systemereignis) -> Unit = if (wirt != null) {

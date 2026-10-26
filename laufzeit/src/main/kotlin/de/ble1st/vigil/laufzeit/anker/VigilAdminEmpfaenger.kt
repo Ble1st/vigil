@@ -69,6 +69,10 @@ abstract class VigilAdminEmpfaenger : AdminNutzerEmpfaenger() {
 abstract class AdminNutzerEmpfaenger : DeviceAdminReceiver() {
     protected fun einreihen(context: Context, signal: Signal, zusatz: Map<String, String> = emptyMap()) {
         val e = Systemereignis(signal, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
+        // V-B1 Nebenbefund (1.1.9): ein Rückruf zwischen Entsperrung und ACTION_USER_UNLOCKED (etwa der Lock Task der
+        // Kiosk-Fläche gleich nach dem Neustart) holt den wartenden Prozessstart zuerst nach – sonst stünde sein
+        // Signal vor der Startroutine und fände keine Leser. Sonst ohne Wirkung, nie blockierend.
+        Direktstart.nachholen(context, "Device-Admin-Rückruf")
         // Nur einreihen: die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang (ANR-Schutz).
         val wirt = context.applicationContext as? LaufzeitWirt
         if (wirt == null) {

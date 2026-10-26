@@ -64,6 +64,12 @@ data class DatenOrte(val ce: File, val de: File) {
     val sicherheit: File get() = File(ce, "sicherheit")
     val waechter: File get() = File(ce, "waechter")
 
+    /**
+     * #46–#48: der Kiosk-Zustand (CE, wie alle Zustände). **V-B1 (1.1.9):** auch der schnelle Lesepfad der
+     * Kiosk-Fläche (`:app/Kiosklesefaden`, eigener Faden, nie der Strang) liest diese eine Datei – nur lesend.
+     */
+    val kiosk: File get() = File(zustand, "kiosk.json")
+
     companion object {
         fun aus(context: Context): DatenOrte =
             DatenOrte(context.filesDir, context.createDeviceProtectedStorageContext().filesDir)
@@ -136,7 +142,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val checkliste: Checklistenspeicher = Checklistenspeicher(File(orte.zustand, "checkliste.json"))
 
     /** #46–#48: Vigil-Kiosk (aktiv, Strenge, Notruf-Bestätigung L2C, Wachhund-Marken; M6). */
-    val kiosk: KioskSpeicher = KioskSpeicher(File(orte.zustand, "kiosk.json"))
+    val kiosk: KioskSpeicher = KioskSpeicher(orte.kiosk)
 
     /** #54: die letzten 8 Wochenberichte (M6 Dl. 3). */
     val berichte: BerichtSpeicher = BerichtSpeicher(File(orte.zustand, "berichte.json"))

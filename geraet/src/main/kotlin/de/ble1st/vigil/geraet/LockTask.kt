@@ -227,6 +227,20 @@ class LockTask(
         }.getOrDefault(false)
 
         /**
+         * **V-B1 (Emulator-Feature-Test 9, 1.1.9):** die gerade gesetzten Lock-Task-Merkmale (nur lesend,
+         * `getLockTaskFeatures`, ein schneller Lesezugriff; `null` = unlesbar). Die Kiosk-Fläche heftet nach einem
+         * Neustart an, **bevor** der Kioskpfad beim Betriebsstart Freigabeliste und Merkmale erneut setzt – sie stehen
+         * als **eine** DPM-Richtlinie `lockTask` (Pakete und Merkmale zusammen) über den Neustart, Android setzt sie
+         * beim Start wieder (Feature-Test 9: `LOCKED` vor dem Betriebsstart, nicht `PINNED`). Die Fläche schreibt
+         * diesen Wert beim Anheften ins Log, neben das Soll der Strenge ([merkmale]) – so ist am Gerät belegbar, dass
+         * beides schon vor dem Kioskpfad galt.
+         */
+        fun merkmaleGesetzt(context: Context): Int? = runCatching {
+            context.getSystemService(DevicePolicyManager::class.java)
+                .getLockTaskFeatures(AndroidDpmZugriff.admin(context))
+        }.getOrNull()
+
+        /**
          * **U-B1 (1.1.8):** Ist der Startbildschirm-Alias gerade aktiv? `true`/`false`, `null` = nicht lesbar. Nur
          * lesend (`PackageManager`, kein DPM, jeder Faden): die Kiosk-Fläche zeigt sich bei aktivem Alias als
          * Startbildschirm und schließt sich erst, wenn er wieder aus ist (sonst startete Android sie sofort neu).

@@ -22,7 +22,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.ble1st.vigil.design.VigilTheme
 import de.ble1st.vigil.geraet.LockTask
+import de.ble1st.vigil.kern.automatik.Kioskstand
 import de.ble1st.vigil.kern.automatik.Sperrende
+import de.ble1st.vigil.laufzeit.anker.Direktstart
 import de.ble1st.vigil.ui.nachweis.BildschirmschutzBereitstellen
 import de.ble1st.vigil.ui.waechter.KioskFlaeche
 import de.ble1st.vigil.ui.waechter.KioskFlaechenModell
@@ -53,7 +55,8 @@ enum class Anheftung {
  * Die Entscheidung der [KioskActivity] in `onResume` (Warden `KioskAblauf.anheftenFallsNoetig`), ohne Android-Typen
  * prüfbar: **nur** bei aktivem Kiosk und nur, wenn Android Vigil das Anheften erlaubt – sonst wäre `startLockTask()`
  * nur das normale Bildschirm-Anheften, das jeder selbst lösen kann. Den Zustand ([aktiv]; `null` = unlesbar) liest
- * die Activity **auf dem Strang** und reicht ihn hierher – diese Entscheidung selbst ist reine Logik ohne Dateizugriff.
+ * die Activity **auf dem Kiosk-Lesefaden** ([Kiosklesung], V-B1 1.1.9; bis 1.1.8 auf dem Strang, hinter der
+ * Start-Arbeit) und reicht ihn hierher – diese Entscheidung selbst ist reine Logik ohne Dateizugriff.
  *
  * **K-02 (fail-closed):** Ein unlesbarer Zustand ist nie „aus“. Nur `aktiv == false` schließt. Bei `null` gilt:
  * schon im Lock Task ⇒ halten ([Anheftung.SCHON]); erlaubt Android das Anheften (die Freigabeliste steht, der Kiosk
@@ -162,7 +165,7 @@ class Kioskschluss(
 /**
  * **Kiosk-Bildschirm** (Plan §3.3, Inventur #46, Warden `ui/SentinelActivity`): Vollbild-Fläche aus `:ui`
  * ([KioskFlaeche]). Die **einzige** Stelle mit `startLockTask()`/`stopLockTask()` (Konsist): angeheftet wird in
- * [onResume] nur bei aktivem Kiosk (Zustand auf dem Strang gelesen, Entscheidung auf dem Hauptfaden) und mit
+ * [onResume] nur bei aktivem Kiosk (Zustand auf dem Kiosk-Lesefaden gelesen, Entscheidung auf dem Hauptfaden) und mit
  * `isLockTaskPermitted`; gelöst nur, nachdem der Pfad `Kiosk(aus)` mit PIN
  * oder Code ausgeführt hat (der Pfad leert zuvor die Freigabeliste). Zurück wird verschluckt, nicht in „Zuletzt
  * verwendet“, sichere Fenster ([Fensterregeln]). Ein Austritt ohne Nachweis (`onLockTaskModeExiting`) startet diese
@@ -198,6 +201,16 @@ class Kioskschluss(
  * sonst startete Android sie sofort neu. Danach zeigt Android den echten Launcher (Lock Task schon frei, kein
  * `BlockedAppActivity`). Als Bremse zählt `Kioskbetrieb.flaecheGestartet` jede neue Instanz
  * (`kern/automatik/Startschleife`); eine Schleife löst den Kiosk über den Notausgang.
+ *
+ * **V-B1 (Emulator-Feature-Test 9, 1.1.9): nach einem Neustart sofort gesperrt.** Bis 1.1.8 las [onResume] den
+ * Zustand auf dem einen Strang; stand dort schon die Start-Arbeit (Protokollkette, Selbsttest, Betriebsstart – am
+ * Emulator bis 25 s), war die Fläche sichtbar, der Lock Task aber `NONE` (3 von 6 Neustarts, Settings per `am start`
+ * 16 s lang vorn). Jetzt liest der Kiosk-Lesefaden ([Kiosklesung], [Kiosklesefaden]) – Millisekunden, unabhängig vom
+ * Strang –, und angeheftet wird gleich danach auf dem Hauptfaden. Freigabeliste und Merkmale gelten dann schon: sie
+ * stehen als DPM-Richtlinie über den Neustart (`LOCKED`, nicht `PINNED`, vor dem Betriebsstart); der Kioskpfad setzt
+ * sie beim Betriebsstart wie bisher noch einmal (dieselben Werte, der Lock Task bleibt). Das Log nennt beim Anheften
+ * Zeit, Strenge und die gesetzten Merkmale neben dem Soll. Dazu zeigt `Kiosklesefaden.vorlauf` die Fläche schon beim
+ * Prozessstart, nicht erst nach dem Betriebsstart.
  */
 class KioskActivity : FragmentActivity() {
     private lateinit var anheftung: Kioskanheftung
@@ -213,6 +226,9 @@ class KioskActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Fensterregeln.anwenden(this)
         super.onCreate(savedInstanceState)
+        // V-B1 Nebenbefund (1.1.9): nach der Entsperrung entsteht die Fläche oft vor ACTION_USER_UNLOCKED – den
+        // wartenden Prozessstart zuerst nachholen (die Startroutine steht dann vor allem, was die Fläche einreiht).
+        Direktstart.nachholen(this, "Kiosk-Bildschirm")
         // U-B1 (1.1.8): auch als Startbildschirm-Alias die eine Fläche – nie weiterleiten und schließen (das war die
         // Endlosschleife von 1.1.7). Jede neue Instanz zählt für die Bremse gegen Startschleifen.
         flaeche = WeakReference(this)
@@ -268,37 +284,53 @@ class KioskActivity : FragmentActivity() {
         super.onResume()
         Kioskbetrieb.sichtbarGesetzt(true)
         Fensterregeln.anwenden(this)
-        zustandLesen(versuch = 0)
+        zustandLesen()
     }
 
     /**
-     * Der Kiosk-Zustand liegt in einer Datei: nicht auf dem Hauptfaden lesen, sondern auf dem Strang; die
-     * Entscheidung (anheften/beenden) kommt danach zurück auf den Hauptfaden. K-02: ein Lesefehler (`null`) wird bis
-     * zu [LESE_VERSUCHE]-mal mit Backoff wiederholt (die Datei wird atomar ersetzt – kurz unlesbar ist möglich);
-     * die Entscheidung bleibt danach fail-closed ([Kioskanheftung]).
+     * Der Kiosk-Zustand liegt in einer Datei: nicht auf dem Hauptfaden lesen. **V-B1 (1.1.9):** auch nicht auf dem
+     * Strang (dort stand nach einem Neustart die Start-Arbeit davor), sondern auf dem Kiosk-Lesefaden ([Kiosklesung]);
+     * die Entscheidung (anheften/beenden) kommt danach zurück auf den Hauptfaden. K-02: ein Lesefehler (`null`) wird
+     * mit Backoff wiederholt (die Datei wird atomar ersetzt – kurz unlesbar ist möglich), schon dazwischen
+     * fail-closed angeheftet, falls erlaubt; die endgültige Entscheidung bleibt fail-closed ([Kioskanheftung]).
      */
-    private fun zustandLesen(versuch: Int) {
-        val dienste = (application as VigilApplication).dienste
-        dienste.strang.einreihen {
-            val aktiv = runCatching { dienste.daten.kiosk.lesen().getOrNull()?.aktiv }.getOrNull()
-            runOnUiThread {
-                if (aktiv == null && versuch + 1 < LESE_VERSUCHE) {
-                    haupt.postDelayed({ zustandLesen(versuch + 1) }, LESE_WARTE_MS shl versuch)
-                } else {
-                    entscheiden(aktiv)
-                }
-            }
+    private fun zustandLesen() {
+        val app = applicationContext
+        val beginn = SystemClock.elapsedRealtime()
+        Kiosklesung(
+            lesen = { Kiosklesefaden.lesen(app) },
+            lesefaden = Kiosklesefaden::einreihen,
+            hauptfaden = { ms, f -> haupt.postDelayed(f, ms) },
+            entscheiden = { stand, endgueltig ->
+                entscheiden(stand, endgueltig, SystemClock.elapsedRealtime() - beginn)
+            },
+        ).beginnen()
+    }
+
+    /**
+     * Hauptfaden: den gelesenen [stand] umsetzen (`null` = unlesbar; [ms] = seit `onResume`). Nur solange die
+     * Activity noch im Vordergrund ist – wurde sie inzwischen pausiert oder beendet, entscheidet das nächste
+     * `onResume` neu (nie anheften im Hintergrund) – und nie während eines laufenden Schlusses ([Kioskschluss]: er
+     * löst gerade den Lock Task). [endgueltig] `false` (K-02, noch Leseversuche offen): nur fail-closed anheften,
+     * nie schließen, kein Ausfall.
+     */
+    private fun entscheiden(stand: Kioskstand?, endgueltig: Boolean, ms: Long) {
+        val vorn = !isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (!vorn || schluss?.laeuft == true) return
+        if (endgueltig) umsetzen(stand, ms) else vorlaeufig(ms)
+    }
+
+    /** K-02, noch Leseversuche offen: nur fail-closed anheften (falls erlaubt) – nie schließen, kein Ausfall. */
+    private fun vorlaeufig(ms: Long) {
+        if (anheftung.fortsetzen(null) == Anheftung.ANGEHEFTET) {
+            Log.i(TAG, "Kiosk-Bildschirm: ANGEHEFTET (Zustand unlesbar, vorläufig, nach $ms ms)")
         }
     }
 
-    /**
-     * Hauptfaden: das gelesene [aktiv] umsetzen. Nur solange die Activity noch im Vordergrund ist – wurde sie
-     * inzwischen pausiert oder beendet, entscheidet das nächste `onResume` neu (nie anheften im Hintergrund).
-     */
-    private fun entscheiden(aktiv: Boolean?) {
-        if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        val a = anheftung.fortsetzen(aktiv)
-        Log.i(TAG, "Kiosk-Bildschirm: $a")
+    /** Die endgültige Entscheidung ([Kioskanheftung]): anheften, halten, schließen oder offen lassen. */
+    private fun umsetzen(stand: Kioskstand?, ms: Long) {
+        val a = anheftung.fortsetzen(stand?.aktiv)
+        Log.i(TAG, "Kiosk-Bildschirm: $a${anheftZusatz(a, stand, ms)}")
         val dienste = (application as VigilApplication).dienste
         when (a) {
             // T-B1: erst wenn der Lock Task gelöst ist (Android schließt eine gesperrte Wurzel ohnehin nicht);
@@ -336,6 +368,22 @@ class KioskActivity : FragmentActivity() {
             startbildschirm = { LockTask.startbildschirmAn(this) },
             aufraeumen = { startbildschirmAufraeumen(dienste) },
         ).also { it.beginnen() }
+    }
+
+    /**
+     * V-B1 (1.1.9): der Zusatz der Logzeile – beim Anheften Zeit seit `onResume`, Strenge und die gesetzten Merkmale
+     * (`LockTask.merkmaleGesetzt`) neben dem Soll der Strenge; weichen sie ab, setzt der Kioskpfad sie beim
+     * Betriebsstart nach. Ohne Freigabeliste ein Hinweis auf denselben Weg. Sonst leer (Zeilen wie bisher).
+     */
+    private fun anheftZusatz(a: Anheftung, stand: Kioskstand?, ms: Long): String = when (a) {
+        Anheftung.ANGEHEFTET -> {
+            val ist = LockTask.merkmaleGesetzt(this)
+            val soll = stand?.let { LockTask.merkmale(it.strenge) }
+            val abweichung = if (soll == null || soll == ist) "" else ", Soll $soll – der Kioskpfad setzt sie nach"
+            " (nach $ms ms, ${stand?.strenge?.name ?: "Zustand unlesbar"}, Merkmale ${ist ?: "unlesbar"}$abweichung)"
+        }
+        Anheftung.NICHT_ERLAUBT -> " (Freigabeliste fehlt – der Kioskpfad setzt sie beim Betriebsstart)"
+        else -> ""
     }
 
     /** T-B1: `stopLockTask()` nur, solange Android einen Lock Task meldet (Hauptfaden). */
@@ -422,10 +470,6 @@ class KioskActivity : FragmentActivity() {
             a.runOnUiThread { a.schliessenNachLoesen {} }
             return true
         }
-
-        /** K-02: Lesefehler-Wiederholungen (Backoff 0,5 s, 1 s – insgesamt drei Versuche). */
-        private const val LESE_VERSUCHE = 3
-        private const val LESE_WARTE_MS = 500L
 
         /**
          * Start aus dem Prozess **ohne** aktiven Startbildschirm-Alias (Kiosk aus, oder der Alias ließ sich nicht

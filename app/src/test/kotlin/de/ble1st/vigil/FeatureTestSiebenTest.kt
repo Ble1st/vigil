@@ -185,6 +185,8 @@ class FeatureTestSiebenKioskTest {
             haupt.idle()
             assertTrue("Strang hängt", System.currentTimeMillis() < ende)
         }
+        // V-B1 (1.1.9): die Fläche liest auf dem Kiosk-Lesefaden – auch ihn leer laufen lassen.
+        lesefadenLeer()
     }
 
     private fun entscheidungAbwarten() {

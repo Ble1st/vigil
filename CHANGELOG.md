@@ -1,5 +1,97 @@
 # Änderungen
 
+## 1.1.9 – Befund Emulator-Feature-Test 9 (V-B1) behoben, Lock Task nach dem Neustart sofort, Kiosk-Fläche liest ohne den Strang, Start im Direktstart in der richtigen Reihenfolge (versionCode 41) – 26.10.2026
+
+**Version 1.1.9 (versionCode 41; Update-Probe 1.1.9-probe, vc 42).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 9 (1.1.8, Bestätigung)“ (§3 K-3 mit den Zeiten der vier Neustarts, §7 K-5, §9 V-B1; Logcat
+`emutest17/lc/k3-lauf1.log`, `k3b-lauf2.log`, `k3c-lauf3.log`, `k3d.log`, `k4.log`, `k5.log`). Kein neuer Umfang. Die
+Ursache ist im Code und im Logcat bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den
+Feature-Test 10 (Bestätigung) am Ende des Berichts („Umsetzung in 1.1.9“). 1.1.8 bleibt am Emulator bestätigt (U-B1,
+Bremse, U-B2); 1.1.9 ändert daran nichts.
+
+### Befund
+
+- **V-B1 Nach einem Neustart mit aktivem Kiosk galt der Lock Task in 3 von 6 Neustarts erst nach 20,5 / 21,9 /
+  25,3 s (mittel, Funktion/Sicherheit, vorbestehend).** Die Kiosk-Fläche stand sofort als Startbildschirm vorn, aber
+  `mLockTaskModeState=NONE`; `am start -n com.android.settings/.Settings` brachte die Einstellungen 16 s lang nach
+  vorn. **Ursache (im Code und im Logcat bestätigt):** die Fläche las ihren Zustand in `onResume` über den einen Strang
+  (`dienste.strang.einreihen`) und heftete erst danach an. Nach einem Neustart startet Android den Prozess im
+  Direktstart (Policy-Engine-Rückruf), der Start der Application wartet auf `ACTION_USER_UNLOCKED`, und Android startet
+  die Fläche als Startbildschirm ungefähr gleichzeitig. Kam der Broadcast vor dem `onResume` der Fläche, stand die
+  ganze Start-Arbeit vor dem Lesen: Lauf 1 „Prozessstart nachgeholt“ 15:25:54,61, Fläche 55,07, „Protokoll beim Start“
+  (Prüfung der Protokollkette) erst 15:26:04,76, Selbsttest, Wachhund, Betriebsstart mit Wächterlauf bis 13,82 –
+  `ANGEHEFTET` 0,13 s danach. Kam die Fläche zuerst (Lauf 2: `onResume` 15:28:16,84, „nachgeholt“ 17,16), las sie vor
+  der Start-Arbeit – `ANGEHEFTET` 17,16. Daher 3 schnelle, 3 langsame Läufe; in 1.1.7 nach dem Logcat gleich. Dasselbe
+  nach einem Prozess-Tod im Kiosk (K-4: die neue Fläche 15:41:54,98, `ANGEHEFTET` erst nach dem Betriebsstart 59,70).
+  **Entscheidung:** kein eigener Zustand im gerätegeschützten Speicher und keine `directBootAware`-Fläche – die Fläche
+  kann vor der ersten Entsperrung gar nicht laufen (nicht `directBootAware`; Konsist: nur der Richtlinien-Empfänger ist
+  es, N14 B-1), und danach ist `zustand/kiosk.json` lesbar. Der schnelle Pfad liest deshalb den **vorhandenen** Zustand,
+  aber nie mehr hinter der Start-Arbeit. **Fix:** (1) **Kiosk-Lesefaden** (`Kiosklesefaden`, `Kiosklesung`): die Fläche
+  liest Aktiv und Strenge auf einem eigenen Hintergrundfaden – nicht auf dem Strang, nicht auf dem Hauptfaden, mit
+  einer eigenen, nur lesenden `KioskSpeicher`-Instanz auf dieselbe Datei (atomar ersetzt: alt oder neu, nie ein
+  Gemisch) – und heftet gleich danach auf dem Hauptfaden an (`startLockTask()` bleibt die einzige Stelle, die Fläche).
+  Wie lange der Strang belegt ist, spielt keine Rolle mehr. (2) **K-02 ohne Wartezeit:** ein unlesbarer Zustand wird wie
+  bisher dreimal mit Backoff gelesen, schon nach dem ersten Fehlversuch heftet die Fläche aber **vorläufig** fail-closed
+  an, falls Android es erlaubt (nie schließen, kein Ausfall); endgültig (mit Ausfall, wenn es so bleibt) erst nach dem
+  letzten Versuch. (3) **Freigabeliste und Merkmale vor `startLockTask`:** geprüft – sie stehen als **eine**
+  DPM-Richtlinie `lockTask` (Pakete und Merkmale zusammen) über den Neustart; Beleg im Feature-Test 9: `LOCKED` (nicht
+  `PINNED`) vor dem Betriebsstart in Lauf 2, K-4 und K-5, `isLockTaskPermitted` wahr, und nach „Kiosk aus“ setzt
+  Android mit der Liste auch die Merkmale zurück (`merkmale=16`). Der schnelle Pfad setzt deshalb nichts (keine zweite
+  Aufrufstelle); der Kioskpfad setzt beides beim Betriebsstart wie bisher erneut (dieselben Werte – so lief es in den
+  schnellen Läufen schon, der Lock Task blieb). Fehlte die Freigabe doch, heftet die Fläche nicht an (`NICHT_ERLAUBT`,
+  nie das normale Bildschirm-Anheften) und wartet auf den Kioskpfad. Beim Anheften schreibt sie Zeit, Strenge und die
+  gesetzten Merkmale ins Log (`Kiosk-Bildschirm: ANGEHEFTET (nach 6 ms, STANDARD, Merkmale 119)`; weichen sie vom Soll
+  ab, steht es dahinter) – so ist am Gerät belegbar, dass beides schon vor dem Kioskpfad galt
+  (`LockTask.merkmaleGesetzt`, nur lesend). (4) **Vorlauf beim Prozessstart** (`Kiosklesefaden.vorlauf` aus
+  `VigilApplication.starten`): ist der Kiosk aktiv (oder der Zustand unlesbar und die Freigabe steht), zeigt Vigil die
+  Fläche sofort, nicht erst der Betriebsstart nach der Start-Arbeit – so kommt sie auch nach vorn, wenn beim Entsperren
+  eine andere Activity oben lag (dann startet Android den Startbildschirm nicht von selbst). Der Betriebsstart zeigt sie
+  wie bisher noch einmal (dieselbe Instanz, `onNewIntent`). (5) Während eines laufenden Schlusses (`Kioskschluss`, er
+  löst gerade den Lock Task) heftet die Fläche nie an – die Reihenfolge des Beendens aus 1.1.7/1.1.8 (erst frei, dann
+  Alias aus, dann schließen) bleibt.
+- **Nebenbefund „`Wachhund: Prozessstart schon früh gezählt` fehlt im Boot-Weg“ (K-3) – geprüft, ein Fehler (niedrig,
+  vorbestehend).** **Ursache (im Logcat bestätigt):** Android bindet den Prozessanker (`VigilAdminService`, nicht
+  `directBootAware`) gleich nach der Entsperrung, **vor** `ACTION_USER_UNLOCKED` an den dynamischen Empfänger (Lauf 1:
+  Anker 15:25:54,39, „nachgeholt“ 54,61). Seine ersten Signale (`ANKER_GEBUNDEN`, Netz, USB- und SIM-Grundlinie)
+  standen so vor der Startroutine auf dem Strang und fanden noch keine angemeldeten Leser – sie gingen verloren. Bei
+  aktivem Kiosk fiel es nicht auf (der frühe Zählschritt zählt), bei ausgeschaltetem Kiosk fehlte der Zählschritt des
+  Boot-Starts ganz. Im normalen Start reiht die Application die Startroutine immer zuerst ein (K-4 zeigt die Zeile).
+  **Fix:** `Direktstart.nachholen` – Prozessanker, Device-Admin- und Richtlinien-Empfänger (nach der Sperrprüfung) und die
+  Kiosk-Fläche holen einen wartenden Prozessstart vor ihrem ersten Einreihen nach, genau einmal; der späte Broadcast ist
+  danach ohne Wirkung, vor der Entsperrung bleibt alles wie bisher (kein CE-Zugriff). Damit steht im Boot-Weg wie im
+  Normalstart: Startroutine → `Wachhund (früh)` → Betriebsstart → „Wachhund: Prozessstart schon früh gezählt“.
+- **Grenzen (ehrlich):** vor der **ersten** Entsperrung kann keine Activity von Vigil laufen. Mit sicherer
+  Displaysperre deckt der Sperrbildschirm diese Zeit (nur Notruf); ohne Displaysperre entsperrt Android selbst, die
+  kurze Zeit mit `FallbackHome` davor (am Emulator ≈ 1 s um `sys.boot_completed`) gehört Android – eine dort gestartete
+  App holt der Vorlauf binnen ≈ 1–2 s nach der Entsperrung hinter die gesperrte Fläche. Fehlte die Lock-Task-Freigabe
+  nach dem Neustart (nie beobachtet), bliebe es beim Weg über den Betriebsstart. Der Lesefaden ist ein zweiter
+  Hintergrundfaden neben dem Strang; er liest nur (keine Änderung, kein Schreiben, keine DPM-Wirkung – im Test aus dem
+  Quelltext geprüft).
+- **Tests:** app `FeatureTestNeunModellTest` (ereignisgesteuertes Modell mit virtueller Uhr, 2 000 zufällige
+  Reihenfolgen aus Direktstart, Entsperren, Anker, `USER_UNLOCKED`, Startbildschirm, Start-Arbeit 0…30 s, verzögerter
+  und kurz unlesbarer Datei, Konfigurationswechsel, Prozess-Tod und einer anderen Activity vorn: nie „Fläche sichtbar,
+  Lock Task NONE“ über 2 s, nie „nicht gesperrt vorn“ über 3 s nach Entsperren bzw. Prozessstart; mit der Verdrahtung
+  von 1.1.8 ist das Modell rot – 1 319 von 2 000 Läufen über 2 s, bis 30 s; `Kiosklesung` mit Fehlversuchen),
+  `FeatureTestNeunFlaecheTest` (Robolectric: Start-Arbeit hängt auf dem Strang ⇒ `LOCKED` binnen 2 s, während der Strang
+  noch hängt; STRENG mit 800 ms verzögertem Lesen; Prozess-Tod; Konfigurationswechsel und Home; Vorlauf bei hängendem
+  Strang, bei Kiosk aus, bei unlesbarem Zustand mit und ohne Freigabe; K-02 vorläufig fail-closed, ohne Freigabe offen
+  mit Ausfall erst nach den Wiederholungen; Lesefaden weder Haupt- noch Strangfaden; Direktstart: die Fläche vor
+  `USER_UNLOCKED` holt den Start nach; Beenden nach dem schnellen Anheften wie T-B1/U-B1; Verdrahtung im Quelltext) –
+  mit dem `KioskActivity` von 1.1.8 sind 9 der 12 Tests rot (geprüft); `KioskActivityTest` („onResume liest nicht auf
+  dem Hauptfaden“ ist umgekehrt: bis 1.1.8 stand dort „solange der Strang hängt, wird nicht angeheftet“ – genau V-B1);
+  laufzeit `DirektstartTest` (`nachholen` genau einmal, gesperrt ohne Wirkung; Prozessanker, Device-Admin- und
+  Richtlinien-Rückruf zwischen Entsperrung und `USER_UNLOCKED`: erst die Startroutine, dann ihr Signal – mit den
+  Komponenten von 1.1.8 rot); pruefung-architektur `DirektstartRegelnTest` (nachholen vor dem ersten Einreihen in allen
+  vier Komponenten). Die Kiosk-Tests aus 1.1.7/1.1.8 (`FeatureTestSiebenKioskTest`, `FeatureTestAcht*`) laufen
+  unverändert grün; ihre Hilfen warten jetzt auch auf den Lesefaden.
+
+### Sprache, Rechte, Datenschutz, Manifest
+
+Keine neuen Kern- oder Oberflächentexte (neu sind nur Logcat-Zeilen: `Kiosk-Vorlauf: …`, der Zusatz hinter
+`Kiosk-Bildschirm: ANGEHEFTET`, `Nutzer entsperrt: Prozessstart vor … nachgeholt`). Kein neues Recht, kein
+Netzwerkcode, keine neuen Daten (`PRIVACY.md` unverändert). **Manifest unverändert** (die Fläche bleibt nicht
+`directBootAware`, der Alias unverändert). Freigabeliste und Merkmale des Lock Task unverändert.
+
 ## 1.1.8 – Rückschritt aus 1.1.7 behoben (U-B1, Home im Kiosk), Bremse gegen Startschleifen, Notruf-Wahl im Kiosk (U-B2) (versionCode 40) – 26.10.2026
 
 **Version 1.1.8 (versionCode 40; Update-Probe 1.1.8-probe, vc 41).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

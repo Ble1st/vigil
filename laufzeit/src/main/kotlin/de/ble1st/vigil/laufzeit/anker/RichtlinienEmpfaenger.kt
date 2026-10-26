@@ -71,6 +71,9 @@ class RichtlinienEmpfaenger : PolicyUpdateReceiver() {
             puffern(context, Richtlinienpuffer.Eintrag(art, name(richtlinie), code, wand, lauf))
             return
         }
+        // V-B1 Nebenbefund (1.1.9): entsperrt, aber der Prozessstart wartet noch auf ACTION_USER_UNLOCKED ⇒ zuerst
+        // nachholen, damit die Startroutine vor diesem Signal auf dem Strang steht. Sonst ohne Wirkung.
+        Direktstart.nachholen(context, "Richtlinien-Rückruf")
         val zusatz = mapOf(ART to art, RICHTLINIE to name(richtlinie), ERGEBNIS_CODE to "$code")
         val e = Systemereignis(Signal.RICHTLINIE, wand, lauf, zusatz)
         // Nur einreihen: die Laufzeit entsteht erst auf dem Strang (ANR-Schutz wie im Device-Admin-Empfänger).

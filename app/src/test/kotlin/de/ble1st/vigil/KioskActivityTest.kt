@@ -54,9 +54,14 @@ class KioskActivityTest {
         val fertig = CountDownLatch(1)
         app.dienste.strang.einreihen { fertig.countDown() }
         assertTrue("Strang hängt", fertig.await(30, TimeUnit.SECONDS))
+        // V-B1 (1.1.9): die Fläche liest auf dem Kiosk-Lesefaden – auch ihn leer laufen lassen.
+        lesefadenLeer()
     }
 
-    /** `onResume` liest den Zustand auf dem Strang und entscheidet danach auf dem Hauptfaden: beides abwarten. */
+    /**
+     * `onResume` liest den Zustand auf dem Kiosk-Lesefaden (V-B1, 1.1.9; bis 1.1.8 auf dem Strang) und entscheidet
+     * danach auf dem Hauptfaden: Strang, Lesefaden und Hauptfaden abwarten.
+     */
     private fun entscheidungAbwarten() {
         strangLeer()
         shadowOf(Looper.getMainLooper()).idle()
@@ -126,21 +131,25 @@ class KioskActivityTest {
         assertEquals("Kiosk regulär beendet", app.dienste.kiosk.austritt())
     }
 
+    /**
+     * **V-B1 (Emulator-Feature-Test 9, 1.1.9) – umgekehrt.** Bis 1.1.8 stand hier „solange der Strang hängt, wird nicht
+     * angeheftet“ als Erwartung: genau das war V-B1 (nach einem Neustart hing der Strang 9…25 s an der Start-Arbeit,
+     * die Fläche war sichtbar, der Lock Task `NONE`). Jetzt: auch bei blockiertem Strang liest die Fläche auf dem
+     * Kiosk-Lesefaden (nicht auf dem Hauptfaden, nicht auf dem Strang) und heftet an; der Hauptfaden hält nie an.
+     */
     @Test
-    fun `onResume liest den Kiosk-Zustand nicht auf dem Hauptfaden`() {
+    fun `onResume liest den Kiosk-Zustand weder auf dem Hauptfaden noch auf dem Strang`() {
         aktiv()
         lockTaskErlauben()
-        // Strang blockieren: solange er hängt, darf onResume weder lesen noch anheften noch den Hauptfaden anhalten.
+        // Strang blockieren (wie die Start-Arbeit nach einem Neustart): die Fläche heftet trotzdem an.
         val frei = CountDownLatch(1)
         app.dienste.strang.einreihen { frei.await(30, TimeUnit.SECONDS) }
         try {
             ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
+                lesefadenLeer()
                 shadowOf(Looper.getMainLooper()).idle()
-                assertEquals(
-                    "noch nicht gelesen, also nicht angeheftet",
-                    ActivityManager.LOCK_TASK_MODE_NONE,
-                    am.lockTaskModeState,
-                )
+                assertEquals("angeheftet, obwohl der Strang hängt", 1L, frei.count)
+                assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
                 s.onActivity { a -> assertTrue("läuft weiter", !a.isFinishing) }
                 frei.countDown()
                 entscheidungAbwarten()

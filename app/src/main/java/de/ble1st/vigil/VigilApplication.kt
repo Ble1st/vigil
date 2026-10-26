@@ -80,6 +80,9 @@ class VigilApplication : LaufzeitAnwendung(), KachelWirt, FristWirt {
             strang.einreihen { leih.einrichten("Prozessstart") }
             return
         }
+        // V-B1 (1.1.9): bei aktivem Kiosk die Kiosk-Fläche sofort zeigen – auf dem Kiosk-Lesefaden, nicht hinter der
+        // Start-Arbeit des Strangs (sie heftet in onResume selbst an, auch das ohne den Strang).
+        Kiosklesefaden.vorlauf(this)
         strang.einreihen {
             dienste.startenAufStrang()
             // F1: offene Fristen überleben den Prozess – die verzögerte Arbeit auf den nächsten Termin setzen.

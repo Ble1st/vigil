@@ -8,6 +8,13 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.9 (Befund Emulator-Feature-Test 9)
+
+- Kiosk: nach einem Neustart mit aktivem Kiosk ist die Kiosk-Fläche sofort gesperrt. Bis 1.1.8 galt die Sperre in
+  manchen Neustarts erst nach rund 20 Sekunden, weil die Fläche hinter der Start-Arbeit von Vigil wartete; in dieser
+  Zeit ließen sich andere Apps öffnen. Liegt beim Entsperren eine andere App vorn, holt Vigil die Kiosk-Fläche sofort
+  nach vorn.
+
 ## Neu in 1.1.8 (Befunde Emulator-Feature-Test 8 – Rückschritt aus 1.1.7 behoben)
 
 - Kiosk: „Home“ im Kiosk führt wieder in die Kiosk-Fläche, die bedienbar bleibt. 1.1.7 hatte hier eine Endlosschleife

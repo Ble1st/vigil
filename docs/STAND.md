@@ -1,6 +1,18 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.8** (versionCode 40; Update-Probe 1.1.8-probe, vc 41): **Rückschritt aus
+**Kurzstatus (26.10.2026):** Version **1.1.9** (versionCode 41; Update-Probe 1.1.9-probe, vc 42): **Befund des
+Emulator-Feature-Tests 9 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 9 (1.1.8, Bestätigung)“, V-B1
+mittel: nach einem Neustart mit aktivem Kiosk galt der Lock Task in 3 von 6 Neustarts erst nach 20–25 s, weil die
+Kiosk-Fläche ihren Zustand auf dem Strang hinter der Start-Arbeit las); Details `CHANGELOG.md` „1.1.9“ und „Umsetzung in
+1.1.9“ unten. Die Fläche liest jetzt auf einem eigenen Lesefaden und heftet sofort an (Freigabeliste und Merkmale stehen
+als DPM-Richtlinie über den Neustart); ein Vorlauf beim Prozessstart zeigt sie gleich, auch wenn eine andere Activity vorn
+lag; im Direktstart holen Prozessanker, Admin-/Richtlinien-Empfänger und Fläche den wartenden Start vor ihrem ersten
+Einreihen nach (Nebenbefund „schon früh gezählt“ fehlte im Boot-Weg). Kein neuer Umfang, kein neues Recht, Manifest
+unverändert. **Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 10 (Bestätigung) am Ende des
+Berichts.
+
+**Version 1.1.8** (versionCode 40; Update-Probe 1.1.8-probe, vc 41, am Emulator geprüft im Feature-Test 9 – U-B1,
+Bremse und U-B2 bestätigt, neuer vorbestehender Befund V-B1, behoben in 1.1.9): **Rückschritt aus
 1.1.7 behoben** (Emulator-Feature-Test 8, `GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 8 (1.1.7, Bestätigung)“,
 U-B1 hoch: „Home“ im Kiosk startete den Startbildschirm-Alias in einer Endlosschleife, weil er sich in `onCreate` schloss
 und Android einen beendeten Startbildschirm sofort neu startet), dazu U-B2 (Notruf-Knopf im Lock Task abgefangen);
@@ -9,8 +21,8 @@ Startbildschirm-Activity – genau eine Activity in einer Aufgabe (`type=home`);
 schließt sich nie bei aktivem Kiosk und beim Beenden erst nach gelöstem Lock Task **und** zurückgenommenem Alias. Bremse
 gegen Startschleifen (10 neue Instanzen in 10 s ⇒ Notausgang, ehrlich gemeldet), der Wachhund zählt den Prozessstart
 früh. Der Notruf-Knopf öffnet die Notruf-Wahl des Systems, deren Paket (nur dieses) in der Lock-Task-Freigabeliste
-steht. Kein neues Recht, `<queries>` um die Notruf-Wahl ergänzt. **Nicht** am Emulator nachgeprüft – Prüfanweisungen
-für den Feature-Test 9 (Bestätigung) am Ende des Berichts. **1.1.7 nicht freigeben.**
+steht. Kein neues Recht, `<queries>` um die Notruf-Wahl ergänzt. Am Emulator bestätigt im Feature-Test 9. **1.1.7 nicht
+freigeben.**
 
 **Version 1.1.7** (versionCode 39; Update-Probe 1.1.7-probe, vc 40, am Emulator geprüft im Feature-Test 8 – **mit
 Rückschritt U-B1**, behoben in 1.1.8): Befund des
@@ -302,6 +314,39 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befund Emulator-Feature-Test 9 (V-B1) – Version 1.1.9 – 26.10.2026 (Umsetzung in 1.1.9)
+
+- Feature-Test 9 (1.1.8, vc 40, Bestätigung): U-B1 behoben (HOME im Kiosk ohne Schleife, ≈ 350 Drücke, `neu` 1,
+  `rapid` 0), Bremse und Wachhund (W-1…W-3), U-B2 (Notruf-Wahl, N-1…N-4) und die Rückschritt-Proben bestätigt. Neu
+  **V-B1 (mittel, Funktion/Sicherheit, vorbestehend):** nach einem Neustart mit aktivem Kiosk stand die Fläche sofort vorn,
+  der Lock Task galt in 3 von 6 Neustarts aber erst nach 20,5 / 21,9 / 25,3 s (`NONE`, Settings per `am start` 16 s
+  vorn); Nebenbeobachtung: „Wachhund: Prozessstart schon früh gezählt“ fehlte in den Boot-Läufen.
+- **V-B1 Ursache:** `KioskActivity.zustandLesen` las auf dem einen Strang. Im Direktstart wartet der Start der
+  Application auf `ACTION_USER_UNLOCKED`; kam der Broadcast vor dem `onResume` der Fläche, stand die Start-Arbeit
+  (Protokollkette ≈ 9,7 s am Emulator, Selbsttest, Betriebsstart mit Wächterlauf) vor dem Lesen – angeheftet erst
+  0,13–0,22 s nach „Betriebsstart (Dienststart): fertig“; kam die Fläche zuerst, nach ≈ 2 s. Ebenso nach einem
+  Prozess-Tod (K-4, ≈ 5 s).
+- **V-B1 Fix:** `Kiosklesefaden`/`Kiosklesung` (`:app`): Lesen von `zustand/kiosk.json` auf einem eigenen Faden (nie
+  Strang, nie Hauptfaden; nur lesend, eigene `KioskSpeicher`-Instanz, `DatenOrte.kiosk`), Anheften gleich danach auf dem
+  Hauptfaden; K-02 schon nach dem ersten Lesefehler vorläufig fail-closed; nie anheften während eines laufenden Schlusses.
+  Freigabeliste und Merkmale stehen als DPM-Richtlinie `lockTask` über den Neustart (Beleg Feature-Test 9: `LOCKED` vor
+  dem Betriebsstart) – der schnelle Pfad setzt nichts, der Kioskpfad setzt beides beim Betriebsstart wie bisher; das Log
+  nennt beim Anheften Zeit, Strenge und die gesetzten Merkmale (`LockTask.merkmaleGesetzt`). Vorlauf beim Prozessstart
+  (`Kiosklesefaden.vorlauf` aus `VigilApplication.starten`): bei aktivem Kiosk die Fläche sofort zeigen.
+- **Nebenbefund Ursache und Fix:** der Prozessanker wird nach der Entsperrung vor `ACTION_USER_UNLOCKED` gebunden; seine
+  Signale standen vor der Startroutine und fanden keine Leser (bei Kiosk aus fehlte der Wachhund-Zählschritt des
+  Boot-Starts). `Direktstart.nachholen`: Prozessanker, Device-Admin-/Richtlinien-Empfänger und Kiosk-Fläche holen den
+  wartenden Start vor dem ersten Einreihen nach (genau einmal; gesperrt ohne Wirkung).
+- Grenzen: vor der ersten Entsperrung läuft keine Activity von Vigil (Sperrbildschirm bzw. Androids `FallbackHome`);
+  fehlte die Lock-Task-Freigabe nach dem Neustart, bliebe es beim Weg über den Betriebsstart.
+- Tests: app `FeatureTestNeunModellTest` (Modell mit virtueller Uhr, 2 000 zufällige Reihenfolgen; 1.1.8-Verdrahtung
+  rot), `FeatureTestNeunFlaecheTest` (Robolectric, hängender Strang, verzögerte Datei, Prozess-Tod, Vorlauf, K-02,
+  Direktstart, Beenden; mit dem `KioskActivity` von 1.1.8 9 von 12 rot), `KioskActivityTest` (Test „nicht anheften,
+  solange der Strang hängt“ umgekehrt); laufzeit `DirektstartTest` (`nachholen`, Reihenfolge Startroutine vor den
+  Signalen – mit 1.1.8 rot); pruefung-architektur `DirektstartRegelnTest`. Kiosk-Tests aus 1.1.7/1.1.8 grün.
+- Kein neues Recht, kein Netzwerkcode, keine neuen Daten, keine neuen Texte, Manifest unverändert.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.9“ (Feature-Test 10, Bestätigung).
 
 ### Befunde Emulator-Feature-Test 8 (U-B1 Rückschritt, U-B2) – Version 1.1.8 – 26.10.2026 (Umsetzung in 1.1.8)
 
