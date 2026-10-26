@@ -58,4 +58,41 @@ object Rechtenamen {
 
     /** Der Name eines Rechts (`android.permission.CAMERA` oder `CAMERA`); unbekannt ⇒ der Kurzname. */
     fun von(recht: String): String = AppBewerter.kurz(recht).let { NAMEN[it] ?: it }
+
+    /**
+     * **Feature-Test 4 (1.1.4): eine feste Reihenfolge – nach Kennung.** Die Namen der Rechte [rechte] (Kennungen, mit
+     * oder ohne `android.permission.`), sortiert nach ihrem Kurznamen: `CAMERA` < `POST_NOTIFICATIONS` <
+     * `RECORD_AUDIO` ⇒ „Kamera, Benachrichtigungen, Mikrofon“, englisch „Camera, Notifications, Microphone“ – in jeder
+     * Sprache dieselbe Folge, wie der Knopf „Rechte zurückgeben“ der Seite Apps. Bis 1.1.3 sortierte der Kern-Text nach
+     * dem deutschen Namen („Benachrichtigungen, Kamera, Mikrofon“), die umgeschriebene Altform behielt die gespeicherte
+     * Folge der Kennungen – im Wochenbericht standen so zwei Zeilen („(2×)“) für denselben Sachverhalt.
+     */
+    fun namen(rechte: Collection<String>): List<String> =
+        rechte.map(AppBewerter::kurz).distinct().sorted().map { NAMEN[it] ?: it }
+
+    /**
+     * Die Liste einer Zeile „Rechte entzogen: p (…)“ in der heutigen Form ([namen]): jedes Element – Kennung wie bis
+     * 1.1.2 („CAMERA“) oder Name wie seit 1.1.3 („Kamera“) – als Name, nach Kennung sortiert. So laufen alle Formen
+     * desselben Sachverhalts im Wochenbericht in **einer** Zeile zusammen (`Wochenberichte`), und die Oberfläche zeigt
+     * ältere Zeilen in derselben Folge (`Kernaltform`). Ein Element, das weder Kennung noch bekannter Name ist (etwa
+     * „5 Rechte“), lässt die Zeile unverändert – nie ein falscher Text.
+     */
+    fun einheitlich(text: String): String {
+        if (PRAEFIX !in text) return text
+        return LISTE.replace(text) { m ->
+            val kennungen = m.groupValues[2].split(", ").map { t -> KURZ[t] ?: t.takeIf(KENNUNG::matches) }
+            if (kennungen.any { it == null }) {
+                m.value
+            } else {
+                m.groupValues[1] + namen(kennungen.filterNotNull()).joinToString() + ")"
+            }
+        }
+    }
+
+    private const val PRAEFIX = "Rechte entzogen: "
+    private val LISTE = Regex("""(Rechte entzogen: \S+ \()([^()]+)\)""")
+    private val KENNUNG = Regex("[A-Z][A-Z0-9_]*")
+
+    /** Rückweg Name → Kurzname (die Namen sind eindeutig, `AppWaechterTest`). */
+    private val KURZ: Map<String, String> by lazy { NAMEN.entries.associate { (k, v) -> v to k } }
 }

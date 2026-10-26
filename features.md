@@ -244,8 +244,9 @@ mit eigener Ereignisart statt `KENNUNG_GEAENDERT`) und **F4** um die Kamera erg�
 Alle sechs Funktionen am Emulator geprüft im Feature-Test 1 (`docs/GERAETETEST-EMULATOR-2026-10-25.md`); dessen
 Befunde (I-1…I-5, B-1…B-7) sind in 1.1.1 behoben (`CHANGELOG.md` „1.1.1“) und im Feature-Test 2 bestätigt; dessen
 Befunde (J-1…J-3) sind in 1.1.2 behoben (`CHANGELOG.md` „1.1.2“) und im Feature-Test 3 bestätigt; dessen Befunde
-(K-1…K-3) sind in 1.1.3 behoben (`CHANGELOG.md` „1.1.3“), der Feature-Test 4 steht aus. Der Status „Emulatortest offen“
-unten heißt deshalb: Feature-Tests 1 bis 3 bestanden mit Befunden, Nachprüfung offen.
+(K-1…K-3) sind in 1.1.3 behoben (`CHANGELOG.md` „1.1.3“) und im Feature-Test 4 bestätigt; dessen Befund L-B1 und die
+Beobachtungen sind in 1.1.4 umgesetzt (`CHANGELOG.md` „1.1.4“), der Feature-Test 5 steht aus. Der Status
+„Emulatortest offen“ unten heißt deshalb: Feature-Tests 1 bis 4 bestanden mit Befunden, Nachprüfung offen.
 
 | Bereich | Funktion | Status |
 |---|---|---|

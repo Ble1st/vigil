@@ -70,6 +70,6 @@
     <!-- Delete log (E-108) -->
     <string name="prot_loeschen">Delete log</string>
     <string name="prot_loeschen_titel">Delete the log?</string>
-    <string name="prot_loeschen_text">All entries are deleted permanently – including archived chains. This cannot be undone. The next entry starts a new chain.</string>
+    <string name="prot_loeschen_text">All entries are deleted permanently – including archived chains. This cannot be undone. The new chain starts with a note about the deletion (number of entries, last entry number, check value – no contents). You will then be asked for your PIN.</string>
     <string name="prot_loeschen_ja">Delete permanently</string>
 </resources>

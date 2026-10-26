@@ -61,6 +61,35 @@ class ExportpruefungTest {
         assertEquals(1L to 7L, b.ersteN to b.letzteN)
     }
 
+    /**
+     * **Feature-Test 4 (1.1.4):** nach „Protokoll löschen“ beginnt die heutige Kette mit dem Löschvermerk. Ein Export
+     * von vorher ist dann nicht „abweichend ab 1“, sondern „vor der Löschung“ – und passt genau zum Vermerk, wenn er
+     * bis zur letzten gelöschten Zeile reicht (Laufnummer und Kopf-Hash). Ein Export von danach ist wie immer Teil der
+     * Kette.
+     */
+    @Test
+    fun `Export vor Protokoll loeschen - passt zum Neubeginn statt abweichend`() {
+        val w = Welt(schluessel)
+        w.schreiben(5)
+        val frueh = w.export()
+        w.schreiben(3)
+        val voll = w.export()
+        val bestand = Neubeginn.bestand(w.datei.zeilen(), w.datei.kopf(), 0, listOf(Neubeginn.SPERRVERLAUF))
+        w.datei.inhalt.clear()
+        w.datei.gespeicherterKopf = null
+        check(w.schreiber.eintragen(Neubeginn.eintrag(Neubeginn.text(bestand), 2_000L, 20L)).isSuccess)
+        w.schreiben(2)
+        assertEquals(Praefixbefund.AusVorkette(8, passt = true), pruefen(voll, w).praefix)
+        assertEquals(Praefixbefund.AusVorkette(5, passt = false), pruefen(frueh, w).praefix)
+        assertEquals(Exporturteil.INTAKT, pruefen(voll, w).urteil)
+        assertEquals(Praefixbefund.Teil(3), pruefen(w.export(), w).praefix)
+        // Der Vermerk selbst: Zahlen und Hash, keine Inhalte der gelöschten Zeilen.
+        val vermerk = Kette.lesen(w.datei.inhalt.first())!!
+        assertEquals(8L, Neubeginn.letzteN(vermerk))
+        assertFalse("Zeile 1" in vermerk.inhalt)
+        assertTrue(vermerk.inhalt.endsWith("archivierte Ketten 0) – mit gelöscht: Sperrverlauf"), vermerk.inhalt)
+    }
+
     @Test
     fun `fremder oder alter Schluessel - Signatur passt nicht, Kette nur verkettet geprueft`() {
         val w = Welt(schluessel)

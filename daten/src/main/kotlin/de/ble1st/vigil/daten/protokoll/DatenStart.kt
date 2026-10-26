@@ -10,6 +10,7 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.Neubeginn
 
 /**
  * Ergebnis von [DatenStart.pruefen].
@@ -38,7 +39,9 @@ data class Startbericht(
  * Startroutine des Protokolls (Plan §2.7, §4.4; E-35), einmal beim Prozessstart vor dem ersten Eintrag:
  *
  * 1. Unterbrochenen Übergang abschließen (archivieren/loeschen, Bugfind M4) – **bevor** die Kette geprüft wird,
- *    sonst entstünde aus dem halb vollzogenen Schritt ein dauerhafter falscher Bruch.
+ *    sonst entstünde aus dem halb vollzogenen Schritt ein dauerhafter falscher Bruch. **Feature-Test 4 (1.1.4):** fehlt
+ *    nach „Protokoll löschen“ noch der Löschvermerk als erste Zeile (Prozessende dazwischen, Schlüssel rechnete
+ *    nicht), wird er jetzt geschrieben – nur in eine leere Datei (sonst wäre er nicht mehr die erste Zeile).
  * 2. Kette prüfen, **bevor** etwas angefasst wird (sonst verschwände der Abbruch spurlos).
  * 3. Bei `Abbruch`: unvollständiges Ende bereinigen, Kopf nachziehen (Zeile ohne Kopf), neu prüfen und den
  *    Abbruch als Wächterzustand ins Protokoll schreiben („als ABBRUCH vermerkt“) – Warnung, keine Manipulation.
@@ -50,6 +53,7 @@ class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
 
     fun pruefen(): Startbericht {
         val uebergang = runCatching { datei.uebergangAbschliessen() }.getOrNull()
+        runCatching { loeschvermerkNachholen() }
         val vorher = protokoll.pruefen()
         if (vorher !is Kettenbefund.Abbruch) return bericht(vorher, vorher, null, false).copy(uebergang = uebergang)
         val ende = runCatching { datei.endeBereinigen() }.getOrNull()
@@ -63,6 +67,18 @@ class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
         val vermerkt = protokoll.eintragen(Eintraege.waechter(zustand)).isSuccess
         return bericht(vorher, nachher, ende, nachgezogen)
             .copy(vermerk = zustand.takeIf { vermerkt }, uebergang = uebergang)
+    }
+
+    /** Feature-Test 4 (1.1.4): offener Löschvermerk ⇒ erste Zeile der neuen Kette; danach (oder zu spät) Marker weg. */
+    private fun loeschvermerkNachholen() {
+        val vermerk = datei.offenerVermerk() ?: return
+        if (!datei.leer()) {
+            datei.vermerkErledigt()
+            return
+        }
+        if (protokoll.eintragen(Neubeginn.eintrag(vermerk, uhr.wandMs(), uhr.laufMs())).isSuccess) {
+            datei.vermerkErledigt()
+        }
     }
 
     private fun kopfNachziehen(): Boolean {

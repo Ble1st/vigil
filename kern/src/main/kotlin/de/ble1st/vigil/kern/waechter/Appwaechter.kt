@@ -377,6 +377,10 @@ internal object Appnamen {
 
     fun liste(namen: Collection<String>, einheit: String = "Pakete"): String =
         if (namen.size <= MAX) namen.sorted().joinToString() else "${namen.size} $einheit"
+
+    /** Wie [liste], aber in der gegebenen Folge (Rechte nach Kennung, [Rechtenamen.namen], Feature-Test 4). */
+    fun folge(namen: List<String>, einheit: String): String =
+        if (namen.size <= MAX) namen.joinToString() else "${namen.size} $einheit"
 }
 
 /** Gespeichertes Merkmal einer App: gemeldete Befunde und angeforderte gefährliche Rechte (`g=…|r=…`). */
@@ -439,10 +443,12 @@ class BerechtigungsWaechter(
     }
 
     private fun behandeln(a: App, offen: Set<String>): Boolean {
-        // K-1 (Feature-Test 3, 1.1.3): die Rechte mit ihrem Namen („Kamera“), nicht als Kennung („CAMERA“).
-        val rechte = offen.map(Rechtenamen::von).sorted().joinToString()
+        // K-1 (Feature-Test 3, 1.1.3): die Rechte mit ihrem Namen („Kamera“), nicht als Kennung („CAMERA“);
+        // Feature-Test 4 (1.1.4): in fester Folge nach Kennung, in Zeile und Mitteilung gleich.
+        val namen = Rechtenamen.namen(offen)
+        val rechte = namen.joinToString()
         // Protokoll: Paketname und Rechte (höchstens drei, sonst die Zahl) – nie der Anzeigename der App.
-        val kurz = Appnamen.liste(offen.map(Rechtenamen::von), "Rechte")
+        val kurz = Appnamen.folge(namen, "Rechte")
         return when (val e = runCatching { entziehen(a.paket, offen) }.getOrNull()) {
             is Ergebnis.Ausgefuehrt -> {
                 u.zustand(waechter, "Rechte entzogen: ${a.paket} ($kurz)")

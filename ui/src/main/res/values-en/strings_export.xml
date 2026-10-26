@@ -62,6 +62,9 @@
     <string name="ex_p_teil">Export is part of today’s chain up to entry %1$d</string>
     <string name="ex_p_abweichend">deviating from entry %1$d (%2$s)</string>
     <string name="ex_p_vorher">precedes today’s chain (truncated), up to entry %1$d</string>
+    <!-- Feature test 4 (1.1.4): today's chain starts with the deletion note of "Delete log". -->
+    <string name="ex_p_vor_loeschung_passt">comes from the chain before “Delete log” – up to entry %1$d, the last entry matches the deletion note</string>
+    <string name="ex_p_vor_loeschung">comes from a chain before “Delete log” – up to entry %1$d (not up to the last deleted entry)</string>
     <string name="ex_zeilen">Entries (entry numbers)</string>
     <string name="ex_erstellt">Created</string>
     <plurals name="ex_archiv_wert">

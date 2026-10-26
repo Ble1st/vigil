@@ -179,10 +179,11 @@ class AppWaechterTest {
         )
         welt.guard.laufen()
         val zeile = welt.w.zustaende().single()
-        assertEquals("Rechte entzogen: org.sideload (Benachrichtigungen, Kamera, Mikrofon)", zeile)
+        // Feature-Test 4 (1.1.4): in fester Folge nach Kennung (CAMERA < POST_NOTIFICATIONS < RECORD_AUDIO).
+        assertEquals("Rechte entzogen: org.sideload (Kamera, Benachrichtigungen, Mikrofon)", zeile)
         assertEquals(
             "Vigil hat der auffälligen App „Taschenlampe“ gefährliche Rechte entzogen bzw. gesperrt " +
-                "(Benachrichtigungen, Kamera, Mikrofon).",
+                "(Kamera, Benachrichtigungen, Mikrofon).",
             welt.mitteilungen.single().text,
         )
         assertEquals("Kamera", Rechtenamen.von(KAMERA))
@@ -191,6 +192,37 @@ class AppWaechterTest {
         assertEquals("BODY_SENSORS_WRIST_TEMPERATURE", Rechtenamen.von(unbekannt))
         assertTrue(Rechtenamen.NAMEN.values.none { ", " in it || "(" in it || ")" in it })
         assertEquals(Rechtenamen.NAMEN.size, Rechtenamen.NAMEN.values.toSet().size)
+    }
+
+    /**
+     * **Feature-Test 4 (1.1.4), Beobachtung Wochenbericht:** „Rechte entzogen: …lauscher (Notifications, Camera,
+     * Microphone) (2×)“ und „… (Camera, Notifications, Microphone) (2×)“ – derselbe Sachverhalt in zwei Zeilen, nur
+     * die Folge der Namen unterschied die Rohtexte (Kern-Text 1.1.3 nach deutschem Namen, Altform 1.1.2 nach der
+     * gespeicherten Kennung). Jetzt eine Folge (nach Kennung) für jede Form, in jeder Reihenfolge der Eingabe.
+     */
+    @Test
+    fun `Feature-Test 4 - Rechte in fester Folge nach Kennung, jede gespeicherte Form gleich`() {
+        val heute = "Rechte entzogen: p (Kamera, Benachrichtigungen, Mikrofon)"
+        listOf(
+            "Rechte entzogen: p (CAMERA, POST_NOTIFICATIONS, RECORD_AUDIO)",
+            "Rechte entzogen: p (RECORD_AUDIO, CAMERA, POST_NOTIFICATIONS)",
+            "Rechte entzogen: p (Benachrichtigungen, Kamera, Mikrofon)",
+            "Rechte entzogen: p (Mikrofon, CAMERA, Benachrichtigungen)",
+            heute,
+        ).forEach { assertEquals(heute, Rechtenamen.einheitlich(it), it) }
+        assertEquals(
+            listOf("Kamera", "Benachrichtigungen", "Mikrofon"),
+            Rechtenamen.namen(listOf(MIKRO, "android.permission.POST_NOTIFICATIONS", KAMERA, KAMERA)),
+        )
+        // Unverändert: Zahl statt Liste, Fremdes, andere Zeilen; ein Recht ohne Namen bleibt Kennung (sortiert mit).
+        listOf(
+            "Rechte entzogen: p (4 Rechte)", "Rechte entzogen: p (Kamera, irgendwas)", "Rechte nicht entzogen: p – []",
+            "Neustart (Startzähler 1 → 2): sauber heruntergefahren",
+        ).forEach { assertEquals(it, Rechtenamen.einheitlich(it)) }
+        assertEquals(
+            "Rechte entzogen: p (BODY_SENSORS_WRIST_TEMPERATURE, Kamera)",
+            Rechtenamen.einheitlich("Rechte entzogen: p (Kamera, BODY_SENSORS_WRIST_TEMPERATURE)"),
+        )
     }
 
     /**

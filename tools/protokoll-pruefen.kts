@@ -59,6 +59,11 @@ import kotlin.system.exitProcess
  *   Werkzeug ihn und – bei einem ZIP-Export – prüft das mitgelieferte Archiv `archiv/<name>` auf dieselbe Weise
  *   (SHA-256-Kette, letzter Hash gegen den Vermerk). Diese Archiv-Hinweise ändern den Befund und den Exit-Code
  *   **nicht**: die alte Kette ist „unprüfbar archiviert“ (kein Schlüssel für ihre Signaturen/MACs).
+ * * **Löschvermerk (Feature-Test 4, 1.1.4):** Nach „Protokoll löschen“ beginnt die neue Kette mit einer Zeile Typ
+ *   SICHERHEIT „Protokoll gelöscht (vorherige Kette: Zeilen n, letzte Laufnummer x, Kopf-Hash h, archivierte Ketten
+ *   k)[ – mit gelöscht: …]“ – nur Zahlen und der Hash, keine Inhalte. Das Werkzeug meldet ihn als Hinweis (Befund und
+ *   Exit-Code unverändert); „Kopf-Hash“ ist der Hash, den ein früherer Export als Kopf (`kopf.json`) trägt – die
+ *   Kopfzeile der Ausgabe nennt ihn dafür mit.
  *
  * Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… <export.zip | protokoll.jsonl>
  * Selbsttest mit den Fixtures: tools/testdaten/protokoll/README.md (`tools/protokoll-pruefen-selbsttest.sh`).
@@ -75,6 +80,10 @@ val HEX64 = Regex("[0-9a-f]{64}")
 val WECHSEL_PRAEFIX = "Protokollschlüssel neu angelegt (E-38, mit PIN und Bestätigungswort)"
 val WECHSEL_HASH = Regex("""letzter Hash ([0-9a-f]{64})""")
 val WECHSEL_ARCHIV = Regex("""archiviert als (\S+) """)
+val LOESCH_PRAEFIX = "Protokoll gelöscht ("
+val LOESCH_LETZTE = Regex("""letzte Laufnummer (\d+)""")
+val LOESCH_HASH = Regex("""Kopf-Hash ([0-9a-f]{64})""")
+val LOESCH_MIT = Regex(""" – mit gelöscht: (.+)$""")
 val JSON = Json
 
 /** Eine gelesene Kettenzeile (Felder wie `Kettenzeile`): [sig] oder [mac] ist gesetzt, nie beide. */
@@ -636,7 +645,10 @@ val zeilen = eingabe.zeilen
 val kopf = eingabe.kopf
 val roh = zeilen.dropLastWhile { it.isEmpty() }
 val gelesen = roh.mapNotNull { zeileLesen(it) }
-println("protokoll-pruefen: $pfad – ${roh.size} Zeilen" + (kopf?.let { ", Kopf n=${it.first}" } ?: ", ohne Kopf"))
+println(
+    "protokoll-pruefen: $pfad – ${roh.size} Zeilen" +
+        (kopf?.let { ", Kopf n=${it.first}, Kopf-Hash ${it.second}" } ?: ", ohne Kopf"),
+)
 println(
     "Format: ${gelesen.count { it.sig != null }} Zeilen mit sig (ECDSA), " +
         "${gelesen.count { it.mac != null }} Zeilen mit mac (Alt, vor E-45)" +
@@ -646,6 +658,14 @@ gelesen.filter { it.typ == "KUERZUNG" }.forEach {
     vermerk(it.inhalt)?.let { v ->
         println("Kürzung: Zeilen ${v.von}–${v.bis} entfernt (${v.anzahl} Zeilen), letzter Hash ${v.letzterHash}")
     }
+}
+// Feature-Test 4 (1.1.4): Löschvermerk nach „Protokoll löschen“ (nur Hinweis, Befund unverändert).
+gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(LOESCH_PRAEFIX) }.forEach { z ->
+    val letzteN = LOESCH_LETZTE.find(z.inhalt)?.groupValues?.get(1) ?: "?"
+    val kopfHash = LOESCH_HASH.find(z.inhalt)?.groupValues?.get(1) ?: "?"
+    val mit = LOESCH_MIT.find(z.inhalt)?.groupValues?.get(1)?.let { "; mit gelöscht: $it" } ?: ""
+    val ort = if (z.n == 1L) "" else " (nicht am Anfang der Kette)"
+    println("Löschvermerk in Zeile n=${z.n}$ort: vorherige Kette bis Laufnummer $letzteN, Kopf-Hash $kopfHash$mit")
 }
 // Migration (E-38/E-45): Schlüsselwechsel-Vermerke und – bei ZIP – das mitgelieferte Archiv (nur Hinweise).
 gelesen.filter { it.typ == "SICHERHEIT" && it.inhalt.startsWith(WECHSEL_PRAEFIX) }.forEach { z ->

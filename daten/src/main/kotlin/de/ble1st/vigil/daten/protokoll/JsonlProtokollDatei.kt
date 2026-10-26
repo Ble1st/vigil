@@ -234,19 +234,42 @@ class JsonlProtokollDatei internal constructor(
      * **E-108:** Löscht Protokoll, Kopf und archivierte Ketten (E-38) endgültig (Nutzerfunktion „Protokoll
      * löschen“, DSGVO Art. 17). Danach ist die Datei leer – die nächste Zeile beginnt eine neue Kette.
      * Crash-atomar über einen Marker (Bugfind M4), siehe [archivieren].
+     *
+     * **Feature-Test 4 (1.1.4):** [vermerk] (der Löschvermerk, `kern/protokoll/Neubeginn`) steht schon im Marker,
+     * **bevor** etwas gelöscht wird (`loeschen:<vermerk>`), danach als „Vermerk offen“ (`vermerk:<vermerk>`), bis der
+     * Aufrufer ihn als erste Zeile der neuen Kette geschrieben hat ([vermerkErledigt]). Endet der Prozess dazwischen,
+     * schließt [uebergangAbschliessen] die Löschung ab und `DatenStart` schreibt den Vermerk nach ([offenerVermerk]) –
+     * eine Löschung bleibt so nie ohne Spur.
      */
     @Synchronized
-    fun loeschen(): Result<Unit> = runCatching {
-        markerDatei.schreiben(markerText(MARKER_LOESCHEN)).getOrThrow()
+    fun loeschen(vermerk: String? = null): Result<Unit> = runCatching {
+        require(vermerk == null || '\n' !in vermerk) { "Vermerk mit Zeilenumbruch" }
+        markerDatei.schreiben(markerText(MARKER_LOESCHEN, vermerk)).getOrThrow()
         dateienLoeschen()
-        markerLoeschen()
+        if (vermerk == null) {
+            markerLoeschen()
+        } else {
+            markerDatei.schreiben(markerText(MARKER_VERMERK, vermerk)).getOrThrow()
+        }
         gezaehlt = 0
         gezaehltBei = -1L
     }
 
+    /** Feature-Test 4 (1.1.4): der Löschvermerk, der als erste Zeile der neuen Kette noch fehlt, sonst `null`. */
+    @Synchronized
+    fun offenerVermerk(): String? = markerDatei.lesen()?.let { String(it, Charsets.UTF_8) }
+        ?.takeIf { it.startsWith("$MARKER_VERMERK:") }?.removePrefix("$MARKER_VERMERK:")
+
+    /** Der Löschvermerk steht in der neuen Kette (oder kann nicht mehr ihre erste Zeile werden): Marker entfernen. */
+    @Synchronized
+    fun vermerkErledigt() {
+        if (offenerVermerk() != null) markerLoeschen()
+    }
+
     /**
      * Schließt einen durch Stromausfall unterbrochenen Übergang ab (Bugfind M4): Marker `archivieren:<name>`
-     * oder `loeschen`. Liefert eine Beschreibung des Abschlusses oder `null`, wenn kein Marker vorliegt.
+     * oder `loeschen` (seit 1.1.4 auch `loeschen:<vermerk>`). Liefert eine Beschreibung des Abschlusses oder `null`,
+     * wenn kein Marker vorliegt bzw. nur noch der Löschvermerk offen ist ([offenerVermerk]).
      * Wirft bei Ein-/Ausgabefehlern; ein unlesbarer Marker wird entfernt (vor dem ersten Schritt geschrieben ⇒
      * nichts verschoben oder gelöscht).
      */
@@ -272,6 +295,16 @@ class JsonlProtokollDatei internal constructor(
                 gezaehltBei = -1L
                 "unterbrochene Löschung abgeschlossen"
             }
+            // Feature-Test 4 (1.1.4): Löschung mit Vermerk – abschließen, der Vermerk bleibt offen (DatenStart).
+            text.startsWith("$MARKER_LOESCHEN:") -> {
+                dateienLoeschen()
+                markerDatei.schreiben(markerText(MARKER_VERMERK, text.removePrefix("$MARKER_LOESCHEN:"))).getOrThrow()
+                gezaehlt = 0
+                gezaehltBei = -1L
+                "unterbrochene Löschung abgeschlossen (Löschvermerk folgt)"
+            }
+            // Gelöscht, nur der Vermerk fehlt noch – das holt DatenStart nach ([offenerVermerk]).
+            text.startsWith("$MARKER_VERMERK:") -> null
             else -> {
                 markerLoeschen()
                 "unlesbarer Übergangs-Marker entfernt (nichts zu tun)"
@@ -354,6 +387,9 @@ class JsonlProtokollDatei internal constructor(
         const val MARKER: String = ".uebergang"
         const val MARKER_ARCHIVIEREN: String = "archivieren"
         const val MARKER_LOESCHEN: String = "loeschen"
+
+        /** Feature-Test 4 (1.1.4): gelöscht, der Löschvermerk fehlt noch als erste Zeile (`vermerk:<text>`). */
+        const val MARKER_VERMERK: String = "vermerk"
 
         private val NAME = Regex("[A-Za-z0-9_-]{1,64}")
 

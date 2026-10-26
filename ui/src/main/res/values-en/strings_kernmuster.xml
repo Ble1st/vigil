@@ -247,6 +247,14 @@
     <string name="km_kw_schluessel">key does not compute</string>
     <string name="km_dns_zurueck">Private DNS “%1$s” reset – the network did not validate (previous state restored)</string>
     <string name="km_melder_eingeschraenkt">Notifications restricted: %1$s</string>
+    <!-- Feature test 4 (1.1.4): deletion note after "Delete log" and debug failure. -->
+    <string name="km_lv_vermerk">Log deleted (previous chain: entries %1$s, last entry number %2$s, head hash %3$s, archived chains %4$s)</string>
+    <string name="km_lv_unlesbar">Log deleted (previous chain not readable)</string>
+    <string name="km_lv_mit">also deleted: %1$s</string>
+    <string name="km_lv_netzprotokoll">network log</string>
+    <string name="km_lv_netzverkehr">“Network traffic” analysis</string>
+    <string name="km_lv_sperrverlauf">lock history</string>
+    <string name="km_debug_ausfall">Debug: provoked failure (ausfall_test, E-84)</string>
     <string name="km_melder_kanal_fehlt">channel “%1$s” missing</string>
     <string name="km_melder_stumm">channel “%1$s” muted</string>
     <string name="km_melder_herab">channel “%1$s” downgraded</string>

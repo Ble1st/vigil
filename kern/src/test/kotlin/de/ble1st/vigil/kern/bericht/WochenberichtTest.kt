@@ -97,6 +97,37 @@ class WochenberichtTest {
     }
 
     /**
+     * **Feature-Test 4 (1.1.4):** „Permissions revoked: …lauscher (Notifications, Camera, Microphone) (2×)“ und
+     * „… (Camera, Notifications, Microphone) (2×)“ standen als zwei Zeilen im Bericht – Kern-Text 1.1.3 (Namen nach
+     * deutschem Namen) und gespeicherte Altform 1.1.2 (Kennungen). Derselbe Sachverhalt zählt jetzt in **einer** Zeile.
+     */
+    @Test
+    fun `Feature-Test 4 - Rechte entzogen in jeder gespeicherten Form ist eine Hinweiszeile`() {
+        val p = "de.ble1st.vigil.testapp.lauscher"
+        val texte = listOf(
+            "Rechte entzogen: $p (CAMERA, POST_NOTIFICATIONS, RECORD_AUDIO)",
+            "Rechte entzogen: $p (CAMERA, POST_NOTIFICATIONS, RECORD_AUDIO)",
+            "Rechte entzogen: $p (Benachrichtigungen, Kamera, Mikrofon)",
+            "Rechte entzogen: $p (Kamera, Benachrichtigungen, Mikrofon)",
+        )
+        val zeilen = kette(
+            texte.mapIndexed { i, t ->
+                Eintraege.waechter(Waechterbefund("Berechtigungs-Wächter", Befundart.ZUSTAND, t, jetzt - 100 - i, 1))
+            },
+        )
+        val b = Wochenberichte.erstellen(zeilen, fakten())
+        assertEquals(
+            listOf(
+                Hinweisgruppe(
+                    "Berechtigungs-Wächter (Zustand)", "Rechte entzogen: $p (Kamera, Benachrichtigungen, Mikrofon)", 4,
+                ),
+            ),
+            b.hinweise,
+        )
+        assertTrue(b.hinweisAbschnitt.endsWith("(Kamera, Benachrichtigungen, Mikrofon) (4×)"), b.hinweisAbschnitt)
+    }
+
+    /**
      * **B-7 (Feature-Test 1, 1.1.1):** die Zählzeile je Art trug den Titel des **letzten** Ereignisses – „Möglicher
      * WLAN-Zwilling: 3“ zählte auch Herabstufungen. Jetzt: gleiche Titel bleiben; nur im App-Namen verschieden ⇒ „…“
      * statt des Namens; sonst die verschiedenen Titel, sortiert und mit „; “ verbunden.

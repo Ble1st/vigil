@@ -62,6 +62,9 @@
     <string name="ex_p_teil">Export ist Teil der heutigen Kette bis Laufnummer %1$d</string>
     <string name="ex_p_abweichend">abweichend ab Laufnummer %1$d (%2$s)</string>
     <string name="ex_p_vorher">liegt vor der heutigen Kette (gekürzt), bis Laufnummer %1$d</string>
+    <!-- Feature-Test 4 (1.1.4): die heutige Kette beginnt mit dem Löschvermerk von „Protokoll löschen“. -->
+    <string name="ex_p_vor_loeschung_passt">stammt aus der Kette vor „Protokoll löschen“ – bis Laufnummer %1$d, die letzte Zeile passt zum Löschvermerk</string>
+    <string name="ex_p_vor_loeschung">stammt aus einer Kette vor „Protokoll löschen“ – bis Laufnummer %1$d (nicht bis zur letzten gelöschten Zeile)</string>
     <string name="ex_zeilen">Zeilen (Laufnummern)</string>
     <string name="ex_erstellt">Erstellt</string>
     <plurals name="ex_archiv_wert">

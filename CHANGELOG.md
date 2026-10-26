@@ -1,5 +1,83 @@
 # Änderungen
 
+## 1.1.4 – Befunde Emulator-Feature-Test 4 26.10.2026 (L-B1) behoben, Startseite beginnt oben, Plakette wächst mit, „Protokoll löschen“ mit Spur (versionCode 36) – 26.10.2026
+
+**Version 1.1.4 (versionCode 36; Update-Probe 1.1.4-probe, vc 37).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 4 (1.1.3)“ (§12 Befund L-B1, §16 Umgebungshinweise und Beobachtungen, §19 Fazit). Jede Ursache im Code
+bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 5 am Ende des Berichts
+(„Umsetzung in 1.1.4“). Teilbericht Netzauswertung ergänzt „Umsetzung in 1.1.4“.
+
+### Beobachtungen und Befund
+
+- **Startseite: Statusbanner fehlte im Abzug (§16, höchste Priorität).** **Befund:** bei bestehendem Ausfall
+  (Boot-Integrität) stand das Banner „Failure / Attention – a watchdog failed. …“ nur einmal im `uiautomator`-Abzug
+  (direkt nach einem Sprachwechsel), in 20 weiteren nicht; „Failure: Boot integrity“ und „To the watchdogs“ waren da.
+  **Ursache (im Code und im Logcat des Testers bestätigt):** Das Banner wurde gezeichnet, lag aber **oberhalb des
+  sichtbaren Bereichs**. Die Startseite scrollte über einen gemerkten Stand (`rememberScrollState` in `VigilSeite`, von
+  der Navigation gespeichert und bei „Zurück“ wiederhergestellt). Das Testwerkzeug wischt die Startseite nach unten, um
+  „Bereiche“ zu erreichen; nach jeder Rückkehr (`go.sh` + `KEYCODE_BACK`) stand sie wieder unten (am Emulator rund
+  125 dp, genau die Höhe des Banners), unter dem Titel gleich „To the watchdogs“. Compose 1.12 legt den Text eines
+  zusammengefassten Knotens in seine Kind-Knoten; außerhalb des sichtbaren Bereichs meldet der Barrierefreiheitsbaum sie
+  als unsichtbar (`AccessibilityNodeInfoDumper: Skipping invisible child … text: Attention – a watchdog failed.;
+  visible: false`, 30× im Mitschnitt, stets dieselben Koordinaten über der Kopfzeile). Nach dem Sprachwechsel war die
+  Aktivität neu und die Seite oben. Für Nutzer und Bildschirmleser dasselbe: nach der Rückkehr war der Ausfall nicht zu
+  sehen. **Fix:** Die Startseite merkt sich ihren Scroll-Stand nicht mehr über die Navigation (`StartSeite`: eigener
+  `ScrollState`, `VigilSeite(scrollZustand = …)`), springt bei jeder Rückkehr in den Vordergrund (`RESUMED`) nach oben
+  und holt sich bei einer neuen Aussage ab Warnung (Banner) nach oben. **Tests:** `FeatureTestVierStartTest` prüft den
+  Baum, den TalkBack und `uiautomator` lesen (`AccessibilityNodeInfo`): Titel und Satz des Banners vorhanden und sichtbar
+  nach dem Laden, nach einer Neuzusammensetzung, nach „nach unten scrollen – andere Seite – zurück“ (mit dem alten
+  Stand rot: genau der Abzug des Testers) und nach einem Sprachwechsel en → de → en. **Referenzbilder neu:**
+  `start_ausfall_hell`, `start_ausfall_dunkel`, `start_ausfall_200` (Banner oben, darunter „Zu den Wächtern“).
+- **L-B1 Ovalplakette schneidet mehrzeiligen Text an (sehr niedrig, Darstellung).** **Ursache:** `StatusBadge` schnitt
+  immer mit `VigilFormen.voll` (Kreisform, Ecken = halbe Höhe) – bei fünf Zeilen lagen die erste und letzte Zeile in den
+  Rundungen. **Fix:** eigene Form `Plakettenform`: einzeilig weiter eine Pille (unverändert), ab dem 1,5-Fachen der
+  einzeiligen Höhe ein abgerundetes Rechteck mit den Ecken von `VigilFormen.mittel` (12 dp) – ohne Zustand, ohne zweiten
+  Durchlauf; gilt für alle Plaketten (auch Boot-Integrität). **Referenzbilder neu:** `plakette_ausfall_200_de`,
+  `plakette_ausfall_200_en` (Wächterseite „Benachrichtigungen“, zwei Kanäle stumm, 200 % Schrift, de fünf, en vier
+  Zeilen). Bestehende Referenzbilder unverändert (einzeilige Plaketten bleiben Pillen).
+- **Zwei Zeilen für denselben Sachverhalt im Wochenbericht.** „Permissions revoked: …lauscher (Notifications, Camera,
+  Microphone) (2×)“ und „… (Camera, Notifications, Microphone) (2×)“. **Ursache:** der Kern-Text 1.1.3 sortierte die
+  Rechte nach deutschem Namen, die Altform 1.1.2 stand in der gespeicherten Folge der Kennungen; der Bericht zählt nach
+  Rohtext. **Fix:** feste Folge **nach Kennung** (`Rechtenamen.namen`: `CAMERA` < `POST_NOTIFICATIONS` <
+  `RECORD_AUDIO` ⇒ „Kamera, Benachrichtigungen, Mikrofon“ / „Camera, Notifications, Microphone“, wie der Knopf
+  „Rechte zurückgeben“) in Zustandszeile und Mitteilung; `Rechtenamen.einheitlich` bringt jede gespeicherte Form
+  (Kennungen, Namen in anderer Folge) in diese Form – im Wochenbericht vor dem Zählen (eine Zeile „(4×)“), in der
+  Anzeige über `Kernaltform`. Gespeicherte ältere Berichte bleiben, wie sie sind. **Tests:** `AppWaechterTest`,
+  `WochenberichtTest`, `FeatureTestVierTest`.
+- **Ausfalltext bei wiederholtem `lauf MELDER` je nach Ausfall-Mitteilung.** **Ursache:** die Probe speicherte
+  „Benachrichtigungen eingeschränkt: …“; scheiterte danach die Ausfall-Mitteilung (Kanal „Warnungen“ stumm), schrieb der
+  Melder den Grund aller offenen Hindernisse darüber, sonst blieb der Probentext. **Fix:** gespeichert (Wächterseite,
+  `gesundheit.json`) wird immer der Grund aller offenen Hindernisse wie beim Posten (`Gesundheit.ausfallWiederholt(w,
+  grund, meldetext)`: Protokollzeile und Ausfall-Mitteilung weiter „Benachrichtigungen eingeschränkt: …“). Gleicher
+  Hindernis-Stand ⇒ gleiche Seite („Failure: channel “Danger” muted (since …)“). **Test:** `MelderAusfallTest`
+  (Gefahr, Warnungen, beide stumm – je zwei Proben; mit dem alten Stand rot).
+- **„Protokoll löschen“ hinterlässt keine Spur (E-108, Bugfind M1).** **Entscheidung:** KONZEPT und PLAN verlangen keine
+  spurlose Löschung (KONZEPT §6.2 Invariante 2: Löschen „nur als direkte Handlung mit frischer PIN und
+  Nutzerentscheidung“; §6.1 Nr. 3 verlangt eine Kette, die Abbruch und Manipulation unterscheidet; PLAN E-8/E-22 betreffen
+  Löschreaktionen des Geräts); STAND (M8 Dl. 1, E-108) und PRIVACY.md beschreiben nur, **was** gelöscht wird; der Bugfind M1 empfahl
+  „hilfsweise Lösch-Vermerk“. **Umsetzung:** die neue Kette beginnt mit dem Löschvermerk (Typ SICHERHEIT, signiert und
+  verkettet, `kern/protokoll/Neubeginn` – der Name meidet „lösch“, Architekturregel E-8/E-22): „Protokoll gelöscht (vorherige Kette: Zeilen n, letzte Laufnummer x,
+  Kopf-Hash h, archivierte Ketten k) – mit gelöscht: Netzprotokoll, Auswertung „Netzverkehr“, Sperrverlauf“ (nur die
+  Ablagen, die Daten hatten) – **keine** Inhalte der alten Zeilen. Crash-fest: der Vermerk steht vor dem Löschen im
+  Übergangs-Marker (`loeschen:<vermerk>` → `vermerk:<vermerk>`), `DatenStart` holt ihn nach (nur als erste Zeile einer
+  leeren Datei). Übersetzung `km_lv_*`; die Seite „Protokoll“ zeigt Sicherheitszeilen jetzt über die Kern-Übersetzung
+  (der Vermerk englisch „Log deleted (previous chain: …)“). Export-Prüfung am Gerät: ein Export von vor der Löschung
+  heißt „stammt aus der Kette vor „Protokoll löschen“ – … passt zum Löschvermerk“ statt „abweichend ab 1“
+  (`Praefixbefund.AusVorkette`). `tools/protokoll-pruefen.sh` meldet „Löschvermerk in Zeile n=1: vorherige Kette bis
+  Laufnummer x, Kopf-Hash h; mit gelöscht: …“ (Hinweis, Befund unverändert) und nennt in der Kopfzeile den Kopf-Hash
+  des geprüften Exports; neues Fixture `geloescht-neue-kette.zip` (INTAKT). Dialog „Protokoll löschen?“ nennt den
+  Vermerk. **Tests:** `ProtokollDateiTest` (Vermerk, Abbruch zwischen Löschen und Vermerk, nie mitten in einer Kette),
+  `AuswerterSpeicherTest`, `ExportpruefungTest`, `FeatureTestVierTest`/`-ProtokollTest`, Selbsttest des PC-Werkzeugs.
+- **Kleinigkeiten:** „Debug: provozierter Ausfall (ausfall_test, E-84)“ hat eine englische Fassung („Debug: provoked
+  failure (ausfall_test, E-84)“, nur Debug-Bau). Anleitungsnotizen des Testers (Diebstahl-Sperre 17 → 25 → 17 mit
+  Mikrofon-Zugabe, 24 nur ohne; Entprellung bei `konto_test`; r8test-Stichproben vor L-3) im Testbericht.
+
+### Sprache, Rechte, Datenschutz
+
+Neue Kern-Texte mit englischer Vorlage: Löschvermerk (`km_lv_vermerk`, `km_lv_unlesbar`, `km_lv_mit`, Namen der
+Ablagen), Debug-Ausfall (`km_debug_ausfall`); Export-Prüfung `ex_p_vor_loeschung*`. Kein neues Recht, kein Netzwerkcode.
+Neu gespeichert wird nur der Löschvermerk (Zahlen und ein Hash, keine Inhalte; `PRIVACY.md` ergänzt).
+
 ## 1.1.3 – Befunde Emulator-Feature-Test 3 25.10.2026 (K-1…K-3) behoben, Ausfall „Benachrichtigungen“ je Hindernis, Kanal und Rechte mit Namen, Lesemarken je Zeile (versionCode 35) – 25.10.2026
 
 **Version 1.1.3 (versionCode 35; Update-Probe 1.1.3-probe, vc 36).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

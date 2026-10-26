@@ -113,8 +113,10 @@ data class ProtokollZustand(
         /**
          * Kurzer Text einer Zeile für die Liste (der volle Inhalt steht im Detail). M3-Befund 8: lesbar statt
          * Rohkennungen – Herkunft und Ergebnis als Wort, Katalog-IDs über [name] als Klartextname (unbekannt ⇒ ID).
+         * Feature-Test 4 (1.1.4): Sicherheitszeilen gehen durch [kern] (die Übersetzung der Kern-Texte) – so steht der
+         * Löschvermerk nach „Protokoll löschen“ in der Sprache der Oberfläche; Unbekanntes bleibt wörtlich.
          */
-        fun kurz(z: Kettenzeile, name: (String) -> String = { it }): String {
+        fun kurz(z: Kettenzeile, name: (String) -> String = { it }, kern: (String) -> String = { it }): String {
             val vorgang = if (z.typ == Eintragstyp.VORGANG.name || z.typ == Eintragstyp.SCHRITT.name) {
                 runCatching { Eintraege.json.decodeFromString(Protokollzeile.serializer(), z.inhalt) }.getOrNull()
             } else {
@@ -130,7 +132,7 @@ data class ProtokollZustand(
                 // M5-D3-Befund 4: der Klartext-Titel der Art (Meldetexte), nie aus dem Enum-Namen gebaut.
                 else -> Eintraege.alsEreignis(z)?.let { "${Meldetexte.fuer(it).titel} (${wort(it.stufe.name)})" }
                     ?: Eintraege.alsWaechterbefund(z)?.let { befundKurz(it.quelle, wort(it.art.name), it.text) }
-                    ?: z.inhalt
+                    ?: if (z.typ == Eintragstyp.SICHERHEIT.name) kern(z.inhalt) else z.inhalt
             }
             return if (text.length > KURZ) text.take(KURZ) + "…" else text
         }

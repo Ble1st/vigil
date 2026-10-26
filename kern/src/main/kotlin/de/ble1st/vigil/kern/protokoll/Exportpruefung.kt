@@ -38,6 +38,13 @@ sealed interface Praefixbefund {
 
     /** Kein Vergleich möglich (Export oder heutige Kette leer bzw. unlesbar). */
     data class Unbekannt(val grund: String) : Praefixbefund
+
+    /**
+     * **Feature-Test 4 (1.1.4):** die heutige Kette beginnt mit einem Löschvermerk ([Neubeginn]) und der Export
+     * stammt aus der Zeit davor (bis Laufnummer [bisN]). [passt]: seine letzte Zeile ist genau die, die der Vermerk
+     * nennt (Laufnummer und Kopf-Hash) – der Export ist die gelöschte Kette bis zu ihrem Ende.
+     */
+    data class AusVorkette(val bisN: Long, val passt: Boolean) : Praefixbefund
 }
 
 /** Gesamturteil für die Seite (Reihenfolge = Vorrang). */
@@ -139,6 +146,7 @@ object Exportpruefung {
     fun praefix(export: List<Kettenzeile>, heute: List<Kettenzeile>): Praefixbefund {
         if (export.isEmpty()) return Praefixbefund.Unbekannt("Export ohne lesbare Zeile")
         if (heute.isEmpty()) return Praefixbefund.Unbekannt("heutige Kette leer oder unlesbar")
+        ausVorkette(export, heute.first())?.let { return it }
         val jeN = heute.associateBy { it.n }
         val erste = heute.first().n
         val letzte = heute.last().n
@@ -160,6 +168,17 @@ object Exportpruefung {
             ende.n + 1 == erste && heute.first().prev == Kette.hash(ende) -> Praefixbefund.Teil(ende.n)
             else -> Praefixbefund.Vorher(ende.n)
         }
+    }
+
+    /**
+     * Feature-Test 4 (1.1.4): beginnt die heutige Kette ([erste], Laufnummer 1) mit einem Löschvermerk und ist die
+     * erste Exportzeile nicht dieser Vermerk, stammt der Export aus der gelöschten Kette – kein „abweichend ab 1“.
+     */
+    private fun ausVorkette(export: List<Kettenzeile>, erste: Kettenzeile): Praefixbefund? {
+        if (erste.n != 1L || !Neubeginn.ist(erste) || Kette.hash(export.first()) == Kette.hash(erste)) return null
+        val ende = export.last()
+        val passt = ende.n == Neubeginn.letzteN(erste) && Kette.hash(ende) == Neubeginn.kopfHash(erste)
+        return Praefixbefund.AusVorkette(ende.n, passt)
     }
 
     private fun dateifehler(m: Manifest, dateien: Map<String, ByteArray>): List<Dateifehler> {

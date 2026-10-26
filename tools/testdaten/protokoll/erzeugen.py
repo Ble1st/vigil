@@ -114,6 +114,15 @@ zip_schreiben(
     },
 )
 
+# 9b. Feature-Test 4 (1.1.4): nach „Protokoll löschen“ beginnt die neue Kette mit dem Löschvermerk (Typ SICHERHEIT,
+#     nur Zahlen und Kopf-Hash der gelöschten Kette, keine Inhalte) -> INTAKT, Hinweis „Löschvermerk in Zeile n=1“
+loesch = (
+    f"Protokoll gelöscht (vorherige Kette: Zeilen {len(kette)}, letzte Laufnummer {kette[-1]['n']}, "
+    f"Kopf-Hash {kettenhash(kette[-1])}, archivierte Ketten 0) – mit gelöscht: Netzprotokoll, Sperrverlauf"
+)
+nach_loeschen = zeilen_bauen([("SICHERHEIT", loesch), "Eintrag nach dem Löschen"])
+zip_schreiben("geloescht-neue-kette.zip", {"protokoll.jsonl": text(nach_loeschen), "kopf.json": kopf(nach_loeschen)})
+
 # 10. Kürzung: Zeilen 1-2 entfernt, verketteter Vermerk als letzte Zeile -> INTAKT
 lang = zeilen_bauen([f"Eintrag {i}" for i in range(1, 6)])
 kv = json.dumps(

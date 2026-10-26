@@ -8,6 +8,16 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.4 (Befund und Beobachtungen Emulator-Feature-Test 4)
+
+- Startseite: beginnt bei jeder Rückkehr oben – ein Ausfall-Banner liegt nie mehr unbemerkt oberhalb des sichtbaren
+  Bereichs (auch für Bildschirmleser); eine neue Warnung holt die Seite nach oben.
+- Plaketten wachsen mit mehrzeiligem Text (abgerundetes Rechteck statt Oval, 200 % Schrift ohne Anschnitt).
+- „Protokoll löschen“: die neue Kette beginnt mit einem Löschvermerk (Zahl der Zeilen, letzte Laufnummer, Kopf-Hash,
+  mit gelöschte Ablagen – keine Inhalte); Export-Prüfung und `tools/protokoll-pruefen.sh` erkennen ihn.
+- Rechte in fester Folge (eine Zeile je Sachverhalt im Wochenbericht); Ausfalltext „Benachrichtigungen“ bei gleichem
+  Hindernis immer gleich.
+
 ## Neu in 1.1.3 (Befunde Emulator-Feature-Test 3)
 
 - Benachrichtigungen: ein Ausfall (etwa ein stummgeschalteter Kanal „Gefahr“) bleibt stehen, bis eine Meldung dieses

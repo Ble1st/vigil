@@ -248,6 +248,14 @@
     <string name="km_kw_schluessel">Schlüssel rechnet nicht</string>
     <string name="km_dns_zurueck">Privates DNS „%1$s“ zurückgesetzt – das Netz validierte nicht (früherer Zustand wiederhergestellt)</string>
     <string name="km_melder_eingeschraenkt">Benachrichtigungen eingeschränkt: %1$s</string>
+    <!-- Feature-Test 4 (1.1.4): Löschvermerk nach „Protokoll löschen“ und Debug-Ausfall. -->
+    <string name="km_lv_vermerk">Protokoll gelöscht (vorherige Kette: Zeilen %1$s, letzte Laufnummer %2$s, Kopf-Hash %3$s, archivierte Ketten %4$s)</string>
+    <string name="km_lv_unlesbar">Protokoll gelöscht (vorherige Kette nicht lesbar)</string>
+    <string name="km_lv_mit">mit gelöscht: %1$s</string>
+    <string name="km_lv_netzprotokoll">Netzprotokoll</string>
+    <string name="km_lv_netzverkehr">Auswertung „Netzverkehr“</string>
+    <string name="km_lv_sperrverlauf">Sperrverlauf</string>
+    <string name="km_debug_ausfall">Debug: provozierter Ausfall (ausfall_test, E-84)</string>
     <!-- K-3 (Feature-Test 3, 1.1.3): der Kanal mit seinem Anzeigenamen wie in den App-Einstellungen. -->
     <string name="km_melder_kanal_fehlt">Kanal „%1$s“ fehlt</string>
     <string name="km_melder_stumm">Kanal „%1$s“ stummgeschaltet</string>

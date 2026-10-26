@@ -39,6 +39,7 @@ import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
 import de.ble1st.vigil.ui.R
+import de.ble1st.vigil.ui.gemeinsam.Kernuebersetzung
 import de.ble1st.vigil.ui.gemeinsam.NeuLesenImVordergrund
 import de.ble1st.vigil.ui.nachweis.NachweisDialoge
 import de.ble1st.vigil.ui.nachweis.sichereDialogEigenschaften
@@ -224,7 +225,10 @@ private fun Zeile(k: Kettenzeile, onClick: () -> Unit) {
             stringResource(R.string.prot_kopf, k.n, zeit(k.wandMs), typName(k.typ)),
             style = MaterialTheme.typography.labelLarge,
         )
-        Text(ProtokollZustand.kurz(k, idName()), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            ProtokollZustand.kurz(k, idName(), Kernuebersetzung.uebersetzer()),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

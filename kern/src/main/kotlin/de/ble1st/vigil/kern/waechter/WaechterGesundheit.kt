@@ -138,7 +138,10 @@ class Gesundheit(
     fun erfolg(w: Waechter): Gesundheitsfolge = lauf(w, Laufergebnis.Erfolg)
 
     @Synchronized
-    fun ausfall(w: Waechter, grund: String): Gesundheitsfolge {
+    fun ausfall(w: Waechter, grund: String): Gesundheitsfolge = ausfall(w, grund, grund)
+
+    /** [ausfall] mit eigenem Text für die Protokollzeile und die Ausfall-Mitteilung ([meldetext]). */
+    private fun ausfall(w: Waechter, grund: String, meldetext: String): Gesundheitsfolge {
         val ohneRolle = !runCatching(verwaltet).getOrDefault(true)
         // W-02: War Vigil schon Geräteverwalter, ist „WARTET“ der falsche Zustand: Rolle messen, bei Verlust zählt
         // der Ausfall (still – die GEFAHR-Meldung des Rollenverlusts steht für alle Wächter).
@@ -147,19 +150,26 @@ class Gesundheit(
             wartend[w.name] = grund
             Gesundheitsfolge.WARTET
         } else {
-            lauf(w, Laufergebnis.Ausfall(grund), melden = !ohneRolle)
+            lauf(w, Laufergebnis.Ausfall(grund), melden = !ohneRolle, meldetext = meldetext)
         }
     }
 
     /**
      * W-05: wie [ausfall], meldet einen **bestehenden** Ausfall aber erneut (der 6-h-Lauf, solange das Problem
      * dauert – ein einmal gemeldeter, unbemerkter Ausfall bliebe sonst für immer still).
+     *
+     * @param meldetext Text der Protokollzeile und der Ausfall-Mitteilung, wenn er vom gespeicherten [grund] (Seite,
+     *   `gesundheit.json`) abweicht. **Feature-Test 4 (1.1.4):** die Probe der Benachrichtigungen schreibt
+     *   „Benachrichtigungen eingeschränkt: …“ ins Protokoll, gespeichert wird – wie beim Posten im Melder – der Grund
+     *   aller offenen Hindernisse („Kanal „Gefahr“ stummgeschaltet“). Bis 1.1.3 stand dort mal der eine, mal der
+     *   andere Text, je nachdem, ob die Ausfall-Mitteilung danach gezeigt wurde (sie überschrieb ihn nur, wenn sie
+     *   scheiterte).
      */
     @Synchronized
-    fun ausfallWiederholt(w: Waechter, grund: String): Gesundheitsfolge {
-        val folge = ausfall(w, grund)
+    fun ausfallWiederholt(w: Waechter, grund: String, meldetext: String = grund): Gesundheitsfolge {
+        val folge = ausfall(w, grund, meldetext)
         if (folge == Gesundheitsfolge.KEINE && stand().von(w).faellt) {
-            befund(zeile(w.titel, Befundart.AUSFALL, grund))
+            befund(zeile(w.titel, Befundart.AUSFALL, meldetext))
         }
         return folge
     }
@@ -256,13 +266,18 @@ class Gesundheit(
         ablage.schreiben(Gesundheitsstand(s.je + (w.name to s.von(w).copy(gemeldet = merkmal))))
     }
 
-    private fun lauf(w: Waechter, e: Laufergebnis, melden: Boolean = true): Gesundheitsfolge {
+    private fun lauf(
+        w: Waechter,
+        e: Laufergebnis,
+        melden: Boolean = true,
+        meldetext: String? = null,
+    ): Gesundheitsfolge {
         if (e == Laufergebnis.Erfolg) wartend.remove(w.name)
         val (neu, folge) = WaechterGesundheit.lauf(stand(), w, e, uhr.wandMs())
         ablage.schreiben(neu)
         when (folge) {
             Gesundheitsfolge.AUSFALL_MELDEN ->
-                if (melden) befund(zeile(w.titel, Befundart.AUSFALL, (e as Laufergebnis.Ausfall).grund))
+                if (melden) befund(zeile(w.titel, Befundart.AUSFALL, meldetext ?: (e as Laufergebnis.Ausfall).grund))
             Gesundheitsfolge.RUECKKEHR -> befund(zeile(w.titel, Befundart.IN_ORDNUNG, "wieder in Ordnung"))
             Gesundheitsfolge.KEINE, Gesundheitsfolge.WARTET -> Unit
         }

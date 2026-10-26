@@ -93,7 +93,7 @@ class AuswerterSpeicherTest {
         assertFalse(dateien.keys.any { "netz" in it })
         assertFalse(dateien.values.any { String(it, Charsets.UTF_8).contains("geheim.example") })
 
-        val p = DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { netz.loeschen() })
+        val p = DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { netz.loeschen().map { emptyList() } })
         p.loeschen().getOrThrow()
         assertEquals(0L, netz.bytes())
         assertTrue(netz.lesen().getOrThrow().apps.isEmpty())
@@ -161,7 +161,8 @@ class AuswerterSpeicherTest {
         assertEquals(1, s.lesen().getOrThrow().abschnitte.size)
         val w = ProtokollWelt(File(tmp.root, "protokoll"))
         w.schreiben(2)
-        DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { s.loeschen() }).loeschen().getOrThrow()
+        DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { s.loeschen().map { emptyList() } })
+            .loeschen().getOrThrow()
         assertEquals(0L, s.bytes())
     }
 

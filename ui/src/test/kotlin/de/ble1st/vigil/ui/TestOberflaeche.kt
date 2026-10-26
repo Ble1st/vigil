@@ -88,6 +88,9 @@ class TestOberflaeche(
     override val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = lageZaehler
     var protokoll: Kettenbefund? = Kettenbefund.Intakt(3)
 
+    /** Wächter mit Ausfall in der Lage der Startseite (Statusbanner „Ausfall“, Feature-Test 4 §16). */
+    var ausfaelle: List<de.ble1st.vigil.kern.waechter.Waechter> = emptyList()
+
     override val bildschirmschutz: Boolean = true
 
     override suspend fun lage() = Lage(
@@ -99,6 +102,7 @@ class TestOberflaeche(
         protokoll = protokoll,
         adbSperreOffen = Stufenlogik.adbOffen(wahl, sollIds),
         codesUebrig = ablage.stand.codes?.uebrig ?: 0,
+        ausfaelle = ausfaelle,
     )
 
     override suspend fun nachweislage(): Nachweislage = nachweis.lage()

@@ -1,5 +1,6 @@
 package de.ble1st.vigil.design.komponenten
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,8 @@ import de.ble1st.vigil.design.VigilAbstand
  * @param rueckmeldung Rückmeldung nach einem Auftrag (M5-Gesamttest Befund 1): **unten verankert** wie eine
  *   Snackbar, auch bei gescrollter Seite sichtbar; TalkBack liest sie vor (Live-Region). `null` = keine.
  * @param rueckmeldungTag Test-Kennung der Rückmeldung.
+ * @param scrollZustand Scroll-Stand des Inhalts von außen (Startseite, Feature-Test 4: nach jeder Rückkehr oben, damit
+ *   die Aussage sichtbar ist); `null` = eigener, über die Navigation gemerkter Stand.
  */
 @Composable
 fun VigilSeite(
@@ -57,6 +60,7 @@ fun VigilSeite(
     scrollen: Boolean = true,
     rueckmeldung: String? = null,
     rueckmeldungTag: String = RUECKMELDUNG_TAG,
+    scrollZustand: ScrollState? = null,
     inhalt: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
@@ -97,7 +101,9 @@ fun VigilSeite(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (scrollen) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .then(
+                            if (scrollen) Modifier.verticalScroll(scrollZustand ?: rememberScrollState()) else Modifier,
+                        ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Column(

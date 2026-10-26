@@ -191,7 +191,10 @@ class Laufzeit(val strang: VigilStrang, val verteiler: Verteiler, bauen: () -> A
         val probe = ablaeufe.melderBereit
         val offen = ablaeufe.gesundheit.stand().von(Waechter.MELDER).faellt
         if (problem != null) {
-            ablaeufe.gesundheit.ausfallWiederholt(Waechter.MELDER, "Benachrichtigungen eingeschränkt: $problem")
+            // Feature-Test 4 (1.1.4): gespeichert (Wächterseite) wird wie beim Posten der Grund aller offenen
+            // Hindernisse aus der Probe des Melders; die Protokollzeile bleibt „Benachrichtigungen eingeschränkt: …“.
+            val grund = ablaeufe.melderProbe?.let { p -> runCatching(p).getOrNull() } ?: problem
+            ablaeufe.gesundheit.ausfallWiederholt(Waechter.MELDER, grund, "Benachrichtigungen eingeschränkt: $problem")
             return "Benachrichtigungen eingeschränkt ($problem)"
         }
         if (probe == null || !offen) return null

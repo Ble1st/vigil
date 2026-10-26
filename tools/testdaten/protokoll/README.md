@@ -18,6 +18,7 @@ ist **nicht** gepinnt; der Selbsttest übergibt sie mit `--wurzel`. `daten/Schlu
 | `intakt-sig.zip` | 5 Zeilen mit `sig`, Kopf n=5 | INTAKT, Exit 0 |
 | `intakt-mac-alt.zip` | 5 Zeilen mit `mac` (Alt-Format) | INTAKT, Exit 0 |
 | `migration-mit-archiv.zip` | neue Kette (`sig`) beginnt mit Schlüsselwechsel-Vermerk, Archiv (`mac`) liegt bei | INTAKT, Exit 0 (Archiv-Hinweise) |
+| `geloescht-neue-kette.zip` | neue Kette nach „Protokoll löschen“ beginnt mit dem Löschvermerk (Feature-Test 4, 1.1.4) | INTAKT, Exit 0 (Hinweis „Löschvermerk in Zeile n=1“) |
 | `gekuerzt-mit-vermerk.zip` | Kürzung mit verkettetem Vermerk | INTAKT, Exit 0 |
 | `ohne-kopf.jsonl` | reine JSONL, Dateiende unbestätigt | ABBRUCH, Exit 3 |
 | `unvollstaendig-letzte-zeile.zip` | letzte Zeile abgeschnitten, Kopf = Zeile davor | ABBRUCH, Exit 3 |

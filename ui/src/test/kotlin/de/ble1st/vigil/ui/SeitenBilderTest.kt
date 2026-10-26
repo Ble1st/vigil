@@ -134,6 +134,11 @@ class SeitenBilderTest {
     @Test fun startEinfuehrungOffen() =
         bild("start_einfuehrung") { StartInhalt(start(lage.copy(einfuehrungOffen = true, stufe = null))) {} }
 
+    /** Feature-Test 4 (1.1.4): Startseite mit Ausfall – das Banner „Ausfall“ oben, darunter „Zu den Wächtern“. */
+    @Test fun startAusfall() = bild("start_ausfall") {
+        StartInhalt(start(lage.copy(ausfaelle = listOf(Waechter.BOOT_INTEGRITAET)))) {}
+    }
+
     @Test fun startAdbOffen() = bild("start_adb_offen") {
         StartInhalt(start(lage.copy(stufe = Stufe.ALLTAG, adbSperreOffen = true, codesUebrig = 1))) {}
     }
@@ -391,6 +396,9 @@ class SeitenBilderTest {
     }
 
     @Test fun start200() = bild200("start_festung") { StartInhalt(start(lage)) {} }
+
+    @Test fun startAusfall200() =
+        bild200("start_ausfall") { StartInhalt(start(lage.copy(ausfaelle = listOf(Waechter.BOOT_INTEGRITAET)))) {} }
 
     @Test fun schutz200() = bild200("schutz_stufe") { SchutzInhalt(schutz(), {}, Schutzaktionen()) }
 

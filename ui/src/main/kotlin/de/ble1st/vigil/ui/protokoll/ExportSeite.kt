@@ -352,6 +352,9 @@ private fun praefixText(p: Praefixbefund): String = when (p) {
     is Praefixbefund.Abweichend -> stringResource(R.string.ex_p_abweichend, p.abN, p.grund)
     is Praefixbefund.Vorher -> stringResource(R.string.ex_p_vorher, p.bisN)
     is Praefixbefund.Unbekannt -> p.grund
+    // Feature-Test 4 (1.1.4): Export aus der Kette vor „Protokoll löschen“ (Löschvermerk am Anfang der heutigen).
+    is Praefixbefund.AusVorkette ->
+        stringResource(if (p.passt) R.string.ex_p_vor_loeschung_passt else R.string.ex_p_vor_loeschung, p.bisN)
 }
 
 private fun datum(wandMs: Long): String =

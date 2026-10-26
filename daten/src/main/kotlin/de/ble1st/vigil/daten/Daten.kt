@@ -51,6 +51,7 @@ import de.ble1st.vigil.daten.speicher.WerteSpeicher
 import de.ble1st.vigil.daten.speicher.Zubehoerliste
 import de.ble1st.vigil.daten.update.Updatemarken
 import de.ble1st.vigil.kern.ports.Uhr
+import de.ble1st.vigil.kern.protokoll.Neubeginn
 import java.io.File
 
 /**
@@ -86,10 +87,16 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
         uhr,
         // „Protokoll löschen“ (E-108) entfernt auch das Netzprotokoll (Paketnamen, Ziele, Zeitpunkte) und die daraus
         // abgeleitete Auswertung „Netzverkehr“ (Domains je App, F-Netzprotokoll-Auswertung: Zähler, Etiketten,
-        // Vertrauen) samt Sperrverlauf.
+        // Vertrauen) samt Sperrverlauf. Feature-Test 4 (1.1.4): der Löschvermerk nennt die, die Daten hatten.
         beimLoeschen = {
+            val hatten = listOfNotNull(
+                Neubeginn.NETZPROTOKOLL.takeIf { netzprotokoll.bytes() > 0 },
+                Neubeginn.NETZVERKEHR.takeIf { netzverkehr.bytes() > 0 },
+                Neubeginn.SPERRVERLAUF.takeIf { sperrverlauf.bytes() > 0 },
+            )
             netzprotokoll.loeschen().mapCatching { netzverkehr.loeschen().getOrThrow() }
                 .mapCatching { sperrverlauf.loeschen().getOrThrow() }
+                .map { hatten }
         },
     )
     val start: DatenStart = DatenStart(protokoll, uhr)

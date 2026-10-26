@@ -12,6 +12,7 @@ import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
 import de.ble1st.vigil.kern.protokoll.Netzeintrag
+import de.ble1st.vigil.kern.protokoll.Neubeginn
 import de.ble1st.vigil.kern.protokoll.ProtokollDatei
 import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollschreiber
@@ -292,22 +293,76 @@ class ProtokollDateiTest {
     }
 
     @Test
-    fun `loeschen entfernt Protokoll, Kopf und Archiv - die naechste Zeile startet eine neue Kette`() {
+    fun `loeschen entfernt Protokoll, Kopf und Archiv - die neue Kette beginnt mit dem Neubeginn`() {
         val w = welt()
         w.schreiben(3)
         w.datei.archivieren("alt").getOrThrow()
         w.schreiben(2)
         assertTrue(w.datei.archive().isNotEmpty())
+        val letzte = checkNotNull(Kette.lesen(w.datei.zeilen().last()))
         w.protokoll.loeschen().getOrThrow()
-        assertTrue(w.datei.leer())
-        assertNull(w.datei.kopf())
         assertTrue(w.datei.archive().isEmpty())
-        assertEquals(Kettenbefund.Intakt(0), w.protokoll.pruefen())
-        w.schreiben(1)
+        // Feature-Test 4 (1.1.4): genau eine Zeile – der Vermerk, ohne Inhalt der alten Zeilen.
+        val zeilen = w.datei.zeilen().map { checkNotNull(Kette.lesen(it)) }
+        assertEquals(1, zeilen.size)
+        val vermerk = zeilen.single()
+        assertEquals(1L, vermerk.n)
+        assertEquals(Kette.ANFANG, vermerk.prev)
+        assertEquals(Eintragstyp.SICHERHEIT.name, vermerk.typ)
+        assertEquals(
+            "Protokoll gelöscht (vorherige Kette: Zeilen 2, letzte Laufnummer ${letzte.n}, Kopf-Hash " +
+                "${Kette.hash(letzte)}, archivierte Ketten 1)",
+            vermerk.inhalt,
+        )
+        assertFalse(vermerk.inhalt.contains("Zeile 0"))
+        assertTrue(Neubeginn.ist(vermerk))
+        assertEquals(letzte.n, Neubeginn.letzteN(vermerk))
+        assertEquals(Kette.hash(letzte), Neubeginn.kopfHash(vermerk))
+        assertNull(w.datei.offenerVermerk())
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
         assertEquals(Kettenbefund.Intakt(1), w.protokoll.pruefen())
-        // auch ohne Datei: erfolgreich (idempotent)
+        w.schreiben(1)
+        assertEquals(Kettenbefund.Intakt(2), w.protokoll.pruefen())
+        // Erneut löschen: wieder genau der Vermerk (diesmal über 2 Zeilen, ohne Archiv).
         w.protokoll.loeschen().getOrThrow()
-        assertTrue(w.datei.leer())
+        val zweiter = checkNotNull(Kette.lesen(w.datei.zeilen().single()))
+        assertTrue(zweiter.inhalt, zweiter.inhalt.startsWith("Protokoll gelöscht (vorherige Kette: Zeilen 2, "))
+        assertTrue(zweiter.inhalt, zweiter.inhalt.endsWith("archivierte Ketten 0)"))
+    }
+
+    /**
+     * **Feature-Test 4 (1.1.4):** Endet der Prozess zwischen Löschen und Vermerk (Marker `loeschen:<vermerk>` bzw.
+     * `vermerk:<vermerk>`), schließt der Start die Löschung ab und schreibt den Vermerk als erste Zeile – nie eine
+     * Löschung ohne Spur, nie ein Vermerk mitten in einer neuen Kette.
+     */
+    @Test
+    fun `Neubeginn nach Abbruch - der Start holt ihn nach, nur als erste Zeile`() {
+        val text = "Protokoll gelöscht (vorherige Kette: Zeilen 3, letzte Laufnummer 3, Kopf-Hash " +
+            "${"a".repeat(64)}, archivierte Ketten 0)"
+        listOf(JsonlProtokollDatei.MARKER_LOESCHEN, JsonlProtokollDatei.MARKER_VERMERK).forEach { art ->
+            tmp.root.listFiles()?.forEach { it.deleteRecursively() }
+            val w = welt()
+            w.schreiben(3)
+            if (art == JsonlProtokollDatei.MARKER_VERMERK) w.datei.loeschen(text).getOrThrow()
+            File(tmp.root, JsonlProtokollDatei.MARKER).writeText("$art:$text")
+            val neu = welt(w.schluessel)
+            val b = neu.start.pruefen()
+            assertEquals(art, Kettenbefund.Intakt(1), b.vorher)
+            assertEquals(art, text, checkNotNull(Kette.lesen(neu.datei.zeilen().single())).inhalt)
+            assertFalse(art, File(tmp.root, JsonlProtokollDatei.MARKER).exists())
+            // Ein zweiter Start schreibt ihn nicht noch einmal.
+            welt(w.schluessel).start.pruefen()
+            assertEquals(1, neu.datei.zeilen().size)
+        }
+        // Offener Vermerk, aber die Datei hat schon Zeilen: kein Vermerk mitten in der Kette, Marker weg.
+        tmp.root.listFiles()?.forEach { it.deleteRecursively() }
+        val w = welt()
+        w.schreiben(2)
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText("${JsonlProtokollDatei.MARKER_VERMERK}:$text")
+        welt(w.schluessel).start.pruefen()
+        assertEquals(2, w.datei.zeilen().size)
+        assertTrue(w.datei.zeilen().none { "Protokoll gelöscht" in it })
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
     }
 
     @Test
@@ -316,11 +371,19 @@ class ProtokollDateiTest {
         val jetzt = 1_800_000_000_000L
         netz.anhaengen(listOf(Netzeintrag(jetzt, "com.app", Netzeintrag.DNS, "beispiel.de")), jetzt).getOrThrow()
         val w = welt()
-        val p = DatenProtokoll(w.datei, w.schluessel, w.uhr, beimLoeschen = { netz.loeschen() })
+        val p = DatenProtokoll(
+            w.datei,
+            w.schluessel,
+            w.uhr,
+            beimLoeschen = { netz.loeschen().map { listOf(Neubeginn.NETZPROTOKOLL) } },
+        )
         p.eintragen(w.eintrag("eins")).getOrThrow()
         assertEquals(1, netz.eintraege().size)
         p.loeschen().getOrThrow()
-        assertTrue(w.datei.leer())
+        // Nur noch der Löschvermerk (Feature-Test 4, 1.1.4) – er nennt das mit gelöschte Netzprotokoll.
+        val vermerk = checkNotNull(Kette.lesen(w.datei.zeilen().single())).inhalt
+        assertTrue(vermerk, vermerk.endsWith("archivierte Ketten 0) – mit gelöscht: Netzprotokoll"))
+        assertFalse(vermerk, "com.app" in vermerk || "beispiel.de" in vermerk)
         assertTrue(netz.eintraege().isEmpty())
         assertFalse(File(tmp.root, "netz/netzprotokoll.jsonl").exists())
 
@@ -332,7 +395,9 @@ class ProtokollDateiTest {
             beimLoeschen = { Result.failure(IllegalStateException("x")) },
         )
         kaputt.eintragen(w.eintrag("zwei")).getOrThrow()
+        val vorher = w.datei.zeilen()
         assertTrue(kaputt.loeschen().isFailure)
-        assertFalse(w.datei.leer())
+        assertEquals(vorher, w.datei.zeilen())
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
     }
 }

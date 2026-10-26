@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.start
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -38,9 +40,19 @@ import de.ble1st.vigil.ui.gemeinsam.exporthinweisText
 import de.ble1st.vigil.ui.nachweis.CODES_KNAPP
 import de.ble1st.vigil.ui.navigation.Seite
 
-/** Startseite mit ViewModel (lädt die Lage bei jeder Rückkehr). */
+/**
+ * Startseite mit ViewModel (lädt die Lage bei jeder Rückkehr).
+ *
+ * **Feature-Test 4 (1.1.4), Statusbanner fehlte:** Der Inhalt scrollte über einen gemerkten Stand
+ * (`rememberScrollState`, von der Navigation gespeichert). Wer auf der Startseite nach unten gescrollt hatte (etwa zu
+ * „Bereiche“) und von einer anderen Seite zurückkam, fand die Seite wieder unten – das Ausfall-Banner lag oberhalb des
+ * sichtbaren Bereichs, unter dem Titel stand gleich „Zu den Wächtern“; der Barrierefreiheitsbaum meldete die
+ * Bannertexte als unsichtbar. Jetzt beginnt die Seite bei jeder Rückkehr (Navigation, App wieder im Vordergrund) oben,
+ * und eine neue Aussage ab Warnung (Banner) holt die Seite nach oben.
+ */
 @Composable
 fun StartSeite(vm: StartViewModel, onOeffnen: (Seite) -> Unit) {
+    val scroll = remember { ScrollState(0) }
     LifecycleResumeEffect(vm) {
         vm.laden()
         onPauseOrDispose { }
@@ -48,10 +60,16 @@ fun StartSeite(vm: StartViewModel, onOeffnen: (Seite) -> Unit) {
     // M6-D2 Befund 2: solange die Seite sichtbar ist, liest sie nach jeder Änderung der Lage neu.
     val lebenszyklus = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, lebenszyklus) {
-        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.beobachten() }
+        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            scroll.scrollTo(0)
+            vm.beobachten()
+        }
     }
     val z by vm.stand.collectAsStateWithLifecycle()
-    StartInhalt(z, onOeffnen)
+    LaunchedEffect(z.aussage) {
+        if (z.aussage.stufe.alsBanner && scroll.value > 0) scroll.animateScrollTo(0)
+    }
+    StartInhalt(z, scroll, onOeffnen)
 }
 
 /**
@@ -60,13 +78,13 @@ fun StartSeite(vm: StartViewModel, onOeffnen: (Seite) -> Unit) {
  * Einführung offen ist, führt nur ein Weg weiter – in die Einführung.
  */
 @Composable
-fun StartInhalt(z: StartZustand, onOeffnen: (Seite) -> Unit) {
+fun StartInhalt(z: StartZustand, scroll: ScrollState? = null, onOeffnen: (Seite) -> Unit) {
     val lage = z.lage
     if (lage != null && !lage.deviceOwner) {
         NichtVerwaltetSeite(zurueck = null)
         return
     }
-    VigilSeite(titel = stringResource(R.string.seite_start)) {
+    VigilSeite(titel = stringResource(R.string.seite_start), scrollZustand = scroll) {
         StatusAussage(
             aussage = stringResource(z.aussage.text),
             stufe = z.aussage.stufe,

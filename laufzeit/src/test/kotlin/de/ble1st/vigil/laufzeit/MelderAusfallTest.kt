@@ -225,6 +225,37 @@ class MelderAusfallTest {
         assertFalse(w.ausfall.orEmpty(), "Gefahr" in w.ausfall.orEmpty())
     }
 
+    /**
+     * **Feature-Test 4 (1.1.4), §16:** derselbe Hindernis-Stand ⇒ derselbe Ausfalltext auf der Wächterseite, ob die
+     * Ausfall-Mitteilung nach `lauf MELDER` gezeigt wurde (nur Kanal „Gefahr“ stumm) oder nicht (Kanal „Warnungen“
+     * stumm, beide stumm). Bis 1.1.3 stand im ersten Fall „Benachrichtigungen eingeschränkt: Kanal „Gefahr“ …“, in den
+     * anderen der Grund des Melders. Die Protokollzeile der Wiederholung (W-05) bleibt „Benachrichtigungen
+     * eingeschränkt: …“.
+     */
+    @Test
+    fun `Feature-Test 4 - lauf MELDER laesst den Ausfalltext beim Grund aller offenen Hindernisse`() {
+        val gefahr = "Kanal „Gefahr“ stummgeschaltet"
+        val warnungen = "Kanal „Warnungen“ stummgeschaltet"
+        listOf(
+            setOf(Meldekanal.GEFAHR) to gefahr,
+            setOf(Meldekanal.WARNUNGEN) to warnungen,
+            setOf(Meldekanal.GEFAHR, Meldekanal.WARNUNGEN) to "$gefahr; $warnungen",
+        ).forEach { (kanaele, grund) ->
+            val w = Welt(app)
+            w.zwang = Meldezwang(setOf(Meldehindernis.KANAL_STUMM), kanaele)
+            w.melden(if (Meldekanal.GEFAHR in kanaele) Meldestufe.GEFAHR else Meldestufe.WARNUNG)
+            assertEquals(grund, w.ausfall)
+            repeat(2) {
+                w.laufzeit.melderPruefen()
+                w.android.ablaufen()
+                assertEquals(kanaele.toString(), grund, w.ausfall)
+            }
+            val zeile = w.melderzeilen(Befundart.AUSFALL).last().text
+            assertTrue(zeile, zeile.startsWith("Benachrichtigungen eingeschränkt: "))
+            assertTrue(w.melderzeilen(Befundart.IN_ORDNUNG).isEmpty())
+        }
+    }
+
     /** App aus, Grenze und „Posten gescheitert“ folgen derselben Regel (die Probe hält „Posten gescheitert“). */
     @Test
     fun `K-2 App aus, Grenze und Posten gescheitert - gleiche Regel, Probe ehrlich`() {

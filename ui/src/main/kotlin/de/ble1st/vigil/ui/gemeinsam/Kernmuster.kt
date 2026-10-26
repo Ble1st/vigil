@@ -505,6 +505,17 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "App-Zustand erneut gesetzt ({})" to R.string.km_app_zustand,
     "Pro-App-Regeln" to R.string.km_pro_app,
     "Protokoll: Schreiben unterbrochen (Zeile {}: {})" to R.string.km_kw_unterbrochen,
+    // Feature-Test 4 (1.1.4): Löschvermerk, erste Zeile der neuen Kette nach „Protokoll löschen“ (`Neubeginn`).
+    "Protokoll gelöscht (vorherige Kette: Zeilen {}, letzte Laufnummer {}, Kopf-Hash {}, archivierte Ketten {})" to
+        R.string.km_lv_vermerk,
+    "Protokoll gelöscht (vorherige Kette nicht lesbar)" to R.string.km_lv_unlesbar,
+    // Der Zusatz „ – mit gelöscht: a, b“ läuft über „{} – {}“ (unten); nur die Liste ist eine eigene Vorlage.
+    "mit gelöscht: {}" to R.string.km_lv_mit,
+    "Netzprotokoll" to R.string.km_lv_netzprotokoll,
+    "Auswertung „Netzverkehr“" to R.string.km_lv_netzverkehr,
+    "Sperrverlauf" to R.string.km_lv_sperrverlauf,
+    // Feature-Test 4 (1.1.4): der Ausfall-Text des Debug-Befehls `ausfall_test` (nur Debug-Bau) in beiden Sprachen.
+    "Debug: provozierter Ausfall (ausfall_test, E-84)" to R.string.km_debug_ausfall,
     // H-2: Ausfall der Kettenprüfung beim Start (`DatenStart`, „Protokoll: ‹Grund›“) – hinter der Abbruch-Zeile.
     "Protokoll: {}" to R.string.km_pr_allgemein,
     "Protokoll nicht prüfbar: {}" to R.string.km_kw_nicht_pruefbar,
@@ -827,6 +838,8 @@ internal val KERNLISTEN: Set<Int> = setOf(
     R.string.km_d_befunde, R.string.km_ew_offen,
     // K-1/K-3 (Feature-Test 3, 1.1.3): Namen der Rechte, mehrere Kanalprobleme.
     R.string.km_rechte_entzogen, R.string.km_bn_rechte_text, R.string.km_melder_eingeschraenkt,
+    // Feature-Test 4 (1.1.4): die mit „Protokoll löschen“ gelöschten Ablagen im Löschvermerk.
+    R.string.km_lv_mit,
     // F-Kamera/Mikrofon bei Sperre (1.1.0): Merkmale einer beendeten Sitzung, Sensoren der Wochenbericht-Zeile.
     R.string.km_ss_kamera_ende, R.string.km_ss_mikrofon_ende, R.string.km_ss_kamera_neustart,
     R.string.km_ss_mikrofon_neustart, R.string.km_ss_woche,

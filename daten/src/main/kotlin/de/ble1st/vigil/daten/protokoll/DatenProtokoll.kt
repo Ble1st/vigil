@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.protokoll.Eintraege
 import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
+import de.ble1st.vigil.kern.protokoll.Neubeginn
 import de.ble1st.vigil.kern.protokoll.ProtokollSchluessel
 import de.ble1st.vigil.kern.protokoll.Protokollbuch
 import de.ble1st.vigil.kern.protokoll.Protokollschreiber
@@ -32,9 +33,10 @@ class DatenProtokoll(
     /**
      * Weitere Ablagen, die „Protokoll löschen“ (E-108) mit entfernt – in der App das Netzprotokoll
      * (`NetzprotokollSpeicher.loeschen`). Läuft **vor** dem Löschen der Kette (idempotent; scheitert es, bleibt
-     * die Kette, und der Nutzer kann es erneut versuchen – nie ein halb gelöschter Stand ohne Meldung).
+     * die Kette, und der Nutzer kann es erneut versuchen – nie ein halb gelöschter Stand ohne Meldung). Liefert die
+     * Namen der Ablagen, die Daten hatten (Feature-Test 4, 1.1.4: der Löschvermerk nennt sie).
      */
-    private val beimLoeschen: () -> Result<Unit> = { Result.success(Unit) },
+    private val beimLoeschen: () -> Result<List<String>> = { Result.success(emptyList()) },
 ) : Protokoll,
     Protokollbuch {
     private val schreiber = Protokollschreiber(datei, schluessel)
@@ -85,15 +87,27 @@ class DatenProtokoll(
 
     /**
      * **E-108:** Löscht das Protokoll endgültig (Nutzerfunktion „Protokoll löschen“, DSGVO Art. 17) – Datei,
-     * Kopf und Archiv, dazu über [beimLoeschen] das Netzprotokoll. Die nächste Zeile beginnt eine neue Kette; die
-     * Beobachter erfahren die Änderung.
+     * Kopf und Archiv, dazu über [beimLoeschen] das Netzprotokoll. Die Beobachter erfahren die Änderung.
+     *
+     * **Feature-Test 4 (1.1.4): nicht mehr spurlos.** Die neue Kette beginnt mit dem Löschvermerk ([Neubeginn]:
+     * Zeilen, letzte Laufnummer und Kopf-Hash der alten Kette, archivierte Ketten, die mit gelöschten Ablagen – keine
+     * Inhalte). Er steht vor dem Löschen im Übergangs-Marker; scheitert die Zeile (Schlüssel rechnet nicht) oder endet
+     * der Prozess vorher, schreibt `DatenStart` ihn beim nächsten Start ([JsonlProtokollDatei.offenerVermerk]).
      */
     @Synchronized
     fun loeschen(): Result<Unit> {
+        val bestand = runCatching {
+            Neubeginn.bestand(datei.zeilen(), datei.kopf(), datei.archive().count { it.name.endsWith(".jsonl") })
+        }.getOrNull()
         val weitere = runCatching { beimLoeschen() }.getOrElse { Result.failure(it) }
-        if (weitere.isFailure) return weitere
-        val erg = datei.loeschen()
+        val mit = weitere.getOrElse { return Result.failure(it) }
+        val vermerk = bestand?.let { Neubeginn.text(it.copy(weitere = mit)) }
+            ?: Neubeginn.mitWeiteren(Neubeginn.UNLESBAR, mit)
+        val erg = datei.loeschen(vermerk)
         if (erg.isSuccess) {
+            if (eintragen(Neubeginn.eintrag(vermerk, uhr.wandMs(), uhr.laufMs())).isSuccess) {
+                runCatching { datei.vermerkErledigt() }
+            }
             val n = stand.incrementAndGet()
             beobachter.forEach { runCatching { it(n) } }
         }

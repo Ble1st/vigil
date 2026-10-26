@@ -15,6 +15,7 @@ import de.ble1st.vigil.kern.protokoll.Eintrag
 import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
+import de.ble1st.vigil.kern.waechter.Rechtenamen
 
 /**
  * Was der Bericht außer den Protokollzeilen braucht (vom 7-d-Worker gesammelt, M6).
@@ -175,8 +176,10 @@ object Wochenberichte {
         val zustaende = zeilen.mapNotNull(Eintraege::alsWaechterbefund).filter { it.art == Befundart.ZUSTAND }
         // „Hinweise der Woche“ – die einzige Sammelstelle für alles, was nie eine Benachrichtigung erzeugt (E-59/E-63):
         // protokollierte HINWEIS-Ereignisse und Wächter-Zustände. Die nur gezählten Zustandswechsel stehen getrennt.
+        // Feature-Test 4 (1.1.4): ein Sachverhalt, eine Zeile – „Rechte entzogen: p (…)“ zählt in jeder gespeicherten
+        // Form (Kennungen bis 1.1.2, Namen in anderer Folge in 1.1.3) unter der heutigen ([Rechtenamen.einheitlich]).
         val hinweise = gelesen.filter { it.stufe == Meldestufe.HINWEIS }.map { it.quelle to titel(it) } +
-            zustaende.map { "${it.quelle} (Zustand)" to it.text }
+            zustaende.map { "${it.quelle} (Zustand)" to Rechtenamen.einheitlich(it.text) }
         val vorgaenge = zeilen.filter { it.typ == Eintragstyp.VORGANG.name }.mapNotNull(::vorgangstext)
         return Wochenbericht(
             vonWandMs = von,

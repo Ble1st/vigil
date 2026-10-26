@@ -1,6 +1,16 @@
 # Stand Vigil
 
-**Kurzstatus (25.10.2026):** Version **1.1.3** (versionCode 35; Update-Probe 1.1.3-probe, vc 36): Befunde des
+**Kurzstatus (26.10.2026):** Version **1.1.4** (versionCode 36; Update-Probe 1.1.4-probe, vc 37): Befund und
+Beobachtungen des Emulator-Feature-Tests 4 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 4 (1.1.3)“, L-B1, §16)
+umgesetzt, Details `CHANGELOG.md` „1.1.4“ und „Umsetzung in 1.1.4“ unten. Die Startseite beginnt bei jeder Rückkehr oben
+(das Ausfall-Banner lag nach „Zurück“ oberhalb des sichtbaren Bereichs, weil der Scroll-Stand über die Navigation
+gemerkt wurde – im Abzug fehlte es); die Plakette wächst mit mehrzeiligem Text (L-B1); Rechte in fester Folge nach
+Kennung (eine Wochenbericht-Zeile je Sachverhalt); Ausfalltext „Benachrichtigungen“ bei gleichem Hindernis-Stand gleich;
+„Protokoll löschen“ beginnt die neue Kette mit einem Löschvermerk (Zahlen und Kopf-Hash, keine Inhalte; Export-Prüfung
+und `tools/protokoll-pruefen.sh` kennen ihn); Debug-Ausfall englisch. Kein neues Recht. **Nicht** am Emulator
+nachgeprüft – Prüfanweisungen für den Feature-Test 5 am Ende des Berichts.
+
+**Version 1.1.3** (versionCode 35; Update-Probe 1.1.3-probe, vc 36, am Emulator geprüft im Feature-Test 4): Befunde des
 Emulator-Feature-Tests 3 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 3 (1.1.2)“, K-1…K-3, Beobachtungen,
 Anleitungen) behoben, Details `CHANGELOG.md` „1.1.3“ und „Umsetzung in 1.1.3“ unten. Der Ausfall „Benachrichtigungen“
 hält je **Hindernis** (`laufzeit/melder/Hindernisstand`: endet nur durch eine gezeigte Meldung desselben Kanals oder
@@ -8,8 +18,8 @@ eine Probe, die es nicht mehr sieht; eigene Ausfall- und Sammelmitteilungen hebe
 Namen statt Kennung („Kanal „Warnungen“ stummgeschaltet“, „Rechte entzogen: … (Kamera, Mikrofon)“), Boot-Spur
 „Neustart (Startzähler 26 → 27)“, ältere Zeilen schreibt `Kernaltform` in beiden Sprachen um (K-1/K-3); Wachhund-Zeile
 bei ausgeschaltetem Kiosk neutral; Lesemarken der Seite „Meldungen“ je Zeile (Laufnummer und Zeit – nach „Protokoll
-löschen“ galt eine neue Meldung sonst als gelesen). Kein neues Recht. **Nicht** am Emulator nachgeprüft –
-Prüfanweisungen für den Feature-Test 4 am Ende des Berichts.
+löschen“ galt eine neue Meldung sonst als gelesen). Kein neues Recht. Am Emulator nachgeprüft im Feature-Test 4 (alle
+prüfbaren Zeilen bestätigt; Befund L-B1 und Beobachtungen §16 → 1.1.4).
 
 **Version 1.1.2** (versionCode 34; Update-Probe 1.1.2-probe, vc 35, am Emulator geprüft im Feature-Test 3): Befunde des
 Emulator-Feature-Tests 2 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 2 (1.1.1)“, J-1…J-3, U-2, Anleitungen)
@@ -249,6 +259,37 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befund Emulator-Feature-Test 4 (L-B1, Beobachtungen §16) – Version 1.1.4 – 26.10.2026 (Umsetzung in 1.1.4)
+
+- Feature-Test 4 (1.1.3, vc 35): alle am Emulator prüfbaren Zeilen der Tabelle „Umsetzung in 1.1.3“ bestätigt (K-1…K-3,
+  B-W, L-1…L-3, A-2), Rückschritt-Proben R-1…R-6 grün, R-7 teilweise (L-B1); kein Absturz, kein ANR. Neu: L-B1 (sehr
+  niedrig, Darstellung) und Beobachtungen §16.
+- **Startseite, Statusbanner (§16):** Ursache im Logcat des Testers belegt (`Skipping invisible child … Attention – a
+  watchdog failed.; visible: false`, Koordinaten über der Kopfzeile): das Banner lag nach „Zurück“ oberhalb des
+  sichtbaren Bereichs – `VigilSeite` merkte den Scroll-Stand über die Navigation (`rememberScrollState`), das
+  Testwerkzeug hatte die Seite nach unten gewischt; Compose 1.12 meldet Kind-Knoten außerhalb des Bereichs unsichtbar.
+  `StartSeite`: eigener `ScrollState` (`VigilSeite(scrollZustand = …)`), oben bei jedem `RESUMED`, neue Banner-Aussage ⇒
+  nach oben. Test `FeatureTestVierStartTest` (AccessibilityNodeInfo: Laden, Neuzusammensetzung, Rückkehr, Sprachwechsel);
+  Referenzbilder `start_ausfall_{hell,dunkel,200}`.
+- **L-B1:** `design/komponenten/Badges.kt` `Plakettenform` – einzeilig Pille, mehrzeilig 12-dp-Ecken
+  (`VigilFormen.mittel`); Referenzbilder `plakette_ausfall_200_{de,en}`, bestehende unverändert.
+- **Rechte-Folge:** `Rechtenamen.namen` (nach Kennung) im Berechtigungs-Wächter (Zeile, Mitteilung),
+  `Rechtenamen.einheitlich` im Wochenbericht (vor dem Zählen) und in `Kernaltform`.
+- **Melder-Ausfalltext:** `Gesundheit.ausfallWiederholt(w, grund, meldetext)`; `Laufzeit.melderNachpruefen` speichert
+  den Grund der Melder-Probe, die Protokollzeile bleibt „Benachrichtigungen eingeschränkt: …“.
+- **Löschvermerk (E-108/M1):** `kern/protokoll/Neubeginn` (Text, Bestand, Lesen); `JsonlProtokollDatei.loeschen(vermerk)`
+  mit Marker `loeschen:<v>` → `vermerk:<v>`, `offenerVermerk`/`vermerkErledigt`; `DatenProtokoll.loeschen` schreibt ihn
+  als erste Zeile, `DatenStart` holt ihn nach; `Daten.beimLoeschen` nennt die Ablagen mit Daten.
+  `Exportpruefung.praefix` → `Praefixbefund.AusVorkette`; Seite „Protokoll“ übersetzt Sicherheitszeilen;
+  `tools/protokoll-pruefen.kts` meldet den Vermerk, Fixture `geloescht-neue-kette.zip`; `PRIVACY.md` ergänzt.
+  Entscheidung: nichts in KONZEPT/PLAN verlangt Spurlosigkeit (KONZEPT §6.2 Invariante 2 regelt nur, dass Löschen eine
+  direkte Handlung mit frischer PIN ist), der Bugfind M1 nannte den Vermerk als Ergänzung.
+- Debug-Ausfall `km_debug_ausfall` (en). Anleitungsnotizen (Diebstahl-Sperre 17 → 25 → 17, Entprellung `konto_test`,
+  r8test-Stichproben vor L-3) im Testbericht.
+- Tests: `FeatureTestVierTest` (neu: -StartTest, -ProtokollTest, -BilderTest), `MelderAusfallTest`, `AppWaechterTest`,
+  `WochenberichtTest`, `ExportpruefungTest`, `ProtokollDateiTest`, `AuswerterSpeicherTest`; `SeitenBilderTest`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.4“ (Feature-Test 5).
 
 ### Befunde Emulator-Feature-Test 3 (K-1…K-3) – Version 1.1.3 – 25.10.2026 (Umsetzung in 1.1.3)
 
@@ -594,7 +635,8 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 - **Alle 32 Befunde umgesetzt** (Nutzer-Go „alle punkte umsetzen danach emulator und core m6 tests,
   danach r8 test“): **H1** Notfall-Sperre nicht mehr über den Wiederherstellungscode-Pfad umgehbar;
   **M1** Protokoll-Löschen braucht eine frische PIN im selben Vorgang (`Nachweisfluss.mitPin` →
-  `protokollLoeschenMitPin`, nicht mehr selbstverwischend ohne Nachweis); **M2** Melder meldet einen
+  `protokollLoeschenMitPin`, nicht mehr selbstverwischend ohne Nachweis; seit 1.1.4 zusätzlich der
+  „hilfsweise“ Lösch-Vermerk als erste Zeile der neuen Kette, Feature-Test 4); **M2** Melder meldet einen
   stummgeschalteten GEFAHR-Kanal als Fehler; **M3** Dnswaechter persistiert den Vor-Zustand (kein
   Privacy-Downgrade nach Prozesstod); **M4** Protokoll-Archivierung/Löschung crash-atomar
   (`.uebergang`-Marker, Heilung beim Start); **M5** Regelkürzung löscht den Manipulationsbeweis
@@ -816,7 +858,8 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   Bestätigungsdialog auf der Protokoll-Seite, danach **frische PIN im selben Vorgang**
   (`Nachweisfluss.mitPin` → `ProtokollAbhaengigkeiten.protokollLoeschenMitPin` →
   `Bedienung` → `Nachweisstelle.mitPin`; Bugfind M1) – wie jede andere zerstörerische Aktion
-  (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile beginnt eine neue Kette.
+  (DSGVO Art. 17, MASVS-PRIVACY-4). Die nächste Zeile beginnt eine neue Kette – seit 1.1.4 (Feature-Test 4) ist das
+  der Löschvermerk (Zahlen und Kopf-Hash der alten Kette, keine Inhalte).
 - **E-110 Release-Logs gestrippt (P4):** `app/proguard-rules.pro` mit `-assumenosideeffects`
   für `android.util.Log` – gilt für `release` und `r8test` (Android-Risk „Log Info Disclosure“).
 - Update-Probe jetzt 0.9.0-probe (vc 14).
