@@ -1,15 +1,24 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.9** (versionCode 41; Update-Probe 1.1.9-probe, vc 42): **Befund des
-Emulator-Feature-Tests 9 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 9 (1.1.8, Bestätigung)“, V-B1
-mittel: nach einem Neustart mit aktivem Kiosk galt der Lock Task in 3 von 6 Neustarts erst nach 20–25 s, weil die
-Kiosk-Fläche ihren Zustand auf dem Strang hinter der Start-Arbeit las); Details `CHANGELOG.md` „1.1.9“ und „Umsetzung in
-1.1.9“ unten. Die Fläche liest jetzt auf einem eigenen Lesefaden und heftet sofort an (Freigabeliste und Merkmale stehen
-als DPM-Richtlinie über den Neustart); ein Vorlauf beim Prozessstart zeigt sie gleich, auch wenn eine andere Activity vorn
-lag; im Direktstart holen Prozessanker, Admin-/Richtlinien-Empfänger und Fläche den wartenden Start vor ihrem ersten
-Einreihen nach (Nebenbefund „schon früh gezählt“ fehlte im Boot-Weg). Kein neuer Umfang, kein neues Recht, Manifest
-unverändert. **Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 10 (Bestätigung) am Ende des
+**Kurzstatus (26.10.2026):** Version **1.1.10** (versionCode 42; Update-Probe 1.1.10-probe, vc 43): **Befunde des
+Emulator-Feature-Tests 10 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 10 (1.1.9, Bestätigung)“): W-B1
+mittel – startete in den ersten Sekunden nach dem Erscheinen der Kiosk-Fläche eine andere Activity, wurde die Fläche
+pausiert, bevor sie anheftete, und die andere App blieb 12…22 s ohne Lock Task vorn; W-B2 niedrig – `ANGEHEFTET` stand
+im Log, obwohl Android `startLockTask()` ablehnte; W-B3 niedrig – im Boot-Weg fehlte die Wachhund-Zeile der
+Ankerbindung, ohne Kiosk die Zählung des Boot-Starts. Details `CHANGELOG.md` „1.1.10“ und „Umsetzung in 1.1.10“ unten.
+Android sperrt die Fläche jetzt schon beim Start (`android:lockTaskMode="if_whitelisted"`, der Alias erbt es – die
+einzige Manifest-Änderung), eine begrenzte Kiosk-Wache holt eine überholte oder ungesperrte Fläche zurück (wartet bei
+Notruf-Wahl, Anruf und Sperrbildschirm), `ANGEHEFTET` erst nach Androids Bestätigung, die offene Notruf-Wahl geht jedem
+Zeigen vor, und nicht-directBootAware-Komponenten holen den Start schon in `RUNNING_UNLOCKING` nach. Kein neuer Umfang,
+kein neues Recht. **Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 11 (Bestätigung) am Ende des
 Berichts.
+
+**Version 1.1.9** (versionCode 41; Update-Probe 1.1.9-probe, vc 42, am Emulator geprüft im Feature-Test 10 – V-B1 im
+Normalfall bestätigt, `LOCKED` 2,0…3,4 s nach dem Entsperren, kein Rückschritt; neue Befunde W-B1…W-B3, behoben in
+1.1.10): Befund des Emulator-Feature-Tests 9 behoben (V-B1: Lock Task nach einem Neustart mit aktivem Kiosk teils erst
+nach 20–25 s, weil die Kiosk-Fläche ihren Zustand auf dem Strang hinter der Start-Arbeit las); die Fläche liest auf
+einem eigenen Lesefaden, ein Vorlauf zeigt sie beim Prozessstart, `Direktstart.nachholen` im Direktstart. Details
+`CHANGELOG.md` „1.1.9“.
 
 **Version 1.1.8** (versionCode 40; Update-Probe 1.1.8-probe, vc 41, am Emulator geprüft im Feature-Test 9 – U-B1,
 Bremse und U-B2 bestätigt, neuer vorbestehender Befund V-B1, behoben in 1.1.9): **Rückschritt aus
@@ -314,6 +323,42 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Feature-Test 10 (W-B1…W-B3) – Version 1.1.10 – 26.10.2026 (Umsetzung in 1.1.10)
+
+- Feature-Test 10 (1.1.9, vc 41, Bestätigung): V-B1 im Normalfall bestätigt (`LOCKED` 2,0…3,4 s nach dem Entsperren,
+  nach einem Prozess-Tod 2,4 s, kein Rückschritt, R-1…R-6 grün). Neu **W-B1 (mittel):** ein Fremdstart in den ersten ≈
+  1…3 s nach dem Erscheinen der Fläche pausierte sie vor dem Anheften, die andere App blieb 12,4…22,1 s ohne Lock Task
+  vorn (8 von 11 Läufen mit Escape); **W-B2 (niedrig):** `ANGEHEFTET` trotz abgelehntem `startLockTask()` (V-5, V-12,
+  V-15); **W-B3 (niedrig):** Wachhund-Zeile der Ankerbindung fehlte im Boot-Weg (9 von 9), ohne Kiosk die Zählung.
+- **W-B1 Ursache:** Anheften erst in `onResume`, hinter Lesefaden und erstem Frame (2…9 s am Emulator); der Vorlauf
+  zeigte genau einmal, `entscheiden` nur bei `RESUMED`. **Fix (Ansätze 1, 3, 4; 2 geprüft, nicht nötig):**
+  `android:lockTaskMode="if_whitelisted"` an `KioskActivity` (Alias erbt es, `ParsedActivityImpl.makeAlias`) – Android
+  sperrt die Aufgabe in `realStartActivityLocked` beim Start, vor `onCreate`, auch beim eigenen Startbildschirm-Start
+  (`ActivityOptions.setLockTaskEnabled` wirkte nur bei Vigils Starts und wirft ohne Freigabe `SecurityException`).
+  Kiosk-Wache (`Kioskwache.kt`: `Wachregel`, `Anheftwache`, `Kioskwache`; eigener Faden `vigil-kiosk-wache`, 0,5 s, ≤ 20
+  s, nie verlängert; Ende bei gesperrt, Kiosk aus, Lösen; wartet bei Notruf-Wahl, Anruf, Sperrbildschirm, fehlender
+  Freigabe; zeigt eine lebende Fläche per `onNewIntent`, ohne lebende höchstens 2 neue Instanzen je Wache).
+  Notruf-Vorrang in `KioskActivity.zeigen` (bis 1.1.9 holte der Betriebsstart die Fläche über eine offene Notruf-Wahl).
+- **W-B2 Fix:** `Anheftpruefung` (10 × 100 ms `lockTaskModeState`), `ANGEHEFTET (… , LOCKED nach … ms)` erst bei
+  Androids Bestätigung, sonst „Anheften abgelehnt … – die Kiosk-Wache versucht es erneut“; `SCHON (LOCKED, …)` mit
+  Strenge und Merkmalen; `neu (…, Lock Task …)`.
+- **W-B3 Ursache und Fix:** Zählung blieb ohne Kiosk wirklich aus (nicht nur die Zeile). Der Anker entsteht in
+  `RUNNING_UNLOCKING`, `isUserUnlocked()` ist dort noch `false`. `Direktstart.nachholen(…, ceKomponente = true)` aus
+  Prozessanker, Device-Admin-Empfänger und Kiosk-Fläche (nicht directBootAware ⇒ CE offen); Richtlinien-Empfänger
+  unverändert. Logzeile „… vor Prozessanker nachgeholt (Entsperrung läuft, CE-Speicher offen)“.
+- BAL: `BAL_ALLOW_VISIBLE_WINDOW` bzw. `BAL_ALLOW_ALLOWLISTED_COMPONENT` (Device Owner), die Sperre beim Start ist kein
+  Start. Bremse zählt nur `onCreate`; `rapidActivityLaunch` nur echte Starts.
+- Grenzen: überholt ein Fremdstart den Start der Fläche, holt die Wache sie binnen ≈ 1…1,6 s zurück (Modell); stirbt
+  Vigil bei offener, gesperrter Notruf-Wahl, räumt Android sie mit ab (vorbestehend, AOSP `clearLockedTask`); Anruf
+  nicht feststellbar ⇒ die Wache zeigt nicht.
+- Tests: app `FeatureTestZehnModellTest` (Android als Test-Doppel, 2 000 zufällige Läufe, Reproduktionen des Testers;
+  1.1.9-Verdrahtung rot), `FeatureTestZehnFlaecheTest` (Robolectric, `AnheftenShadow`; kurz zurückgesetzter Stand 8 von
+  11 rot), `KioskwacheTest`; laufzeit `DirektstartTest` (Anker in `RUNNING_UNLOCKING` – mit 1.1.9 rot);
+  pruefung-architektur `DirektstartRegelnTest` (CE-Beleg nur aus nicht-directBootAware-Komponenten). Kiosk-Tests aus
+  1.1.7/1.1.8/1.1.9 grün.
+- Kein neues Recht, kein Netzwerkcode, keine neuen Daten, keine neuen Texte (nur Logcat); Manifest: nur `lockTaskMode`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.10“ (Feature-Test 11, Bestätigung).
 
 ### Befund Emulator-Feature-Test 9 (V-B1) – Version 1.1.9 – 26.10.2026 (Umsetzung in 1.1.9)
 

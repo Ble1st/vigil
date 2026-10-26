@@ -29,6 +29,22 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Application die Startroutine immer **zuerst** ein. [nachholen] stellt diese Reihenfolge auch im Direktstart her:
  * jede CE-Komponente, die nach der Entsperrung, aber vor dem Broadcast entsteht (Prozessanker, Device-Admin- und
  * Richtlinien-Empfänger, Kiosk-Fläche), holt den wartenden Start zuerst nach – genau einmal, danach ohne Wirkung.
+ *
+ * **W-B3 (Emulator-Feature-Test 10, 1.1.10): 1.1.9 holte im Boot-Weg nie vor dem Prozessanker nach** („… vor
+ * Prozessanker nachgeholt“ 0 von 10 Neustarts, „Wachhund: Prozessstart schon früh gezählt“ fehlte in 9 von 9, ohne
+ * Kiosk fehlte die Zählung des Boot-Starts ganz). Ursache (Logcat Feature-Test 10 und AOSP `UserController`/
+ * `UserManagerService`): Android entsperrt in zwei Stufen – `RUNNING_UNLOCKING` (CE-Speicher offen, App-Daten
+ * vorbereitet; `SystemServiceManager.onUserUnlocking` ⇒ `DevicePolicyManagerService.handleUnlockUser` bindet den Anker
+ * mit „unlock-user“), danach `RUNNING_UNLOCKED`. `UserManager.isUserUnlocked()` meldet erst ab `RUNNING_UNLOCKED`
+ * `true`; der Anker entsteht davor (V-10: `ssm_user_unlocking` 17:29:36,056 – dort bindet Android ihn –,
+ * `uc_finish_user_unlocked` 36,447, „Prozessanker gebunden“ am Ende seines `onCreate` 36,625, „… vor Prozessanker
+ * nachgeholt“ fehlt), die Prüfung in [nachholen] schlug fehl, sein `ANKER_GEBUNDEN` stand vor der Startroutine und fand
+ * keinen Leser – bei aktivem Kiosk fehlte nur die Zeile (der frühe Zählschritt zählte), ohne Kiosk fehlte der
+ * Zählschritt selbst (und mit ihm die Netz-, USB- und SIM-Signale des Ankers). Jetzt gilt für Komponenten, die
+ * **nicht** `directBootAware` sind (`ceKomponente = true`: Prozessanker, Device-Admin-Empfänger, Kiosk-Fläche – Konsist
+ * prüft das Manifest): dass Android sie überhaupt erzeugt, belegt den entsperrten CE-Speicher (Android erzeugt sie erst
+ * ab `RUNNING_UNLOCKING`); sie holen den Start auch dann nach, wenn `isUserUnlocked()` noch `false` meldet. Der
+ * `directBootAware` Richtlinien-Empfänger prüft weiter selbst.
  */
 object Direktstart {
     private const val TAG = "VigilDirektstart"
@@ -79,10 +95,16 @@ object Direktstart {
      * wer ihn vorzog) – bevor der Aufrufer etwas auf den Strang reiht. `true` = eben nachgeholt; `false` = nichts
      * wartete, schon gelaufen oder noch gesperrt (dann bleibt alles wie bisher: kein CE-Zugriff). Auf dem Hauptfaden
      * aufrufen (Komponenten-`onCreate`, `onReceive`), wie der Empfänger von `ACTION_USER_UNLOCKED`.
+     *
+     * **W-B3 (1.1.10):** [ceKomponente] `true` nur aus einer Komponente, die nicht `directBootAware` ist – ihr Dasein
+     * belegt den offenen CE-Speicher (siehe Klassenbeschreibung); dann zählt `isUserUnlocked()` nicht, und die Logzeile
+     * nennt „Entsperrung läuft“, solange Android noch nicht `RUNNING_UNLOCKED` meldet.
      */
-    fun nachholen(context: Context, wer: String): Boolean {
-        val o = offen
-        return o != null && entsperrt(context) && ausfuehren(o, "Nutzer entsperrt: Prozessstart vor $wer nachgeholt")
+    fun nachholen(context: Context, wer: String, ceKomponente: Boolean = false): Boolean {
+        val o = offen ?: return false
+        val entsperrt = entsperrt(context)
+        val zusatz = if (entsperrt) "" else " (Entsperrung läuft, CE-Speicher offen)"
+        return (entsperrt || ceKomponente) && ausfuehren(o, "Nutzer entsperrt: Prozessstart vor $wer nachgeholt$zusatz")
     }
 
     /** [o] genau einmal ausführen und seinen Empfänger abmelden; [text] `null` = ohne Logzeile. */

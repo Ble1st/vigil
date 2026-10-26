@@ -8,6 +8,17 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.10 (Befunde Emulator-Feature-Test 10)
+
+- Kiosk: Android sperrt die Kiosk-Fläche jetzt schon in dem Moment, in dem sie startet – auch nach einem Neustart, wenn
+  Android sie selbst als Startbildschirm öffnet. Bis 1.1.9 konnte eine in den ersten Sekunden geöffnete andere App
+  (etwa die Einstellungen) die Fläche verdrängen, bevor sie gesperrt war, und blieb dann bis zu rund 20 Sekunden vorn.
+  Eine kurze Wache holt die Fläche zurück, falls sie doch einmal nicht vorn ist, und lässt dabei die Notruf-Wahl, einen
+  laufenden Anruf und den Sperrbildschirm immer in Ruhe.
+- Kiosk: ist die Notruf-Wahl aus der Kiosk-Fläche geöffnet, holt Vigil die Fläche nicht mehr darüber (bis 1.1.9 konnte
+  das beim Start der Hintergrundarbeit nach einem Neustart geschehen).
+- Wachhund: nach einem Neustart wird der Prozessstart wieder in jedem Fall gezählt, auch bei ausgeschaltetem Kiosk.
+
 ## Neu in 1.1.9 (Befund Emulator-Feature-Test 9)
 
 - Kiosk: nach einem Neustart mit aktivem Kiosk ist die Kiosk-Fläche sofort gesperrt. Bis 1.1.8 galt die Sperre in

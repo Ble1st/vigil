@@ -88,6 +88,31 @@ class DirektstartRegelnTest {
         }
     }
 
+    /**
+     * **W-B3 (Emulator-Feature-Test 10, 1.1.10):** `Direktstart.nachholen(…, ceKomponente = true)` holt auch vor
+     * `isUserUnlocked()` nach – das ist nur richtig in Komponenten, die **nicht** `directBootAware` sind (dass Android
+     * sie erzeugt, belegt den offenen CE-Speicher). Also genau in Prozessanker, Device-Admin-Empfänger und
+     * Kiosk-Fläche, nie im Richtlinien-Empfänger (directBootAware, prüft selbst), und keine dieser drei Komponenten ist
+     * directBootAware.
+     */
+    @Test
+    fun `CE-Beleg nur aus Komponenten, die nicht directBootAware sind`() {
+        val mitBeleg = produktion().filter { CE_BELEG.containsMatchIn(nurCode(it.text)) }.map { it.path }
+        val erwartet = listOf(ANKER, ADMIN, KIOSK)
+        assertTrue(mitBeleg.size == erwartet.size && erwartet.all { e -> mitBeleg.any { it.endsWith(e) } }) {
+            "ceKomponente = true erwartet genau in $erwartet, gefunden in $mitBeleg"
+        }
+        val richtlinie = nurCode(produktion().single { it.path.endsWith(EMPFAENGER) }.text)
+        assertTrue(!CE_BELEG.containsMatchIn(richtlinie)) { "Richtlinien-Empfänger ist directBootAware: kein CE-Beleg" }
+        val manifeste = projektwurzel().walkTopDown()
+            .filter { it.name == "AndroidManifest.xml" && "/src/main/" in it.path && "/build/" !in it.path }
+            .joinToString("\n") { it.readText() }
+        listOf(".VigilAdminService", ".VigilDeviceAdminReceiver", ".KioskActivity", ".KioskStartAlias").forEach { n ->
+            val komponente = KOMPONENTE.findAll(manifeste).single { NAME.find(it.value)?.groupValues?.get(1) == n }
+            assertTrue(!DIREKT.containsMatchIn(komponente.value)) { "$n ist directBootAware – CE-Beleg falsch" }
+        }
+    }
+
     private fun nurCode(text: String): String = text
         .replace(Regex("/\\*[\\s\\S]*?\\*/"), " ")
         .replace(Regex("\"(?:\\\\.|[^\"\\\\])*\""), " ")
@@ -104,6 +129,7 @@ private const val ANKER = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/Vi
 private const val ADMIN = "/laufzeit/src/main/kotlin/de/ble1st/vigil/laufzeit/anker/VigilAdminEmpfaenger.kt"
 private const val KIOSK = "/app/src/main/java/de/ble1st/vigil/KioskActivity.kt"
 private const val NACHHOLEN = "Direktstart.nachholen("
+private val CE_BELEG = Regex("""Direktstart\.nachholen\([^)]*ceKomponente\s*=\s*true""")
 private val BLOCKIERT = Regex("""\b(warten|runBlocking|goAsync|sleep|await)\s*\(""")
 private val EINREIHEN = Regex("""strang\.einreihen\s*\{\s*wirt\.laufzeit\.verteiler\.""")
 

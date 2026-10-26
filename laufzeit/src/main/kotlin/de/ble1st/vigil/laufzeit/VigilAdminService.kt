@@ -26,8 +26,10 @@ class VigilAdminService : DeviceAdminService() {
         super.onCreate()
         // V-B1 Nebenbefund (1.1.9): im Direktstart bindet Android den Anker gleich nach der Entsperrung, vor
         // ACTION_USER_UNLOCKED – den wartenden Prozessstart zuerst nachholen, damit die Startroutine (und mit ihr die
-        // Anmeldung der Leser) vor den Signalen dieses Ankers auf dem Strang steht. Sonst ohne Wirkung.
-        Direktstart.nachholen(this, "Prozessanker")
+        // Anmeldung der Leser) vor den Signalen dieses Ankers auf dem Strang steht. Sonst ohne Wirkung. W-B3 (1.1.10):
+        // Android bindet ihn schon in RUNNING_UNLOCKING (isUserUnlocked() noch false) – der Anker ist nicht
+        // directBootAware, dass er entsteht, belegt den offenen CE-Speicher.
+        Direktstart.nachholen(this, "Prozessanker", ceKomponente = true)
         // Die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang – nie hier auf dem Hauptfaden.
         val wirt = applicationContext as? LaufzeitWirt
         val ziel: (Systemereignis) -> Unit = if (wirt != null) {

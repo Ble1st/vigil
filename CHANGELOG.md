@@ -1,5 +1,153 @@
 # Änderungen
 
+## 1.1.10 – Befunde Emulator-Feature-Test 10 (W-B1…W-B3) behoben, Lock Task schon beim Start der Kiosk-Fläche, Kiosk-Wache, Anheften geprüft, Wachhund im Boot-Weg (versionCode 42) – 26.10.2026
+
+**Version 1.1.10 (versionCode 42; Update-Probe 1.1.10-probe, vc 43).** Grundlage:
+`docs/GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 10 (1.1.9, Bestätigung)“ (§2/§3 Tabelle V, §5 r8test, §7 Logcat,
+§8 FallbackHome/BAL, §9 Befunde, §11 Gesamttabelle; Logcat `emutest18/lc/v-2.log`, `v-3.log`, `v-5.log`, `v-10.log`,
+`v-12.log`). Kein neuer Umfang. Die Ursachen sind im Logcat und im AOSP-Quelltext (android15-release:
+`ActivityTaskSupervisor`, `LockTaskController`, `ParsedActivityImpl`, `SafeActivityOptions`, `UserController`,
+`UserManagerService`, `DevicePolicyManagerService`, `BackgroundActivityStartController`, `WindowProcessController`)
+bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 11 (Bestätigung) am Ende des
+Berichts („Umsetzung in 1.1.10“). 1.1.9 bleibt am Emulator bestätigt (V-B1 im Normalfall behoben, kein Rückschritt
+gegenüber 1.1.8).
+
+### Befunde
+
+- **W-B1 V-B1 nur teilweise behoben: ein Fremdstart in den ersten Sekunden hielt die Einstellungen 12…22 s ohne Lock
+  Task vorn (mittel, Funktion/Sicherheit).** **Ursache (Logcat und Code):** 1.1.9 heftete erst in `onResume` an – nach
+  dem Lesen auf dem Lesefaden und hinter dem ersten Frame auf dem Hauptfaden (am Emulator 2…9 s). V-12: Android startet
+  die Fläche 17:35:54,996 als Startbildschirm, `onCreate` 55,880, `onResume` 56,214; `am start … Settings` 57,276
+  pausiert sie (`wm_pause_activity … userLeaving=true`), die Entscheidung kommt erst 58,120 („nach 1672 ms“), Android
+  lehnt `startLockTask()` 58,096 ab („Invalid task, not in foreground“), `onPause` erreicht die App erst 59,249. Der
+  Vorlauf zeigte die Fläche genau einmal, `entscheiden` heftete nur an, solange die Fläche noch `RESUMED` war – niemand
+  holte sie zurück, bis der Betriebsstart sie 19,2 s nach dem Entsperren wieder zeigte. Variante V-2: die Einstellungen
+  lagen schon vor dem Entsperren vorn; der Start der Fläche aus dem Vorlauf (38,508) wartete auf die Pause der
+  Einstellungen, Android startete sie 39,018, der nächste Fremdstart 39,220 kam vor das Anheften. **Entscheidung
+  (geprüft wurden alle vier Ansätze des Auftrags):** (1) **Start direkt in den Lock Task – als Manifest-Attribut**
+  `android:lockTaskMode="if_whitelisted"` an der `KioskActivity`, nicht als `ActivityOptions.setLockTaskEnabled(true)`.
+  AOSP: `ActivityRecord.getLockTaskLaunchMode(aInfo, options)` – die Option wirkt nur bei Vigils eigenen Starts; nach
+  einem Neustart startet aber oft Android selbst die Fläche als Startbildschirm (V-3, V-12, V-13: `START …
+  flg=0x10000100 cmp=…KioskStartAlias`), dort gibt es keine Optionen; außerdem wirft
+  `SafeActivityOptions.checkPermissions` eine `SecurityException`, wenn Vigil nicht in der Freigabeliste steht (Kiosk
+  aus). Das Attribut erbt der Alias (`ParsedActivityImpl.makeAlias`: `alias.lockTaskLaunchMode =
+  target.getLockTaskLaunchMode()`), die Startbildschirm- Aufgabe bekommt bei Freigabe `LOCK_TASK_AUTH_LAUNCHABLE`
+  (`LockTaskController.getLockTaskAuth`), und `ActivityTaskSupervisor.realStartActivityLocked` sperrt sie beim Start
+  selbst (`startLockTaskMode(task, false, 0)` → `setLockTaskMode(…, LOCKED, andResume = true)`: holt sie nach vorn) –
+  **vor** `onCreate`, unabhängig vom Hauptfaden der App, egal ob Vigil oder Android sie startet; ein danach gestarteter
+  Fremdstart ist ein Lock-Task-Verstoß (STANDARD `BlockedAppActivity`, STRENG `result code=101`). Ohne Freigabeliste
+  (Kiosk aus) ist die Fläche eine gewöhnliche Activity (`LOCK_TASK_AUTH_PINNABLE`). `stopLockTask()` der Fläche bleibt
+  erlaubt (`mLockTaskUid` 0 ⇒ Vergleich mit `effectiveUid`), das Beenden erst nach gelöstem Lock Task (T-B1) bleibt;
+  setzt der Kioskpfad die Freigabeliste bei laufender Fläche erneut (Betriebsstart), sperrt Android eine oben laufende
+  Fläche ebenfalls (`updateLockTaskPackages`, „package updated“). Damit ist der Wettlauf für **jeden Start** der Fläche
+  geschlossen. Offen bleibt nur, dass ein Fremdstart den Start der Fläche **überholt**, bevor Android sie startet (Pause
+  der bisher oberen Activity, 50…600 ms, V-2) – dafür (4). (2) **Anheften auch beim Wiederkehren**
+  (`onTopResumedActivityChanged`, `onStart`, `onWindowFocusChanged`): nicht als eigener Auslöser übernommen – nach (1)
+  gibt es für neue Instanzen nichts mehr anzuheften, jede Rückkehr einer lebenden Fläche nach vorn läuft ohnehin durch
+  `onResume` (die anderen Rückrufe kommen danach und hätten nur ein zweites Lesen ausgelöst); „vorn, aber nicht
+  gesperrt“ deckt (4). (3) **Nach dem Anheften prüfen** (`Anheftpruefung`): W-B2. (4) **Kiosk-Wache**
+  (`Kioskwache`/`Anheftwache`/`Wachregel`): ein eigener Hintergrundfaden (`vigil-kiosk-wache`, nicht Strang, nicht
+  Hauptfaden), angestoßen beim Prozessstart (Vorlauf), wenn eine Fläche entsteht, wenn sie ohne Lock Task pausiert wird,
+  nach einem abgelehnten Anheften und nach einem Austritt ohne Nachweis; alle 0,5 s höchstens 20 s, eine laufende Wache
+  wird nie verlängert. Sie endet bei `LOCKED`/`PINNED`, „Kiosk aus“ und sobald die Fläche den Lock Task löst
+  (PIN-Ausgang, Notausgang); sie **wartet**, solange die Notruf-Wahl offen ist, ein Anruf läuft
+  (`TelecomManager.isInCall`, Recht `READ_PHONE_STATE` vorhanden; nicht feststellbar ⇒ wie ein Anruf) oder der
+  Sperrbildschirm davor liegt, und solange die Freigabeliste fehlt. Sonst: ist die Fläche vorn, liest sie neu und heftet
+  an; ist sie nicht vorn, zeigt die Wache sie erneut (Startbildschirm-Intent – eine lebende Instanz bekommt ihn als
+  `onNewIntent`, keine neue Activity), frühestens 1 s nach dem letzten Zeigen, es sei denn, die Fläche kam inzwischen
+  nach vorn; ohne lebende Fläche höchstens 2 neue Instanzen je Wache. **Notruf-Vorrang** (Teil von W-B1): solange die
+  aus der Fläche geöffnete Notruf-Wahl offen ist, zeigt nichts in Vigil die Fläche (`KioskActivity.zeigen`: Vorlauf,
+  Betriebsstart, Reaktion, Austritt, Wache) – bis 1.1.9 holte der Betriebsstart (10…25 s nach dem Entsperren) die Fläche
+  über eine in den ersten Sekunden geöffnete Notruf-Wahl (im Modell belegt). Freigegeben wird erst mit dem ersten
+  `onResume` nach einer Pause (ein noch wartendes `onResume` von vorher zählt nicht).
+- **W-B2 `Kiosk-Bildschirm: ANGEHEFTET` stand im Log, obwohl Android `startLockTask()` ablehnte (niedrig).**
+  **Ursache:** `startLockTask()` ist ein Einweg-Aufruf (`IActivityClientController.startLockTaskModeByToken` `oneway`);
+  die Prüfung `ActivityTaskManagerService.startLockTaskMode` („Invalid task, not in foreground“) läuft im System, die
+  App erfährt nichts, 1.1.9 loggte gleich nach dem Aufruf. **Fix:** `Anheftpruefung` – nach dem Aufruf alle 100 ms
+  `lockTaskModeState`, höchstens 1 s; `ANGEHEFTET (nach … ms, STANDARD, Merkmale 119, LOCKED nach … ms)` erst, wenn
+  Android den Lock Task meldet, sonst `Kiosk-Bildschirm: Anheften abgelehnt (Lock Task NONE … ms nach startLockTask,
+  Fläche vorn|nicht vorn) – die Kiosk-Wache versucht es erneut`, und die Wache stößt einen neuen Versuch an (Lesen und
+  Entscheiden wie in `onResume`). Hat Android die Fläche beim Start schon gesperrt, steht `SCHON (LOCKED, nach … ms,
+  STANDARD, Merkmale 119)`.
+- **W-B3 Nebenbefund K-3 aus 1.1.9 nicht behoben: im Boot-Weg fehlte „Wachhund: Prozessstart schon früh gezählt“, ohne
+  Kiosk „Wachhund: 1 Prozessstart(s) in 60 s“ (niedrig).** **Geklärt: nicht nur die Logzeile – ohne Kiosk blieb die
+  Zählung des Boot-Starts aus** (keine Wachhund-Marke), mit Kiosk zählte der frühe Schritt, nur die Zeile der
+  Ankerbindung fehlte; mit ihr gingen die ersten Netz-, USB- und SIM-Signale des Ankers verloren. **Ursache (Hypothese
+  des Testers bestätigt, AOSP und Logcat):** Android entsperrt in zwei Stufen – `RUNNING_UNLOCKING` (CE-Speicher offen,
+  App-Daten vorbereitet, `SystemServiceManager.onUserUnlocking` ⇒ `DevicePolicyManagerService.handleUnlockUser` bindet
+  den Anker, „unlock-user“), danach `RUNNING_UNLOCKED`; `UserManager.isUserUnlocked()` meldet erst dann `true`
+  (`UserManagerService.LocalService.isUserUnlocked`). V-10: `ssm_user_unlocking` 17:29:36,056, `uc_finish_user_unlocked`
+  36,447, „Prozessanker gebunden“ (Ende seines `onCreate`) 36,625 – `Direktstart.nachholen` im `onCreate` sah `false`,
+  `ANKER_GEBUNDEN` stand vor der Startroutine und fand keinen Leser. Die Anleitung von 1.1.9 hatte richtig erwartet;
+  falsch war der Code (und sein Test, der den Anker erst nach `isUserUnlocked() == true` entstehen ließ). **Fix:**
+  `Direktstart.nachholen(…, ceKomponente = true)` aus Komponenten, die **nicht** `directBootAware` sind (Prozessanker,
+  Device-Admin-Empfänger, Kiosk-Fläche): Android erzeugt sie erst ab `RUNNING_UNLOCKING`, ihr Dasein belegt den offenen
+  CE-Speicher – sie holen den Start auch vor `isUserUnlocked()` nach. Logzeile dann `Nutzer entsperrt: Prozessstart vor
+  Prozessanker nachgeholt (Entsperrung läuft, CE-Speicher offen)`. Der `directBootAware` Richtlinien-Empfänger prüft
+  weiter selbst (puffert in `RUNNING_UNLOCKING` im DE-Speicher). Konsist prüft, dass `ceKomponente = true` nur in diesen
+  drei Dateien steht und keine der Komponenten `directBootAware` ist.
+
+### BAL, Bremse, Notruf, Beenden
+
+- **BAL:** jeder Start der Fläche aus Vigil (Vorlauf, Wache, Betriebsstart, Austritt; auch vom Hintergrundfaden) läuft
+  unter derselben UID wie bisher, `BAL_ALLOW_VISIBLE_WINDOW` bzw. – ohne sichtbares Fenster –
+  `BAL_ALLOW_ALLOWLISTED_COMPONENT` (`BackgroundActivityStartController`: `isDeviceOwner(callingUid)`); Feature-Test 10:
+  `BAL_BLOCK` 0. Die Sperre beim Start ist kein Start (kein BAL).
+- **Bremse:** sie zählt neue Instanzen (`onCreate`). Ein Zeigen einer lebenden Fläche ist `onNewIntent`
+  (`ActivityStarter.recycleTask`/`deliverNewIntent`, `wm_new_intent`), zählt also nicht; ohne lebende Fläche erzeugt die
+  Wache höchstens 2 Instanzen in 20 s (Grenze 10 in 10 s). `rapidActivityLaunch` zählt nur echte Starts
+  (`realStartActivityLocked`, Abstand < 500 ms, über 200 in Folge) – die Wache startet keine neuen Instanzen im Takt.
+- **Notruf:** die Wache zeigt nie über einer offenen Notruf-Wahl, einem Anruf oder dem Sperrbildschirm; `zeigen` hält
+  sich zurück. Grenze (Android, vorbestehend): stirbt der Vigil-Prozess bei offener, gesperrter Notruf-Wahl, räumt
+  Android die gesperrten Aufgaben ab, auch die Notruf-Wahl (`LockTaskController.clearLockedTask`).
+- **Beenden:** der Pfad schreibt „aus“, dann löst die Fläche (`flaecheLoesen`, T-B1); die Wache endet dabei sofort
+  (`Kiosk-Wache: aus (Beenden läuft …)` bzw. `(Kiosk aus …)`), danach wird nichts mehr gezeigt oder angeheftet.
+  Kiosk-Ende erst nach gelöstem Lock Task und zurückgenommenem Alias, HOME ohne Schleife, P-B1 – unverändert.
+
+### Tests
+
+- app `FeatureTestZehnModellTest`: Modell mit virtueller Uhr, **Android als Test-Doppel** (Entsperren in zwei Stufen,
+  Anker in `RUNNING_UNLOCKING`, FallbackHome, Start wartet auf die Pause der oberen Activity und kann überholt werden,
+  `onNewIntent` für die lebende Startbildschirm-Fläche, Fremdstart pausiert sie vor dem Anheften, `startLockTask()`
+  einweg und abgelehnt, wenn nicht vorn, Lock-Task-Zustand über den Handler, Sperre beim Start bei `if_whitelisted`,
+  `updateLockTaskPackages`, BlockedAppActivity/101, erster Frame 0,1…9 s, Prozess-Tod mit `clearLockedTask` und Neustart
+  des leeren Startbildschirms, Eingaben nach den Lebenszyklus-Nachrichten); die echten `Kiosklesung`, `Kioskanheftung`,
+  `Anheftpruefung`, `Anheftwache`/`Wachregel`, `Startschleife`. Eigenschaft über 2 000 zufällige Läufe (Fremdstarts 0…5
+  s und später, STRENG, Prozess-Tod, Notruf, Beenden): nie „Fläche erschienen, NONE“ über 2 s, ohne Fremdstart nie über
+  3 s, nach einem Fremdstart `LOCKED` binnen 2 s, nie die Einstellungen nach `LOCKED`, nie 10 Instanzen in 10 s, Notruf
+  nie verdrängt, `ANGEHEFTET` nur bei `LOCKED`, nach dem Beenden nie wieder gesperrt (außerdem einmalig 30 000 Läufe
+  ohne Abweichung: höchstens 29 ms bzw. 1,6 s). **Reproduktionen des Testers** (Folge A `NS v-3 2 10 20 40 58`, Folge B
+  `NS v-2 0 1 2 4 6 8 12 30 50`, `NS v-12 4 30`, Escape bei Zeile 2, bei Zeile 0/1; je 300 Saaten, STANDARD und STRENG):
+  1.1.10 in jedem Lauf grün; **mit der Verdrahtung von 1.1.9 rot** in 182, 283, 232, 182 bzw. 147 von 300 Läufen
+  (längste Zeit ohne Lock Task je Reproduktion 22…59 s), `ANGEHEFTET` trotz Ablehnung bis zu 129-mal je Reproduktion.
+  Kontrolle ohne Sperre beim Start (nur Wache und Prüfung): Wache und Prüfung halten die übrigen Eigenschaften, die
+  Frist aber nicht (der erste Frame hält das Anheften bis 9,9 s auf) – deshalb die Manifest-Änderung. V-9 (Prozess-Tod
+  mit Escape), Notruf in den ersten Sekunden (1.1.9 verdrängte sie durch den Betriebsstart), Kiosk aus (nichts gezeigt).
+- app `FeatureTestZehnFlaecheTest` (Robolectric, echte `KioskActivity`, Kiosk-Wache auf ihrem Faden, Test-Doppel
+  `AnheftenShadow` für ein abgelehntes `startLockTask()`): kein `ANGEHEFTET` bei Ablehnung, sondern „Anheften
+  abgelehnt“, danach neuer Versuch und `ANGEHEFTET … LOCKED nach … ms`; pausiert ohne Lock Task ⇒ die Wache zeigt den
+  Startbildschirm-Intent (ohne Komponente, keine neue Instanz); Notruf-Wahl offen ⇒ kein Zeigen, Wache wartet, nach
+  Zurück frei; Lösen beendet die Wache, danach weder Zeigen noch Anheften; Kiosk aus ⇒ Wache endet; Sperre beim Start ⇒
+  `neu (…, Lock Task LOCKED)`, `SCHON (LOCKED, …)`, kein `startLockTask`; Vorlauf stößt die Wache an; Manifest
+  (`lockTaskMode` an der Fläche, der Alias erbt es, sonst keine Activity); W-B3 Boot-Weg mit und ohne Kiosk mit dem
+  Anker vor `isUserUnlocked()` (Zeilen und Wachhund-Marke) und Kontrolle mit der Prüfung von 1.1.9. **Mit kurz
+  zurückgesetztem Stand (Logzeile sofort, keine Wache, kein Notruf-Vorrang, ohne `lockTaskMode`) sind 8 der 11 Tests
+  rot** (die W-B3-Fälle prüfen `Direktstart` direkt).
+- app `KioskwacheTest` (Regeln, Wache mit virtueller Uhr, Frist, kein Verlängern, Abstand, neue Instanzen, Notruf,
+  Beenden, Eigenschaft über 20 000 zufällige Lagen, `Anheftpruefung`); laufzeit `DirektstartTest` (Anker, Device-Admin-
+  und Richtlinien-Rückruf in `RUNNING_UNLOCKING`, `ceKomponente` – **mit den Aufrufen von 1.1.9 sind die beiden
+  Anker-/Admin-Tests rot**, der 1.1.9-Test mit `isUserUnlocked() == true` war grün); pruefung-architektur
+  `DirektstartRegelnTest` („CE-Beleg nur aus Komponenten, die nicht directBootAware sind“). Alle Kiosk-Tests aus 1.1.7,
+  1.1.8 und 1.1.9 unverändert grün.
+
+### Sprache, Rechte, Datenschutz, Manifest
+
+Keine neuen Kern- oder Oberflächentexte (neu sind nur Logcat-Zeilen, Wortlaut in „Umsetzung in 1.1.10“). Kein neues
+Recht (`READ_PHONE_STATE` ist seit F-Rufumleitung vorhanden und selbst gewährt), kein Netzwerkcode, keine neuen Daten
+(`PRIVACY.md` unverändert). **Manifest: eine Änderung** – `android:lockTaskMode="if_whitelisted"` an `.KioskActivity`
+(der Alias erbt es); unvermeidbar, weil nur so Android die Fläche auch bei seinem eigenen Start als Startbildschirm
+sperrt (siehe W-B1). Sonst unverändert (nicht exportiert, `singleTask`, leere Affinität, nicht `directBootAware`).
+
 ## 1.1.9 – Befund Emulator-Feature-Test 9 (V-B1) behoben, Lock Task nach dem Neustart sofort, Kiosk-Fläche liest ohne den Strang, Start im Direktstart in der richtigen Reihenfolge (versionCode 41) – 26.10.2026
 
 **Version 1.1.9 (versionCode 41; Update-Probe 1.1.9-probe, vc 42).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

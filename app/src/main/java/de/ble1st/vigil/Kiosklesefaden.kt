@@ -102,6 +102,11 @@ object Kiosklesefaden {
      * Betriebsstart hinter der Start-Arbeit. So kommt sie auch dann gleich nach vorn, wenn beim Entsperren eine andere
      * Activity oben lag (Android zeigt den Startbildschirm dann nicht von selbst); sie heftet in `onResume` an. Der
      * Betriebsstart zeigt sie wie bisher noch einmal (`Kioskbetrieb.fortsetzen` – dieselbe Instanz, `onNewIntent`).
+     *
+     * **W-B1 (Emulator-Feature-Test 10, 1.1.10):** bis 1.1.9 genau ein Zeigen – überholte eine andere Activity den
+     * Start der Fläche, blieb sie bis zum Betriebsstart (12…22 s) vorn. Jetzt stößt der Vorlauf die [Kioskwache] an:
+     * bis der Lock Task gilt (Android setzt ihn seit 1.1.10 beim Start der Fläche selbst), zeigt sie die Fläche
+     * begrenzt erneut.
      */
     fun vorlauf(app: Context): Unit = einreihen {
         val stand = lesen(app)
@@ -110,6 +115,7 @@ object Kiosklesefaden {
             Log.i(TAG, "Kiosk-Vorlauf: $grund – Kiosk-Bildschirm sofort gezeigt")
             runCatching { KioskActivity.zeigen(app) }
                 .onFailure { Log.w(TAG, "Kiosk-Vorlauf: ${it.javaClass.simpleName}") }
+            Kioskwache.an(app, "Prozessstart", ebenGezeigt = true)
         }
     }
 }

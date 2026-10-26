@@ -30,9 +30,10 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
     /**
      * Den Kiosk-Bildschirm zeigen (Reaktion, Kachel, Boot, Austritt) – er heftet in `onResume` an. **U-B1 (1.1.8):**
      * bei aktivem Startbildschirm-Alias als Startbildschirm (`KioskActivity.zeigen`): dieselbe eine Fläche, in die auch
-     * „Home“ führt.
+     * „Home“ führt. **W-B1 (1.1.10):** `false` = nicht gezeigt, weil die Notruf-Wahl aus der Fläche offen ist (sie geht
+     * vor).
      */
-    fun zeigen() = KioskActivity.zeigen(app)
+    fun zeigen(): Boolean = KioskActivity.zeigen(app)
 
     /**
      * S-03: [zeigen] **und** abwarten, ob der Kiosk-Bildschirm wirklich in `onResume` kommt. `startActivity` aus dem
@@ -43,7 +44,7 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
      */
     fun zeigenBestaetigt(): Boolean {
         val zaehler = fortsetzungen
-        zeigen()
+        if (!zeigen()) return false
         val ende = SystemClock.elapsedRealtime() + BESTAETIGUNG_MS
         while (!sichtbar && fortsetzungen == zaehler && SystemClock.elapsedRealtime() < ende) {
             Thread.sleep(POLL_MS)
@@ -152,15 +153,24 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
             Kiosk.Austritt.NICHTS -> "Kiosk regulär beendet"
             Kiosk.Austritt.UNLESBAR -> {
                 d.gesundheit.ausfall(Waechter.KIOSK, "Zustand nicht lesbar – Kiosk-Bildschirm wieder gezeigt")
-                runCatching { zeigen() }
+                wiederZeigen()
                 "Zustand nicht lesbar, wieder gezeigt"
             }
             Kiosk.Austritt.WIEDER_ANHEFTEN -> {
                 befund(Befundart.AUSFALL, "Kiosk ohne Nachweis verlassen – sofort wieder angeheftet")
-                runCatching { zeigen() }
+                wiederZeigen()
                 "wieder angeheftet"
             }
         }
+    }
+
+    /**
+     * Nach einem Austritt ohne Nachweis: zeigen (die Fläche heftet wieder an) und – **W-B1 (1.1.10)** – die Kiosk-Wache
+     * anstoßen: kommt eine andere Activity dazwischen, holt sie die Fläche begrenzt zurück.
+     */
+    private fun wiederZeigen() {
+        runCatching { zeigen() }
+        Kioskwache.an(app, "Austritt", ebenGezeigt = true)
     }
 
     /**

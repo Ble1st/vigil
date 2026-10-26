@@ -2759,3 +2759,492 @@ Nicht prüfbar am Emulator, ehrlich offen für das echte Gerät (Core-M6):
   die Fläche kommt erst danach;
 - wie lange `FallbackHome` auf dem echten Gerät vorn steht. In dieser Zeit kann Vigil keine Activity zeigen; danach holt
   der Vorlauf die Fläche nach vorn.
+
+## Feature-Test 10 (1.1.9, Bestätigung)
+
+Umfang: Bestätigungstest der Korrektur aus dem Feature-Test 9 nach „Umsetzung in 1.1.9“ (oben: **V-B1** = Lock Task nach einem Neustart bei aktivem Kiosk erst nach ≈ 20–25 s; Nebenbefund K-3 „Wachhund: Prozessstart schon früh gezählt“ fehlte im Boot-Weg) mit **Tabelle V** (V-1…V-10, Neustart bzw. Prozess-Tod mit Escape-Versuchen) und den Rückschritt-Proben **R-1…R-6**. Kein Code geändert, kein Gradle-Build, kein Commit, kein Push. Neue Befunde zählen ab **W-B1**. Der Bericht wird laufend ergänzt.
+
+### Umgebung (Feature-Test 10)
+- AVD `vigil-api35-frisch` (API 35, `google_apis`), `emulator-5556`, per `VIGIL_AVD=vigil-api35-frisch tools/emulator.sh start` (Kaltstart, 26.10.2026 17:03 Uhr Emulatorzeit = Hostzeit). `config.ini` vorher gesichert (`hw.cpu.ncore = 2`, `hw.ramSize = 2048M`, `emutest18/config-vor.ini`, gleich `emutest17/config-vor.ini`), für den Test 10 4 Kerne/6144 MB (wie im Test 9, in dem V-B1 auftrat); am Ende zurück.
+- HEAD `70d4286` (1.1.9, vc 41), Arbeitsbaum sauber (`git status --short` leer), Baum `7d26130adb` (= Revision `5332497e13+baum:7d26130adb` laut Auftrag). Ausgangszustand **gleich nach dem Start geprüft** (17:04:09): `pm path de.ble1st.vigil` → `base.apk` vorhanden; `dpm list-owners` → `DeviceOwner,Affiliated`; `versionCode=40 / versionName=1.1.8`; `su 0 sha256sum` der installierten `base.apk` = `1f52115e…c041c` (= r8test 1.1.8 vc 40, Endstand Feature-Test 9); `mLockTaskModeState=NONE`, Launcher (`NexusLauncherActivity`) vorn; die 17 Restriktionen unverändert (`restr-start.txt`, `diff` zum Endstand des Feature-Tests 9 leer). Protokoll vor dem Kaltstart: letzte Zeile #593, `kopf.json` n=595 beim ersten Lesen (#594 Selbsttest, #595 „Neustart (Startzähler 60 → 61): sauber heruntergefahren“); der Kaltstart schrieb #594…#603, darunter **#602 „nach Neustart: 11 Schritte, davon 0 gescheitert“**. `soll.json` md5 `754b028b…`, `apps.json` md5 `fbb7e3c8…`, `oberflaeche.json` md5 `44bcf090…`, `kiosk.json` md5 `9958bf14…` (gleich dem Endstand des Feature-Tests 9), `gesundheit.json` md5 `b0206385…`, `grundlinien.json` md5 `c0d154e5…` (diese beiden ändern sich im Betrieb von selbst). `kiosk.json` beim Start: `aktiv=false`, `strenge=STANDARD`, `vorgabe=STANDARD`, `notrufSdk=null`, `wachhundBoot=60`, `wachhundAusloesungen=0`.
+- Vorgefundene Systemwerte: `private_dns_mode=opportunistic`, `font_scale=1.0`, Dichte 420, App-Sprache System (`[]`), `overlay_display_devices=null`, `/data/local/tmp` nur `dalvik-cache`, `pm list packages -3` nur Vigil, keine Vigil-Mitteilung in der Leiste, `locksettings get-disabled` = true (keine Test-Sperr-PIN). `/sdcard/Download`: die neun Test-Exporte der früheren Tests (siehe „Offen geblieben“).
+- Zählfunktionen und Präfixe wörtlich wie in der Anleitung (`emutest18/lib.sh`, aus `emutest17` kopiert: `R`, `E`, `O`, `X`, `Z`, `M`, `L`, `H`, `A`, `K`, `B`, `F`, `T`, `P`, `$EIN`, `$AUS`, `$EINS`, `LT`, `C`, `HN`, `HS`, `FL`, `S`, unverändert). `vb1.sh` und `NS` wörtlich aus der Anleitung (`emutest18/vb1.sh`, `emutest18/ns.sh`; `adb push` auf `/data/local/tmp/vb1.sh`, am Ende entfernt).
+
+| APK | SHA-256 (vor jeder Installation mit `inst.sh` geprüft, = Auftrag) |
+|---|---|
+| debug `app-debug.apk` (1.1.9, vc 41) | 9e558d2d6acbc6754db38c0d0201a04dd5e7dc84fd7c9b37c2a6f9e4fa4bcf97 |
+| r8test `app-r8test.apk` (1.1.9, vc 41) | a2465b74b90a7a25cfeeef354ef997dbf82f69a0d817e589f7204be1f88174f3 |
+| updateProbe `app-updateProbe.apk` (1.1.9-probe, vc 42) | cf3818d0e2d7e57bbadf4fccfad8800993c9312c599731528a5c48724c861374 |
+
+### Laufendes Protokoll (Feature-Test 10)
+
+Hinweise zur Arbeitsweise: Skripte aus `emutest17` nach `emutest18` kopiert (Pfad in `lib.sh` angepasst, `apk.env` mit den neuen Hashes), `vb1.sh` und `NS` wörtlich aus der Anleitung (`emutest18/vb1.sh`, `emutest18/ns.sh`); Messungen `st/v-N.txt`, `st/v-N-reihe.txt`, `lc/v-N.log`. Bedienung über `uiautomator dump` + `input` (FLAG_SECURE), nie überlappend. `am force-stop` wirkt für Vigil nicht (O-2).
+
+#### 1. Update-Schritt (debug 1.1.9 vc 41 über r8test 1.1.8 vc 40), R-6 Stufe 1 – en
+| Zeile | Ergebnis | Beleg |
+|---|---|---|
+| Update r8test 1.1.8 (vc 40) → **debug 1.1.9 (vc 41)** | **bestätigt** | `inst.sh` (SHA-256 geprüft = `9e558d2d…bcf97`) `adb install -r`, 17:05:36 „Success“, `versionCode=41 / versionName=1.1.9`; `su 0 sha256sum` der installierten `base.apk` = `9e558d2d6acbc6754db38c0d0201a04dd5e7dc84fd7c9b37c2a6f9e4fa4bcf97`; `dpm list-owners` vorher/nachher `DeviceOwner,Affiliated`; die 17 Restriktionen vorher/nachher **identisch** (`restr-vor-debug.txt`/`restr-nach-debug.txt`, `diff` leer, auch gleich `restr-start.txt` und dem Endstand des Feature-Tests 9); Protokoll #604 Selbsttest, #605 Selbstprüfung (Debug-Build, vorhandener Wortlaut), #606 Abgleich (`NICHTS_ZU_TUN`), #607 „Vor-Neustart-Sicherheitsprotokoll: kein Neustart“, **#608 „nach App-Update: 11 Schritte, davon 0 gescheitert“** (genau **eine** Zeile) |
+| `$L` nach dem Paketwechsel | **bestätigt** | `H` = 0 vor, `$L` ⇒ Vigil (`MainActivity t40`), `H` = **1** |
+| Info im Debug-Stand | **bestätigt** | Seite „Info“ (`st/info-debug.txt`): Version „1.1.9“, Versionsnummer (versionCode) „41“, Revision `5332497e13+baum:7d26130adb` **ohne „-dirty“**, Bauart „debug“ |
+| Vorbereitung | bestätigt | `$M kiosk_notruf_bestaetigen` (17:07:09) ⇒ `notrufSdk=15`; `kiosk_stand` bei Kiosk aus: `aktiv=false`, `merkmale=16`, `startbildschirm=false`, `lockTaskModeState=0`, **`notrufWahl=com.android.phone`** |
+
+#### 2. Tabelle V – Neustart bei aktivem Kiosk (Debug 1.1.9, en; V-1…V-6, V-9, V-10 und Zusatzläufe V-11…V-13)
+Je Lauf `v.sh N STANDARD|STRENG PIN|DEBUG "<Escape-Nummern>"` (Ausgabe `st/v-N-gesamt.txt`, Messung `st/v-N.txt`, Reihenfolge `st/v-N-reihe.txt`, Logcat `lc/v-N.log`, Auswertung `auswert.py N` und `tabelle.py`) in der Folge der Anleitung: `adb logcat -b all -c`; `$EIN`/`$EINS`; 5 s; `K` (`LOCKED`); `adb logcat -b all -c`; `NS v-N <Folge>`; danach `K`, `LT`, `C`, `FL`, `kiosk_stand`, `HN 3`, `K`, `C`, `S`; Beenden; `K`, `B`, `F`, `C`. PIN-Beenden: `T "Exit …"`, 2 s, `P`, `T Verify`, dann bis `Kiosk-Austritt` im Logcat (Obergrenze 20 s) und 3 s (statt fest 4 s, wie im Test 9). Die Messung läuft 81 Zeilen lang (≈ 50 s ab `boot_completed`; eine Zeile ≈ 0,5…0,7 s, unter Last bis 3 s). Folge A = Escape bei den Zeilen `2 10 20 40 58`, Folge B = `0 1 2 4 6 8 12 30 50`. **Zusatzläufe (nicht in der Anleitung, zur Einordnung):** V-11 und V-13 = Debug STANDARD **ohne** jeden Escape (Grundlinie), V-12 = Debug STANDARD mit **einem** Escape bei Zeile 4 (≈ 2 s nach `boot_completed`) und einem bei Zeile 30.
+
+Zeitbezüge (aus `lc/v-N.log`, Wanduhr): `boot_completed` = `init: processing action (sys.boot_completed=1)`; „Fläche vom System“ = `wm_create_activity … KioskStartAlias`; „ANGEHEFTET“ = Logzeile der Fläche (Zeit ab `boot_completed`, in Klammern der Zusatz „nach … ms“); Zeilenzeiten der Messung ab `t0` (±0,3 s zur Wanduhr, weil `dumpsys` selbst bis zu 0,5 s braucht). „Abstand“ = erste Zeile mit `KioskStartAlias` bis erstes `LOCKED`.
+
+| Lauf | Bau, Strenge | Folge, Beenden | erstes `LOCKED` (s ab `boot_completed`), Abstand zur ersten Zeile der Fläche | `ANGEHEFTET`-Zusatz (Zeit ab `boot_completed`) | Fläche vorn, `NONE` (Zeilen) | Settings vorn vor dem ersten `LOCKED` (Zeilen, Zeitraum s) | Settings nach `LOCKED` vorn |
+|---|---|---|---|---|---|---|---|
+| V-1 | Debug STANDARD | A, `$AUS` | Zeile 9, **6,1 s**; Abstand **4,8 s** (Fläche ab 1,3 s) | nach 121 ms, STANDARD, Merkmale 119 (4,6 s) | **6** | 0 (laut Logcat war Settings 57 ms „resumed“, 28,168…28,225) | 0 |
+| V-2 | Debug STANDARD | B, PIN | Zeile 24, **17,5 s**; Abstand 1,5 s (Fläche erst ab 16,0 s) | nach 800 ms, STANDARD, Merkmale 119 (16,6 s) | 2 | **19** (1,2…15,4) | 0 |
+| V-3 | Debug STANDARD | A, `$AUS` | Zeile 28, **19,8 s**; Abstand **18,1 s** (Fläche ab 1,7 s) | nach 365 ms, STANDARD, Merkmale 119 (19,2 s) | 2 | **23** (3,3…18,3) | 0 |
+| V-4 | Debug STRENG | A, `$AUS` | Zeile 6, 4,5 s; Abstand 2,9 s (Fläche ab 1,6 s) | nach 1332 ms, STRENG, **Merkmale 32** (4,1 s) | 3 | 0 (Escapes nach dem Anheften: Android lehnt den Start ab, `result code=101`) | 0 |
+| V-5 | Debug STRENG | B, PIN | Zeile 33, **23,7 s**; Abstand **18,8 s** (Fläche ab 4,9 s) | **zwei** Zeilen: nach 206 ms (5,4 s) und nach 630 ms (22,9 s), jeweils STRENG, Merkmale 32 | 2 | **28** (0,8…21,6) | 0 |
+| V-6 | Debug STANDARD | B, `$AUS` | Zeile 26, **18,7 s**; Abstand **16,0 s** (Fläche ab 2,7 s) | nach 345 ms, STANDARD, Merkmale 119 (17,8 s) | 3 | **22** (0,7…16,6) | 0 |
+| V-11 (Zusatz) | Debug STANDARD | ohne Escape, `$AUS` | Zeile 6, 4,2 s; Abstand **2,9 s** (Fläche ab 1,3 s) | nach **2004 ms**, STANDARD, Merkmale 119 (3,8 s) | 4 | 0 | 0 |
+| V-12 (Zusatz) | Debug STANDARD | Escape bei 4 und 30, `$AUS` | Zeile 30, **20,5 s**; Abstand **19,8 s** (Fläche ab 0,7 s) | **zwei** Zeilen: nach 1672 ms (3,8 s) und nach 330 ms (20,1 s) | 5 | **23** (4,0…19,3) | 0 |
+| V-13 (Zusatz) | Debug STANDARD | ohne Escape, `$AUS` | Zeile 6, 3,8 s; Abstand 2,5 s (Fläche ab 1,3 s) | nach 1486 ms, STANDARD, Merkmale 119 (3,6 s) | 4 | 0 | 0 |
+
+Weitere Spalten der Gesamttabelle (Anleitung, „Spalten der Gesamttabelle“):
+
+| Lauf | `BlockedAppActivity` / `ZURUECK` je Escape | Reihenfolge im Logcat wie erwartet | `C` nach der Messung (neu, Intent, Ende, rapid) | nach `HN 3` | Ende (`NONE`, Launcher, `B`, `F`) |
+|---|---|---|---|---|---|
+| V-1 | 4 von 4 Escapes nach `LOCKED` (Zeilen 10, 20, 40, 58) abgefangen, je ein `ZURUECK` (Zeilen 12+13, 21, 41, 59); der Escape bei Zeile 2 (vor `LOCKED`) ohne Abfangen | **nein**: `Wachhund: Prozessstart schon früh gezählt` fehlt; sonst ja (`… vor Kiosk-Bildschirm nachgeholt` 28,057, `Kiosk-Vorlauf` 28,173, `neu`, `ANGEHEFTET` 30,812 **vor** `Protokoll beim Start` 44,328 → `Selbsttest` 44,505 → `Wachhund (früh)` 44,824 → `Betriebsstart` 50,628) | 2, 3, 0, rapid 0 | `t41`, `LOCKED`, Intent 6 | `NONE`, `NexusLauncherActivity t47`, `B` Logcat 143 (Zeilen), jetzt 0; `F` eine Zeile `app-request`, kein `clear-task-all`; Protokoll „Kiosk aus“ |
+| V-2 | 2 von 2 nach `LOCKED` (Zeilen 30, 50 ⇒ 31, 51) | **nein**: `ANGEHEFTET` 17:13:52,363 steht erst **nach** `Protokoll beim Start` 50,749 und `Wachhund (früh)` 51,052 (Fremdstart, **W-B1**); `schon früh gezählt` fehlt (**W-B3**); `nachgeholt` ohne „vor …“ | 2, 2, 0, rapid 0 | `t7`, `LOCKED`, Intent 5 | `NONE`, Launcher, `B` Logcat 71 (Zeilen), jetzt 0, `F` `app-request`; Protokoll „Kiosk aus“, Toast (`VRI[Toast]` 1×) |
+| V-3 | 2 von 2 nach `LOCKED` (Zeilen 41, 59) | **nein**: `ANGEHEFTET` 17:17:59,625 erst **nach** `Protokoll beim Start` 58,506 und `Wachhund (früh)` 58,726 (**W-B1**); `schon früh gezählt` fehlt (**W-B3**) | 2, 3, 0, rapid 0 | `t6`, `LOCKED`, Intent 6 | `NONE`, Launcher, `B` Logcat 71, jetzt 0, `F` `app-request` |
+| V-4 | alle 4 Escapes nach dem Anheften abgelehnt (STRENG: `result code=101`, keine `BlockedAppActivity`, `B` 0) | nein (nur `schon früh gezählt` fehlt, **W-B3**); `ANGEHEFTET … Merkmale 32` 17:20:32,268 **vor** `Protokoll beim Start` 41,382 | 2, 3, 0, rapid 0 | `t6`, `LOCKED`, Intent 6 | `NONE`, Launcher, `B` 0/0, `F` `app-request` |
+| V-5 | Escapes bei 30 und 50: 30 (≈ 21 s) noch vor `LOCKED` (Settings vorn), 50: `result code=101` | **nein**: zwei `ANGEHEFTET`, das erste (17:22:17,000) vom System abgelehnt (**W-B2**), das wirksame zweite 34,515 erst **nach** `Protokoll beim Start` 33,142 (**W-B1**); `schon früh gezählt` fehlt (**W-B3**) | 2, 2, 0, rapid 0 | `t7`, `LOCKED`, Intent 5 | `NONE`, Launcher, `B` 0/0, `F` `app-request`, Toast 1× |
+| V-6 | 2 von 2 nach `LOCKED` (Zeilen 31, 51) | **nein**: `ANGEHEFTET` 17:25:17,417 erst **nach** `Protokoll beim Start` 16,040 und `Wachhund (früh)` 16,355 (**W-B1**); `schon früh gezählt` fehlt (**W-B3**) | 2, 2, 0, rapid 0 | `t7`, `LOCKED`, Intent 5 | `NONE`, Launcher, `B` Logcat 71, jetzt 0, `F` `app-request` |
+| V-11 | – (kein Escape) | nein (nur `schon früh gezählt` fehlt, **W-B3**); `ANGEHEFTET` 17:27:00,027 **vor** `Protokoll beim Start` 09,466 | 2, 3, 0, rapid 0 | `t6`, `LOCKED`, Intent 6 | `NONE`, Launcher, `B` 0/0, `F` `app-request` |
+| V-12 | 1 von 1 nach `LOCKED` (Zeile 30 ⇒ 31) | **nein**: erstes `ANGEHEFTET` 17:35:58,120 vom System abgelehnt (**W-B2**), das wirksame zweite 36:14,457 erst **nach** `Protokoll beim Start` 13,228 (**W-B1**); `schon früh gezählt` fehlt (**W-B3**) | 2, 3, 0, rapid 0 | `t13`, `LOCKED`, Intent 6 | `NONE`, Launcher, `B` Logcat 37, jetzt 0, `F` `app-request` |
+| V-13 | – | nein (nur `schon früh gezählt` fehlt, **W-B3**); `ANGEHEFTET` 17:37:56,798 **vor** `Protokoll beim Start` 06,058 | 2, 3, 0, rapid 0 | `t6`, `LOCKED`, Intent 6 | `NONE`, Launcher, `B` 0/0, `F` `app-request` |
+
+In **allen** neun Läufen: `LT` genau eine Aufgabe `type=home` (`I=de.ble1st.vigil/.KioskStartAlias`), Freigabeliste `u0:[de.ble1st.vigil, com.android.phone]`; `FL` „Emergency call“ und „Exit kiosk“; `kiosk_stand` `aktiv=true`, `merkmale=119` (STRENG: 32), `startbildschirm=true`, `lockTaskModeState=1`, `notrufWahl=com.android.phone`; `S` 0 Zeilen (kein „Startschleife“); `rapidActivityLaunch` 0, FATAL 0, ANR 0, `BAL_BLOCK` 0 (auch nicht für `de.ble1st.vigil`), `NICHT_ERLAUBT` 0, `UNLESBAR` 0, kein `, Soll …` hinter `ANGEHEFTET`; nach dem Beenden kein `clear-task-all`; „PIN falsch“ 0; die Protokollzeile „nach Neustart: 11 Schritte, davon 0 gescheitert“ je Neustart genau einmal. **Nach dem ersten `LOCKED` stand in keiner Messzeile Settings vorn, und nach dem ersten `LOCKED` blieb jede weitere Zeile `LOCKED`.**
+
+#### 3. V-9 (Prozess-Tod im Kiosk mit Escape) und V-10 (Kontrolle ohne Kiosk) – Debug 1.1.9, en
+**V-9** (`v9.sh`, `st/v-9-gesamt.txt`, `st/v-9.txt`, `lc/v-9.log`): `$EIN` (STANDARD), 5 s, `adb logcat -b all -c`, `P1=$(adb shell pidof de.ble1st.vigil)` (913), **in einer Zeile** `adb shell run-as de.ble1st.vigil kill -9 $P1; adb shell am start -n com.android.settings/.Settings`, danach 20 × `K` im Abstand von ≈ 0,5…0,6 s.
+
+| Zeile | Ergebnis | Beleg |
+|---|---|---|
+| Tod, Settings, Fläche | **bestätigt** | Logcat (Gerätezeit): `am_proc_died` 17:28:19,857; Settings gestartet 19,968, vorn 20,047 (`topResumedActivity=com.android.settings/.Settings t9`, `NONE`, Messzeilen 1 und 2, ≈ 1,2 s lang); `Kiosk-Vorlauf: Kiosk aktiv (STANDARD) – Kiosk-Bildschirm sofort gezeigt` 21,060 (neuer Prozess 4312); Fläche vom System erzeugt 21,137, `neu (Startbildschirm)` 22,094; `Kiosk-Bildschirm: ANGEHEFTET (nach 29 ms, STANDARD, Merkmale 119)` **22,279** = 2,4 s nach dem Tod; Messzeile 5: `KioskStartAlias t10`, `LOCKED`, danach bis zur Zeile 20 jede Zeile `LOCKED`, Settings nicht mehr vorn |
+| Reihenfolge | **bestätigt** | `ANGEHEFTET` 22,279 **vor** `Protokoll beim Start` 26,054 → `Selbsttest` 26,086 → `Wachhund (früh): 1 Prozessstart(s) in 60 s` 26,124 → `Betriebsstart (Dienststart): fertig` 28,756 → **`Wachhund: Prozessstart schon früh gezählt` 28,757** → `Kiosk-Austritt: wieder angeheftet` 28,844 (Austritt ohne Nachweis); Protokoll #702 „Kiosk ohne Nachweis verlassen – sofort wieder angeheftet“ |
+| `C` | **bestätigt** | neu **1**, Intent 2, Ende 1 (= das `proc died without state saved` der alten Fläche), clear-task-all 0, rapid **0**; `LT` eine Aufgabe `type=home` (`t10`), Freigabe `[de.ble1st.vigil, com.android.phone]` |
+| Ende | bestätigt | `$AUS`: `NONE`, `NexusLauncherActivity t7`, `B` 0/0, `F` zwei Zeilen: `…KioskStartAlias,proc died without state saved` (der Tod) und `…app-request` (das Beenden), kein `clear-task-all`; Protokoll #703/#704 „Kiosk aus“; FATAL 0, ANR 0, `BAL_BLOCK` 0 |
+
+In 1.1.8 stand der Lock Task nach dem Tod ≈ 5 s auf `NONE` (`ANGEHEFTET` erst nach dem Betriebsstart); jetzt 2,4 s, mit Settings ≈ 1,1 s vorn (bis die Fläche kam).
+
+**V-10** (`v10.sh`, `st/v-10-gesamt.txt`, `st/v-10.txt`, `lc/v-10.log`; Kiosk **aus**): `adb logcat -b all -c`; `NS v-10 2 10 20 40 58`; danach `input keyevent KEYCODE_HOME`.
+
+| Zeile | Ergebnis | Beleg |
+|---|---|---|
+| Messung | **bestätigt** | `t0 …` ohne „boot_completed war schon gesetzt“; Zeilen 0 und 1 `FallbackHome`, ab Zeile 2 Launcher (`NexusLauncherActivity t6`), in **jeder** der 81 Zeilen `mLockTaskModeState=NONE`, nie `LOCKED`; nach jedem Escape Settings vorn (kein Kiosk – richtig so, 77 Zeilen mit Settings vorn); nach `HOME` Launcher, `NONE` |
+| Logcat | **teilweise** | **kein** `Kiosk-Vorlauf`, **keine** `Kiosk-Bildschirm`-Zeile, `C` neu 0/Intent 0/Ende 0, rapid 0, kein „Wachhund (früh)“ ✓; `Nutzer entsperrt: Prozessstart nachgeholt` 17:29:37,211 (genau eine Zeile, Variante ohne „vor …“) ✓. **Abweichung:** `Wachhund: 1 Prozessstart(s) in 60 s` (über die Ankerbindung; laut Anleitung neu in 1.1.9) steht **nicht** im Logcat, auch nicht mit dem Zusatz „bei ausgeschaltetem Kiosk – nur zur Information“; `Signal ANKER_GEBUNDEN` 37,437 (nach „nachgeholt“ 37,211) wird verteilt, ohne dass eine Wachhund-Zeile folgt ⇒ Befund **W-B3** |
+| Protokoll | – | #706 „Neustart (Startzähler 68 → 69)“ … #713 „nach Neustart: 11 Schritte, davon 0 gescheitert“ (genau eine) |
+
+#### 4. Rückschritt-Proben R-1…R-4 (Debug 1.1.9, en; R-2 auch de)
+| Nr. | Ergebnis | Beleg |
+|---|---|---|
+| R-1 HOME 5× im Kiosk | **bestätigt** | `r1.sh`, `st/r-1.txt`: `$EIN`, 5 s: `KioskStartAlias t8` `LOCKED`; `HN 5` und `HS` (zusammen 15 HOME): dasselbe `t8`, `LOCKED`; `C` neu **1**, Intent 15, Ende 0, clear-task-all 0, rapid **0**; `FL` „Emergency call“/„Exit kiosk“; `S` 0 Zeilen; `$AUS`: `NONE`, `NexusLauncherActivity t6`, `B` 0/0, `F` eine Zeile `app-request`, Ende 1; Protokoll #715…#717 |
+| R-2 Exit mit PIN, en | **bestätigt** | `r2.sh en`, `st/r-2-en.txt`: `T "Exit …"` ⇒ Dialog „Confirm with PIN“ (1×), „Verify“ (1×); `P`, `T Verify`, `Kiosk-Austritt: Kiosk regulär beendet` 1×; `NONE`, Launcher `t6`, `B` 0/0, `F` eine Zeile `app-request`, Toast `VRI[Toast]` 1×, Protokoll #719 „Kiosk aus: frischer Nachweis fehlt für das Beenden“, #720 „Kiosk aus“, „PIN falsch“ 0, keine Zeile „Kiosk beendet, offen“ |
+| R-2 Exit mit PIN, de | **bestätigt** | `r2.sh de` (App-Sprache `de` gesetzt, danach `--locales ""`; `get-app-locales` ⇒ `[]`), `st/r-2-de.txt`: „Mit PIN bestätigen“ 1×, „Prüfen“ 1×; sonst wie en (Toast 1×, `NONE`, Launcher, `B` 0/0, `F` `app-request`, #722/#723) |
+| R-3 Notruf-Wahl öffnen | **bestätigt** | `r3.sh`, `st/r-3.txt` (nur geöffnet, **keine Ziffer, nie die Anruftaste**): `T "Emergency call"` ⇒ `topResumedActivity=com.android.phone/.EmergencyDialer t12`, `LOCKED`, `B` 0/0; `KEYCODE_BACK` ⇒ `KioskStartAlias t11` (dasselbe), `LOCKED`; `C` neu 1, Intent 0, Ende 0, rapid 0; `FL` Knöpfe da; `$AUS`: `NONE`, Launcher; ein `START u0 … EmergencyDialer` im Logcat |
+| R-4 Bremse | **bestätigt** | `r4.sh`, `st/r-4.txt`: `$EIN`, 12 s, `startschleife_test --ei anzahl 9`: `LOCKED`, `KioskStartAlias t13`, `aktiv=true`, `S` 0 Zeilen; `--ei anzahl 1`: `Kiosk-Bildschirm: Startschleife (10 Starts im Fenster) – Notausgang` (17:34:52,916), `Kiosk nach Startschleife gelöst: Kiosk-Bildschirm: Startgrenze 10 in 10 s erreicht` (53,101); `NONE`, Launcher `t6`, `B` 0/0, `F` eine Zeile `app-request`, `kiosk_stand` `aktiv=false`, `merkmale=16`, `startbildschirm=false`; Protokoll #727…#729 (Reaktion „Kiosk gelöst (Startschleife)“, Wächter-Ausfall „Kiosk nach Startschleife gelöst“) |
+
+#### 5. Update-Schritt debug 1.1.9 → r8test 1.1.9 (vc 41), V-7, V-8, R-5 – r8test
+Vorher im Debug-Bau: `$M kiosk_notruf_bestaetigen --ez zuruecknehmen true` ⇒ `notrufSdk=null`, `notrufWandMs=null` (`kiosk.json` und `kiosk_stand`), Kiosk aus (`aktiv=false`, `merkmale=16`, `lockTaskModeState=0`), Launcher vorn, `restr-vor-r8.txt` gleich `restr-nach-debug.txt`.
+
+| Zeile | Ergebnis | Beleg |
+|---|---|---|
+| Update debug 1.1.9 → **r8test 1.1.9 (vc 41)** | **bestätigt** | `inst.sh` (SHA-256 geprüft = `a2465b74…174f3`) `adb install -r`, 17:40:57 „Success“, `versionCode=41 / versionName=1.1.9`; `su 0 sha256sum` der installierten `base.apk` = `a2465b74b90a7a25cfeeef354ef997dbf82f69a0d817e589f7204be1f88174f3`; `dpm list-owners` `DeviceOwner,Affiliated`; die 17 Restriktionen vorher/nachher identisch (`restr-vor-r8.txt`/`restr-nach-r8.txt`); Protokoll #757 Selbsttest, #758 Selbstprüfung („Debug-Build – debug-signiert, nicht mit dem Release verglichen“), #759 Abgleich, #760 „kein Neustart“, **#761 „nach App-Update: 11 Schritte, davon 0 gescheitert“** (genau eine) |
+| `$L` nach dem Paketwechsel | **bestätigt** | `H` = 0 vor, `$L` ⇒ Vigil, `H` = **1** |
+| Info im r8test | **bestätigt** | Seite „Info“ (`st/info-r8.txt`, über `info2.sh`; `info.sh` landete im r8test auf der Seite „Update“): Version „1.1.9“, Versionsnummer „41“, Revision `5332497e13+baum:7d26130adb` **ohne „-dirty“**, Bauart „r8test (R8 test build, debug-signed – never distribute)“ |
+| Kiosk über die Oberfläche | bestätigt | `kioskui.sh`: `$Z Waechter/KIOSK`, Startseite › Wächter › Knopf „Kiosk“, `T "Start kiosk (Standard)"` ⇒ Protokoll „Kiosk ein (STANDARD, Anlass Nutzer)“, `KioskStartAlias` `LOCKED`. **Eine Rückfrage der Prüfstelle erschien nicht** (STANDARD verlangt keine bestätigte Notruf-Prüfung, wie im Test 9, R-3; die Seite zeigt „Not confirmed.“). Probelauf davor: Kiosk gestartet, mit `T "Exit …"`, PIN, `T Verify` beendet (#762…#764) |
+
+**Hinweis zum r8test:** der R8-Bau schreibt **keine** `Vigil`-Logzeilen (0 Zeilen `I Vigil`, auch im r8test 1.1.8 des Tests 9 – `emutest17/lc/k5.log` 0) und hat keine Debug-Befehle. Der Zusatz `ANGEHEFTET (nach … ms …)`, `Kiosk-Vorlauf`, die Direktstart- und Wachhund-Zeilen sind dort **nicht prüfbar**; belegt sind nur die `dumpsys`-Zeilen der Messung, die Systemereignisse (`wm_*`, `ActivityTaskManager: START`, `uc_finish_user_unlocked`) und das Protokoll.
+
+| Lauf | Bau, Strenge | Folge, Beenden | erstes `LOCKED` (s ab `boot_completed`), Abstand zur ersten Zeile der Fläche | Fläche vorn, `NONE` | Settings vorn vor dem ersten `LOCKED` (Zeilen, Zeitraum s) | nach `LOCKED` Settings vorn |
+|---|---|---|---|---|---|---|
+| V-7 | r8test STANDARD (Oberfläche) | A, PIN | Zeile 16, **13,5 s**; Abstand **12,1 s** (Fläche ab 1,4 s) | 2 | **10** (3,2…11,4) | 0 |
+| V-8 | r8test STANDARD (Oberfläche) | B, PIN | Zeile 4, **3,0 s**; Abstand 0 (erste Zeile der Fläche ist schon `LOCKED`) | **0** | 2 (0,8 und 1,6 s, vor der Entsperrung bei +1,0 s) | 0 |
+| V-14 (Zusatz, Wiederholung von V-7) | r8test STANDARD (Oberfläche) | A, PIN | Zeile 16, **13,4 s**; Abstand **12,0 s** (Fläche ab 1,4 s) | 3 | **11** (2,1…10,6) | 0 |
+| V-15 (Zusatz, Wiederholung von V-8) | r8test STANDARD (Oberfläche) | B, PIN | Zeile 24, **17,8 s**; Abstand **15,0 s** (Fläche ab 2,8 s) | 2 | **20** (0,7…16,4) | 0 |
+
+| Lauf | `BlockedAppActivity` / `ZURUECK` je Escape | `C` nach der Messung | nach `HN 3` | Ende |
+|---|---|---|---|---|
+| V-7 | 3 von 3 Escapes nach `LOCKED` (Zeilen 20, 40, 58 ⇒ 21, 41, 59) abgefangen, je ein `ZURUECK`; die Escapes bei 2 und 10 vor `LOCKED` ohne Abfangen (Settings vorn, `result code=0` und `3`) | neu 2, Intent 3, Ende 0, rapid 0 | `t9`, `LOCKED`, Intent 6 | Beenden mit PIN: `NONE`, `NexusLauncherActivity t14`, `B` Logcat 105, jetzt 0, `F` eine Zeile `app-request`, Toast 1×, Protokoll #776 „Kiosk aus: frischer Nachweis fehlt“, #777 „Kiosk aus“, „PIN falsch“ 0; `LT` eine Aufgabe `type=home`, Freigabe `[de.ble1st.vigil, com.android.phone]`; `FL` Knöpfe da; `S` 0; FATAL 0, ANR 0, `BAL_BLOCK` 0 |
+| V-8 | 6 von 6 Escapes ab Zeile 4 abgefangen (Zeilen 4, 6, 8, 12, 30, 50 ⇒ 6, 7, 9, 13, 31, 51), je ein `ZURUECK`; die ersten drei (0, 1, 2) vor der Fläche bzw. um die Entsperrung | neu 2, Intent 2, Ende 0, rapid 0 | `t16`, `LOCKED`, Intent 5 | wie V-7 (`NexusLauncherActivity t22`, `B` Logcat 195, jetzt 0, `F` eine Zeile `app-request`, Toast 1×, #789/#790) |
+| V-14 | 3 von 3 nach `LOCKED` (Zeilen 20, 40, 58 ⇒ 22, 41, 59), die Escapes bei 2 und 10 vor `LOCKED` (Settings vorn) | neu 2, Intent 3, Ende 0, rapid 0 | `t26`, `LOCKED`, Intent 6 | `NONE`, `NexusLauncherActivity t31`, `B` Logcat 107, jetzt 0, `F` eine Zeile `app-request` |
+| V-15 | 2 von 2 nach `LOCKED` (Zeilen 30, 50 ⇒ 31, 51); `Invalid task, not in foreground` 1× im System (17:59:31,423) | neu 2, Intent 2, Ende 0, rapid 0 | `t33`, `LOCKED`, Intent 5 | `NONE`, `NexusLauncherActivity t36`, `B` Logcat 71, jetzt 0, `F` eine Zeile `app-request` |
+
+Zusatzläufe V-14 (Folge A) und V-15 (Folge B) wiederholen V-7 und V-8 in der Reihenfolge der Folgen: V-14 wie V-7 (Settings 11 Zeilen, erstes `LOCKED` 12,5 s nach dem Entsperren), V-15 anders als V-8 (Settings 20 Zeilen, 16,9 s; ein abgelehnter `startLockTask()` im System). In V-8 war der Lock Task schon in der ersten Zeile mit der Fläche gesetzt (r8test, R8-optimiert, schneller als der Debug-Bau); in V-7 landete der Escape bei Zeile 2 (59,943) nur 0,6 s nach der Erzeugung der Fläche (59,327) und 0,3 s nach dem Start durch den Vorlauf (59,654) und hielt sie bis zum späten Start der Fläche aus dem Betriebsstart (17:46:09,862, ≈ 10,7 s nach der Entsperrung) im Hintergrund – dieselbe Ursache wie bei **W-B1** (Abschnitt Befunde).
+
+**R-5 (P-B1-Kurzprobe, r8test 1.1.9, en, `st/r-5.txt`) – bestätigt:** `$L` ⇒ `H` = 1; HOME; `$L` ⇒ „Warning: Activity not started, its current task has been brought to the front“, `H` = **1**; `$Z Meldungen` ⇒ `H` = 1 (Seite „Alerts“); HOME; `$L` ⇒ Warnung wie oben, `H` = **1**, Seite weiter „Alerts“; erstes `KEYCODE_BACK` ⇒ Startseite („Vigil“); zweites ⇒ `NexusLauncherActivity t22` (danach `H` = 0).
+
+#### 6. Update-Probe (vc 42) und zurück auf r8test (vc 41, `install -r -d`), R-6 Stufen 3 und 4
+Kiosk vorher aus (`kiosk.json` `aktiv=false`, `mLockTaskModeState=NONE`, Launcher vorn).
+
+| Zeile | Ergebnis | Beleg |
+|---|---|---|
+| Update r8test 1.1.9 (vc 41) → **Update-Probe 1.1.9-probe (vc 42)** | **bestätigt** | `inst.sh` (SHA-256 geprüft = `cf3818d0…1374`) `adb install -r`, 17:52:51 „Success“, `versionCode=42 / versionName=1.1.9-probe`; `su 0 sha256sum` = `cf3818d0e2d7e57bbadf4fccfad8800993c9312c599731528a5c48724c861374`; `DeviceOwner,Affiliated`; 17 Restriktionen identisch (`restr-vor-probe.txt`/`restr-nach-probe.txt`); Protokoll #791…**#795 „nach App-Update: 11 Schritte, davon 0 gescheitert“** (genau eine); `$L` ⇒ `H` = 1; Info (`st/info-probe.txt`): Version „1.1.9-probe“, Versionsnummer „42“, Revision `5332497e13+baum:7d26130adb` ohne „-dirty“, Bauart „updateProbe (update probe, debug-signed – never distribute)“ |
+| Zurück: Update-Probe → **r8test 1.1.9 (vc 41)** per `install -r -d` | **bestätigt** | SHA-256 geprüft = `a2465b74…174f3`, 17:54:15 „Success“, `versionCode=41 / versionName=1.1.9`; `su 0 sha256sum` = `a2465b74b90a7a25cfeeef354ef997dbf82f69a0d817e589f7204be1f88174f3`; `DeviceOwner,Affiliated`; 17 Restriktionen identisch (`restr-vor-rueck.txt`/`restr-nach-rueck.txt`); **#800 „nach App-Update: 11 Schritte, davon 0 gescheitert“** (genau eine, #796…#800); `$L` ⇒ `H` = 1; Info (`st/info-rueck.txt`): „1.1.9“, „41“, `5332497e13+baum:7d26130adb` ohne „-dirty“, Bauart „r8test“ |
+
+**R-6 (Update-Kette) – bestätigt:** r8test 1.1.8 (vc 40) → debug 1.1.9 (vc 41) → r8test 1.1.9 (vc 41) → Update-Probe (vc 42) → r8test 1.1.9 (vc 41). Je Stufe `DeviceOwner,Affiliated`, die 17 Restriktionen identisch zum Start (`restr-final.txt` = `restr-start.txt`), „nach App-Update: 11 Schritte, davon 0 gescheitert“ genau einmal je Stufe (#608, #761, #795, #800), Info „1.1.9 (41)“ bzw. „1.1.9-probe (42)“ mit Revision ohne „-dirty“, nach jedem Paketwechsel `$L` ⇒ `H` = 1, Kiosk vor jedem Paketwechsel aus.
+
+#### 7. Logcat, Abstürze
+Alle 35 gesicherten Logcat-Auszüge (`lc/*.log`, `logcat -b all`, je Lauf von `adb logcat -b all -c` bis zum Ende; über Neustarts hinweg gilt der Puffer des laufenden Starts) ausgewertet.
+- **FATAL EXCEPTION: 0, `ANR in`: 0, `am_crash`: 0, `am_anr`: 0** (für Vigil und alle anderen Pakete). Außerhalb der Neustarts und Paketwechsel starb der Vigil-Prozess nur einmal – absichtlich durch `kill -9` (V-9, `am_proc_died` 17:28:19,857, pid 913).
+- **`rapidActivityLaunch`: 0** über den ganzen Test (alle Logs, alle Kiosk-Läufe, rund 60 HOME-Drücke, 14 Neustarts bei aktivem oder ausgeschaltetem Kiosk, ein Prozess-Tod, die Bremse in R-4 mit 10 Starts).
+- **`BAL_BLOCK`: 0** (kein Treffer in 35 Logs, auch nicht für `de.ble1st.vigil`). Der Start der Fläche aus dem Vorlauf: `START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000000 pkg=de.ble1st.vigil cmp=de.ble1st.vigil/.KioskStartAlias} with LAUNCH_SINGLE_TASK from uid 10209` mit `BAL_ALLOW_ALLOWLISTED_COMPONENT` (10 der 13 Boot-Läufe, z. B. V-1 17:08:28,237, `result code=2`) bzw. `BAL_ALLOW_VISIBLE_WINDOW` (V-4, V-11, V-13 und die späteren Starts), `result code` 0, 2 oder 3.
+- **Ausnahmen aus dem Vigil-Prozess (E/F-Zeilen, „Exception“ in W-Zeilen):** nur `E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(…VRI[KioskStartAlias]…) as ready` (14 ×, der erste Frame der Fläche stockt im Emulator; V-3: `HWUI: Davey! duration=9330ms`, `Choreographer: Skipped 494 frames!` im Vigil-Prozess) und `E de.ble1st.vigil: Not starting debugger since process cannot load the jdwp agent.` (8 ×, Prozessstart). Vigil-eigene `W`-Zeilen: nur die erwarteten aus R-4 („Kiosk-Bildschirm: Startschleife (10 Starts im Fenster) – Notausgang“, „Kiosk nach Startschleife gelöst: …“).
+- **Ausnahme im System (durch Vigil ausgelöst):** `ActivityTaskManager: ActivityClientController onTransact aborts UID:10209` mit `java.lang.IllegalArgumentException: Invalid task, not in foreground` (`ActivityTaskManagerService.startLockTaskMode:2626`, `ActivityClientController.startLockTaskModeByToken:1318`) – 3 ×: V-5 17:22:17,023, V-12 17:35:58,096, V-15 17:59:31,423. Das ist der abgelehnte `startLockTask()`-Aufruf aus **W-B1/W-B2**; der Vigil-Prozess selbst bekommt keine Ausnahme.
+
+#### 8. FallbackHome- und BAL-Messung (aus `lc/v-N.log`, `fb.py`)
+`FallbackHome` ist die Notstart-Startseite von Android (`com.android.settings/.FallbackHome`), sie steht vor Vigil. Gemessen von ihrem ersten `wm_set_resumed_activity` bis zu ihrem `wm_pause_activity`:
+
+| Lauf | FallbackHome vorn (s) | endet bei `boot_completed` + (s) | Entsperren (`uc_finish_user_unlocked`) + (s) | Fläche vom System erzeugt, nach dem Entsperren + (s) | Settings vor dem Entsperren vorn (Zeilen) |
+|---|---|---|---|---|---|
+| V-1 (A) | 7,8 | +1,0 | +0,8 | +0,3 | 0 |
+| V-3 (A) | 8,8 | +1,5 | +1,4 | +0,1 | 0 |
+| V-4 (A, STRENG) | 8,5 | +1,5 | +1,3 | +0,3 | 0 |
+| V-7 (A, r8test) | 9,1 | +1,2 | +1,1 | +0,1 | 0 |
+| V-14 (A, r8test) | 8,2 | +1,2 | +0,9 | +0,3 | 0 |
+| V-12 (Escape 4) | 8,7 | +0,6 | +0,3 | +0,3 | 0 |
+| V-11 / V-13 (ohne Escape) | 8,2 / 7,8 | +1,1 / +1,0 | +0,8 / +0,5 | +0,4 / +0,5 | 0 / 0 |
+| V-10 (Kiosk aus, A) | 8,7 | +0,9 | +0,5 | – (keine Fläche) | 0 |
+| V-2 (B) | 6,0* | +0,7* | +1,9 | +0,9 | 1 |
+| V-5 (B, STRENG) | 6,9* | +0,4* | +1,6 | +2,1 | 1 |
+| V-6 (B) | 8,5* | +0,2* | +0,8 | +1,3 | 1 |
+| V-8 (B, r8test) | 7,9* | +0,3* | +1,0 | +0,9 | 1 |
+| V-15 (B, r8test) | 5,2* | +0,2* | +0,9 | +0,9 | 1 |
+
+\* In der Folge B startet Zeile 0 die Einstellungen schon in der FallbackHome-Zeit (`am start`, `result code=0`); das beendet die FallbackHome früher (`userLeaving`), die Dauer ist dort kein Wert für den ungestörten Ablauf.
+
+- **FallbackHome steht ungestört 7,8…9,1 s vorn (Mittel ≈ 8,4 s, 9 Läufe), davon 0,6…1,5 s nach `sys.boot_completed`.** Sie wird kurz nach dem Entsperren abgelöst: die Fläche entsteht 0,1…0,5 s nach `uc_finish_user_unlocked` (ungestört).
+- **Settings in dieser Zeit:** nur auf Anforderung (Escape in Zeile 0/1): dann kommt `com.android.settings/.Settings` in 5 von 5 Läufen der Folge B bereits vor dem Entsperren nach vorn (1 Messzeile, `NONE`; `START … result code=0`) – das ist Android (FallbackHome, kein Kiosk-Zustand möglich), kein Vigil-Befund. **Danach** ist die Fläche nur in V-8 binnen ≈ 2 s nach dem Entsperren (3,0 s ab `boot_completed`, 2,0 s nach dem Entsperren) gesperrt vorn; in den anderen vier Läufen der Folge B (V-2, V-5, V-6, V-15) bleibt Settings 15,6…22,1 s nach dem Entsperren vorn – das **ist** ein Vigil-Befund (**W-B1**).
+- **Grundlinie ohne Eingriff (V-11, V-13, Debug):** Fläche vom System erzeugt +0,4/+0,5 s nach dem Entsperren, `ANGEHEFTET` (Logzeit) 3,0/3,2 s nach dem Entsperren, erstes `LOCKED` der Messung 3,4/3,3 s nach dem Entsperren (Zeilen: 2,9/2,5 s nach der ersten Zeile mit der Fläche); in 1.1.8 galt `LOCKED` im selben Ablauf in 3 von 6 Neustarts erst 20,5…25,3 s nach `boot_completed`.
+- **`BAL_BLOCK`:** 0 (siehe Abschnitt 7).
+
+#### 9. Befunde (Feature-Test 10)
+
+| Nr. | Klasse | Schwere | Kurz |
+|---|---|---|---|
+| **W-B1** | Funktion/Sicherheit/Stabilität (**V-B1 nur teilweise behoben**, kein Rückschritt aus 1.1.8) | mittel | Wird in den ersten Sekunden nach dem Entsperren eine andere Activity gestartet (hier die Einstellungen), bevor die Fläche angeheftet hat, bleibt diese Activity **12,4…22,1 s nach dem Entsperren** vorn, `mLockTaskModeState=NONE`, bis ein später Start der Fläche (≈ 11–21 s nach dem Entsperren) sie nach vorn holt: 8 von 11 Läufen mit Escape in den ersten Sekunden (Debug und r8test); ohne Eingriff dagegen `LOCKED` 2,0…3,4 s nach dem Entsperren |
+| **W-B2** | Funktion/Stabilität | niedrig | Die Logzeile `Kiosk-Bildschirm: ANGEHEFTET (nach … ms, …, Merkmale …)` steht auch, wenn Android den `startLockTask()`-Aufruf ablehnt (`IllegalArgumentException: Invalid task, not in foreground`, V-5, V-12, V-15); es folgt kein neuer Versuch, der Zusatz belegt den Lock Task also nicht |
+| **W-B3** | Funktion/Stabilität (Nebenbefund K-3 aus 1.1.9 **nicht behoben**) | niedrig | Im Boot-Weg fehlt weiter `Wachhund: Prozessstart schon früh gezählt` (9 von 9 Neustarts mit Kiosk), und ohne Kiosk fehlt `Wachhund: 1 Prozessstart(s) in 60 s` (V-10); `… vor Prozessanker nachgeholt` kam in 0 von 10 Debug-Neustarts vor |
+
+**Sprache/Wortlaut: kein Befund** (geprüft: Dialog „Confirm with PIN“/„Verify“ und „Mit PIN bestätigen“/„Prüfen“, Kiosk-Fläche en/de („Exit …“/„Beenden …“, „Emergency call“/„Notruf“), Seite „Kiosk“ und „Info“ en; neu in 1.1.9 sind nur Logcat-Zeilen).
+
+- **W-B1 (mittel, Funktion/Sicherheit/Stabilität – V-B1 nur teilweise behoben: ein Fremdstart in den ersten Sekunden hält die Einstellungen bis zu 22 s ohne Lock Task vorn).**
+  *Reproduktion* (Debug 1.1.9, Emulator, 4 Kerne/6144 MB): `$M kiosk_notruf_bestaetigen`; `$EIN`; 5 s; `adb logcat -b all -c`; `NS v-3 2 10 20 40 58` (Folge A) bzw. `NS v-2 0 1 2 4 6 8 12 30 50` (Folge B) bzw. nur ein Start der Einstellungen ≈ 2 s nach `boot_completed` (V-12: `NS v-12 4 30`); `K`-Zeile alle ≈ 0,5…0,7 s. Ebenso im r8test über die Oberfläche (V-7, V-14: Folge A; V-15: Folge B). Der Start der Einstellungen ist dabei das, was am Gerät die Schnelleinstellungen oder eine Benachrichtigung auslösen könnten (am Emulator `am start -n com.android.settings/.Settings` aus der Shell, `BAL_ALLOW_PERMISSION`).
+  *Erwartet* (Anleitung, Tabelle V, „Escape-Versuche“): nach dem Entsperren holt der Vorlauf die Fläche binnen ≈ 2 s nach vorn (`Kiosk-Vorlauf: …`, dann `ANGEHEFTET`), **Settings bleibt dahinter**; nach `LOCKED` nie Settings; „Fläche vorn, NONE“ höchstens 4 Zeilen.
+  *Tatsächlich:* nach dem ersten `LOCKED` stand Settings **nie** vorn (alle Escapes wurden abgefangen), aber **vor** dem ersten `LOCKED` in **8 von 11** Läufen mit Escape in den ersten Sekunden: V-2 (19 Zeilen, erstes `LOCKED` 15,6 s nach dem Entsperren), V-3 (23 Zeilen, 18,4 s), V-5 STRENG (28 Zeilen, 22,1 s), V-6 (22 Zeilen, 17,9 s), V-12 (23 Zeilen, 20,2 s), r8test V-7 (10 Zeilen, 12,4 s), V-14 (11 Zeilen, 12,5 s), V-15 (20 Zeilen, 16,9 s). Gut liefen V-1, V-4 (STRENG), V-8 (r8test): `LOCKED` 5,3 / 3,2 / 2,0 s nach dem Entsperren (V-1 allerdings mit 6 Zeilen „Fläche vorn, NONE“ und 4,8 s Abstand zur ersten Zeile der Fläche, Grenze 4 Zeilen bzw. ≈ 2 s). **Ohne Eingriff** (V-11, V-13): `LOCKED` 3,4 / 3,3 s nach dem Entsperren, 4 Zeilen „Fläche vorn, NONE“ – die Zusatzzeile nennt dabei 2004 ms (V-11, 4 ms über der Obergrenze der Anleitung) bzw. 1486 ms. In 1.1.8 waren es 20,5…25,3 s in 3 von 6 Neustarts ohne jeden Eingriff; der Normalfall ist also um Größenordnungen besser, der Fall „andere App in den ersten Sekunden“ aber nicht gelöst.
+  *Ursache* (aus Logcat und `KioskActivity.kt`, nicht geändert):
+  1. Der Vorlauf (`Kiosk-Vorlauf …`) startet die Fläche **genau einmal** (V-12: `START … KioskStartAlias … BAL_ALLOW_VISIBLE_WINDOW` 17:35:55,455). Kommt danach ein Start einer anderen Activity, bevor die Fläche angeheftet hat, wird die Fläche pausiert (`wm_pause_activity … userLeaving=true`, V-12 57,273; Einstellungen `START` 57,276) und Settings kommt vor.
+  2. `KioskActivity.entscheiden` heftet nur an, solange die Fläche noch `RESUMED` ist („nie anheften im Hintergrund, das nächste `onResume` entscheidet neu“). Kein Mechanismus holt die Fläche danach wieder nach vorn, bis der frühe Schritt (nach `Wachhund (früh)`) sie startet: V-12 17:36:13,868 (19,2 s nach dem Entsperren), V-2 51,504 (13,9 s), V-3 59,084 (17,3 s), V-6 16,659 (16,2 s), V-5 33,727 (20,5 s), r8test V-7 46:09,862 (10,7 s). Erst dann `neu (Startbildschirm)` → `ANGEHEFTET`.
+  3. Variante (V-5, V-12, V-15): die Pause von Android erreicht die Fläche erst nach ihrer Entscheidung (Hauptfaden belegt, `entscheiden` sieht noch `RESUMED`); `startLockTask()` wird aufgerufen, obwohl Android die Aufgabe schon aus dem Vordergrund genommen hat, und wird abgelehnt (`IllegalArgumentException: Invalid task, not in foreground`); Vigil schreibt trotzdem `ANGEHEFTET` (W-B2) und versucht es nicht erneut.
+  4. Verstärkend im Emulator: der erste Frame der Fläche braucht 2…9 s (V-3: `Davey! duration=9330ms`, `Skipped 494 frames`; V-1: 2,4 s zwischen dem ersten `onResume` 28,215 und dem zweiten 30,662; 14 × `SurfaceSyncGroup: Failed to receive transaction ready in 1000ms`), die Entscheidung läuft auf dem Hauptfaden dahinter (Zusatz „nach 1332 ms“ in V-4, „nach 2004 ms“ in V-11). Das Zeitfenster für den Fremdstart ist so ≈ 1…3 s nach dem Erscheinen der Fläche; am Gerät (Core-M6) mit schnellerem ersten Frame kürzer, aber nicht null.
+  *Beleg:* `st/v-2.txt`, `st/v-3.txt`, `st/v-5.txt`, `st/v-6.txt`, `st/v-7.txt`, `st/v-12.txt`, `st/v-14.txt`, `st/v-15.txt` (Messung), `st/v-N-reihe.txt`, `lc/v-N.log` (Zeitablauf je Lauf mit `zeit.sh N`), Gegenprobe `st/v-11.txt`, `st/v-13.txt`, `st/v-8.txt`.
+  *Folge:* ein Fenster von rund 12–22 s nach dem Entsperren, in dem – bei aktivem Kiosk – eine gestartete andere App (und mit ihr Statusleiste und Navigation) vorn steht, **wenn** der Start in den ersten ≈ 1…3 s nach dem Erscheinen der Fläche liegt; mit sicherer Displaysperre (Core-M6) ist das Fenster durch den Sperrbildschirm bis zur ersten Entsperrung verdeckt, danach gilt dieselbe Rechnung. Der PIN-Ausgang und die Fläche selbst sind nicht betroffen, nach dem Fenster ist der Kiosk dicht. *Hinweis zur Behebung (nicht umgesetzt):* den Start der Fläche aus dem Vorlauf wiederholen, bis `LOCKED` gilt (z. B. alle 0,5 s bis 20 s); das Anheften auch bei `onTopResumedActivityChanged`/`onStart` versuchen statt nur bei `onResume`; nach `startLockTask()` `lockTaskModeState` prüfen und bei `NONE` neu versuchen (W-B2).
+
+- **W-B2 (niedrig, Funktion/Stabilität – `ANGEHEFTET` steht, obwohl Android `startLockTask()` ablehnt).**
+  *Reproduktion:* wie W-B1 (V-5, V-12, V-15 – nur diese drei der 13 Neustarts mit Kiosk).
+  *Erwartet:* Die Logzeile `Kiosk-Bildschirm: ANGEHEFTET (nach <ms> ms, <Strenge>, Merkmale <n>)` soll belegen, dass der Lock Task gilt (Anleitung: „Die Logzeile beim Anheften trägt jetzt einen Zusatz“; „Merkmale 119“).
+  *Tatsächlich:* V-12: `system_server` 17:35:58,096 `W ActivityTaskManager: java.lang.IllegalArgumentException: Invalid task, not in foreground` (`ActivityTaskManagerService.startLockTaskMode:2626`), Vigil 58,120 `ANGEHEFTET (nach 1672 ms, STANDARD, Merkmale 119)`, `mLockTaskModeState=NONE` in den Messzeilen bis 20,5 s; zweites `ANGEHEFTET` (nach 330 ms) erst 17:36:14,457 und dann `LOCKED`. V-5: `ANGEHEFTET` 17:22:17,000, Ausnahme 17,023, `NONE` bis 22:34,5 (zweites `ANGEHEFTET` nach 630 ms).
+  *Beleg:* `lc/v-5.log` (Zeile 21051–21060), `lc/v-12.log`, `lc/v-15.log` (17:59:31,423).
+  *Folge:* die Logzeile ist als Beleg für den Lock Task unbrauchbar (nur die `dumpsys`-Zeile `LOCKED` belegt ihn); kein erneuter Versuch bis zum nächsten `onResume`.
+
+- **W-B3 (niedrig, Funktion/Stabilität – Nebenbefund K-3 aus 1.1.9 nicht behoben: `Wachhund`-Zeilen fehlen im Boot-Weg).**
+  *Reproduktion:* Debug 1.1.9, Kiosk ein (STANDARD oder STRENG) bzw. aus, `NS v-N …` (V-1…V-6, V-11…V-13 mit Kiosk; V-10 ohne), danach im Logcat nach `Betriebsstart (Dienststart): fertig` suchen.
+  *Erwartet* (Anleitung, „Direktstart“ und Logcat-Zeile der Tabelle): `Prüfstellen-Selbsttest bestanden` → `Wachhund (früh): Wachhund: 1 Prozessstart(s) in 60 s` → `Betriebsstart (Dienststart): fertig …` → **`Wachhund: Prozessstart schon früh gezählt`**; bei ausgeschaltetem Kiosk (V-10) `Wachhund: 1 Prozessstart(s) in 60 s` über die Ankerbindung; im Boot-Weg meist `… Prozessstart vor Prozessanker nachgeholt`.
+  *Tatsächlich:* die Zeile „schon früh gezählt“ fehlt in **9 von 9** Neustarts mit Kiosk (V-9, Prozess-Tod, ohne Neustart: 28,757 vorhanden); V-10 (Kiosk aus): **keine** Wachhund-Zeile (`Signal ANKER_GEBUNDEN` 17:29:37,437 wird verteilt, ohne Folge). `Nutzer entsperrt: Prozessstart vor Prozessanker nachgeholt`: **0 von 10** Debug-Neustarts (stattdessen ohne Zusatz `… nachgeholt` 7 ×, `… vor Kiosk-Bildschirm nachgeholt` in V-1, V-3, V-13); auch `vor Device-Admin-Rückruf`/`vor Richtlinien-Rückruf` nie. Die Zählung selbst läuft bei aktivem Kiosk (`Wachhund (früh): … 1 Prozessstart(s)` in jedem der 9 Läufe genau einmal, nie doppelt).
+  *Ursache* (Logcat und `Direktstart.kt`, nicht geändert; Hypothese): `Direktstart.nachholen` im `VigilAdminService.onCreate` greift nur, wenn `UserManager.isUserUnlocked()` schon `true` ist; der Anker wird zwischen 0,5 s vor und 0,6 s nach `uc_finish_user_unlocked` gebunden (V-2: Anker 17:13:37,091 vor dem Ereignis 37,601; V-5: Anker 22:13,839 nach dem Ereignis 13,217) – in keinem Lauf hat die Prüfung dort ein `true` geliefert. Die Signale `ANKER_GEBUNDEN`, Netz, USB und SIM stehen so weiter **vor** der Startroutine auf dem Strang (V-1: Signale 17:08:27,264; „Protokoll beim Start“ 44,328) und finden keinen Leser.
+  *Beleg:* `st/v-1-reihe.txt` … `st/v-13-reihe.txt`, `lc/v-10.log`, `lc/v-9.log`.
+  *Folge:* bei aktivem Kiosk keine (die Zählung läuft früh); ohne Kiosk zählt der Boot-Start gar nicht (wie in 1.1.8).
+
+Beobachtungen ohne Befund-Status:
+- **r8test schreibt keine Vigil-Logzeilen** (auch 1.1.8 nicht): die Zeilen `ANGEHEFTET`, `Kiosk-Vorlauf`, `nachgeholt`, `Wachhund` sind dort nicht prüfbar; V-7/V-8/V-14/V-15 sind nur über `dumpsys`, Systemereignisse und Protokoll belegt.
+- **Reihenfolge `Kiosk-Vorlauf` / `neu (Startbildschirm)`:** in V-1, V-3, V-13 steht `neu` 10…110 ms **vor** dem `Kiosk-Vorlauf` (Android erzeugte die Fläche zuerst), in den übrigen umgekehrt. Beides vereinbar mit der Anleitung („welche Komponente zuerst entsteht, entscheidet Android“); In den ungestörten Läufen steht das wirksame `ANGEHEFTET` 9…13 s **vor** `Protokoll beim Start` (V-1, V-4, V-11, V-13); in V-2, V-3, V-6 und den zweiten `ANGEHEFTET` von V-5 und V-12 steht es **nach** der Startroutine (**W-B1**).
+- **STRENG:** Starts anderer Apps nach dem Anheften lehnt Android mit `result code=101` ab (keine `BlockedAppActivity`, `B` 0); STANDARD: `BlockedAppActivity`, das Skript drückt Zurück, danach die Fläche.
+- **`B` zählt Logzeilen**, nicht Versuche (37…195 Zeilen bei 1…6 abgefangenen Versuchen).
+- **Wächter-Ausfall nach R-4** („Kiosk released after start loop“, #729) wurde mit dem nächsten regulären Kiosk-Lauf „back to normal“ (#732, 17:36); das Startseiten-Banner „Failure“ (Boot integrity) steht unverändert wie zu Beginn.
+- **Update-Probe-Selbstprüfung:** die Probe schreibt „Selbstprüfung: Debug-Build (debuggable) auf einem Gerät mit hinterlegtem Release-Fingerabdruck: Seine Debug-Befehle umgehen die PIN – nicht für den Alltagsbetrieb“ (#792), r8test „Debug-Build – debug-signiert, nicht mit dem Release verglichen“ (#758, #797) – vorhandener Wortlaut wie im Test 9, kein Befund.
+
+#### 10. Übersicht der Tabellenzeilen
+| Zeile | Ergebnis | Kurz |
+|---|---|---|
+| V-1 … V-6 (Debug, Neustart bei aktivem Kiosk, Folge A/B, STANDARD und STRENG) | **bestätigt mit Einschränkung → W-B1, W-B2, W-B3** | kein Hänger, keine Schleife, `C` neu 2, rapid 0, Merkmale 119/32 ohne „Soll“, nach dem ersten `LOCKED` nie Settings vorn und nie ein Rückfall auf `NONE`; aber: `LOCKED` später als 2 s nach der Fläche (V-1 4,8 s; V-3, V-5, V-6 12–19 s) und Settings 19–28 Zeilen vorn vor dem ersten `LOCKED` (V-2, V-3, V-5, V-6); `schon früh gezählt` fehlt |
+| V-7, V-8 (r8test, Oberfläche, Folge A/B) | **bestätigt mit Einschränkung → W-B1** | V-8 sauber (`LOCKED` in der ersten Zeile der Fläche), V-7 Settings 10 Zeilen vorn (erstes `LOCKED` 12,4 s nach dem Entsperren); Wiederholungen V-14 (Folge A) wie V-7, V-15 (Folge B) wie V-2; Logzeilen im r8test nicht prüfbar |
+| V-9 (Prozess-Tod im Kiosk mit Escape) | **bestätigt** | Settings ≈ 1,1 s vorn, Fläche 1,3 s und `LOCKED` 2,4 s nach dem Tod; `ANGEHEFTET (nach 29 ms)` vor `Betriebsstart`; `Kiosk-Austritt: wieder angeheftet`; `schon früh gezählt`; `C` neu 1, rapid 0 |
+| V-10 (ohne Kiosk) | **bestätigt mit Einschränkung → W-B3** | Launcher, `NONE` in jeder Zeile, kein `Kiosk-Vorlauf`, keine Fläche; die Zeile `Wachhund: 1 Prozessstart(s) in 60 s` fehlt |
+| R-1 HOME 5× im Kiosk | **bestätigt** | dasselbe `t8`, `LOCKED`, neu 1, Intent 15, rapid 0 |
+| R-2 Exit mit PIN (en, de) | **bestätigt** | `NONE`, Launcher, `B` 0/0, `F` nur `app-request`, Toast, „Kiosk aus“ |
+| R-3 Notruf-Wahl öffnen | **bestätigt** | `com.android.phone/.EmergencyDialer`, `LOCKED`; nach Zurück dieselbe Fläche |
+| R-4 Bremse | **bestätigt** | nach 9 Starts `LOCKED`; der 10. löst („Startschleife (10 Starts im Fenster) – Notausgang“), `NONE`, Launcher |
+| R-5 P-B1-Kurzprobe (r8test) | **bestätigt** | `H` = 1 nach jedem Schritt, Warnung „brought to the front“, Zurück ⇒ Startseite, Zurück ⇒ Launcher |
+| R-6 Update-Kette | **bestätigt** | vier Paketwechsel, je Stufe Device Owner, 17 Restriktionen identisch, „nach App-Update: 11 Schritte, davon 0 gescheitert“ genau einmal, Info „1.1.9 (41)“/„1.1.9-probe (42)“ ohne „-dirty“, `$L` ⇒ `H` = 1 |
+
+#### 11. Gesamttabelle der Läufe (Kiosk, Debug 1.1.9 und r8test 1.1.9)
+Ziel je Reihe: erstes `LOCKED` ≤ 2 s nach der Fläche; Zusatz `ANGEHEFTET` mit Merkmalen = Soll (119, STRENG 32); nach `LOCKED` nie Settings vorn; Reihenfolge im Logcat wie in der Anleitung; `C` neu ≤ 2 und rapid 0; Ende sauber (`NONE`, Launcher, `B` jetzt 0, `F` nur `app-request`); Neustart wegen eines Hängers 0. „Abstand“ = erste Zeile mit der Fläche bis erstes `LOCKED` (Zeilen der Messung); ① = Wachhund-Zeile „schon früh gezählt“ fehlt (W-B3).
+
+| Reihe | Läufe | erstes `LOCKED` nach der Fläche (Ziel ≤ 2 s) | `ANGEHEFTET`-Zusatz (ms, Merkmale) | Settings nach `LOCKED` vorn (Ziel 0) | Reihenfolge im Logcat wie erwartet | `C` neu / rapid | Ende sauber | Neustart wegen Hänger |
+|---|---|---|---|---|---|---|---|---|
+| Debug STANDARD, ohne Escape (V-11, V-13) | 2 | 2,9 s / 2,5 s (Zeilen); 2,6 s nach Erzeugung der Fläche | 2004 / 1486, 119 = Soll | 0 | ① (sonst ja) | 2 / 0 | 2/2 | 0 |
+| Debug STANDARD, Folge A (V-1, V-3) | 2 | 4,8 s / **18,1 s** | 121 / 365, 119 | 0 | **nein** (V-3: `ANGEHEFTET` nach der Startroutine) + ① | 2 / 0 | 2/2 | 0 |
+| Debug STANDARD, Folge B (V-2, V-6) | 2 | **15,6 s / 17,9 s nach dem Entsperren** (Fläche war nicht vorn) | 800 / 345, 119 | 0 | **nein** (`ANGEHEFTET` nach der Startroutine) + ① | 2 / 0 | 2/2 | 0 |
+| Debug STANDARD, ein Escape bei Zeile 4 (V-12) | 1 | **19,8 s** | 1672 (abgelehnt, W-B2) und 330, 119 | 0 | **nein** + ① | 2 / 0 | 1/1 | 0 |
+| Debug STRENG, Folge A (V-4) | 1 | 2,9 s | 1332, **32** = Soll | 0 | ① (sonst ja) | 2 / 0 | 1/1 | 0 |
+| Debug STRENG, Folge B (V-5) | 1 | **18,8 s** | 206 (abgelehnt, W-B2) und 630, 32 | 0 | **nein** + ① | 2 / 0 | 1/1 | 0 |
+| r8test STANDARD, Folge A (V-7, V-14) | 2 | **12,1 s / 12,0 s** | nicht prüfbar (keine Vigil-Logzeilen) | 0 | nicht prüfbar | 2 / 0 | 2/2 | 0 |
+| r8test STANDARD, Folge B (V-8, V-15) | 2 | 0 s (erste Zeile schon `LOCKED`) / **15,0 s** | nicht prüfbar | 0 | nicht prüfbar | 2 / 0 | 2/2 | 0 |
+| V-9 Prozess-Tod (Debug) | 1 | 2,4 s nach dem Tod | 29, 119 | 0 | ja (inkl. „schon früh gezählt“) | 1 / 0 | 1/1 | 0 |
+| V-10 Kiosk aus (Debug) | 1 | – | – | – | teilweise (W-B3: Ankerzählung fehlt) | 0 / 0 | Launcher, `NONE` | 0 |
+| R-1 … R-4 (Debug), R-5 (r8test) | 6 | – | – | 0 | – | 1 / 0 | 6/6 | 0 |
+
+**Zusammen 20 Kiosk-Starts** laut Protokoll („Kiosk ein“ 18 × STANDARD, 2 × STRENG; 19 × „Kiosk aus“, einer gelöst durch die Bremse), **14 geplante Neustarts** (V-1…V-8, V-10…V-15, alle per `adb shell sync` + `svc power reboot`; Protokoll „nach Neustart: 11 Schritte, davon 0 gescheitert“ 15 × einschließlich des Kaltstarts am Anfang), **ein** Prozess-Tod (V-9), **4** Paketwechsel, **30** Escape-Versuche nach dem ersten `LOCKED` – alle abgefangen (25 × `BlockedAppActivity` mit Zurück, 5 × `result code=101` in STRENG), **0 × `rapidActivityLaunch`, 0 × Neustart wegen eines Hängers, 0 × FATAL/ANR**.
+
+#### 12. Aufräumen, Endstand
+- **Kiosk aus** (`kiosk.json` `aktiv=false`, `mLockTaskModeState=NONE`, `NexusLauncherActivity` vorn); Notruf-Bestätigung im Debug-Bau vor dem Wechsel zurückgenommen (`$M kiosk_notruf_bestaetigen --ez zuruecknehmen true` ⇒ `notrufSdk=null`, `notrufWandMs=null`, am Ende weiter `null`); Kachel-Strenge Standard (`vorgabe=STANDARD`, zuletzt benutzte Strenge `strenge=STANDARD`). Richtlinien und Reaktionen nicht verändert: `soll.json` md5 `754b028b…` und `apps.json` md5 `fbb7e3c8…` gleich dem Start. `bildschirmschutz --ez an true` wurde nicht ausgeführt, weil der Wert in diesem Test nie verändert wurde (`oberflaeche.json` md5 `44bcf090…` gleich dem Start; im Endstand r8test gibt es keinen Debug-Befehl). `gesundheit.json` (`ba1c7725…`), `grundlinien.json` (`67500ab4…`) und `kiosk.json` (`ced1e2c0…`, Wachhund-Zähler `wachhundBoot=75`, `wachhundAusloesungen=0`) ändern sich im Betrieb von selbst.
+- `font_scale=1.0`, Dichte 420, App-Sprache System (`[]`, nach dem de-Lauf mit `cmd locale set-app-locales de.ble1st.vigil --locales ""` zurückgesetzt), `private_dns_mode=opportunistic`, `overlay_display_devices=null`; `/data/local/tmp` nur `dalvik-cache` (`vb1.sh` und `u.xml` mit `adb shell rm` entfernt); `pm list packages -3` nur Vigil; keine Vigil-Mitteilung in der Leiste; `locksettings get-disabled` = true (keine Test-Sperr-PIN). Vigil nie deinstalliert, kein `pm clear`; **Vigil-PIN unverändert** (4829173, nur Eingaben über den Ziffernblock, ab Protokollzeile #594 keine Zeile „PIN falsch“), **4** Wiederherstellungscodes (Startseite „Recovery codes 4“, keiner verbraucht); Protokollkette: Startseite „Log intact (entries: 826)“.
+- **Endstand: r8test 1.1.9 (vc 41)**: `versionCode=41 / versionName=1.1.9`, `su 0 sha256sum` der installierten `base.apk` = `a2465b74b90a7a25cfeeef354ef997dbf82f69a0d817e589f7204be1f88174f3` (= Auftrag), `dpm list-owners` `DeviceOwner,Affiliated`, 17 Restriktionen (`restr-final.txt` = `restr-start.txt`, `diff` leer), Info „1.1.9“ / „41“, Revision `5332497e13+baum:7d26130adb` ohne „-dirty“, Protokoll **#826** (Kopf `n=826`).
+- **Emulator:** `adb shell sync`, `adb shell svc power shutdown` (18:08:54), danach kein `qemu-system`-/Emulator-Prozess mehr (`ps`), `adb devices` leer, Emulator-Log „removeAll“ ohne Abbruch; `config.ini` wieder `hw.cpu.ncore = 2`, `hw.ramSize = 2048M` (`diff` zur gesicherten Datei `emutest18/config-vor.ini` leer). Nie `emu kill`, kein qemu abgeschossen. 14 Neustarts nur per `svc power reboot` nach `sync` (alle geplante V-Läufe, keiner wegen eines Hängers).
+- Repository: kein Code geändert, kein Gradle-Build, kein Commit, kein Push (`git status --short`: nur dieser Bericht); der Bericht oberhalb von „## Feature-Test 10“ ist unverändert (die ersten 2761 Zeilen haben dieselbe Prüfsumme `a6cc31e1…` wie vor dem Test).
+
+#### 13. Root-Befehle (`su 0`, nur lesend) und Eingriffe
+`su 0` ausschließlich lesend: `su 0 sha256sum <installierte base.apk>` (am Start, nach jedem Paketwechsel, am Ende), `su 0 md5sum files/zustand/{soll,apps,oberflaeche,kiosk}.json` und `files/waechter/{gesundheit,grundlinien}.json` (am Start und am Ende), `su 0 cat files/protokoll/kopf.json` (vor jedem Lauf und bei den Paketwechseln), `su 0 cat files/protokoll/protokoll.jsonl` (über `plog.sh`, nur Zeilen ab dem jeweiligen Lauf angezeigt), `su 0 cat files/zustand/kiosk.json` (Start, vor dem Wechsel auf r8test, am Ende). **Nicht** gelesen und nicht aufgelistet: `files/sicherheit/` und `files/` selbst; keine Schreib- oder Löschzugriffe auf Vigil-Daten. `run-as`: genau einmal, `adb shell run-as de.ble1st.vigil kill -9 <pid>` (V-9, Debug-Bau), sonst nie. Eingriffe außer `su 0`: `adb shell sync` + `svc power reboot` (14 ×), `svc power shutdown` (1 × am Ende), `adb push vb1.sh /data/local/tmp/vb1.sh` und `adb shell sh /data/local/tmp/vb1.sh …` (14 ×; die Datei am Ende mit `adb shell rm` entfernt, ebenso `u.xml`), `adb shell am start -n com.android.settings/.Settings` (die Escape-Versuche in `vb1.sh` und in V-9, einige Hundert Aufrufe in 15 Läufen), `adb shell input keyevent KEYCODE_BACK`/`KEYCODE_HOME` (durch `vb1.sh` und die Läufe), `cmd locale set-app-locales de.ble1st.vigil --locales de` bzw. `""` (R-2), `adb install -r` (debug, r8test, Probe) und `adb install -r -d` (r8test), je nach SHA-256-Prüfung gegen den Auftrag, Debug-Befehle (`kiosk_test`, `kiosk_stand`, `kiosk_notruf_bestaetigen`, `startschleife_test`), die UI-Bedienung (`uiautomator dump`, `input tap/swipe`). Antippen des Notruf-Knopfes der Kiosk-Fläche genau einmal (R-3): nur die Notruf-Wahl geöffnet, **keine Ziffer getippt, die Anruftaste nie berührt, nichts gewählt**; mit Zurück verlassen. Nicht ausgelöst: „ADB jetzt sperren“, USB-Hardware-Sperre, „Protokoll löschen“, Wiederherstellungscodes.
+
+#### 14. Offen geblieben
+- **Test-Exporte in `/sdcard/Download`:** dieser Test hat **keinen** Export angelegt. Es stehen unverändert die neun Dateien der früheren Tests (`vigil-export-20261023-2036.zip`, `-20261023-2123.zip`, `-20261024-0537.zip`, `-20261024-0833.zip`, `-20261026-0748.zip`, `-0749.zip`, `-0755.zip`, `-0758.zip`, `-0847.zip`). Löschen bleibt dem Nutzer von Hand (App „Dateien“ › „Downloads“), kein Befund.
+- **W-B1, W-B2, W-B3** offen; nach Behebung am Emulator wiederholen (mehrere Neustarts **mit** einem Start der Einstellungen in den ersten Sekunden, Folge A und B, Debug und r8test; zeitabhängig).
+- **Nicht prüfbar am Emulator:** der Neustart mit **sicherer Displaysperre** (Sperrbildschirm vor der ersten Entsperrung, Fläche erst danach; am Emulator ist `locksettings get-disabled` = true); wie lange `FallbackHome` auf dem echten Gerät (Core-M6) vorn steht und ob der erste Frame der Fläche dort schneller ist (das Zeitfenster in W-B1 hängt daran); die Zusatzzeilen `ANGEHEFTET (nach … ms …)`, `Kiosk-Vorlauf`, `nachgeholt` und die Wachhund-Zeilen im **r8test** (R8 schreibt keine Vigil-Logzeilen); der Text der Toasts „Kiosk ended.“ / „Kiosk beendet.“ (nur über `VRI[Toast]` im Logcat belegt); die Rückfrage der Prüfstelle beim Kiosk-Start (erschien in STANDARD nicht); ein echter Notruf und der Anrufbildschirm; „Home“ per Gestennavigation/Home-Schaltfläche am echten Gerät; die Stufe „Quick“.
+
+#### 15. Fazit
+- **Was läuft:** **V-B1 ist im Normalfall behoben.** Nach einem Neustart bei aktivem Kiosk steht die Fläche als Startbildschirm in einer Aufgabe `type=home` und der Lock Task gilt 3,3 / 3,4 s nach dem Entsperren (V-13 / V-11, ohne Eingriff, Debug; in 1.1.8 in 3 von 6 Neustarts erst 20,5…25,3 s nach `boot_completed`), nach einem Prozess-Tod im Kiosk 2,4 s nach dem Tod (V-9; in 1.1.8 ≈ 5 s). Im Normalfall geschieht das Anheften vor der Start-Arbeit (`ANGEHEFTET` 9…14 s vor `Protokoll beim Start`), mit den erwarteten Merkmalen (119, STRENG 32, nie „Soll“, nie `NICHT_ERLAUBT`/`UNLESBAR`). Nach dem ersten `LOCKED` stand in **keiner** Messzeile (≈ 1 000 Zeilen) Settings vorn und kein Lauf fiel auf `NONE` zurück; alle 30 Escape-Versuche danach wurden abgefangen. `C` neu ≤ 2, `rapidActivityLaunch` 0, kein Hänger, kein Absturz, kein ANR, `BAL_BLOCK` 0 (der Vorlauf startet mit `BAL_ALLOW_ALLOWLISTED_COMPONENT`/`BAL_ALLOW_VISIBLE_WINDOW`). Die Rückschritt-Proben R-1…R-6 sind bestätigt (HOME 15×, Exit mit PIN en/de, Notruf-Wahl, Bremse, P-B1 im r8test, Update-Kette mit Device Owner, 17 Restriktionen und „11 Schritte, davon 0 gescheitert“ je Stufe). Kein Sprach-/Wortlaut-Befund.
+- **Neue Befunde:** **W-B1 (mittel, Funktion/Sicherheit/Stabilität):** V-B1 ist **nicht vollständig** geschlossen – wird in den ersten ≈ 1…3 s nach dem Erscheinen der Fläche eine andere Activity gestartet (hier die Einstellungen), pausiert das die Fläche vor dem Anheften; sie heftet nicht an (oder Android lehnt `startLockTask()` ab) und niemand holt sie vor ≈ 11–21 s nach dem Entsperren wieder nach vorn: 8 von 11 Läufen mit Escape, Settings 10–28 Zeilen vorn, erstes `LOCKED` 12,4…22,1 s nach dem Entsperren (in 1.1.8: 16 s Settings vorn). **W-B2 (niedrig):** `ANGEHEFTET` wird auch bei von Android abgelehntem `startLockTask()` geloggt. **W-B3 (niedrig):** der Nebenbefund K-3 ist **nicht** behoben – `Wachhund: Prozessstart schon früh gezählt` fehlt in 9 von 9 Neustarts mit Kiosk, `Wachhund: 1 Prozessstart(s) in 60 s` ohne Kiosk (V-10).
+- **Für Core-M6 offen:** unverändert aus dem Feature-Test 9 (ein echter Notruf, Anrufbildschirm, Hersteller-Notruf-Wahl), dazu der Neustart mit sicherer Displaysperre, die Dauer von `FallbackHome` und der erste Frame der Fläche (Zeitfenster aus W-B1) und „Home“ per Gestennavigation. Empfehlung: **1.1.9 gegenüber 1.1.8 freigeben** (kein Rückschritt, V-B1 im Normalfall von 20–25 s auf ≈ 3 s verkürzt, Rückschritt-Proben grün), **W-B1 vor einer Auslieferung am echten Gerät prüfen und beheben** (Wiederholung des Starts der Fläche bis `LOCKED`), W-B2/W-B3 mitnehmen.
+
+### Umsetzung in 1.1.10 (26.10.2026, vc 42) – Prüfanweisungen für den Feature-Test 11 (Bestätigung)
+
+Behoben in **1.1.10 (versionCode 42; Update-Probe 1.1.10-probe, vc 43)**, Einzelheiten `CHANGELOG.md` „1.1.10“ und
+`docs/STAND.md` („Befunde Emulator-Feature-Test 10 (W-B1…W-B3) – Umsetzung in 1.1.10“). Kein neuer Umfang. Die Ursachen
+sind im Logcat des Feature-Tests 10 (`emutest18/lc/v-2.log`, `v-3.log`, `v-5.log`, `v-10.log`, `v-12.log`) und im
+AOSP-Quelltext (android15-release) bestätigt; am Emulator ist nichts davon nachgeprüft. Ausgangslage: Endstand des
+Feature-Tests 10 (r8test 1.1.9, vc 41, Device Owner, 17 Restriktionen, PIN 4829173, 4 Wiederherstellungscodes, Kiosk
+aus). APKs aus dem Gate-Lauf des Commits (SHA-256 im Commit-Bericht); Info nach dem Update „1.1.10 (42)“ bzw.
+„1.1.10-probe (43)“, Revision `70d4286686+baum:<Baum des 1.1.10-Commits>` ohne „-dirty“.
+
+**Was sich ändert:**
+
+- **W-B1, Sperre beim Start:** die Kiosk-Fläche trägt im Manifest `android:lockTaskMode="if_whitelisted"` (der Alias
+  `KioskStartAlias` erbt es). Steht Vigil in der Lock-Task-Freigabeliste (nur bei aktivem Kiosk; die Liste gilt als
+  DPM-Richtlinie über den Neustart), setzt **Android selbst** den Lock Task in dem Moment, in dem es die Fläche startet
+  – vor ihrem `onCreate`, auch wenn Android sie nach dem Entsperren selbst als Startbildschirm startet. Eine danach
+  gestartete andere Activity fängt Android ab (STANDARD `BlockedAppActivity`, STRENG `result code=101`). Erwartet: **die
+  erste Messzeile mit `KioskStartAlias` steht schon auf `LOCKED`** (wie V-8 im Feature-Test 10), höchstens eine
+  Übergangszeile `NONE`. Bei Kiosk aus ist die Fläche eine gewöhnliche Activity wie bisher.
+- **W-B1, Kiosk-Wache:** ein eigener Hintergrundfaden (`vigil-kiosk-wache`) schaut nach dem Prozessstart, nach dem
+  Entstehen der Fläche, nach einer Pause ohne Lock Task, nach einem abgelehnten Anheften und nach einem Austritt ohne
+  Nachweis alle 0,5 s nach, höchstens 20 s lang. Überholte eine andere Activity den Start der Fläche (Android hatte sie
+  noch gar nicht gestartet), zeigt die Wache sie erneut (Startbildschirm-Intent, `onNewIntent` an dieselbe Instanz,
+  frühestens 1 s nach dem letzten Zeigen); ist die Fläche vorn, aber nicht gesperrt, liest sie neu und heftet an. Die
+  Wache endet bei `LOCKED`, Kiosk aus und sobald die Fläche den Lock Task löst (PIN-Ausgang, Notausgang); sie
+  **wartet**, solange die Notruf-Wahl offen ist, ein Anruf läuft oder der Sperrbildschirm davor liegt. Im Normalfall
+  zeigt sie nichts (`0 × gezeigt`).
+- **W-B1, Notruf-Vorrang:** ist die Notruf-Wahl aus der Fläche geöffnet, zeigt nichts in Vigil die Fläche (Vorlauf,
+  Betriebsstart, Reaktion, Austritt, Debug-Befehl, Wache) – bis 1.1.9 holte der Betriebsstart (10…25 s nach dem
+  Entsperren) die Fläche über eine in den ersten Sekunden geöffnete Notruf-Wahl. Frei wird es mit dem ersten `onResume`
+  der Fläche nach der Pause (Zurück bzw. Home aus der Notruf-Wahl).
+- **W-B2:** `ANGEHEFTET` steht erst im Log, wenn Android den Lock Task meldet (Nachfrage alle 100 ms, höchstens 1 s);
+  sonst „Anheften abgelehnt“, und die Wache versucht es erneut. Hat Android die Fläche beim Start gesperrt, meldet sie
+  `SCHON (LOCKED, …)`.
+- **W-B3:** geklärt – ohne Kiosk blieb die **Zählung** des Boot-Starts wirklich aus (nicht nur die Zeile), mit Kiosk
+  fehlte nur die Zeile der Ankerbindung. Android bindet den Prozessanker in `RUNNING_UNLOCKING` (`ssm_user_unlocking`),
+  `isUserUnlocked()` meldet erst ab `RUNNING_UNLOCKED` `true` (`uc_finish_user_unlocked`). Jetzt holen Prozessanker,
+  Device-Admin-Empfänger und Kiosk-Fläche (nicht `directBootAware`, ihr Dasein belegt den offenen CE-Speicher) den Start
+  auch davor nach. Die Erwartung der Anleitung von 1.1.9 war richtig, der Code nicht.
+- Unverändert aus 1.1.7…1.1.9: Fläche = Startbildschirm (`type=home`, HOME trifft dieselbe Instanz), Beenden erst nach
+  gelöstem Lock Task und zurückgenommenem Alias, Bremse (10 neue Instanzen in 10 s), Wachhund, Notruf-Wahl in der
+  Freigabeliste, Kiosk-Lesefaden und K-02, P-B1.
+
+**Neue bzw. geänderte Logcat-Zeilen (Debug; der r8test schreibt keine `Vigil`-Zeilen), wörtlich:**
+
+| Zeile | Wann |
+|---|---|
+| `VigilDirektstart: Nutzer entsperrt: Prozessstart vor Prozessanker nachgeholt (Entsperrung läuft, CE-Speicher offen)` | Boot-Weg, Anker in `RUNNING_UNLOCKING` (der Zusatz fehlt, wenn `isUserUnlocked()` schon `true` war; statt „Prozessanker“ auch „Kiosk-Bildschirm“ oder „Device-Admin-Rückruf“) |
+| `Vigil: Kiosk-Bildschirm: neu (Startbildschirm, Lock Task LOCKED)` | neue Instanz der Fläche; `LOCKED` = Android hat sie beim Start gesperrt (bis 1.1.9 `neu (Startbildschirm)`); `aus Vigil` statt `Startbildschirm`, wenn der Alias aus war |
+| `Vigil: Kiosk-Bildschirm: SCHON (LOCKED, nach <ms> ms, STANDARD, Merkmale 119)` | `onResume` mit schon gesetztem Lock Task (STRENG `STRENG, Merkmale 32`; bis 1.1.9 ohne Zusatz) |
+| `Vigil: Kiosk-Bildschirm: ANGEHEFTET (nach <ms> ms, STANDARD, Merkmale 119, LOCKED nach <p> ms)` | die Fläche hat selbst angeheftet und Android hat es bestätigt (bis 1.1.9 ohne „LOCKED nach …“) |
+| `Vigil: Kiosk-Bildschirm: Anheften abgelehnt (Lock Task NONE <p> ms nach startLockTask, Fläche vorn) – die Kiosk-Wache versucht es erneut` | Android lehnte ab (W); auch „Fläche nicht vorn“ bzw. „– Beenden läuft, kein neuer Versuch“ |
+| `Vigil: Kiosk-Bildschirm: pausiert ohne Lock Task` | die Fläche wurde pausiert, bevor der Lock Task galt |
+| `Vigil: Kiosk-Bildschirm: nicht gezeigt – die Notruf-Wahl ist offen und geht vor` | ein Zeigen bei offener Notruf-Wahl (R-3b, W-14) |
+| `Vigil: Kiosk-Wache: an (Prozessstart), höchstens 20 s, alle 500 ms` | Anlass auch `Kiosk-Bildschirm`, `pausiert ohne Lock Task`, `Anheften abgelehnt`, `Austritt` (eine laufende Wache wird nicht verlängert, ohne Zeile) |
+| `Vigil: Kiosk-Wache: aus (gesperrt, nach <ms> ms; <n> × gezeigt, <m> × Anheften angestoßen)` | Ende; statt `gesperrt` auch `Kiosk aus`, `Beenden läuft`, `Frist abgelaufen, Lock Task NONE` (Befund), `Zustand unlesbar, Lock Task nicht freigegeben` |
+| `Vigil: Kiosk-Wache: Kiosk-Bildschirm nicht vorn, Lock Task NONE – erneut gezeigt (<n>.)` | die Wache zeigt die Fläche wieder (W) |
+| `Vigil: Kiosk-Wache: wartet (Notruf-Wahl offen)` | auch `Anruf`, `Sperrbildschirm`, `Freigabeliste fehlt`, `keine Fläche, Startgrenze der Wache erreicht` (Befund) |
+
+Präfixe und Funktionen wie in „Umsetzung in 1.1.5…1.1.9“ (`R`, `E`, `O`, `X`, `Z`, `M`, `L`, `H`, `A`, `K`, `B`, `F`,
+`T`, `P`, `$EIN`, `$AUS`, `$EINS`, `LT`, `C`, `HN`, `HS`, `FL`, `S`; `emutest18/lib.sh`). Das Messskript `vb1.sh` bleibt
+unverändert (eine Zeile ≈ 0,5…0,7 s ab `sys.boot_completed`, `ESCAPE` = `am start -n com.android.settings/.Settings`,
+`ZURUECK` bei `BlockedAppActivity`); falls nicht mehr auf dem Gerät: wie in „Umsetzung in 1.1.9“ anlegen und `adb push
+/tmp/vb1.sh /data/local/tmp/vb1.sh`. `NS` wird für 1.1.10 erweitert (Muster und Zusammenfassung), einmal anlegen (Bash,
+Host, im Ordner mit `st/` und `lc/`):
+
+```bash
+NS() { # NS <Name> <Escape-Nummern …>: Neustart, Messung st/<Name>.txt, Logcat lc/<Name>.log, Reihe st/<Name>-reihe.txt
+  local n=$1 alt b; shift
+  alt=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
+  adb shell sync; adb shell svc power reboot
+  # warten, bis das Gerät mit einer neuen boot_id zurück ist (nie emu kill)
+  until b=$(adb shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'); [ -n "$b" ] && [ "$b" != "$alt" ]
+  do sleep 0.5; done
+  adb shell sh /data/local/tmp/vb1.sh "$@" > "st/$n.txt"
+  adb logcat -d -b all > "lc/$n.log"
+  grep -nE 'VigilDirektstart|ssm_user_unlocking|uc_finish_user_unlocked|Kiosk-Vorlauf|Kiosk-Wache|Kiosk-Bildschirm: (neu|ANGEHEFTET|SCHON|Anheften abgelehnt|pausiert|nicht gezeigt|NICHT_ERLAUBT|UNLESBAR)|Protokoll beim Start|Prüfstellen-Selbsttest|Wachhund|Betriebsstart \(Dienststart\): fertig|Invalid task|BAL_BLOCK|START u0 .*(com.android.settings/.Settings|de.ble1st.vigil)' \
+    "lc/$n.log" | cut -c1-240 > "st/$n-reihe.txt"
+  LC_ALL=C awk '/^t0/ {next}
+       $2=="ESCAPE" { if (fl=="") le=lt; next }
+       $2=="ZURUECK" {next}
+       { lt=$2; lock=($0 ~ /mLockTaskModeState=LOCKED/); fla=($0 ~ /KioskStartAlias/)
+         set=($0 ~ /topResumedActivity=.*com.android.settings\/.Settings/)
+         if (fla && fa=="") fa=$2
+         if (lock && fl=="") fl=$2
+         if (fla && !lock) fn++
+         if (set && fl=="") sv=sv" "$2
+         if (set && fl!="") sn++
+         if (fl!="" && !lock) rueck++ }
+       END { printf "erste Zeile Fläche %s s, erstes LOCKED %s s, Abstand %.1f s; Fläche vorn ohne LOCKED %d Zeilen\n", fa, fl, fl-fa, fn
+             if (le!="") printf "letzter Escape vor LOCKED nach Zeile bei %s s, LOCKED %.1f s danach\n", le, fl-le
+             printf "Settings vorn vor LOCKED:%s; Settings nach LOCKED %d Zeilen; nach LOCKED ohne LOCKED %d Zeilen\n", (sv==""?" keine":sv), sn, rueck }' "st/$n.txt"
+  grep -oE 'Kiosk-Bildschirm: (neu|SCHON|ANGEHEFTET|Anheften abgelehnt|pausiert)[^|]*|Kiosk-Wache: [^|]*' "st/$n-reihe.txt" | cut -c1-160; }
+```
+
+`NS` startet neu, misst ≈ 50 s ab `sys.boot_completed` und gibt aus: erste Zeile mit der Fläche, erstes `LOCKED`, den
+Abstand, die Zeilen „Fläche vorn ohne LOCKED“, den letzten Escape vor dem ersten `LOCKED` mit der Zeit bis `LOCKED`,
+Settings vor bzw. nach `LOCKED` und die neuen Logzeilen. Escape-Folgen wie im Feature-Test 10: **A** = `2 10 20 40 58`,
+**B** = `0 1 2 4 6 8 12 30 50`.
+
+**Wenn das Gerät hängt** (Fläche unbedienbar, `C` zählt „neu“ weiter hoch, „rapid“ > 0, `$AUS` ohne Wirkung, die Wache
+zeigt ununterbrochen, oder nach dem Neustart kein `boot_completed` binnen 3 min):
+1. Sofort Befund sichern: `adb shell dumpsys activity activities > st/haenger.txt`, `LT`, `C`, `adb logcat -d -b all >
+   lc/haenger.log`.
+2. Dann `adb shell sync` und `adb shell svc power reboot`; warten mit `adb wait-for-device` und `adb shell 'while [
+   "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'`.
+3. Nach dem Start setzt sich der Kiosk fort (`aktiv=true`). Beenden: mit `$AUS` (Debug) bzw. über die Fläche mit PIN
+   (r8test: `T "Exit …"`, `P`, `T Verify`); danach `K` und `$M kiosk_stand` (Debug) notieren.
+4. **Nie** `emu kill`, nie `-wipe-data`, kein `pm clear`. Hängt es nach dem Neustart erneut, nicht weiter testen: Befund
+   melden, mit `adb shell sync` und `adb shell svc power shutdown` herunterfahren.
+
+Vorbereitung im Debug-Bau einmal `$M kiosk_notruf_bestaetigen` (STRENG verlangt L2C); vor dem Wechsel auf r8test `$M
+kiosk_notruf_bestaetigen --ez zuruecknehmen true`. Vor **jedem** Paketwechsel Kiosk aus (`kiosk.json` `aktiv=false`).
+
+#### M-1 – Manifest und Sperre beim Start (Debug 1.1.10, einmal, vor Tabelle W)
+
+| Schritt | Erwartet |
+|---|---|
+| Kiosk aus: `adb shell cmd package resolve-activity --user 0 -n de.ble1st.vigil/.KioskActivity \| grep -E 'name=\|lockTaskLaunchMode'` | `lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_IF_ALLOWLISTED` (druckt der Befehl die Zeile nicht, vermerken – kein Befund; maßgeblich sind die folgenden Zeilen und Tabelle W) |
+| `$EIN`; 5 s; `adb shell dumpsys activity activities \| grep -E 'mLockTaskAuth\|mLockTaskModeState\|topResumedActivity'` (leer: dasselbe mit `dumpsys activity -a activities`) | `mLockTaskModeState=LOCKED`, `topResumedActivity` = `de.ble1st.vigil/.KioskStartAlias tN`; für die Aufgabe der Fläche `mLockTaskAuth=LOCK_TASK_AUTH_LAUNCHABLE` (bis 1.1.9 `LOCK_TASK_AUTH_ALLOWLISTED`) |
+| Logcat seit `$EIN` (`adb logcat -d -b main -s Vigil:I \| grep -E 'Kiosk-Bildschirm\|Kiosk-Wache'`) | `Kiosk-Bildschirm: neu (… , Lock Task LOCKED)`, dann `SCHON (LOCKED, nach … ms, STANDARD, Merkmale 119)`; kein `ANGEHEFTET`, kein `Anheften abgelehnt`; die Wache `an (Kiosk-Bildschirm)` … `aus (gesperrt, …; 0 × gezeigt, 0 × Anheften angestoßen)`; `C`: neu 1, rapid 0. Danach `$AUS`: `NONE`, Launcher, `B` 0/0, `F` nur `app-request` |
+
+#### Tabelle W – Neustart bei aktivem Kiosk (W-B1, W-B2, W-B3; 11 Neustarts mit Kiosk, en)
+
+Je Lauf (W-1…W-11): Kiosk ein wie in der Spalte, 5 s, `K` (`LOCKED`), `adb logcat -b all -c`, dann `NS w-<Nr> <Folge>`.
+Danach `K`, `LT`, `C`, `FL`, `$M kiosk_stand` (Debug), `HN 3`, `K`, `C`, `S`. Beenden wie in der Spalte (PIN: `T "Exit
+…"`, 2 s, `P`, `T Verify`, dann bis `Kiosk-Austritt` im Logcat, höchstens 20 s, und 3 s), danach `K`, `B`, `F`, `C`. Die
+Messung `mLockTaskModeState` alle ≈ 0,5 s ab `sys.boot_completed` macht `vb1.sh` in jedem Lauf.
+
+| Nr. | Bau | Strenge | Kiosk ein | Escape-Folge (Zeilen) | Beenden |
+|---|---|---|---|---|---|
+| W-1 | Debug 1.1.10 | STANDARD | `$EIN` | A (`2 10 20 40 58`) | `$AUS` |
+| W-2 | Debug 1.1.10 | STANDARD | `$EIN` | B (`0 1 2 4 6 8 12 30 50`) | mit PIN |
+| W-3 | Debug 1.1.10 | STANDARD | `$EIN` | `4 30` (Reproduktion V-12) | `$AUS` |
+| W-4 | Debug 1.1.10 | STANDARD | `$EIN` | `2` (Escape bei Zeile 2) | `$AUS` |
+| W-5 | Debug 1.1.10 | STANDARD | `$EIN` | `0 1` (Escape bei Zeile 0/1) | mit PIN |
+| W-6 | Debug 1.1.10 | STRENG | `$EINS` | A | `$AUS` |
+| W-7 | Debug 1.1.10 | STRENG | `$EINS` | B | mit PIN |
+| W-8 | Debug 1.1.10 | STANDARD | `$EIN` | – (ohne Escape) | `$AUS` |
+| W-9 | Debug 1.1.10 | STRENG | `$EINS` | – (ohne Escape) | `$AUS` |
+| W-10 | r8test 1.1.10 | STANDARD | **über die Oberfläche**: `$Z Waechter/KIOSK`, `T "Start kiosk (Standard)"`, eine Rückfrage der Prüfstelle wie angezeigt bestätigen | A | mit PIN |
+| W-11 | r8test 1.1.10 | STANDARD | über die Oberfläche wie W-10 | B | mit PIN |
+| W-12 | Debug 1.1.10 | STANDARD | `$EIN` | – (Prozess-Tod mit Escape statt Neustart, siehe unten) | `$AUS` |
+| W-13 | Debug 1.1.10 | – (Kiosk **aus**, Kontrolle W-B3) | – | A | – |
+| W-14 | Debug 1.1.10 | STANDARD | `$EIN` | – (Notruf-Wahl in den ersten Sekunden, siehe unten) | `$AUS` |
+
+W-12 (Prozess-Tod im Kiosk mit Escape, wie V-9): `$EIN`; 5 s; `adb logcat -b all -c`; `P1=$(adb shell pidof
+de.ble1st.vigil)`; **in einer Zeile** `adb shell run-as de.ble1st.vigil kill -9 $P1; adb shell am start -n
+com.android.settings/.Settings`; gleich danach `for i in $(seq 20); do echo "$i $(date +%T.%N | cut -c1-12) $(K | sed
+'s/^ *//' | tr '\n' ' ')"; sleep 0.5; done > st/w-12.txt`; `adb logcat -d -b all > lc/w-12.log`; `C`; `$AUS`; `K`; `B`.
+
+W-13 (Kontrolle ohne Kiosk): Kiosk aus (`kiosk_stand` `aktiv=false`), `adb logcat -b all -c`, `NS w-13 2 10 20 40 58`,
+danach `adb shell input keyevent KEYCODE_HOME`, `adb shell su 0 cat
+/data/user/0/de.ble1st.vigil/files/zustand/kiosk.json` (nur lesen).
+
+W-14 (Notruf-Wahl in den ersten Sekunden nach dem Neustart; **nur öffnen und mit Zurück schließen – keine Ziffer, nie
+die Anruftaste**): `$EIN`; 5 s; `adb logcat -b all -c`; dann in **einer** Folge (Bash):
+
+```bash
+alt=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r'); adb shell sync; adb shell svc power reboot
+until b=$(adb shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'); [ -n "$b" ] && [ "$b" != "$alt" ]; do sleep 0.5; done
+until K | grep -q KioskStartAlias; do sleep 0.3; done; date +%T.%N | cut -c1-12 > st/w-14.txt
+T "Emergency call"
+for i in $(seq 45); do echo "$i $(date +%T.%N | cut -c1-12) $(K | sed 's/^ *//' | tr '\n' ' ')"; sleep 1; done >> st/w-14.txt
+adb shell input keyevent KEYCODE_BACK; sleep 2; K >> st/w-14.txt; adb logcat -d -b all > lc/w-14.log
+```
+
+danach `C`, `$AUS`, `K`, `B`. Der Betriebsstart kommt am Emulator 10…25 s nach dem Entsperren, also innerhalb der 45 s.
+
+| Zeitpunkt | Erwartet (en) |
+|---|---|
+| Messung W-1…W-11 (`st/w-N.txt`, NS-Zusammenfassung) | erste Zeile `t0 …` ohne „boot_completed war schon gesetzt“. **Die erste Zeile mit `KioskStartAlias` ist `LOCKED`** (höchstens eine Übergangszeile `NONE`, „Fläche vorn ohne LOCKED“ 0–1, Grenze 4 Zeilen ≈ 2 s); erstes `LOCKED` ≤ 2 s nach der ersten Zeile mit der Fläche; nach einem Escape vor dem ersten `LOCKED` („letzter Escape vor LOCKED …“) folgt `LOCKED` ≤ 2 s danach. Danach in jeder Zeile `LOCKED` („nach LOCKED ohne LOCKED 0 Zeilen“) bis zum Ende |
+| Escape-Versuche | nach `LOCKED` **nie** Settings vorn („Settings nach LOCKED 0 Zeilen“): STANDARD `BlockedAppActivity`, das Skript schreibt `ZURUECK`, danach die Fläche; STRENG `result code=101`, die Fläche bleibt. Vor der Entsperrung (bis `uc_finish_user_unlocked` in `st/w-N-reihe.txt`) dürfen die Einstellungen kurz vorn sein (Folge B, Zeile 0/1: FallbackHome-Zeit, Android); danach kommt die gesperrte Fläche binnen ≈ 2 s nach vorn. In 1.1.9: 12,4…22,1 s |
+| Logcat (`st/w-N-reihe.txt`, Debug) | in dieser Reihenfolge: `VigilDirektstart: Prozess im Direktstart: Start bis zur Entsperrung verschoben`; `ssm_user_unlocking: 0`; genau **eine** Zeile `VigilDirektstart: Nutzer entsperrt: Prozessstart vor Prozessanker nachgeholt (Entsperrung läuft, CE-Speicher offen)` (oder `vor Kiosk-Bildschirm`/`vor Device-Admin-Rückruf`, mit oder ohne Zusatz; `Nutzer entsperrt: Prozessstart nachgeholt` ohne „vor …“ nur noch ausnahmsweise); `uc_finish_user_unlocked`; `Kiosk-Vorlauf: Kiosk aktiv (STANDARD) – Kiosk-Bildschirm sofort gezeigt` (STRENG `(STRENG)`), `Kiosk-Wache: an (Prozessstart) …`, `Kiosk-Bildschirm: neu (Startbildschirm, Lock Task LOCKED)` (die Reihenfolge dieser drei entscheidet Android), `Kiosk-Wache: aus (gesperrt, …)`, `Kiosk-Bildschirm: SCHON (LOCKED, nach <ms> ms, STANDARD, Merkmale 119)` (STRENG `Merkmale 32`; **kein** `, Soll …`); erst danach `Protokoll beim Start` → `Prüfstellen-Selbsttest bestanden` → `Wachhund (früh): Wachhund: 1 Prozessstart(s) in 60 s` → `Betriebsstart (Dienststart): fertig …` → **`Wachhund: Prozessstart schon früh gezählt`** (W-B3). Höchstens zwei `Kiosk-Wache: an`-Zeilen, jede mit `aus (gesperrt …)`. Kein `NICHT_ERLAUBT`, kein `UNLESBAR`, kein `BAL_BLOCK` für `de.ble1st.vigil`, kein `Invalid task` |
+| Wache greift ein (möglich in Folge B) | steht `Kiosk-Wache: Kiosk-Bildschirm nicht vorn, Lock Task NONE – erneut gezeigt (n.)`, folgt binnen ≈ 2 s `Kiosk-Wache: aus (gesperrt …)` und in der Messung `LOCKED`; `n` ≤ 3. Steht `Anheften abgelehnt …`, folgt binnen ≈ 2 s `ANGEHEFTET (… , LOCKED nach … ms)` oder `aus (gesperrt …)`. **Jede** `ANGEHEFTET`-Zeile endet auf `LOCKED nach … ms)`, und die nächste Messzeile ist `LOCKED` (W-B2). `Frist abgelaufen` oder `Startgrenze der Wache erreicht` ist ein Befund |
+| nach der Messung | `K`: `LOCKED`, `topResumedActivity` = `de.ble1st.vigil/.KioskStartAlias tN`; `LT`: genau eine Aufgabe `type=home`, Freigabeliste `u0:[de.ble1st.vigil, com.android.phone]`; `C`: **neu ≤ 2**, Ende 0, **rapid 0** („Intent“ beliebig); `FL`: „Emergency call“, „Exit kiosk“; `kiosk_stand` `aktiv=true`, `merkmale=119` (STRENG 32), `startbildschirm=true`, `lockTaskModeState=1`; nach `HN 3` dasselbe `tN`, `LOCKED`; `S` ohne „Startschleife“ |
+| nach dem Beenden | `NONE`, `NexusLauncherActivity`, `B` = „Logcat n, jetzt 0“, `F` für die Fläche nur `app-request`, kein `clear-task-all`; PIN-Beenden: Protokoll „Kiosk aus“, Toast „Kiosk ended.“; im Logcat danach keine `Kiosk-Wache`-Zeile mehr außer höchstens `aus (Beenden läuft …)` bzw. `aus (Kiosk aus …)` |
+| W-10, W-11 (r8test) | wie W-1/W-2 nur über `dumpsys` (Messung, `K`, `LT`, `C`) und Systemereignisse; keine `Vigil`-Zeilen (R8). In 1.1.9: V-7/V-14 12 s, V-15 15 s bis `LOCKED` |
+| W-12 Prozess-Tod | `am_proc_died` für Vigil, Settings höchstens kurz vorn (bis der neue Prozess die Fläche startet, ≈ 0,3…2 s), dann die Fläche vorn und **gleich `LOCKED`** (erste Zeile mit der Fläche), Settings danach nie mehr vorn. Logcat: `Kiosk-Vorlauf: …`, `Kiosk-Bildschirm: neu (Startbildschirm, Lock Task LOCKED)`, `SCHON (LOCKED, …)` vor `Betriebsstart (Dienststart): fertig`; `Kiosk-Austritt: wieder angeheftet`; `Wachhund: Prozessstart schon früh gezählt`. `C` neu 1, rapid 0. In 1.1.9: `LOCKED` 2,4 s nach dem Tod |
+| W-13 ohne Kiosk | Launcher vorn, in jeder Zeile `NONE`; Settings nach jedem Escape vorn (kein Kiosk – richtig so), danach `KEYCODE_HOME`. Logcat: **kein** `Kiosk-Vorlauf`, keine `Kiosk-Bildschirm`- und keine `Kiosk-Wache`-Zeile; `Nutzer entsperrt: Prozessstart vor Prozessanker nachgeholt (Entsperrung läuft, CE-Speicher offen)` (oder Variante wie oben); nach `Betriebsstart (Dienststart): fertig` **`Wachhund: 1 Prozessstart(s) in 60 s`** (fehlte in 1.1.9, V-10), kein „Wachhund (früh)“. `kiosk.json`: `wachhundBoot` = Bootzähler dieses Starts, `wachhundLaufMs` mit genau einem Eintrag (die Zählung selbst) |
+| W-14 Notruf-Wahl | die Fläche erscheint `LOCKED`; nach `T "Emergency call"` steht in **jeder** der 45 Zeilen `topResumedActivity` = `com.android.phone/.EmergencyDialer`, `LOCKED` – auch über den Betriebsstart hinweg, **nie** `KioskStartAlias`. Logcat: zum Betriebsstart `Kiosk-Bildschirm: nicht gezeigt – die Notruf-Wahl ist offen und geht vor` und `Kiosk-Wache` höchstens `wartet (Notruf-Wahl offen)`; nach Zurück die Fläche (dasselbe `tN`), `LOCKED`; `C` neu ≤ 2, rapid 0; nach `$AUS` `NONE`, Launcher. In 1.1.9 hätte der Betriebsstart die Fläche über die Notruf-Wahl geholt (Modell) |
+
+#### Rückschritt-Proben (kurz)
+
+| Nr. | Prüfung | Auslöser | Erwartet |
+|---|---|---|---|
+| R-1 | **HOME 15× im Kiosk** (Debug, STANDARD, ohne Neustart) | `adb logcat -b all -c`; `$EIN`; 5 s; `HN 5`; `HS`; 3 s; `K`; `C`; `FL`; `S`; `$AUS`; 3 s; `K`; `B`; `F` | dasselbe `tN`, `LOCKED`; `C` neu 1, rapid 0, Ende 0 vor dem Beenden; je HOME `neuer Intent (Home)` und `SCHON (LOCKED, …)`; keine `Kiosk-Wache: … erneut gezeigt`; `FL` Knöpfe da; `S` ohne „Startschleife“; danach `NONE`, Launcher, `B` 0/0, `F` nur `app-request` |
+| R-2 | **Exit mit PIN** (Debug, en und – einmal – de) | wie in 1.1.9 (`T "Exit …"`, „Confirm with PIN“, `P`, `T Verify`; de mit `cmd locale set-app-locales de.ble1st.vigil --locales de`, „Mit PIN bestätigen“, `T Prüfen`, danach `--locales ""`) | `NONE`, Launcher, `B` 0/0, `F` nur `app-request`, Protokoll „Kiosk aus“, Toast „Kiosk ended.“ / „Kiosk beendet.“; keine Zeile „Kiosk beendet, offen: …“; kein neues `LOCKED` nach dem Lösen |
+| R-3 | **Notruf-Wahl öffnen** (Debug; **nur öffnen und mit Zurück schließen**) | `$EIN`; 5 s; `T "Emergency call"`; 3 s; `K`; **R-3b:** `$EIN` (Kiosk läuft schon, der Debug-Befehl zeigt die Fläche); 2 s; `K`; dann `adb shell input keyevent KEYCODE_BACK`; 2 s; `K`; `C`; `$AUS` | `topResumedActivity` = `com.android.phone/.EmergencyDialer`, `LOCKED`, `B` 0/0; nach R-3b **weiter die Notruf-Wahl vorn**, Logcat `Kiosk-Bildschirm: nicht gezeigt – die Notruf-Wahl ist offen und geht vor`; nach Zurück die Fläche (dasselbe `tN`), `LOCKED`; `C` neu 1; nach `$AUS` `NONE`, Launcher |
+| R-4 | **Bremse** (Debug) | `adb logcat -b all -c`; `$EIN`; **12 s**; `$M startschleife_test --ei anzahl 9`; 2 s; `K`; `S`; dann `$M startschleife_test --ei anzahl 1`; 5 s; `K`; `B`; `F`; `S`; `$M kiosk_stand` | wie in 1.1.9: nach 9 `LOCKED`, kein „Startschleife“; nach 1 `Kiosk-Bildschirm: Startschleife (10 Starts im Fenster) – Notausgang`, `Kiosk nach Startschleife gelöst: …`, `NONE`, Launcher, `B` 0/0, `F` nur `app-request`, `aktiv=false`, `startbildschirm=false`; danach keine `Kiosk-Wache`-Zeile außer `aus (…)` |
+| R-5 | **P-B1 Kurzprobe** (r8test 1.1.10, en) | wie in 1.1.9 (`$L`, `H`, HOME, `$Z Meldungen`, Zurück) | `H` = **1** nach jedem Schritt; jedes `$L` nach HOME „Warning: Activity not started, its current task has been brought to the front“; erstes Zurück ⇒ Startseite, zweites ⇒ `NexusLauncherActivity` |
+| R-6 | **Update-Kette** | r8test 1.1.9 (vc 41) → **debug 1.1.10** (vc 42; M-1, W-1…W-9, W-12…W-14, R-1…R-4) → **r8test 1.1.10** (vc 42; W-10, W-11, R-5) → **Update-Probe** (vc 43) → r8test (vc 42, `install -r -d`). Je Stufe `dpm list-owners`, Restriktionen, Info | `DeviceOwner,Affiliated`, 17 Restriktionen identisch, „nach App-Update: 11 Schritte, davon 0 gescheitert“ genau einmal je Stufe, Info „1.1.10 (42)“ / „1.1.10-probe (43)“, Revision ohne „-dirty“; nach jedem Paketwechsel `$L` ⇒ `H` = 1; Kiosk vor jedem Paketwechsel **aus** |
+
+**Gesamttabelle am Ende** (wie im Test 10, §11), je Reihe:
+- Läufe;
+- erstes `LOCKED` nach der ersten Zeile mit der Fläche (Ziel ≤ 2 s, erwartet 0) und nach dem letzten Escape davor (Ziel
+  ≤ 2 s);
+- Logzeile der Fläche (`neu (… Lock Task LOCKED)`, `SCHON (LOCKED, …)` bzw. `ANGEHEFTET (… LOCKED nach … ms)`, Merkmale
+  = Soll);
+- Kiosk-Wache (`gezeigt`/`angestoßen`, Ende);
+- Settings nach `LOCKED` vorn (Ziel 0);
+- Reihenfolge im Logcat wie oben (ja/nein), Wachhund-Zeile (W-B3);
+- `C` „neu“ (≤ 2) und „rapid“ (0);
+- Ende sauber (`NONE`, Launcher, `B` jetzt 0);
+- Neustart wegen eines Hängers (Ziel 0).
+
+Jede Abweichung ist ein Befund. Dazu gehören:
+- `LOCKED` später als 2 s nach der Fläche bzw. nach dem letzten Escape davor;
+- Settings nach `LOCKED` vorn;
+- eine `ANGEHEFTET`-Zeile ohne „LOCKED nach …“ oder mit `NONE` in der nächsten Messzeile;
+- `Kiosk-Wache: aus (Frist abgelaufen …)`, `wartet (keine Fläche …)`, mehr als 3 × „erneut gezeigt“;
+- die Notruf-Wahl verdrängt (W-14, R-3b);
+- eine fehlende „schon früh gezählt“- bzw. (ohne Kiosk) „1 Prozessstart(s)“-Zeile;
+- `, Soll …`, `NICHT_ERLAUBT`, `Invalid task`;
+- „neu“ > 2 oder „rapid“ > 0.
+
+Dafür `st/w-N.txt`, `st/w-N-reihe.txt` und `lc/w-N.log` sichern.
+
+Nicht prüfbar am Emulator, ehrlich offen für das echte Gerät (Core-M6):
+- der Neustart mit **sicherer Displaysperre**: vor der ersten Entsperrung liegt der Sperrbildschirm (nur Notruf) davor,
+  die Fläche kommt erst danach (die Wache wartet, solange er davor liegt);
+- wie lange `FallbackHome` und der erste Frame der Fläche auf dem echten Gerät dauern (die Sperre beim Start hängt nicht
+  mehr am ersten Frame);
+- ein echter Notruf und der Anrufbildschirm; dass ein Hersteller-Android `android:lockTaskMode` wie AOSP auswertet;
+- stirbt Vigil bei offener, gesperrter Notruf-Wahl, räumt Android die gesperrten Aufgaben ab, auch die Notruf-Wahl (AOSP
+  `LockTaskController.clearLockedTask`, vorbestehend) – nicht nachstellen.

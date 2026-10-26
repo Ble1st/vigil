@@ -184,6 +184,83 @@ class DirektstartTest {
 
     private class Empfaenger : VigilAdminEmpfaenger()
 
+    /**
+     * W-B3 (Feature-Test 10): wie [wartenderStart], aber Android bleibt in `RUNNING_UNLOCKING` – der CE-Speicher ist
+     * offen und der Anker wird gebunden, `isUserUnlocked()` meldet aber noch `false` (AOSP `UserController`:
+     * `onUserUnlocking` vor `finishUserUnlocked`). So stand es in jedem Boot-Lauf des Feature-Tests 10.
+     */
+    private fun wartenderStartInUnlocking(folge: MutableList<String>) {
+        app.laufzeit.verteiler.anmelden { folge += "Signal ${it.signal}" }
+        entsperrt(false)
+        Direktstart.nachEntsperren(app) { app.strang.einreihen { folge += "Startroutine" } }
+        assertTrue("im Direktstart nichts gestartet", folge.isEmpty())
+    }
+
+    /**
+     * **W-B3 (Emulator-Feature-Test 10, 1.1.10): der Anker entsteht, bevor `isUserUnlocked()` `true` meldet.** In 1.1.9
+     * holte er dann nicht nach – `ANKER_GEBUNDEN` stand vor der Startroutine und fand keinen Leser („schon früh
+     * gezählt“ fehlte in 9 von 9 Neustarts, ohne Kiosk fehlte die Zählung). Jetzt belegt sein Dasein (nicht
+     * directBootAware) den offenen CE-Speicher: Startroutine, dann das Signal. Mit 1.1.9 ist dieser Test rot.
+     */
+    @Test
+    fun `W-B3 Prozessanker in RUNNING_UNLOCKING (isUserUnlocked false) - erst Startroutine, dann ANKER_GEBUNDEN`() {
+        val folge = CopyOnWriteArrayList<String>()
+        wartenderStartInUnlocking(folge)
+        Prozessmarke.zuruecksetzen()
+        val ctl = Robolectric.buildService(VigilAdminService::class.java).create()
+        shadowOf(Looper.getMainLooper()).idle()
+        strangLeer()
+        assertEquals("$folge", "Startroutine", folge.first())
+        assertTrue("$folge", folge.indexOf("Signal ${Signal.ANKER_GEBUNDEN}") > 0)
+        // Danach wird Android RUNNING_UNLOCKED und sendet ACTION_USER_UNLOCKED: kein zweiter Start.
+        entsperrt(true)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        strangLeer()
+        assertEquals("$folge", 1, folge.count { it == "Startroutine" })
+        ctl.destroy()
+    }
+
+    @Test
+    fun `W-B3 Device-Admin-Rueckruf in RUNNING_UNLOCKING - erst Startroutine, dann das Signal`() {
+        val folge = CopyOnWriteArrayList<String>()
+        wartenderStartInUnlocking(folge)
+        Empfaenger().onLockTaskModeEntering(app, Intent(), app.packageName)
+        strangLeer()
+        assertEquals("$folge", listOf("Startroutine", "Signal ${Signal.SPERRMODUS_EIN}"), folge.toList())
+        entsperrt(true)
+        assertFalse("schon gelaufen", Direktstart.nachholen(app, "Test"))
+    }
+
+    @Test
+    fun `W-B3 Richtlinien-Rueckruf in RUNNING_UNLOCKING - directBootAware, prueft selbst und puffert nur`() {
+        val folge = CopyOnWriteArrayList<String>()
+        wartenderStartInUnlocking(folge)
+        rueckruf(PolicyUpdateResult.RESULT_POLICY_SET, "lockTask")
+        strangLeer()
+        assertTrue("kein Start, kein Signal: $folge", folge.isEmpty())
+        assertEquals(1, puffer.entnehmen().getOrThrow().eintraege.size)
+        // Aufräumen: den wartenden Start (wie am Gerät mit USER_UNLOCKED) laufen lassen.
+        entsperrt(true)
+        assertTrue(Direktstart.nachholen(app, "Test"))
+    }
+
+    @Test
+    fun `W-B3 nachholen - nur mit ceKomponente vor isUserUnlocked, genau einmal`() {
+        var gestartet = 0
+        entsperrt(false)
+        Direktstart.nachEntsperren(app) { gestartet++ }
+        assertFalse("ohne CE-Beleg nichts (directBootAware-Aufrufer)", Direktstart.nachholen(app, "Test"))
+        assertEquals(0, gestartet)
+        assertTrue(Direktstart.nachholen(app, "Prozessanker", ceKomponente = true))
+        assertEquals(1, gestartet)
+        assertFalse("schon gelaufen", Direktstart.nachholen(app, "Prozessanker", ceKomponente = true))
+        entsperrt(true)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("der späte Broadcast startet nicht noch einmal", 1, gestartet)
+    }
+
     @Test
     fun `V-B1 nachholen - wartender Start laeuft sofort und genau einmal, der spaete Broadcast ohne Wirkung`() {
         var gestartet = 0

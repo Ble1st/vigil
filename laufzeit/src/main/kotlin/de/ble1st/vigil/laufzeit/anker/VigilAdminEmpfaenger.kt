@@ -71,8 +71,9 @@ abstract class AdminNutzerEmpfaenger : DeviceAdminReceiver() {
         val e = Systemereignis(signal, System.currentTimeMillis(), SystemClock.elapsedRealtime(), zusatz)
         // V-B1 Nebenbefund (1.1.9): ein Rückruf zwischen Entsperrung und ACTION_USER_UNLOCKED (etwa der Lock Task der
         // Kiosk-Fläche gleich nach dem Neustart) holt den wartenden Prozessstart zuerst nach – sonst stünde sein
-        // Signal vor der Startroutine und fände keine Leser. Sonst ohne Wirkung, nie blockierend.
-        Direktstart.nachholen(context, "Device-Admin-Rückruf")
+        // Signal vor der Startroutine und fände keine Leser. Sonst ohne Wirkung, nie blockierend. W-B3 (1.1.10): der
+        // Device-Admin-Empfänger ist nicht directBootAware – Android stellt ihm erst ab RUNNING_UNLOCKING zu.
+        Direktstart.nachholen(context, "Device-Admin-Rückruf", ceKomponente = true)
         // Nur einreihen: die Laufzeit (Dienste, Dateien, Keystore) entsteht erst auf dem Strang (ANR-Schutz).
         val wirt = context.applicationContext as? LaufzeitWirt
         if (wirt == null) {
