@@ -687,6 +687,8 @@
     <string name="km_pr_abgeschnitten">%1$s Byte abgeschnitten</string>
     <string name="km_pr_unveraendert">unverändert</string>
     <string name="km_ki_wieder_gezeigt">Kiosk-Bildschirm wieder gezeigt</string>
+    <!-- T-B1 (Feature-Test 7, 1.1.7): Kiosk beendet, Lock Task aber nicht gelöst – die Fläche bleibt offen -->
+    <string name="km_ki_sperre_offen">Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen</string>
     <!-- F-Rufumleitung (1.1.0): Meldungs-, Zustands- und Ausfalltexte des Rufumleitungs-Wächters -->
     <string name="km_rf_an_gesperrt">Rufumleitung in SIM-Slot %1$s eingeschaltet, während das Gerät gesperrt war</string>
     <string name="km_rf_an">Rufumleitung in SIM-Slot %1$s eingeschaltet</string>

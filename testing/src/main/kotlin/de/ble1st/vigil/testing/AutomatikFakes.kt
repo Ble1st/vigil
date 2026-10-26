@@ -121,7 +121,11 @@ class FakeKioskablage(
     }
 }
 
-/** M6: Lock Task im Speicher – Freigabe, Merkmale (Strenge), Startbildschirm-Alias; [aufrufe] in Reihenfolge. */
+/**
+ * M6: Lock Task im Speicher – Freigabe, Merkmale (Strenge), Startbildschirm-Alias; [aufrufe] in Reihenfolge.
+ * T-B1 (1.1.7): [loesen]/[frei] liefern das Ergebnis von `sperreLoesen`/`sperreFrei` (Standard: gelöst),
+ * [beimFreigeben] bildet nach, was Android beim Leeren der Freigabeliste tut (Eigenschaftstest der Reihenfolge).
+ */
 class FakeKioskgeraet(
     var deviceOwner: Boolean = true,
     var vorbereitenScheitert: Boolean = false,
@@ -130,6 +134,20 @@ class FakeKioskgeraet(
     var strenge: de.ble1st.vigil.kern.modell.KioskStrenge? = null
     var startbildschirm: Boolean = false
     val aufrufe: MutableList<String> = mutableListOf()
+    var loesen: () -> Result<Unit> = { Result.success(Unit) }
+    var frei: () -> Result<Unit> = { Result.success(Unit) }
+    var beimFreigeben: () -> Unit = {}
+    var beimStartbildschirm: (Boolean) -> Unit = {}
+
+    override fun sperreLoesen(): Result<Unit> {
+        aufrufe += "sperre loesen"
+        return loesen()
+    }
+
+    override fun sperreFrei(): Result<Unit> {
+        aufrufe += "sperre frei"
+        return frei()
+    }
 
     override fun deviceOwner(): Boolean = deviceOwner
 
@@ -145,12 +163,14 @@ class FakeKioskgeraet(
         aufrufe += "freigeben"
         freigegeben = false
         strenge = null
+        beimFreigeben()
         return Result.success(Unit)
     }
 
     override fun startbildschirm(an: Boolean): Result<Unit> {
         aufrufe += "startbildschirm $an"
         startbildschirm = an
+        beimStartbildschirm(an)
         return Result.success(Unit)
     }
 

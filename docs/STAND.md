@@ -1,13 +1,23 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.6** (versionCode 38; Update-Probe 1.1.6-probe, vc 39): Befunde des
+**Kurzstatus (26.10.2026):** Version **1.1.7** (versionCode 39; Update-Probe 1.1.7-probe, vc 40): Befund des
+Emulator-Feature-Tests 7 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 7 (1.1.6, Bestätigung)“, T-B1) behoben,
+Details `CHANGELOG.md` „1.1.7“ und „Umsetzung in 1.1.7“ unten. Beim Beenden des Kiosks löst die Kiosk-Fläche zuerst den
+Lock Task selbst (`stopLockTask`), der Pfad wartet begrenzt auf `LOCK_TASK_MODE_NONE` und nimmt erst dann Alias,
+Restriktionen und Freigabeliste zurück; die Fläche schließt sich erst bei „frei“ (bis 1.1.6 leerte der Pfad die
+Freigabeliste bei gesperrtem Kiosk – Android startete den Launcher vor dem Aufheben, im Wettlauf zeigte es „App is not
+available“ und blieb gesperrt). „Home“ im Kiosk holt die eine Kiosk-Fläche nach vorn (der Alias ist keine zweite
+gesperrte Aufgabe mehr). Kein neuer Umfang, kein neues Recht, Manifest unverändert. **Nicht** am Emulator nachgeprüft –
+Prüfanweisungen für den Feature-Test 8 (Bestätigung) am Ende des Berichts.
+
+**Version 1.1.6** (versionCode 38; Update-Probe 1.1.6-probe, vc 39, am Emulator geprüft im Feature-Test 7): Befunde des
 Emulator-Feature-Tests 6 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 6 (1.1.5, Abschluss)“, P-B1, P-B2)
 behoben, Details `CHANGELOG.md` „1.1.6“ und „Umsetzung in 1.1.6“ unten. Es gibt genau **eine** `MainActivity`
 (`singleTask`; nach einer angetippten Mitteilung stapelte bis 1.1.5 jeder Launcher-Start eine weitere, weil der
 Mitteilungs-Intent aus `getLaunchIntentForPackage` das Paket trug und so die Identität des Tasks änderte); alle
 Mitteilungen und Kacheln öffnen die App mit der Intent-Form des Launchers (`laufzeit/Appstart`). Das Detail einer
-Protokollzeile nennt den Typ übersetzt (P-B2). Kein neuer Umfang, kein neues Recht. **Nicht** am Emulator nachgeprüft –
-Prüfanweisungen für den Feature-Test 7 (Bestätigung) am Ende des Berichts.
+Protokollzeile nennt den Typ übersetzt (P-B2). Kein neuer Umfang, kein neues Recht. Am Emulator nachgeprüft im
+Feature-Test 7 (alle Zeilen bestätigt; Befund T-B1 im Kiosk-Ende, nicht durch 1.1.6 → 1.1.7).
 
 **Version 1.1.5** (versionCode 37; Update-Probe 1.1.5-probe, vc 38, am Emulator geprüft im Feature-Test 6): Befund und
 Beobachtungen des Emulator-Feature-Tests 5 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 5 (1.1.4)“, N-B1,
@@ -278,6 +288,30 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befund Emulator-Feature-Test 7 (T-B1) – Version 1.1.7 – 26.10.2026 (Umsetzung in 1.1.7)
+
+- Feature-Test 7 (1.1.6, vc 38, Bestätigung): alle Zeilen der Tabelle „Umsetzung in 1.1.6“ bestätigt (T-1…T-6),
+  Rückschritt-Proben R-1…R-5 grün, Kurz-Regression grün; kein Absturz, kein ANR. Neu: T-B1 (niedrig, Funktion – Kiosk
+  beenden nach „Home“: einmal in vier Läufen „App is not available“, LOCKED bis „OK“).
+- **T-B1 Ursache:** `Kioskpfad.aufraeumen` leerte die Freigabeliste bei gesperrtem Kiosk; Android räumte die
+  Kiosk-Aufgaben ab und startete den Launcher, bevor es den Lock Task (per Handler) aufhob – im Wettlauf wurde der
+  Launcher als gesperrte App abgefangen (`BlockedAppActivity`, im Lock Task immer startbar ⇒ wieder LOCKED). Nach „Home“
+  lag zusätzlich der Alias als zweite gesperrte Aufgabe obenauf. Nicht durch 1.1.6 (`singleTask` der `MainActivity`
+  berührt keinen Kiosk-Task).
+- **T-B1 Fix:** `kern/automatik/Sperrende` (begrenzter Ablauf „lösen anfordern – auf frei warten“, 50-ms-Takt, drei
+  Anforderungen, unlesbar nie frei, nach der Freigabe nur stabil frei); Port `Kioskgeraet.sperreLoesen`/`sperreFrei`
+  (`:geraet/LockTask`, liest `ActivityManager.lockTaskModeState`, wartet nur auf dem Strang); `Kioskpfad.aufraeumen` in
+  der Reihenfolge Lock Task lösen → Alias → eigene Restriktionen → Freigabeliste (Notausgang ohne Fläche, danach
+  nachgeprüft, sonst „Lock Task“ offen); `KioskActivity`: `flaecheLoesen` (der Pfad bittet die lebende Fläche um
+  `stopLockTask`), `Kioskschluss` (schließen nur bei NONE, nicht blockierend; sonst Fläche offen und Ausfall
+  `Kioskbetrieb.sperreNichtGeloest`), der Alias holt die eine Fläche nach vorn und schließt sich; `Kioskbetrieb` schließt
+  nach Kiosk-Boot-Lösen und Absturzschleife eine lebende Fläche (`flaecheSchliessen`). Neuer Ausfalltext mit
+  Übersetzung (`km_ki_sperre_offen`).
+- Tests: kern `SperrendeTest`, `KioskendeTest` (nachgebildetes Android, Eigenschaft „nie Fläche weg bei gesperrtem Lock
+  Task“), `KioskTest`; app `KioskschlussTest`, `FeatureTestSiebenKioskTest` (Robolectric); geraet `LockTaskSperreTest`.
+- Manifest unverändert; kein neues Recht, kein Netzwerkcode, keine neuen Daten.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.7“ (Feature-Test 8, Bestätigung).
 
 ### Befunde Emulator-Feature-Test 6 (P-B1, P-B2) – Version 1.1.6 – 26.10.2026 (Umsetzung in 1.1.6)
 

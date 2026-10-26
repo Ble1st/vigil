@@ -1,5 +1,64 @@
 # Änderungen
 
+## 1.1.7 – Befund Emulator-Feature-Test 7 26.10.2026 (T-B1) behoben, Kiosk-Ende erst nach gelöstem Lock Task (versionCode 39) – 26.10.2026
+
+**Version 1.1.7 (versionCode 39; Update-Probe 1.1.7-probe, vc 40).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 7 (1.1.6, Bestätigung)“ (R-3 Kiosk, §12 Befund T-B1, Logcat `lc/live-1.log` 10:41:03). Kein neuer Umfang.
+Die Ursache ist im Code und im Logcat bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den
+Feature-Test 8 (Bestätigung) am Ende des Berichts („Umsetzung in 1.1.7“).
+
+### Befund
+
+- **T-B1 Kiosk beenden nach „Home“ im Kiosk zeigte einmal „App is not available“ und blieb gesperrt (niedrig,
+  Funktion).** **Ursache (im Code und im Logcat bestätigt, nicht durch 1.1.6):** `Kioskpfad.aufraeumen` nahm beim
+  Beenden zuerst den Startbildschirm-Alias zurück und leerte dann die Freigabeliste (`setLockTaskPackages([])`),
+  während der Kiosk noch gesperrt war. Android räumt dann die gesperrten Kiosk-Aufgaben im selben Aufruf ab
+  (`wm_finish_activity … clear-task-all`) und holt den Startbildschirm nach vorn – der war nach „Home“ der
+  Kiosk-Alias und ist jetzt wieder der Launcher –, setzt den Lock-Task-Zustand aber erst danach über einen eigenen
+  Handler auf NONE [Wissen, AOSP `LockTaskController.updateLockTaskPackages` → `removeLockedTask` →
+  `mHandler.post(performStopLockTask)`]. Gewinnt der Start des Launchers den Wettlauf, gilt er als gesperrte fremde App:
+  Android setzt `BlockedAppActivity` („App is not available – Pixel Launcher is not available right now“) als
+  Startbildschirm-Ersatz, und weil diese im Lock Task immer starten darf, war der Zustand danach wieder LOCKED (Task
+  `type=home A=1000:android`, Signal `SPERRMODUS_EIN {paket=android}`) – bis „OK“. Im Logcat liegt der Start des
+  Launchers ≈ 600 ms vor „Richtlinie lockTask aufgehoben“; in drei von vier Läufen gewann Android. „Home“ im Kiosk
+  verschärfte es: der Alias lag als **zweite** gesperrte Aufgabe obenauf (Startbildschirm-Aufgabe). `singleTask` der
+  `MainActivity` (1.1.6) spielt nicht hinein (andere Affinität, kein Kiosk-Task). **Fix:** (1) **Erst lösen** – der
+  Pfad bittet die lebende Kiosk-Fläche, `stopLockTask()` zu rufen (`KioskActivity.flaecheLoesen`, Hauptfaden), und
+  wartet begrenzt auf `lockTaskModeState == NONE` (`Kioskgeraet.sperreLoesen`, `:geraet/LockTask`, Ablauf
+  `kern/automatik/Sperrende`: alle 50 ms lesen, höchstens drei Anforderungen, ≈ 3 s; „unlesbar“ gilt nie als frei).
+  Die Fläche bleibt dabei vorn, Android räumt keine Aufgabe ab und startet keinen Startbildschirm. **Erst danach**
+  Alias aus (eine Home-Taste in der Zwischenzeit führt noch in den Kiosk, nie in einen gesperrten Launcher),
+  eigene Restriktionen zurück, Freigabeliste leer (räumt jetzt nichts mehr ab). (2) **Dann schließen** – die Fläche
+  schließt sich nur bei NONE (`Kioskschluss`, nicht blockierend über einen Handler, auch nach „Exit kiosk“ mit PIN und
+  beim Lesen „Kiosk aus“); bleibt der Lock Task gesperrt, bleibt sie offen und meldet den Ausfall „Lock Task nach dem
+  Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen“ (en „Lock task mode not released after ending the kiosk – kiosk
+  screen stays open“) – nie ein gesperrtes Gerät ohne Kiosk-Fläche. (3) **Home im Kiosk** startet weiter den Alias;
+  der zeigt keine eigene Fläche mehr, sondern holt die eine Kiosk-Fläche nach vorn und schließt sich – im Lock Task
+  liegt nur noch **eine** Kiosk-Aufgabe (bis 1.1.6: `topResumedActivity` = `KioskStartAlias`, jetzt `KioskActivity`).
+  (4) **Notausgang:** ohne lebende Fläche (Prozess neu, Absturzschleife) bleibt das Leeren der Freigabeliste der
+  Ausweg (Aussperrschutz); danach prüft `sperreFrei` begrenzt, ob Android dauerhaft frei meldet (≈ 0,75 s stabil, im
+  Wettlauf war es kurz frei und danach wieder gesperrt); bleibt es gesperrt, steht „Lock Task“ unter den offenen
+  Schritten („Kiosk beendet, offen: [Lock Task]“ im Protokoll). Gilt für jeden Weg: Fläche „Exit kiosk“ mit PIN oder
+  Code, Kachel-Entschärfen, Debug `kiosk_test aus`, Kiosk-Boot ohne prüfbaren Ausstieg und Absturzschleife (K-06; dort
+  schließt sich eine lebende Fläche danach selbst, `KioskActivity.flaecheSchliessen`). **Tests:** kern
+  `SperrendeTest` (nachgebildeter `lockTaskModeState`, der verzögert auf NONE wechselt: gelöst erst danach, erneut
+  angefordert, begrenzt, ohne Fläche sofort gescheitert, unlesbar nie frei, „nur kurz frei“ zählt nach der Freigabe
+  nicht; Eigenschaft über zufällige Verzögerungen), `KioskendeTest` (nachgebildetes Android samt Wettlauf der
+  Freigabeliste und Home-Druck: Reihenfolge „sperre loesen → startbildschirm false → freigeben“, Gegenprobe der alten
+  Reihenfolge reproduziert T-B1, Notausgang nachgeprüft und ehrlich offen; Eigenschaft: nie „Fläche weg, Lock Task
+  gesperrt“, nie unbemerkt gesperrt), `KioskTest` (Reihenfolge), app `KioskschlussTest` (schließen nur bei NONE,
+  Eigenschaft über zufällige Verzögerungen) und `FeatureTestSiebenKioskTest` (Robolectric: der Pfad wartet auf die
+  lebende Fläche, Freigabeliste erst nach NONE; verzögertes NONE – erst dann geschlossen; bleibt gesperrt – Fläche
+  offen, Ausfall; Home im Kiosk – Alias holt die eine Fläche nach vorn, bleibt gesperrt; Rückschritt Wachhund K-06),
+  geraet `LockTaskSperreTest`; bestehende `KioskActivityTest` (Kiosk-Start, Notruf-Knopf, Austritt ohne Nachweis)
+  unverändert grün.
+
+### Sprache, Rechte, Datenschutz
+
+Ein neuer Kern-Text (der Ausfall oben) mit englischer Übersetzung (`km_ki_sperre_offen`, `Kernmuster`), geprüft von
+den bestehenden Erzeuger-Proben (`NachtestSechsTest`). Kein neues Recht, kein Netzwerkcode, keine neuen Daten.
+**Manifest unverändert** (der Alias bleibt `activity-alias` auf `KioskActivity`, standardmäßig aus).
+
 ## 1.1.6 – Befunde Emulator-Feature-Test 6 26.10.2026 (P-B1, P-B2) behoben, genau eine Haupt-Activity, Typ im Protokoll-Detail übersetzt (versionCode 38) – 26.10.2026
 
 **Version 1.1.6 (versionCode 38; Update-Probe 1.1.6-probe, vc 39).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

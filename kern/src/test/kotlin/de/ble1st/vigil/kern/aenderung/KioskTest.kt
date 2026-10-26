@@ -87,7 +87,8 @@ class KioskTest {
         assertTrue(w.pfad.kiosk.austrittQuittieren())
         assertEquals(false, w.geraet.ist(KatalogId("safe_boot")))
         assertEquals(true, w.geraet.ist(KatalogId("factory_reset"))) // gehörte dem Nutzer (PK-3)
-        assertEquals(listOf("startbildschirm false", "freigeben"), w.kioskgeraet.aufrufe.takeLast(2))
+        // T-B1 (1.1.7): zuerst den Lock Task über die Fläche lösen, erst dann Alias und Freigabeliste.
+        assertEquals(listOf("sperre loesen", "startbildschirm false", "freigeben"), w.kioskgeraet.aufrufe.takeLast(3))
         assertTrue(w.besitz.je[Besitzer.KIOSK].isNullOrEmpty())
     }
 

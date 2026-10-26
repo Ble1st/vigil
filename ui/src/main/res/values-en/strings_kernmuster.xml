@@ -683,6 +683,8 @@
     <string name="km_pr_abgeschnitten">%1$s byte(s) cut off</string>
     <string name="km_pr_unveraendert">unchanged</string>
     <string name="km_ki_wieder_gezeigt">kiosk screen shown again</string>
+    <!-- T-B1 (Feature-Test 7, 1.1.7): kiosk ended, but lock task mode not released – the screen stays open -->
+    <string name="km_ki_sperre_offen">Lock task mode not released after ending the kiosk – kiosk screen stays open</string>
     <!-- F-Rufumleitung (1.1.0): call forwarding watchdog -->
     <string name="km_rf_an_gesperrt">Call forwarding switched on for SIM slot %1$s while the device was locked</string>
     <string name="km_rf_an">Call forwarding switched on for SIM slot %1$s</string>

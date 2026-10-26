@@ -8,6 +8,12 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.7 (Befund Emulator-Feature-Test 7)
+
+- Kiosk beenden: Vigil hebt den Bildschirm-Lock zuerst wirklich auf und schließt die Kiosk-Fläche erst danach – nach
+  „Home“ im Kiosk erscheint beim Beenden nicht mehr „App is not available“, und das Gerät bleibt nicht gesperrt. Gelingt
+  das Aufheben nicht, bleibt die Kiosk-Fläche offen und Vigil meldet es.
+
 ## Neu in 1.1.6 (Befunde Emulator-Feature-Test 6)
 
 - Genau eine Haupt-Activity: nach dem Antippen einer Mitteilung legt ein Start über das Launcher-Symbol keine weitere

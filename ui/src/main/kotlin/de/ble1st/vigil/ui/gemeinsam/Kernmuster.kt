@@ -245,6 +245,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "{} Byte abgeschnitten" to R.string.km_pr_abgeschnitten,
     "unverändert" to R.string.km_pr_unveraendert,
     "Kiosk-Bildschirm wieder gezeigt" to R.string.km_ki_wieder_gezeigt,
+    // T-B1 (Feature-Test 7, 1.1.7): Ausfall, wenn die Kiosk-Fläche den Lock Task nach dem Beenden nicht lösen konnte.
+    "Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen" to R.string.km_ki_sperre_offen,
     "OBERFLAECHE" to R.string.km_hk_oberflaeche,
     "KACHEL" to R.string.km_hk_kachel,
     "ABGLEICH" to R.string.km_hk_abgleich,

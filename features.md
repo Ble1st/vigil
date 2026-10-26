@@ -248,8 +248,9 @@ Befunde (J-1…J-3) sind in 1.1.2 behoben (`CHANGELOG.md` „1.1.2“) und im Fe
 Beobachtungen sind in 1.1.4 umgesetzt (`CHANGELOG.md` „1.1.4“) und im Feature-Test 5 bestätigt; dessen Befund N-B1
 und die Beobachtungen O-1…O-4 sind in 1.1.5 umgesetzt (`CHANGELOG.md` „1.1.5“) und im Feature-Test 6 (Abschluss)
 bestätigt; dessen Befunde P-B1 (eine Haupt-Activity) und P-B2 (Typ im Protokoll-Detail) sind in 1.1.6 behoben
-(`CHANGELOG.md` „1.1.6“), der Feature-Test 7 (Bestätigung) steht aus. Der Status „Emulatortest offen“ unten heißt
-deshalb: Feature-Tests 1 bis 6 bestanden mit Befunden, Nachprüfung offen.
+(`CHANGELOG.md` „1.1.6“) und im Feature-Test 7 (Bestätigung) bestätigt; dessen Befund T-B1 (Kiosk-Ende nach „Home“)
+ist in 1.1.7 behoben (`CHANGELOG.md` „1.1.7“), der Feature-Test 8 (Bestätigung) steht aus. Der Status „Emulatortest
+offen“ unten heißt deshalb: Feature-Tests 1 bis 7 bestanden mit Befunden, Nachprüfung offen.
 
 | Bereich | Funktion | Status |
 |---|---|---|

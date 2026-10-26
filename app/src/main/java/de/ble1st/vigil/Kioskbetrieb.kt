@@ -48,6 +48,8 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
         is Kioskfortsetzung.Unlesbar -> f.grund.also { d.gesundheit.ausfall(Waechter.KIOSK, it) }
         is Kioskfortsetzung.Geloest -> {
             d.gesundheit.ausfall(Waechter.KIOSK, "Kiosk nach $anlass gelöst: ${f.grund}")
+            // T-B1: der Lock Task ist gelöst, die Fläche liegt noch vorn – sie schließt sich bei „frei“.
+            KioskActivity.flaecheSchliessen()
             "gelöst: ${f.grund}"
         }
         is Kioskfortsetzung.Fortgesetzt -> {
@@ -75,6 +77,15 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
      */
     fun zustandUnlesbar(): String =
         "Kiosk-Zustand nicht lesbar – Kiosk-Bildschirm bleibt offen".also { d.gesundheit.ausfall(Waechter.KIOSK, it) }
+
+    /**
+     * **T-B1 (1.1.7):** Der Kiosk ist beendet, aber Android meldet auch nach den Wiederholungen ([Kioskschluss]) noch
+     * einen Lock Task – die Fläche bleibt offen (nie ein gesperrtes Gerät ohne Kiosk-Fläche); hier der Ausfall. Auf dem
+     * Strang aufrufen.
+     */
+    fun sperreNichtGeloest() {
+        d.gesundheit.ausfall(Waechter.KIOSK, "Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen")
+    }
 
     private fun aufgeraeumtMeldung(fehler: List<String>): String =
         if (fehler.isEmpty()) {
@@ -145,6 +156,8 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
             else -> "Absturzschleife erkannt, Kiosk war schon aus"
         }
         d.gesundheit.ausfall(Waechter.KIOSK, text)
+        // T-B1: eine noch lebende Fläche schließt sich erst bei „frei“ (Lock Task über sie gelöst oder Notausgang).
+        if (ergebnis is Kioskfortsetzung.Geloest) KioskActivity.flaecheSchliessen()
         return text
     }
 

@@ -50,6 +50,10 @@ data class Kioskumgebung(
 
                 override fun freigeben(): Result<Unit> = fehlt()
 
+                override fun sperreLoesen(): Result<Unit> = fehlt()
+
+                override fun sperreFrei(): Result<Unit> = fehlt()
+
                 override fun startbildschirm(an: Boolean): Result<Unit> = fehlt()
 
                 override fun lage(): Kiosklage = Kiosklage(null, null, null)
@@ -98,8 +102,9 @@ sealed interface Kioskfortsetzung {
  * Nachweis der Quelle [Nachweisquelle.BIOMETRIE] wird verweigert („Nachweisquelle nicht zulässig“, kein Prüfcode) und
  * nicht verbraucht; die Oberfläche bietet im Kiosk ohnehin keine Biometrie an. Dann Zustand „aus“ (bei Schreibfehler
  * bleibt der Kiosk aktiv), danach [beendetMitNachweis] (damit der folgende `onLockTaskModeExiting` nicht wieder
- * anheftet), Startbildschirm-Alias aus,
- * eigene Restriktionen zurück (nur die Besitzliste, PK-3), Freigabeliste leer (beendet den Lock Task). **Ausnahme zu
+ * anheftet), **T-B1 (1.1.7):** Lock Task über die Kiosk-Fläche lösen und auf „frei“ warten, erst dann
+ * Startbildschirm-Alias aus,
+ * eigene Restriktionen zurück (nur die Besitzliste, PK-3), Freigabeliste leer (siehe [aufraeumen]). **Ausnahme zu
  * E-29 (E-91, eine von genau zwei; die andere sind die Laufzeitwirkungen):** Ist das Protokoll nicht schreibbar,
  * endet der Kiosk trotzdem – ein Ausweg darf nie am Protokoll hängen (sonst Aussperrung); das Ergebnis nennt den
  * Teilabbruch.
@@ -317,17 +322,37 @@ class Kioskpfad(
         )
     }
 
-    /** Jeder Schritt für sich (Warden `releaseDevicePolicies`): Alias, eigene Restriktionen, Freigabeliste. */
+    /**
+     * Jeder Schritt für sich (Warden `releaseDevicePolicies`): Lock Task lösen, Alias, eigene Restriktionen,
+     * Freigabeliste.
+     *
+     * **T-B1 (Emulator-Feature-Test 7, 1.1.7): zuerst der Lock Task.** Bis 1.1.6 kamen Alias und Freigabeliste zuerst;
+     * das Leeren der Freigabeliste bei gesperrtem Kiosk ließ Android die Kiosk-Aufgaben abräumen und den Launcher
+     * starten, **bevor** es den Lock Task aufhob – im Wettlauf zeigte es „App is not available“ und blieb gesperrt
+     * ([Sperrende]). Jetzt löst die Kiosk-Fläche den Lock Task selbst ([Kioskgeraet.sperreLoesen], sie bleibt dabei
+     * vorn), und erst bei „frei“ folgen Alias (eine Home-Taste dazwischen führt noch in den Kiosk, nie in einen
+     * gesperrten Launcher), Restriktionen und Freigabeliste (sie räumt dann nichts mehr ab); die Fläche schließt sich
+     * danach selbst. Scheitert das Lösen (keine Fläche, Zeitgrenze), bleibt die Freigabeliste der Notausgang
+     * (Aussperrschutz), und [Kioskgeraet.sperreFrei] prüft begrenzt nach – bleibt der Lock Task gesperrt, steht
+     * „Lock Task“ unter den offenen Schritten (Protokoll „Kiosk beendet, offen: …“).
+     */
     private fun aufraeumen(fakten: FaktenQuelle): List<String> {
+        val sperre = runCatching { u.geraet.sperreLoesen() }.getOrElse { Result.failure(it) }
         val home = runCatching { u.geraet.startbildschirm(false) }.getOrElse { Result.failure(it) }
         val eigene = u.besitz.liste(Besitzer.KIOSK).getOrNull()
         val r = if (eigene.isNullOrEmpty()) null else laufzeit(Kiosk.restriktionenZurueck(eigene), fakten)
         val frei = runCatching { u.geraet.freigeben() }.getOrElse { Result.failure(it) }
+        val geloest = if (sperre.isSuccess) {
+            sperre
+        } else {
+            runCatching { u.geraet.sperreFrei() }.getOrElse { Result.failure(it) }
+        }
         return listOfNotNull(
             "Startbildschirm".takeIf { home.isFailure },
             "Besitzliste".takeIf { eigene == null },
             "Restriktionen".takeIf { r != null && !(r is Ergebnis.Ausgefuehrt && r.sollBestaetigt) },
             "Lock-Task-Freigabe".takeIf { frei.isFailure },
+            "Lock Task".takeIf { geloest.isFailure },
         )
     }
 

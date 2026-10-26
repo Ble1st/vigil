@@ -273,8 +273,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /** Apps am Gerät (Pausieren, Rechte; M4 Dl. 3) – nur über den Änderungspfad. */
     val pakete: Pakete = Pakete(zugriff)
 
-    /** M6: Lock Task und Startbildschirm-Alias des Vigil-Kiosks – nur über den Änderungspfad (`Kioskpfad`). */
-    val lockTask: LockTask = LockTask(app, eigeneRichtlinien::vermerken)
+    /**
+     * M6: Lock Task und Startbildschirm-Alias des Vigil-Kiosks – nur über den Änderungspfad (`Kioskpfad`). T-B1
+     * (1.1.7): beim Beenden löst die lebende Kiosk-Fläche den Lock Task selbst (`KioskActivity.flaecheLoesen`).
+     */
+    val lockTask: LockTask =
+        LockTask(app, flaecheLoesen = { KioskActivity.flaecheLoesen() }, vermerken = eigeneRichtlinien::vermerken)
 
     /** M6: Kiosk-Betrieb (#46–#48) – zeigen, fortsetzen, Austritt, Wachhund. */
     val kiosk: Kioskbetrieb by lazy { Kioskbetrieb(this, app) }

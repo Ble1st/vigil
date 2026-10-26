@@ -64,8 +64,26 @@ interface Kioskgeraet {
     /** Freigabeliste = nur Vigil, Lock-Task-Merkmale der [strenge]; danach rückgelesen (sonst Fehler). */
     fun vorbereiten(strenge: KioskStrenge): Result<Unit>
 
-    /** Freigabeliste leeren – beendet zugleich jeden noch gesperrten Task (Warden `releaseDevicePolicies`). */
+    /**
+     * Freigabeliste leeren – beendet zugleich jeden noch gesperrten Task (Warden `releaseDevicePolicies`). **T-B1:**
+     * bei gesperrtem Kiosk nur der Notausgang nach einem gescheiterten [sperreLoesen] (Android räumt die Aufgaben dann
+     * selbst ab und startet den Startbildschirm, noch ehe es den Lock Task aufhebt – siehe [Sperrende]).
+     */
     fun freigeben(): Result<Unit>
+
+    /**
+     * **T-B1 (1.1.7):** den Lock Task über die Kiosk-Fläche lösen (`stopLockTask` in der `KioskActivity`, die vorn
+     * bleibt) und begrenzt warten, bis Android „frei“ meldet ([Sperrende]); schon frei ⇒ sofort Erfolg. Fehler = nicht
+     * gelöst (keine Fläche, Zeitgrenze, unlesbar). Blockiert höchstens ≈ 3 s – nur auf dem Strang.
+     */
+    fun sperreLoesen(): Result<Unit>
+
+    /**
+     * **T-B1:** nach [freigeben] ohne gelöste Sperre begrenzt warten, bis Android dauerhaft „frei“ meldet
+     * ([Sperrende.STABIL_NACH_FREIGABE]); Fehler = noch gesperrt (etwa die Android-Meldung „App nicht verfügbar“ als
+     * Ersatz-Startbildschirm) oder unlesbar. Nur auf dem Strang.
+     */
+    fun sperreFrei(): Result<Unit>
 
     /** Startbildschirm-Alias ein (Alias aktivieren + bevorzugte Activity) bzw. aus (Vorgabe löschen + deaktivieren). */
     fun startbildschirm(an: Boolean): Result<Unit>

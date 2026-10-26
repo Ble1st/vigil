@@ -1,5 +1,6 @@
 package de.ble1st.vigil.geraet
 
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyIdentifiers
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -8,8 +9,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Looper
 import de.ble1st.vigil.kern.automatik.Kioskgeraet
 import de.ble1st.vigil.kern.automatik.Kiosklage
+import de.ble1st.vigil.kern.automatik.Sperrende
 import de.ble1st.vigil.kern.modell.KioskStrenge
 
 /**
@@ -43,14 +46,25 @@ import de.ble1st.vigil.kern.modell.KioskStrenge
  * Wiederzeigen der `KioskActivity` ist `singleTask` (`onNewIntent`, kein neuer Start im Task) – beides am Core-Gerät zu
  * prüfen (Gerätetest-Plan K-05); STRENG hat keine Benachrichtigungen und braucht das Merkmal nicht.
  *
+ * **T-B1 (Emulator-Feature-Test 7, 1.1.7):** [sperreLoesen] lässt die Kiosk-Fläche den Lock Task lösen und wartet auf
+ * `LOCK_TASK_MODE_NONE`, **bevor** der Pfad Alias und Freigabeliste anfasst; [sperreFrei] prüft nach dem Notausgang
+ * [freigeben] begrenzt nach. Beides über [Sperrende], gelesen wird `ActivityManager.lockTaskModeState`.
+ *
+ * @param flaecheLoesen T-B1: bittet die lebende Kiosk-Fläche (`:app/KioskActivity`), auf ihrem Hauptfaden
+ *   `stopLockTask()` zu rufen; `false` = keine Fläche. Wird vom Strang aufgerufen, darf nicht blockieren.
  * @param vermerken B-6 (Emulatortest 23.10.2026): bekommt **vor** jedem Setzen bzw. Aufheben der Lock-Task-Freigabe
  *   und der Startbildschirm-Vorgabe deren Policy-Identifier (`lockTask`, `persistentPreferredActivity`), damit der
  *   N14-Rückruf „aufgehoben“ nach „Kiosk aus“ als Echo der eigenen Änderung gilt (wie `AndroidDpmZugriff`, N-1-Klasse).
  *   Ein Fehler im Vermerk hält das Setzen nie auf.
  */
-class LockTask(context: Context, private val vermerken: (String) -> Unit = {}) : Kioskgeraet {
+class LockTask(
+    context: Context,
+    private val flaecheLoesen: () -> Boolean = { false },
+    private val vermerken: (String) -> Unit = {},
+) : Kioskgeraet {
     private val app: Context = context.applicationContext
     private val dpmDienst: DevicePolicyManager = app.getSystemService(DevicePolicyManager::class.java)
+    private val am: ActivityManager? = app.getSystemService(ActivityManager::class.java)
     private val dpm: DevicePolicyManager
         get() {
             Hauptfadenpruefung.pruefen("LockTask")
@@ -77,6 +91,36 @@ class LockTask(context: Context, private val vermerken: (String) -> Unit = {}) :
         vermerk(DevicePolicyIdentifiers.LOCK_TASK_POLICY)
         dpm.setLockTaskPackages(admin, emptyArray())
     }
+
+    /** T-B1: die Fläche löst, dann warten bis frei (≈ 3 s höchstens, drei Anforderungen). */
+    override fun sperreLoesen(): Result<Unit> = abwarten(Sperrende(::gesperrt, flaecheLoesen))
+
+    /** T-B1: nach [freigeben] nur warten, bis Android dauerhaft frei meldet (nichts anzufordern). */
+    override fun sperreFrei(): Result<Unit> =
+        abwarten(Sperrende(::gesperrt, anfordern = { true }, stabil = Sperrende.STABIL_NACH_FREIGABE))
+
+    /**
+     * Blockierend auf dem Strang. Auf dem Hauptfaden wird nie gewartet (die Fläche löst dort – Warten hielte sie auf):
+     * dann zählt nur ein schon freier Zustand.
+     */
+    private fun abwarten(s: Sperrende): Result<Unit> {
+        if (aufHauptfaden()) {
+            return if (gesperrt() == false) Result.success(Unit) else Result.failure(IllegalStateException(HAUPTFADEN))
+        }
+        return when (val l = Sperrende.abwarten(s) { Thread.sleep(it) }) {
+            is Sperrende.Lage.Geloest -> Result.success(Unit)
+            is Sperrende.Lage.Gescheitert ->
+                Result.failure(IllegalStateException("Lock Task nicht gelöst: ${l.grund} (${l.anforderungen}×)"))
+            Sperrende.Lage.Warten -> Result.failure(IllegalStateException("Lock Task nicht gelöst"))
+        }
+    }
+
+    /** `true` gesperrt oder angeheftet, `false` frei, `null` unlesbar (gilt nie als frei). */
+    private fun gesperrt(): Boolean? = runCatching {
+        checkNotNull(am).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    }.getOrNull()
+
+    private fun aufHauptfaden(): Boolean = runCatching { Looper.getMainLooper().isCurrentThread }.getOrDefault(false)
 
     /** B-6: eigene Änderung vermerken; scheitert es, wird trotzdem gesetzt (nur das Protokoll wird lauter). */
     private fun vermerk(identifier: String) {
@@ -126,6 +170,8 @@ class LockTask(context: Context, private val vermerken: (String) -> Unit = {}) :
     companion object {
         /** Der Startbildschirm-Alias (`:app`-Manifest, `activity-alias` auf `KioskActivity`, standardmäßig aus). */
         const val ALIAS: String = "de.ble1st.vigil.KioskStartAlias"
+
+        private const val HAUPTFADEN = "Lock Task nicht gelöst: auf dem Hauptfaden wird nicht gewartet"
 
         private const val STRENG: Int = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
         private const val STANDARD: Int = STRENG or

@@ -44,8 +44,8 @@ val commit: String = when {
 }
 
 /** versionCode der App; die Update-Probe (M7) baut dieselbe App automatisch mit +1 (E-101). */
-val vigilVersionCode: Int = 38
-val vigilVersionName: String = "1.1.6"
+val vigilVersionCode: Int = 39
+val vigilVersionName: String = "1.1.7"
 
 /**
  * E-98: erwarteter Release-Fingerabdruck (SHA-256 des Signaturzertifikats) – **nur** aus
