@@ -1,17 +1,23 @@
 package de.ble1st.vigil.debug
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.util.Log
 import de.ble1st.vigil.Dienste
+import de.ble1st.vigil.Wlanortdienst
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.WlanWaechter
+import de.ble1st.vigil.kern.waechter.Wlaneinordnung
+import de.ble1st.vigil.kern.waechter.Wlankonfiguration
 import de.ble1st.vigil.kern.waechter.Wlanlage
+import de.ble1st.vigil.kern.waechter.Wlanort
 import de.ble1st.vigil.kern.waechter.Wlansicherheit
 import de.ble1st.vigil.kern.waechter.Wlanstandard
 import de.ble1st.vigil.kern.waechter.Wlanverbindung
@@ -35,20 +41,37 @@ import de.ble1st.vigil.waechter.WlanLeser
  *   täuscht „Nur gesicherte WLANs“ im Soll **und** wirksam vor. Ereignis, Benachrichtigung, Protokoll und Grundlinie
  *   sind echt; der nächste normale Lauf liest wieder den echten Stand (eine noch verbundene vorgetäuschte Verbindung
  *   endet dann);
- * * `wlan_lesen [--ez neu true]` – was Android **ohne Standortrecht** herausgibt: je Weg (Rückruf der Wache,
- *   synchrones `getNetworkCapabilities`, `WifiManager.getConnectionInfo`) Netzname, BSSID, `networkId`,
- *   Sicherheitsart, dazu die Zahl der gespeicherten Netze (`getConfiguredNetworks` – ohne Standortrecht 0); Wache,
- *   Lage, Grundlinie, Wochenzeile; mit `neu` vorher ab- und wieder anmelden (Lecktest: ein Rückruf);
+ * * `wlan_lesen [--ez neu true]` – was Android herausgibt: je Weg (Rückruf der Wache, synchrones
+ *   `getNetworkCapabilities`, `WifiManager.getConnectionInfo`) ob Netzname und BSSID lesbar sind (**nie** der Wert –
+ *   ein lesbarer Name erscheint als „‹lesbar›“, sein Prüfwert daneben), `networkId`, Sicherheitsart; **1.1.11:**
+ *   Schalter „Netznamen prüfen“, Recht (genau/ungefähr), Standortfunktion, Betriebsart und die Zahl der gespeicherten
+ *   Netze (`getConfiguredNetworks` – ohne Recht, mit ausgeschalteter Standortfunktion oder im Hintergrund 0; Einträge
+ *   je Sicherheitsart und Netze je `networkId`, ohne Namen); Wache, Lage, Grundlinie, Wochenzeile; mit `neu` vorher
+ *   ab- und wieder anmelden (Lecktest: ein Rückruf);
  * * `wlan_vertrauen --es schluessel <k>` – vertrauen (**hier ohne PIN**; in `src/main` nur
  *   `Dienste.eintragBestaetigen` mit frischer PIN); `k` = Netzschlüssel aus der Meldung (Feld `netz`) oder
- *   `<Netzschlüssel>-<Art>`.
+ *   `<Netzschlüssel>-<Art>`;
+ * * **F-WLAN-Standortrecht (1.1.11)** `wlan_ort --es fall entzug|standort_aus|aktiv|aus` – der echte Wächter mit der
+ *   echten Lage, aber vorgetäuschter Betriebsart (Recht entzogen, Standortfunktion aus, aktiv, ausgeschaltet) für
+ *   **einen** Lauf: die Zustandszeilen (entprellt 24 h) ohne `pm revoke`/`cmd location`;
+ * * **F-WLAN-Standortrecht (1.1.11)** `wlan_konfig --es ssid <s> [--es sicherheit offen|wep|owe|wpa2|wpa3]
+ *   [--ez feste_mac true] [--ez weg true] [--ez leeren true]` – gespeicherte WLANs vortäuschen (zusätzlich zu den
+ *   echten, sofern Android sie gerade herausgibt; dieser Prozess merkt sie sich): der echte Wächter läuft mit
+ *   „Netznamen prüfen“ **aktiv** (vorgetäuscht) – das erste Lesen setzt die Grundlinie, ein neues offenes Netz mit dem
+ *   Namen eines gesicherten meldet `WLAN_ZWILLING` (Gefahr). `weg` vergisst das Netz, `leeren` alle vorgetäuschten.
+ *   Der Name bleibt im Speicher; im Log steht nur sein Prüfwert.
  */
 internal class WlanDebugBefehle(private val context: Context, private val d: Dienste) {
+    /** Der echte Leser des Wächters (mit Schalter, Recht und Standortfunktion). */
+    private val leser: WlanLeser by lazy { Wlanortdienst(context, d).leser }
+
     fun ausfuehren(befehl: String, i: Intent) {
         when (befehl) {
             "wlan_test" -> test(i)
             "wlan_lesen" -> lesen(i.getBooleanExtra("neu", false))
             "wlan_vertrauen" -> vertrauen(requireNotNull(i.getStringExtra("schluessel")) { "--es schluessel fehlt" })
+            "wlan_ort" -> ort(requireNotNull(i.getStringExtra("fall")) { "--es fall entzug|standort_aus|aktiv|aus" })
+            "wlan_konfig" -> konfig(i)
         }
     }
 
@@ -69,7 +92,7 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         else -> error("--es sicherheit offen|wep|owe|wpa2|wpa3|eap|unbekannt")
     }
 
-    private fun echt(): Wlanlage = WlanLeser(context, d.wlan::stand).lesen() ?: Wlanlage(emptyList())
+    private fun echt(): Wlanlage = leser.lesen() ?: Wlanlage(emptyList())
 
     private fun test(i: Intent) {
         val jetzt = d.uhr.laufMs()
@@ -133,11 +156,19 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
             d.wlan.abmelden()
             Log.i(TAG, "wlan_lesen: abgemeldet, neu angemeldet=${d.wlan.sicherstellen()}")
         }
-        val lage = WlanLeser(context, d.wlan::stand).lesen()
+        val lage = leser.lesen()
         val g = d.daten.grundlinien.lesen().von(Waechter.WLAN_SICHERHEIT)
-        Log.i(TAG, "wlan_lesen: ${d.wlan}; Netzname live (Rückruf): ${d.wlan.namenLive().map { it ?: "nicht lesbar" }}")
+        val live = d.wlan.namenLive().map { n -> n?.let(::lesbar) ?: "nicht lesbar" }
+        Log.i(TAG, "wlan_lesen: ${d.wlan}; Netzname live (Rückruf): $live")
         Log.i(TAG, "wlan_lesen: synchron ${synchron()}; getConnectionInfo ${verbindungsinfo()}")
-        Log.i(TAG, "wlan_lesen: gespeicherte Netze (getConfiguredNetworks, ohne Standortrecht): ${gespeichert()}")
+        val o = leser.ort()
+        Log.i(
+            TAG,
+            "wlan_lesen: Standort: Netznamen prüfen=${o.gewuenscht} genau=${o.recht} " +
+                "ungefähr=${erteilt(Manifest.permission.ACCESS_COARSE_LOCATION)} standortAn=${o.standortAn} " +
+                "betrieb=${o.betrieb}; Leser: ${o.konfigurationen?.size ?: "nicht lesbar"} gespeicherte Netze",
+        )
+        Log.i(TAG, "wlan_lesen: gespeicherte Netze (getConfiguredNetworks): ${gespeichert()}")
         Log.i(
             TAG,
             "wlan_lesen: lage=${lage ?: "nicht lesbar"}; grundlinie=${g?.namen}; " +
@@ -163,22 +194,77 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
     }.getOrElse { "Fehler ${it.javaClass.simpleName}" }
 
     /**
-     * `WifiManager.getConfiguredNetworks()` – verlangt `ACCESS_FINE_LOCATION`, das Vigil nicht hat und nie bekommt;
-     * Android liefert dann eine leere Liste (Teilbericht §2.2). Nur hier, nur zum Beleg.
+     * `WifiManager.getConfiguredNetworks()` – verlangt `ACCESS_FINE_LOCATION` (vom Nutzer erteilt, 1.1.11) und
+     * eingeschaltete Standortfunktion; ohne, im Hintergrund oder bei ausgeschalteter Standortfunktion liefert Android
+     * eine leere Liste (Teilbericht 1.1.0 §2.2). Nur Zahlen, nie Namen. Das Recht ist vorher geprüft.
      */
     @SuppressLint("MissingPermission")
-    @Suppress("DEPRECATION") // nur zum Beleg der Recherche am Emulator
+    @Suppress("DEPRECATION") // nur zum Beleg am Emulator
     private fun gespeichert(): String = runCatching {
-        val wm = context.applicationContext.getSystemService(WifiManager::class.java)
-        "${wm?.configuredNetworks?.size} Einträge"
-    }.getOrElse { "Fehler ${it.javaClass.simpleName}: ${it.message}" }
+        if (!erteilt(Manifest.permission.ACCESS_FINE_LOCATION)) return@runCatching "0 Einträge (kein Standortrecht)"
+        val liste = context.applicationContext.getSystemService(WifiManager::class.java)?.configuredNetworks.orEmpty()
+        val netze = WlanLeser.zusammenfassen(liste)
+        "${liste.size} Einträge, ${netze.size} Netze (networkId), ohne Passwort " +
+            "${netze.count { it.schwaechste.meldbar }}, feste MAC ${netze.count { it.festeMac == true }}"
+    }.getOrElse { "Fehler ${it.javaClass.simpleName}" }
 
-    /** Netzname, BSSID, networkId und Sicherheitsart einer `WifiInfo` – so, wie Android sie herausgibt. */
+    private fun erteilt(recht: String): Boolean =
+        context.checkSelfPermission(recht) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * BSSID, networkId und Sicherheitsart einer `WifiInfo` – Netzname und BSSID **nie** im Klartext: geschwärzt der
+     * Platzhalter von Android, lesbar nur „‹lesbar›“ (der Name mit Prüfwert).
+     */
     private fun felder(w: WifiInfo?): String = if (w == null) {
         "keine WifiInfo"
     } else {
-        "ssid=${w.ssid} bssid=${w.bssid} networkId=${w.networkId} sicherheit=${w.currentSecurityType} " +
+        val name = Wlaneinordnung.name(w.ssid)
+        val ssid = name?.let(::lesbar) ?: w.ssid
+        val bssid = w.bssid?.takeIf { it != GESCHWAERZT_BSSID }?.let { "‹lesbar›" } ?: w.bssid
+        "ssid=$ssid bssid=$bssid networkId=${w.networkId} sicherheit=${w.currentSecurityType} " +
             "frequenz=${w.frequency} standard=${w.wifiStandard}"
+    }
+
+    /** Ein lesbarer Netzname im Log: nur „lesbar“ und sein Prüfwert, nie der Name. */
+    private fun lesbar(name: String): String = "‹lesbar› ‹${Wlaneinordnung.schluessel(name)}›"
+
+    /** `wlan_ort`: ein Lauf mit vorgetäuschter Betriebsart (Zustandszeilen). */
+    private fun ort(fall: String) {
+        val o = when (fall) {
+            "entzug" -> Wlanort(gewuenscht = true, recht = false, standortAn = true)
+            "standort_aus" -> Wlanort(gewuenscht = true, recht = true, standortAn = false)
+            "aktiv" -> Wlanort(gewuenscht = true, recht = true, standortAn = true)
+            "aus" -> Wlanort(gewuenscht = false, recht = null, standortAn = null)
+            else -> error("--es fall entzug|standort_aus|aktiv|aus")
+        }
+        val b = waechter().pruefen(echt().copy(ort = o))
+        Log.i(TAG, "wlan_ort $fall (${o.betrieb}): ${b.text} ereignisse=${b.ereignisse} ausfall=${b.ausfall ?: "-"}")
+    }
+
+    /** `wlan_konfig`: gespeicherte WLANs vortäuschen, ein Lauf mit „Netznamen prüfen“ aktiv. */
+    private fun konfig(i: Intent) {
+        if (i.getBooleanExtra("leeren", false)) synchronized(KONFIGS) { KONFIGS.clear() }
+        val ssid = i.getStringExtra("ssid")
+        if (ssid != null) {
+            val s = sicherheit(i.getStringExtra("sicherheit") ?: "wpa2")
+            synchronized(KONFIGS) {
+                KONFIGS.removeAll { it.ssid == "\"$ssid\"" && (i.getBooleanExtra("weg", false) || it.schwaechste == s) }
+                if (!i.getBooleanExtra("weg", false)) {
+                    val fest = i.getBooleanExtra("feste_mac", false)
+                    KONFIGS += Wlankonfiguration(DEBUG_NETZID - konfigZaehler++, "\"$ssid\"", setOf(s), fest)
+                }
+            }
+        }
+        val e = echt()
+        val vorgetaeuscht = synchronized(KONFIGS) { KONFIGS.toList() }
+        val o = Wlanort(true, true, true, e.ort?.konfigurationen.orEmpty() + vorgetaeuscht)
+        val b = waechter().pruefen(e.copy(ort = o))
+        Log.i(
+            TAG,
+            "wlan_konfig ${ssid?.let { "‹${Wlaneinordnung.schluessel(it)}›" } ?: "-"}: vorgetäuscht " +
+                "${vorgetaeuscht.size}, echt ${e.ort?.konfigurationen?.size ?: "nicht lesbar"}: ${b.text} " +
+                "ereignisse=${b.ereignisse} ausfall=${b.ausfall ?: "-"}",
+        )
     }
 
     private fun vertrauen(schluessel: String) {
@@ -208,6 +294,16 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         @Synchronized
         private fun naechsterHandle(): Long = DEBUG_HANDLE + zaehler++
 
-        val BEFEHLE: Set<String> = setOf("wlan_test", "wlan_lesen", "wlan_vertrauen")
+        /** So meldet Android eine geschwärzte BSSID. */
+        private const val GESCHWAERZT_BSSID = "02:00:00:00:00:00"
+
+        /** Vorgetäuschte `networkId`s weit unter denen von Android (die echten zählen ab 0). */
+        private const val DEBUG_NETZID = -1_000
+
+        /** `wlan_konfig`: die vorgetäuschten gespeicherten WLANs (nur dieser Prozess, nur im Speicher). */
+        private val KONFIGS = mutableListOf<Wlankonfiguration>()
+        private var konfigZaehler = 0
+
+        val BEFEHLE: Set<String> = setOf("wlan_test", "wlan_lesen", "wlan_vertrauen", "wlan_ort", "wlan_konfig")
     }
 }

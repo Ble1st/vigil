@@ -147,7 +147,8 @@ enum class Ereignisart(
      * **F-WLAN-Wächter (1.1.0):** Muster eines „bösen Zwillings“ – ein Netz gleichen Namens war bisher gesichert und
      * ist jetzt offen/WEP/OWE (GEFAHR) – bzw. einer Herabstufung (schwächere Sicherheit als zuvor, WARNUNG). Braucht
      * einen lesbaren Netznamen (ohne Standortrecht nie). [BEFUND] (Kern-Wert) bildet den Entprell-Schlüssel, verfeinert
-     * um [NETZ].
+     * um [NETZ]. **F-WLAN-Standortrecht (1.1.11):** auch ein neu gespeichertes WLAN ohne Passwort mit dem Namen eines
+     * gesicherten Netzes (GEFAHR, Befund „Konfiguration“, ohne Verbindung und Lage) – keine neue Ereignisart.
      */
     WLAN_ZWILLING(Meldestufe.GEFAHR, listOf(BEFUND, SICHERHEIT), schluessel = listOf(BEFUND), fein = listOf(NETZ)),
 

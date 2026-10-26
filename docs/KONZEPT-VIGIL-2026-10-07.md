@@ -696,7 +696,9 @@ Opus implementiert, Sonnet testet am Emulator; nie zwei Builds gleichzeitig.
    „Unterwegs“ – einverstanden? **Empfehlung: ja**; ein eigenes Warden-„Alltag“ ohne ADB-Sperre braucht nur die
    Einrichtungsphase, und die ist in Vigil „keine Stufe“.
 6. **E-6 Standort erzwingen aus in Festung?** **Empfehlung: nein**, Experte-Schalter; Festung soll alltagstauglich bleiben
-   (Navigation, Wetter).
+   (Navigation, Wetter). *Nachtrag E-113 (Nutzer, 26.10.2026): WLAN-Standortrecht **optional** – der WLAN-Wächter darf
+   das Standortrecht anfragen, nur wenn der Nutzer „Netznamen prüfen“ selbst einschaltet; Vigil erteilt es sich nie,
+   schaltet die Standortfunktion nie ein, kein Hintergrund-Standort (Plan E-113, 1.1.11).*
 7. **E-7 Konfig-Import:** **Empfehlung: keiner** bis nach M4; nur Export. Spart einen Parser, eine Zielzustand-Herkunft und
    die Vorschau-Nachprüfung des Imports.
 8. **E-8 Löschfunktionen** (Duress-PIN, SIM-Notschalter): **Empfehlung: nicht bauen.** Falls später gewünscht, nur als

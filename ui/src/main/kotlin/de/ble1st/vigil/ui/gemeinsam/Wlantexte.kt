@@ -52,5 +52,6 @@ object Wlantexte {
     fun befund(b: Wlanbefund): Int = when (b) {
         Wlanbefund.ZWILLING -> R.string.wl_bf_zwilling
         Wlanbefund.HERABSTUFUNG -> R.string.wl_bf_herab
+        Wlanbefund.KONFIGURATION -> R.string.wl_bf_konfig
     }
 }

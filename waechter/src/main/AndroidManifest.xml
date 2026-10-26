@@ -2,6 +2,19 @@
 <!-- :waechter: Paketsichtbarkeit für den Standard-Apps-Leser (#11) – der eigentliche Startbildschirm, wenn Vigils
      Kiosk-Alias die HOME-Rolle hält (M6-Gesamttest Befund 5). Gleiche Abfrage steht auch in :geraet. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- F-WLAN-Standortrecht (1.1.11, Nutzerentscheidung 26.10.2026 „optional“, Plan E-113): das einzige Sensorrecht
+         im Manifest, nur für den WLAN-Wächter (WlanLeser: Netzname im Rückruf, getConfiguredNetworks). Vigil fragt es
+         nur, wenn der Nutzer „Netznamen prüfen“ auf der WLAN-Seite selbst einschaltet; der Nutzer bestätigt es im
+         Android-Dialog. Vigil erteilt es sich nie (kein setPermissionGrantState, keine Auto-Grant-Richtlinie – Plan
+         §4.1, E-112) und schaltet die Standortfunktion nie ein (E-6). FINE nur zusammen mit COARSE (ab API 31 Pflicht);
+         bewusst KEIN ACCESS_BACKGROUND_LOCATION (eigene Nutzerentscheidung nötig) und KEIN NEARBY_WIFI_DEVICES (kein
+         Scan, keine Peer-Geräte). Architekturregel „Standortrecht nur für den WLAN-Wächter“. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- getConfiguredNetworks verlangt zusätzlich ACCESS_WIFI_STATE (normal; steht auch in :geraet). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

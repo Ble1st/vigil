@@ -34,8 +34,16 @@ import java.util.concurrent.atomic.AtomicLong
  * `FLAG_INCLUDE_LOCATION_INFO` – Netzname, BSSID und `networkId` sind dann geschwärzt: `<unknown ssid>`,
  * `02:00:00:00:00:00`, −1; `WifiInfo(WifiInfo, long)`/`makeCopy`, `shouldRedactLocationSensitiveFields`), dazu
  * `NET_CAPABILITY_VALIDATED`/`_CAPTIVE_PORTAL`. Den Netznamen liest die Wache trotzdem ([Wlaneinordnung.name]): kommt
- * er je geschwärzt, ist er `null`; nur mit Standortrecht (offene Nutzerentscheidung) wäre er lesbar – dann bleibt er
- * im Speicher, der Kern macht daraus einen Prüfwert.
+ * er je geschwärzt, ist er `null`.
+ *
+ * **F-WLAN-Standortrecht (1.1.11, Nutzerentscheidung 26.10.2026 „optional“, Plan E-113):** ist „Netznamen prüfen“
+ * eingeschaltet ([mitOrt]), meldet sich die Wache mit `FLAG_INCLUDE_LOCATION_INFO` an. Android hebt die Schwärzung von
+ * Netzname und `networkId` dann je Rückruf auf, wenn Vigil das genaue Standortrecht hat (vom Nutzer erteilt), die
+ * Standortfunktion an ist **und** der App-Op `FINE_LOCATION` erlaubt ist – ohne „Standort im Hintergrund“ nur, solange
+ * Vigil im Vordergrund ist (`LocationPermissionChecker.checkCallersLocationPermission` → `noteOp`; der Prozessanker
+ * `DeviceAdminService` ist nur mit `BIND_FOREGROUND_SERVICE` gebunden und hat keine Standort-Fähigkeit). Ein einmal
+ * gelesener Name bleibt der Verbindung im Speicher (spätere geschwärzte Rückrufe löschen ihn nicht); der Kern macht
+ * daraus einen Prüfwert. Ohne den Schalter: Anmeldung ohne die Flagge, kein Standortzugriff.
  *
  * Lage beim Verbinden (`onAvailable`): `isDeviceLocked`, `isInteractive`. Verbindungen, die schon bei der Anmeldung
  * bestehen (Android meldet sie gleich nach dem Anmelden), gelten als „schon da“: in der Momentaufnahme der bestehenden
@@ -54,7 +62,8 @@ import java.util.concurrent.atomic.AtomicLong
  * nach der Anmeldung, nur solange noch kein Lauf „bereit“ bekam).
  *
  * **Lebensdauer:** Teil der Dienste des Prozesses; angemeldet beim ersten Wächterlauf ([stand] → [sicherstellen]).
- * [abmelden] meldet den Rückruf ab und vergisst den Stand (höchstens ein Rückruf, kein Leck).
+ * [abmelden] meldet den Rückruf ab und vergisst den Stand (höchstens ein Rückruf, kein Leck); [neuAnmelden] (Schalter
+ * umgelegt, WLAN-Seite geöffnet) meldet neu an – Android liefert die bestehenden Verbindungen sofort neu.
  */
 class Wlanwache(
     context: Context,
@@ -62,11 +71,15 @@ class Wlanwache(
     private val planen: (ms: Long, aufgabe: () -> Unit) -> Unit = { ms, a ->
         Handler(Looper.getMainLooper()).postDelayed(a, ms)
     },
+    private val mitOrt: () -> Boolean = { false },
 ) {
     private val app: Context = context.applicationContext
     private var rueckruf: ConnectivityManager.NetworkCallback? = null
     private var angemeldetLaufMs = 0L
     private val generation = AtomicLong()
+
+    /** F-WLAN-Standortrecht (1.1.11): mit `FLAG_INCLUDE_LOCATION_INFO` angemeldet. */
+    private var ortAngemeldet = false
 
     /** I-1: Nummer der Anmeldung (ein Nachlauf-Zeitgeber einer früheren Anmeldung wirkt nicht mehr). */
     private var anmeldung = 0L
@@ -92,7 +105,9 @@ class Wlanwache(
     fun sicherstellen(): Boolean {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         if (rueckruf != null || cm == null) return rueckruf != null
-        val cb = object : ConnectivityManager.NetworkCallback() {
+        val ort = runCatching { mitOrt() }.getOrDefault(false)
+        val flaggen = if (ort) ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO else 0
+        val cb = object : ConnectivityManager.NetworkCallback(flaggen) {
             override fun onAvailable(network: Network) = verbunden(network)
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = geaendert(network, caps)
@@ -115,12 +130,25 @@ class Wlanwache(
             // während eines Binder-Aufrufs, der auf einen Rückruf wartet.
             cm.registerNetworkCallback(anfrage, cb, Handler(Looper.getMainLooper()))
             rueckruf = cb
+            ortAngemeldet = ort
             nachlaufPlanen(++anmeldung)
             true
         }.getOrElse {
             Log.w(TAG, "WLAN-Rückruf anmelden: ${it.javaClass.simpleName}")
             false
         }
+    }
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): ab- und wieder anmelden – nach dem Umlegen von „Netznamen prüfen“ (mit bzw. ohne
+     * `FLAG_INCLUDE_LOCATION_INFO`) und beim Öffnen der WLAN-Seite (Vigil im Vordergrund: Android liefert die
+     * bestehenden Verbindungen sofort neu, jetzt mit Namen). Eine laufende Sitzung setzt sich fort (gleicher Handle);
+     * bis die Rückrufe da sind, wartet der Wächter (I-1). `true` = angemeldet.
+     */
+    @Synchronized
+    fun neuAnmelden(): Boolean {
+        abmelden()
+        return sicherstellen()
     }
 
     /** Rückruf abmelden und den Stand vergessen (Debug, Tests); ein neues [sicherstellen] beginnt neu. */
@@ -130,6 +158,7 @@ class Wlanwache(
             runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
         rueckruf = null
+        ortAngemeldet = false
         verbunden.clear()
         getrennt.clear()
         beiAnmeldung = null
@@ -144,6 +173,8 @@ class Wlanwache(
      */
     @Synchronized
     fun stand(): Wlanrueckrufe {
+        // 1.1.11: der Schalter wurde umgelegt, ohne dass jemand neu anmeldete (Sicherheitsnetz) ⇒ neu anmelden.
+        if (rueckruf != null && runCatching { mitOrt() }.getOrDefault(false) != ortAngemeldet) abmelden()
         sicherstellen()
         if (!angemeldet) return Wlanrueckrufe(null, getrennt.toList())
         val b = bereit(SystemClock.elapsedRealtime())
@@ -154,7 +185,7 @@ class Wlanwache(
     /** Debug/Log: angemeldet, bereit, Verbindungen (ohne Netzname), Zahl der getrennten, Momentaufnahme. */
     @Synchronized
     override fun toString(): String =
-        "Wlanwache(angemeldet=$angemeldet, bereit=$bereitSeit, verbunden=${verbunden.values}, " +
+        "Wlanwache(angemeldet=$angemeldet, mitOrt=$ortAngemeldet, bereit=$bereitSeit, verbunden=${verbunden.values}, " +
             "getrennt=${getrennt.size}, beiAnmeldung=${beiAnmeldung?.size}, erledigt=${erledigt.size})"
 
     /**
@@ -200,11 +231,20 @@ class Wlanwache(
     private fun nachlaufNoetig(nr: Long): Boolean = nr == anmeldung && rueckruf != null && !bereitGeliefert
 
     /**
-     * Nur Debug-Build (`wlan_lesen`): der Netzname der Verbindungen **live**, solange Android ihn herausgibt – ohne
-     * Standortrecht immer „nicht lesbar“. Nie gespeichert, nie im Protokoll.
+     * Der Netzname der Verbindungen **live**, solange Android ihn herausgibt – ohne Standortrecht immer `null`. Nie
+     * gespeichert, nie im Protokoll, nie im Log (Debug `wlan_lesen` zeigt nur „lesbar“/„nicht lesbar“).
      */
     @Synchronized
     fun namenLive(): List<String?> = verbunden.values.map { Wlaneinordnung.name(it.ssid) }
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): der Name der schwächsten Verbindung jetzt – nur für die Anzeige auf der WLAN-Seite
+     * (live, nie gespeichert); `null` = keine Verbindung oder nicht lesbar.
+     */
+    @Synchronized
+    fun nameJetzt(): String? = verbunden.values
+        .sortedBy { if (it.sicherheit.rang < 0) Int.MAX_VALUE else it.sicherheit.rang }
+        .firstNotNullOfOrNull { Wlaneinordnung.name(it.ssid) }
 
     /**
      * Rückruf (Hauptfaden): verbunden – Lage beim Verbinden; schon bei der Anmeldung da (Momentaufnahme oder
@@ -242,6 +282,8 @@ class Wlanwache(
             validiert = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
             anmeldeseite = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
             ssid = info?.ssid?.takeIf { Wlaneinordnung.name(it) != null } ?: alt.ssid,
+            // 1.1.11: die gespeicherte Konfiguration der Verbindung – geschwärzt −1, dann bleibt die bekannte.
+            netzId = info?.networkId?.takeIf { it >= 0 } ?: alt.netzId,
         )
         verbunden[network.networkHandle] = neu
         erledigt += network.networkHandle

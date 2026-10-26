@@ -315,7 +315,10 @@ class WlanEnglischTest {
         assertTrue(t.toString(), "Network ‹$NETZSCHLUESSEL›" in t && "6 GHz · Wi-Fi 7 (802.11be)" in t)
         assertTrue(t.toString(), "Trust this network (with PIN)" in t)
         assertTrue(t.toString(), "Open Wi-Fi settings (disconnect, forget)" in t)
-        assertTrue(t.toString(), t.any { it.startsWith("Without location permission Android hands out neither") })
+        assertTrue(
+            t.toString(),
+            t.any { it.startsWith("Without location permission (“Check network names” off) Android hands out") },
+        )
         assertTrue(t.toString(), t.any { "Only secured Wi-Fi networks" in it && "On-the-Go add-on" in it })
         // Die Grundlinien-Sitzung erscheint nicht in der Liste.
         assertTrue(t.toString(), t.none { "already present at the baseline" in it })

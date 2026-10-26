@@ -29,6 +29,12 @@ import de.ble1st.vigil.kern.modell.KatalogId
  * – darin „Richtlinie einschalten“ mit `wifi_min_security` (Mindestsicherheit „Personal“: Android trennt offene/OWE-
  * Netze und verbindet nicht mehr) bzw. `add_wifi_config_locked` und „WLAN aus“, beides über den einen Änderungspfad.
  * **Vertrauen** je Netz mit PIN ([bestaetigen]) – nur mit lesbarem Netznamen (ohne Standortrecht nie).
+ *
+ * **F-WLAN-Standortrecht (1.1.11, Nutzerentscheidung 26.10.2026 „optional“, Plan E-113):** mit „Netznamen prüfen“
+ * liest der Leser Netznamen und gespeicherte WLANs ([Wlanlage.ort]) – Vigil fragt das Recht nur, wenn der Nutzer die
+ * Funktion einschaltet, erteilt es sich nie (E-112) und schaltet die Standortfunktion nie ein (E-6). Hinweise
+ * ([Wlanhinweis]: Betriebsart, Grundlinie der gespeicherten WLANs, feste MAC) sind Zustandszeilen – keine Mitteilung,
+ * keine Reaktion. Ausschalten (mit PIN, `:app`) vergisst die Prüfwerte der Netze ([ortVergessen]).
  */
 class WlanWaechter(
     private val leser: WaechterLeser<Wlanlage>,
@@ -62,14 +68,37 @@ class WlanWaechter(
         val b = WlanBewerter.bewerten(alle.von(waechter), lage, mindest, konfig, u.uhr.wandMs(), u.uhr.laufMs())
         val gespeichert = !b.geaendert || u.ablage.schreiben(alle.mit(waechter, b.grundlinie)).isSuccess
         if (b.ersterLauf) u.zustand(waechter, grundlinientext(Wlanstand.aus(b.grundlinie)))
+        b.hinweise.forEach(::hinweis)
         b.meldungen.forEach { u.ereignis(ereignis(it)) }
         if (!gespeichert) return u.ausfall(waechter, "Grundlinie nicht schreibbar")
         u.gesundheit.erfolg(waechter)
         return Laufbericht(waechter, berichtstext(lage, b), b.meldungen.size)
     }
 
+    /**
+     * F-WLAN-Standortrecht (1.1.11): je Hinweis eine feste Zustandszeile (Protokoll, keine Mitteilung). Netze nur als
+     * Prüfwert ‹…›, nie der Name.
+     */
+    private fun hinweis(h: Wlanhinweis) {
+        when (h) {
+            is Wlanhinweis.Betrieb -> when (h.betrieb) {
+                Wlanortbetrieb.OHNE_RECHT ->
+                    u.zustand(waechter, "Netznamen prüfen: Standortrecht fehlt – Vigil prüft ohne Netznamen weiter")
+                Wlanortbetrieb.STANDORT_AUS ->
+                    u.zustand(waechter, "Netznamen prüfen: Standortfunktion aus – Vigil prüft ohne Netznamen weiter")
+                Wlanortbetrieb.AKTIV -> u.zustand(waechter, "Netznamen prüfen: wieder aktiv")
+                Wlanortbetrieb.AUS -> Unit
+            }
+            is Wlanhinweis.KonfigGrundlinie ->
+                u.zustand(waechter, "Gespeicherte WLANs als Grundlinie übernommen: ${h.anzahl}")
+            is Wlanhinweis.FesteMac ->
+                u.zustand(waechter, "Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹${h.netz}›")
+        }
+    }
+
     private fun ereignis(m: Wlanmeldung): Ereignis {
         val s = m.sitzung
+        if (m.konfiguration) return konfigereignis(m)
         val nutzlast = mapOf(
             SICHERHEIT to s.sicherheit.text,
             GESPERRT to SensorWaechter.wert(s.gesperrt),
@@ -83,6 +112,43 @@ class WlanWaechter(
             s.schluessel?.let { NETZ to it },
         )
         return Ereignis(m.art, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast, m.stufe)
+    }
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): ein untergeschobenes gespeichertes WLAN – Sicherheitsart der neuen Konfiguration,
+     * Befund, die gesicherte Art desselben Namens und der Prüfwert; keine Lage, kein Band (es gibt keine Verbindung).
+     */
+    private fun konfigereignis(m: Wlanmeldung): Ereignis {
+        val s = m.sitzung
+        val nutzlast = mapOf(SICHERHEIT to s.sicherheit.text) + listOfNotNull(
+            s.befund?.let { BEFUND to it.text },
+            s.frueher?.let { FRUEHER to it.text },
+            s.schluessel?.let { NETZ to it },
+        )
+        return Ereignis(m.art, u.uhr.wandMs(), u.uhr.laufMs(), waechter.titel, nutzlast, m.stufe)
+    }
+
+    /**
+     * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ ausgeschaltet (mit PIN, `:app/Wlanortdienst`) – die
+     * Prüfwerte der Netze (Verlauf, gespeicherte WLANs samt Grundlinie, Netz der aktuellen Verbindung) werden gelöscht;
+     * ein erneutes Einschalten beginnt mit einer neuen Grundlinie (TOFU). Sitzungen, Drossel und vertraute Netze
+     * bleiben (die Liste läuft nach 30 Tagen aus). `false` = Grundlinie nicht les- oder schreibbar.
+     */
+    fun ortVergessen(): Boolean {
+        val alle = runCatching { u.ablage.lesen() }.getOrNull() ?: return false
+        val g = alle.von(waechter)
+        return g == null || u.ablage.schreiben(alle.mit(waechter, ohneOrt(g))).isSuccess
+    }
+
+    private fun ohneOrt(g: Grundlinie): Grundlinie {
+        val weg = setOf(KONFIG_GRUNDLINIE, KONFIG_GELESEN)
+        val namen = g.namen.filterKeys { k -> !k.startsWith(VERLAUF) && !k.startsWith(KONFIG) && k !in weg }
+            .mapValues { (k, v) -> if (k == STAND) Wlanstand.lesen(v).copy(netz = null).text else v }
+        return g.copy(
+            bekannt = namen.keys.toSortedSet(),
+            gemeldet = g.gemeldet.filter { it in namen }.toSortedSet(),
+            namen = namen,
+        )
     }
 
     /**
@@ -112,9 +178,12 @@ class WlanWaechter(
 
     private fun berichtstext(lage: Wlanlage, b: Wlanergebnis): String {
         val v = lage.verbindungen.orEmpty()
+        val k = konfigUebersicht(b.grundlinie)
         return "WLAN ${v.size} (${v.joinToString { it.sicherheit.name }}), getrennt ${lage.getrennt.size}, " +
             "Name lesbar ${v.any { it.schluessel != null }}, Mindestsicherheit wirksam ${lage.mindestWirksam}, " +
-            "Konfigurationssperre wirksam ${lage.konfigsperreWirksam}, gemeldet ${b.meldungen.size}"
+            "Konfigurationssperre wirksam ${lage.konfigsperreWirksam}, Netznamen prüfen ${lage.ort?.betrieb ?: "-"}, " +
+            "gespeicherte WLANs ${lage.ort?.konfigurationen?.size ?: "nicht lesbar"} (Grundlinie ${k.anzahl}), " +
+            "gemeldet ${b.meldungen.size}, Hinweise ${b.hinweise.size}"
     }
 
     companion object {
@@ -136,6 +205,15 @@ class WlanWaechter(
         const val DROSSEL: String = "d-"
         const val VERLAUF: String = "n-"
         const val VERTRAUT: String = "v-"
+
+        /**
+         * F-WLAN-Standortrecht (1.1.11): gespeichertes WLAN (`c-<Netzschlüssel>-<Art>`), Zeitpunkt der Grundlinie und
+         * des letzten Lesens der gespeicherten WLANs, Stand der Betriebsart „Netznamen prüfen“.
+         */
+        const val KONFIG: String = "c-"
+        const val KONFIG_GRUNDLINIE: String = "kg"
+        const val KONFIG_GELESEN: String = "kl"
+        const val ORT: String = "ort"
 
         private const val WOCHE_MS = 7L * 24 * 60 * 60_000L
 
@@ -180,5 +258,48 @@ class WlanWaechter(
         /** Gemeldete Sitzungen (Warnung/Gefahr) einer Grundlinie – Zustand der Oberfläche. */
         fun gemeldet(g: Grundlinie?): List<Wlansitzung> =
             gezaehlt(g).filter { (it.stufe ?: Meldestufe.HINWEIS) > Meldestufe.HINWEIS }
+
+        /** F-WLAN-Standortrecht (1.1.11): gespeicherte WLANs einer Grundlinie (`<Netzschlüssel>-<Art>` → Merkmal). */
+        fun konfigurationen(g: Grundlinie?): Map<String, Wlankonfigmerkmal> = g?.namen.orEmpty()
+            .filterKeys { it.startsWith(KONFIG) }
+            .mapNotNull { (k, t) -> Wlankonfigmerkmal.lesen(t)?.let { k.removePrefix(KONFIG) to it } }.toMap()
+
+        /** F-WLAN-Standortrecht (1.1.11): Übersicht der gespeicherten WLANs für Detailseite und Lauf-Bericht. */
+        fun konfigUebersicht(g: Grundlinie?): Wlankonfiguebersicht {
+            val k = konfigurationen(g)
+            val art = { schluessel: String -> Wlansicherheit.zu(schluessel.substringAfterLast('-')) }
+            val gesichert = k.keys.filter { (art(it)?.rang ?: -1) >= Wlansicherheit.PSK.rang }
+                .map { it.substringBeforeLast('-') }.toSet()
+            val ohnePasswort = k.keys.filter { art(it)?.meldbar == true }
+            val zwillinge = ohnePasswort
+                .filter { it.substringBeforeLast('-') in gesichert && k[it]?.grundlinie == true }
+            return Wlankonfiguebersicht(
+                anzahl = k.size,
+                ohnePasswort = ohnePasswort.size,
+                festeMac = k.values.count { it.festeMac == true },
+                zwillingeInGrundlinie = zwillinge.size,
+                gemeldet = k.values.count { (it.stufe ?: Meldestufe.HINWEIS) > Meldestufe.HINWEIS },
+                gesetztWandMs = g?.namen?.get(KONFIG_GRUNDLINIE)?.toLongOrNull(),
+                gelesenWandMs = g?.namen?.get(KONFIG_GELESEN)?.toLongOrNull(),
+            )
+        }
     }
 }
+
+/**
+ * **F-WLAN-Standortrecht (1.1.11): die gespeicherten WLANs einer Grundlinie in Zahlen** (Detailseite) – nie Namen.
+ *
+ * @property zwillingeInGrundlinie offene/WEP/OWE-Konfigurationen mit dem Namen eines gesicherten Netzes, die schon beim
+ *   ersten Lesen da waren (TOFU: kein Alarm, nur Anzeige).
+ * @property gemeldet als untergeschoben gemeldete, noch gespeicherte Konfigurationen.
+ * @property gesetztWandMs Grundlinie der gespeicherten WLANs; `null` = noch nie gelesen.
+ */
+data class Wlankonfiguebersicht(
+    val anzahl: Int = 0,
+    val ohnePasswort: Int = 0,
+    val festeMac: Int = 0,
+    val zwillingeInGrundlinie: Int = 0,
+    val gemeldet: Int = 0,
+    val gesetztWandMs: Long? = null,
+    val gelesenWandMs: Long? = null,
+)

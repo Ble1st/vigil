@@ -451,10 +451,11 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
     /**
      * **F-WLAN-Wächter (1.1.0):** WLAN-Verbindungen (`NetworkCallback` auf `TRANSPORT_WIFI` – neben dem Standardnetz-
      * Rückruf des Ankers, der WLAN hinter einem VPN oder ohne Internet-Prüfung nicht sieht), nur Felder ohne
-     * Standortrecht. Lebensdauer = Prozess; angemeldet beim ersten Wächterlauf. Kein neues Recht
-     * (`ACCESS_NETWORK_STATE`).
+     * Standortrecht. Lebensdauer = Prozess; angemeldet beim ersten Wächterlauf (`ACCESS_NETWORK_STATE`).
+     * **F-WLAN-Standortrecht (1.1.11):** mit „Netznamen prüfen“ (Einstellwert, vom Nutzer eingeschaltet) mit
+     * `FLAG_INCLUDE_LOCATION_INFO`.
      */
-    val wlan: Wlanwache = Wlanwache(app, verteiler::einreihen)
+    val wlan: Wlanwache = Wlanwache(app, verteiler::einreihen) { daten.werte.lesen().wlanNetznamen }
 
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
@@ -496,7 +497,8 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
             ) +
             // F-WLAN-Wächter (1.1.0): Verbindungen aus der Wache; die beiden WLAN-Richtlinien prüft er im Soll.
             // F-Netzprotokoll-Auswertung (1.1.0): Zustand im 6-h-Lauf; ausgewertet wird im Stapelpfad (Netzdienst).
-            WlanWaechter(WlanLeser(app, wlan::stand), waechterumgebung) { daten.soll.lesen().ids } + netzauswertung
+            // F-WLAN-Standortrecht (1.1.11): der Leser mit Schalter, Recht und Standortfunktion (`Wlanortdienst`).
+            WlanWaechter(wlanLeserBauen(this, app), waechterumgebung) { daten.soll.lesen().ids } + netzauswertung
 
     /**
      * **F-Netzprotokoll-Auswertung (1.1.0):** der Wächter `NETZ_AUSWERTUNG` – in der Wächterliste (Zustand, Gesundheit,
@@ -1204,6 +1206,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         val SAFE_BOOT_ID = KatalogId("safe_boot")
     }
 }
+
+/**
+ * **F-WLAN-Standortrecht (1.1.11):** der Leser des WLAN-Wächters mit Schalter „Netznamen prüfen“, Recht und
+ * Standortfunktion ([Wlanortdienst], ohne Zustand) – hier statt in der Klasse (detekt-Grenze `LargeClass`).
+ */
+private fun wlanLeserBauen(d: Dienste, app: Context): WlanLeser = Wlanortdienst(app, d).leser
 
 /**
  * **F-Netzprotokoll-Auswertung (1.1.0):** baut den Wächter `NETZ_AUSWERTUNG` für [Dienste.netzauswertung] – hier statt

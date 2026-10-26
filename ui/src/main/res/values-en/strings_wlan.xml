@@ -2,7 +2,7 @@
 <!-- F-WLAN-Wächter (1.1.0): Wi-Fi security watchdog -->
 <resources>
     <string name="kt_w_wlan_sicherheit">Wi-Fi security</string>
-    <string name="w_b_wlan_sicherheit">Reports when the device connects to an open Wi-Fi network without encryption, to a Wi-Fi network with broken WEP encryption or to “Enhanced Open” (OWE: encrypted, but without authentication). If it connects to an open network by itself while locked – which is how an “evil twin” imitating the name of a café, train or hotel Wi-Fi network attacks –, that is a warning; while unlocked only a notice. WEP is always a warning, OWE a notice. If “Only secured Wi-Fi networks” is switched on and effective and an open connection still comes up, that is a danger. A reconnection within 10 seconds counts once, the same connection reports only once, and without network names Vigil reports at most once per 24 hours per security type. Vigil only reads what Android hands out without location permission (a callback, no scan); Vigil never stores the network name.</string>
+    <string name="w_b_wlan_sicherheit">Reports when the device connects to an open Wi-Fi network without encryption, to a Wi-Fi network with broken WEP encryption or to “Enhanced Open” (OWE: encrypted, but without authentication). If it connects to an open network by itself while locked – which is how an “evil twin” imitating the name of a café, train or hotel Wi-Fi network attacks –, that is a warning; while unlocked only a notice. WEP is always a warning, OWE a notice. If “Only secured Wi-Fi networks” is switched on and effective and an open connection still comes up, that is a danger. A reconnection within 10 seconds counts once, the same connection reports only once, and without network names Vigil reports at most once per 24 hours per security type. Without location permission Vigil only reads what Android hands out that way (a callback, no scan). With “Check network names” (optional, you grant the location permission yourself) Vigil also detects planted saved Wi-Fi networks, twins and downgrades; Vigil never stores network names, only as a check value.</string>
     <string name="kt_mt_wlan_unsicher">Insecure Wi-Fi connected</string>
     <string name="kt_mt_wlan_zwilling">Possible Wi-Fi evil twin</string>
     <string name="kt_mt_wlan_herab">Wi-Fi security downgraded</string>
@@ -74,7 +74,7 @@
     <string name="w_wl_mindest">“Only secured Wi-Fi networks” set and effective: %1$s</string>
     <string name="w_wl_konfig">“No new Wi-Fi networks” set and effective: %1$s</string>
     <string name="w_wl_gespeichert_titel">Saved networks</string>
-    <string name="w_wl_gespeichert">Not readable: Android hands out the list of saved networks (name, security type) even to a device administrator only with location permission and location switched on. Vigil has no location permission and never grants it to itself – so Vigil sees neither a planted open network with your home network’s name nor a downgrade from WPA3 to WPA2.</string>
+    <string name="w_wl_gespeichert">Not readable: Android hands out the list of saved networks (name, security type) even to a device administrator only with location permission and location switched on – and only while Vigil is open. With “Check network names” (above) Vigil detects a planted open network with your home network’s name; without it Vigil does not see it.</string>
     <string name="w_wl_vertraut_titel">Trusted networks</string>
     <string name="w_wl_vertraut_keins">Without network names Vigil cannot trust any network. So without location permission Vigil reports open connections at most once per 24 hours per security type.</string>
     <string name="w_wl_vertraut_eintrag">Network ‹%1$s› · %2$s</string>
@@ -92,5 +92,64 @@
     <string name="w_wl_vertrauen">Trust this network (with PIN)</string>
     <string name="w_wl_vertraut_ok">Network trusted.</string>
     <string name="w_wl_einstellungen">Open Wi-Fi settings (disconnect, forget)</string>
-    <string name="w_wl_grenzen">Without location permission Android hands out neither the network name (SSID) nor the address of the access point (BSSID) nor the list of saved networks – Vigil only sees the security type, the band, the standard and whether a sign-in page is required. So Vigil cannot tell networks apart: no trust per network, open connections at most once per 24 hours per security type. Vigil never detects an “evil twin” with the same security and a known password (such as a café’s WPA2 password), nor a twin posing as a hidden network, nor a downgrade from WPA3 to WPA2 – that would need network names. With root all of this can be hidden past the system. “Only secured Wi-Fi networks” prevents open and OWE connections (WEP stays allowed), “No new Wi-Fi networks” blocks adding networks in the settings, via QR codes and by old apps – but not via USB debugging (adb) or by device administrators.</string>
+    <string name="w_wl_grenzen">Without location permission (“Check network names” off) Android hands out neither the network name (SSID) nor the address of the access point (BSSID) nor the list of saved networks – Vigil only sees the security type, the band, the standard and whether a sign-in page is required. Then Vigil cannot tell networks apart: no trust per network, open connections at most once per 24 hours per security type, no planted saved network, no downgrade from WPA3 to WPA2. With “Check network names” this works – but only while Vigil is open (without “location in the background”, which Vigil does not request); a connection made in your pocket is checked without names and again when you open Vigil. Whatever was saved before switching it on counts as the baseline. Vigil never detects an “evil twin” with the same security and a known password (such as a café’s WPA2 password), nor a twin posing as a hidden network. With root all of this can be hidden past the system. “Only secured Wi-Fi networks” prevents open and OWE connections (WEP stays allowed), “No new Wi-Fi networks” blocks adding networks in the settings, via QR codes and by old apps – but not via USB debugging (adb) or by device administrators.</string>
+    <!-- F-WLAN-Standortrecht (1.1.11): planted saved Wi-Fi network -->
+    <string name="wl_bf_konfig">newly saved network without a password with the name of a secured network</string>
+    <string name="mx_wl_konfig">A newly saved Wi-Fi network without a password carries the name of a secured network (secured: %1$s, new: %2$s)</string>
+    <string name="mx_wl_muster_konfig">Pattern of an “evil twin”: Android connects to this entry by itself as soon as an access point broadcasts the name without a password – even while the device is locked.</string>
+    <string name="mx_tun_wlan_konfig">In the Wi-Fi settings under “Saved networks”, remove the entry without a password with this name – the secured network stays. Think about who last had the device in hand and which app may suggest Wi-Fi networks. To prevent it: in Vigil under Protection, switch on “No new Wi-Fi networks” and “Only secured Wi-Fi networks”.</string>
+    <!-- F-WLAN-Standortrecht (1.1.11): state, card “Check network names”, dialog, saved networks -->
+    <plurals name="w_zustand_wl_konfig">
+        <item quantity="one">%1$d planted Wi-Fi network saved</item>
+        <item quantity="other">%1$d planted Wi-Fi networks saved</item>
+    </plurals>
+    <string name="w_zustand_wl_ort">Checking network names is on, but not possible (location permission or location missing)</string>
+    <string name="w_wl_name_vordergrund">Network name: not readable right now – Android hands it out only while Vigil is open.</string>
+    <string name="w_wl_name_live">Network name: “%1$s” · check value ‹%2$s› – only shown, never stored.</string>
+    <plurals name="w_wl_gespeichert_zahl">
+        <item quantity="one">%1$d saved network (last read %2$s)</item>
+        <item quantity="other">%1$d saved networks (last read %2$s)</item>
+    </plurals>
+    <string name="w_wl_gespeichert_merkmale">Without a password (open, WEP, OWE): %1$d · with fixed device MAC: %2$d</string>
+    <string name="w_wl_gespeichert_grundlinie">Baseline of saved networks: %1$s – Vigil does not report what was already there. Stored only as check values.</string>
+    <plurals name="w_wl_gespeichert_zwillinge">
+        <item quantity="one">%1$d network without a password carries the name of a secured network – it was already saved before switching on (no alarm). Check in the Wi-Fi settings whether you know it.</item>
+        <item quantity="other">%1$d networks without a password carry the name of a secured network – they were already saved before switching on (no alarm). Check in the Wi-Fi settings whether you know them.</item>
+    </plurals>
+    <plurals name="w_wl_gespeichert_gemeldet">
+        <item quantity="one">%1$d planted network reported, still saved.</item>
+        <item quantity="other">%1$d planted networks reported, still saved.</item>
+    </plurals>
+    <string name="w_wl_ort_titel">Check network names (location permission)</string>
+    <string name="w_wl_ort_text">Optional: with location permission Android hands Vigil the name of the connected Wi-Fi network and the list of saved networks. Vigil then detects a newly saved network without a password that carries the name of a secured network (“evil twin”), twins and downgrades when connecting, and you can trust individual networks.</string>
+    <string name="w_wl_ort_funktion">In Vigil: %1$s</string>
+    <string name="w_wl_ort_recht">Location permission: %1$s</string>
+    <string name="w_wl_ort_recht_genau">precise, granted</string>
+    <string name="w_wl_ort_recht_ungefaehr">only approximate</string>
+    <string name="w_wl_ort_recht_fehlt">not granted</string>
+    <string name="w_wl_ort_standort">Location: %1$s</string>
+    <string name="w_wl_ort_name">Network name readable: %1$s</string>
+    <string name="w_wl_ort_vordergrund">Without “location in the background” – which Vigil does not request – Android hands out the names only while Vigil is open. A connection made in your pocket is checked without names; when you open Vigil, it is checked again.</string>
+    <string name="w_wl_ort_standort_aus">Location is off – without it Android hands out no network names. Vigil never switches it on itself; until then Vigil checks without network names.</string>
+    <string name="w_wl_ort_fehlt">The location permission is missing (revoked in the app settings?) – Vigil keeps checking without network names. Only you can grant it again, in the app settings.</string>
+    <string name="w_wl_ort_ungefaehr">Only “approximate location” granted – Android requires precise location for the network name. In the app settings under Location, switch on “Use precise location”.</string>
+    <string name="w_wl_ort_abgelehnt">Location permission denied – Vigil keeps checking without network names.</string>
+    <string name="w_wl_ort_dauerhaft">Android no longer asks (“Don’t ask again”). You can only grant it in the app settings now.</string>
+    <string name="w_wl_ort_aus_recht">The location permission is still granted, but Vigil does not use it. Only Android can revoke it: app settings → Permissions → Location → “Don’t allow”.</string>
+    <string name="w_wl_ort_aus_hinweis">Switching off loosens the monitoring and needs the PIN; Vigil then deletes the check values of the networks. Vigil cannot revoke the permission itself – only the app settings can.</string>
+    <string name="w_wl_ort_ein">Switch on checking network names …</string>
+    <string name="w_wl_ort_aus">Switch off checking network names (with PIN)</string>
+    <string name="w_wl_ort_app">Open app settings (location permission)</string>
+    <string name="w_wl_ort_standort_knopf">Open location settings</string>
+    <string name="w_wl_ort_nochmal">Ask again</string>
+    <string name="w_wl_ort_dialog_titel">Check network names?</string>
+    <string name="w_wl_ort_dialog_nutzen">Benefit: Vigil detects a planted saved Wi-Fi network without a password that carries the name of a secured network (the pattern of an “evil twin”), twins and downgrades when connecting, and you can trust individual networks.</string>
+    <string name="w_wl_ort_dialog_kosten">Cost: location must be switched on for the whole device – for all apps, which uses more battery. Android then lists Vigil as an app with location access (privacy dashboard). Without “location in the background”, which Vigil does not request, Android hands out the names only while Vigil is open.</string>
+    <string name="w_wl_ort_dialog_daten">Data: Vigil stores network names only as a check value on this device; Vigil does not evaluate the access point’s address (BSSID). Vigil reads no location and never switches location on itself. Nothing leaves the device.</string>
+    <string name="w_wl_ort_dialog_weg">Next, Android asks: confirm “Precise” and “While using the app” there. Switching off in Vigil needs the PIN; you can revoke the permission only in the app settings.</string>
+    <string name="w_wl_ort_dialog_weiter">Continue to Android’s request</string>
+    <string name="w_wl_ort_dialog_ein">Switch on</string>
+    <string name="w_wl_ort_an_ok">Checking network names switched on.</string>
+    <string name="w_wl_ort_aus_ok">Checking network names switched off – network check values deleted.</string>
+    <string name="w_wl_ort_fehler">Not switched on – the precise location permission is missing.</string>
 </resources>

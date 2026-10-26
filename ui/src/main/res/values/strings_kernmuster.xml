@@ -777,6 +777,14 @@
     <string name="km_wl_unlesbar">WLAN-Verbindungen nicht lesbar</string>
     <string name="km_wl_woche">Unsichere WLAN-Verbindungen der letzten 7 Tage: %1$s</string>
     <string name="km_wl_woche_unbekannt">%1$s× ohne bekannte Lage</string>
+    <string name="km_wl_ort_recht">Netznamen prüfen: Standortrecht fehlt – Vigil prüft ohne Netznamen weiter</string>
+    <string name="km_wl_ort_standort">Netznamen prüfen: Standortfunktion aus – Vigil prüft ohne Netznamen weiter</string>
+    <string name="km_wl_ort_aktiv">Netznamen prüfen: wieder aktiv</string>
+    <string name="km_wl_konfig_gl">Gespeicherte WLANs als Grundlinie übernommen: %1$s</string>
+    <string name="km_wl_feste_mac">Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹%1$s›</string>
+    <string name="km_wl_ort_ein">WLAN-Netznamen prüfen eingeschaltet (Standortrecht vom Nutzer erteilt)</string>
+    <string name="km_wl_ort_aus_geloescht">WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht</string>
+    <string name="km_wl_ort_aus">WLAN-Netznamen prüfen ausgeschaltet (mit PIN)</string>
     <!-- F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen, Wochenbericht-Zeile -->
     <string name="km_na_inaktiv_soll">Auswertung inaktiv – Netzprotokoll aus (Experte)</string>
     <string name="km_na_inaktiv_aufzeichnen">Auswertung inaktiv – Domains aufzeichnen aus</string>

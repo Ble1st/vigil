@@ -1,6 +1,18 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.10** (versionCode 42; Update-Probe 1.1.10-probe, vc 43): **Befunde des
+**Kurzstatus (26.10.2026):** Version **1.1.11** (versionCode 43; Update-Probe 1.1.11-probe, vc 44): **WLAN-Wächter mit
+optionalem Standortrecht** (Nutzerentscheidung 26.10.2026 „optional“, Plan E-113, `docs/changelog-teile/
+1.1.11-wlan-standort.md`). Karte „Netznamen prüfen (Standortrecht)“ auf der WLAN-Seite: nur auf Wunsch des Nutzers,
+erklärender Dialog, dann der Android-Dialog (FINE mit COARSE); einschalten ohne, ausschalten mit PIN; Vigil gewährt sich
+das Recht nie, schaltet die Standortfunktion nie ein, kein Hintergrund-Standort, kein `NEARBY_WIFI_DEVICES`. Mit Recht
+und Standortfunktion: Netznamen (nur als Prüfwert) und gespeicherte WLANs – ein neu gespeichertes WLAN ohne Passwort mit
+dem Namen eines gesicherten Netzes ⇒ `WLAN_ZWILLING` GEFAHR, Grundlinie ohne Alarm; Entzug bzw. Standortfunktion aus als
+entprellte Zustandszeile. **Grenze:** ohne Hintergrund-Standort gibt Android die Namen nur heraus, solange Vigil geöffnet
+ist. Manifest `:waechter` + `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION`; Architekturregel `WlanStandortRegelnTest`.
+**Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 12 im Teilbericht §7.
+
+**Version 1.1.10** (versionCode 42; Update-Probe 1.1.10-probe, vc 43, am Emulator bestätigt im Feature-Test 11 – W-B1,
+W-B3 behoben, W-B2 nicht mehr aufgetreten): **Befunde des
 Emulator-Feature-Tests 10 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 10 (1.1.9, Bestätigung)“): W-B1
 mittel – startete in den ersten Sekunden nach dem Erscheinen der Kiosk-Fläche eine andere Activity, wurde die Fläche
 pausiert, bevor sie anheftete, und die andere App blieb 12…22 s ohne Lock Task vorn; W-B2 niedrig – `ANGEHEFTET` stand
@@ -10,8 +22,7 @@ Android sperrt die Fläche jetzt schon beim Start (`android:lockTaskMode="if_whi
 einzige Manifest-Änderung), eine begrenzte Kiosk-Wache holt eine überholte oder ungesperrte Fläche zurück (wartet bei
 Notruf-Wahl, Anruf und Sperrbildschirm), `ANGEHEFTET` erst nach Androids Bestätigung, die offene Notruf-Wahl geht jedem
 Zeigen vor, und nicht-directBootAware-Komponenten holen den Start schon in `RUNNING_UNLOCKING` nach. Kein neuer Umfang,
-kein neues Recht. **Nicht** am Emulator nachgeprüft – Prüfanweisungen für den Feature-Test 11 (Bestätigung) am Ende des
-Berichts.
+kein neues Recht. Am Emulator bestätigt im Feature-Test 11 (Restbefund X-B1 niedrig, nur mit ADB-Dauerfeuer).
 
 **Version 1.1.9** (versionCode 41; Update-Probe 1.1.9-probe, vc 42, am Emulator geprüft im Feature-Test 10 – V-B1 im
 Normalfall bestätigt, `LOCKED` 2,0…3,4 s nach dem Entsperren, kein Rückschritt; neue Befunde W-B1…W-B3, behoben in
@@ -150,8 +161,8 @@ MediaProjection-Aufnahme, Bilder sofort verworfen, im Gate gebaut); **nicht** am
 Felder ohne Standortrecht (`getCurrentSecurityType`, Frequenz, Standard); offen bei Sperre Warnung, entsperrt Hinweis,
 WEP Warnung, OWE Hinweis, „Nur gesicherte WLANs“ wirksam und doch offen Gefahr; Flattern ≤ 10 s einmal, je
 Sicherheitsart höchstens einmal in 24 h, über Neustarts in der Grundlinie; Zwilling, Herabstufung und Vertrauen nur mit
-lesbarem Netznamen (ohne Standortrecht nie – offene Nutzerentscheidung); Detailseite, Wochenbericht-Zeile; kein neues
-Recht; **nicht** am Emulator geprüft. **Funktion „Netzprotokoll-Auswertung“** (Vorschlag Nr. 2, letzter
+lesbarem Netznamen (ohne Standortrecht nie – seit 1.1.11 optional mit „Netznamen prüfen“, E-113); Detailseite,
+Wochenbericht-Zeile; kein neues Recht (1.1.0); **nicht** am Emulator geprüft. **Funktion „Netzprotokoll-Auswertung“** (Vorschlag Nr. 2, letzter
 Feature-Schritt der Runde, Teilbericht `docs/changelog-teile/1.1.0-netzauswertung.md`): Wächter `NETZ_AUSWERTUNG`
 (Aufzählung `Waechter` jetzt 51), Ereignisarten jetzt **46** (`NETZ_NEUE_ZIELE` HINWEIS/WARNUNG, `NETZ_BEI_SPERRE`
 WARNUNG, `NETZ_DNS_UMGEHUNG` WARNUNG/HINWEIS), ausgewertet im bestehenden Stapelpfad des Netzprotokolls #58 (nur mit
@@ -2621,13 +2632,16 @@ VigilWlan:I VigilSignal:I`); echte Auslöser: das offene Emulator-Netz „Androi
 `input keyevent KEYCODE_SLEEP`), die Richtlinie „Nur gesicherte WLANs“ (trennt „AndroidWifi“ sofort) und eine
 Evil-Twin-Konfiguration ohne Zugangspunkt (`adb shell cmd wifi add-network VigilTest wpa2 passwort123`, dann
 `adb shell cmd wifi add-network VigilTest open`; `cmd wifi list-networks`, Aufräumen `cmd wifi forget-network <id>` –
-Vigil sieht sie ohne Standortrecht **nicht**); Prüftabelle `docs/changelog-teile/1.1.0-wlan-waechter.md` §8:
+Vigil sieht sie ohne Standortrecht **nicht**, seit 1.1.11 mit „Netznamen prüfen“ bei offener WLAN-Seite schon);
+Prüftabelle `docs/changelog-teile/1.1.0-wlan-waechter.md` §8, für das Standortrecht `1.1.11-wlan-standort.md` §7:
 
 | Befehl | Extras | Wirkung |
 |---|---|---|
 | `wlan_test` | optional `--es sicherheit offen\|wep\|owe\|wpa2\|wpa3\|eap\|unbekannt` (Standard `offen`), `--es ssid <s>` (lesbarer Netzname wie mit Standortrecht – nur Speicher, gespeichert der Prüfwert), `--es frueher <art>` (dasselbe Netz vorher mit dieser Sicherheit ⇒ Verlauf für Zwilling/Herabstufung), `--ez gesperrt <b>` (Standard `true`), `--ez anmeldeseite <b>`, `--ei frequenz <MHz>` (Standard 2437), `--ez mindest <b>` („Nur gesicherte WLANs“ im Soll und wirksam vortäuschen), `--ez neu true` (neue Verbindung), `--ez trennen true` | der echte Wächter für einen Lauf mit der echten Lage und einer vorgetäuschten Verbindung (seit 3 s); ohne `neu` Fortsetzung derselben Verbindung (keine Doppelmeldung), `trennen` trennt sie (Flattern ≤ 10 s prüfbar); Ereignis, Benachrichtigung, Protokoll, Grundlinie echt |
-| `wlan_lesen` | optional `--ez neu true` | was Android **ohne Standortrecht** herausgibt – je Weg (Rückruf der Wache, synchrones `getNetworkCapabilities`, `getConnectionInfo`) Netzname, BSSID, `networkId`, Sicherheitsart, Frequenz, Standard; Zahl der gespeicherten Netze (`getConfiguredNetworks`, ohne Standortrecht 0); Wache, Lage, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
+| `wlan_lesen` | optional `--ez neu true` | (1.1.11: dazu Recht, Standortfunktion, Betriebsart, Zahl gespeicherter Netze; Namen und BSSID nie im Klartext – „‹lesbar›“ + Prüfwert) was Android **ohne Standortrecht** herausgibt – je Weg (Rückruf der Wache, synchrones `getNetworkCapabilities`, `getConnectionInfo`) Netzname, BSSID, `networkId`, Sicherheitsart, Frequenz, Standard; Zahl der gespeicherten Netze (`getConfiguredNetworks`, ohne Standortrecht 0); Wache, Lage, Grundlinie, Wochenzeile; `neu` meldet vorher ab und wieder an (Lecktest) |
 | `wlan_vertrauen` | `--es schluessel <k>` (Feld „Network ID“ der Meldung oder `<Prüfwert>-<Art>`) | vertrauen ohne PIN (nur Debug); ohne Netzschlüssel `false` |
+| `wlan_ort` (1.1.11) | `--es fall entzug\|standort_aus\|aktiv\|aus` | ein Lauf mit vorgetäuschter Betriebsart „Netznamen prüfen“ ⇒ Zustandszeilen (je Art höchstens einmal in 24 h) |
+| `wlan_konfig` (1.1.11) | `--es ssid <s>`, optional `--es sicherheit offen\|wep\|owe\|wpa2\|wpa3` (Standard `wpa2`), `--ez feste_mac true`, `--ez weg true`, `--ez leeren true` | gespeicherte WLANs vortäuschen (zu den echten), ein Lauf mit „Netznamen prüfen“ aktiv: erstes Lesen = Grundlinie, neues offenes Netz mit dem Namen eines gesicherten ⇒ `WLAN_ZWILLING` GEFAHR; Log nur mit Prüfwert |
 | `simulieren` | `--es art WLAN_UNSICHER\|WLAN_ZWILLING` | Simulator-Fall gegen eine Grundlinien-Kopie (offenes WLAN bei Sperre ⇒ WARNUNG; mit erfundenem Netznamen, den die Kopie als WPA3-Netz kennt ⇒ GEFAHR) |
 
 **Seit 1.1.0 (F-Netzprotokoll-Auswertung)** – `WaechterDebugReceiver` und `AuswerterDebugReceiver` (Ausgabe

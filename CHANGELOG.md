@@ -1,5 +1,43 @@
 # Änderungen
 
+## 1.1.11 – WLAN-Wächter mit optionalem Standortrecht (Nutzerentscheidung 26.10.2026) (versionCode 43) – 26.10.2026
+
+**Version 1.1.11 (versionCode 43; Update-Probe 1.1.11-probe, vc 44).** Grundlage: die offene Nutzerentscheidung aus
+`docs/changelog-teile/1.1.0-wlan-waechter.md` §6 – der Nutzer hat **„optional“** gewählt (Plan **E-113**). Details,
+Recherche, Grenzen und Prüfanweisungen für den Feature-Test 12: `docs/changelog-teile/1.1.11-wlan-standort.md`.
+**Nicht** am Emulator geprüft.
+
+- **„Netznamen prüfen (Standortrecht)“** – neue Karte auf der WLAN-Seite. Vigil fragt das Recht **nur**, wenn der
+  Nutzer die Funktion dort selbst einschaltet: erst ein erklärender Dialog (Nutzen; Kosten: Standortfunktion geräteweit,
+  mehr Akku, Vigil als App mit Standortzugriff, Namen nur solange Vigil geöffnet ist; Daten: nur Prüfwerte, keine
+  BSSID, kein Standort), dann der Android-Dialog (`ACCESS_FINE_LOCATION` mit `ACCESS_COARSE_LOCATION`). Abgelehnt bzw.
+  „nicht mehr fragen“ ⇒ Weg in die App-Einstellungen; nur „ungefähr“ ⇒ Hinweis auf den genauen Standort. Zustand: in
+  Vigil an/aus, Recht, Standortfunktion, Netzname lesbar; Standortfunktion aus ⇒ „Standort-Einstellungen öffnen“ (Vigil
+  schaltet sie nie ein). Einschalten ohne PIN (Verschärfung), **Ausschalten mit frischer PIN** (vergisst die Prüfwerte
+  der Netze); das Recht entziehen kann nur Android – die Karte sagt das und bietet die App-Einstellungen an.
+- **Mit Recht und Standortfunktion an:** Wache mit `FLAG_INCLUDE_LOCATION_INFO` (Netzname, `networkId`), Leser mit
+  `getConfiguredNetworks()` (nur in einem Wächterlauf, kein Abfragen, kein Scan). Neu: ein **neu gespeichertes WLAN
+  ohne Passwort mit dem Namen eines gesicherten Netzes** ⇒ `WLAN_ZWILLING` **GEFAHR** (Befund „Konfiguration“, keine neue
+  Ereignisart, einmal je Konfiguration, nie mit Klartextnamen); feste Geräte-MAC einer neuen Konfiguration ⇒
+  Hinweiszeile; Grundlinie (TOFU) beim ersten Lesen ohne Alarm; Zuordnung Verbindung ↔ Konfiguration; Nachbewertung,
+  wenn der Name einer offenen Verbindung erst später lesbar wird; keine Doppelmeldung an den Übergängen mit/ohne Namen.
+- **Grenze (Recherche, AOSP):** ohne `ACCESS_BACKGROUND_LOCATION` gibt Android Namen und gespeicherte WLANs **nur im
+  Vordergrund** heraus (App-Op `FINE_LOCATION` „Vordergrund“, der Prozessanker hat keine Standort-Fähigkeit). Kein
+  Hintergrund-Standort ohne neue Nutzerentscheidung; beim Öffnen der WLAN-Seite meldet sich die Wache neu an.
+- **Entzug** (außerhalb von Vigil) bzw. **Standortfunktion aus**: als Betriebsart erkannt (Rückruf, Dienststart, 6 h),
+  je Art höchstens eine Zustandszeile in 24 h, „wieder aktiv“ nur danach; keine Mitteilung, keine Reaktion.
+- **Datenschutz:** Netznamen nur im Speicher und als Prüfwert; der Name des verbundenen WLANs nur live auf der WLAN-Seite
+  (nie gespeichert, nie in Mitteilung, Protokoll, Export, Wochenbericht, Logcat – auch `wlan_lesen` loggt nur
+  „‹lesbar›“ + Prüfwert). `PRIVACY.md` nachgezogen.
+- **Manifest (`:waechter`):** `+ ACCESS_FINE_LOCATION`, `+ ACCESS_COARSE_LOCATION` – kein Hintergrund-Standort, kein
+  `NEARBY_WIFI_DEVICES`. Vigil gewährt sich nichts (Plan §4.1, E-112). Neue Architekturregel `WlanStandortRegelnTest`:
+  Sensorrecht im Manifest nur FINE+COARSE in `:waechter`, Berechtigungsdialog nur auf der WLAN-Seite, Standort-Flagge
+  nur in der Wache, `getConfiguredNetworks` nur im Leser, keine Ortsabfrage, kein Scan.
+- **Debug:** `wlan_lesen` zeigt Recht, Standortfunktion, Betriebsart und die Zahl gespeicherter Netze (ohne Namen); neu
+  `wlan_ort --es fall entzug|standort_aus|aktiv|aus`, `wlan_konfig --es ssid … --es sicherheit …`.
+- **Tests:** `WlanStandortTest` (Kern, 12), `WlanLeserTest` (Robolectric, 4), `WlanStandortUiTest` (Bilder Karte/Seite/
+  Dialog de/en und 200 %, Abläufe, Englisch), Proben `NachtestSechsTest`, Konsist `WlanStandortRegelnTest`.
+
 ## 1.1.10 – Befunde Emulator-Feature-Test 10 (W-B1…W-B3) behoben, Lock Task schon beim Start der Kiosk-Fläche, Kiosk-Wache, Anheften geprüft, Wachhund im Boot-Weg (versionCode 42) – 26.10.2026
 
 **Version 1.1.10 (versionCode 42; Update-Probe 1.1.10-probe, vc 43).** Grundlage:

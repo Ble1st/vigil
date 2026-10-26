@@ -42,13 +42,20 @@ data class Netzauswertungslage(
 
 /**
  * Wege aus dem Wächter-Detail zu anderen Seiten (F-Netzprotokoll-Auswertung): Netzverkehr (Domains je App), eine
- * Richtlinie (Katalog-ID: Netzprotokoll, Privates DNS), Apps (prüfen, pausieren).
+ * Richtlinie (Katalog-ID: Netzprotokoll, Privates DNS), Apps (prüfen, pausieren). **F-WLAN-Standortrecht (1.1.11):**
+ * dazu die beiden Schalter der WLAN-Seite – „Netznamen prüfen“ einschalten ([wlanEin], nach dem Android-Dialog, ohne
+ * PIN) und ausschalten ([wlanAus], mit frischer PIN).
  */
 class Waechterwege(
     val netzverkehr: () -> Unit = {},
     val richtlinie: (String) -> Unit = {},
     val apps: () -> Unit = {},
-)
+    val wlanEin: () -> Unit = {},
+    val wlanAus: () -> Unit = {},
+) {
+    /** Dieselben Wege mit den beiden WLAN-Schaltern des ViewModels. */
+    fun mitWlan(ein: () -> Unit, aus: () -> Unit): Waechterwege = Waechterwege(netzverkehr, richtlinie, apps, ein, aus)
+}
 
 /** **F-Netzprotokoll-Auswertung (1.1.0): Zustand und Detail des Wächters „Netzprotokoll-Auswertung“.** */
 object Netzauswertungsanzeige {

@@ -6,8 +6,9 @@ import android.content.Context
 
 /**
  * **Eigene Rechte selbst gewähren** (Plan §4.6, Inventur #61; Warden `data/SelfGrant.kt`): Als Device Owner gewährt
- * sich Vigil genau drei Laufzeitrechte selbst (`setPermissionGrantState`) – Vigil zeigt nirgends einen
- * Berechtigungsdialog:
+ * sich Vigil genau drei Laufzeitrechte selbst (`setPermissionGrantState`) – für diese zeigt Vigil keinen
+ * Berechtigungsdialog (den einzigen Dialog, für das optionale Standortrecht des WLAN-Wächters, startet seit 1.1.11 nur
+ * der Nutzer selbst auf der WLAN-Seite; das Recht erteilt er, nie Vigil – Plan E-113):
  * * `POST_NOTIFICATIONS` – ohne das Recht gingen Meldungen still verloren (Warden-Gerätetest 30.09.2026);
  * * `BLUETOOTH_CONNECT` (E-67) – damit der Kennungen-Wächter #17 Bluetooth-Name und -Sichtbarkeit lesen kann;
  *   **nicht** das Such-Recht für Bluetooth (Vigil sucht keine Geräte);

@@ -405,7 +405,16 @@ internal object Nutzlastproben {
                 ereignis(Ereignisart.WLAN_ZWILLING, Waechter.WLAN_SICHERHEIT, n, Meldestufe.WARNUNG)
             }
         }
-        return unsicher + zwilling + herab
+        // F-WLAN-Standortrecht (1.1.11): untergeschobenes gespeichertes WLAN – ohne Lage, Band, Richtlinie.
+        val konfig = Wlansicherheit.entries.filter { it.meldbar }.flatMap { s ->
+            Wlansicherheit.entries.filter { it.rang >= Wlansicherheit.PSK.rang }.map { f ->
+                val n = mapOf(
+                    BEFUND to Wlanbefund.KONFIGURATION.text, SICHERHEIT to s.text, FRUEHER to f.text, NETZ to netz,
+                )
+                ereignis(Ereignisart.WLAN_ZWILLING, Waechter.WLAN_SICHERHEIT, n, Meldestufe.GEFAHR)
+            }
+        }
+        return unsicher + zwilling + herab + konfig
     }
 
     /**

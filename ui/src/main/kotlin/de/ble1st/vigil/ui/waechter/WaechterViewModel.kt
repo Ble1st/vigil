@@ -200,6 +200,44 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
         fluss.mitPin { pin -> abh.eintragBestaetigen(w, paket, pin) }
     }
 
+    /**
+     * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ einschalten – nach dem erklärenden Dialog und dem
+     * Android-Dialog (das Recht erteilt der Nutzer dort); eine Verschärfung, darum ohne PIN.
+     */
+    fun wlanOrtEinschalten() {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        viewModelScope.launch {
+            val ok = abh.wlanNetznamenEinschalten()
+            val text = if (ok) R.string.w_wl_ort_an_ok else R.string.w_wl_ort_fehler
+            zustand.update { it.copy(laeuft = false, meldung = text) }
+            neuLesen()
+            if (ok) nachlesen()
+        }
+    }
+
+    /** F-WLAN-Standortrecht (1.1.11): ausschalten lockert die Überwachung – nur mit frischer PIN. */
+    fun wlanOrtAusschalten() {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        erfolgstext = R.string.w_wl_ort_aus_ok
+        fluss.mitPin { pin -> abh.wlanNetznamenAusMitPin(pin) }
+    }
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): die WLAN-Seite ist sichtbar – bei aktiver Funktion meldet sich die Wache neu an;
+     * danach einmal nachlesen (der Netzname kommt mit den Rückrufen, nicht im Takt).
+     */
+    fun wlanAuffrischen() {
+        viewModelScope.launch { if (abh.wlanAuffrischen()) nachlesen() }
+    }
+
+    /** Einmal nach den Rückrufen und dem Wächterlauf (2 s entprellt) neu lesen. */
+    private suspend fun nachlesen() {
+        kotlinx.coroutines.delay(NACHLESEN_MS)
+        neuLesen()
+    }
+
     @StringRes
     private var erfolgstext: Int = R.string.w_uebernommen
 
@@ -215,6 +253,14 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
         val l = abh.waechterlage()
         val z = abh.protokollZeilen()
         zustand.update { it.copy(lage = l, zeilen = z, gelesen = true) }
+    }
+
+    private companion object {
+        /**
+         * F-WLAN-Standortrecht (1.1.11): Rückrufe (sofort) + Entprellung des Signals (2 s) bzw. Nachlauf der Wache
+         * (3,5 s) + Lauf.
+         */
+        const val NACHLESEN_MS = 5_000L
     }
 }
 

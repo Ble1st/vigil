@@ -183,14 +183,22 @@ object Meldetextlokal {
         return (listOf(wlansatz(t(haupt, emptyArray()), n, t)) + zusatz).joinToString(" ")
     }
 
-    /** F-WLAN-Wächter (1.1.0): Zwilling bzw. Herabstufung – deutsch wörtlich `Meldetexte.zwillingstext`. */
+    /**
+     * F-WLAN-Wächter (1.1.0): Zwilling bzw. Herabstufung – seit 1.1.11 auch ein untergeschobenes gespeichertes WLAN
+     * (F-WLAN-Standortrecht) – deutsch wörtlich `Meldetexte.zwillingstext`.
+     */
     private fun zwillingstext(n: Map<String, String>, t: (Int, Array<out Any>) -> String, kern: (String) -> String):
         String {
-        val herab = Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG
+        val befund = Wlanbefund.ausText(n[BEFUND])
         val vorher = n[FRUEHER]?.let(kern) ?: Meldetexte.OHNE_WERT
         val jetzt = n[SICHERHEIT]?.let(kern) ?: Meldetexte.OHNE_WERT
-        val haupt = t(if (herab) R.string.mx_wl_herab else R.string.mx_wl_zwilling, arrayOf(vorher, jetzt))
-        val muster = t(if (herab) R.string.mx_wl_muster_herab else R.string.mx_wl_muster_zwilling, emptyArray())
+        val (hauptRes, musterRes) = when (befund) {
+            Wlanbefund.HERABSTUFUNG -> R.string.mx_wl_herab to R.string.mx_wl_muster_herab
+            Wlanbefund.KONFIGURATION -> R.string.mx_wl_konfig to R.string.mx_wl_muster_konfig
+            else -> R.string.mx_wl_zwilling to R.string.mx_wl_muster_zwilling
+        }
+        val haupt = t(hauptRes, arrayOf(vorher, jetzt))
+        val muster = t(musterRes, emptyArray())
         val zusatz = listOf(muster) + wlanzusatz(n, Wlansicherheit.ausText(n[SICHERHEIT]), t)
         return (listOf(wlansatz(haupt, n, t)) + zusatz).joinToString(" ")
     }
@@ -314,10 +322,10 @@ object Meldetextlokal {
         Ereignisart.MIKROFON_BEI_SPERRE -> R.string.mx_tun_mikrofon_sperre
         Ereignisart.BILDSCHIRM_UEBERTRAGUNG -> R.string.mx_tun_bildschirm_uebertragung
         Ereignisart.WLAN_UNSICHER -> R.string.mx_tun_wlan_unsicher
-        Ereignisart.WLAN_ZWILLING -> if (Wlanbefund.ausText(e.nutzlast[BEFUND]) == Wlanbefund.HERABSTUFUNG) {
-            R.string.mx_tun_wlan_herab
-        } else {
-            R.string.mx_tun_wlan_zwilling
+        Ereignisart.WLAN_ZWILLING -> when (Wlanbefund.ausText(e.nutzlast[BEFUND])) {
+            Wlanbefund.HERABSTUFUNG -> R.string.mx_tun_wlan_herab
+            Wlanbefund.KONFIGURATION -> R.string.mx_tun_wlan_konfig
+            else -> R.string.mx_tun_wlan_zwilling
         }
         Ereignisart.NETZ_NEUE_ZIELE -> R.string.mx_tun_netz_neue_ziele
         Ereignisart.NETZ_BEI_SPERRE -> R.string.mx_tun_netz_bei_sperre

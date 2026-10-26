@@ -193,6 +193,16 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Unsichere WLAN-Verbindungen der letzten 7 Tage: {}" to R.string.km_wl_woche,
     "{}× ohne bekannte Lage" to R.string.km_wl_woche_unbekannt,
     "WLAN-Sicherheit herabgestuft" to R.string.kt_mt_wlan_herab,
+    // F-WLAN-Standortrecht (1.1.11): Zustandszeilen der Betriebsart „Netznamen prüfen“, Grundlinie der gespeicherten
+    // WLANs, feste MAC (`WlanWaechter.hinweis`) und die Sicherheitszeilen des Schalters (`:app/Wlanortdienst`).
+    "Netznamen prüfen: Standortrecht fehlt – Vigil prüft ohne Netznamen weiter" to R.string.km_wl_ort_recht,
+    "Netznamen prüfen: Standortfunktion aus – Vigil prüft ohne Netznamen weiter" to R.string.km_wl_ort_standort,
+    "Netznamen prüfen: wieder aktiv" to R.string.km_wl_ort_aktiv,
+    "Gespeicherte WLANs als Grundlinie übernommen: {}" to R.string.km_wl_konfig_gl,
+    "Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹{}›" to R.string.km_wl_feste_mac,
+    "WLAN-Netznamen prüfen eingeschaltet (Standortrecht vom Nutzer erteilt)" to R.string.km_wl_ort_ein,
+    "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht" to R.string.km_wl_ort_aus_geloescht,
+    "WLAN-Netznamen prüfen ausgeschaltet (mit PIN)" to R.string.km_wl_ort_aus,
     // F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen und Wochenbericht-Zeile
     // (`NetzauswertungWaechter`, `Netzauswertung.wochenzeile`) – nur Pakete und Zahlen, nie Domains.
     "Auswertung inaktiv – Netzprotokoll aus (Experte)" to R.string.km_na_inaktiv_soll,

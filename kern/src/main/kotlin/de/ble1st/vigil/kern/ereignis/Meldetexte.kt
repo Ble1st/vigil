@@ -256,10 +256,13 @@ object Meldetexte {
             Ereignisart.BILDSCHIRM_UEBERTRAGUNG ->
                 Meldetext("Bildschirmübertragung erkannt", uebertragungstext(n), UEBERTRAGUNG_TUN, null)
             Ereignisart.WLAN_UNSICHER -> Meldetext("Unsicheres WLAN verbunden", wlantext(n), WLAN_TUN, null)
-            Ereignisart.WLAN_ZWILLING -> if (Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG) {
-                Meldetext("WLAN-Sicherheit herabgestuft", zwillingstext(n), HERABSTUFUNG_TUN, null)
-            } else {
-                Meldetext("Möglicher WLAN-Zwilling", zwillingstext(n), ZWILLING_TUN, null)
+            Ereignisart.WLAN_ZWILLING -> when (Wlanbefund.ausText(n[BEFUND])) {
+                Wlanbefund.HERABSTUFUNG ->
+                    Meldetext("WLAN-Sicherheit herabgestuft", zwillingstext(n), HERABSTUFUNG_TUN, null)
+                // F-WLAN-Standortrecht (1.1.11): ein untergeschobenes gespeichertes WLAN – derselbe Titel.
+                Wlanbefund.KONFIGURATION ->
+                    Meldetext("Möglicher WLAN-Zwilling", zwillingstext(n), KONFIGURATION_TUN, null)
+                else -> Meldetext("Möglicher WLAN-Zwilling", zwillingstext(n), ZWILLING_TUN, null)
             }
             Ereignisart.NETZ_NEUE_ZIELE ->
                 Meldetext("Neue Netzziele einer App", netztext(n, app), NETZ_TUN_ZIELE, detail)
@@ -340,16 +343,25 @@ object Meldetexte {
     fun zwillingstext(n: Map<String, String>): String {
         val vorher = n[FRUEHER] ?: OHNE_WERT
         val jetzt = n[SICHERHEIT] ?: OHNE_WERT
-        val herab = Wlanbefund.ausText(n[BEFUND]) == Wlanbefund.HERABSTUFUNG
-        val haupt = if (herab) {
-            "Ein bekanntes WLAN nutzt eine schwächere Sicherheit als zuvor (zuvor $vorher, jetzt $jetzt)"
-        } else {
-            "Das Gerät hat sich mit einem WLAN gleichen Namens wie ein bisher gesichertes Netz verbunden (zuvor " +
-                "$vorher, jetzt $jetzt)"
+        val befund = Wlanbefund.ausText(n[BEFUND])
+        val haupt = when (befund) {
+            Wlanbefund.HERABSTUFUNG ->
+                "Ein bekanntes WLAN nutzt eine schwächere Sicherheit als zuvor (zuvor $vorher, jetzt $jetzt)"
+            // F-WLAN-Standortrecht (1.1.11): keine Verbindung, nur ein neuer Eintrag in den gespeicherten WLANs.
+            Wlanbefund.KONFIGURATION ->
+                "Ein neu gespeichertes WLAN ohne Passwort trägt den Namen eines gesicherten Netzes (gesichert: " +
+                    "$vorher, neu: $jetzt)"
+            else ->
+                "Das Gerät hat sich mit einem WLAN gleichen Namens wie ein bisher gesichertes Netz verbunden (zuvor " +
+                    "$vorher, jetzt $jetzt)"
         }
         val lage = wlanlage(n)
         val zusatz = listOfNotNull(
-            if (herab) WLAN_MUSTER_HERAB else WLAN_MUSTER_ZWILLING,
+            when (befund) {
+                Wlanbefund.HERABSTUFUNG -> WLAN_MUSTER_HERAB
+                Wlanbefund.KONFIGURATION -> WLAN_MUSTER_KONFIGURATION
+                else -> WLAN_MUSTER_ZWILLING
+            },
             WLAN_ANMELDESEITE.takeIf { n[ANMELDESEITE] == WERT_JA },
             WLAN_UMGANGEN.takeIf {
                 val s = Wlansicherheit.ausText(n[SICHERHEIT])
@@ -389,6 +401,10 @@ object Meldetexte {
         "Muster eines „bösen Zwillings“: jemand täuscht den bekannten Netznamen ohne Passwort vor."
     const val WLAN_MUSTER_HERAB: String =
         "Muster einer Herabstufung: jemand erzwingt die ältere, leichter angreifbare Verschlüsselung."
+
+    /** F-WLAN-Standortrecht (1.1.11): das Muster hinter einem untergeschobenen gespeicherten WLAN. */
+    const val WLAN_MUSTER_KONFIGURATION: String = "Muster eines „bösen Zwillings“: Android verbindet sich mit diesem " +
+        "Eintrag von selbst, sobald ein Zugangspunkt den Namen ohne Passwort aussendet – auch bei gesperrtem Gerät."
 
     /**
      * F-Kamera/Mikrofon bei Sperre (1.1.0): „Was ist passiert“ aus der Nutzlast – Sensor (Art), Dauer, Bildschirm; dazu
@@ -605,6 +621,15 @@ object Meldetexte {
     private const val ZWILLING_TUN: String = "Sofort trennen: in den WLAN-Einstellungen das Netz trennen und, wenn " +
         "es dort ohne Passwort gespeichert ist, „Entfernen“ wählen. Keine Passwörter eingeben, bis du wieder im " +
         "echten Netz bist. Vorbeugen: in Vigil unter Schutz „Nur gesicherte WLANs“ und „Keine neuen WLANs“ einschalten."
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): ein untergeschobenes gespeichertes WLAN – den Eintrag ohne Passwort entfernen,
+     * Herkunft prüfen, vorbeugen.
+     */
+    private const val KONFIGURATION_TUN: String = "In den WLAN-Einstellungen unter „Gespeicherte Netzwerke“ den " +
+        "Eintrag ohne Passwort mit diesem Namen entfernen – das gesicherte Netz bleibt. Überlege, wer das Gerät " +
+        "zuletzt in der Hand hatte und welche App WLANs vorschlagen darf. Vorbeugen: in Vigil unter Schutz „Keine " +
+        "neuen WLANs“ und „Nur gesicherte WLANs“ einschalten."
 
     /** F-WLAN-Wächter (1.1.0): eine Herabstufung – Router prüfen, sonst trennen. */
     private const val HERABSTUFUNG_TUN: String = "Hast du am Router nichts geändert (etwa WPA3 abgeschaltet): das " +

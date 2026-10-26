@@ -129,6 +129,8 @@ enum class Wlanstandard(val text: String, val kuerzel: String) {
  * im Klartext: der Schlüssel ist ein Prüfwert (HMAC-SHA256 unter dem gerätelokalen Schlüssel [Pruefsalz], 16 Hex) über
  * `wlan|<SSID>` – wie Konten- und Bluetooth-Schlüssel. **Ohne Standortrecht** gibt Android den Namen nicht heraus
  * (`WifiInfo.getSSID()` liefert dann `<unknown ssid>`, die Wache macht daraus `null`) – dann gibt es keinen Schlüssel.
+ * Mit dem optionalen Standortrecht (F-WLAN-Standortrecht, 1.1.11) gilt derselbe Schlüssel für die Verbindung und die
+ * gespeicherten WLANs ([Wlankonfiguration.schluessel]).
  */
 object Wlaneinordnung {
     /** `WifiManager.UNKNOWN_SSID` – so meldet Android einen geschwärzten Netznamen. */
@@ -152,8 +154,9 @@ object Wlaneinordnung {
 
 /**
  * **F-WLAN-Wächter: eine WLAN-Verbindung, wie die Wache sie sieht** (`ConnectivityManager.NetworkCallback` auf
- * `TRANSPORT_WIFI`, `:laufzeit/Wlanwache`) – nur Felder, die Android **ohne Standortrecht** herausgibt (Teilbericht
- * `docs/changelog-teile/1.1.0-wlan-waechter.md` §2).
+ * `TRANSPORT_WIFI`, `:laufzeit/Wlanwache`) – Felder, die Android **ohne Standortrecht** herausgibt (Teilbericht
+ * `docs/changelog-teile/1.1.0-wlan-waechter.md` §2); nur [ssid] und [netzId] brauchen das optionale Standortrecht
+ * (F-WLAN-Standortrecht, 1.1.11, `docs/changelog-teile/1.1.11-wlan-standort.md`).
  *
  * @property netz `Network.getNetworkHandle()` – Kennung dieser Verbindung (bleibt über einen Neustart von Vigil
  *   gleich, wechselt bei jeder neuen Verbindung; nach einem Geräteneustart kann sie wiederkehren ⇒ zusammen mit
@@ -166,9 +169,13 @@ object Wlaneinordnung {
  * @property aus Bildschirm beim Verbinden aus.
  * @property validiert `NET_CAPABILITY_VALIDATED` (Internet geprüft).
  * @property anmeldeseite `NET_CAPABILITY_CAPTIVE_PORTAL` (das Netz verlangt eine Anmeldeseite).
- * @property ssid der Netzname, **nur** wenn Android ihn herausgibt (ohne Standortrecht nie) – nur im Speicher, nie
- *   gespeichert, nie im Protokoll; [toString] zeigt ihn nicht.
+ * @property ssid der Netzname, **nur** wenn Android ihn herausgibt (ohne Standortrecht nie; mit Standortrecht
+ *   – F-WLAN-Standortrecht, 1.1.11 – nur solange Vigil im Vordergrund ist) – nur im Speicher, nie gespeichert, nie im
+ *   Protokoll; [toString] zeigt ihn nicht.
  * @property endeLaufMs nur bei getrennten Verbindungen: wann getrennt (`onLost`).
+ * @property netzId **F-WLAN-Standortrecht (1.1.11):** `WifiInfo.getNetworkId()` – die gespeicherte Konfiguration,
+ *   über die das Gerät verbunden ist (Zuordnung Verbindung ↔ [Wlankonfiguration]); wie der Name nur mit Standortrecht,
+ *   sonst `null`. Nie gespeichert.
  */
 data class Wlanverbindung(
     val netz: Long,
@@ -183,6 +190,7 @@ data class Wlanverbindung(
     val anmeldeseite: Boolean? = null,
     val ssid: String? = null,
     val endeLaufMs: Long? = null,
+    val netzId: Int? = null,
 ) {
     val band: Wlanband? get() = Wlanband.aus(frequenzMhz)
 
@@ -192,7 +200,10 @@ data class Wlanverbindung(
     override fun toString(): String = "Wlanverbindung(netz=$netz, sicherheit=$sicherheit, seit=$seitLaufMs, " +
         "bekannt=$bekannt, gesperrt=$gesperrt, aus=$aus, frequenz=$frequenzMhz, standard=$standard, " +
         "validiert=$validiert, anmeldeseite=$anmeldeseite, name=${if (ssid == null) "nicht lesbar" else "‹lesbar›"}, " +
-        "ende=$endeLaufMs)"
+        "ende=$endeLaufMs, netzId=$netzId)"
+
+    /** Ohne Netzname und `networkId` – so, wie Android die Verbindung ohne Standortrecht herausgibt. */
+    fun ohneOrt(): Wlanverbindung = if (ssid == null && netzId == null) this else copy(ssid = null, netzId = null)
 }
 
 /**
@@ -208,6 +219,9 @@ data class Wlanverbindung(
  * @property bereit **I-1 (Feature-Test 1, 1.1.1):** die Wache hat den ersten vollständigen Rückruf-Stand nach ihrer
  *   Anmeldung ([Wlanrueckrufe.bereit]); `false` ⇒ der Lauf wartet (keine Grundlinie, keine Meldung, kein Ausfall), die
  *   Wache reiht den Nachlauf selbst ein.
+ * @property ort **F-WLAN-Standortrecht (1.1.11):** Schalter „Netznamen prüfen“, Recht, Standortfunktion und die
+ *   gespeicherten WLANs; `null` = nicht angegeben (Debug-Lagen, ältere Tests) – die Betriebsart bleibt dann, wie sie
+ *   in der Grundlinie steht.
  */
 data class Wlanlage(
     val verbindungen: List<Wlanverbindung>?,
@@ -216,6 +230,7 @@ data class Wlanlage(
     val konfigsperreWirksam: Boolean? = null,
     val boot: Long = -1L,
     val bereit: Boolean = true,
+    val ort: Wlanort? = null,
 )
 
 /**

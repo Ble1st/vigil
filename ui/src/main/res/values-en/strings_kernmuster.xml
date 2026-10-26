@@ -773,6 +773,14 @@
     <string name="km_wl_unlesbar">Wi-Fi connections not readable</string>
     <string name="km_wl_woche">Insecure Wi-Fi connections in the last 7 days: %1$s</string>
     <string name="km_wl_woche_unbekannt">%1$s× with unknown lock state</string>
+    <string name="km_wl_ort_recht">Checking network names: location permission missing – Vigil keeps checking without network names</string>
+    <string name="km_wl_ort_standort">Checking network names: location off – Vigil keeps checking without network names</string>
+    <string name="km_wl_ort_aktiv">Checking network names: active again</string>
+    <string name="km_wl_konfig_gl">Saved Wi-Fi networks taken as baseline: %1$s</string>
+    <string name="km_wl_feste_mac">New saved Wi-Fi network with fixed device MAC: network ‹%1$s›</string>
+    <string name="km_wl_ort_ein">Checking Wi-Fi network names switched on (location permission granted by the user)</string>
+    <string name="km_wl_ort_aus_geloescht">Checking Wi-Fi network names switched off (with PIN) – network check values deleted</string>
+    <string name="km_wl_ort_aus">Checking Wi-Fi network names switched off (with PIN)</string>
     <!-- F-Netzprotokoll-Auswertung (1.1.0): network log analysis watchdog -->
     <string name="km_na_inaktiv_soll">Analysis inactive – network log off (Expert)</string>
     <string name="km_na_inaktiv_aufzeichnen">Analysis inactive – “Record domains” off</string>

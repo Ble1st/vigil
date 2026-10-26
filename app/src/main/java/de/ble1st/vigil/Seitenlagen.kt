@@ -52,6 +52,8 @@ internal class Seitenlagen(private val d: Dienste, private val app: Context) {
             auswege = runCatching { d.auswege.ansehen() }.getOrNull(),
             // F-Netzprotokoll-Auswertung (1.1.0): Lage aus `netzverkehr.json` (Zahlen, Pakete – nie Domains).
             netz = runCatching { d.netz.verkehr.auswertungslage() }.getOrNull(),
+            // F-WLAN-Standortrecht (1.1.11): Schalter, Recht, Standortfunktion, Netzname nur zur Anzeige (live).
+            wlanOrt = runCatching { Wlanortdienst(app, d).lage() }.getOrNull(),
         )
     }
 

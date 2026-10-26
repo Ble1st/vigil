@@ -47,6 +47,9 @@ internal class Funkbild(private val welt: WaechterWelt) {
      */
     var bereit = true
     val ohneRueckruf = mutableSetOf<Long>()
+
+    /** F-WLAN-Standortrecht (1.1.11): Schalter, Recht, Standortfunktion, gespeicherte WLANs; `null` = keine Angabe. */
+    var ort: Wlanort? = null
     private var naechster = 100L
 
     private val jetzt: Long get() = welt.uhr.lauf
@@ -99,6 +102,7 @@ internal class Funkbild(private val welt: WaechterWelt) {
         konfigsperreWirksam = konfigsperre,
         boot = boot,
         bereit = bereit,
+        ort = ort,
     )
 
     companion object {

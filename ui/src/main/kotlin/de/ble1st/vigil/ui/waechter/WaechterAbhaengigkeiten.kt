@@ -14,6 +14,8 @@ import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
 import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Wlanort
+import de.ble1st.vigil.kern.waechter.Wlanortbetrieb
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
 
@@ -39,7 +41,39 @@ data class Waechterlage(
     val auswege: de.ble1st.vigil.kern.waechter.Auswegbefund? = null,
     /** F-Netzprotokoll-Auswertung (1.1.0): Lage des Wächters aus `netzverkehr.json`; `null` = nicht gelesen. */
     val netz: Netzauswertungslage? = null,
+    /** F-WLAN-Standortrecht (1.1.11): „Netznamen prüfen“ live; `null` = nicht gelesen (die Karte fehlt dann). */
+    val wlanOrt: Wlanortlage? = null,
 )
+
+/**
+ * **F-WLAN-Standortrecht (1.1.11, Nutzerentscheidung 26.10.2026, Plan E-113): „Netznamen prüfen“ live** für die
+ * WLAN-Seite (`:app/Seitenlagen`, bei jedem Lesen frisch – nichts davon gespeichert).
+ *
+ * @property gewuenscht der Schalter in Vigil.
+ * @property genau `ACCESS_FINE_LOCATION` erteilt (nur der Nutzer erteilt es); [ungefaehr] `ACCESS_COARSE_LOCATION`.
+ * @property standortAn Standortfunktion geräteweit an; `null` = nicht lesbar.
+ * @property netzname der Name des verbundenen WLANs, nur wenn Android ihn jetzt herausgibt – **nur Anzeige**, nie
+ *   gespeichert, nie im Protokoll, nie im Log; [netzschluessel] sein Prüfwert (wie in Meldungen und Protokoll).
+ */
+data class Wlanortlage(
+    val gewuenscht: Boolean,
+    val genau: Boolean,
+    val ungefaehr: Boolean,
+    val standortAn: Boolean?,
+    val netzname: Netzname? = null,
+    val netzschluessel: String? = null,
+) {
+    val betrieb: Wlanortbetrieb get() = Wlanort(gewuenscht, genau, standortAn).betrieb
+}
+
+/** Ein Netzname nur zur Anzeige – [toString] ohne Inhalt (landet so nie versehentlich in einem Log). */
+class Netzname(val text: String) {
+    override fun equals(other: Any?): Boolean = other is Netzname && other.text == text
+
+    override fun hashCode(): Int = text.hashCode()
+
+    override fun toString(): String = "Netzname(‹…›)"
+}
 
 /** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */
 interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigkeiten {
@@ -73,6 +107,21 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
      * Zahl der entfernten. Standard: nichts (Tests, Bilder).
      */
     suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = 0
+
+    /**
+     * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ einschalten – eine Verschärfung (mehr Prüfung), darum ohne
+     * PIN; nur wenn der Nutzer das genaue Standortrecht im Android-Dialog erteilt hat. `false` = nicht möglich.
+     */
+    suspend fun wlanNetznamenEinschalten(): Boolean = false
+
+    /** F-WLAN-Standortrecht (1.1.11): ausschalten lockert die Überwachung – nur mit frischer PIN im selben Vorgang. */
+    suspend fun wlanNetznamenAusMitPin(pin: CharArray): Pinantwort = Pinantwort.NichtPruefbar
+
+    /**
+     * F-WLAN-Standortrecht (1.1.11): die WLAN-Seite ist offen (Vigil im Vordergrund) – die Wache meldet sich neu an,
+     * damit Android Netznamen und gespeicherte WLANs jetzt herausgibt. `true` = neu angemeldet (Lauf folgt).
+     */
+    suspend fun wlanAuffrischen(): Boolean = false
 }
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */

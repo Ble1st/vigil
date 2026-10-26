@@ -32,7 +32,7 @@ enum class Wlanohnemeldung(val kurz: String) {
 
 /**
  * **F-WLAN-Wächter: Befund einer Meldung `WLAN_ZWILLING`** (Nutzlast `befund`, Kern-Wert – die Oberfläche übersetzt
- * ihn). Beide brauchen einen lesbaren Netznamen (Verlauf je Netzschlüssel) – ohne Standortrecht nie.
+ * ihn). Alle brauchen einen lesbaren Netznamen (Verlauf je Netzschlüssel, gespeicherte WLANs) – ohne Standortrecht nie.
  */
 enum class Wlanbefund(val text: String, val kuerzel: String) {
     /** Ein Netz gleichen Namens war bisher gesichert (ab WPA/WPA2-Personal) und ist jetzt offen, WEP oder OWE. */
@@ -40,6 +40,13 @@ enum class Wlanbefund(val text: String, val kuerzel: String) {
 
     /** Ein bekanntes Netz nutzt eine schwächere Sicherheitsart als zuvor (etwa WPA2 statt WPA3). */
     HERABSTUFUNG("bekanntes Netz mit schwächerer Sicherheit als zuvor", "h"),
+
+    /**
+     * **F-WLAN-Standortrecht (1.1.11):** ein **neu gespeichertes** WLAN ohne Passwort (offen, WEP, OWE) trägt den Namen
+     * eines gesicherten Netzes – das eigentliche Evil-Twin-Muster (Teilbericht 1.1.0 §2.4): Android verbindet sich
+     * damit von selbst, sobald ein Zugangspunkt den Namen ohne Passwort aussendet. Ohne Verbindung, ohne Lage.
+     */
+    KONFIGURATION("neu gespeichertes Netz ohne Passwort mit dem Namen eines gesicherten Netzes", "k"),
     ;
 
     companion object {
@@ -208,6 +215,7 @@ data class Wlanvertrauen(val sicherheit: Wlansicherheit, val wandMs: Long) {
  * @property namenLesbar Android gab den Netznamen heraus (ohne Standortrecht nie).
  * @property mindest `wifi_min_security` im Soll und wirksam; `null` = nicht lesbar.
  * @property konfigsperre `add_wifi_config_locked` im Soll und wirksam; `null` = nicht lesbar.
+ * @property netz **F-WLAN-Standortrecht (1.1.11):** Netzschlüssel (Prüfwert) der Verbindung, nur mit lesbarem Namen.
  */
 data class Wlanstand(
     val sicherheit: Wlansicherheit? = null,
@@ -219,6 +227,7 @@ data class Wlanstand(
     val namenLesbar: Boolean = false,
     val mindest: Boolean? = null,
     val konfigsperre: Boolean? = null,
+    val netz: String? = null,
 ) {
     val text: String
         get() = Merkmalfelder.schreiben(
@@ -227,7 +236,7 @@ data class Wlanstand(
                 "v" to Merkmalfelder.wahr(validiert), "a" to Merkmalfelder.wahr(anmeldeseite),
                 "t" to (seitWandMs?.toString() ?: ""), "n" to Merkmalfelder.wahr(namenLesbar),
                 "m" to Merkmalfelder.wahr(mindest), "k" to Merkmalfelder.wahr(konfigsperre),
-            ),
+            ) + listOfNotNull(netz?.let { "z" to it }),
         )
 
     companion object {
@@ -239,7 +248,7 @@ data class Wlanstand(
             return Wlanstand(
                 Wlansicherheit.zu(f["s"]), Wlanband.zu(f["f"]), Wlanstandard.zu(f["w"]), Merkmalfelder.wahr(f["v"]),
                 Merkmalfelder.wahr(f["a"]), f["t"]?.toLongOrNull(), Merkmalfelder.wahr(f["n"]) == true,
-                Merkmalfelder.wahr(f["m"]), Merkmalfelder.wahr(f["k"]),
+                Merkmalfelder.wahr(f["m"]), Merkmalfelder.wahr(f["k"]), f["z"]?.takeIf { it.isNotEmpty() },
             )
         }
     }

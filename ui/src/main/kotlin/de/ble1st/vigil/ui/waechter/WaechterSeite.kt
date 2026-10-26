@@ -247,12 +247,15 @@ fun Pruefzeile(g: Gesundheitseintrag, w: Waechter) {
 fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit, wege: Waechterwege = Waechterwege()) {
     LifecycleResumeEffect(vm) {
         vm.laden()
+        // F-WLAN-Standortrecht (1.1.11): Vigil ist im Vordergrund – Android gibt Netznamen jetzt heraus.
+        if (id == Waechter.WLAN_SICHERHEIT.name) vm.wlanAuffrischen()
         onPauseOrDispose { }
     }
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
-    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, wege, vm::bestaetigen)
+    val alle = wege.mitWlan(vm::wlanOrtEinschalten, vm::wlanOrtAusschalten)
+    WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, alle, vm::bestaetigen)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }
 
@@ -330,7 +333,8 @@ private fun Detailansicht(
         // F-Bildschirmübertragung (1.1.0): aktive und letzte Ziele mit Vertrauen (PIN), Was tun, Grenzen.
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> UebertragungDetail(z, bestaetigen)
         // F-WLAN-Wächter (1.1.0): aktuelle Verbindung, Richtlinien, letzte unsichere Verbindungen, Was tun, Grenzen.
-        Waechter.WLAN_SICHERHEIT -> WlanDetail(z, bestaetigen)
+        // F-WLAN-Standortrecht (1.1.11): dazu die Karte „Netznamen prüfen“ und die gespeicherten WLANs.
+        Waechter.WLAN_SICHERHEIT -> WlanDetail(z, bestaetigen, wege)
         // F-Netzprotokoll-Auswertung (1.1.0): Stand, offene Befunde mit Vertrauen (PIN), Wege, Grenzen.
         Waechter.NETZ_AUSWERTUNG -> NetzauswertungDetail(z, bestaetigen, wege)
         else -> Grundlinie(z, w)

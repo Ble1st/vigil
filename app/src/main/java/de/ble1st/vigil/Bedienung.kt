@@ -482,6 +482,19 @@ class Bedienung(
 
     override suspend fun waechterlage(): Waechterlage? = strang(null) { lagen.waechter() }
 
+    // --- F-WLAN-Standortrecht (1.1.11): „Netznamen prüfen“ ---
+
+    /** Verschärfung: ohne PIN, nur mit dem vom Nutzer im Android-Dialog erteilten Recht (`Wlanortdienst`). */
+    override suspend fun wlanNetznamenEinschalten(): Boolean = strang(false) { wlanort.einschalten() }
+
+    /** Lockerung: nur mit frischer PIN im selben Vorgang (Invariante 1). */
+    override suspend fun wlanNetznamenAusMitPin(pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.mitPin(pin) { wlanort.ausschalten() } }
+
+    override suspend fun wlanAuffrischen(): Boolean = strang(false) { wlanort.auffrischen() }
+
+    private val wlanort by lazy { Wlanortdienst(app, d) }
+
     override suspend fun gesamtlauf(): Int? =
         strang(null) { d.gesamtlauf("Jetzt prüfen").let { it.waechter.size + it.ablaeufe.size } }
 
