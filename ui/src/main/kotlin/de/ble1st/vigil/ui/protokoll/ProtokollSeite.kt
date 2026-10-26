@@ -1,5 +1,6 @@
 package de.ble1st.vigil.ui.protokoll
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import de.ble1st.vigil.design.komponenten.StatusAussage
 import de.ble1st.vigil.design.komponenten.Trennlinie
 import de.ble1st.vigil.design.komponenten.VigilSeite
 import de.ble1st.vigil.kern.modell.KatalogId
+import de.ble1st.vigil.kern.protokoll.Eintragstyp
 import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenzeile
@@ -256,7 +258,7 @@ internal fun ProtokollDetailInhalt(k: Kettenzeile, modifier: Modifier = Modifier
         Wertzeile(stringResource(R.string.prot_feld_n), k.n.toString())
         Wertzeile(stringResource(R.string.prot_feld_wand), zeit(k.wandMs))
         Wertzeile(stringResource(R.string.prot_feld_lauf), k.laufMs.toString())
-        Wertzeile(stringResource(R.string.prot_feld_typ), k.typ)
+        Wertzeile(stringResource(R.string.prot_feld_typ), typName(k.typ))
         Text(stringResource(R.string.prot_feld_inhalt), style = MaterialTheme.typography.titleSmall)
         if (uebersetzt != null) {
             Text(uebersetzt, style = MaterialTheme.typography.bodyMedium)
@@ -282,19 +284,29 @@ private fun idName(): (String) -> String {
     }
 }
 
-/** Eintragstyp als Wort für den Zeilenkopf (M3-Befund 8: kein „VORGANG“/„SCHRITT“). */
+/**
+ * Eintragstyp als Wort (M3-Befund 8: kein „VORGANG“/„SCHRITT“) – im Zeilenkopf und, seit **P-B2 (Feature-Test 6,
+ * 1.1.6)**, auch im Detail (bis 1.1.5 stand dort der rohe Name, in en etwa „Type SICHERHEIT“). Ein unbekannter Typ
+ * einer späteren Version bleibt stehen.
+ */
 @Composable
-private fun typName(typ: String): String = TYPWORT[typ]?.let { stringResource(it) } ?: typ
+internal fun typName(typ: String): String = typWort(typ)?.let { stringResource(it) } ?: typ
 
-private val TYPWORT: Map<String, Int> = mapOf(
-    "VORGANG" to R.string.prot_typ_vorgang,
-    "SCHRITT" to R.string.prot_typ_schritt,
-    "EREIGNIS" to R.string.prot_typ_ereignis,
-    "ZUSAMMENFASSUNG" to R.string.prot_typ_zusammenfassung,
-    "WAECHTER" to R.string.prot_typ_waechter,
-    "REAKTION" to R.string.prot_typ_reaktion,
-    "KUERZUNG" to R.string.prot_typ_kuerzung,
-    "BERICHT" to R.string.prot_typ_bericht,
-    "SELBSTTEST" to R.string.prot_typ_selbsttest,
-    "SICHERHEIT" to R.string.prot_typ_sicherheit,
-)
+/** Text des Typs [typ] (gespeicherter Name); `null` = kein [Eintragstyp] dieser Version. */
+@StringRes
+internal fun typWort(typ: String): Int? = Eintragstyp.entries.firstOrNull { it.name == typ }?.let { typWort(it) }
+
+/** Text je [Eintragstyp] – vollständig über `when`, ein neuer Typ braucht hier sein Wort. */
+@StringRes
+internal fun typWort(typ: Eintragstyp): Int = when (typ) {
+    Eintragstyp.VORGANG -> R.string.prot_typ_vorgang
+    Eintragstyp.SCHRITT -> R.string.prot_typ_schritt
+    Eintragstyp.EREIGNIS -> R.string.prot_typ_ereignis
+    Eintragstyp.ZUSAMMENFASSUNG -> R.string.prot_typ_zusammenfassung
+    Eintragstyp.WAECHTER -> R.string.prot_typ_waechter
+    Eintragstyp.REAKTION -> R.string.prot_typ_reaktion
+    Eintragstyp.KUERZUNG -> R.string.prot_typ_kuerzung
+    Eintragstyp.BERICHT -> R.string.prot_typ_bericht
+    Eintragstyp.SELBSTTEST -> R.string.prot_typ_selbsttest
+    Eintragstyp.SICHERHEIT -> R.string.prot_typ_sicherheit
+}

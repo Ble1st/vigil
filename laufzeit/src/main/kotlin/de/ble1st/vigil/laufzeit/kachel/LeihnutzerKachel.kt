@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import de.ble1st.vigil.laufzeit.Appstart
 import de.ble1st.vigil.laufzeit.R
 
 /**
@@ -31,10 +32,9 @@ class LeihnutzerKachel : TileService() {
     private fun oeffnen() {
         // Emulatortest Runde 2, B-4: nur NEW_TASK bringt bei laufender App die Aufgabe nach vorn und verwirft
         // den Intent („current task has been brought to the front“) – deshalb wie der Melder CLEAR_TOP +
-        // SINGLE_TOP, damit `onNewIntent` das Ziel erhält.
-        val intent = ziel?.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-        ) ?: return
+        // SINGLE_TOP, damit `onNewIntent` das Ziel erhält. P-B1 (1.1.6): der Intent kommt schon in Launcher-Form
+        // (`Appstart`), die Haupt-Activity ist `singleTask`; die Flags hier sind dieselben.
+        val intent = ziel?.addFlags(Appstart.FLAGS) ?: return
         val pending = PendingIntent.getActivity(
             this,
             ANFRAGE,

@@ -8,6 +8,13 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.6 (Befunde Emulator-Feature-Test 6)
+
+- Genau eine Haupt-Activity: nach dem Antippen einer Mitteilung legt ein Start über das Launcher-Symbol keine weitere
+  Vigil-Oberfläche mehr übereinander – Mitteilung, Launcher, Kachel und „Zuletzt verwendet“ öffnen dieselbe, ein
+  Zurück von der Startseite verlässt die App.
+- Seite „Protokoll“: das Detail einer Zeile nennt den Typ wie die Liste („Security“/„Sicherheit“ statt „SICHERHEIT“).
+
 ## Neu in 1.1.5 (Befund und Beobachtungen Emulator-Feature-Test 5)
 
 - „Protokoll löschen“: der Löschvermerk nennt auch den letzten Export (Laufnummer, Kopf-Hash) – ein Export direkt vor

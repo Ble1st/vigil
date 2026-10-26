@@ -55,9 +55,8 @@ class Kacheldienst(private val d: Dienste, private val app: Context) : Kachelbed
     override fun nachVerschaerfen(art: Kachelart): Intent? =
         if (art == Kachelart.KIOSK) KioskActivity.intent(app) else null
 
-    /** Leihnutzer-Kachel: die Seite „Leihnutzer“ (Meldeziel), dort Start mit PIN. */
-    override fun leihnutzer(): Intent =
-        Intent(app, MainActivity::class.java).putExtra(Meldeziel.EXTRA, Meldeziel.LEIHNUTZER)
+    /** Leihnutzer-Kachel: die Seite „Leihnutzer“ (Meldeziel), dort Start mit PIN; P-B1 (1.1.6): Launcher-Form. */
+    override fun leihnutzer(): Intent = MainActivity.intent(app, Meldeziel.LEIHNUTZER)
 
     private companion object {
         const val TAG = "Vigil"

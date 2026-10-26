@@ -6,7 +6,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
@@ -27,6 +26,7 @@ import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.reaktion.Meldeausgang
 import de.ble1st.vigil.kern.reaktion.Meldungsport
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.laufzeit.Appstart
 import de.ble1st.vigil.laufzeit.R
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -574,13 +574,13 @@ class Melder internal constructor(
         .setContentText(k.getString(R.string.melder_oeffentlich_text))
         .build()
 
-    /** Startet die App (Haupt-Activity) mit dem Ziel als Extra. */
-    private fun oeffnen(ziel: String, nummer: Int): PendingIntent {
-        val intent = app.packageManager.getLaunchIntentForPackage(app.packageName)
-            ?: Intent(Intent.ACTION_MAIN).setPackage(app.packageName)
-        intent.putExtra(Meldeziel.EXTRA, ziel).addFlags(OEFFNEN)
-        return PendingIntent.getActivity(app, nummer, intent, PENDING)
-    }
+    /**
+     * Startet die App (Haupt-Activity) mit dem Ziel als Extra – für jede Art Mitteilung und ihren Knopf. **P-B1
+     * (1.1.6):** in derselben Form wie der Launcher ([Appstart]); bis 1.1.5 trug der Intent das Paket und machte den
+     * Task nach dem Antippen für den Launcher „fremd“ (eine weitere `MainActivity` je Launcher-Start).
+     */
+    private fun oeffnen(ziel: String, nummer: Int): PendingIntent =
+        PendingIntent.getActivity(app, nummer, Appstart.intent(app, ziel), PENDING)
 
     private fun prioritaet(k: Meldekanal): Int =
         if (k == Meldekanal.GEFAHR) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
@@ -628,8 +628,6 @@ class Melder internal constructor(
 
         /** K-2: Nummer der Grenz-Probe – außerhalb des Nummernraums, nie gepostet. */
         const val PROBE_NUMMER = ID_MIN - 1
-        const val OEFFNEN =
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         const val PENDING = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun naechste(n: Int): Int = if (n + 1 >= ID_MIN + ID_RAUM) ID_MIN else n + 1

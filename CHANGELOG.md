@@ -1,5 +1,59 @@
 # Änderungen
 
+## 1.1.6 – Befunde Emulator-Feature-Test 6 26.10.2026 (P-B1, P-B2) behoben, genau eine Haupt-Activity, Typ im Protokoll-Detail übersetzt (versionCode 38) – 26.10.2026
+
+**Version 1.1.6 (versionCode 38; Update-Probe 1.1.6-probe, vc 39).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 6 (1.1.5, Abschluss)“ (§11 Q-6 im r8test, §13 Befunde P-B1/P-B2 und Beobachtungen S-1…S-6, §17
+Aufräumen, §19 Fazit). Kein neuer Umfang. Jede Ursache im Code bestätigt; am Emulator **noch nicht** nachgeprüft –
+Prüfanweisungen für den Feature-Test 7 (Bestätigung) am Ende des Berichts („Umsetzung in 1.1.6“).
+
+### Befunde
+
+- **P-B1 Nach dem Antippen einer Mitteilung stapelte jeder Launcher-Start eine weitere `MainActivity` (niedrig,
+  Funktion).** **Ursache (im Code bestätigt):** `MainActivity` hatte den Standard-Startmodus, und `Melder.oeffnen`
+  baute den Intent jeder Mitteilung aus `getLaunchIntentForPackage` – der trägt neben MAIN/LAUNCHER und der Komponente
+  auch das **Paket** (AOSP `ApplicationPackageManager`; im Test belegt). Die Kachel „Leihnutzer“ nahm
+  `Intent(app, MainActivity::class.java)` (ohne Aktion). Beim Antippen stellt Android den Intent per CLEAR_TOP +
+  SINGLE_TOP an die Wurzel und übernimmt ihn als Identität des Tasks (`Task.setIntent`); der nächste Launcher-Intent
+  (`Intent.makeMainActivity`, ohne Paket) gilt dem Task als anderer (`Task.isSameIntentFilter` → `Intent.filterEquals`
+  falsch) ⇒ eine neue Instanz obenauf (im Test 5; ein Zurück von der Startseite blieb in Vigil). Ebenso nach
+  `am start … ZIEL` ohne Aktion. **Fix:** (1) `MainActivity` im Manifest `launchMode="singleTask"` (Standard-Affinität
+  des Pakets): genau eine Instanz an der Wurzel ihres Tasks – Launcher, Mitteilung, Kachel, „Zuletzt verwendet“, Neustart
+  und fremde Starts landen in ihr; ein Meldeziel kommt über `onNewIntent` an und navigiert dort (`meldezielOeffnen`,
+  O-4: „Startseite → Ziel“), ein Start ohne Ziel lässt die offene Seite stehen. (2) **Eine Intent-Form:**
+  `laufzeit/Appstart` baut den Intent wie der Launcher (`Intent.makeMainActivity`, **ohne** Paket, Flags
+  NEW_TASK | CLEAR_TOP | SINGLE_TOP, Ziel als Extra) – für den Melder (Meldung, Gefahr, Ausfall, Reaktion samt Knopf
+  „Freigeben“, Bericht, Sammelmitteilung), die Kachel „Leihnutzer“ und die Kacheln im Leihnutzer
+  (`MainActivity.intent`). Kiosk (`KioskActivity`) und Entschärfen bleiben eigene Tasks (singleTask, leere Affinität);
+  FLAG_SECURE, Einführung und PIN-Dialoge unverändert (Compose in derselben Instanz, `Fensterregeln` bei jedem
+  Fortsetzen); M-1 (Startseite oben mit Banner) und O-4 (ein Zurück nach Meldezielen) bleiben. **Grenze (gewollt):**
+  ein Launcher-Start zeigt immer die Vigil-Oberfläche – eine aus Vigil geöffnete fremde Seite im Task von Vigil (etwa
+  die App-Info aus „Apps“ oder eine offene Dateiauswahl für Export/Update) schließt er (die Auswahl gilt als
+  abgebrochen); bis 1.1.5 lag sie danach obenauf. **Tests:** app `FeatureTestSechsManifestTest` (singleTask,
+  Affinität des Pakets, nicht aus „Zuletzt verwendet“ ausgenommen, einzige Launcher-Activity, Kiosk/Entschärfen
+  unverändert; eine Intent-Form für Mitteilung, Kachel und Launcher; die Ursache: `getLaunchIntentForPackage` mit
+  Paket), `FeatureTestSechsNavigationTest` (Robolectric: `onNewIntent` in derselben Instanz – Meldeziel öffnet, Start
+  ohne Ziel lässt die Seite stehen, fremder Start ohne Aktion öffnet; ein Zurück zur Startseite, danach hält die
+  Navigation kein Zurück mehr), laufzeit `AppstartTest` (jede Mitteilungsart und der Knopf mit demselben Intent wie der
+  Launcher, ohne Paket), Konsist `AppstartRegelnTest` (Intents auf die Haupt-Activity nur über `Appstart`).
+- **P-B2 Detail einer Protokollzeile zeigte den Typ roh (sehr niedrig, Sprache).** **Ursache:** `ProtokollDetailInhalt`
+  setzte den gespeicherten Namen (`k.typ`, etwa „SICHERHEIT“) ein; nur der Zeilenkopf ging über `typName`. **Fix:** das
+  Detail zeigt denselben Anzeigenamen wie Liste und Filter (en „Type Security“, „Type Reaction“, „Type Event“ …, de
+  „Typ Sicherheit“, „Typ Reaktion“, „Typ Ereignis“ …); die Zuordnung ist ein vollständiges `when` über `Eintragstyp`
+  (ein neuer Typ braucht sein Wort), ein unbekannter Typ einer späteren Version bleibt stehen. **Test:** ui
+  `FeatureTestSechsProtokollTest` (alle `Eintragstyp.entries`, en und de: Zeilenkopf und Detail gleich, nie der rohe
+  Name; Filter „Security“/„Sicherheit“ gleich dem Typ); Referenzbild `protokoll_detail_loeschvermerk_en` neu
+  aufgenommen („Type Security“ statt „Type SICHERHEIT“, sonst gleich).
+- **Aufräumen `/sdcard/Download` (nur Bericht):** die Test-Exporte (SAF) dürfen bleiben (Testdaten des Emulators,
+  signiert, keine Geheimnisse; Belege des Berichts); wer sie entfernen will, löscht sie von Hand in der App „Dateien“ –
+  die Shell darf es nicht (Eigentümer ist der Speicheranbieter, S-5), Root und `pm clear` bleiben tabu. Anleitung im
+  Testbericht.
+
+### Sprache, Rechte, Datenschutz
+
+Keine neuen Texte (vorhandene `prot_typ_*`), kein neues Recht, kein Netzwerkcode, keine neuen Daten. Manifest:
+`MainActivity` `android:launchMode="singleTask"` (sonst unverändert).
+
 ## 1.1.5 – Befund Emulator-Feature-Test 5 26.10.2026 (N-B1) behoben, Export passt zum Löschvermerk, Löschvermerk lesbar, DoT in der Lernphase, ein Zurück nach Meldezielen (versionCode 37) – 26.10.2026
 
 **Version 1.1.5 (versionCode 37; Update-Probe 1.1.5-probe, vc 38).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

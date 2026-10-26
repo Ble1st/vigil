@@ -20,9 +20,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Vigil">
 
+        <!-- P-B1 (Feature-Test 6, 1.1.6): genau eine Haupt-Activity. singleTask – Launcher, Mitteilung, Kachel,
+             „Zuletzt verwendet“ und fremde Starts landen per onNewIntent in der einen Instanz an der Wurzel ihres
+             Tasks (Standard-Affinität des Pakets); bis 1.1.5 stapelte nach einer angetippten Mitteilung jeder
+             Launcher-Start eine weitere. Kiosk und Entschärfen bleiben eigene Tasks (leere Affinität, unten). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Vigil">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

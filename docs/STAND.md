@@ -1,14 +1,23 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.5** (versionCode 37; Update-Probe 1.1.5-probe, vc 38): Befund und
+**Kurzstatus (26.10.2026):** Version **1.1.6** (versionCode 38; Update-Probe 1.1.6-probe, vc 39): Befunde des
+Emulator-Feature-Tests 6 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 6 (1.1.5, Abschluss)“, P-B1, P-B2)
+behoben, Details `CHANGELOG.md` „1.1.6“ und „Umsetzung in 1.1.6“ unten. Es gibt genau **eine** `MainActivity`
+(`singleTask`; nach einer angetippten Mitteilung stapelte bis 1.1.5 jeder Launcher-Start eine weitere, weil der
+Mitteilungs-Intent aus `getLaunchIntentForPackage` das Paket trug und so die Identität des Tasks änderte); alle
+Mitteilungen und Kacheln öffnen die App mit der Intent-Form des Launchers (`laufzeit/Appstart`). Das Detail einer
+Protokollzeile nennt den Typ übersetzt (P-B2). Kein neuer Umfang, kein neues Recht. **Nicht** am Emulator nachgeprüft –
+Prüfanweisungen für den Feature-Test 7 (Bestätigung) am Ende des Berichts.
+
+**Version 1.1.5** (versionCode 37; Update-Probe 1.1.5-probe, vc 38, am Emulator geprüft im Feature-Test 6): Befund und
 Beobachtungen des Emulator-Feature-Tests 5 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 5 (1.1.4)“, N-B1,
 O-1…O-6) umgesetzt, Details `CHANGELOG.md` „1.1.5“ und „Umsetzung in 1.1.5“ unten. Der Löschvermerk nennt den Anker
 des letzten Exports; die Export-Prüfung (am Gerät und `tools/protokoll-pruefen.sh --loeschvermerk`) antwortet
 abgestuft – passt / Lücke mit Zahl / nicht prüfbar mit Zahl / passt nicht (N-B1: ein Export direkt vor dem Löschen
 passte nie, weil er selbst die Zeile „Export geschrieben“ nach sich zieht). Seite „Protokoll“: Löschvermerk in der
 Liste ganz (Prüfwerte gekürzt), Detail übersetzt samt Original (O-1). Netzauswertung: DoT meldet auch in der
-Lernphase (O-3). Meldeziele hinterlassen höchstens „Startseite → Ziel“ (O-4). Kein neues Recht. **Nicht** am Emulator
-nachgeprüft – Prüfanweisungen für den Feature-Test 6 (Abschluss) am Ende des Berichts.
+Lernphase (O-3). Meldeziele hinterlassen höchstens „Startseite → Ziel“ (O-4). Kein neues Recht. Am Emulator nachgeprüft
+im Feature-Test 6 (alle Zeilen bestätigt; Befunde P-B1, P-B2 → 1.1.6).
 
 **Version 1.1.4** (versionCode 36; Update-Probe 1.1.4-probe, vc 37, am Emulator geprüft im Feature-Test 5): Befund und
 Beobachtungen des Emulator-Feature-Tests 4 (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 4 (1.1.3)“, L-B1, §16)
@@ -269,6 +278,25 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Feature-Test 6 (P-B1, P-B2) – Version 1.1.6 – 26.10.2026 (Umsetzung in 1.1.6)
+
+- Feature-Test 6 (1.1.5, vc 37, Abschluss): alle Zeilen der Tabelle „Umsetzung in 1.1.5“ bestätigt (Q-1a…Q-6),
+  Rückschritt-Proben R-1…R-5 grün; kein Absturz, kein ANR. Neu: P-B1 (niedrig, Funktion), P-B2 (sehr niedrig,
+  Sprache), Beobachtungen S-1…S-6 (ohne Befund-Status).
+- **P-B1:** Manifest `MainActivity` `launchMode="singleTask"` (Affinität des Pakets); `laufzeit/Appstart` – der eine
+  Intent auf die Haupt-Activity in Launcher-Form (`Intent.makeMainActivity`, ohne Paket, `Appstart.FLAGS`, Ziel als
+  Extra); `Melder.oeffnen` (alle Mitteilungsarten und der Knopf) darüber statt `getLaunchIntentForPackage` (trug das
+  Paket ⇒ nach dem Antippen passte kein Launcher-Start mehr zum Task); `MainActivity.intent` für `Kacheldienst.leihnutzer`
+  und `Nebennutzer` (vorher `Intent(app, MainActivity::class.java)` ohne Aktion); `LeihnutzerKachel` mit
+  `Appstart.FLAGS`. Kiosk und Entschärfen unverändert (eigene Tasks). Grenze: ein Launcher-Start schließt eine aus
+  Vigil geöffnete fremde Seite im Task (App-Info, Dateiauswahl).
+- **P-B2:** `ProtokollDetailInhalt` mit `typName`; `typWort(Eintragstyp)` vollständig über `when`; Referenzbild
+  `protokoll_detail_loeschvermerk_en` neu („Type Security“).
+- Aufräumen `/sdcard/Download` (Test-Exporte): Hinweis im Testbericht (dürfen bleiben; entfernen von Hand in „Dateien“).
+- Tests: app `FeatureTestSechsManifestTest`, `FeatureTestSechsNavigationTest`; laufzeit `AppstartTest`; ui
+  `FeatureTestSechsProtokollTest`; Konsist `AppstartRegelnTest`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.6“ (Feature-Test 7, Bestätigung).
 
 ### Befund Emulator-Feature-Test 5 (N-B1, Beobachtungen O-1…O-6) – Version 1.1.5 – 26.10.2026 (Umsetzung in 1.1.5)
 

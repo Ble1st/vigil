@@ -40,7 +40,7 @@ class Nebennutzer(private val app: Context, strang: VigilStrang) {
         override fun antippen(art: Kachelart, fertig: (Kachelschritt) -> Unit) =
             fertig(Kachelschritt.NichtVerfuegbar)
 
-        override fun entschaerfen(art: Kachelart): Intent = Intent(app, MainActivity::class.java)
+        override fun entschaerfen(art: Kachelart): Intent = MainActivity.intent(app)
     }
 
     /** Grundschutz setzen (Strang); jede Ausnahme bleibt hier – der Leihnutzer läuft auch ohne weiter. */
