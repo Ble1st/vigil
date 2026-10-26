@@ -26,7 +26,7 @@ import de.ble1st.vigil.kern.waechter.Waechter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -333,26 +333,29 @@ class FeatureTestSiebenKioskTest {
         }
     }
 
+    /**
+     * **U-B1 (Feature-Test 8, 1.1.8) – dieser Test hielt in 1.1.7 den Fehler fest** („der Alias schließt sich“, er
+     * startet die Fläche): Android startet eine beendete Startbildschirm-Activity sofort neu – die Endlosschleife.
+     * Jetzt ist der Alias selbst die Fläche: er schließt sich nicht und startet nichts (die Nachbildung des Systems
+     * mit Neustart-Regel steht in `FeatureTestAchtHomeTest`).
+     */
     @Test
-    fun `T-B1 Home im Kiosk - der Alias holt die eine Flaeche nach vorn, bleibt im Kiosk, keine zweite Flaeche`() {
+    fun `U-B1 Home im Kiosk - der Alias ist die Flaeche selbst, schliesst sich nicht, startet nichts`() {
         aktiv()
         lockTaskErlauben()
-        ActivityScenario.launch<KioskActivity>(KioskActivity.intent(app)).use { s ->
-            val flaeche = angeheftet(s)
-            regel.onNodeWithTag("kf_notruf").assertExists()
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .setComponent(ComponentName(app.packageName, LockTask.ALIAS))
-            val alias = Robolectric.buildActivity(KioskActivity::class.java, home).create().get()
-            assertTrue("der Alias schließt sich", alias.isFinishing)
-            val weiter = shadowOf(alias).nextStartedActivity
-            assertNotNull(weiter)
-            assertEquals(KioskActivity::class.java.name, weiter.component?.className)
-            assertTrue(weiter.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
-            // Im Kiosk geblieben: weiter gesperrt, die eine Fläche lebt; der Alias ist keine lösende Fläche.
-            assertTrue(gesperrt())
-            assertFalse(flaeche.isFinishing)
-            assertTrue("die Fläche, nicht der Alias, löst den Lock Task", KioskActivity.flaecheLoesen())
-        }
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .setComponent(ComponentName(app.packageName, LockTask.ALIAS))
+        val c = Robolectric.buildActivity(KioskActivity::class.java, home).setup()
+        entscheidungAbwarten()
+        val alias = c.get()
+        assertFalse("der Alias schließt sich nie im Kiosk", alias.isFinishing)
+        assertNull("keine Weiterleitung", shadowOf(alias).nextStartedActivity)
+        assertEquals(ActivityManager.LOCK_TASK_MODE_LOCKED, am.lockTaskModeState)
+        regel.onNodeWithTag("kf_notruf").assertExists()
+        assertTrue("der Alias ist die lösende Fläche", KioskActivity.flaecheLoesen())
+        haupt.idle()
+        assertFalse(gesperrt())
+        c.pause().stop().destroy()
         assertFalse("nach dem Schließen keine Fläche mehr", KioskActivity.flaecheLoesen())
     }
 }

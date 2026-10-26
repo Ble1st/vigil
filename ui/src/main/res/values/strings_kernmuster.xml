@@ -495,6 +495,7 @@
     <string name="km_bn_kiosk_wachhund_anlass">Wachhund</string>
     <string name="km_bn_dienststart">Dienststart</string>
     <string name="km_bn_absturzschleife">Absturzschleife</string>
+    <string name="km_bn_startschleife">Startschleife</string>
     <string name="km_bn_bi_schluessel_text">Das System startet mit einem anderen Boot-Schlüssel als bei der Einrichtung. Das passiert bei einem fremden Betriebssystem oder entsperrtem Bootloader, nie durch ein normales Update.</string>
     <string name="km_bn_bi_entsperrt_text">Die Hardware meldet einen entsperrten Bootloader. Damit lässt sich das System verändern.</string>
     <string name="km_bn_bi_unverifiziert_text">Die Hardware meldet einen Systemstart, der nicht gegen den Herstellerschlüssel geprüft ist.</string>
@@ -689,6 +690,11 @@
     <string name="km_ki_wieder_gezeigt">Kiosk-Bildschirm wieder gezeigt</string>
     <!-- T-B1 (Feature-Test 7, 1.1.7): Kiosk beendet, Lock Task aber nicht gelöst – die Fläche bleibt offen -->
     <string name="km_ki_sperre_offen">Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen</string>
+    <!-- U-B1 (Feature-Test 8, 1.1.8): Bremse gegen Startschleifen der Kiosk-Fläche; Alias nach dem Beenden noch aktiv -->
+    <string name="km_ki_start_aber">Startschleife erkannt, aber %1$s</string>
+    <string name="km_ki_start_aus">Startschleife erkannt, Kiosk war schon aus</string>
+    <string name="km_ki_startgrenze">Kiosk-Bildschirm: Startgrenze %1$s in %2$s s erreicht</string>
+    <string name="km_ki_alias_offen">Startbildschirm-Alias nach dem Beenden noch aktiv – Kiosk-Bildschirm bleibt offen</string>
     <!-- F-Rufumleitung (1.1.0): Meldungs-, Zustands- und Ausfalltexte des Rufumleitungs-Wächters -->
     <string name="km_rf_an_gesperrt">Rufumleitung in SIM-Slot %1$s eingeschaltet, während das Gerät gesperrt war</string>
     <string name="km_rf_an">Rufumleitung in SIM-Slot %1$s eingeschaltet</string>

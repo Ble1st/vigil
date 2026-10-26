@@ -43,5 +43,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- U-B2 (1.1.8): die Notruf-Wahl des Systems (Intent.ACTION_DIAL_EMERGENCY) – ihr Paket kommt im Kiosk in
+             die Lock-Task-Freigabeliste (LockTask.notrufPaket), damit der Notruf-Knopf der Kiosk-Fläche nicht von
+             Android abgefangen wird („Phone is not available right now“). -->
+        <intent>
+            <action android:name="android.intent.action.DIAL_EMERGENCY" />
+        </intent>
     </queries>
 </manifest>

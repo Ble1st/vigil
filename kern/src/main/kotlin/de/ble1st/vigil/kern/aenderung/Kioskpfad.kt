@@ -262,17 +262,22 @@ class Kioskpfad(
      * K-06: Absturzschleife der Kiosk-Fläche (Wachhund hat im selben Boot wiederholt ausgelöst) – bei aktivem Kiosk
      * kontrolliert **lösen** (Zustand aus, Alias aus, eigene Restriktionen zurück, Freigabeliste leer ⇒ Lock Task
      * endet, kein Wiederanheften) statt ihn nur zu reparieren. Der Aufrufer meldet [Kioskfortsetzung.Geloest].
-     * Ein Lesefehler löst nie (nichts angefasst).
+     * Ein Lesefehler löst nie (nichts angefasst). **U-B1 (1.1.8):** derselbe Notausgang für die Startschleife der
+     * Kiosk-Fläche (`kern/automatik/Startschleife`) – [art] nennt im Protokoll, welche Schleife es war.
      */
-    fun absturzschleifeLoesen(fakten: FaktenQuelle, grund: String): Kioskfortsetzung {
+    fun absturzschleifeLoesen(
+        fakten: FaktenQuelle,
+        grund: String,
+        art: String = ABSTURZSCHLEIFE,
+    ): Kioskfortsetzung {
         val stand = u.ablage.lesen().getOrNull()
         return when {
             stand == null -> Kioskfortsetzung.Unlesbar("Kiosk-Zustand nicht lesbar")
             stand.aktiv -> {
-                loesen(stand, "Kiosk gelöst (Absturzschleife): $grund", fakten)
+                loesen(stand, "Kiosk gelöst ($art): $grund", fakten)
                 Kioskfortsetzung.Geloest(grund)
             }
-            else -> startbildschirmAufraeumen("Absturzschleife")?.let { Kioskfortsetzung.Aufgeraeumt(it) }
+            else -> startbildschirmAufraeumen(art)?.let { Kioskfortsetzung.Aufgeraeumt(it) }
                 ?: Kioskfortsetzung.Aus
         }
     }
@@ -413,6 +418,12 @@ class Kioskpfad(
 
     companion object {
         private val UNLESBAR = Ergebnis.Verweigert("Fakten nicht lesbar", listOf(Pruefcode.FAKTEN_UNLESBAR))
+
+        /** K-06: Art der Schleife im Protokoll („Kiosk gelöst (Absturzschleife): …“). */
+        const val ABSTURZSCHLEIFE: String = "Absturzschleife"
+
+        /** U-B1 (1.1.8): die Startschleife der Kiosk-Fläche („Kiosk gelöst (Startschleife): …“). */
+        const val STARTSCHLEIFE: String = "Startschleife"
 
         /** E-89: Grund ohne Prüfcode (wie die REAKTION-Lockerung). */
         val QUELLE_UNZULAESSIG: Ergebnis.Verweigert =

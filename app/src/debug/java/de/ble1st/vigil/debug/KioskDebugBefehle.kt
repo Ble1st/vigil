@@ -3,11 +3,13 @@ package de.ble1st.vigil.debug
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.Dienste
 import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.kern.aenderung.Ergebnis
 import de.ble1st.vigil.kern.automatik.Besitzer
+import de.ble1st.vigil.kern.automatik.Startschleife
 import de.ble1st.vigil.kern.automatik.Wachhund
 import de.ble1st.vigil.kern.modell.Auftrag
 import de.ble1st.vigil.kern.modell.Fakten
@@ -28,7 +30,12 @@ import de.ble1st.vigil.kern.ports.FaktenQuelle
  * * `kiosk_notruf_bestaetigen [--ez zuruecknehmen true]` – L2C setzen/zurücknehmen **ohne PIN** (nur Debug).
  * * `kiosk_austritt_simulieren` – derselbe Weg wie `onLockTaskModeExiting` (`Kioskbetrieb.austritt`).
  * * `wachhund_test [--ei anzahl 3]` – n Prozessanker-Bindungen jetzt (#47, `Dienste.wachhund`).
- * * `kiosk_stand` – Zustand, Lock-Task-Lage, Besitzliste `kiosk`, `lockTaskModeState`.
+ * * `startschleife_test [--ei anzahl 10]` – **U-B1 (1.1.8):** n neue Instanzen der Kiosk-Fläche jetzt melden
+ *   (`Kioskbetrieb.flaecheGestartet`, wie `KioskActivity.onCreate`); ab [Startschleife.SCHWELLE] binnen
+ *   [Startschleife.FENSTER_MS] löst der Notausgang den Kiosk („Kiosk nach Startschleife gelöst: …“). Die echte Schleife
+ *   gibt es nach der Korrektur nicht mehr – nur so ist die Bremse am Emulator prüfbar.
+ * * `kiosk_stand` – Zustand, Lock-Task-Lage, Besitzliste `kiosk`, `lockTaskModeState`, Startbildschirm-Alias, das
+ *   Paket der Notruf-Wahl in der Freigabeliste (U-B2).
  */
 class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
     fun ausfuehren(befehl: String, i: Intent) {
@@ -38,6 +45,11 @@ class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
             "kiosk_austritt_simulieren" -> Log.i(TAG, "kiosk_austritt_simulieren: ${d.kiosk.austritt()}")
             "wachhund_test" -> repeat(i.getIntExtra("anzahl", Wachhund.SCHWELLE).coerceIn(1, MAX)) { n ->
                 Log.i(TAG, "wachhund_test ${n + 1}: ${d.kiosk.wachhund()}")
+            }
+            "startschleife_test" -> {
+                val n = i.getIntExtra("anzahl", Startschleife.SCHWELLE).coerceIn(1, MAX_STARTS)
+                repeat(n) { d.kiosk.flaecheGestartet(SystemClock.elapsedRealtime()) }
+                Log.i(TAG, "startschleife_test $n: gemeldet (Notausgang folgt auf dem Strang, falls ausgelöst)")
             }
             "kiosk_stand" -> Unit
         }
@@ -109,7 +121,8 @@ class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
             TAG,
             "kiosk_stand: ${d.daten.kiosk.lesen().getOrElse { "unlesbar (${it.javaClass.simpleName})" }} " +
                 "lage=${d.aenderungen.kiosk.lage()} lockTaskModeState=$modus " +
-                "besitz=${d.daten.besitz.liste(Besitzer.KIOSK).getOrNull()} android=${LockTask.androidVersion()}",
+                "besitz=${d.daten.besitz.liste(Besitzer.KIOSK).getOrNull()} android=${LockTask.androidVersion()} " +
+                "startbildschirm=${LockTask.startbildschirmAn(app)} notrufWahl=${LockTask.notrufPaket(app)}",
         )
     }
 
@@ -122,9 +135,12 @@ class KioskDebugBefehle(private val app: Context, private val d: Dienste) {
     }
 
     companion object {
-        val BEFEHLE: Set<String> =
-            setOf("kiosk_test", "kiosk_notruf_bestaetigen", "kiosk_austritt_simulieren", "wachhund_test", "kiosk_stand")
+        val BEFEHLE: Set<String> = setOf(
+            "kiosk_test", "kiosk_notruf_bestaetigen", "kiosk_austritt_simulieren", "wachhund_test",
+            "startschleife_test", "kiosk_stand",
+        )
         private const val TAG = "VigilDebug"
         private const val MAX = 10
+        private const val MAX_STARTS = 50
     }
 }

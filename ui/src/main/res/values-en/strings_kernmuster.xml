@@ -492,6 +492,7 @@
     <string name="km_bn_kiosk_wachhund_anlass">watchdog</string>
     <string name="km_bn_dienststart">service start</string>
     <string name="km_bn_absturzschleife">crash loop</string>
+    <string name="km_bn_startschleife">start loop</string>
     <string name="km_bn_bi_schluessel_text">The system starts with a different boot key than at setup. This happens with a foreign operating system or an unlocked bootloader, never through a normal update.</string>
     <string name="km_bn_bi_entsperrt_text">The hardware reports an unlocked bootloader. This allows the system to be modified.</string>
     <string name="km_bn_bi_unverifiziert_text">The hardware reports a system start that was not verified against the manufacturer key.</string>
@@ -685,6 +686,11 @@
     <string name="km_ki_wieder_gezeigt">kiosk screen shown again</string>
     <!-- T-B1 (Feature-Test 7, 1.1.7): kiosk ended, but lock task mode not released – the screen stays open -->
     <string name="km_ki_sperre_offen">Lock task mode not released after ending the kiosk – kiosk screen stays open</string>
+    <!-- U-B1 (Feature-Test 8, 1.1.8): brake against start loops of the kiosk screen; alias still active after ending -->
+    <string name="km_ki_start_aber">Start loop detected, but %1$s</string>
+    <string name="km_ki_start_aus">Start loop detected, kiosk was already off</string>
+    <string name="km_ki_startgrenze">Kiosk screen: start limit %1$s within %2$s s reached</string>
+    <string name="km_ki_alias_offen">Home screen alias still active after ending the kiosk – kiosk screen stays open</string>
     <!-- F-Rufumleitung (1.1.0): call forwarding watchdog -->
     <string name="km_rf_an_gesperrt">Call forwarding switched on for SIM slot %1$s while the device was locked</string>
     <string name="km_rf_an">Call forwarding switched on for SIM slot %1$s</string>

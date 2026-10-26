@@ -8,6 +8,18 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.8 (Befunde Emulator-Feature-Test 8 – Rückschritt aus 1.1.7 behoben)
+
+- Kiosk: „Home“ im Kiosk führt wieder in die Kiosk-Fläche, die bedienbar bleibt. 1.1.7 hatte hier eine Endlosschleife
+  eingeführt (der Startbildschirm-Alias schloss sich sofort, Android startete ihn sofort neu; nur ein Neustart half) –
+  **1.1.7 nicht verwenden.** Die Kiosk-Fläche ist jetzt selbst der Startbildschirm, genau eine; sie schließt sich beim
+  Beenden erst, wenn der Bildschirm-Lock aufgehoben und der Startbildschirm zurückgegeben ist.
+- Kiosk: eine Bremse erkennt, wenn die Kiosk-Fläche in kurzer Folge immer wieder neu startet, beendet den Kiosk sicher
+  und meldet es; der Wachhund zählt Prozessstarts früher.
+- Kiosk: der Knopf „Notruf“ öffnet die Notruf-Wahl des Systems mit 112 (bis 1.1.7 fing Android den Start der
+  Telefon-App im Kiosk ab: „Phone is not available right now“). Nur die Notruf-Wahl ist im Kiosk freigegeben, nicht die
+  Telefon-App.
+
 ## Neu in 1.1.7 (Befund Emulator-Feature-Test 7)
 
 - Kiosk beenden: Vigil hebt den Bildschirm-Lock zuerst wirklich auf und schließt die Kiosk-Fläche erst danach – nach

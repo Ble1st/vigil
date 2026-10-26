@@ -1,12 +1,14 @@
 package de.ble1st.vigil
 
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.util.Log
 import android.widget.Toast
@@ -76,6 +78,15 @@ class Kioskanheftung(
  * ([spaeter] = Handler): [loesen] (`stopLockTask()`) wird höchstens dreimal angefordert; erst bei „frei“ kommt
  * [schliessen] (`finish()`), sonst [gescheitert] – die Fläche bleibt dann offen, nie ein gesperrtes Gerät ohne
  * Kiosk-Fläche. Ein laufender Schluss wird nicht doppelt begonnen; nach einem Scheitern darf neu begonnen werden.
+ *
+ * **U-B1 (Emulator-Feature-Test 8, 1.1.8): und erst, wenn der Startbildschirm-Alias aus ist.** Die Fläche ist im Kiosk
+ * selbst der Startbildschirm; beendet sie sich, solange der Alias noch Startbildschirm ist, startet Android sie sofort
+ * neu (in 1.1.7 die Endlosschleife). Nach „frei“ wartet der Schluss deshalb, bis [startbildschirm] `false` liest (der
+ * Pfad nimmt den Alias gleich nach „frei“ zurück); steht er noch, stößt er einmal [aufraeumen] an (K-03: Kiosk aus,
+ * Alias verwaist). Gewartet wird erst [ALIAS_SCHNELL] Schritte im [Sperrende.TAKT_MS]-Takt, dann im
+ * [ALIAS_LANGSAM_MS]-Takt bis [ALIAS_SCHRITTE] (≈ 30 s – beim Prozessstart kann der Strang so lange belegt sein);
+ * wird es nichts, bleibt die Fläche offen ([gescheitert] mit [ALIAS_AKTIV]). Geschlossen wird nur, wenn **beides**
+ * gilt: Lock Task frei und Alias aus.
  */
 class Kioskschluss(
     private val gesperrt: () -> Boolean?,
@@ -83,6 +94,8 @@ class Kioskschluss(
     private val spaeter: (Long, () -> Unit) -> Unit,
     private val schliessen: () -> Unit,
     private val gescheitert: (String) -> Unit,
+    private val startbildschirm: () -> Boolean? = { false },
+    private val aufraeumen: () -> Unit = {},
 ) {
     /** Ein Schluss läuft (zwischen [beginnen] und „gelöst“ bzw. „gescheitert“). */
     var laeuft: Boolean = false
@@ -102,15 +115,47 @@ class Kioskschluss(
     private fun weiter(ende: Sperrende) {
         when (val l = ende.schritt()) {
             Sperrende.Lage.Warten -> spaeter(Sperrende.TAKT_MS) { weiter(ende) }
-            is Sperrende.Lage.Geloest -> {
-                laeuft = false
-                schliessen()
-            }
+            is Sperrende.Lage.Geloest -> startbildschirmFrei(0)
             is Sperrende.Lage.Gescheitert -> {
                 laeuft = false
                 gescheitert(l.grund)
             }
         }
+    }
+
+    /** U-B1: schließen erst, wenn der Alias aus ist (und der Lock Task weiter frei). */
+    private fun startbildschirmFrei(schritt: Int) {
+        val frei = runCatching(gesperrt).getOrNull() == false
+        val aliasAus = runCatching(startbildschirm).getOrNull() == false
+        when {
+            frei && aliasAus -> {
+                laeuft = false
+                schliessen()
+            }
+            schritt >= ALIAS_SCHRITTE -> {
+                laeuft = false
+                gescheitert(if (frei) ALIAS_AKTIV else Sperrende.NOCH_GESPERRT)
+            }
+            else -> {
+                if (schritt == 0 && !aliasAus) runCatching(aufraeumen)
+                val ms = if (schritt < ALIAS_SCHNELL) Sperrende.TAKT_MS else ALIAS_LANGSAM_MS
+                spaeter(ms) { startbildschirmFrei(schritt + 1) }
+            }
+        }
+    }
+
+    companion object {
+        /** U-B1: so viele Schritte im schnellen Takt ([Sperrende.TAKT_MS], ≈ 1 s), danach langsam. */
+        const val ALIAS_SCHNELL: Int = 20
+
+        /** U-B1: der langsame Takt des Wartens auf den Alias. */
+        const val ALIAS_LANGSAM_MS: Long = 250L
+
+        /** U-B1: höchstens so viele Schritte (≈ 1 s + 116 × 0,25 s ≈ 30 s). */
+        const val ALIAS_SCHRITTE: Int = 136
+
+        /** U-B1: Grund, wenn der Alias nach dem Beenden nicht zurückgenommen wurde – die Fläche bleibt offen. */
+        const val ALIAS_AKTIV: String = "Startbildschirm-Alias noch aktiv"
     }
 }
 
@@ -124,10 +169,11 @@ class Kioskschluss(
  * Activity sofort wieder (`Kioskbetrieb.austritt`). Der Startbildschirm-Alias `KioskStartAlias` zeigt auf sie und ist
  * nur aktiviert, solange der Kiosk läuft (`:geraet/LockTask`).
  *
- * **Notruf:** der Knopf öffnet die System-Telefon-App mit 112 (`ACTION_DIAL`, keine Berechtigung; AOSP
- * `LockTaskController.isEmergencyCallTask` lässt die System-Telefon-App im Lock Task zu [Wissen]); der Sperrbildschirm
- * mit seiner Notruf-Taste bleibt in jeder Strenge erhalten (`LOCK_TASK_FEATURE_KEYGUARD`). Nichts hier sperrt den
- * Notruf-Weg.
+ * **Notruf:** der Knopf öffnet die Notruf-Wahl des Systems mit 112 (U-B2, 1.1.8: `ACTION_DIAL_EMERGENCY` an die
+ * System-App dafür, keine Berechtigung; ihr Paket steht in der Lock-Task-Freigabeliste, siehe `:geraet/LockTask`).
+ * Bis 1.1.7 öffnete er die System-Telefon-App (`ACTION_DIAL`) – im Lock Task fing Android das ab („Phone is not
+ * available right now“, Feature-Test 8). Der Sperrbildschirm mit seiner Notruf-Taste bleibt in jeder Strenge erhalten
+ * (`LOCK_TASK_FEATURE_KEYGUARD`). Nichts hier sperrt den Notruf-Weg.
  *
  * **K-02/K-03:** Ein Lesefehler des Zustands schließt die Fläche nie (siehe [Kioskanheftung]); er wird mit kurzem
  * Backoff wiederholt, erst danach als Ausfall gemeldet. Ist der Kiosk gelesen **aus**, schließt sich die Activity und
@@ -137,10 +183,21 @@ class Kioskschluss(
  * Fläche über [flaecheLoesen], `stopLockTask()` zu rufen, und wartet auf `LOCK_TASK_MODE_NONE`, ehe er Alias und
  * Freigabeliste anfasst (`kern/aenderung/Kioskpfad`); die Fläche bleibt dabei vorn, Android räumt keine Aufgabe ab und
  * startet keinen Startbildschirm in den noch gesperrten Zustand (bis 1.1.6: „App is not available“, LOCKED bis „OK“).
- * Geschlossen wird nur über [Kioskschluss] – bei „frei“. **Home im Kiosk** startet den Alias; der zeigt keine eigene
- * Fläche, sondern holt diese hier nach vorn und schließt sich ([alsStartbildschirm]) – so liegt im Lock Task nur
- * **eine** Kiosk-Aufgabe, und `stopLockTask()` der Fläche hebt ihn ohne Abräumen auf (bis 1.1.6 lag der Alias als
- * zweite gesperrte Aufgabe obenauf).
+ * Geschlossen wird nur über [Kioskschluss] – bei „frei“.
+ *
+ * **U-B1 (Emulator-Feature-Test 8, 1.1.8) – Rückschritt aus 1.1.7 behoben: die Fläche ist selbst der
+ * Startbildschirm.** 1.1.7 ließ den Alias nach „Home“ die Fläche nach vorn holen und sich sofort schließen (`finish()`
+ * in `onCreate`). Eine beendete Startbildschirm-Activity startet Android aber sofort neu, und der Start der Fläche aus
+ * dem Alias landete bei ihm selbst (gleiche Ziel-Activity, `singleTask`, obenauf ⇒ `onNewIntent`) – eine
+ * Endlosschleife, ≈ 28 Starts je Sekunde, Fläche unbedienbar, Vigil alle ≈ 7 s vom System getötet. Jetzt gilt: es gibt
+ * **genau eine** Kiosk-Fläche, und solange der Alias aktiv ist, ist sie die Startbildschirm-Activity selbst. [zeigen]
+ * startet sie dann wie ein Startbildschirm ([zeigenIntent]: `ACTION_MAIN` + `CATEGORY_HOME`, nur im eigenen Paket, ohne
+ * Komponente – Android führt sie damit als Startbildschirm in der Startbildschirm-Aufgabe); „Home“ trifft dieselbe
+ * Instanz (`singleTask`, `onNewIntent`, keine neue Activity, keine zweite gesperrte Aufgabe), und sie schließt sich
+ * nie, solange der Kiosk aktiv ist – beim Beenden erst nach „frei“ **und** wenn der Alias aus ist ([Kioskschluss]),
+ * sonst startete Android sie sofort neu. Danach zeigt Android den echten Launcher (Lock Task schon frei, kein
+ * `BlockedAppActivity`). Als Bremse zählt `Kioskbetrieb.flaecheGestartet` jede neue Instanz
+ * (`kern/automatik/Startschleife`); eine Schleife löst den Kiosk über den Notausgang.
  */
 class KioskActivity : FragmentActivity() {
     private lateinit var anheftung: Kioskanheftung
@@ -156,16 +213,13 @@ class KioskActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Fensterregeln.anwenden(this)
         super.onCreate(savedInstanceState)
-        if (alsStartbildschirm()) {
-            // T-B1: Home im Kiosk (bzw. Startbildschirm nach dem Neustart) – die eine Fläche zeigen, der Alias geht.
-            runCatching { startActivity(intent(this)) }
-                .onFailure { Log.w(TAG, "Kiosk-Alias: ${it.javaClass.simpleName}") }
-            finish()
-            return
-        }
+        // U-B1 (1.1.8): auch als Startbildschirm-Alias die eine Fläche – nie weiterleiten und schließen (das war die
+        // Endlosschleife von 1.1.7). Jede neue Instanz zählt für die Bremse gegen Startschleifen.
         flaeche = WeakReference(this)
-        enableEdgeToEdge()
         val dienste = (application as VigilApplication).dienste
+        Log.i(TAG, "Kiosk-Bildschirm: neu (${if (alsStartbildschirm()) "Startbildschirm" else "aus Vigil"})")
+        dienste.kiosk.flaecheGestartet(SystemClock.elapsedRealtime())
+        enableEdgeToEdge()
         anheftung = Kioskanheftung(
             erlaubt = { LockTask.erlaubt(this) },
             imLockTask = ::imLockTask,
@@ -195,9 +249,20 @@ class KioskActivity : FragmentActivity() {
         super.onDestroy()
     }
 
-    /** T-B1: als `KioskStartAlias` gestartet (Home)? Dann nur die eine Fläche nach vorn holen, keine zweite Aufgabe. */
-    private fun alsStartbildschirm(): Boolean =
-        componentName?.className == LockTask.ALIAS || intent?.component?.className == LockTask.ALIAS
+    /** Als `KioskStartAlias` bzw. mit dem Startbildschirm-Intent gestartet (nur für das Log)? */
+    private fun alsStartbildschirm(i: Intent? = intent): Boolean =
+        componentName?.className == LockTask.ALIAS || i?.component?.className == LockTask.ALIAS ||
+            i?.hasCategory(Intent.CATEGORY_HOME) == true
+
+    /**
+     * U-B1 (1.1.8): „Home“ im Kiosk und jedes Zeigen aus dem Prozess treffen **diese** Instanz (`singleTask`) – keine
+     * neue Activity, kein `finish()`. `onResume` danach liest den Zustand wie immer (hält bzw. heftet wieder an).
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Log.i(TAG, "Kiosk-Bildschirm: neuer Intent (${if (alsStartbildschirm(intent)) "Home" else "aus Vigil"})")
+    }
 
     override fun onResume() {
         super.onResume()
@@ -236,16 +301,19 @@ class KioskActivity : FragmentActivity() {
         Log.i(TAG, "Kiosk-Bildschirm: $a")
         val dienste = (application as VigilApplication).dienste
         when (a) {
-            // T-B1: erst wenn der Lock Task gelöst ist (Android schließt eine gesperrte Wurzel ohnehin nicht).
-            Anheftung.BEENDEN -> schliessenNachLoesen { startbildschirmAufraeumen(dienste) }
+            // T-B1: erst wenn der Lock Task gelöst ist (Android schließt eine gesperrte Wurzel ohnehin nicht);
+            // U-B1: und der Alias aus ist (ein verwaister Alias wird dabei aufgeräumt, K-03).
+            Anheftung.BEENDEN -> schliessenNachLoesen {}
             Anheftung.UNLESBAR -> dienste.strang.einreihen { dienste.kiosk.zustandUnlesbar() }
             else -> Unit
         }
     }
 
     /**
-     * T-B1: schließen erst bei `LOCK_TASK_MODE_NONE` ([Kioskschluss]); [nachher] läuft unmittelbar vor `finish()`.
-     * Bleibt der Lock Task gesperrt, bleibt die Fläche offen und es gibt einen Ausfall (das nächste `onResume` versucht
+     * T-B1: schließen erst bei `LOCK_TASK_MODE_NONE` ([Kioskschluss]); U-B1 (1.1.8): und erst, wenn der
+     * Startbildschirm-Alias aus ist (sonst startete Android die Fläche sofort neu); [nachher] läuft unmittelbar vor
+     * `finish()`. Steht der Alias noch, wird er einmal aufgeräumt (K-03, nur bei Kiosk aus). Bleibt der Lock Task
+     * gesperrt bzw. der Alias aktiv, bleibt die Fläche offen und es gibt einen Ausfall (das nächste `onResume` versucht
      * es erneut).
      */
     private fun schliessenNachLoesen(nachher: () -> Unit) {
@@ -262,9 +330,11 @@ class KioskActivity : FragmentActivity() {
                 }
             },
             gescheitert = { grund ->
-                Log.w(TAG, "Kiosk-Bildschirm: Lock Task nicht gelöst ($grund) – Fläche bleibt offen")
-                dienste.strang.einreihen { dienste.kiosk.sperreNichtGeloest() }
+                Log.w(TAG, "Kiosk-Bildschirm: nicht geschlossen ($grund) – Fläche bleibt offen")
+                dienste.strang.einreihen { dienste.kiosk.schlussGescheitert(grund) }
             },
+            startbildschirm = { LockTask.startbildschirmAn(this) },
+            aufraeumen = { startbildschirmAufraeumen(dienste) },
         ).also { it.beginnen() }
     }
 
@@ -302,12 +372,16 @@ class KioskActivity : FragmentActivity() {
         Toast.makeText(this, R.string.kiosk_beendet, Toast.LENGTH_SHORT).show()
     }
 
-    /** Notruf-Weg: System-Telefon-App mit 112; ohne sie die Standard-Wahl. Nie blockiert, keine PIN. */
+    /**
+     * Notruf-Weg, nie blockiert, keine PIN. **U-B2 (1.1.8):** zuerst die Notruf-Wahl des Systems mit 112
+     * ([notrufIntents]; ihr Paket steht in der Freigabeliste, `:geraet/LockTask.notrufPaket`), erst ohne sie die
+     * System-Telefon-App bzw. die Standard-Wahl (bis 1.1.7 der einzige Weg – im Lock Task von Android abgefangen,
+     * „Phone is not available right now“). Startet nichts, sagt ein Hinweis: Notruf über den Sperrbildschirm.
+     */
     private fun notruf() {
-        val wahl = Intent(Intent.ACTION_DIAL, Uri.parse(NOTRUF)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val system = runCatching { getSystemService(TelecomManager::class.java).systemDialerPackage }.getOrNull()
-        val gestartet = runCatching { startActivity(Intent(wahl).apply { system?.let(::setPackage) }) }.isSuccess ||
-            runCatching { startActivity(wahl) }.isSuccess
+        val gestartet = notrufIntents(this).any { i ->
+            runCatching { startActivity(i) }.onFailure { Log.w(TAG, "Notruf: ${it.javaClass.simpleName}") }.isSuccess
+        }
         if (!gestartet) Toast.makeText(this, R.string.kiosk_notruf_sperrbildschirm, Toast.LENGTH_LONG).show()
     }
 
@@ -322,7 +396,10 @@ class KioskActivity : FragmentActivity() {
         private const val TAG = "Vigil"
         private const val NOTRUF = "tel:112"
 
-        /** T-B1: die lebende Kiosk-Fläche dieses Prozesses (singleTask: höchstens eine; nie der Alias). */
+        /**
+         * T-B1: die lebende Kiosk-Fläche dieses Prozesses (singleTask: höchstens eine; U-B1: als Startbildschirm ist es
+         * dieselbe Instanz).
+         */
         @Volatile
         private var flaeche: WeakReference<KioskActivity>? = null
 
@@ -350,9 +427,65 @@ class KioskActivity : FragmentActivity() {
         private const val LESE_VERSUCHE = 3
         private const val LESE_WARTE_MS = 500L
 
-        /** Start aus dem Prozess (Pfad, Reaktion, Kachel, Boot, Austritt): eigener Task, ganz nach vorn. */
+        /**
+         * Start aus dem Prozess **ohne** aktiven Startbildschirm-Alias (Kiosk aus, oder der Alias ließ sich nicht
+         * setzen): eigener Task, ganz nach vorn. Mit Alias nimmt [zeigenIntent] den Startbildschirm-Intent.
+         */
         fun intent(context: Context): Intent = Intent(context, KioskActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /**
+         * **U-B1 (1.1.8):** der Startbildschirm-Intent der Kiosk-Fläche – `ACTION_MAIN` + nur `CATEGORY_HOME`, **ohne**
+         * Komponente, aber auf das eigene Paket beschränkt (löst nur den Alias auf, nie den Launcher). Ohne Komponente
+         * führt Android die Activity als Startbildschirm (Aufgabe `type=home`, AOSP `ActivityRecord.setActivityType`
+         * [Wissen]): dieselbe Aufgabe, in die auch „Home“ führt – die Fläche ist so genau **eine** Activity, und
+         * „Home“ trifft sie mit `onNewIntent`. Mit Komponente wäre sie eine gewöhnliche Aufgabe und „Home“ legte eine
+         * zweite an (1.1.6) – die dann beim Beenden abgeräumt würde (T-B1).
+         */
+        fun startbildschirmIntent(context: Context): Intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setPackage(context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /**
+         * U-B1: der Intent, mit dem Vigil die Kiosk-Fläche zeigt (Pfad, Reaktion, Kachel, Boot, Austritt): bei aktivem
+         * Startbildschirm-Alias [startbildschirmIntent], sonst [intent].
+         */
+        fun zeigenIntent(context: Context): Intent =
+            if (LockTask.startbildschirmAn(context) == true) startbildschirmIntent(context) else intent(context)
+
+        /**
+         * U-B1: die Kiosk-Fläche zeigen ([zeigenIntent]); findet Android den Alias nicht (eben zurückgenommen), die
+         * Fläche direkt ([intent]) – sie liest dann „aus“ und schließt sich.
+         */
+        fun zeigen(context: Context) {
+            val i = zeigenIntent(context)
+            try {
+                context.startActivity(i)
+            } catch (e: ActivityNotFoundException) {
+                if (i.component != null) throw e
+                Log.w(TAG, "Kiosk-Bildschirm: Startbildschirm-Alias nicht auffindbar – Fläche direkt")
+                context.startActivity(intent(context))
+            }
+        }
+
+        /**
+         * **U-B2 (1.1.8):** die Notruf-Wege des Knopfs in dieser Reihenfolge – die Notruf-Wahl des Systems mit 112
+         * (`LockTask.notrufWahl`; im Kiosk freigegeben), dann die System-Telefon-App mit 112, dann die Standard-Wahl
+         * (beide im Lock Task gesperrt, außerhalb des Kiosks aber der gewohnte Weg). Jeder in einem eigenen Task.
+         */
+        fun notrufIntents(context: Context): List<Intent> {
+            val wahl = Intent(Intent.ACTION_DIAL, Uri.parse(NOTRUF)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val system = runCatching { context.getSystemService(TelecomManager::class.java)?.systemDialerPackage }
+                .getOrNull()
+            return listOfNotNull(
+                LockTask.notrufWahl(context, NOTRUF_NUMMER)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                system?.let { Intent(wahl).setPackage(it) },
+                wahl,
+            )
+        }
+
+        private const val NOTRUF_NUMMER = "112"
     }
 }

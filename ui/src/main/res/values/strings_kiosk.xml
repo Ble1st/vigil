@@ -41,7 +41,7 @@
     <string name="kf_aktiv">Kiosk aktiv – %1$s</string>
     <string name="kf_aktiv_unbekannt">Kiosk aktiv</string>
     <string name="kf_notruf">Notruf</string>
-    <string name="kf_notruf_text">Öffnet die Telefon-App mit 112. Notruf geht außerdem immer über den Sperrbildschirm (Taste „Notruf“).</string>
+    <string name="kf_notruf_text">Öffnet die Notruf-Wahl mit 112. Notruf geht außerdem immer über den Sperrbildschirm (Taste „Notruf“).</string>
     <string name="kf_zurueck">Zurück ist im Kiosk gesperrt. Beenden nur mit PIN oder Code.</string>
     <string name="kf_fehler_verweigert">Beenden nicht möglich: Vigil hat die Änderung abgelehnt. Prüfe PIN oder Code und versuche es erneut.</string>
     <string name="kf_fehler_abgebrochen">Beenden nicht möglich: Der Zustand war nicht lesbar oder nicht schreibbar. Der Kiosk bleibt aktiv.</string>

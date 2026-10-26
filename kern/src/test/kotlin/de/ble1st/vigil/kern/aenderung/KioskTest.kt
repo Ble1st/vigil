@@ -4,6 +4,7 @@ import de.ble1st.vigil.kern.automatik.Besitzer
 import de.ble1st.vigil.kern.automatik.Kiosk
 import de.ble1st.vigil.kern.automatik.Kioskanlass
 import de.ble1st.vigil.kern.automatik.Kioskstand
+import de.ble1st.vigil.kern.automatik.Startschleife
 import de.ble1st.vigil.kern.automatik.Wachhund
 import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.modell.Auftrag
@@ -303,6 +304,26 @@ class KioskTest {
         assertTrue(w.pfad.kiosk.austrittQuittieren())
         // Zweiter Aufruf: nichts mehr zu lösen.
         assertEquals(Kioskfortsetzung.Aus, w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, "x"))
+    }
+
+    @Test
+    fun `U-B1 Startschleife - derselbe Notausgang, das Protokoll nennt die Art ehrlich`() {
+        val w = welt(notruf = true)
+        w.ausfuehren(ein(KioskStrenge.STANDARD))
+        val grund = Startschleife.grund()
+        val f = w.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(w.fakten) }, grund, Kioskpfad.STARTSCHLEIFE)
+        assertEquals(Kioskfortsetzung.Geloest(grund), f)
+        assertFalse(w.kioskablage.stand.aktiv)
+        assertFalse(w.kioskgeraet.freigegeben)
+        assertFalse(w.kioskgeraet.startbildschirm)
+        assertTrue(w.protokoll.zeilen.any { it.text == "Kiosk gelöst (Startschleife): $grund" })
+        assertTrue(w.protokoll.zeilen.none { "Absturzschleife" in it.text })
+        assertTrue(w.pfad.kiosk.austrittQuittieren())
+        // Die Absturzschleife bleibt beim alten Wortlaut (Vorgabe der Art).
+        val v = welt(notruf = true)
+        v.ausfuehren(ein(KioskStrenge.STANDARD))
+        v.pfad.kiosk.absturzschleifeLoesen({ checkNotNull(v.fakten) }, "x")
+        assertTrue(v.protokoll.zeilen.any { it.text == "Kiosk gelöst (Absturzschleife): x" })
     }
 
     @Test

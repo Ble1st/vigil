@@ -265,6 +265,11 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "{}, {}. Auslösung im Boot" to R.string.km_ki_ausloesung,
     "Absturzschleife erkannt, aber {}" to R.string.km_ki_absturz_aber,
     "Absturzschleife erkannt, Kiosk war schon aus" to R.string.km_ki_absturz_aus,
+    // U-B1 (Feature-Test 8, 1.1.8): Bremse gegen Startschleifen der Kiosk-Fläche, Alias nach dem Beenden noch aktiv.
+    "Startschleife erkannt, aber {}" to R.string.km_ki_start_aber,
+    "Startschleife erkannt, Kiosk war schon aus" to R.string.km_ki_start_aus,
+    "Kiosk-Bildschirm: Startgrenze {} in {} s erreicht" to R.string.km_ki_startgrenze,
+    "Startbildschirm-Alias nach dem Beenden noch aktiv – Kiosk-Bildschirm bleibt offen" to R.string.km_ki_alias_offen,
     "{} Nutzer auf dem Gerät" to R.string.km_nu_auf_geraet,
     "Nutzeranzahl nicht lesbar" to R.string.km_nu_anzahl_unlesbar,
     "wieder in Ordnung" to R.string.km_wieder_ok,
@@ -766,6 +771,7 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Wachhund" to R.string.km_bn_kiosk_wachhund_anlass,
     "Dienststart" to R.string.km_bn_dienststart,
     "Absturzschleife" to R.string.km_bn_absturzschleife,
+    "Startschleife" to R.string.km_bn_startschleife,
     "Das System startet mit einem anderen Boot-Schlüssel als bei der Einrichtung. Das passiert bei " +
         "einem fremden Betriebssystem oder entsperrtem " +
         "Bootloader, nie durch ein normales Update." to R.string.km_bn_bi_schluessel_text,

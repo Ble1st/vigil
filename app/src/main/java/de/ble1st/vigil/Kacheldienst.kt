@@ -51,9 +51,13 @@ class Kacheldienst(private val d: Dienste, private val app: Context) : Kachelbed
 
     override fun entschaerfen(art: Kachelart): Intent = KachelEntschaerfenActivity.intent(app, art)
 
-    /** M6: Kiosk über die Kachel eingeschaltet ⇒ der Kiosk-Bildschirm öffnet (er heftet an). */
+    /**
+     * M6: Kiosk über die Kachel eingeschaltet ⇒ der Kiosk-Bildschirm öffnet (er heftet an). U-B1 (1.1.8): als
+     * Startbildschirm, sobald der Alias aktiv ist (`KioskActivity.zeigenIntent`) – dieselbe eine Fläche wie nach
+     * „Home“.
+     */
     override fun nachVerschaerfen(art: Kachelart): Intent? =
-        if (art == Kachelart.KIOSK) KioskActivity.intent(app) else null
+        if (art == Kachelart.KIOSK) KioskActivity.zeigenIntent(app) else null
 
     /** Leihnutzer-Kachel: die Seite „Leihnutzer“ (Meldeziel), dort Start mit PIN; P-B1 (1.1.6): Launcher-Form. */
     override fun leihnutzer(): Intent = MainActivity.intent(app, Meldeziel.LEIHNUTZER)

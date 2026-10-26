@@ -7,7 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import de.ble1st.vigil.kern.automatik.Kioskgeraet
@@ -18,24 +20,41 @@ import de.ble1st.vigil.kern.modell.KioskStrenge
 /**
  * **Lock Task des Vigil-Kiosks** (M6, Inventur #46, Warden `SentinelManager.prepareEngage`/`claimHome`/
  * `releaseDevicePolicies`, `SentinelTriggerProfile`): die **einzige** Stelle für `setLockTaskPackages`,
- * `setLockTaskFeatures` und den Startbildschirm-Alias (Konsist). Freigabeliste ist **nur Vigil** (E-12, kein
- * Fremd-App-Kiosk). Aufgerufen nur vom Änderungspfad (`kern/aenderung/Kioskpfad`) auf dem Strang, nie auf dem
- * Hauptfaden.
+ * `setLockTaskFeatures` und den Startbildschirm-Alias (Konsist). Freigabeliste ist **Vigil** (E-12, kein
+ * Fremd-App-Kiosk) und – nur für den Notruf-Knopf der Kiosk-Fläche – die **Notruf-Wahl des Systems**
+ * ([notrufPaket], U-B2 unten). Aufgerufen nur vom Änderungspfad (`kern/aenderung/Kioskpfad`) auf dem Strang, nie auf
+ * dem Hauptfaden.
  *
- * **Notruf (Invariante „Notruf nie blockieren“).** Android lässt im Lock Task den Notruf ausdrücklich zu: AOSP
- * `LockTaskController.isEmergencyCallTask` nimmt den Notruf-Wähler (`com.android.phone/.EmergencyDialer`, wie ihn der
- * Sperrbildschirm öffnet), `ACTION_CALL_EMERGENCY` und die System-Telefon-App von der Lock-Task-Sperre aus [Wissen,
- * AOSP `services/core/java/com/android/server/wm/LockTaskController.java`; am Core-M6 vom Nutzer zu prüfen, L2C].
- * Deshalb setzt **jede** Strenge [DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD]: Ohne dieses Merkmal schaltet der
- * Lock Task den Sperrbildschirm ab – und mit ihm dessen Taste „Notruf“; mit ihm bleibt die Displaysperre (samt
- * Notruf-Taste) im Kiosk erhalten, und das Gerät ist im Kiosk nicht ohne Displaysperre bedienbar. Dazu zeigt die
- * Kiosk-Fläche einen eigenen Notruf-Knopf (Telefon-App mit 112). Die Merkmale je Strenge:
+ * **Notruf (Invariante „Notruf nie blockieren“).** Jede Strenge setzt [DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD]:
+ * Ohne dieses Merkmal schaltet der Lock Task den Sperrbildschirm ab – und mit ihm dessen Taste „Notruf“; mit ihm bleibt
+ * die Displaysperre (samt Notruf-Taste) im Kiosk erhalten, und das Gerät ist im Kiosk nicht ohne Displaysperre
+ * bedienbar. Dazu zeigt die Kiosk-Fläche einen eigenen Notruf-Knopf.
+ *
+ * **U-B2 (Emulator-Feature-Test 8, 1.1.8): der Notruf-Knopf öffnet die Notruf-Wahl, und sie steht in der
+ * Freigabeliste.** Bis 1.1.7 öffnete er die System-Telefon-App (`ACTION_DIAL tel:112`) im Vertrauen darauf, dass AOSP
+ * `LockTaskController.isEmergencyCallTask` sie im Lock Task zulässt [Wissen]. Am Emulator (API 35) fing Android den
+ * Start ab: im gesperrten Zustand prüft es jede Activity vorab gegen die Freigabeliste (`ActivityStartInterceptor` →
+ * `LockTaskController.isActivityAllowed`, ein nicht freigegebenes Paket wird durch `BlockedAppActivity` ersetzt –
+ * „Phone is not available right now“); die Ausnahme für Notrufe greift dort nicht [Wissen, am Emulator belegt].
+ * Jetzt öffnet der Knopf die Notruf-Wahl ([notrufWahl] = `Intent.ACTION_DIAL_EMERGENCY`, auf AOSP/Pixel
+ * `com.android.phone/.EmergencyDialer`, dieselbe wie die Notruf-Taste des Sperrbildschirms – sie wählt nur
+ * Notrufnummern) und **nur deren Paket** kommt in die Freigabeliste ([notrufPaket]: eine System-App, nie Vigil); die
+ * normale Telefon-App (`com.google.android.dialer`) bleibt gesperrt. Grenze (ehrlich): liegt die Notruf-Wahl bei einem
+ * Hersteller in der Telefon-App selbst, ist im Kiosk diese eine App erreichbar – „Notruf nie blockieren“ geht vor;
+ * andere Activities des Pakets der Notruf-Wahl (auf AOSP Anrufeinstellungen aus einer Mitteilung, nur in STANDARD und
+ * SCHNELL mit Mitteilungen) können sich im Kiosk öffnen, andere Apps nicht. Der Anrufbildschirm während eines echten
+ * Notrufs (Telefon-App) ist am Emulator nicht prüfbar (Core-M6, L2C).
+ *
+ * Die Merkmale je Strenge:
  *
  * * **STRENG** = `KEYGUARD`: nur, was der Notruf braucht (Sperrbildschirm mit Notruf-Taste); keine
- *   Benachrichtigungen, kein Ein/Aus-Menü, keine Home-/Übersicht-Taste, keine Statusleisten-Infos.
+ *   Benachrichtigungen, kein Ein/Aus-Menü, keine Home-/Übersicht-**Schaltfläche**, keine Statusleisten-Infos. Der
+ *   Startbildschirm-Alias ist auch hier aktiv (nach einem Neustart erscheint der Kiosk direkt) – eine Home-**Taste**
+ *   (Hardware, `input keyevent KEYCODE_HOME`, Bedienungshilfe) startet deshalb weiter den Startbildschirm, und der ist
+ *   die Kiosk-Fläche selbst (U-B1, `KioskActivity`): dieselbe Fläche, keine neue Activity, der Lock Task bleibt.
  * * **STANDARD** = `KEYGUARD`, `GLOBAL_ACTIONS`, `SYSTEM_INFO`, `NOTIFICATIONS`, `HOME`: wie Warden STANDARD plus
  *   Statusleisten-Infos; `NOTIFICATIONS` verlangt `HOME` (sonst `IllegalArgumentException`, Warden live belegt) –
- *   die Home-Taste führt nur zum Kiosk-Alias.
+ *   die Home-Taste führt nur zur Kiosk-Fläche (der Alias ist sie selbst).
  * * **SCHNELL** = STANDARD + `OVERVIEW`: die Übersicht zeigt nur freigegebene Tasks (= Vigil); `OVERVIEW` verlangt
  *   ebenfalls `HOME`.
  *
@@ -79,7 +98,9 @@ class LockTask(
         check(dpm.isDeviceOwnerApp(paket)) { "Vigil ist nicht Device Owner" }
         val soll = merkmale(strenge)
         vermerk(DevicePolicyIdentifiers.LOCK_TASK_POLICY)
-        dpm.setLockTaskPackages(admin, arrayOf(paket))
+        // U-B2 (1.1.8): Vigil und nur das Paket der Notruf-Wahl des Systems (die Telefon-App bleibt gesperrt, solange
+        // sie ein eigenes Paket ist – auf AOSP/Pixel immer).
+        dpm.setLockTaskPackages(admin, freigabeliste(paket, notrufPaket(app)))
         dpm.setLockTaskFeatures(admin, soll)
         // Rücklesen: ohne Freigabe würde startLockTask() nur das normale Anheften auslösen, das jeder lösen kann.
         check(dpm.isLockTaskPermitted(paket)) { "Lock Task nicht freigegeben" }
@@ -203,6 +224,57 @@ class LockTask(
          */
         fun erlaubt(context: Context): Boolean = runCatching {
             context.getSystemService(DevicePolicyManager::class.java).isLockTaskPermitted(context.packageName)
+        }.getOrDefault(false)
+
+        /**
+         * **U-B1 (1.1.8):** Ist der Startbildschirm-Alias gerade aktiv? `true`/`false`, `null` = nicht lesbar. Nur
+         * lesend (`PackageManager`, kein DPM, jeder Faden): die Kiosk-Fläche zeigt sich bei aktivem Alias als
+         * Startbildschirm und schließt sich erst, wenn er wieder aus ist (sonst startete Android sie sofort neu).
+         */
+        fun startbildschirmAn(context: Context): Boolean? = runCatching {
+            context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, ALIAS)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }.getOrNull()
+
+        /** `Intent.ACTION_DIAL_EMERGENCY` (System-API, daher als Text) – die Aktion der Notruf-Wahl. */
+        const val NOTRUF_WAHL: String = "android.intent.action.DIAL_EMERGENCY"
+
+        /**
+         * **U-B2 (1.1.8):** der Intent der Notruf-Wahl des Systems ([NOTRUF_WAHL], dieselbe Activity wie hinter der
+         * Notruf-Taste des Sperrbildschirms; sie wählt nur Notrufnummern), vorbelegt mit [nummer] und fest auf
+         * [notrufPaket] gerichtet – nie eine fremde App mit demselben Filter. `null` = keine System-Notruf-Wahl (dann
+         * nimmt die Kiosk-Fläche die Telefon-App bzw. verweist auf den Sperrbildschirm). Kein Recht nötig.
+         */
+        fun notrufWahl(context: Context, nummer: String?): Intent? {
+            val paket = notrufPaket(context) ?: return null
+            return Intent(NOTRUF_WAHL).setPackage(paket).apply {
+                if (nummer != null) data = Uri.fromParts("tel", nummer, null)
+            }
+        }
+
+        /**
+         * **U-B2 (1.1.8):** das Paket der Notruf-Wahl für die Freigabeliste – die erste Activity für [NOTRUF_WAHL] aus
+         * einer **System-App** (`MATCH_SYSTEM_ONLY` und Systemflagge; eine fremde App mit demselben Intent-Filter kommt
+         * nie hinein), nie Vigil selbst; auf AOSP/Pixel `com.android.phone` (`config_emergency_dialer_package`). `null`
+         * = keine gefunden (dann bleibt die Freigabeliste nur Vigil, der Notruf geht über den Sperrbildschirm).
+         * `QUERY_ALL_PACKAGES` bzw. `<queries>` im Manifest machen sie sichtbar.
+         */
+        fun notrufPaket(context: Context): String? {
+            val pm = context.packageManager
+            val kandidaten = runCatching {
+                pm.queryIntentActivities(Intent(NOTRUF_WAHL), PackageManager.MATCH_SYSTEM_ONLY)
+                    .mapNotNull { it.activityInfo?.packageName }
+            }.getOrDefault(emptyList())
+            return kandidaten.firstOrNull { it != context.packageName && systemApp(pm, it) }
+        }
+
+        /** U-B2: die Freigabeliste – Vigil zuerst, dazu [notruf] (falls vorhanden und nicht Vigil selbst). */
+        fun freigabeliste(paket: String, notruf: String?): Array<String> =
+            listOfNotNull(paket, notruf).distinct().toTypedArray()
+
+        private fun systemApp(pm: PackageManager, paket: String): Boolean = runCatching {
+            val flags = pm.getApplicationInfo(paket, 0).flags
+            flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         }.getOrDefault(false)
     }
 }

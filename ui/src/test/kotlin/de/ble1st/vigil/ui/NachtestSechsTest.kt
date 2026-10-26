@@ -659,6 +659,17 @@ internal object Laufzeitproben {
                 "Absturzschleife erkannt, aber Kiosk-Zustand nicht lesbar",
             ),
         ),
+        // U-B1 (Feature-Test 8, 1.1.8): dieselben Zeilen für die Startschleife der Kiosk-Fläche (Art als Wert).
+        Triple(
+            "../app/src/main/java/de/ble1st/vigil/Kioskbetrieb.kt",
+            "\"Kiosk nach \$art gelöst: \${ergebnis.grund}\"",
+            listOf(
+                "Kiosk nach Startschleife gelöst: Kiosk-Bildschirm: Startgrenze 10 in 10 s erreicht",
+                "Startschleife erkannt, aber Kiosk-Zustand nicht lesbar",
+                "Startschleife erkannt, Kiosk war schon aus",
+                "Absturzschleife erkannt, Kiosk war schon aus",
+            ),
+        ),
         Triple(
             "../app/src/main/java/de/ble1st/vigil/Nutzerbetrieb.kt", "\"\$it Nutzer auf dem Gerät\"",
             listOf("2 Nutzer auf dem Gerät", "Nutzeranzahl nicht lesbar")

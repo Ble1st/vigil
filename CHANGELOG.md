@@ -1,5 +1,111 @@
 # Änderungen
 
+## 1.1.8 – Rückschritt aus 1.1.7 behoben (U-B1, Home im Kiosk), Bremse gegen Startschleifen, Notruf-Wahl im Kiosk (U-B2) (versionCode 40) – 26.10.2026
+
+**Version 1.1.8 (versionCode 40; Update-Probe 1.1.8-probe, vc 41).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`
+„Feature-Test 8 (1.1.7, Bestätigung)“ (§2–§7 Läufe und Logcat, §11 Befunde U-B1/U-B2, §12 Übersicht; Logcat
+`emutest16/lc/u1-03.log`, `u1-loop-final.log`, `live-2.log`). Kein neuer Umfang. Jede Ursache im Code und im Logcat
+bestätigt; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 9 (Bestätigung) am Ende des
+Berichts („Umsetzung in 1.1.8“). **1.1.7 nicht freigeben.**
+
+### Befunde
+
+- **U-B1 „Home“ im aktiven Kiosk löste eine Endlosschleife aus (hoch, Funktion/Sicherheit/Stabilität) – ein
+  Rückschritt, den 1.1.7 selbst eingeführt hat.** Die Korrektur von T-B1 ließ den Startbildschirm-Alias
+  (`KioskStartAlias`) in `onCreate` die Kiosk-Fläche nach vorn holen und sich sofort schließen. **Ursache (im Code und
+  im Logcat bestätigt):** (1) Android startet eine beendete Startbildschirm-Activity sofort neu (der Startbildschirm
+  darf nie fehlen: „noMoreActivities“ → `START … HOME … KioskStartAlias … from uid 0`); (2) der Start der Fläche aus dem
+  Alias landete beim Alias selbst – gleiche Ziel-Activity, `singleTask`, obenauf ⇒ `START … KioskActivity … result
+  code=3` (an die oberste Instanz zugestellt, `wm_new_intent` auf den Alias), die echte Fläche kam nie nach vorn. Der
+  Alias schloss sich, Android startete ihn neu – ≈ 28 Starts je Sekunde, kein App-Fenster bedienbar, `system_server`
+  ≈ 96 % CPU, Android tötete Vigil alle ≈ 7 s (`rapidActivityLaunch`), „Exit kiosk“ und `kiosk_test aus` kamen nicht
+  an, nur ein Neustart half (im Test viermal). Dieselbe Schleife lief nach einem Neustart mit aktivem Kiosk an (der
+  Alias ist Startbildschirm) und endete dort nur zufällig nach ≈ 3 s. Die Robolectric-Tests von 1.1.7 bildeten das
+  Verhalten des Systems nicht nach – einer schrieb „der Alias schließt sich“ sogar als Erwartung fest. **Entscheidung:**
+  die Kiosk-Fläche ist selbst die Startbildschirm-Activity im Lock Task – genau **eine** Activity in **einer** Aufgabe
+  (Weg 3 des Auftrags; Weg 1 allein – der Alias zeigt die Fläche – ließe zwei gesperrte Aufgaben wie in 1.1.6, deren
+  Beenden T-B1 wieder öffnet; Weg 2 kann die zweite Aufgabe nicht sauber lösen, `stopLockTask` wirkt nur aus der
+  ersten, und deren Lösen räumt die Startbildschirm-Aufgabe ab, die Android sofort neu startet). **Fix:** (1) Der Alias
+  leitet nie mehr weiter und schließt sich nie, solange der Kiosk aktiv ist (`KioskActivity.onCreate`). (2) Vigil zeigt
+  die Fläche bei aktivem Alias als Startbildschirm (`KioskActivity.zeigen`/`zeigenIntent`: `ACTION_MAIN` + nur
+  `CATEGORY_HOME`, ohne Komponente, auf das eigene Paket beschränkt – Android führt sie dann als Startbildschirm in der
+  Startbildschirm-Aufgabe, `type=home`); Pfad, Reaktion, Kachel, Boot und Austritt nutzen das. „Home“ trifft so dieselbe
+  Instanz (`onNewIntent`), es entsteht keine neue Activity und keine zweite gesperrte Aufgabe; `stopLockTask()` der
+  Fläche löst den Lock Task, ohne etwas abzuräumen. Ohne aktiven Alias (Kiosk aus, Alias nicht setzbar) bleibt der
+  direkte Start. (3) **Schließen erst, wenn der Alias aus ist:** `Kioskschluss` wartet nach „frei“ zusätzlich, bis der
+  Alias zurückgenommen ist (der Pfad tut das gleich nach „frei“), stößt bei einem verwaisten Alias einmal das Aufräumen
+  an (K-03) und gibt nach ≈ 30 s auf – dann bleibt die Fläche offen mit dem Ausfall „Startbildschirm-Alias nach dem
+  Beenden noch aktiv – Kiosk-Bildschirm bleibt offen“ (en „Home screen alias still active after ending the kiosk – kiosk
+  screen stays open“); schlösse sie sich vorher, startete Android sie sofort neu. Danach zeigt Android den Launcher –
+  der Lock Task ist da schon frei, also kein „App is not available“ (T-B1 bleibt behoben). (4) `LOCK_TASK_FEATURE_HOME`
+  und STRENG geprüft: STRENG setzt kein `HOME` (die Home-**Schaltfläche** fehlt), der Alias ist aber auch dort
+  Startbildschirm (`addPersistentPreferredActivity`, für den Neustart) – eine Home-**Taste** (`input keyevent`,
+  Hardware, Bedienungshilfe) startet weiter den Startbildschirm, und der ist jetzt dieselbe Fläche. Die Prüftabelle von
+  1.1.7 (U-3 b „HOME ohne Wirkung“) war dafür falsch und ist in den neuen Prüfanweisungen korrigiert. **Tests:** app
+  `FeatureTestAchtHomeTest` (Robolectric mit nachgebildetem System: „Home“ stellt der lebenden Instanz zu, eine beendete
+  Startbildschirm-Activity startet Android bei aktivem Alias sofort neu – mit dem `onCreate` von 1.1.7 zählt die
+  Nachbildung 25 Starts statt einem, alle Tests rot; Home 1×/3×/5×/schnell, STRENG, Debug-Beenden und Beenden wie nach
+  „Exit kiosk“ nach Home, verwaister Alias; Eigenschaft über Folgen aus Home, Zurück, Zeigen, Prozess-Tod und
+  Neuaufbau, dann Beenden: nie mehr Starts als erlaubt, immer LOCKED, am Ende frei, Alias aus, kein Neustart),
+  `KioskschlussStartbildschirmTest` (schließen nie bei aktivem Alias, begrenzt, Eigenschaft), `FeatureTestAchtManifestTest`
+  (Fläche `singleTask`, leere Affinität, nicht exportiert, ohne Filter; Alias auf die Fläche, erbt `singleTask`, aus,
+  genau `MAIN`/`HOME`/`DEFAULT`, eingeschaltet der einzige Startbildschirm-Kandidat des Pakets); der Test von 1.1.7
+  „der Alias schließt sich“ ist umgekehrt (`FeatureTestSiebenKioskTest`).
+- **Schutz gegen solche Schleifen – warum der Wachhund nicht griff.** **Ursache (im Logcat bestätigt):** der Wachhund
+  (#47, K-06) zählt Prozessstarts erst, wenn der Strang das Signal `ANKER_GEBUNDEN` erreicht – hinter Startroutine und
+  Betriebsstart (Selbstgewährung, Abgleich, Wächterlauf), auf dem belasteten Emulator länger als die ≈ 7 s, die Android
+  Vigil in der Schleife leben ließ (der Prozess kam bis zum Wächter `DATENTRAEGER`, dann `am_kill … rapidActivityLaunch`):
+  kein einziger Zählschritt, keine Auslösung. **Fix:** (1) **Bremse gegen Startschleifen** (`kern/automatik/Startschleife`):
+  jede neue Instanz der Kiosk-Fläche wird im Hauptfaden gezählt (`Kioskbetrieb.flaecheGestartet` aus `onCreate`; „Home“
+  auf die bestehende Fläche zählt nicht); 10 neue Instanzen binnen 10 s lösen **einmal** den Notausgang aus – derselbe
+  wie bei der Absturzschleife (`Kioskpfad.absturzschleifeLoesen` mit der Art „Startschleife“: Lock Task über die Fläche
+  lösen, Alias aus, eigene Restriktionen zurück, Freigabeliste leer, Zustand aus), ehrlich gemeldet: Protokoll „Kiosk
+  gelöst (Startschleife): Kiosk-Bildschirm: Startgrenze 10 in 10 s erreicht“, Ausfall „Kiosk nach Startschleife gelöst:
+  …“ (en „Kiosk released after start loop: Kiosk screen: start limit 10 within 10 s reached“). Danach schweigt sie, bis
+  10 s lang keine neue Instanz kam. Kein Fehlalarm: neu erzeugt wird die Fläche nur beim Kiosk-Start, nach einem
+  Prozess-Tod und bei einem Konfigurationswechsel. (2) **Prozessstart früh zählen:** bei aktivem Kiosk zählt
+  `Dienste.startenAufStrang` den Prozessstart gleich nach der Startroutine und **vor** dem Betriebsstart
+  (`Kioskbetrieb.prozessstartFrueh`), einmal je Prozess; die spätere Ankerbindung zählt dann nicht doppelt („Wachhund:
+  Prozessstart schon früh gezählt“). Ohne Kiosk bleibt es beim Zählen über die Ankerbindung. **Grenze (ehrlich):** stirbt
+  der Prozess schon vor dem Ende der Startroutine (≈ 1,5 s), zählt auch das nicht – eine solche Schleife fängt die
+  Bremse nur, wenn sie über neue Instanzen der Fläche läuft. **Debug:** `startschleife_test [--ei anzahl 10]` (die echte
+  Schleife gibt es nicht mehr). **Tests:** kern `StartschleifeTest` (die Schleife von 1.1.7 nach 10 Starts in < 0,4 s
+  erkannt, genau einmal; Normalbetrieb nie; Ruhe macht wieder scharf; Eigenschaft über zufällige Abstände), `KioskTest`
+  (Notausgang mit der Art „Startschleife“, Protokoll ehrlich); app `FeatureTestAchtBremseTest` (10 neue Instanzen ⇒
+  Kiosk gelöst, Ausfall-Wortlaut; Abstand 1,2 s und viele Home-Intents ⇒ nie; früher Zählschritt einmal je Prozess,
+  Ankerbindung nicht doppelt, ohne Kiosk wie bisher; Reihenfolge im Dienststart).
+- **U-B2 Der Notruf-Knopf der Kiosk-Fläche öffnete im Emulator nur „Phone is not available right now“ (mittel,
+  Funktion, vorbestehend).** **Ursache (im Logcat bestätigt):** der Knopf öffnete die System-Telefon-App (`ACTION_DIAL
+  tel:112`, `com.google.android.dialer`) im Vertrauen darauf, dass AOSP `LockTaskController.isEmergencyCallTask` sie im
+  Lock Task zulässt [Wissen]; im gesperrten Zustand prüft Android aber jede Activity vorab gegen die Freigabeliste
+  (`ActivityStartInterceptor`, `isActivityAllowed`) und ersetzt ein nicht freigegebenes Paket durch `BlockedAppActivity`
+  – die Notruf-Ausnahme greift dort nicht. **Fix:** der Knopf öffnet zuerst die **Notruf-Wahl des Systems**
+  (`ACTION_DIAL_EMERGENCY`, vorbelegt mit 112, fest an das Paket gerichtet – dieselbe Activity wie hinter der
+  Notruf-Taste des Sperrbildschirms, auf AOSP/Pixel `com.android.phone/.EmergencyDialer`; sie wählt nur Notrufnummern),
+  und **nur deren Paket** kommt in die Lock-Task-Freigabeliste (`LockTask.notrufPaket`: erste System-Activity für die
+  Aktion, nur System-Apps, nie Vigil; `vorbereiten` setzt Vigil + dieses Paket). Die normale Telefon-App bleibt gesperrt
+  – auf AOSP/Pixel ist das trennbar. Erst ohne Notruf-Wahl fällt der Knopf auf die Telefon-App bzw. den Hinweis
+  „Notruf über den Sperrbildschirm“ zurück. Texte: „Öffnet die Notruf-Wahl mit 112 …“ / „Opens the emergency dialer with
+  112 …“, Hinweis „Notruf-Wahl nicht startbar – …“ / „Emergency dialer cannot be started – …“. **Grenzen (ehrlich):**
+  liegt die Notruf-Wahl bei einem Hersteller in der Telefon-App selbst, ist im Kiosk diese eine App erreichbar („Notruf
+  nie blockieren“ geht vor E-12); andere Activities des Pakets der Notruf-Wahl (auf AOSP etwa Anrufeinstellungen aus
+  einer Mitteilung – nur in STANDARD/SCHNELL, die Mitteilungen zeigen) können sich im Kiosk öffnen, andere Apps nicht;
+  der Anrufbildschirm während eines echten Notrufs (die Telefon-App startet ihn) ist am Emulator nicht prüfbar und nie
+  zu prüfen (Plan: Notrufpfad nie bedienen) – das bleibt L2C am echten Gerät (Core-M6). **Tests:** app
+  `FeatureTestAchtNotrufTest` (System-Notruf-Wahl zuerst, mit 112 und Paket; Freigabeliste Vigil + Notruf-Wahl, nie die
+  Telefon-App; eine fremde App mit demselben Filter nie; `vorbereiten` setzt die Liste und Vigil bleibt erlaubt).
+
+### Sprache, Rechte, Datenschutz, Manifest
+
+Neue Kern-Texte mit englischer Übersetzung (`Kernmuster`, `strings_kernmuster.xml`): `km_ki_startgrenze`,
+`km_ki_start_aber`, `km_ki_start_aus`, `km_ki_alias_offen`, `km_bn_startschleife`; geprüft von den Erzeuger-Proben
+(`NachtestSechsTest`, Quelltext-Literale und eine neue Wortlaut-Probe). Geänderte Oberflächentexte des Notruf-Knopfs
+(de/en). Kein neues Recht (die Notruf-Wahl braucht keins), kein Netzwerkcode, keine neuen Daten. **Manifest:** `:geraet`
+`<queries>` um `android.intent.action.DIAL_EMERGENCY` ergänzt (dokumentiert die Sichtbarkeit der Notruf-Wahl; Vigil hat
+ohnehin `QUERY_ALL_PACKAGES`); `KioskActivity`/`KioskStartAlias` unverändert (singleTask, leere Affinität, Alias
+standardmäßig aus) – das neue Verhalten kommt aus der Startform und dem Schluss, nicht aus dem Manifest. **Freigabeliste
+des Lock Task:** Vigil **und** die Notruf-Wahl des Systems (bis 1.1.7 nur Vigil).
+
 ## 1.1.7 – Befund Emulator-Feature-Test 7 26.10.2026 (T-B1) behoben, Kiosk-Ende erst nach gelöstem Lock Task (versionCode 39) – 26.10.2026
 
 **Version 1.1.7 (versionCode 39; Update-Probe 1.1.7-probe, vc 40).** Grundlage: `docs/GERAETETEST-EMULATOR-2026-10-25.md`

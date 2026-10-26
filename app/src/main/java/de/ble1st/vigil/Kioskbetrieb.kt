@@ -4,13 +4,16 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.kern.aenderung.Kioskfortsetzung
+import de.ble1st.vigil.kern.aenderung.Kioskpfad
 import de.ble1st.vigil.kern.automatik.Kiosk
+import de.ble1st.vigil.kern.automatik.Startschleife
 import de.ble1st.vigil.kern.automatik.Wachhund
 import de.ble1st.vigil.kern.ereignis.Befundart
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Signalleser
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * **Kiosk-Betrieb** (M6, Inventur #46–#48) über die [Dienste]: Kiosk-Bildschirm zeigen, nach Neustart bzw.
@@ -18,8 +21,18 @@ import de.ble1st.vigil.laufzeit.anker.Signalleser
  * `kern/aenderung/Kioskpfad`; hier nur Verdrahtung. Auf dem Strang aufrufen (außer [zeigen]).
  */
 class Kioskbetrieb(private val d: Dienste, private val app: Context) {
-    /** Den Kiosk-Bildschirm zeigen (Reaktion, Kachel, Boot, Austritt) – er heftet in `onResume` an. */
-    fun zeigen() = app.startActivity(KioskActivity.intent(app))
+    /** U-B1 (1.1.8): Bremse gegen Startschleifen der Kiosk-Fläche (neue Instanzen, Hauptfaden). */
+    private val startschleife = Startschleife()
+
+    /** U-B1 (1.1.8): der Prozessstart ist für den Wachhund schon gezählt (früh oder über die Ankerbindung). */
+    private val prozessGezaehlt = AtomicBoolean(false)
+
+    /**
+     * Den Kiosk-Bildschirm zeigen (Reaktion, Kachel, Boot, Austritt) – er heftet in `onResume` an. **U-B1 (1.1.8):**
+     * bei aktivem Startbildschirm-Alias als Startbildschirm (`KioskActivity.zeigen`): dieselbe eine Fläche, in die auch
+     * „Home“ führt.
+     */
+    fun zeigen() = KioskActivity.zeigen(app)
 
     /**
      * S-03: [zeigen] **und** abwarten, ob der Kiosk-Bildschirm wirklich in `onResume` kommt. `startActivity` aus dem
@@ -79,13 +92,46 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
         "Kiosk-Zustand nicht lesbar – Kiosk-Bildschirm bleibt offen".also { d.gesundheit.ausfall(Waechter.KIOSK, it) }
 
     /**
-     * **T-B1 (1.1.7):** Der Kiosk ist beendet, aber Android meldet auch nach den Wiederholungen ([Kioskschluss]) noch
-     * einen Lock Task – die Fläche bleibt offen (nie ein gesperrtes Gerät ohne Kiosk-Fläche); hier der Ausfall. Auf dem
-     * Strang aufrufen.
+     * Der Kiosk ist beendet, aber die Fläche darf sich nicht schließen ([Kioskschluss], [grund]) – sie bleibt offen;
+     * hier der Ausfall. Auf dem Strang aufrufen.
+     * * **T-B1 (1.1.7):** Android meldet auch nach den Wiederholungen noch einen Lock Task (nie ein gesperrtes Gerät
+     *   ohne Kiosk-Fläche).
+     * * **U-B1 (1.1.8):** der Lock Task ist frei, aber der Startbildschirm-Alias auch nach dem Warten und dem Aufräumen
+     *   (K-03) noch aktiv ([Kioskschluss.ALIAS_AKTIV]) – schlösse sich die Fläche, startete Android sie als
+     *   Startbildschirm sofort neu.
      */
-    fun sperreNichtGeloest() {
-        d.gesundheit.ausfall(Waechter.KIOSK, "Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen")
+    fun schlussGescheitert(grund: String) {
+        if (grund == Kioskschluss.ALIAS_AKTIV) {
+            d.gesundheit.ausfall(
+                Waechter.KIOSK,
+                "Startbildschirm-Alias nach dem Beenden noch aktiv – Kiosk-Bildschirm bleibt offen",
+            )
+        } else {
+            d.gesundheit.ausfall(
+                Waechter.KIOSK,
+                "Lock Task nach dem Beenden nicht gelöst – Kiosk-Bildschirm bleibt offen",
+            )
+        }
     }
+
+    /**
+     * **U-B1 (1.1.8): Bremse gegen Startschleifen.** Die [KioskActivity] meldet hier jede **neue** Instanz
+     * (`onCreate`, Hauptfaden, [laufMs] = `elapsedRealtime`; „Home“ auf die bestehende Fläche zählt nicht). Erreicht
+     * die Zahl binnen [Startschleife.FENSTER_MS] die [Startschleife.SCHWELLE], wird **einmal** der Notausgang auf dem
+     * Strang eingereiht ([startschleife]). Blockiert nie.
+     */
+    fun flaecheGestartet(laufMs: Long) {
+        if (!startschleife.melden(laufMs)) return
+        Log.w(TAG, "Kiosk-Bildschirm: Startschleife (${startschleife.anzahl} Starts im Fenster) – Notausgang")
+        d.strang.einreihen { Log.w(TAG, startschleife()) }
+    }
+
+    /**
+     * **U-B1 (1.1.8):** Notausgang nach einer Startschleife der Kiosk-Fläche – wie die Absturzschleife (K-06): der
+     * Kiosk wird kontrolliert gelöst (Lock Task frei, Alias aus, Zustand aus) und gemeldet; ist er schon aus, wird ein
+     * verwaister Alias aufgeräumt. Auf dem Strang aufrufen.
+     */
+    private fun startschleife(): String = schleife(Kioskpfad.STARTSCHLEIFE, Startschleife.grund())
 
     private fun aufgeraeumtMeldung(fehler: List<String>): String =
         if (fehler.isEmpty()) {
@@ -138,7 +184,8 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
         val text = "Wachhund: ${Wachhund.SCHWELLE} Prozessstarts in 60 s"
         return when {
             !w.ausgeloest -> "Wachhund: ${w.marken.size} Prozessstart(s) in 60 s"
-            stand.aktiv && w.eskaliert -> absturzschleife("$text, ${w.ausloesungen}. Auslösung im Boot")
+            stand.aktiv && w.eskaliert ->
+                schleife(Kioskpfad.ABSTURZSCHLEIFE, "$text, ${w.ausloesungen}. Auslösung im Boot")
             stand.aktiv -> {
                 d.gesundheit.ausfall(Waechter.KIOSK, "$text bei aktivem Kiosk")
                 "$text bei aktivem Kiosk – ${fortsetzen("Wachhund")}"
@@ -147,13 +194,34 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
         }
     }
 
-    /** K-06: Kiosk lösen und melden (Ausfall-Befund = Benachrichtigung über die Wächter-Gesundheit). */
-    private fun absturzschleife(grund: String): String {
-        val ergebnis = d.aenderungen.kiosk.absturzschleifeLoesen(d.fakten, grund)
+    /**
+     * **U-B1 (1.1.8): den Prozessstart früh zählen.** In der Home-Schleife von 1.1.7 tötete Android Vigil alle
+     * ≈ 7 s (`rapidActivityLaunch`); der Wachhund zählte aber erst, wenn der Strang das Signal `ANKER_GEBUNDEN`
+     * erreichte – hinter Startroutine und Betriebsstart (Selbstgewährung, Abgleich, Wächterlauf), auf dem belasteten
+     * Gerät länger als 7 s: kein einziger Zählschritt, keine Auslösung (Feature-Test 8, U-B1 Punkt 5).
+     * `Dienste.startenAufStrang` ruft dies deshalb gleich nach der Startroutine, **vor** dem Betriebsstart – nur bei
+     * aktivem Kiosk (sonst bleibt es beim Zählen über die Ankerbindung, nichts Neues ohne Kiosk). Zählt höchstens
+     * einmal je Prozess ([prozessstart]). `null` = nichts gezählt.
+     */
+    fun prozessstartFrueh(): String? =
+        if (d.daten.kiosk.lesen().getOrNull()?.aktiv == true) prozessstart() else null
+
+    /**
+     * #47: den Prozessstart einmal je Prozess zählen – früh ([prozessstartFrueh]) oder bei der ersten Ankerbindung
+     * (`VigilAdminService`, `Prozessmarke`), was zuerst kommt. `null` = schon gezählt.
+     */
+    private fun prozessstart(): String? = if (prozessGezaehlt.compareAndSet(false, true)) wachhund() else null
+
+    /**
+     * K-06 / U-B1: Kiosk nach einer Schleife ([art]: Absturzschleife des Prozesses oder Startschleife der Fläche) lösen
+     * und melden (Ausfall-Befund = Benachrichtigung über die Wächter-Gesundheit).
+     */
+    private fun schleife(art: String, grund: String): String {
+        val ergebnis = d.aenderungen.kiosk.absturzschleifeLoesen(d.fakten, grund, art)
         val text = when (ergebnis) {
-            is Kioskfortsetzung.Geloest -> "Kiosk nach Absturzschleife gelöst: ${ergebnis.grund}"
-            is Kioskfortsetzung.Unlesbar -> "Absturzschleife erkannt, aber ${ergebnis.grund}"
-            else -> "Absturzschleife erkannt, Kiosk war schon aus"
+            is Kioskfortsetzung.Geloest -> "Kiosk nach $art gelöst: ${ergebnis.grund}"
+            is Kioskfortsetzung.Unlesbar -> "$art erkannt, aber ${ergebnis.grund}"
+            else -> "$art erkannt, Kiosk war schon aus"
         }
         d.gesundheit.ausfall(Waechter.KIOSK, text)
         // T-B1: eine noch lebende Fläche schließt sich erst bei „frei“ (Lock Task über sie gelöst oder Notausgang).
@@ -165,7 +233,7 @@ class Kioskbetrieb(private val d: Dienste, private val app: Context) {
     val leser: Signalleser = Signalleser { e ->
         when (e.signal) {
             Signal.SPERRMODUS_AUS -> Log.i(TAG, "Kiosk-Austritt: ${austritt()}")
-            Signal.ANKER_GEBUNDEN -> Log.i(TAG, wachhund())
+            Signal.ANKER_GEBUNDEN -> Log.i(TAG, prozessstart() ?: "Wachhund: Prozessstart schon früh gezählt")
             else -> Unit
         }
     }

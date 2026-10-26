@@ -1016,6 +1016,12 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
         )
         // E-59: Kanäle anlegen (ohne Device Owner möglich).
         runCatching { Kanaele.anlegen(app) }.onFailure { Log.e(TAG, "Kanäle: ${it.javaClass.simpleName}") }
+        // U-B1 (1.1.8): bei aktivem Kiosk den Prozessstart für den Wachhund (#47, K-06) jetzt zählen – vor dem
+        // Betriebsstart, der im belasteten Lock Task länger dauern kann, als Android Vigil in einer Schleife leben
+        // lässt.
+        runCatching { kiosk.prozessstartFrueh() }
+            .onSuccess { it?.let { t -> Log.i(TAG, "Wachhund (früh): $t") } }
+            .onFailure { Log.e(TAG, "Wachhund (früh): ${it.javaClass.simpleName}") }
         // Betriebsstart (Selbstgewährung, Betrieb, Kiosk, Automatik, Wächter, Auswege, Takte, Export-Erinnerung) erst
         // mit Geräteverwaltung – sonst „Einrichtung läuft“ und Nachfassen (M7-Gesamttest Befund 1).
         runCatching { einrichtung.versuchen("Dienststart") }
