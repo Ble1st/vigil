@@ -1,13 +1,20 @@
 # Stand Vigil
 
-**Kurzstatus (27.10.2026):** Version **1.1.12** (versionCode 44; Update-Probe 1.1.12-probe, vc 45): **Befunde des
-Emulator-Feature-Tests 12 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 12 (1.1.11,
+**Kurzstatus (27.10.2026):** Version **1.1.13** (versionCode 45; Update-Probe 1.1.13-probe, vc 46): **Befund des
+Emulator-Feature-Tests 13 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 13 (1.1.12, Bestätigung)“, Z-B1,
+sehr niedrig): die WLAN-Wache behält Beginn, „bekannt“ und Lage derselben Verbindung auch bei mehreren Neuanmeldungen
+kurz hintereinander (Merker zusammengeführt, ohne Netznamen, begrenzt), Rückrufe einer abgemeldeten Anmeldung wirken
+nicht mehr. Kein neuer Umfang, keine Manifest-Änderung. Details `CHANGELOG.md` „1.1.13“ und „Umsetzung in 1.1.13“
+unten. **Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 14 am Ende des Berichts.
+
+**Version 1.1.12** (versionCode 44; Update-Probe 1.1.12-probe, vc 45, am Emulator bestätigt im Feature-Test 13; Befund
+Z-B1 behoben in 1.1.13): **Befunde des Emulator-Feature-Tests 12 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 12 (1.1.11,
 WLAN-Standortrecht)“, Y-B1…Y-B5, alle niedrig bzw. sehr niedrig). Y-B3: „Netznamen prüfen“ ausschalten löscht jetzt jeden
 Prüfwert der Netze im Wächter (Sitzungen und Drossel namenlos, Vertrauen weg; das Protokoll bleibt), die Texte sagen das
 ehrlich; Y-B1: „Verbunden seit“ bleibt bei derselben Verbindung (Wache und Lage); Y-B5: der Ablehnungshinweis übersteht
 das erneute Öffnen der Seite; Y-B2/Y-B4: Grund und Dialog je Lage. Kein neuer Umfang, keine Manifest-Änderung. Details
-`CHANGELOG.md` „1.1.12“ und „Umsetzung in 1.1.12“ unten. **Nicht** am Emulator geprüft – Prüfanweisungen für den
-Feature-Test 13 am Ende des Berichts.
+`CHANGELOG.md` „1.1.12“ und „Umsetzung in 1.1.12“ unten. Im Feature-Test 13 bestätigt (alle Wortlaut-Zeilen, Update-Kette,
+Datenschutz-Zählung 0).
 
 **Version 1.1.11** (versionCode 43; Update-Probe 1.1.11-probe, vc 44, am Emulator bestätigt im Feature-Test 12 in allen
 Tabellenzeilen; Befunde Y-B1…Y-B5 behoben in 1.1.12): **WLAN-Wächter mit
@@ -343,6 +350,26 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befund Emulator-Feature-Test 13 (Z-B1) – Version 1.1.13 – 27.10.2026 (Umsetzung in 1.1.13)
+
+- Feature-Test 13 (1.1.12, vc 44): Y-B1…Y-B5 bestätigt behoben, Rückschritt-Proben Y-R1…Y-R6 grün, kein Wortlaut-Befund.
+  Ein Befund (sehr niedrig, Race).
+- **Z-B1 Ursache (Code, AOSP und Logcat):** `Wlanwache.abmeldenBehalten()` ersetzte den Merker durch `verbunden`; folgt
+  eine Neuanmeldung der vorigen, bevor deren Rückrufe kamen (Einschalten über den Android-Dialog: `einschalten` +
+  `auffrischen`), ist `verbunden` leer – der Beginn war weg. Dazu kam der Rückruf der abgemeldeten Anmeldung noch an
+  (`ConnectivityManager.CallbackHandler` holt ihn unter `sCallbacks` und ruft ihn danach ohne Sperre auf; er wartete auf
+  die Wache, während der Strang neu anmeldete): zweimal „(schon da)“ binnen 1 ms (02:06:15). In den Wiederholungen 2
+  und 4 (03:37:01, 03:39:50) verwarf Android ihn („callback not found for CALLBACK_AVAILABLE message“) – der Beginn ging
+  auch dort verloren (`seit` 1169798 → 1221595, 1340017 → 1391264; die Wache war in diesem Prozess schon angemeldet).
+- **Fix:** Merker zusammenführen statt ersetzen (`verbunden` hat Vorrang), nur Beginn/„bekannt“/Lage (kein Netzname,
+  keine `networkId`), leer, sobald die neue Anmeldung bereit ist (I-1) oder die Verbindung getrennt ist; `abmelden`
+  vergisst alles. Rückrufe eines abgemeldeten Callback-Objekts sind wirkungslos (auch keine vorzeitige Bereitschaft,
+  kein falsches „getrennt“). I-1, Anmeldefenster und „neuer Handle beginnt neu“ unverändert.
+- Debug: `wlan_lesen --ez doppelt true [--el pause_ms <n>]`, `wlan_lesen` zeigt `vorher=<n>`.
+- Tests: laufzeit `WlanwacheTest` (4 neue Fälle); mit der Wache von 1.1.12 rot (4 von 6).
+- Kein neues Recht, keine Manifest-Änderung, kein Netzwerkcode, nichts Neues gespeichert.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.13“ (Feature-Test 14, Bestätigung).
 
 ### Befunde Emulator-Feature-Test 12 (Y-B1…Y-B5) – Version 1.1.12 – 27.10.2026 (Umsetzung in 1.1.12)
 

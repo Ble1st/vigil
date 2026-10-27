@@ -70,6 +70,11 @@ import java.util.concurrent.atomic.AtomicLong
  * bis 1.1.11 sprang „Verbunden seit“ bei jedem Öffnen der WLAN-Seite auf die Zeit des Öffnens (`seit` = Anmeldung),
  * und eine noch nicht bewertete Verbindung galt als „schon vor Vigil da“. Den Netznamen behält sie **nicht**: er kommt
  * mit der neuen Anmeldung wieder (mit `FLAG_INCLUDE_LOCATION_INFO`) oder gar nicht.
+ *
+ * **Z-B1 (Feature-Test 13, 1.1.13):** das gilt auch für mehrere Neuanmeldungen kurz hintereinander (Einschalten über
+ * den Android-Dialog: `Wlanortdienst.einschalten` und gleich danach `auffrischen` beim Wiedererscheinen der Seite) –
+ * der Merker wird zusammengeführt statt ersetzt ([abmeldenBehalten]), und Rückrufe einer schon abgemeldeten Anmeldung
+ * sind wirkungslos ([veraltet]).
  */
 class Wlanwache(
     context: Context,
@@ -104,8 +109,16 @@ class Wlanwache(
     private val verbunden = LinkedHashMap<Long, Wlanverbindung>()
     private val getrennt = ArrayDeque<Wlanverbindung>()
 
-    /** Y-B1 (1.1.12): die Verbindungen vor der letzten Neuanmeldung (Handle → Verbindung), bis Android sie meldet. */
-    private val vorNeuanmeldung = HashMap<Long, Wlanverbindung>()
+    /**
+     * Y-B1 (1.1.12): die Verbindungen vor der Neuanmeldung (Handle → [Beginn]), bis Android sie wieder meldet.
+     * **Z-B1 (1.1.13):** über mehrere Neuanmeldungen zusammengeführt, ohne Netzname und `networkId`; begrenzt – ein
+     * Handle, der nicht wiederkommt, fällt weg, sobald die neue Anmeldung bereit ist (I-1) oder die Verbindung getrennt
+     * ist; [abmelden] vergisst alles.
+     */
+    private val vorNeuanmeldung = HashMap<Long, Beginn>()
+
+    /** Z-B1 (1.1.13): was eine Verbindung über eine Neuanmeldung behält – nie der Netzname. */
+    private data class Beginn(val seitLaufMs: Long, val bekannt: Boolean, val gesperrt: Boolean?, val aus: Boolean?)
 
     val angemeldet: Boolean @Synchronized get() = rueckruf != null
 
@@ -116,12 +129,14 @@ class Wlanwache(
         if (rueckruf != null || cm == null) return rueckruf != null
         val ort = runCatching { mitOrt() }.getOrDefault(false)
         val flaggen = if (ort) ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO else 0
+        // Z-B1 (1.1.13): jeder Rückruf nennt sein Objekt – einer einer abgemeldeten Anmeldung wirkt nicht ([veraltet]).
         val cb = object : ConnectivityManager.NetworkCallback(flaggen) {
-            override fun onAvailable(network: Network) = verbunden(network)
+            override fun onAvailable(network: Network) = verbunden(this, network)
 
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = geaendert(network, caps)
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
+                geaendert(this, network, caps)
 
-            override fun onLost(network: Network) = weg(network)
+            override fun onLost(network: Network) = weg(this, network)
         }
         val anfrage = NetworkRequest.Builder().clearCapabilities()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -160,11 +175,18 @@ class Wlanwache(
         return sicherstellen()
     }
 
-    /** Y-B1 (1.1.12): abmelden, die bestehenden Verbindungen aber für die neue Anmeldung merken (ohne Netznamen). */
+    /**
+     * Y-B1 (1.1.12): abmelden, die bestehenden Verbindungen aber für die neue Anmeldung merken (ohne Netznamen).
+     * **Z-B1 (Feature-Test 13, 1.1.13):** zusammenführen statt ersetzen. Folgt eine Neuanmeldung der vorigen, bevor
+     * Android deren Rückrufe zustellte, ist `verbunden` noch leer und die Verbindung steht nur im Merker – bis 1.1.12
+     * löschte [abmelden] ihn dabei, und Android meldete sie danach „schon da“ mit Beginn = Anmeldung (`seit` 89698 →
+     * 376460). Was `verbunden` kennt, hat Vorrang (dieselbe Verbindung, neuerer Stand).
+     */
     private fun abmeldenBehalten() {
-        val alt = verbunden.toMap()
+        val behalten = HashMap(vorNeuanmeldung)
+        verbunden.forEach { (netz, v) -> behalten[netz] = Beginn(v.seitLaufMs, v.bekannt, v.gesperrt, v.aus) }
         abmelden()
-        vorNeuanmeldung.putAll(alt)
+        vorNeuanmeldung.putAll(behalten)
     }
 
     /** Rückruf abmelden und den Stand vergessen (Debug, Tests); ein neues [sicherstellen] beginnt neu. */
@@ -195,15 +217,22 @@ class Wlanwache(
         sicherstellen()
         if (!angemeldet) return Wlanrueckrufe(null, getrennt.toList())
         val b = bereit(SystemClock.elapsedRealtime())
-        if (b) bereitGeliefert = true
+        if (b) {
+            bereitGeliefert = true
+            vorNeuanmeldung.clear()
+        }
         return Wlanrueckrufe(verbunden.values.toList(), getrennt.toList(), b)
     }
 
-    /** Debug/Log: angemeldet, bereit, Verbindungen (ohne Netzname), Zahl der getrennten, Momentaufnahme. */
+    /**
+     * Debug/Log: angemeldet, bereit, Verbindungen (ohne Netzname), Zahl der getrennten, Momentaufnahme; **Z-B1
+     * (1.1.13):** `vorher` = Zahl der Verbindungen im Merker der Neuanmeldung (nach „bereit“ 0).
+     */
     @Synchronized
     override fun toString(): String =
         "Wlanwache(angemeldet=$angemeldet, mitOrt=$ortAngemeldet, bereit=$bereitSeit, verbunden=${verbunden.values}, " +
-            "getrennt=${getrennt.size}, beiAnmeldung=${beiAnmeldung?.size}, erledigt=${erledigt.size})"
+            "getrennt=${getrennt.size}, beiAnmeldung=${beiAnmeldung?.size}, erledigt=${erledigt.size}, " +
+            "vorher=${vorNeuanmeldung.size})"
 
     /**
      * I-1: bereit, sobald jede Verbindung der Momentaufnahme ihre Fähigkeiten gemeldet hat oder getrennt ist; ohne
@@ -269,7 +298,8 @@ class Wlanwache(
      * vor einer Neuanmeldung, bleiben Beginn, „bekannt“ und die Lage beim Verbinden von damals.
      */
     @Synchronized
-    private fun verbunden(network: Network) {
+    private fun verbunden(cb: ConnectivityManager.NetworkCallback, network: Network) {
+        if (veraltet(cb, "verbunden", network)) return
         val jetzt = SystemClock.elapsedRealtime()
         val schonDa = beiAnmeldung?.contains(network.networkHandle) == true || jetzt - angemeldetLaufMs < ANMELDUNG_MS
         val alt = verbunden[network.networkHandle]
@@ -296,7 +326,8 @@ class Wlanwache(
      * **wesentliche** Änderung meldet (Signalstärke und Datenrate ändern sich laufend und zählen nie).
      */
     @Synchronized
-    private fun geaendert(network: Network, caps: NetworkCapabilities) {
+    private fun geaendert(cb: ConnectivityManager.NetworkCallback, network: Network, caps: NetworkCapabilities) {
+        if (veraltet(cb, "Fähigkeiten", network)) return
         val alt = verbunden[network.networkHandle] ?: return
         val info = caps.transportInfo as? WifiInfo
         val neu = alt.copy(
@@ -311,22 +342,54 @@ class Wlanwache(
         )
         verbunden[network.networkHandle] = neu
         erledigt += network.networkHandle
+        vorherVergessenWennBereit()
         // Android sendet die Fähigkeiten bei jedem Sprung von Signalpegel, Bandbreite oder Kanal neu
         // (`ClientModeImpl`, Teilbericht §2.7): nur eine Änderung der Merkmale löst einen Lauf aus.
-        if (merkmale(neu) == merkmale(alt)) return
-        Log.i(TAG, "WLAN geändert: $neu")
-        melden()
+        if (merkmale(neu) != merkmale(alt)) {
+            Log.i(TAG, "WLAN geändert: $neu")
+            melden()
+        }
     }
 
-    /** Rückruf (Hauptfaden): getrennt – mit Ende merken (höchstens [HOECHSTENS_GETRENNT]). */
+    /**
+     * Rückruf (Hauptfaden): getrennt – mit Ende merken (höchstens [HOECHSTENS_GETRENNT]); Z-B1 (1.1.13): auch aus dem
+     * Merker der Neuanmeldung.
+     */
     @Synchronized
-    private fun weg(network: Network) {
+    private fun weg(cb: ConnectivityManager.NetworkCallback, network: Network) {
+        if (veraltet(cb, "getrennt", network)) return
         erledigt += network.networkHandle
+        vorNeuanmeldung.remove(network.networkHandle)
+        vorherVergessenWennBereit()
         val v = verbunden.remove(network.networkHandle) ?: return
         getrennt.addLast(v.copy(endeLaufMs = SystemClock.elapsedRealtime()))
         while (getrennt.size > HOECHSTENS_GETRENNT) getrennt.removeFirst()
         Log.i(TAG, "WLAN getrennt: ${network.networkHandle}")
         melden()
+    }
+
+    /**
+     * **Z-B1 (Feature-Test 13, 1.1.13):** ein Rückruf einer schon abgemeldeten Anmeldung – wirkungslos (`true`).
+     * Android (`ConnectivityManager.CallbackHandler.handleMessage`, AOSP `android15-release`) holt den Rückruf unter
+     * der Sperre `sCallbacks` und ruft ihn **danach** ohne sie auf; `unregisterNetworkCallback` hält nur Nachrichten
+     * an, deren Zustellung noch nicht begann (sonst „callback not found for CALLBACK_AVAILABLE message“). Wartete der
+     * Rückruf der vorigen Anmeldung auf diese Wache, während der Strang neu anmeldete, kam er danach noch an
+     * (Feature-Test 13, 02:06:15: zweimal „WLAN verbunden … (schon da)“ binnen 1 ms) – er trug die Verbindung mit
+     * Beginn = Anmeldung ein; als Fähigkeiten hätte er I-1 der neuen Anmeldung vorzeitig erfüllt, als `onLost` eine
+     * bestehende Verbindung getrennt.
+     */
+    private fun veraltet(cb: ConnectivityManager.NetworkCallback, art: String, network: Network): Boolean {
+        if (cb === rueckruf) return false
+        Log.i(TAG, "WLAN-Rückruf einer früheren Anmeldung übergangen: $art ${network.networkHandle}")
+        return true
+    }
+
+    /**
+     * Z-B1 (1.1.13): ist die neue Anmeldung bereit (I-1: jede Verbindung der Momentaufnahme hat sich gemeldet bzw.
+     * die Wartezeit ist um), kommt keine Verbindung von vorher mehr – der Merker leert sich (kein veralteter Handle).
+     */
+    private fun vorherVergessenWennBereit() {
+        if (vorNeuanmeldung.isNotEmpty() && bereit(SystemClock.elapsedRealtime())) vorNeuanmeldung.clear()
     }
 
     /** Die Merkmale, deren Änderung zählt (das Band statt der genauen Frequenz – ein Kanalwechsel zählt nicht). */

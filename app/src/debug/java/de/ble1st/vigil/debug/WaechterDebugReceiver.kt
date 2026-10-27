@@ -60,7 +60,8 @@ import java.time.Instant
  *
  * F-WLAN-Wächter (1.1.0, [WlanDebugBefehle]): `wlan_test [--es sicherheit offen|wep|owe|wpa2|wpa3|eap|unbekannt]
  * [--es ssid <s>] [--es frueher <art>] [--ez gesperrt <b>] [--ez anmeldeseite <b>] [--ei frequenz <MHz>] [--ez mindest
- * <b>] [--ez neu true] [--ez trennen true]`, `wlan_lesen [--ez neu true]`, `wlan_vertrauen --es schluessel <k>`;
+ * <b>] [--ez neu true] [--ez trennen true]`, `wlan_lesen [--ez neu true] [--ez doppelt true [--el pause_ms <n>]]`
+ * (Z-B1, 1.1.13: zweimal neu anmelden ohne Rückruf dazwischen), `wlan_vertrauen --es schluessel <k>`;
  * F-WLAN-Standortrecht (1.1.11): `wlan_ort --es fall entzug|standort_aus|aktiv|aus`, `wlan_konfig --es ssid <s>
  * [--es sicherheit offen|wep|owe|wpa2|wpa3] [--ez feste_mac true] [--ez weg true] [--ez leeren true]`.
  *

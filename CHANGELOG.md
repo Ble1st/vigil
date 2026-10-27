@@ -1,5 +1,32 @@
 # Änderungen
 
+## 1.1.13 – Befund Emulator-Feature-Test 13 (Z-B1) behoben, „Verbunden seit“ bleibt auch bei zwei Neuanmeldungen kurz hintereinander, veraltete WLAN-Rückrufe wirkungslos (versionCode 45) – 27.10.2026
+
+**Version 1.1.13 (versionCode 45; Update-Probe 1.1.13-probe, vc 46).** Grundlage:
+`docs/GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 13 (1.1.12, Bestätigung)“ (§3 Y1-2, §9 Z-B1; Belege
+`emutest21`). 1.1.12 ist dort bestätigt (Y-B1…Y-B5 behoben, Rückschritt-Proben grün). Kein neuer Umfang, kein neues
+Recht, keine Manifest-Änderung. Einzelheiten: `docs/changelog-teile/1.1.11-wlan-standort.md` §9 (Nachtrag Z-B1); am
+Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den Feature-Test 14 am Ende des Berichts („Umsetzung in
+1.1.13“).
+
+- **Z-B1 (sehr niedrig, Race):** beim Einschalten von „Netznamen prüfen“ über den Android-Dialog meldet sich die
+  WLAN-Wache zweimal kurz hintereinander neu an (`einschalten` und `auffrischen` beim Wiedererscheinen der Seite). Kam
+  die zweite, bevor Android der ersten die bestehende Verbindung meldete, verlor die Wache deren Beginn, „bekannt“ und
+  die Lage beim Verbinden (`seit` = Anmeldung; sichtbar blieb „Verbunden seit“, weil die Lage die Verbindung trägt).
+  Ursache: die zweite Neuanmeldung ersetzte den Merker durch die noch leeren Verbindungen. Die Belege zeigen zwei Wege:
+  der Rückruf der ersten, schon abgemeldeten Anmeldung kam noch an (zweimal „(schon da)“ binnen 1 ms – Android holt den
+  Rückruf vor dem Abmelden und ruft ihn danach auf) oder Android verwarf ihn („callback not found for
+  CALLBACK_AVAILABLE message“, in den Wiederholungen 2 und 4 des Testers – auch dort sprang `seit`). **Fix:** der
+  Merker wird über alle Neuanmeldungen zusammengeführt (`verbunden` hat Vorrang), hält keinen Netznamen und leert sich,
+  sobald die neue Anmeldung bereit ist (I-1) oder die Verbindung getrennt ist; Rückrufe einer abgemeldeten Anmeldung
+  (verbunden, Fähigkeiten, getrennt) ändern nichts mehr (Logcat Debug `WLAN-Rückruf einer früheren Anmeldung
+  übergangen: …`) – sie können auch I-1 nicht mehr vorzeitig erfüllen und keine bestehende Verbindung trennen.
+- **Debug:** `wlan_lesen --ez doppelt true [--el pause_ms <n>]` meldet die Wache zweimal direkt hintereinander neu an,
+  ohne Rückruf dazwischen (mit `pause_ms` kommt der Rückruf der ersten veraltet an); `wlan_lesen` zeigt `vorher=<n>`
+  (Merker der Neuanmeldung).
+- **Tests:** `WlanwacheTest` (Robolectric) bildet die Reihenfolgen nach – zweifach, dreifach, mit veralteten Rückrufen
+  dazwischen und danach, ein Handle, der nicht wiederkommt, Trennen; mit der Wache von 1.1.12 rot (4 von 6).
+
 ## 1.1.12 – Befunde Emulator-Feature-Test 12 (Y-B1…Y-B5) behoben, Ausschalten löscht jeden Prüfwert der Netze, „Verbunden seit“ bleibt, Ablehnungshinweis übersteht den Neuaufbau (versionCode 44) – 27.10.2026
 
 **Version 1.1.12 (versionCode 44; Update-Probe 1.1.12-probe, vc 45).** Grundlage:

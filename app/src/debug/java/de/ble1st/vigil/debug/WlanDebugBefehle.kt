@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.Dienste
 import de.ble1st.vigil.Wlanortdienst
@@ -41,13 +42,15 @@ import de.ble1st.vigil.waechter.WlanLeser
  *   täuscht „Nur gesicherte WLANs“ im Soll **und** wirksam vor. Ereignis, Benachrichtigung, Protokoll und Grundlinie
  *   sind echt; der nächste normale Lauf liest wieder den echten Stand (eine noch verbundene vorgetäuschte Verbindung
  *   endet dann);
- * * `wlan_lesen [--ez neu true]` – was Android herausgibt: je Weg (Rückruf der Wache, synchrones
- *   `getNetworkCapabilities`, `WifiManager.getConnectionInfo`) ob Netzname und BSSID lesbar sind (**nie** der Wert –
- *   ein lesbarer Name erscheint als „‹lesbar›“, sein Prüfwert daneben), `networkId`, Sicherheitsart; **1.1.11:**
- *   Schalter „Netznamen prüfen“, Recht (genau/ungefähr), Standortfunktion, Betriebsart und die Zahl der gespeicherten
- *   Netze (`getConfiguredNetworks` – ohne Recht, mit ausgeschalteter Standortfunktion oder im Hintergrund 0; Einträge
- *   je Sicherheitsart und Netze je `networkId`, ohne Namen); Wache, Lage, Grundlinie, Wochenzeile; mit `neu` vorher
- *   ab- und wieder anmelden (Lecktest: ein Rückruf);
+ * * `wlan_lesen [--ez neu true] [--ez doppelt true [--el pause_ms <n>]]` – was Android herausgibt: je Weg (Rückruf
+ *   der Wache, synchrones `getNetworkCapabilities`, `WifiManager.getConnectionInfo`) ob Netzname und BSSID lesbar
+ *   sind (**nie** der Wert – ein lesbarer Name erscheint als „‹lesbar›“, sein Prüfwert daneben), `networkId`,
+ *   Sicherheitsart; **1.1.11:** Schalter „Netznamen prüfen“, Recht (genau/ungefähr), Standortfunktion, Betriebsart und
+ *   die Zahl der gespeicherten Netze (`getConfiguredNetworks` – ohne Recht, mit ausgeschalteter Standortfunktion oder
+ *   im Hintergrund 0; Einträge je Sicherheitsart und Netze je `networkId`, ohne Namen); Wache, Lage, Grundlinie,
+ *   Wochenzeile; mit `neu` vorher ab- und wieder anmelden (Lecktest: ein Rückruf); **Z-B1 (1.1.13):** mit `--ez
+ *   doppelt true [--el pause_ms <n>]` vorher zweimal direkt hintereinander neu anmelden, ohne Rückruf dazwischen
+ *   ([doppelt]);
  * * `wlan_vertrauen --es schluessel <k>` – vertrauen (**hier ohne PIN**; in `src/main` nur
  *   `Dienste.eintragBestaetigen` mit frischer PIN); `k` = Netzschlüssel aus der Meldung (Feld `netz`) oder
  *   `<Netzschlüssel>-<Art>`;
@@ -68,7 +71,10 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
     fun ausfuehren(befehl: String, i: Intent) {
         when (befehl) {
             "wlan_test" -> test(i)
-            "wlan_lesen" -> lesen(i.getBooleanExtra("neu", false))
+            "wlan_lesen" -> {
+                if (i.getBooleanExtra("doppelt", false)) doppelt(i.getLongExtra("pause_ms", 0L))
+                lesen(i.getBooleanExtra("neu", false))
+            }
             "wlan_vertrauen" -> vertrauen(requireNotNull(i.getStringExtra("schluessel")) { "--es schluessel fehlt" })
             "wlan_ort" -> ort(requireNotNull(i.getStringExtra("fall")) { "--es fall entzug|standort_aus|aktiv|aus" })
             "wlan_konfig" -> konfig(i)
@@ -149,6 +155,26 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
             anmeldeseite = anmeldeseite,
             ssid = ssid,
         )
+    }
+
+    /**
+     * **Z-B1 (Feature-Test 13, 1.1.13):** zwei Neuanmeldungen der Wache direkt hintereinander (wie `einschalten` und
+     * gleich danach `auffrischen` nach dem Android-Dialog), ohne dass ein Rückruf der ersten dazwischenkommt: der
+     * Strang hält dafür die Wache (ihren Monitor, wie ihre eigenen `@Synchronized`-Funktionen) über beide. Bis 1.1.12
+     * verlor die zweite so immer den Beginn der Verbindung (`seit` = Anmeldung, nur „(schon da)“). `pause_ms`
+     * (höchstens [PAUSE_HOECHSTENS_MS]) hält die Wache zwischen beiden fest: in der Zeit stellt Android den Rückruf der
+     * ersten Anmeldung zu, er wartet auf die Wache und kommt nach der zweiten an – veraltet (wie im Feature-Test 13 um
+     * 02:06:15). Ohne Pause verwirft Android ihn meist selbst („callback not found for CALLBACK_AVAILABLE message“).
+     */
+    private fun doppelt(pauseMs: Long) {
+        val w = d.wlan
+        val pause = pauseMs.coerceIn(0L, PAUSE_HOECHSTENS_MS)
+        val (erste, zweite) = synchronized(w) {
+            val a = w.neuAnmelden()
+            if (pause > 0) SystemClock.sleep(pause)
+            a to w.neuAnmelden()
+        }
+        Log.i(TAG, "wlan_lesen: zweimal neu angemeldet ohne Rückruf dazwischen (Pause $pause ms): $erste, $zweite")
     }
 
     private fun lesen(neu: Boolean) {
@@ -282,6 +308,9 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         /** Die frühere Verbindung (`frueher`) lag 60 s zurück. */
         private const val VORHER_MS = 60_000L
         private const val FREQUENZ = 2_437
+
+        /** Z-B1 (1.1.13): `wlan_lesen --ez doppelt true --el pause_ms <n>` hält die Wache höchstens so lange fest. */
+        private const val PAUSE_HOECHSTENS_MS = 2_000L
 
         /** Vorgetäuschte Network-Handles weit über denen von Android (die echten Handles sind klein). */
         private const val DEBUG_HANDLE = 9_000_000_000L
