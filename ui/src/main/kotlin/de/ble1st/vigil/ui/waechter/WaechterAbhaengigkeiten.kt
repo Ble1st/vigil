@@ -14,6 +14,7 @@ import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.waechter.Gesundheitsstand
 import de.ble1st.vigil.kern.waechter.Grundlinien
 import de.ble1st.vigil.kern.waechter.Waechter
+import de.ble1st.vigil.kern.waechter.Wlanhintergrund
 import de.ble1st.vigil.kern.waechter.Wlanort
 import de.ble1st.vigil.kern.waechter.Wlanortbetrieb
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
@@ -56,6 +57,13 @@ data class Waechterlage(
  *   gespeichert, nie im Protokoll, nie im Log; [netzschluessel] sein Prüfwert (wie in Meldungen und Protokoll).
  * @property ablehnung **Y-B5 (1.1.12):** die letzte Standortrecht-Anfrage der WLAN-Seite wurde abgelehnt (gemerkt im
  *   Prozess, [Wlananfragegedaechtnis]); nur solange weder das genaue noch das ungefähre Recht erteilt ist.
+ * @property hintergrundGewuenscht **F-WLAN-Hintergrund (1.1.14, Plan E-114):** „Auch im Hintergrund prüfen“ in Vigil.
+ * @property hintergrundRecht **F-WLAN-Hintergrund (1.1.14):** `ACCESS_BACKGROUND_LOCATION` („Immer zulassen“) erteilt –
+ *   nur der Nutzer erteilt es, auf der Einstellungsseite von Android.
+ * @property kiosk **F-WLAN-Hintergrund (1.1.14):** der Vigil-Kiosk ist aktiv – die Einstellungsseite von Android ist
+ *   dann nicht erreichbar (Lock Task), die Karte sagt ehrlich „erst Kiosk beenden“.
+ * @property hintergrundAblehnung **F-WLAN-Hintergrund (1.1.14):** die letzte Anfrage „Immer zulassen“ kam ohne das
+ *   Recht zurück (gemerkt im Prozess wie [ablehnung]).
  */
 data class Wlanortlage(
     val gewuenscht: Boolean,
@@ -65,11 +73,22 @@ data class Wlanortlage(
     val netzname: Netzname? = null,
     val netzschluessel: String? = null,
     val ablehnung: Wlanablehnung? = null,
+    val hintergrundGewuenscht: Boolean = false,
+    val hintergrundRecht: Boolean = false,
+    val kiosk: Boolean = false,
+    val hintergrundAblehnung: Wlanablehnung? = null,
 ) {
     val betrieb: Wlanortbetrieb get() = Wlanort(gewuenscht, genau, standortAn).betrieb
 
+    /** F-WLAN-Hintergrund (1.1.14): die zweite Stufe (nur bei aktiver Funktion von Bedeutung). */
+    val hintergrund: Wlanhintergrund
+        get() = Wlanort(gewuenscht, genau, standortAn, null, hintergrundGewuenscht, hintergrundRecht).hintergrund
+
     /** Y-B5: die Ablehnung, die die Karte zeigt – nie bei erteiltem (genauem oder ungefährem) Recht. */
     val abgelehnt: Wlanablehnung? get() = ablehnung?.takeIf { !genau && !ungefaehr }
+
+    /** F-WLAN-Hintergrund (1.1.14): die Ablehnung von „Immer zulassen“ – nie bei erteiltem Recht. */
+    val hintergrundAbgelehnt: Wlanablehnung? get() = hintergrundAblehnung?.takeIf { !hintergrundRecht }
 }
 
 /**
@@ -90,13 +109,22 @@ class Wlananfragegedaechtnis {
     @Volatile
     private var zuletzt: Wlanablehnung? = null
 
+    /** F-WLAN-Hintergrund (1.1.14): dasselbe für die Anfrage „Immer zulassen“ (zweite Stufe). */
+    @Volatile
+    private var hintergrund: Wlanablehnung? = null
+
     fun merken(ablehnung: Wlanablehnung?) {
         zuletzt = ablehnung
     }
 
+    fun hintergrundMerken(ablehnung: Wlanablehnung?) {
+        hintergrund = ablehnung
+    }
+
     fun anwenden(o: Wlanortlage): Wlanortlage {
         if (o.genau || o.ungefaehr) zuletzt = null
-        return o.copy(ablehnung = zuletzt)
+        if (o.hintergrundRecht) hintergrund = null
+        return o.copy(ablehnung = zuletzt, hintergrundAblehnung = hintergrund)
     }
 }
 
@@ -169,6 +197,19 @@ interface WlanortAbhaengigkeiten {
      * Öffnen der Seite. Standard: nichts (Tests, Bilder).
      */
     suspend fun wlanAnfrageMerken(ablehnung: Wlanablehnung?) {}
+
+    /**
+     * **F-WLAN-Hintergrund (1.1.14, Plan E-114):** „Auch im Hintergrund prüfen“ einschalten – eine Verschärfung, ohne
+     * PIN; nur mit „Netznamen prüfen“ an, genauem Recht und dem vom Nutzer erteilten „Immer zulassen“. `false` = nicht
+     * möglich. Standard: nicht möglich (Tests, Bilder).
+     */
+    suspend fun wlanHintergrundEinschalten(): Boolean = false
+
+    /** F-WLAN-Hintergrund (1.1.14): ausschalten lockert – nur mit frischer PIN im selben Vorgang. */
+    suspend fun wlanHintergrundAusMitPin(pin: CharArray): Pinantwort = Pinantwort.NichtPruefbar
+
+    /** F-WLAN-Hintergrund (1.1.14): das Ergebnis der Anfrage „Immer zulassen“ merken (`null` = nicht abgelehnt). */
+    suspend fun wlanHintergrundAnfrageMerken(ablehnung: Wlanablehnung?) {}
 }
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */

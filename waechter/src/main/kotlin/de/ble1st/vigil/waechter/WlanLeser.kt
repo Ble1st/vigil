@@ -43,12 +43,22 @@ import de.ble1st.vigil.kern.waechter.Wlansicherheit
  * Nicht angemeldeter Rückruf ⇒ `verbindungen = null` ⇒ Ausfall des Wächters, nie „kein WLAN“. **I-1 (1.1.1):** die
  * Bereitschaft der Wache ([Wlanrueckrufe.bereit]) geht unverändert in die Lage – vor dem ersten vollständigen
  * Rückruf-Stand wartet der Wächter.
+ *
+ * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026, Plan E-114):** dazu der Schalter „Auch im Hintergrund
+ * prüfen“ ([hintergrundGewuenscht]) und das **vom Nutzer** erteilte `ACCESS_BACKGROUND_LOCATION` („Immer zulassen“,
+ * `checkSelfPermission` – Vigil erteilt es sich nie). Mit dem Recht steht der App-Op `FINE_LOCATION` auf „erlaubt“
+ * (`PermissionPolicyService.addPermissionAppOp`: Vordergrund-Recht mit erteiltem Hintergrund-Recht ⇒ `MODE_ALLOWED`),
+ * und `getConfiguredNetworks` liefert die Liste auch im Hintergrund. Ob Vigil sie dann nutzen darf, entscheidet
+ * [namenNutzbar] (`Wlanhintergrund.namenNutzbar`: in Vigil aus ⇒ nur, solange eine Vigil-Seite sichtbar ist) – sonst
+ * liest der Leser die gespeicherten WLANs nicht (wie 1.1.13 im Hintergrund).
  */
 class WlanLeser(
     context: Context,
     private val stand: () -> Wlanrueckrufe,
     private val gewuenscht: () -> Boolean = { false },
     private val standortAn: () -> Boolean? = { null },
+    private val hintergrundGewuenscht: () -> Boolean = { false },
+    private val namenNutzbar: () -> Boolean = { true },
 ) : WaechterLeser<Wlanlage> {
     private val app: Context = context.applicationContext
 
@@ -77,8 +87,13 @@ class WlanLeser(
             gewuenscht = runCatching { gewuenscht() }.getOrDefault(false),
             recht = genauErteilt(app),
             standortAn = runCatching { standortAn() }.getOrNull(),
+            hintergrundGewuenscht = runCatching { hintergrundGewuenscht() }.getOrDefault(false),
+            hintergrundRecht = hintergrundErteilt(app),
         )
-        return if (basis.betrieb == Wlanortbetrieb.AKTIV) basis.copy(konfigurationen = gespeicherte()) else basis
+        // 1.1.14: gespeicherte WLANs nur, wenn Vigil Namen jetzt nutzen darf (in Vigil „nur Vordergrund“ bei erteiltem
+        // „Immer zulassen“: nur, solange eine Vigil-Seite sichtbar ist).
+        val lesen = basis.betrieb == Wlanortbetrieb.AKTIV && runCatching { namenNutzbar() }.getOrDefault(false)
+        return if (lesen) basis.copy(konfigurationen = gespeicherte()) else basis
     }
 
     /**
@@ -104,6 +119,15 @@ class WlanLeser(
         /** `ACCESS_FINE_LOCATION` erteilt (nur der Nutzer erteilt es); `null` = nicht lesbar. */
         fun genauErteilt(app: Context): Boolean? = runCatching {
             app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        }.getOrNull()
+
+        /**
+         * F-WLAN-Hintergrund (1.1.14): `ACCESS_BACKGROUND_LOCATION` erteilt („Immer zulassen“ – nur der Nutzer erteilt
+         * es auf der Einstellungsseite von Android); `null` = nicht lesbar.
+         */
+        fun hintergrundErteilt(app: Context): Boolean? = runCatching {
+            app.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
         }.getOrNull()
 
         /**

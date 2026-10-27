@@ -453,9 +453,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
      * Rückruf des Ankers, der WLAN hinter einem VPN oder ohne Internet-Prüfung nicht sieht), nur Felder ohne
      * Standortrecht. Lebensdauer = Prozess; angemeldet beim ersten Wächterlauf (`ACCESS_NETWORK_STATE`).
      * **F-WLAN-Standortrecht (1.1.11):** mit „Netznamen prüfen“ (Einstellwert, vom Nutzer eingeschaltet) mit
-     * `FLAG_INCLUDE_LOCATION_INFO`.
+     * `FLAG_INCLUDE_LOCATION_INFO`; 1.1.14 mit Namens-Schranke ([wlanwacheBauen]).
      */
-    val wlan: Wlanwache = Wlanwache(app, verteiler::einreihen) { daten.werte.lesen().wlanNetznamen }
+    val wlan: Wlanwache = wlanwacheBauen(this, app)
 
     /** Die Wächter K-B (#1–#20): Leser aus `:waechter`, Bewerter aus `:kern`; Auslöser im `Waechterbereich`. */
     val waechter: Waechterbereich by lazy {
@@ -1212,6 +1212,19 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
  * Standortfunktion ([Wlanortdienst], ohne Zustand) – hier statt in der Klasse (detekt-Grenze `LargeClass`).
  */
 private fun wlanLeserBauen(d: Dienste, app: Context): WlanLeser = Wlanortdienst(app, d).leser
+
+/**
+ * **F-WLAN-Wächter (1.1.0):** die WLAN-Wache – mit „Netznamen prüfen“ mit `FLAG_INCLUDE_LOCATION_INFO`.
+ * **F-WLAN-Hintergrund (1.1.14):** Namen aus Rückrufen nur, wenn Vigil sie jetzt nutzen darf
+ * (`Wlanortdienst.namenNutzbar` – bei erteiltem „Immer zulassen“ und „Auch im Hintergrund prüfen“ aus nur, solange eine
+ * Vigil-Seite sichtbar ist). Hier statt in der Klasse (detekt-Grenze `LargeClass`).
+ */
+private fun wlanwacheBauen(d: Dienste, app: Context): Wlanwache = Wlanwache(
+    app,
+    d.verteiler::einreihen,
+    mitOrt = { d.daten.werte.lesen().wlanNetznamen },
+    namenNutzbar = { Wlanortdienst(app, d).namenNutzbar() },
+)
 
 /**
  * **F-Netzprotokoll-Auswertung (1.1.0):** baut den Wächter `NETZ_AUSWERTUNG` für [Dienste.netzauswertung] – hier statt

@@ -46,6 +46,7 @@ import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.kern.waechter.WlanWaechter
 import de.ble1st.vigil.kern.waechter.Wlanband
 import de.ble1st.vigil.kern.waechter.Wlanbefund
+import de.ble1st.vigil.kern.waechter.Wlanhintergrund
 import de.ble1st.vigil.kern.waechter.Wlanohnemeldung
 import de.ble1st.vigil.kern.waechter.Wlanortbetrieb
 import de.ble1st.vigil.kern.waechter.Wlanortstand
@@ -71,14 +72,16 @@ object Wlananzeige {
      * prüfen“ eingeschaltet, aber ohne Recht bzw. Standortfunktion (1.1.11) ⇒ HINWEIS; gerade mit einem
      * offenen/WEP/OWE-Netz verbunden ⇒ HINWEIS; sonst in Ordnung. **Y-B2 (1.1.12):** der Hinweis nennt den Grund –
      * das Recht fehlt, nur der ungefähre Standort ist erteilt ([ort], live) bzw. die Standortfunktion ist aus (bis
-     * 1.1.11 ein Text für alles, en „location permission or location missing“).
+     * 1.1.11 ein Text für alles, en „location permission or location missing“). **F-WLAN-Hintergrund (1.1.14):** „Auch
+     * im Hintergrund prüfen“ an, aber „Immer zulassen“ fehlt ⇒ HINWEIS (nach den Gründen der ersten Stufe).
      */
     fun zustand(g: Grundlinie?, ort: Wlanortlage? = null): Waechterzustand {
         if (g == null) return Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
         val konfig = WlanWaechter.konfigUebersicht(g).gemeldet
         val gemeldet = WlanWaechter.gemeldet(g).size
         val jetzt = Wlanstand.aus(g)?.sicherheit?.meldbar == true
-        val betrieb = Wlanortstand.aus(g)?.betrieb
+        val stand = Wlanortstand.aus(g)
+        val betrieb = stand?.betrieb
         return when {
             konfig > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_wl_konfig, konfig)
             gemeldet > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_wl_gemeldet, gemeldet)
@@ -87,6 +90,8 @@ object Wlananzeige {
             betrieb == Wlanortbetrieb.OHNE_RECHT && ort?.ungefaehr == true && !ort.genau ->
                 Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort_ungefaehr)
             betrieb == Wlanortbetrieb.OHNE_RECHT -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort)
+            betrieb == Wlanortbetrieb.AKTIV && stand.hintergrund == Wlanhintergrund.ENTZOGEN ->
+                Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_hg_entzogen)
             jetzt -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_verbunden)
             else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_wl_keine)
         }
@@ -191,6 +196,8 @@ private fun Verbindung(st: Wlanstand?, ort: Wlanortlage?) {
  */
 private fun nichtLesbar(o: Wlanortlage?): Int = when {
     o == null -> R.string.w_wl_name_nicht
+    // 1.1.14: mit „Auch im Hintergrund“ gibt Android den Namen immer heraus – er kommt mit dem nächsten Rückruf.
+    o.betrieb == Wlanortbetrieb.AKTIV && o.hintergrund == Wlanhintergrund.AKTIV -> R.string.w_wl_name_gleich
     o.betrieb == Wlanortbetrieb.AKTIV -> R.string.w_wl_name_vordergrund
     o.betrieb == Wlanortbetrieb.STANDORT_AUS -> R.string.w_wl_name_standort_aus
     o.genau -> R.string.w_wl_name_aus_recht
@@ -252,7 +259,13 @@ internal fun WlanOrtKarte(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
         Text(stringResource(R.string.w_wl_ort_text), style = MaterialTheme.typography.bodyMedium)
         Ortstand(o)
         when (o.betrieb) {
-            Wlanortbetrieb.AKTIV -> Hinweis(R.string.w_wl_ort_vordergrund)
+            Wlanortbetrieb.AKTIV -> Hinweis(
+                if (o.hintergrund == Wlanhintergrund.AKTIV) {
+                    R.string.w_wl_ort_hintergrund
+                } else {
+                    R.string.w_wl_ort_vordergrund
+                },
+            )
             Wlanortbetrieb.STANDORT_AUS -> {
                 Hinweis(R.string.w_wl_ort_standort_aus)
                 Knopf(R.string.w_wl_ort_standort_knopf, "wl_ort_standort", laeuft) {
@@ -272,6 +285,9 @@ internal fun WlanOrtKarte(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
                 enabled = !laeuft,
                 modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("wl_ort_aus"),
             ) { Text(stringResource(R.string.w_wl_ort_aus)) }
+            // F-WLAN-Hintergrund (1.1.14): die zweite Stufe – nur mit eingeschaltetem „Netznamen prüfen“.
+            Trennlinie()
+            WlanHintergrundTeil(o, laeuft, wege)
         }
     }
     if (dialog) {
@@ -407,6 +423,179 @@ internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, nichtMehr: B
     )
 }
 
+/**
+ * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026 „Standortrecht im Hintergrund genehmigt“, Plan E-114):
+ * die zweite Stufe „Auch im Hintergrund prüfen“** – nur mit „Netznamen prüfen“ an (sonst fehlt der Teil). Zustand
+ * (in Vigil an/aus, „Immer zulassen“ erteilt) und je Lage der Weg:
+ * * einschalten nur über den erklärenden Dialog ([Hintergrunddialog]: Nutzen, Kosten – Android erinnert regelmäßig, die
+ *   Datenschutz-Übersicht zeigt den Zugriff) und danach die **Einstellungsseite von Android** (`requestPermission` für
+ *   `ACCESS_BACKGROUND_LOCATION` allein, bei erteiltem genauem Recht: ab API 30 kein Dialog, sondern
+ *   `Prompt.NO_UI_SETTINGS_REDIRECT` – dort „Immer zulassen“); eingeschaltet wird erst mit erteiltem Recht. Nur möglich
+ *   bei aktiver Funktion (genaues Recht, Standortfunktion an);
+ * * ausschalten mit PIN – danach nutzt Vigil Namen nur noch im Vordergrund; das noch erteilte Recht zurücknehmen kann
+ *   nur Android (App-Einstellungen, Vigil nie);
+ * * „Immer zulassen“ außerhalb zurückgenommen ⇒ ehrlich „fehlt – nur im Vordergrund“, Weg in die App-Einstellungen;
+ * * **Kiosk:** die Einstellungsseite ist im Lock Task nicht erreichbar ⇒ statt der Knöpfe „erst den Kiosk beenden“.
+ */
+@Composable
+internal fun WlanHintergrundTeil(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
+    val kontext = LocalContext.current
+    var dialog by rememberSaveable { mutableStateOf(false) }
+    val anfrage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { erteilt ->
+        wege.hintergrundAnfrage(if (erteilt) null else hintergrundAblehnung(kontext))
+        if (erteilt) wege.hintergrundEin()
+    }
+    val nichtMehr = o.hintergrundAbgelehnt == Wlanablehnung.DAUERHAFT
+    Column(Modifier.padding(vertical = VigilAbstand.s).testTag("wl_hg")) {
+        val stil = MaterialTheme.typography.bodySmall
+        Text(stringResource(R.string.w_wl_hg_titel), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.w_wl_hg_funktion, an(o.hintergrundGewuenscht)), style = stil)
+        Text(stringResource(R.string.w_wl_hg_recht, ja(o.hintergrundRecht)), style = stil)
+        hintergrundHinweise(o).forEach { Hinweis(it) }
+        HintergrundKnoepfe(o, laeuft, wege, { dialog = true }) { appEinstellungen(kontext) }
+    }
+    if (dialog) {
+        Hintergrunddialog(o.hintergrundRecht, { dialog = false }, nichtMehr) {
+            dialog = false
+            when {
+                o.hintergrundRecht -> wege.hintergrundEin()
+                nichtMehr -> appEinstellungen(kontext)
+                else -> anfrage.launch(HINTERGRUND)
+            }
+        }
+    }
+}
+
+/**
+ * F-WLAN-Hintergrund (1.1.14): die Knöpfe der zweiten Stufe – einschalten nur bei aktiver Funktion (ohne erteiltes
+ * Recht über die Einstellungsseite, im Kiosk nicht erreichbar: dann einmal ehrlich „erst Kiosk beenden“), der Weg in
+ * die App-Einstellungen (wieder erteilen, zurücknehmen) und ausschalten mit PIN.
+ */
+@Composable
+private fun HintergrundKnoepfe(
+    o: Wlanortlage,
+    laeuft: Boolean,
+    wege: Waechterwege,
+    einschalten: () -> Unit,
+    einstellungenOeffnen: () -> Unit,
+) {
+    val einMoeglich = o.betrieb == Wlanortbetrieb.AKTIV && !o.hintergrundGewuenscht
+    val einGesperrt = einMoeglich && o.kiosk && !o.hintergrundRecht
+    val einstellungen = hintergrundEinstellungen(o)
+    if (o.kiosk && (einstellungen || einGesperrt)) {
+        Hinweis(R.string.w_wl_hg_kiosk)
+    } else if (einstellungen) {
+        Knopf(R.string.w_wl_ort_app, "wl_hg_app", laeuft, einstellungenOeffnen)
+    }
+    if (einMoeglich && !einGesperrt) {
+        Button(
+            onClick = einschalten,
+            enabled = !laeuft,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("wl_hg_ein"),
+        ) { Text(stringResource(R.string.w_wl_hg_ein)) }
+    }
+    if (o.hintergrundGewuenscht) {
+        Hinweis(R.string.w_wl_hg_aus_hinweis)
+        OutlinedButton(
+            onClick = wege.hintergrundAus,
+            enabled = !laeuft,
+            modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("wl_hg_aus"),
+        ) { Text(stringResource(R.string.w_wl_hg_aus)) }
+    }
+}
+
+/** F-WLAN-Hintergrund (1.1.14): die Hinweise der zweiten Stufe je Lage (reine Auswahl). */
+private fun hintergrundHinweise(o: Wlanortlage): List<Int> = when {
+    o.betrieb != Wlanortbetrieb.AKTIV -> listOf(R.string.w_wl_hg_ruht)
+    o.hintergrund == Wlanhintergrund.AKTIV -> listOf(R.string.w_wl_hg_aktiv)
+    o.hintergrund == Wlanhintergrund.ENTZOGEN -> listOf(R.string.w_wl_hg_entzogen)
+    o.hintergrundAbgelehnt == Wlanablehnung.DAUERHAFT ->
+        listOf(R.string.w_wl_hg_abgelehnt, R.string.w_wl_hg_dauerhaft)
+    o.hintergrundAbgelehnt != null -> listOf(R.string.w_wl_hg_abgelehnt)
+    o.hintergrundRecht -> listOf(R.string.w_wl_hg_aus_recht)
+    else -> listOf(R.string.w_wl_hg_aus_text)
+}
+
+/**
+ * F-WLAN-Hintergrund (1.1.14): ein Schritt braucht die Einstellungsseite von Android – „Immer zulassen“ wieder
+ * erteilen (entzogen, abgelehnt) oder das noch erteilte Recht zurücknehmen (in Vigil aus).
+ */
+private fun hintergrundEinstellungen(o: Wlanortlage): Boolean =
+    o.betrieb == Wlanortbetrieb.AKTIV && o.hintergrund != Wlanhintergrund.AKTIV &&
+        (o.hintergrund == Wlanhintergrund.ENTZOGEN || o.hintergrundAbgelehnt != null || o.hintergrundRecht)
+
+/**
+ * F-WLAN-Hintergrund (1.1.14): Ergebnis der Anfrage „Immer zulassen“ ohne Recht – [Wlanablehnung.DAUERHAFT], wenn
+ * Android die Einstellungsseite nicht mehr von selbst öffnet (zweimal ohne Wahl zurück bzw. „nicht mehr fragen“:
+ * `FLAG_PERMISSION_USER_FIXED`, `GrantPermissionsViewModel.sendDirectlyToSettings`), sonst abgelehnt.
+ */
+private fun hintergrundAblehnung(kontext: Context): Wlanablehnung =
+    if (kontext.aktivitaet()?.shouldShowRequestPermissionRationale(HINTERGRUND) == false) {
+        Wlanablehnung.DAUERHAFT
+    } else {
+        Wlanablehnung.ABGELEHNT
+    }
+
+/**
+ * **F-WLAN-Hintergrund (1.1.14): der erklärende Dialog vor der Einstellungsseite** – Nutzen (auch in der Tasche: ein
+ * untergeschobenes WLAN sofort, ein Zwilling schon beim Verbinden), Kosten (Android erinnert regelmäßig an den
+ * Hintergrund-Standort, die Datenschutz-Übersicht zeigt jeden Zugriff, Standortfunktion bleibt an), Daten (wie bisher
+ * nur Prüfwerte), der nächste Schritt je Lage (Einstellungsseite „Immer zulassen“; schon erteilt ⇒ sofort ein; Android
+ * öffnet die Seite nicht mehr ⇒ App-Einstellungen) und der Weg zurück (PIN; Recht zurücknehmen nur in Android).
+ */
+@Composable
+internal fun Hintergrunddialog(
+    erteilt: Boolean,
+    abbrechen: () -> Unit,
+    nichtMehr: Boolean = false,
+    weiter: () -> Unit,
+) {
+    val naechstes = when {
+        erteilt -> R.string.w_wl_hg_dialog_erteilt
+        nichtMehr -> R.string.w_wl_hg_dialog_nicht_mehr
+        else -> R.string.w_wl_hg_dialog_seite
+    }
+    val knopf = when {
+        erteilt -> R.string.w_wl_ort_dialog_ein
+        nichtMehr -> R.string.w_wl_ort_app
+        else -> R.string.w_wl_hg_dialog_weiter
+    }
+    AlertDialog(
+        onDismissRequest = abbrechen,
+        properties = sichereDialogEigenschaften(),
+        shape = VigilFormen.sehrGross,
+        modifier = Modifier.testTag("wl_hg_dialog"),
+        title = {
+            Text(stringResource(R.string.w_wl_hg_dialog_titel), style = MaterialTheme.typography.headlineSmall)
+        },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VigilAbstand.s),
+            ) {
+                listOf(
+                    R.string.w_wl_hg_dialog_nutzen, R.string.w_wl_hg_dialog_kosten, R.string.w_wl_hg_dialog_daten,
+                    naechstes, R.string.w_wl_hg_dialog_zurueck,
+                ).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+        // Wie der erste Dialog: beide Knöpfe untereinander und breit (200 % Schrift).
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VigilAbstand.xs)) {
+                Button(
+                    onClick = weiter,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("wl_hg_weiter"),
+                ) { Text(stringResource(knopf)) }
+                TextButton(
+                    onClick = abbrechen,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin)
+                        .testTag("wl_hg_abbrechen"),
+                ) { Text(stringResource(R.string.abbrechen)) }
+            }
+        },
+    )
+}
+
 @Composable
 private fun Hinweis(text: Int) {
     Text(
@@ -426,6 +615,9 @@ private fun Knopf(text: Int, tag: String, laeuft: Boolean, aktion: () -> Unit) {
 }
 
 private const val GENAU = Manifest.permission.ACCESS_FINE_LOCATION
+
+/** F-WLAN-Hintergrund (1.1.14): „Immer zulassen“ – allein angefragt, nachdem das genaue Recht erteilt ist. */
+private const val HINTERGRUND = Manifest.permission.ACCESS_BACKGROUND_LOCATION
 
 /** Die Activity hinter einem Compose-Kontext (für „nicht mehr fragen“); `null` = keine. */
 private tailrec fun Context.aktivitaet(): Activity? = when (this) {

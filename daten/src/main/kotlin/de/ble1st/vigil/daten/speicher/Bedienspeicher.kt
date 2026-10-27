@@ -163,6 +163,8 @@ class WerteSpeicher(datei: File) {
         val sperrbildschirmText: String = "",
         /** F-WLAN-Standortrecht (1.1.11): „Netznamen prüfen“; fehlt in älteren Dateien ⇒ aus (wie bis 1.1.10). */
         val wlanNetznamen: Boolean = false,
+        /** F-WLAN-Hintergrund (1.1.14): „Auch im Hintergrund prüfen“; fehlt in älteren Dateien ⇒ aus (wie 1.1.13). */
+        val wlanHintergrund: Boolean = false,
     ) {
         /** B-01: Ist mindestens einer der Anzeigetexte in der Datei (auch nach Bereinigung) ungültig? */
         fun anzeigeUngueltig(): Boolean =
@@ -192,6 +194,7 @@ class WerteSpeicher(datei: File) {
             organisationsname = Anzeigetexte.gelesenerName(organisationsname).orEmpty(),
             sperrbildschirmText = Anzeigetexte.gelesenerText(sperrbildschirmText).orEmpty(),
             wlanNetznamen = wlanNetznamen,
+            wlanHintergrund = wlanHintergrund,
         ).also { require(it.mangel() == null) { "Maßnahmenwert in der Datei ungültig: ${it.mangel()}" } }
 
         companion object {
@@ -219,6 +222,7 @@ class WerteSpeicher(datei: File) {
                 w.organisationsname,
                 w.sperrbildschirmText,
                 w.wlanNetznamen,
+                w.wlanHintergrund,
             )
         }
     }

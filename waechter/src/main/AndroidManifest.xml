@@ -8,10 +8,18 @@
          nur, wenn der Nutzer „Netznamen prüfen“ auf der WLAN-Seite selbst einschaltet; der Nutzer bestätigt es im
          Android-Dialog. Vigil erteilt es sich nie (kein setPermissionGrantState, keine Auto-Grant-Richtlinie – Plan
          §4.1, E-112) und schaltet die Standortfunktion nie ein (E-6). FINE nur zusammen mit COARSE (ab API 31 Pflicht);
-         bewusst KEIN ACCESS_BACKGROUND_LOCATION (eigene Nutzerentscheidung nötig) und KEIN NEARBY_WIFI_DEVICES (kein
-         Scan, keine Peer-Geräte). Architekturregel „Standortrecht nur für den WLAN-Wächter“. -->
+         KEIN NEARBY_WIFI_DEVICES (kein Scan, keine Peer-Geräte). Architekturregel „Standortrecht nur für den
+         WLAN-Wächter“. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026 „Standortrecht im Hintergrund genehmigt“, Plan E-114):
+         „Auch im Hintergrund prüfen“, die zweite Stufe von „Netznamen prüfen“. Mit diesem Recht gibt Android Netznamen
+         und gespeicherte WLANs auch heraus, wenn keine Vigil-Seite sichtbar ist (App-Op FINE_LOCATION „erlaubt“ statt
+         „Vordergrund“). Vigil fragt es nur, wenn der Nutzer die zweite Stufe auf der WLAN-Seite nach einem erklärenden
+         Dialog selbst wählt und genaues Standortrecht schon erteilt ist (ab API 30 öffnet Android dann seine
+         Einstellungsseite, „Immer zulassen“). Vigil erteilt es sich nie (keine Selbstgewährung, kein POLICY_FIXED),
+         liest damit keinen Standort, fragt nichts im Takt ab und braucht keinen Vordergrunddienst vom Typ location. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- getConfiguredNetworks verlangt zusätzlich ACCESS_WIFI_STATE (normal; steht auch in :geraet). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 

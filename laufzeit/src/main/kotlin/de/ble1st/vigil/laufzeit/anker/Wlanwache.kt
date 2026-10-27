@@ -1,7 +1,10 @@
 package de.ble1st.vigil.laufzeit.anker
 
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -75,6 +78,18 @@ import java.util.concurrent.atomic.AtomicLong
  * den Android-Dialog: `Wlanortdienst.einschalten` und gleich danach `auffrischen` beim Wiedererscheinen der Seite) –
  * der Merker wird zusammengeführt statt ersetzt ([abmeldenBehalten]), und Rückrufe einer schon abgemeldeten Anmeldung
  * sind wirkungslos ([veraltet]).
+ *
+ * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026, Plan E-114):** hat der Nutzer „Immer zulassen“
+ * erteilt, hebt Android die Schwärzung auch auf, wenn Vigil nicht sichtbar ist (App-Op `FINE_LOCATION` „erlaubt“ statt
+ * „Vordergrund“). Ob die Wache einen Namen samt `networkId` aus einem Rückruf übernimmt, entscheidet darum
+ * [namenNutzbar] (`Wlanhintergrund.namenNutzbar`): ist „Auch im Hintergrund prüfen“ in Vigil aus, nur solange eine
+ * Vigil-Seite sichtbar ist – genau wie bis 1.1.13, als Android das selbst entschied. Dazu, nur mit „Netznamen
+ * prüfen“ ([mitOrt]), ein **Empfänger für geänderte gespeicherte WLANs**
+ * (`android.net.wifi.CONFIGURED_NETWORKS_CHANGE`, geschützter Broadcast des Systems an Apps mit `ACCESS_WIFI_STATE`,
+ * `WifiConfigManager`): ein neu gespeichertes Netz
+ * löst einen Lauf aus (2 s entprellt wie jeder Rückruf), statt bis zum nächsten Verbinden oder zum 6-h-Takt zu warten –
+ * ereignisgesteuert, kein Abfragen, kein Scan. Im Hintergrund ohne „Immer zulassen“ liefert Android die Liste dann
+ * still leer (der Lauf ändert nichts).
  */
 class Wlanwache(
     context: Context,
@@ -83,6 +98,7 @@ class Wlanwache(
         Handler(Looper.getMainLooper()).postDelayed(a, ms)
     },
     private val mitOrt: () -> Boolean = { false },
+    private val namenNutzbar: () -> Boolean = { true },
 ) {
     private val app: Context = context.applicationContext
     private var rueckruf: ConnectivityManager.NetworkCallback? = null
@@ -91,6 +107,9 @@ class Wlanwache(
 
     /** F-WLAN-Standortrecht (1.1.11): mit `FLAG_INCLUDE_LOCATION_INFO` angemeldet. */
     private var ortAngemeldet = false
+
+    /** F-WLAN-Hintergrund (1.1.14): Empfänger für geänderte gespeicherte WLANs (nur mit „Netznamen prüfen“). */
+    private var konfigEmpfaenger: BroadcastReceiver? = null
 
     /** I-1: Nummer der Anmeldung (ein Nachlauf-Zeitgeber einer früheren Anmeldung wirkt nicht mehr). */
     private var anmeldung = 0L
@@ -155,6 +174,7 @@ class Wlanwache(
             cm.registerNetworkCallback(anfrage, cb, Handler(Looper.getMainLooper()))
             rueckruf = cb
             ortAngemeldet = ort
+            if (ort) konfigAnmelden()
             nachlaufPlanen(++anmeldung)
             true
         }.getOrElse {
@@ -196,6 +216,8 @@ class Wlanwache(
             runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
         rueckruf = null
+        konfigEmpfaenger?.let { r -> runCatching { app.unregisterReceiver(r) } }
+        konfigEmpfaenger = null
         vorNeuanmeldung.clear()
         ortAngemeldet = false
         verbunden.clear()
@@ -329,16 +351,19 @@ class Wlanwache(
     private fun geaendert(cb: ConnectivityManager.NetworkCallback, network: Network, caps: NetworkCapabilities) {
         if (veraltet(cb, "Fähigkeiten", network)) return
         val alt = verbunden[network.networkHandle] ?: return
+        // 1.1.14: Name und `networkId` nur, wenn Vigil sie jetzt nutzen darf (in Vigil „nur Vordergrund“ bei erteiltem
+        // „Immer zulassen“: nur, solange eine Vigil-Seite sichtbar ist) – sonst so, als hätte Android geschwärzt.
         val info = caps.transportInfo as? WifiInfo
+        val ortNutzbar = runCatching { namenNutzbar() }.getOrDefault(false)
         val neu = alt.copy(
             sicherheit = info?.let { sicherheit(it.currentSecurityType) } ?: alt.sicherheit,
             frequenzMhz = info?.frequency?.takeIf { it > 0 } ?: alt.frequenzMhz,
             standard = info?.let { standard(it.wifiStandard) } ?: alt.standard,
             validiert = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
             anmeldeseite = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-            ssid = info?.ssid?.takeIf { Wlaneinordnung.name(it) != null } ?: alt.ssid,
+            ssid = info?.ssid?.takeIf { ortNutzbar && Wlaneinordnung.name(it) != null } ?: alt.ssid,
             // 1.1.11: die gespeicherte Konfiguration der Verbindung – geschwärzt −1, dann bleibt die bekannte.
-            netzId = info?.networkId?.takeIf { it >= 0 } ?: alt.netzId,
+            netzId = info?.networkId?.takeIf { ortNutzbar && it >= 0 } ?: alt.netzId,
         )
         verbunden[network.networkHandle] = neu
         erledigt += network.networkHandle
@@ -392,6 +417,34 @@ class Wlanwache(
         if (vorNeuanmeldung.isNotEmpty() && bereit(SystemClock.elapsedRealtime())) vorNeuanmeldung.clear()
     }
 
+    /**
+     * **F-WLAN-Hintergrund (1.1.14):** der Empfänger für `CONFIGURED_NETWORKS_CHANGE` (nur mit „Netznamen prüfen“,
+     * abgemeldet mit [abmelden]) – ein geändertes gespeichertes WLAN reiht entprellt einen Lauf ein; der Broadcast
+     * trägt seit API 30 keine Konfiguration, gelesen wird im Lauf (`WlanLeser`, nur wenn Vigil Namen nutzen darf).
+     * Nicht exportiert: er stammt vom System (`WifiConfigManager.sendConfiguredNetworkChangedBroadcast`). Wirft nicht.
+     */
+    private fun konfigAnmelden() {
+        if (konfigEmpfaenger != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == KONFIG_GEAENDERT) konfigGeaendert()
+            }
+        }
+        runCatching {
+            app.registerReceiver(r, IntentFilter(KONFIG_GEAENDERT), null, Handler(Looper.getMainLooper()),
+                Context.RECEIVER_NOT_EXPORTED)
+            konfigEmpfaenger = r
+        }.onFailure { Log.w(TAG, "Empfänger gespeicherte WLANs: ${it.javaClass.simpleName}") }
+    }
+
+    /** F-WLAN-Hintergrund (1.1.14): gespeicherte WLANs geändert – ein entprellter Lauf (ohne Netznamen im Log). */
+    @Synchronized
+    private fun konfigGeaendert() {
+        if (rueckruf == null) return
+        Log.i(TAG, "Gespeicherte WLANs geändert – Lauf folgt")
+        melden()
+    }
+
     /** Die Merkmale, deren Änderung zählt (das Band statt der genauen Frequenz – ein Kanalwechsel zählt nicht). */
     private fun merkmale(v: Wlanverbindung): List<Any?> =
         listOf(v.sicherheit, v.band, v.standard, v.validiert, v.anmeldeseite, v.ssid != null)
@@ -428,6 +481,12 @@ class Wlanwache(
 
         /** So viele getrennte Verbindungen merkt die Wache (für das Flattern). */
         const val HOECHSTENS_GETRENNT: Int = 16
+
+        /**
+         * F-WLAN-Hintergrund (1.1.14): `WifiManager.CONFIGURED_NETWORKS_CHANGED_ACTION` (`@SystemApi`, als Text
+         * öffentlich) – geschützter Broadcast des Systems an Apps mit `ACCESS_WIFI_STATE`.
+         */
+        const val KONFIG_GEAENDERT: String = "android.net.wifi.CONFIGURED_NETWORKS_CHANGE"
 
         private const val TAG = "VigilWlan"
 

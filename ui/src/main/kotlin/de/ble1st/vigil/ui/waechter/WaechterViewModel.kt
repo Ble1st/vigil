@@ -148,6 +148,7 @@ data class WaechterZustand(
  * Wächter und Wächter-Detail (Plan §3.4): Zustand und Ausfall je Wächter, „Jetzt prüfen“ (Gesamtlauf, E-70),
  * „Grundlinie übernehmen“ nur mit **frischer PIN im selben Vorgang** ([Nachweisfluss.mitPin], E-49).
  */
+@Suppress("TooManyFunctions") // je Bedienelement der Wächter-Seiten eine Funktion (1.1.14: zweite WLAN-Stufe)
 class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() {
     /** E-97: Änderungszähler der Lage (Protokollzeilen). */
     val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
@@ -236,6 +237,45 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
         }
         viewModelScope.launch {
             abh.wlanAnfrageMerken(ablehnung)
+            neuLesen()
+        }
+    }
+
+    /**
+     * **F-WLAN-Hintergrund (1.1.14, Plan E-114):** „Auch im Hintergrund prüfen“ einschalten – nach dem erklärenden
+     * Dialog und „Immer zulassen“ auf der Einstellungsseite von Android (das Recht erteilt der Nutzer dort); eine
+     * Verschärfung, darum ohne PIN.
+     */
+    fun wlanHintergrundEinschalten() {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        viewModelScope.launch {
+            val ok = abh.wlanHintergrundEinschalten()
+            val text = if (ok) R.string.w_wl_hg_an_ok else R.string.w_wl_hg_fehler
+            zustand.update { it.copy(laeuft = false, meldung = text) }
+            neuLesen()
+            if (ok) nachlesen()
+        }
+    }
+
+    /** F-WLAN-Hintergrund (1.1.14): ausschalten lockert die Überwachung – nur mit frischer PIN. */
+    fun wlanHintergrundAusschalten() {
+        if (zustand.value.laeuft) return
+        zustand.update { it.copy(laeuft = true, meldung = null) }
+        erfolgstext = R.string.w_wl_hg_aus_ok
+        fluss.mitPin { pin -> abh.wlanHintergrundAusMitPin(pin) }
+    }
+
+    /**
+     * F-WLAN-Hintergrund (1.1.14): Ergebnis der Anfrage „Immer zulassen“ (`null` = erteilt) – sofort in der Lage und
+     * beim Dienst gemerkt (wie [wlanAnfrage]).
+     */
+    fun wlanHintergrundAnfrage(ablehnung: Wlanablehnung?) {
+        zustand.update { z ->
+            z.copy(lage = z.lage?.let { l -> l.copy(wlanOrt = l.wlanOrt?.copy(hintergrundAblehnung = ablehnung)) })
+        }
+        viewModelScope.launch {
+            abh.wlanHintergrundAnfrageMerken(ablehnung)
             neuLesen()
         }
     }

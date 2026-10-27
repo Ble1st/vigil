@@ -299,7 +299,8 @@ class FeatureTestZwoelfTest {
                 "nur in den App-Einstellungen.",
             R.string.w_wl_ort_aus_ok to "Netznamen prüfen ausgeschaltet – Prüfwerte der Netze im Wächter gelöscht; " +
                 "das Protokoll behält seine Einträge.",
-            R.string.w_wl_ort_aus_hinweis to "Ausschalten lockert die Überwachung und braucht die PIN. Vigil löscht " +
+            R.string.w_wl_ort_aus_hinweis to "Ausschalten lockert die Überwachung und braucht die PIN; „Auch im " +
+                "Hintergrund prüfen“ schaltet sich mit aus. Vigil löscht " +
                 "dabei jeden Prüfwert der Netze im Wächter – Verlauf, gespeicherte WLANs, vertraute Netze und die " +
                 "Netzkennung der letzten Verbindungen; die Verbindungen bleiben ohne Kennung in der Liste, gemeldet " +
                 "wird weiter höchstens einmal je 24 Stunden je Sicherheitsart. Meldungen und Zeilen im Protokoll " +

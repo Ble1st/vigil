@@ -320,6 +320,21 @@ class TestOberflaeche(
     override suspend fun wlanAnfrageMerken(ablehnung: de.ble1st.vigil.ui.waechter.Wlanablehnung?) =
         wlananfrage.merken(ablehnung)
 
+    /**
+     * F-WLAN-Hintergrund (1.1.14): wie `:app/Bedienung` – einschalten ohne PIN nur mit „Immer zulassen“
+     * ([hintergrundRecht]), ausschalten nur mit frischer PIN (`mitPin`).
+     */
+    var hintergrundRecht = false
+    var hintergrundAn = false
+
+    override suspend fun wlanHintergrundEinschalten(): Boolean = hintergrundRecht.also { if (it) hintergrundAn = true }
+
+    override suspend fun wlanHintergrundAusMitPin(pin: CharArray): Pinantwort =
+        nachweis.mitPin(pin) { hintergrundAn = false }
+
+    override suspend fun wlanHintergrundAnfrageMerken(ablehnung: de.ble1st.vigil.ui.waechter.Wlanablehnung?) =
+        wlananfrage.hintergrundMerken(ablehnung)
+
     override suspend fun gesamtlauf(): Int = (++gesamtlaeufe).let { Waechter.entries.size }
 
     override suspend fun grundlinieUebernehmen(w: Waechter, pin: CharArray): Pinantwort =

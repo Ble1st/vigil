@@ -698,7 +698,11 @@ Opus implementiert, Sonnet testet am Emulator; nie zwei Builds gleichzeitig.
 6. **E-6 Standort erzwingen aus in Festung?** **Empfehlung: nein**, Experte-Schalter; Festung soll alltagstauglich bleiben
    (Navigation, Wetter). *Nachtrag E-113 (Nutzer, 26.10.2026): WLAN-Standortrecht **optional** – der WLAN-Wächter darf
    das Standortrecht anfragen, nur wenn der Nutzer „Netznamen prüfen“ selbst einschaltet; Vigil erteilt es sich nie,
-   schaltet die Standortfunktion nie ein, kein Hintergrund-Standort (Plan E-113, 1.1.11).*
+   schaltet die Standortfunktion nie ein, kein Hintergrund-Standort (Plan E-113, 1.1.11). Nachtrag E-114 (Nutzer,
+   27.10.2026, „Standortrecht im Hintergrund genehmigt“): als zweite Stufe „Auch im Hintergrund prüfen“ darf der
+   WLAN-Wächter auch `ACCESS_BACKGROUND_LOCATION` nutzen – nur auf Wunsch, erteilt vom Nutzer auf Androids
+   Einstellungsseite („Immer zulassen“), nie von Vigil; Ausschalten mit PIN; Standortfunktion weiter nie von Vigil
+   (Plan E-114, 1.1.14).*
 7. **E-7 Konfig-Import:** **Empfehlung: keiner** bis nach M4; nur Export. Spart einen Parser, eine Zielzustand-Herkunft und
    die Vorschau-Nachprüfung des Imports.
 8. **E-8 Löschfunktionen** (Duress-PIN, SIM-Notschalter): **Empfehlung: nicht bauen.** Falls später gewünscht, nur als

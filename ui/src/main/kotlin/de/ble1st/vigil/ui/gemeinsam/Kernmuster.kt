@@ -207,6 +207,16 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze im Wächter gelöscht, " +
         "Protokolleinträge bleiben" to R.string.km_wl_ort_aus_waechter,
     "WLAN-Netznamen prüfen ausgeschaltet (mit PIN)" to R.string.km_wl_ort_aus,
+    // F-WLAN-Hintergrund (1.1.14): Zustandszeilen der zweiten Stufe (`WlanWaechter.hinweis`) und die Sicherheitszeilen
+    // ihres Schalters (`:app/Wlanortdienst`).
+    "Netznamen im Hintergrund: „Immer zulassen“ fehlt – Vigil prüft Netznamen nur im Vordergrund" to
+        R.string.km_wl_hg_entzogen,
+    "Netznamen im Hintergrund: wieder aktiv" to R.string.km_wl_hg_aktiv,
+    "WLAN-Netznamen auch im Hintergrund prüfen eingeschaltet („Immer zulassen“ vom Nutzer erteilt)" to
+        R.string.km_wl_hg_ein,
+    "WLAN-Netznamen im Hintergrund prüfen ausgeschaltet (mit PIN) – Vigil nutzt Netznamen nur im Vordergrund" to
+        R.string.km_wl_hg_aus,
+    "WLAN-Netznamen im Hintergrund prüfen mit „Netznamen prüfen“ ausgeschaltet" to R.string.km_wl_hg_mit,
     // F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen und Wochenbericht-Zeile
     // (`NetzauswertungWaechter`, `Netzauswertung.wochenzeile`) – nur Pakete und Zahlen, nie Domains.
     "Auswertung inaktiv – Netzprotokoll aus (Experte)" to R.string.km_na_inaktiv_soll,

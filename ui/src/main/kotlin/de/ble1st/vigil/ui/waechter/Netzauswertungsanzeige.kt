@@ -44,7 +44,9 @@ data class Netzauswertungslage(
  * Wege aus dem Wächter-Detail zu anderen Seiten (F-Netzprotokoll-Auswertung): Netzverkehr (Domains je App), eine
  * Richtlinie (Katalog-ID: Netzprotokoll, Privates DNS), Apps (prüfen, pausieren). **F-WLAN-Standortrecht (1.1.11):**
  * dazu die beiden Schalter der WLAN-Seite – „Netznamen prüfen“ einschalten ([wlanEin], nach dem Android-Dialog, ohne
- * PIN) und ausschalten ([wlanAus], mit frischer PIN).
+ * PIN) und ausschalten ([wlanAus], mit frischer PIN). **F-WLAN-Hintergrund (1.1.14):** dazu die zweite Stufe „Auch im
+ * Hintergrund prüfen“ ([hintergrundEin] nach „Immer zulassen“, ohne PIN; [hintergrundAus] mit frischer PIN) und das
+ * Ergebnis ihrer Anfrage ([hintergrundAnfrage]).
  */
 class Waechterwege(
     val netzverkehr: () -> Unit = {},
@@ -54,10 +56,19 @@ class Waechterwege(
     val wlanAus: () -> Unit = {},
     /** Y-B5 (1.1.12): Ergebnis der Standortrecht-Anfrage (`null` = nicht abgelehnt) an das ViewModel. */
     val wlanAnfrage: (Wlanablehnung?) -> Unit = {},
+    val hintergrundEin: () -> Unit = {},
+    val hintergrundAus: () -> Unit = {},
+    val hintergrundAnfrage: (Wlanablehnung?) -> Unit = {},
 ) {
     /** Dieselben Wege mit den WLAN-Schaltern und dem Anfrage-Ergebnis des ViewModels. */
     fun mitWlan(ein: () -> Unit, aus: () -> Unit, anfrage: (Wlanablehnung?) -> Unit = wlanAnfrage): Waechterwege =
-        Waechterwege(netzverkehr, richtlinie, apps, ein, aus, anfrage)
+        Waechterwege(
+            netzverkehr, richtlinie, apps, ein, aus, anfrage, hintergrundEin, hintergrundAus, hintergrundAnfrage,
+        )
+
+    /** F-WLAN-Hintergrund (1.1.14): dieselben Wege mit den Schaltern der zweiten Stufe des ViewModels. */
+    fun mitHintergrund(ein: () -> Unit, aus: () -> Unit, anfrage: (Wlanablehnung?) -> Unit): Waechterwege =
+        Waechterwege(netzverkehr, richtlinie, apps, wlanEin, wlanAus, wlanAnfrage, ein, aus, anfrage)
 }
 
 /** **F-Netzprotokoll-Auswertung (1.1.0): Zustand und Detail des Wächters „Netzprotokoll-Auswertung“.** */

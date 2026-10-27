@@ -1,5 +1,54 @@
 # Änderungen
 
+## 1.1.14 – WLAN-Wächter auch im Hintergrund (Nutzerentscheidung 27.10.2026) (versionCode 46) – 27.10.2026
+
+**Version 1.1.14 (versionCode 46; Update-Probe 1.1.14-probe, vc 47).** Grundlage: Nutzerentscheidung vom 27.10.2026,
+wörtlich „Standortrecht im Hintergrund genehmigt“ (Plan **E-114**, erweitert E-113). Details, Recherche (AOSP
+`android15-release`), Grenzen und Prüfanweisungen: `docs/changelog-teile/1.1.14-wlan-hintergrund.md`; ausführliche
+Prüfanweisungen für den Feature-Test 15 am Ende von `docs/GERAETETEST-EMULATOR-2026-10-25.md`. **Nicht** am Emulator
+geprüft.
+
+- **„Auch im Hintergrund prüfen“** – die zweite Stufe von „Netznamen prüfen“ auf der WLAN-Seite, nur wenn „Netznamen
+  prüfen“ an und das genaue Standortrecht erteilt ist: erst ein erklärender Dialog (Nutzen; Kosten: Android erinnert
+  regelmäßig an den Hintergrund-Standort, die Datenschutz-Übersicht zeigt jeden Zugriff; Daten wie bisher), dann führt
+  Android selbst weiter – `ACCESS_BACKGROUND_LOCATION` allein angefragt öffnet ab API 30 seine Einstellungsseite, dort
+  „Immer zulassen“. Eingeschaltet wird erst mit erteiltem Recht (ohne PIN, Verschärfung); nur „Bei Nutzung der App“ ⇒
+  Hinweis und App-Einstellungen. Ohne das Recht läuft alles wie in 1.1.13.
+- **Mit „Immer zulassen“** gibt Android Netznamen, `networkId` und die gespeicherten WLANs auch heraus, wenn keine
+  Vigil-Seite sichtbar ist (App-Op `FINE_LOCATION` „erlaubt“ statt „Vordergrund“): ein untergeschobenes offenes WLAN mit
+  dem Namen eines gesicherten Netzes meldet Vigil sofort (Gefahr „Möglicher WLAN-Zwilling“, ohne Namen), eine offene
+  Verbindung mit dem Namen des Heimnetzes schon beim Verbinden. Neuer, ereignisgesteuerter Auslöser: der geschützte
+  Broadcast `CONFIGURED_NETWORKS_CHANGE` (geänderte gespeicherte WLANs) – kein Abfragen, kein Scan.
+- **Ausschalten mit frischer PIN:** danach nutzt Vigil Netznamen nur noch, solange eine Vigil-Seite sichtbar ist – auch
+  wenn „Immer zulassen“ noch erteilt ist (eigene Schranke in Wache und Leser). Zurücknehmen kann das Recht nur Android;
+  die Karte bietet die App-Einstellungen an. `revokeSelfPermissionOnKill` bewusst nicht genutzt (der Widerruf wartete auf
+  das Ende von Vigils Prozess, den das System über den `DeviceAdminService` am Leben hält). „Netznamen prüfen“ ganz
+  ausschalten schaltet die zweite Stufe mit aus.
+- **Entzug von außen** („Immer zulassen“ in den Android-Einstellungen zurückgenommen): still zurück auf „nur
+  Vordergrund“, höchstens eine Zustandszeile je 24 h („Netznamen im Hintergrund: „Immer zulassen“ fehlt – …“, „… wieder
+  aktiv“ nur danach), kein Alarm, keine Mitteilung; Wächterzustand Hinweis.
+- **Lagen und Texte** en/de: aus, nur Vordergrund (Recht noch erteilt), auch im Hintergrund, entzogen, ruht
+  (Standortrecht fehlt bzw. Standortfunktion aus), abgelehnt, „Android öffnet nicht mehr“, **Kiosk aktiv** („erst den
+  Kiosk beenden“ statt der Knöpfe zur Einstellungsseite). Hinweise, Grenzen, Wächterbeschreibung und der erste Dialog
+  sagen jetzt ehrlich „ohne „Immer zulassen“ nur, solange Vigil geöffnet ist“.
+- **Vigil erteilt sich nichts:** kein `setPermissionGrantState`, keine Auto-Grant-Richtlinie, `Selbstgewaehrung`
+  unverändert, kein `POLICY_FIXED`; Standortfunktion nie selbst ein; kein Standort, kein `LocationManager`-Abruf, keine
+  Fused-API, kein `startScan`, kein `NEARBY_WIFI_DEVICES`, **kein Vordergrunddienst** (nicht nötig: mit dem Recht ist der
+  App-Op „erlaubt“).
+- **Manifest (`:waechter`):** `+ ACCESS_BACKGROUND_LOCATION` (mit erklärendem Kommentar) – sonst nichts.
+  `WlanStandortRegelnTest` erweitert: Sensorrechte nur FINE+COARSE+BACKGROUND in `:waechter`, BACKGROUND nie neben einer
+  Selbstgewährung oder Rechte-Richtlinie, nie zusammen mit einem anderen Recht angefragt, kein Standort-Vordergrunddienst.
+- **Datenschutz:** Netznamen wie bisher nur als Prüfwert, nie in Mitteilung, Protokoll, Export, Wochenbericht oder Log –
+  auch Meldungen aus dem Hintergrund nennen keinen Namen. `PRIVACY.md` nachgezogen.
+- **Debug:** `wlan_ort --es fall hintergrund|hintergrund_entzug`; `wlan_lesen` zeigt `Hintergrund: in Vigil=… immer=…
+  stufe=… sichtbar=… namenNutzbar=… appop=…`.
+- **Tests:** Kern `WlanHintergrundTest` (9: Schranke, Betriebsarten, Stand, Entzug 24 h, Zeilen der ersten Stufe,
+  untergeschobenes WLAN und Verbinden im Hintergrund ohne Doppelmeldung über Vordergrund/Hintergrund, Prozess- und
+  Geräteneustart, Update von 1.1.13, Eigenschaft über zufällige Wechsel), Robolectric `WlanwacheHintergrundTest` (2),
+  `WlanLeserTest` (+1), App `WlanHintergrundDienstTest` (3), UI `WlanHintergrundUiTest` (Abläufe, ViewModel mit PIN,
+  Texte en/de, 21 neue Referenzbilder `waechter_wlan_hg_*`), angepasst `FeatureTestZwoelfTest`, `WlanStandortUiTest`;
+  12 WLAN-Bilder neu aufgenommen (geänderte Texte).
+
 ## 1.1.13 – Befund Emulator-Feature-Test 13 (Z-B1) behoben, „Verbunden seit“ bleibt auch bei zwei Neuanmeldungen kurz hintereinander, veraltete WLAN-Rückrufe wirkungslos (versionCode 45) – 27.10.2026
 
 **Version 1.1.13 (versionCode 45; Update-Probe 1.1.13-probe, vc 46).** Grundlage:

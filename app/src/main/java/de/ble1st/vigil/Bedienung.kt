@@ -499,6 +499,19 @@ class Bedienung(
     /** Y-B5 (1.1.12): das Ergebnis der Standortrecht-Anfrage der WLAN-Seite – nur im Speicher dieses Prozesses. */
     override suspend fun wlanAnfrageMerken(ablehnung: Wlanablehnung?) = wlananfrage.merken(ablehnung)
 
+    // --- F-WLAN-Hintergrund (1.1.14, Plan E-114): „Auch im Hintergrund prüfen“ ---
+
+    /** Verschärfung: ohne PIN, nur mit dem vom Nutzer erteilten „Immer zulassen“ (`Wlanortdienst`). */
+    override suspend fun wlanHintergrundEinschalten(): Boolean = strang(false) { wlanort.hintergrundEinschalten() }
+
+    /** Lockerung: nur mit frischer PIN im selben Vorgang (Invariante 1). */
+    override suspend fun wlanHintergrundAusMitPin(pin: CharArray): Pinantwort =
+        strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.mitPin(pin) { wlanort.hintergrundAusschalten() } }
+
+    /** Das Ergebnis der Anfrage „Immer zulassen“ – nur im Speicher dieses Prozesses (wie Y-B5). */
+    override suspend fun wlanHintergrundAnfrageMerken(ablehnung: Wlanablehnung?) =
+        wlananfrage.hintergrundMerken(ablehnung)
+
     private val wlananfrage = Wlananfragegedaechtnis()
 
     private val wlanort by lazy { Wlanortdienst(app, d) }

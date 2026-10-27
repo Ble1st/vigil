@@ -71,6 +71,10 @@ enum class Wertmangel {
  *   WLAN-Wächter prüft Netznamen und gespeicherte WLANs („Netznamen prüfen“, Standortrecht vom Nutzer erteilt).
  *   Standard aus; einschalten nur auf der WLAN-Seite (eine Verschärfung: ohne PIN, nach dem Android-Dialog),
  *   ausschalten nur mit frischer PIN (`:app/Wlanortdienst`). Keine Katalog-ID, keine Maßnahme.
+ * @property wlanHintergrund **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026, Plan E-114):** „Auch im
+ *   Hintergrund prüfen“ – die zweite Stufe von [wlanNetznamen] (Recht „Immer zulassen“ vom Nutzer erteilt). Standard
+ *   aus; einschalten ohne PIN (Verschärfung), ausschalten mit frischer PIN; das Ausschalten von [wlanNetznamen]
+ *   schaltet sie mit aus. Keine Katalog-ID, keine Maßnahme.
  */
 data class Einstellwerte(
     val starkeAuthStunden: Int = 4,
@@ -95,6 +99,7 @@ data class Einstellwerte(
     val organisationsname: String = "",
     val sperrbildschirmText: String = "",
     val wlanNetznamen: Boolean = false,
+    val wlanHintergrund: Boolean = false,
 ) {
     /** Erster Mangel oder `null` = gültig. */
     fun mangel(): Wertmangel? = richtlinienMangel() ?: automatikMangel()
@@ -163,6 +168,7 @@ data class Einstellwerte(
         organisationsname = wahl(basis.organisationsname, neu.organisationsname, organisationsname),
         sperrbildschirmText = wahl(basis.sperrbildschirmText, neu.sperrbildschirmText, sperrbildschirmText),
         wlanNetznamen = wahl(basis.wlanNetznamen, neu.wlanNetznamen, wlanNetznamen),
+        wlanHintergrund = wahl(basis.wlanHintergrund, neu.wlanHintergrund, wlanHintergrund),
     )
 
     private fun <T> wahl(basis: T, neu: T, aktuell: T): T = if (neu != basis) neu else aktuell
@@ -199,7 +205,8 @@ data class Einstellwerte(
         "funkAusBt=$funkAusBt, funkAusMinuten=$funkAusMinuten, hotspotBeiSperre=$hotspotBeiSperre, " +
         "mikrofonBeiSperre=$mikrofonBeiSperre, kameraBeiSperre=$kameraBeiSperre, frpKonten=${frpKonten.size} Konten, " +
         "organisationsname=${Anzeigetexte.vermerk(organisationsname)}, " +
-        "sperrbildschirmText=${Anzeigetexte.vermerk(sperrbildschirmText)}, wlanNetznamen=$wlanNetznamen)"
+        "sperrbildschirmText=${Anzeigetexte.vermerk(sperrbildschirmText)}, wlanNetznamen=$wlanNetznamen, " +
+        "wlanHintergrund=$wlanHintergrund)"
 
     companion object {
         val STARKE_AUTH: KatalogId = KatalogId("strong_auth_timeout")

@@ -35,6 +35,11 @@ import de.ble1st.vigil.kern.modell.KatalogId
  * Funktion einschaltet, erteilt es sich nie (E-112) und schaltet die Standortfunktion nie ein (E-6). Hinweise
  * ([Wlanhinweis]: Betriebsart, Grundlinie der gespeicherten WLANs, feste MAC) sind Zustandszeilen – keine Mitteilung,
  * keine Reaktion. Ausschalten (mit PIN, `:app`) vergisst die Prüfwerte der Netze ([ortVergessen]).
+ *
+ * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026, Plan E-114):** mit „Auch im Hintergrund prüfen“
+ * ([Wlanhintergrund]) und dem vom Nutzer erteilten „Immer zulassen“ kommt dieselbe Lage auch, wenn Vigil nicht sichtbar
+ * ist; Meldungen nennen weiterhin keinen Namen. Fehlt das Recht später, schreibt der Wächter höchstens einmal in 24 h
+ * eine Zustandszeile – keine Mitteilung, keine Reaktion.
  */
 class WlanWaechter(
     private val leser: WaechterLeser<Wlanlage>,
@@ -93,6 +98,15 @@ class WlanWaechter(
                 u.zustand(waechter, "Gespeicherte WLANs als Grundlinie übernommen: ${h.anzahl}")
             is Wlanhinweis.FesteMac ->
                 u.zustand(waechter, "Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹${h.netz}›")
+            // F-WLAN-Hintergrund (1.1.14): „Immer zulassen“ außerhalb von Vigil zurückgenommen – still nur Vordergrund.
+            is Wlanhinweis.Hintergrund -> when (h.hintergrund) {
+                Wlanhintergrund.ENTZOGEN -> u.zustand(
+                    waechter,
+                    "Netznamen im Hintergrund: „Immer zulassen“ fehlt – Vigil prüft Netznamen nur im Vordergrund",
+                )
+                Wlanhintergrund.AKTIV -> u.zustand(waechter, "Netznamen im Hintergrund: wieder aktiv")
+                Wlanhintergrund.AUS -> Unit
+            }
         }
     }
 
@@ -220,6 +234,7 @@ class WlanWaechter(
         return "WLAN ${v.size} (${v.joinToString { it.sicherheit.name }}), getrennt ${lage.getrennt.size}, " +
             "Name lesbar ${v.any { it.schluessel != null }}, Mindestsicherheit wirksam ${lage.mindestWirksam}, " +
             "Konfigurationssperre wirksam ${lage.konfigsperreWirksam}, Netznamen prüfen ${lage.ort?.betrieb ?: "-"}, " +
+            "im Hintergrund ${lage.ort?.hintergrund ?: "-"}, " +
             "gespeicherte WLANs ${lage.ort?.konfigurationen?.size ?: "nicht lesbar"} (Grundlinie ${k.anzahl}), " +
             "gemeldet ${b.meldungen.size}, Hinweise ${b.hinweise.size}"
     }

@@ -782,6 +782,12 @@
     <string name="km_wl_ort_aus_geloescht">Checking Wi-Fi network names switched off (with PIN) – network check values deleted</string>
     <string name="km_wl_ort_aus_waechter">Checking Wi-Fi network names switched off (with PIN) – network check values deleted from the watchdog, log entries stay</string>
     <string name="km_wl_ort_aus">Checking Wi-Fi network names switched off (with PIN)</string>
+    <!-- F-WLAN-Hintergrund (1.1.14) -->
+    <string name="km_wl_hg_entzogen">Network names in the background: “Allow all the time” missing – Vigil checks network names only in the foreground</string>
+    <string name="km_wl_hg_aktiv">Network names in the background: active again</string>
+    <string name="km_wl_hg_ein">Checking Wi-Fi network names in the background too switched on (“Allow all the time” granted by the user)</string>
+    <string name="km_wl_hg_aus">Checking Wi-Fi network names in the background switched off (with PIN) – Vigil uses network names only in the foreground</string>
+    <string name="km_wl_hg_mit">Checking Wi-Fi network names in the background switched off together with “Check network names”</string>
     <!-- F-Netzprotokoll-Auswertung (1.1.0): network log analysis watchdog -->
     <string name="km_na_inaktiv_soll">Analysis inactive – network log off (Expert)</string>
     <string name="km_na_inaktiv_aufzeichnen">Analysis inactive – “Record domains” off</string>

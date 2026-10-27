@@ -1,11 +1,24 @@
 # Stand Vigil
 
-**Kurzstatus (27.10.2026):** Version **1.1.13** (versionCode 45; Update-Probe 1.1.13-probe, vc 46): **Befund des
+**Kurzstatus (27.10.2026):** Version **1.1.14** (versionCode 46; Update-Probe 1.1.14-probe, vc 47): **WLAN-Wächter
+auch im Hintergrund** (Nutzerentscheidung 27.10.2026 „Standortrecht im Hintergrund genehmigt“, Plan E-114,
+`docs/changelog-teile/1.1.14-wlan-hintergrund.md`). Zweite Stufe „Auch im Hintergrund prüfen“ auf der WLAN-Seite, nur mit
+„Netznamen prüfen“ an und genauem Recht: erklärender Dialog (Nutzen, Kosten: Android erinnert regelmäßig, Datenschutz-
+Übersicht), dann Androids Einstellungsseite „Immer zulassen“ (`ACCESS_BACKGROUND_LOCATION` allein angefragt); einschalten
+ohne, ausschalten mit PIN (danach Namen nur im Vordergrund – eigene Schranke, auch bei noch erteiltem Recht; kein
+`revokeSelfPermissionOnKill`). Mit dem Recht Netznamen und gespeicherte WLANs auch ohne sichtbare Seite – ein
+untergeschobenes WLAN meldet sofort (neuer Auslöser `CONFIGURED_NETWORKS_CHANGE`), ein Zwilling beim Verbinden. Entzug
+von außen: still „nur Vordergrund“, eine Zeile je 24 h; Kiosk: „erst Kiosk beenden“. Vigil gewährt sich nichts, kein
+Standort, kein Scan, kein Vordergrunddienst. Manifest `:waechter` `+ ACCESS_BACKGROUND_LOCATION`; Konsist
+`WlanStandortRegelnTest` erweitert. Details `CHANGELOG.md` „1.1.14“ und „Funktion „WLAN auch im Hintergrund““ unten.
+**Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 15 am Ende des Berichts.
+
+**Version 1.1.13** (versionCode 45; Update-Probe 1.1.13-probe, vc 46, am Emulator bestätigt im Feature-Test 14): **Befund des
 Emulator-Feature-Tests 13 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 13 (1.1.12, Bestätigung)“, Z-B1,
 sehr niedrig): die WLAN-Wache behält Beginn, „bekannt“ und Lage derselben Verbindung auch bei mehreren Neuanmeldungen
 kurz hintereinander (Merker zusammengeführt, ohne Netznamen, begrenzt), Rückrufe einer abgemeldeten Anmeldung wirken
 nicht mehr. Kein neuer Umfang, keine Manifest-Änderung. Details `CHANGELOG.md` „1.1.13“ und „Umsetzung in 1.1.13“
-unten. **Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 14 am Ende des Berichts.
+unten. Im Feature-Test 14 bestätigt (Z-B1 behoben, Rückschritt-Proben grün, keine neuen Befunde).
 
 **Version 1.1.12** (versionCode 44; Update-Probe 1.1.12-probe, vc 45, am Emulator bestätigt im Feature-Test 13; Befund
 Z-B1 behoben in 1.1.13): **Befunde des Emulator-Feature-Tests 12 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 12 (1.1.11,
@@ -350,6 +363,27 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Funktion „WLAN auch im Hintergrund“ (Nutzerentscheidung 27.10.2026, Plan E-114) – Version 1.1.14 – 27.10.2026
+
+- Grundlage: „Standortrecht im Hintergrund genehmigt“ (Nutzer, 27.10.2026); E-113 sagte „kein
+  `ACCESS_BACKGROUND_LOCATION` – eine Erweiterung bräuchte eine neue Entscheidung“, E-114 ist sie.
+- Recherche (AOSP `android15-release`, Teilbericht §2): mit erteiltem Hintergrund-Recht setzt `PermissionPolicyService`
+  den App-Op `FINE_LOCATION` auf „erlaubt“ – `ConnectivityService` hebt die Schwärzung der `WifiInfo` beim Zustellen
+  auch ohne sichtbare Seite auf, `getConfiguredNetworks` liefert die Liste (Device Owner: ganze Liste); ab API 30 öffnet
+  die alleinige Anfrage die Einstellungsseite („Immer zulassen“, `NO_UI_SETTINGS_REDIRECT`); das Recht ist
+  `hardRestricted`, `adb install` und Vigils Installer-Sitzung geben es frei; Entzug beendet den Prozess;
+  `LocationAccessCheck` erinnert; `revokeSelfPermissionOnKill` widerriefe erst beim Prozessende.
+- Umsetzung: `Wlanhintergrund` (Kern), Einstellwert `wlanHintergrund`, Leser/Wache mit Namens-Schranke
+  (`namenNutzbar`, `laufzeit/Vordergrund`), Empfänger `CONFIGURED_NETWORKS_CHANGE` (nur mit „Netznamen prüfen“),
+  `Wlanortdienst` (ein ohne, aus mit PIN; „Netznamen prüfen“ aus schaltet mit aus), Karte, Dialog, Lagen inkl. Kiosk,
+  Zustandszeile bei Entzug (24 h), Texte en/de, Debug `wlan_ort --es fall hintergrund|hintergrund_entzug`, `wlan_lesen`
+  mit Hintergrund-Zeile.
+- Manifest `:waechter` `+ ACCESS_BACKGROUND_LOCATION`; `WlanStandortRegelnTest` erweitert; `Selbstgewaehrung`
+  unverändert; kein Vordergrunddienst, kein `NEARBY_WIFI_DEVICES`, kein Netzwerkcode.
+- Tests: Kern `WlanHintergrundTest`, Robolectric `WlanwacheHintergrundTest`, `WlanLeserTest`, App
+  `WlanHintergrundDienstTest`, UI `WlanHintergrundUiTest` (21 Bilder `waechter_wlan_hg_*`), 12 WLAN-Bilder neu.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.14“ (Feature-Test 15).
 
 ### Befund Emulator-Feature-Test 13 (Z-B1) – Version 1.1.13 – 27.10.2026 (Umsetzung in 1.1.13)
 

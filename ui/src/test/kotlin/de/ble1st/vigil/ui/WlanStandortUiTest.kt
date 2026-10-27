@@ -383,7 +383,7 @@ class WlanStandortAblaufTest {
         assertTrue(t.toString(), "Location permission: not granted" in t)
         assertTrue(t.toString(), "Location permission: only approximate" in t && "Location: off" in t)
         assertTrue(t.toString(), "Network name readable: yes" in t)
-        assertTrue(t.toString(), t.any { it.startsWith("Without “location in the background”") })
+        assertTrue(t.toString(), t.any { it.startsWith("Without the second step “Also check in the background”") })
         assertTrue(t.toString(), t.any { it.startsWith("Location is off – without it Android hands out no") })
         assertTrue(t.toString(), "Open location settings" in t && "Open app settings (location permission)" in t)
         assertTrue(t.toString(), "Switch off checking network names (with PIN)" in t)

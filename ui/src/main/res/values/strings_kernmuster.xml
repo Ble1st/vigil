@@ -786,6 +786,12 @@
     <string name="km_wl_ort_aus_geloescht">WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht</string>
     <string name="km_wl_ort_aus_waechter">WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze im Wächter gelöscht, Protokolleinträge bleiben</string>
     <string name="km_wl_ort_aus">WLAN-Netznamen prüfen ausgeschaltet (mit PIN)</string>
+    <!-- F-WLAN-Hintergrund (1.1.14): Zustandszeilen „Auch im Hintergrund prüfen“ und Sicherheitszeilen des Schalters -->
+    <string name="km_wl_hg_entzogen">Netznamen im Hintergrund: „Immer zulassen“ fehlt – Vigil prüft Netznamen nur im Vordergrund</string>
+    <string name="km_wl_hg_aktiv">Netznamen im Hintergrund: wieder aktiv</string>
+    <string name="km_wl_hg_ein">WLAN-Netznamen auch im Hintergrund prüfen eingeschaltet („Immer zulassen“ vom Nutzer erteilt)</string>
+    <string name="km_wl_hg_aus">WLAN-Netznamen im Hintergrund prüfen ausgeschaltet (mit PIN) – Vigil nutzt Netznamen nur im Vordergrund</string>
+    <string name="km_wl_hg_mit">WLAN-Netznamen im Hintergrund prüfen mit „Netznamen prüfen“ ausgeschaltet</string>
     <!-- F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen, Wochenbericht-Zeile -->
     <string name="km_na_inaktiv_soll">Auswertung inaktiv – Netzprotokoll aus (Experte)</string>
     <string name="km_na_inaktiv_aufzeichnen">Auswertung inaktiv – Domains aufzeichnen aus</string>

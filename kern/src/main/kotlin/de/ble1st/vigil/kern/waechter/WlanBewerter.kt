@@ -72,6 +72,12 @@ data class Wlanergebnis(
  * * **Betriebsart** ([Wlanortbetrieb]): ein Wechsel nach „Recht fehlt“ bzw. „Standortfunktion aus“ steht höchstens
  *   einmal je [ORT_MS] als Zustandszeile im Protokoll, „wieder aktiv“ nur nach einer solchen Zeile; der erste Lauf ab
  *   1.1.11 schreibt keine.
+ *
+ * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026, Plan E-114):** mit „Auch im Hintergrund prüfen“ und
+ * dem vom Nutzer erteilten „Immer zulassen“ kommen Netzname, `networkId` und die gespeicherten WLANs auch, wenn keine
+ * Vigil-Seite sichtbar ist – die Bewertung bleibt dieselbe (ein untergeschobenes WLAN meldet dann sofort, eine offene
+ * Verbindung mit dem Namen eines gesicherten Netzes schon beim Verbinden statt erst beim Öffnen). Neu ist nur die
+ * Zustandszeile [Wlanhintergrund.ENTZOGEN] (höchstens einmal je [ORT_MS], „wieder aktiv“ nur danach).
  */
 object WlanBewerter {
     /** Eine Wiederverbindung binnen 10 s zählt als dieselbe Sitzung (Flattern). */
@@ -268,26 +274,54 @@ private class WlanBewertung(
      * Angabe ([Wlanlage.ort] `null`) bleibt der Stand; der erste Stand ab 1.1.11 schreibt keine Zeile.
      */
     private fun betriebsart() {
-        val b = l.ort?.betrieb ?: return
+        val o = l.ort ?: return
+        val b = o.betrieb
         val alt = ortstand
-        ortstand = when {
+        val basis = when {
             alt == null -> Wlanortstand(b)
             alt.betrieb == b -> alt
             b.eingeschraenkt -> {
                 val zuletzt = alt.zeilen[b]
                 if (zuletzt == null || kotlin.math.abs(wandMs - zuletzt) >= WlanBewerter.ORT_MS) {
                     hinweise += Wlanhinweis.Betrieb(b)
-                    Wlanortstand(b, b, alt.zeilen + (b to wandMs))
+                    alt.copy(betrieb = b, gemeldet = b, zeilen = alt.zeilen + (b to wandMs))
                 } else {
                     alt.copy(betrieb = b)
                 }
             }
             b == Wlanortbetrieb.AKTIV && alt.gemeldet?.eingeschraenkt == true -> {
                 hinweise += Wlanhinweis.Betrieb(b)
-                Wlanortstand(b, b, alt.zeilen)
+                alt.copy(betrieb = b, gemeldet = b)
             }
-            else -> Wlanortstand(b, null, alt.zeilen)
+            else -> alt.copy(betrieb = b, gemeldet = null)
         }
+        ortstand = hintergrundart(basis, o.hintergrund)
+    }
+
+    /**
+     * **F-WLAN-Hintergrund (1.1.14, Plan E-114): „Auch im Hintergrund prüfen“** – wie die Betriebsart: ein Wechsel nach
+     * [Wlanhintergrund.ENTZOGEN] („Immer zulassen“ außerhalb von Vigil zurückgenommen) steht höchstens einmal je
+     * [WlanBewerter.ORT_MS] als Zustandszeile im Protokoll, „wieder aktiv“ nur nach einer solchen Zeile; keine Meldung,
+     * kein Alarm – Vigil prüft still nur noch im Vordergrund. Der erste Stand ab 1.1.14 schreibt keine Zeile; nach
+     * [Wlanhintergrund.AUS] (in Vigil ausgeschaltet bzw. „Netznamen prüfen“ gerade nicht aktiv) folgt kein „wieder
+     * aktiv“ (das meldet dann die Sicherheits- bzw. Betriebsart-Zeile).
+     */
+    private fun hintergrundart(s: Wlanortstand, h: Wlanhintergrund): Wlanortstand = when {
+        s.hintergrund == null || s.hintergrund == h -> s.copy(hintergrund = h)
+        h == Wlanhintergrund.ENTZOGEN -> {
+            val zuletzt = s.hintergrundZeile
+            if (zuletzt == null || kotlin.math.abs(wandMs - zuletzt) >= WlanBewerter.ORT_MS) {
+                hinweise += Wlanhinweis.Hintergrund(h)
+                s.copy(hintergrund = h, hintergrundGemeldet = true, hintergrundZeile = wandMs)
+            } else {
+                s.copy(hintergrund = h)
+            }
+        }
+        h == Wlanhintergrund.AKTIV && s.hintergrundGemeldet -> {
+            hinweise += Wlanhinweis.Hintergrund(h)
+            s.copy(hintergrund = h, hintergrundGemeldet = false)
+        }
+        else -> s.copy(hintergrund = h, hintergrundGemeldet = false)
     }
 
     private fun id(c: Wlanverbindung): String = "${l.boot}-${c.netz}"

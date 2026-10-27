@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ble1st.vigil.kern.waechter.Wlaneinordnung
+import de.ble1st.vigil.kern.waechter.Wlanhintergrund
 import de.ble1st.vigil.kern.waechter.Wlanortbetrieb
 import de.ble1st.vigil.kern.waechter.Wlanrueckrufe
 import de.ble1st.vigil.kern.waechter.Wlansicherheit
@@ -31,8 +32,10 @@ class WlanLeserTest {
     private var gewuenscht = false
     private var standortAn: Boolean? = true
     private var rueckrufe = Wlanrueckrufe(emptyList())
+    private var hintergrund = false
+    private var nutzbar = true
 
-    private fun leser() = WlanLeser(app, { rueckrufe }, { gewuenscht }, { standortAn })
+    private fun leser() = WlanLeser(app, { rueckrufe }, { gewuenscht }, { standortAn }, { hintergrund }, { nutzbar })
 
     private fun konfig(ssid: String, typ: Int): WifiConfiguration = WifiConfiguration().apply {
         SSID = "\"$ssid\""
@@ -119,5 +122,34 @@ class WlanLeserTest {
         assertEquals(Wlaneinordnung.schluessel("AndroidWifi"), an.verbindungen.orEmpty().single().schluessel)
         assertEquals(0, an.verbindungen.orEmpty().single().netzId)
         assertTrue(an.getrennt.single().ssid != null)
+    }
+
+    /**
+     * **F-WLAN-Hintergrund (1.1.14, Plan E-114):** Schalter und „Immer zulassen“ (`ACCESS_BACKGROUND_LOCATION`, nur vom
+     * Nutzer erteilt) gehen in die Lage; die gespeicherten WLANs liest der Leser nur, wenn Vigil Namen jetzt nutzen
+     * darf.
+     */
+    @Test
+    fun `zweite Stufe - Schalter und Immer zulassen in der Lage, gespeicherte WLANs nur bei nutzbaren Namen`() {
+        gewuenscht = true
+        erteilen()
+        app.getSystemService(WifiManager::class.java)
+            .addNetwork(konfig("VigilTest", WifiConfiguration.SECURITY_TYPE_PSK))
+        assertEquals(Wlanhintergrund.AUS, leser().ort().hintergrund)
+        assertEquals(false, leser().ort().hintergrundRecht)
+        hintergrund = true
+        assertEquals(Wlanhintergrund.ENTZOGEN, leser().ort().hintergrund)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        assertEquals(Wlanhintergrund.AKTIV, leser().ort().hintergrund)
+        assertEquals(1, leser().ort().konfigurationen?.size)
+        // Recht noch erteilt, zweite Stufe in Vigil aus und keine Vigil-Seite sichtbar: nichts gelesen.
+        hintergrund = false
+        nutzbar = false
+        assertEquals(Wlanortbetrieb.AKTIV, leser().ort().betrieb)
+        assertNull(leser().ort().konfigurationen)
+        nutzbar = true
+        assertEquals(1, leser().ort().konfigurationen?.size)
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        assertEquals(false, leser().ort().hintergrundRecht)
     }
 }

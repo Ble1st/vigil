@@ -2,6 +2,7 @@ package de.ble1st.vigil.debug
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import de.ble1st.vigil.Dienste
@@ -22,6 +24,7 @@ import de.ble1st.vigil.kern.waechter.Wlanort
 import de.ble1st.vigil.kern.waechter.Wlansicherheit
 import de.ble1st.vigil.kern.waechter.Wlanstandard
 import de.ble1st.vigil.kern.waechter.Wlanverbindung
+import de.ble1st.vigil.laufzeit.Vordergrund
 import de.ble1st.vigil.waechter.WlanLeser
 
 /**
@@ -50,13 +53,19 @@ import de.ble1st.vigil.waechter.WlanLeser
  *   im Hintergrund 0; Einträge je Sicherheitsart und Netze je `networkId`, ohne Namen); Wache, Lage, Grundlinie,
  *   Wochenzeile; mit `neu` vorher ab- und wieder anmelden (Lecktest: ein Rückruf); **Z-B1 (1.1.13):** mit `--ez
  *   doppelt true [--el pause_ms <n>]` vorher zweimal direkt hintereinander neu anmelden, ohne Rückruf dazwischen
- *   ([doppelt]);
+ *   ([doppelt]); **F-WLAN-Hintergrund (1.1.14):** dazu eine Zeile `wlan_lesen: Hintergrund: in Vigil=… immer=…
+ *   stufe=… sichtbar=… namenNutzbar=… appop=…` (Schalter, `ACCESS_BACKGROUND_LOCATION`, Stufe, ob eine Vigil-Seite
+ *   sichtbar ist, Namens-Schranke, App-Op `FINE_LOCATION` – `allowed`/`foreground`/`ignored`, wie `cmd appops get`);
  * * `wlan_vertrauen --es schluessel <k>` – vertrauen (**hier ohne PIN**; in `src/main` nur
  *   `Dienste.eintragBestaetigen` mit frischer PIN); `k` = Netzschlüssel aus der Meldung (Feld `netz`) oder
  *   `<Netzschlüssel>-<Art>`;
  * * **F-WLAN-Standortrecht (1.1.11)** `wlan_ort --es fall entzug|standort_aus|aktiv|aus` – der echte Wächter mit der
  *   echten Lage, aber vorgetäuschter Betriebsart (Recht entzogen, Standortfunktion aus, aktiv, ausgeschaltet) für
- *   **einen** Lauf: die Zustandszeilen (entprellt 24 h) ohne `pm revoke`/`cmd location`;
+ *   **einen** Lauf: die Zustandszeilen (entprellt 24 h) ohne `pm revoke`/`cmd location`; **F-WLAN-Hintergrund
+ *   (1.1.14):** dazu `--es fall hintergrund` (aktiv, „Auch im Hintergrund prüfen“ an, „Immer zulassen“ erteilt) und
+ *   `--es fall hintergrund_entzug` (aktiv, an, aber „Immer zulassen“ fehlt – die Zustandszeile, entprellt 24 h) ohne
+ *   `pm revoke`. Echt erteilt der Tester das Recht auf der Einstellungsseite („Immer zulassen“) oder mit `adb shell pm
+ *   grant de.ble1st.vigil android.permission.ACCESS_BACKGROUND_LOCATION` – nie Vigil selbst;
  * * **F-WLAN-Standortrecht (1.1.11)** `wlan_konfig --es ssid <s> [--es sicherheit offen|wep|owe|wpa2|wpa3]
  *   [--ez feste_mac true] [--ez weg true] [--ez leeren true]` – gespeicherte WLANs vortäuschen (zusätzlich zu den
  *   echten, sofern Android sie gerade herausgibt; dieser Prozess merkt sie sich): der echte Wächter läuft mit
@@ -76,7 +85,7 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
                 lesen(i.getBooleanExtra("neu", false))
             }
             "wlan_vertrauen" -> vertrauen(requireNotNull(i.getStringExtra("schluessel")) { "--es schluessel fehlt" })
-            "wlan_ort" -> ort(requireNotNull(i.getStringExtra("fall")) { "--es fall entzug|standort_aus|aktiv|aus" })
+            "wlan_ort" -> ort(requireNotNull(i.getStringExtra("fall")) { FAELLE })
             "wlan_konfig" -> konfig(i)
         }
     }
@@ -197,6 +206,12 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         Log.i(TAG, "wlan_lesen: gespeicherte Netze (getConfiguredNetworks): ${gespeichert()}")
         Log.i(
             TAG,
+            "wlan_lesen: Hintergrund: in Vigil=${o.hintergrundGewuenscht} immer=${o.hintergrundRecht} " +
+                "stufe=${o.hintergrund} sichtbar=${Vordergrund.sichtbar()} " +
+                "namenNutzbar=${Wlanortdienst(context, d).namenNutzbar()} appop=${appop()}",
+        )
+        Log.i(
+            TAG,
             "wlan_lesen: lage=${lage ?: "nicht lesbar"}; grundlinie=${g?.namen}; " +
                 "woche=${WlanWaechter.wochenzeile(g, d.uhr.wandMs()) ?: "-"}",
         )
@@ -238,6 +253,24 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         context.checkSelfPermission(recht) == PackageManager.PERMISSION_GRANTED
 
     /**
+     * F-WLAN-Hintergrund (1.1.14): der App-Op `FINE_LOCATION` von Vigil im **Rohmodus**, nur geprüft (kein Vermerk in
+     * der Datenschutz-Übersicht, unabhängig davon, ob gerade eine Seite sichtbar ist): `allowed` mit „Immer zulassen“,
+     * `foreground` mit „Bei Nutzung der App“.
+     */
+    @Suppress("DEPRECATION") // API 35 (minSdk): einziger Weg zum Rohmodus; checkOpRawNoThrow gibt es erst ab API 36
+    private fun appop(): String = runCatching {
+        val ops = context.getSystemService(AppOpsManager::class.java)
+        when (ops.unsafeCheckOpRawNoThrow(AppOpsManager.OPSTR_FINE_LOCATION, Process.myUid(), context.packageName)) {
+            AppOpsManager.MODE_ALLOWED -> "allowed"
+            AppOpsManager.MODE_FOREGROUND -> "foreground"
+            AppOpsManager.MODE_IGNORED -> "ignored"
+            AppOpsManager.MODE_ERRORED -> "errored"
+            AppOpsManager.MODE_DEFAULT -> "default"
+            else -> "?"
+        }
+    }.getOrElse { "Fehler ${it.javaClass.simpleName}" }
+
+    /**
      * BSSID, networkId und Sicherheitsart einer `WifiInfo` – Netzname und BSSID **nie** im Klartext: geschwärzt der
      * Platzhalter von Android, lesbar nur „‹lesbar›“ (der Name mit Prüfwert).
      */
@@ -254,17 +287,30 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
     /** Ein lesbarer Netzname im Log: nur „lesbar“ und sein Prüfwert, nie der Name. */
     private fun lesbar(name: String): String = "‹lesbar› ‹${Wlaneinordnung.schluessel(name)}›"
 
-    /** `wlan_ort`: ein Lauf mit vorgetäuschter Betriebsart (Zustandszeilen). */
+    /**
+     * `wlan_ort`: ein Lauf mit vorgetäuschter Betriebsart (Zustandszeilen; gespeicherte WLANs „nicht lesbar“ wie bis
+     * 1.1.13); 1.1.14 auch die zweite Stufe (`hintergrund`, `hintergrund_entzug`) – `aktiv` behält die echte.
+     */
     private fun ort(fall: String) {
+        val e = echt()
         val o = when (fall) {
             "entzug" -> Wlanort(gewuenscht = true, recht = false, standortAn = true)
             "standort_aus" -> Wlanort(gewuenscht = true, recht = true, standortAn = false)
-            "aktiv" -> Wlanort(gewuenscht = true, recht = true, standortAn = true)
+            "aktiv" -> Wlanort(
+                true, true, true, null, e.ort?.hintergrundGewuenscht ?: false, e.ort?.hintergrundRecht,
+            )
             "aus" -> Wlanort(gewuenscht = false, recht = null, standortAn = null)
-            else -> error("--es fall entzug|standort_aus|aktiv|aus")
+            "hintergrund" -> Wlanort(true, true, true, null, hintergrundGewuenscht = true, hintergrundRecht = true)
+            "hintergrund_entzug" ->
+                Wlanort(true, true, true, null, hintergrundGewuenscht = true, hintergrundRecht = false)
+            else -> error(FAELLE)
         }
-        val b = waechter().pruefen(echt().copy(ort = o))
-        Log.i(TAG, "wlan_ort $fall (${o.betrieb}): ${b.text} ereignisse=${b.ereignisse} ausfall=${b.ausfall ?: "-"}")
+        val b = waechter().pruefen(e.copy(ort = o))
+        Log.i(
+            TAG,
+            "wlan_ort $fall (${o.betrieb}, Hintergrund ${o.hintergrund}): ${b.text} ereignisse=${b.ereignisse} " +
+                "ausfall=${b.ausfall ?: "-"}",
+        )
     }
 
     /** `wlan_konfig`: gespeicherte WLANs vortäuschen, ein Lauf mit „Netznamen prüfen“ aktiv. */
@@ -283,7 +329,11 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         }
         val e = echt()
         val vorgetaeuscht = synchronized(KONFIGS) { KONFIGS.toList() }
-        val o = Wlanort(true, true, true, e.ort?.konfigurationen.orEmpty() + vorgetaeuscht)
+        // 1.1.14: die zweite Stufe wie echt (kein vorgetäuschter Wechsel der Hintergrund-Zeilen).
+        val o = Wlanort(
+            true, true, true, e.ort?.konfigurationen.orEmpty() + vorgetaeuscht,
+            e.ort?.hintergrundGewuenscht ?: false, e.ort?.hintergrundRecht,
+        )
         val b = waechter().pruefen(e.copy(ort = o))
         Log.i(
             TAG,
@@ -308,6 +358,9 @@ internal class WlanDebugBefehle(private val context: Context, private val d: Die
         /** Die frühere Verbindung (`frueher`) lag 60 s zurück. */
         private const val VORHER_MS = 60_000L
         private const val FREQUENZ = 2_437
+
+        /** `wlan_ort --es fall …`: die vorgetäuschten Lagen (1.1.14 dazu die zweite Stufe). */
+        private const val FAELLE = "--es fall entzug|standort_aus|aktiv|aus|hintergrund|hintergrund_entzug"
 
         /** Z-B1 (1.1.13): `wlan_lesen --ez doppelt true --el pause_ms <n>` hält die Wache höchstens so lange fest. */
         private const val PAUSE_HOECHSTENS_MS = 2_000L
