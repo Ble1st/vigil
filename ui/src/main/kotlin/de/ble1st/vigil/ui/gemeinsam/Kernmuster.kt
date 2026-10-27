@@ -202,6 +202,10 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹{}›" to R.string.km_wl_feste_mac,
     "WLAN-Netznamen prüfen eingeschaltet (Standortrecht vom Nutzer erteilt)" to R.string.km_wl_ort_ein,
     "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht" to R.string.km_wl_ort_aus_geloescht,
+    // Y-B3 (Feature-Test 12, 1.1.12): ehrlich, was gelöscht ist und was bleibt (die Zeile von 1.1.11 oben bleibt
+    // übersetzbar – sie steht in Protokollen von 1.1.11).
+    "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze im Wächter gelöscht, " +
+        "Protokolleinträge bleiben" to R.string.km_wl_ort_aus_waechter,
     "WLAN-Netznamen prüfen ausgeschaltet (mit PIN)" to R.string.km_wl_ort_aus,
     // F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen und Wochenbericht-Zeile
     // (`NetzauswertungWaechter`, `Netzauswertung.wochenzeile`) – nur Pakete und Zahlen, nie Domains.

@@ -311,7 +311,14 @@ class TestOberflaeche(
     var eingabe: Eingabelage? = Eingabelage(emptyList(), null, idAktiv = false)
     var sicherheit: Sicherheitsprotokolllage? = Sicherheitsprotokolllage(imSoll = false, zeilen = emptyList())
 
-    override suspend fun waechterlage(): Waechterlage? = waechter
+    /** Y-B5 (1.1.12): wie `:app/Bedienung` – die letzte Ablehnung der Standortrecht-Anfrage im Speicher. */
+    val wlananfrage = de.ble1st.vigil.ui.waechter.Wlananfragegedaechtnis()
+
+    override suspend fun waechterlage(): Waechterlage? =
+        waechter?.let { l -> l.copy(wlanOrt = l.wlanOrt?.let(wlananfrage::anwenden)) }
+
+    override suspend fun wlanAnfrageMerken(ablehnung: de.ble1st.vigil.ui.waechter.Wlanablehnung?) =
+        wlananfrage.merken(ablehnung)
 
     override suspend fun gesamtlauf(): Int = (++gesamtlaeufe).let { Waechter.entries.size }
 

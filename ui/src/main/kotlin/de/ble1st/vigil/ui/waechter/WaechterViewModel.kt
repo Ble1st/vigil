@@ -88,7 +88,8 @@ data class WaechterZustand(
     private fun eigenerZustand(w: Waechter, g: Grundlinie?, gemeldet: String?): Waechterzustand = when (w) {
         Waechter.RUFUMLEITUNG -> Rufumleitungsanzeige.zustand(g, gemeldet)
         Waechter.BILDSCHIRM_UEBERTRAGUNG -> Uebertragungsanzeige.zustand(g)
-        Waechter.WLAN_SICHERHEIT -> Wlananzeige.zustand(g)
+        // Y-B2 (1.1.12): die Live-Lage nennt bei „Recht fehlt“ den genauen Grund (nur ungefähr erteilt).
+        Waechter.WLAN_SICHERHEIT -> Wlananzeige.zustand(g, lage?.wlanOrt)
         else -> Sensoranzeige.zustand(g)
     }
 
@@ -222,6 +223,21 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
         zustand.update { it.copy(laeuft = true, meldung = null) }
         erfolgstext = R.string.w_wl_ort_aus_ok
         fluss.mitPin { pin -> abh.wlanNetznamenAusMitPin(pin) }
+    }
+
+    /**
+     * **Y-B5 (Feature-Test 12, 1.1.12):** Ergebnis der Standortrecht-Anfrage (Android-Dialog; `null` = nicht
+     * abgelehnt) – sofort in der Lage der Seite und beim Dienst gemerkt: der Hinweis „abgelehnt“ übersteht so den
+     * Neuaufbau der Oberfläche und das erneute Öffnen der Seite; mit erteiltem Recht verschwindet er.
+     */
+    fun wlanAnfrage(ablehnung: Wlanablehnung?) {
+        zustand.update { z ->
+            z.copy(lage = z.lage?.let { l -> l.copy(wlanOrt = l.wlanOrt?.copy(ablehnung = ablehnung)) })
+        }
+        viewModelScope.launch {
+            abh.wlanAnfrageMerken(ablehnung)
+            neuLesen()
+        }
     }
 
     /**

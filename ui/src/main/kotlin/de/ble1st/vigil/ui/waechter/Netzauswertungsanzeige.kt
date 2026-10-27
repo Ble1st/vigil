@@ -52,9 +52,12 @@ class Waechterwege(
     val apps: () -> Unit = {},
     val wlanEin: () -> Unit = {},
     val wlanAus: () -> Unit = {},
+    /** Y-B5 (1.1.12): Ergebnis der Standortrecht-Anfrage (`null` = nicht abgelehnt) an das ViewModel. */
+    val wlanAnfrage: (Wlanablehnung?) -> Unit = {},
 ) {
-    /** Dieselben Wege mit den beiden WLAN-Schaltern des ViewModels. */
-    fun mitWlan(ein: () -> Unit, aus: () -> Unit): Waechterwege = Waechterwege(netzverkehr, richtlinie, apps, ein, aus)
+    /** Dieselben Wege mit den WLAN-Schaltern und dem Anfrage-Ergebnis des ViewModels. */
+    fun mitWlan(ein: () -> Unit, aus: () -> Unit, anfrage: (Wlanablehnung?) -> Unit = wlanAnfrage): Waechterwege =
+        Waechterwege(netzverkehr, richtlinie, apps, ein, aus, anfrage)
 }
 
 /** **F-Netzprotokoll-Auswertung (1.1.0): Zustand und Detail des Wächters „Netzprotokoll-Auswertung“.** */

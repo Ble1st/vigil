@@ -431,7 +431,8 @@ class WlanStandortAblaufTest {
         assertEquals(StatusStufe.HINWEIS, ohne.stufe)
         assertEquals(R.string.w_zustand_wl_ort, ohne.text)
         val standort = Wlananzeige.zustand(grundlinie(betrieb = Wlanortbetrieb.STANDORT_AUS))
-        assertEquals(R.string.w_zustand_wl_ort, standort.text)
+        // Y-B2 (1.1.12): eigener Grund für „Standortfunktion aus“ (bis 1.1.11 derselbe Text wie „Recht fehlt“).
+        assertEquals(R.string.w_zustand_wl_ort_standort, standort.text)
         val aktivZustand = Wlananzeige.zustand(grundlinie(betrieb = Wlanortbetrieb.AKTIV))
         assertEquals(R.string.w_zustand_wl_verbunden, aktivZustand.text)
     }

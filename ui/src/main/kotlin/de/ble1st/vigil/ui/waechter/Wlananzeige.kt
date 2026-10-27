@@ -69,18 +69,24 @@ object Wlananzeige {
      * Ein noch gespeichertes untergeschobenes WLAN (1.1.11) bzw. eine gemeldete Verbindung (Warnung/Gefahr) in den
      * gespeicherten 30 Tagen ⇒ **WARNUNG** (nie GEFAHR: es kann das eigene offene Gastnetz gewesen sein); „Netznamen
      * prüfen“ eingeschaltet, aber ohne Recht bzw. Standortfunktion (1.1.11) ⇒ HINWEIS; gerade mit einem
-     * offenen/WEP/OWE-Netz verbunden ⇒ HINWEIS; sonst in Ordnung.
+     * offenen/WEP/OWE-Netz verbunden ⇒ HINWEIS; sonst in Ordnung. **Y-B2 (1.1.12):** der Hinweis nennt den Grund –
+     * das Recht fehlt, nur der ungefähre Standort ist erteilt ([ort], live) bzw. die Standortfunktion ist aus (bis
+     * 1.1.11 ein Text für alles, en „location permission or location missing“).
      */
-    fun zustand(g: Grundlinie?): Waechterzustand {
+    fun zustand(g: Grundlinie?, ort: Wlanortlage? = null): Waechterzustand {
         if (g == null) return Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_keine_grundlinie)
         val konfig = WlanWaechter.konfigUebersicht(g).gemeldet
         val gemeldet = WlanWaechter.gemeldet(g).size
         val jetzt = Wlanstand.aus(g)?.sicherheit?.meldbar == true
-        val eingeschraenkt = Wlanortstand.aus(g)?.betrieb?.eingeschraenkt == true
+        val betrieb = Wlanortstand.aus(g)?.betrieb
         return when {
             konfig > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_wl_konfig, konfig)
             gemeldet > 0 -> Waechterzustand.gezaehlt(StatusStufe.WARNUNG, R.plurals.w_zustand_wl_gemeldet, gemeldet)
-            eingeschraenkt -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort)
+            betrieb == Wlanortbetrieb.STANDORT_AUS ->
+                Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort_standort)
+            betrieb == Wlanortbetrieb.OHNE_RECHT && ort?.ungefaehr == true && !ort.genau ->
+                Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort_ungefaehr)
+            betrieb == Wlanortbetrieb.OHNE_RECHT -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_ort)
             jetzt -> Waechterzustand(StatusStufe.HINWEIS, R.string.w_zustand_wl_verbunden)
             else -> Waechterzustand(StatusStufe.OK, R.string.w_zustand_wl_keine)
         }
@@ -146,7 +152,8 @@ fun WlanDetail(z: WaechterZustand, bestaetigen: (Waechter, String) -> Unit, wege
 
 /**
  * Die aktuelle Verbindung: Sicherheit, Band und Standard, seit wann, Prüfung, Netzname – mit „Netznamen prüfen“ live
- * (nur angezeigt, nie gespeichert), sonst nur ob lesbar.
+ * (nur angezeigt, nie gespeichert), sonst nur ob lesbar. **Y-B2 (1.1.12):** „nicht lesbar“ mit dem Grund der Lage
+ * ([nichtLesbar]) – bis 1.1.11 hieß es immer „ohne Standortrecht“, auch bei erteiltem Recht.
  */
 @Composable
 private fun Verbindung(st: Wlanstand?, ort: Wlanortlage?) {
@@ -169,13 +176,26 @@ private fun Verbindung(st: Wlanstand?, ort: Wlanortlage?) {
     Text(
         when {
             name != null -> stringResource(R.string.w_wl_name_live, name.text, ort.netzschluessel.orEmpty())
-            ort?.betrieb == Wlanortbetrieb.AKTIV -> stringResource(R.string.w_wl_name_vordergrund)
-            st.namenLesbar -> stringResource(R.string.w_wl_name_pruefwert)
-            else -> stringResource(R.string.w_wl_name_nicht)
+            st.namenLesbar && ort?.betrieb != Wlanortbetrieb.AKTIV -> stringResource(R.string.w_wl_name_pruefwert)
+            else -> stringResource(nichtLesbar(ort))
         },
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.testTag("wl_name"),
     )
+}
+
+/**
+ * **Y-B2 (Feature-Test 12, 1.1.12): warum der Netzname nicht lesbar ist** – je Lage: im Vordergrund gleich lesbar
+ * (aktiv, Vigil gerade im Hintergrund), Standortfunktion aus, „Netznamen prüfen“ aus bei erteiltem Recht (Vigil nutzt
+ * es nicht), nur ungefährer Standort, kein Standortrecht (auch ohne Lage).
+ */
+private fun nichtLesbar(o: Wlanortlage?): Int = when {
+    o == null -> R.string.w_wl_name_nicht
+    o.betrieb == Wlanortbetrieb.AKTIV -> R.string.w_wl_name_vordergrund
+    o.betrieb == Wlanortbetrieb.STANDORT_AUS -> R.string.w_wl_name_standort_aus
+    o.genau -> R.string.w_wl_name_aus_recht
+    o.ungefaehr -> R.string.w_wl_name_ungefaehr
+    else -> R.string.w_wl_name_nicht
 }
 
 /**
@@ -212,27 +232,21 @@ private fun Gespeichert(g: Grundlinie?) {
  * erteilt der Nutzer dort, Vigil nie; abgelehnt bzw. „nicht mehr fragen“ ⇒ App-Einstellungen; Standortfunktion aus ⇒
  * Standort-Einstellungen (Vigil schaltet sie nie ein); ausschalten mit PIN, das Recht entziehen nur in den
  * App-Einstellungen (Vigil kann es nicht).
+ *
+ * **Y-B5 (Feature-Test 12, 1.1.12):** das Ergebnis der Android-Abfrage geht an das ViewModel
+ * ([Waechterwege.wlanAnfrage]) und kommt mit der Lage zurück ([Wlanortlage.abgelehnt]) – der Hinweis „abgelehnt“ samt
+ * „Erneut fragen“ bzw. „Android fragt nicht mehr“ übersteht so den Neuaufbau und das erneute Öffnen der Seite; bis
+ * 1.1.11 stand er nur im Zustand der Karte. **Y-B4:** der erklärende Dialog passt zur Lage ([Erklaerdialog]).
  */
 @Composable
 internal fun WlanOrtKarte(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
     val kontext = LocalContext.current
     var dialog by rememberSaveable { mutableStateOf(false) }
-    var abgelehnt by rememberSaveable { mutableStateOf(false) }
-    var dauerhaft by rememberSaveable { mutableStateOf(false) }
     val anfrage = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { erg ->
-        when {
-            erg[GENAU] == true -> {
-                abgelehnt = false
-                wege.wlanEin()
-            }
-            // Nur „ungefähr“ gewählt: kein Ablehnen – die Karte erklärt den genauen Standort (Lage „ungefähr“).
-            erg[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> abgelehnt = false
-            else -> {
-                abgelehnt = true
-                dauerhaft = kontext.aktivitaet()?.shouldShowRequestPermissionRationale(GENAU) == false
-            }
-        }
+        wege.wlanAnfrage(ablehnung(erg, kontext))
+        if (erg[GENAU] == true) wege.wlanEin()
     }
+    val nichtMehr = o.abgelehnt == Wlanablehnung.DAUERHAFT
     val fragen = { anfrage.launch(arrayOf(GENAU, Manifest.permission.ACCESS_COARSE_LOCATION)) }
     ListenAbschnitt(titel = stringResource(R.string.w_wl_ort_titel), modifier = Modifier.testTag("wl_ort")) {
         Text(stringResource(R.string.w_wl_ort_text), style = MaterialTheme.typography.bodyMedium)
@@ -249,9 +263,7 @@ internal fun WlanOrtKarte(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
                 Hinweis(if (o.ungefaehr) R.string.w_wl_ort_ungefaehr else R.string.w_wl_ort_fehlt)
                 Knopf(R.string.w_wl_ort_app, "wl_ort_app", laeuft) { appEinstellungen(kontext) }
             }
-            Wlanortbetrieb.AUS -> AusWege(o, abgelehnt && !o.genau, dauerhaft, laeuft, kontext, fragen) {
-                dialog = true
-            }
+            Wlanortbetrieb.AUS -> AusWege(o, laeuft, kontext, fragen) { dialog = true }
         }
         if (o.gewuenscht) {
             Hinweis(R.string.w_wl_ort_aus_hinweis)
@@ -263,11 +275,27 @@ internal fun WlanOrtKarte(o: Wlanortlage, laeuft: Boolean, wege: Waechterwege) {
         }
     }
     if (dialog) {
-        Erklaerdialog(o.genau, { dialog = false }) {
+        Erklaerdialog(o.genau, { dialog = false }, nichtMehr) {
             dialog = false
-            if (o.genau) wege.wlanEin() else fragen()
+            when {
+                o.genau -> wege.wlanEin()
+                // Y-B4: Android fragt nicht mehr – die Abfrage käme gar nicht, der Weg sind die App-Einstellungen.
+                nichtMehr -> appEinstellungen(kontext)
+                else -> fragen()
+            }
         }
     }
+}
+
+/**
+ * Y-B5 (1.1.12): das Ergebnis der Android-Abfrage – `null` = erteilt (genau; nur „ungefähr“ ist kein Ablehnen, die
+ * Karte erklärt dann den genauen Standort), sonst abgelehnt bzw. [Wlanablehnung.DAUERHAFT], wenn Android nicht mehr
+ * fragt.
+ */
+private fun ablehnung(erg: Map<String, Boolean>, kontext: Context): Wlanablehnung? = when {
+    erg[GENAU] == true || erg[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> null
+    kontext.aktivitaet()?.shouldShowRequestPermissionRationale(GENAU) == false -> Wlanablehnung.DAUERHAFT
+    else -> Wlanablehnung.ABGELEHNT
 }
 
 /** Schalter in Vigil, Recht (genau/ungefähr/fehlt), Standortfunktion, Name lesbar (nur bei eingeschaltetem). */
@@ -288,21 +316,16 @@ private fun Ortstand(o: Wlanortlage) {
 }
 
 /**
- * Funktion aus: abgelehnt (⇒ App-Einstellungen, „Erneut fragen“ solange Android noch fragt), nur ungefähr erteilt,
- * Recht noch erteilt (Vigil nutzt es nicht – entziehen nur in den App-Einstellungen), dazu „einschalten …“.
+ * Funktion aus: abgelehnt (⇒ App-Einstellungen, „Erneut fragen“ solange Android noch fragt; Y-B5: aus der Lage),
+ * nur ungefähr erteilt, Recht noch erteilt (Vigil nutzt es nicht – entziehen nur in den App-Einstellungen), dazu
+ * „einschalten …“.
  */
 @Composable
-private fun AusWege(
-    o: Wlanortlage,
-    abgelehnt: Boolean,
-    dauerhaft: Boolean,
-    laeuft: Boolean,
-    kontext: Context,
-    fragen: () -> Unit,
-    einschalten: () -> Unit,
-) {
+private fun AusWege(o: Wlanortlage, laeuft: Boolean, kontext: Context, fragen: () -> Unit, einschalten: () -> Unit) {
+    val abgelehnt = o.abgelehnt
     when {
-        abgelehnt -> {
+        abgelehnt != null -> {
+            val dauerhaft = abgelehnt == Wlanablehnung.DAUERHAFT
             Hinweis(R.string.w_wl_ort_abgelehnt)
             if (dauerhaft) Hinweis(R.string.w_wl_ort_dauerhaft)
             Knopf(R.string.w_wl_ort_app, "wl_ort_app", laeuft) { appEinstellungen(kontext) }
@@ -326,10 +349,25 @@ private fun AusWege(
 
 /**
  * Der erklärende Dialog **vor** dem Android-Dialog: Nutzen, Kosten (Standortfunktion geräteweit, Akku, Vigil als App
- * mit Standortzugriff, nur im Vordergrund), Daten (nur Prüfwerte, keine BSSID, kein Standort) und der Weg zurück.
+ * mit Standortzugriff, nur im Vordergrund), Daten (nur Prüfwerte, keine BSSID, kein Standort), was als Nächstes kommt
+ * und der Weg zurück (Y-B3, 1.1.12: was das Ausschalten löscht und was im Protokoll bleibt).
+ *
+ * **Y-B4 (Feature-Test 12, 1.1.12): der nächste Schritt passt zur Lage** – Recht schon [erteilt]: Android fragt nicht,
+ * „Einschalten“ schaltet sofort ein; Android fragt [nichtMehr] („Nicht mehr fragen“): der Knopf öffnet die
+ * App-Einstellungen; sonst „Danach fragt Android …“. Bis 1.1.11 stand „Danach fragt Android“ immer da.
  */
 @Composable
-internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, weiter: () -> Unit) {
+internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, nichtMehr: Boolean = false, weiter: () -> Unit) {
+    val naechstes = when {
+        erteilt -> R.string.w_wl_ort_dialog_erteilt
+        nichtMehr -> R.string.w_wl_ort_dialog_nicht_mehr
+        else -> R.string.w_wl_ort_dialog_fragen
+    }
+    val knopf = when {
+        erteilt -> R.string.w_wl_ort_dialog_ein
+        nichtMehr -> R.string.w_wl_ort_app
+        else -> R.string.w_wl_ort_dialog_weiter
+    }
     AlertDialog(
         onDismissRequest = abbrechen,
         properties = sichereDialogEigenschaften(),
@@ -345,7 +383,7 @@ internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, weiter: () -
             ) {
                 listOf(
                     R.string.w_wl_ort_dialog_nutzen, R.string.w_wl_ort_dialog_kosten, R.string.w_wl_ort_dialog_daten,
-                    R.string.w_wl_ort_dialog_weg,
+                    naechstes, R.string.w_wl_ort_dialog_zurueck,
                 ).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
             }
         },
@@ -357,7 +395,7 @@ internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, weiter: () -
                     onClick = weiter,
                     modifier = Modifier.fillMaxWidth().heightIn(min = VigilAbstand.trefferMin).testTag("wl_ort_weiter"),
                 ) {
-                    Text(stringResource(if (erteilt) R.string.w_wl_ort_dialog_ein else R.string.w_wl_ort_dialog_weiter))
+                    Text(stringResource(knopf))
                 }
                 TextButton(
                     onClick = abbrechen,

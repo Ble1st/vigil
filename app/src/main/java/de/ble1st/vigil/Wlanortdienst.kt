@@ -22,8 +22,10 @@ import de.ble1st.vigil.waechter.WlanLeser
  *   Oberfläche fragt es nur nach dem erklärenden Dialog an). Vigil erteilt es sich nie (kein `setPermissionGrantState`,
  *   keine Auto-Grant-Richtlinie – Plan §4.1, E-112) und schaltet die Standortfunktion nie ein (E-6).
  * * **Ausschalten** ([ausschalten]) lockert die Überwachung – nur innerhalb von `Nachweisstelle.mitPin` (frische PIN,
- *   Invariante 1). Die Prüfwerte der Netze werden vergessen (`WlanWaechter.ortVergessen`). Ein erteiltes Recht kann
- *   Vigil nicht selbst entziehen – die Oberfläche bietet dafür den Weg in die App-Einstellungen an.
+ *   Invariante 1). Die Prüfwerte der Netze werden im Wächter vergessen (`WlanWaechter.ortVergessen`; seit 1.1.12, Y-B3,
+ *   alle – auch die der Sitzungen, der Drossel und vertrauter Netze); was schon im Protokoll steht, bleibt dort. Ein
+ *   erteiltes Recht kann Vigil nicht selbst entziehen – die Oberfläche bietet dafür den Weg in die
+ *   App-Einstellungen an.
  *
  * Beides schreibt eine Zeile `SICHERHEIT` und meldet die Wache neu an (mit bzw. ohne `FLAG_INCLUDE_LOCATION_INFO`);
  * der Wächter läuft mit ihren Rückrufen nach. Ohne eigenen Zustand (alles liegt in Einstellwerten, Wache und Android).
@@ -57,9 +59,11 @@ class Wlanortdienst(private val app: Context, private val d: Dienste) {
             return
         }
         val vergessen = (d.waechter.lauf(Waechter.WLAN_SICHERHEIT) as? WlanWaechter)?.ortVergessen() == true
+        // Y-B3 (1.1.12): ehrlich, was gelöscht ist und was bleibt (bis 1.1.11 „– Prüfwerte der Netze gelöscht“).
         d.nachweis.notieren(
             if (vergessen) {
-                "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht"
+                "WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze im Wächter gelöscht, " +
+                    "Protokolleinträge bleiben"
             } else {
                 "WLAN-Netznamen prüfen ausgeschaltet (mit PIN)"
             },

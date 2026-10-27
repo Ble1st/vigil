@@ -54,6 +54,8 @@ data class Waechterlage(
  * @property standortAn Standortfunktion geräteweit an; `null` = nicht lesbar.
  * @property netzname der Name des verbundenen WLANs, nur wenn Android ihn jetzt herausgibt – **nur Anzeige**, nie
  *   gespeichert, nie im Protokoll, nie im Log; [netzschluessel] sein Prüfwert (wie in Meldungen und Protokoll).
+ * @property ablehnung **Y-B5 (1.1.12):** die letzte Standortrecht-Anfrage der WLAN-Seite wurde abgelehnt (gemerkt im
+ *   Prozess, [Wlananfragegedaechtnis]); nur solange weder das genaue noch das ungefähre Recht erteilt ist.
  */
 data class Wlanortlage(
     val gewuenscht: Boolean,
@@ -62,8 +64,40 @@ data class Wlanortlage(
     val standortAn: Boolean?,
     val netzname: Netzname? = null,
     val netzschluessel: String? = null,
+    val ablehnung: Wlanablehnung? = null,
 ) {
     val betrieb: Wlanortbetrieb get() = Wlanort(gewuenscht, genau, standortAn).betrieb
+
+    /** Y-B5: die Ablehnung, die die Karte zeigt – nie bei erteiltem (genauem oder ungefährem) Recht. */
+    val abgelehnt: Wlanablehnung? get() = ablehnung?.takeIf { !genau && !ungefaehr }
+}
+
+/**
+ * **Y-B5 (Feature-Test 12, 1.1.12): Ergebnis einer abgelehnten Standortrecht-Anfrage** der WLAN-Seite – [ABGELEHNT]
+ * (Android fragt beim nächsten Mal wieder: „Erneut fragen“) bzw. [DAUERHAFT] („Nicht mehr fragen“ oder zweimal
+ * abgelehnt: nur noch die App-Einstellungen).
+ */
+enum class Wlanablehnung { ABGELEHNT, DAUERHAFT }
+
+/**
+ * **Y-B5 (Feature-Test 12, 1.1.12): die letzte Ablehnung, gemerkt im Speicher des Prozesses** (`:app/Bedienung`, je
+ * Prozess eine Instanz; nichts gespeichert). Bis 1.1.11 stand sie nur im Zustand der Karte und ging verloren, sobald
+ * die WLAN-Seite neu entstand – etwa beim erneuten Öffnen über eine Mitteilung bzw. ein Meldeziel (ersetzt alles über
+ * der Startseite, O-4), nach einem Zurück oder im Test nach dem Sprachwechsel mit `am start … ZIEL`. [anwenden] gibt
+ * sie der Lage der Seite mit und vergisst sie, sobald das Recht (genau oder ungefähr) erteilt ist.
+ */
+class Wlananfragegedaechtnis {
+    @Volatile
+    private var zuletzt: Wlanablehnung? = null
+
+    fun merken(ablehnung: Wlanablehnung?) {
+        zuletzt = ablehnung
+    }
+
+    fun anwenden(o: Wlanortlage): Wlanortlage {
+        if (o.genau || o.ungefaehr) zuletzt = null
+        return o.copy(ablehnung = zuletzt)
+    }
 }
 
 /** Ein Netzname nur zur Anzeige – [toString] ohne Inhalt (landet so nie versehentlich in einem Log). */
@@ -76,7 +110,7 @@ class Netzname(val text: String) {
 }
 
 /** Was `ui.waechter` (Wächter, Meldungen) von außen braucht; `:app` implementiert es (Plan §2.2). */
-interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigkeiten {
+interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigkeiten, WlanortAbhaengigkeiten {
     /** `null` = Gesundheit nicht lesbar. */
     suspend fun waechterlage(): Waechterlage?
 
@@ -107,7 +141,13 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
      * Zahl der entfernten. Standard: nichts (Tests, Bilder).
      */
     suspend fun mitteilungenEntfernen(sachen: Set<String>?): Int = 0
+}
 
+/**
+ * **F-WLAN-Standortrecht (1.1.11): „Netznamen prüfen“** – was die WLAN-Seite von außen braucht (`:app/Bedienung`).
+ * Eigene Schnittstelle seit 1.1.12 (Y-B5 kam hinzu), [WaechterAbhaengigkeiten] erbt sie.
+ */
+interface WlanortAbhaengigkeiten {
     /**
      * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ einschalten – eine Verschärfung (mehr Prüfung), darum ohne
      * PIN; nur wenn der Nutzer das genaue Standortrecht im Android-Dialog erteilt hat. `false` = nicht möglich.
@@ -122,6 +162,13 @@ interface WaechterAbhaengigkeiten : NachweisAbhaengigkeiten, ProtokollAbhaengigk
      * damit Android Netznamen und gespeicherte WLANs jetzt herausgibt. `true` = neu angemeldet (Lauf folgt).
      */
     suspend fun wlanAuffrischen(): Boolean = false
+
+    /**
+     * **Y-B5 (Feature-Test 12, 1.1.12):** das Ergebnis der Standortrecht-Anfrage der WLAN-Seite merken (`null` = nicht
+     * abgelehnt) – die Lage der Seite ([Wlanortlage.ablehnung]) gibt es zurück, auch nach einem Neuaufbau oder erneuten
+     * Öffnen der Seite. Standard: nichts (Tests, Bilder).
+     */
+    suspend fun wlanAnfrageMerken(ablehnung: Wlanablehnung?) {}
 }
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */

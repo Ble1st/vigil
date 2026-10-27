@@ -107,8 +107,14 @@
         <item quantity="one">%1$d untergeschobenes WLAN gespeichert</item>
         <item quantity="other">%1$d untergeschobene WLANs gespeichert</item>
     </plurals>
-    <string name="w_zustand_wl_ort">Netznamen prüfen eingeschaltet, aber nicht möglich (Standortrecht oder Standortfunktion fehlt)</string>
+    <!-- Y-B2 (Feature-Test 12, 1.1.12): je Lage der Grund -->
+    <string name="w_zustand_wl_ort">Netznamen prüfen eingeschaltet, aber nicht möglich (Standortrecht fehlt)</string>
+    <string name="w_zustand_wl_ort_ungefaehr">Netznamen prüfen eingeschaltet, aber nicht möglich (nur ungefährer Standort erteilt)</string>
+    <string name="w_zustand_wl_ort_standort">Netznamen prüfen eingeschaltet, aber nicht möglich (Standortfunktion aus)</string>
     <string name="w_wl_name_vordergrund">Netzname: gerade nicht lesbar – Android gibt ihn nur heraus, solange Vigil geöffnet ist.</string>
+    <string name="w_wl_name_standort_aus">Netzname: nicht lesbar – bei ausgeschalteter Standortfunktion gibt Android ihn nicht heraus.</string>
+    <string name="w_wl_name_ungefaehr">Netzname: nicht lesbar – mit nur ungefährem Standort gibt Android ihn nicht heraus.</string>
+    <string name="w_wl_name_aus_recht">Netzname: nicht gelesen – „Netznamen prüfen“ ist aus, Vigil nutzt das Standortrecht nicht.</string>
     <string name="w_wl_name_live">Netzname: „%1$s“ · Prüfwert ‹%2$s› – nur angezeigt, nie gespeichert.</string>
     <plurals name="w_wl_gespeichert_zahl">
         <item quantity="one">%1$d gespeichertes Netz (zuletzt gelesen %2$s)</item>
@@ -140,7 +146,7 @@
     <string name="w_wl_ort_abgelehnt">Standortrecht abgelehnt – Vigil prüft weiter ohne Netznamen.</string>
     <string name="w_wl_ort_dauerhaft">Android fragt nicht mehr nach („Nicht mehr fragen“). Erteilen kannst du es nur noch in den App-Einstellungen.</string>
     <string name="w_wl_ort_aus_recht">Das Standortrecht ist noch erteilt, Vigil nutzt es aber nicht. Entziehen kann es nur Android: App-Einstellungen → Berechtigungen → Standort → „Nicht zulassen“.</string>
-    <string name="w_wl_ort_aus_hinweis">Ausschalten lockert die Überwachung und braucht die PIN; Vigil löscht dabei die Prüfwerte der Netze. Das Recht selbst kann Vigil nicht entziehen – das geht nur in den App-Einstellungen.</string>
+    <string name="w_wl_ort_aus_hinweis">Ausschalten lockert die Überwachung und braucht die PIN. Vigil löscht dabei jeden Prüfwert der Netze im Wächter – Verlauf, gespeicherte WLANs, vertraute Netze und die Netzkennung der letzten Verbindungen; die Verbindungen bleiben ohne Kennung in der Liste, gemeldet wird weiter höchstens einmal je 24 Stunden je Sicherheitsart. Meldungen und Zeilen im Protokoll behalten ihre Netzkennung – das Protokoll lässt sich nicht nachträglich ändern. Das Recht selbst kann Vigil nicht entziehen – das geht nur in den App-Einstellungen.</string>
     <string name="w_wl_ort_ein">Netznamen prüfen einschalten …</string>
     <string name="w_wl_ort_aus">Netznamen prüfen ausschalten (mit PIN)</string>
     <string name="w_wl_ort_app">App-Einstellungen öffnen (Standortrecht)</string>
@@ -150,10 +156,14 @@
     <string name="w_wl_ort_dialog_nutzen">Nutzen: Vigil erkennt ein untergeschobenes gespeichertes WLAN ohne Passwort mit dem Namen eines gesicherten Netzes (das Muster eines „bösen Zwillings“), Zwillinge und Herabstufungen beim Verbinden, und du kannst einzelnen Netzen vertrauen.</string>
     <string name="w_wl_ort_dialog_kosten">Kosten: Die Standortfunktion muss geräteweit eingeschaltet sein – für alle Apps, das kostet mehr Akku. Android führt Vigil dann als App mit Standortzugriff (Datenschutz-Übersicht). Ohne „Standort im Hintergrund“, das Vigil nicht anfragt, gibt Android die Namen nur heraus, solange Vigil geöffnet ist.</string>
     <string name="w_wl_ort_dialog_daten">Daten: Vigil speichert Netznamen nur als Prüfwert auf diesem Gerät; die Adresse des Zugangspunkts (BSSID) wertet Vigil nicht aus. Vigil liest keinen Standort und schaltet die Standortfunktion nie selbst ein. Nichts verlässt das Gerät.</string>
-    <string name="w_wl_ort_dialog_weg">Danach fragt Android: bestätige dort „Genau“ und „Bei Nutzung der App“. Ausschalten in Vigil mit PIN; das Recht entziehen kannst du nur in den App-Einstellungen.</string>
+    <!-- Y-B4 (Feature-Test 12, 1.1.12): der nächste Schritt je Lage; Y-B3: was das Ausschalten löscht -->
+    <string name="w_wl_ort_dialog_fragen">Danach fragt Android: bestätige dort „Genau“ und „Bei Nutzung der App“.</string>
+    <string name="w_wl_ort_dialog_erteilt">Das genaue Standortrecht ist schon erteilt – Android fragt nicht noch einmal; „Einschalten“ schaltet die Prüfung sofort ein.</string>
+    <string name="w_wl_ort_dialog_nicht_mehr">Android fragt nicht mehr nach („Nicht mehr fragen“). Erteile das Recht in den App-Einstellungen (Standort: „Nur während der Nutzung der App zulassen“, „Genauen Standort verwenden“) und schalte danach hier ein.</string>
+    <string name="w_wl_ort_dialog_zurueck">Ausschalten in Vigil mit PIN – Vigil löscht dabei die Prüfwerte der Netze im Wächter; Meldungen im Protokoll behalten ihre Netzkennung. Das Recht entziehen kannst du nur in den App-Einstellungen.</string>
     <string name="w_wl_ort_dialog_weiter">Weiter zur Android-Abfrage</string>
     <string name="w_wl_ort_dialog_ein">Einschalten</string>
     <string name="w_wl_ort_an_ok">Netznamen prüfen eingeschaltet.</string>
-    <string name="w_wl_ort_aus_ok">Netznamen prüfen ausgeschaltet – Prüfwerte der Netze gelöscht.</string>
+    <string name="w_wl_ort_aus_ok">Netznamen prüfen ausgeschaltet – Prüfwerte der Netze im Wächter gelöscht; das Protokoll behält seine Einträge.</string>
     <string name="w_wl_ort_fehler">Nicht eingeschaltet – das genaue Standortrecht fehlt.</string>
 </resources>

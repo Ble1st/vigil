@@ -75,6 +75,8 @@ import de.ble1st.vigil.ui.waechter.Automatikstand
 import de.ble1st.vigil.ui.waechter.Kioskbild
 import de.ble1st.vigil.ui.waechter.Notfallantwort
 import de.ble1st.vigil.ui.waechter.Waechterlage
+import de.ble1st.vigil.ui.waechter.Wlanablehnung
+import de.ble1st.vigil.ui.waechter.Wlananfragegedaechtnis
 import de.ble1st.vigil.waechter.GeraetepruefungLeser
 import de.ble1st.vigil.waechter.KontenLeser
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -480,7 +482,8 @@ class Bedienung(
 
     private val lagen = Seitenlagen(d, app)
 
-    override suspend fun waechterlage(): Waechterlage? = strang(null) { lagen.waechter() }
+    override suspend fun waechterlage(): Waechterlage? =
+        strang(null) { lagen.waechter().let { l -> l.copy(wlanOrt = l.wlanOrt?.let(wlananfrage::anwenden)) } }
 
     // --- F-WLAN-Standortrecht (1.1.11): „Netznamen prüfen“ ---
 
@@ -492,6 +495,11 @@ class Bedienung(
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.nachweis.mitPin(pin) { wlanort.ausschalten() } }
 
     override suspend fun wlanAuffrischen(): Boolean = strang(false) { wlanort.auffrischen() }
+
+    /** Y-B5 (1.1.12): das Ergebnis der Standortrecht-Anfrage der WLAN-Seite – nur im Speicher dieses Prozesses. */
+    override suspend fun wlanAnfrageMerken(ablehnung: Wlanablehnung?) = wlananfrage.merken(ablehnung)
+
+    private val wlananfrage = Wlananfragegedaechtnis()
 
     private val wlanort by lazy { Wlanortdienst(app, d) }
 

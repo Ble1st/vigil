@@ -784,6 +784,7 @@
     <string name="km_wl_feste_mac">Neues gespeichertes WLAN mit fester Geräte-MAC: Netz ‹%1$s›</string>
     <string name="km_wl_ort_ein">WLAN-Netznamen prüfen eingeschaltet (Standortrecht vom Nutzer erteilt)</string>
     <string name="km_wl_ort_aus_geloescht">WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze gelöscht</string>
+    <string name="km_wl_ort_aus_waechter">WLAN-Netznamen prüfen ausgeschaltet (mit PIN) – Prüfwerte der Netze im Wächter gelöscht, Protokolleinträge bleiben</string>
     <string name="km_wl_ort_aus">WLAN-Netznamen prüfen ausgeschaltet (mit PIN)</string>
     <!-- F-Netzprotokoll-Auswertung (1.1.0): Zustand, Ausfälle, Vertrauen, Wochenbericht-Zeile -->
     <string name="km_na_inaktiv_soll">Auswertung inaktiv – Netzprotokoll aus (Experte)</string>

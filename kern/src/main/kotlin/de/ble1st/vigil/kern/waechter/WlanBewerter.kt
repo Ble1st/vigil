@@ -148,6 +148,12 @@ private class WlanBewertung(
     private val konfigsperre: Boolean? = WlanBewerter.beides(konfigImSoll, l.konfigsperreWirksam)
     private val offen: MutableMap<String, Wlansitzung> =
         lesen(WlanWaechter.OFFEN, Wlansitzung::lesen).values.associateBy { it.id }.toMutableMap()
+
+    /** Y-B1 (1.1.12): die offenen Sitzungen vor diesem Lauf (Beginn einer laufenden Verbindung für die Anzeige). */
+    private val offenVorher: Map<String, Wlansitzung> = offen.toMap()
+
+    /** Y-B1 (1.1.12): die Lage des letzten Laufs (Beginn derselben Verbindung, wenn die Wache sie neu meldet). */
+    private val standVorher: Wlanstand? = Wlanstand.aus(alt)
     private val liste: MutableMap<String, Wlansitzung> =
         lesen(WlanWaechter.LISTE, Wlansitzung::lesen).mapKeys { WlanWaechter.LISTE + it.key }.toMutableMap()
     private val drossel: MutableMap<String, Wlandrossel> =
@@ -470,7 +476,7 @@ private class WlanBewertung(
             Wlanbefund.HERABSTUFUNG -> Ereignisart.WLAN_ZWILLING to Meldestufe.WARNUNG
             null -> Ereignisart.WLAN_UNSICHER to WlanBewerter.stufe(s.sicherheit, s.gesperrt, s.mindest)
         }
-        val eimer = "${s.schluessel ?: OHNE_NAMEN}-${s.sicherheit.kuerzel}"
+        val eimer = "${s.schluessel ?: WlanWaechter.OHNE_NAMEN}-${s.sicherheit.kuerzel}"
         val vorher = vergleichseimer(s).mapNotNull { drossel[it]?.takeIf(::imFenster) }.maxByOrNull { it.stufe }
         if (vorher != null && stufe <= vorher.stufe) return s.copy(grund = Wlanohnemeldung.SCHON_GEMELDET)
         drossel[eimer] = Wlandrossel(wandMs, stufe)
@@ -483,12 +489,14 @@ private class WlanBewertung(
      * Die Eimer, deren Drossel für [s] zählt. **F-WLAN-Standortrecht (1.1.11):** Android gibt den Namen nur im
      * Vordergrund heraus – dieselbe Verbindung erscheint mal mit, mal ohne Netzschlüssel. Mit Namen zählt darum auch
      * der Eimer ohne Namen (`*-<Art>`), ohne Namen jeder Eimer derselben Art (ohne Namen sind Netze nicht
-     * unterscheidbar – wie bis 1.1.10 je Sicherheitsart).
+     * unterscheidbar – wie bis 1.1.10 je Sicherheitsart). **Y-B3 (1.1.12):** mit Namen zählen auch die beim Ausschalten
+     * von „Netznamen prüfen“ namenlos gewordenen Eimer `*<n>-<Art>` (welches Netz es war, weiß Vigil dann nicht mehr –
+     * lieber still als doppelt nach dem erneuten Einschalten).
      */
     private fun vergleichseimer(s: Wlansitzung): List<String> {
         val art = "-${s.sicherheit.kuerzel}"
-        val k = s.schluessel
-        return if (k != null) listOf("$k$art", "$OHNE_NAMEN$art") else drossel.keys.filter { it.endsWith(art) }
+        val k = s.schluessel ?: return drossel.keys.filter { it.endsWith(art) }
+        return listOf("$k$art") + drossel.keys.filter { it.startsWith(WlanWaechter.OHNE_NAMEN) && it.endsWith(art) }
     }
 
     /**
@@ -528,12 +536,27 @@ private class WlanBewertung(
             standard = c?.standard,
             validiert = c?.validiert,
             anmeldeseite = c?.anmeldeseite,
-            seitWandMs = c?.let { wandMs - (laufMs - it.seitLaufMs).coerceAtLeast(0L) },
+            seitWandMs = c?.let(::seit),
             namenLesbar = jetzt.any { it.schluessel != null },
             mindest = mindest,
             konfigsperre = konfigsperre,
             netz = c?.schluessel,
+            verbindung = c?.let(::id),
         )
+    }
+
+    /**
+     * Beginn der Verbindung [c] für die Detailseite („Verbunden seit“). **Y-B1 (Feature-Test 12, 1.1.12):** meldet die
+     * Wache **dieselbe** Verbindung (gleicher Handle und `BOOT_COUNT`) neu als „schon da“ – nach einem Prozess-Neustart
+     * bzw. (bis 1.1.11) nach jeder Neuanmeldung beim Öffnen der WLAN-Seite oder Umlegen des Schalters –, bleibt ihr
+     * Beginn aus dem letzten Lauf (bzw. der ihrer laufenden Sitzung); bis 1.1.11 sprang „Verbunden seit“ dann auf die
+     * Zeit der Anmeldung. Eine neue Verbindung (anderer Handle, anderer Gerätestart) beginnt neu.
+     */
+    private fun seit(c: Wlanverbindung): Long {
+        val berechnet = wandMs - (laufMs - c.seitLaufMs).coerceAtLeast(0L)
+        if (c.bekannt) return berechnet
+        val v = standVorher
+        return v?.seitWandMs?.takeIf { v.verbindung == id(c) } ?: offenVorher[id(c)]?.beginnWandMs ?: berechnet
     }
 
     private fun grundlinie(jetzt: List<Wlanverbindung>): Grundlinie {
@@ -566,8 +589,5 @@ private class WlanBewertung(
 
     private companion object {
         const val MS = 1_000L
-
-        /** Eimer ohne lesbaren Netznamen: je Sicherheitsart. */
-        const val OHNE_NAMEN = "*"
     }
 }

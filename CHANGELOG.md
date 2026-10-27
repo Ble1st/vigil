@@ -1,5 +1,38 @@
 # Änderungen
 
+## 1.1.12 – Befunde Emulator-Feature-Test 12 (Y-B1…Y-B5) behoben, Ausschalten löscht jeden Prüfwert der Netze, „Verbunden seit“ bleibt, Ablehnungshinweis übersteht den Neuaufbau (versionCode 44) – 27.10.2026
+
+**Version 1.1.12 (versionCode 44; Update-Probe 1.1.12-probe, vc 45).** Grundlage:
+`docs/GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 12 (1.1.11, WLAN-Standortrecht)“ (§6, §11 Y-B1…Y-B5; Belege
+`emutest20`). 1.1.11 ist am Emulator in allen Tabellenzeilen bestätigt (kein Absturz, kein Rückschritt, kein
+Klartextname außerhalb der Live-Zeile). Kein neuer Umfang, kein neues Recht, keine Manifest-Änderung. Einzelheiten:
+`docs/changelog-teile/1.1.11-wlan-standort.md` §9; am Emulator **noch nicht** nachgeprüft – Prüfanweisungen für den
+Feature-Test 13 am Ende des Berichts („Umsetzung in 1.1.12“).
+
+- **Y-B3 (niedrig, Datenschutz-Zusage):** „Netznamen prüfen“ ausschalten (mit PIN) löscht jetzt **jeden** aus Netznamen
+  abgeleiteten Prüfwert im Wächter. Bis 1.1.11 blieben die Netzkennung der Sitzungen (Liste „Letzte unsichere
+  Verbindungen“), die Drossel-Eimer je Netz und die vertrauten Netze stehen, obwohl Rückmeldung, Protokollzeile und
+  Karte „Prüfwerte der Netze gelöscht“ sagten. Verlauf, gespeicherte WLANs samt Grundlinie, vertraute Netze und das Netz
+  der Lage fallen weg; Sitzungen und Drossel gehen in die namenlose Form ohne Recht über (Liste bleibt ohne Netzkennung,
+  die Drossel gilt je Sicherheitsart weiter – keine Doppelmeldung, kein Fehlalarm, eine laufende Sitzung meldet nicht
+  neu). Was im Protokoll steht, bleibt (Hash-Kette). Rückmeldung, Sicherheitszeile, Karte, Dialog und `PRIVACY.md` sagen
+  das jetzt ehrlich.
+- **Y-B1 (niedrig):** „Verbunden seit“ sprang bei jedem Öffnen der WLAN-Seite auf die Öffnungszeit – die Wache vergaß
+  beim Neuanmelden die Verbindungen. Jetzt behält dieselbe Verbindung Beginn, „bekannt“ und Lage beim Verbinden (Logcat
+  „… (schon da, Beginn behalten)“); auch nach einem Prozess-Neustart bleibt der Beginn (Lage merkt sich die Verbindung).
+- **Y-B5 (niedrig):** der Hinweis „Standortrecht abgelehnt“ mit „Erneut fragen“ bzw. „Android fragt nicht mehr“ ging
+  verloren, sobald die WLAN-Seite neu entstand (erneutes Öffnen über Meldeziel bzw. Mitteilung, Zurück und wieder hin –
+  im Test nach dem Sprachwechsel). Das Ergebnis der Anfrage merkt sich jetzt der Prozess; es verschwindet mit erteiltem
+  Recht.
+- **Y-B2 (sehr niedrig):** „Netzname: nicht lesbar – …“ und der Wächterzustand nennen den Grund je Lage (Recht fehlt,
+  nur ungefähr, Standortfunktion aus, Funktion aus bei erteiltem Recht, Hintergrund); en nicht mehr „location permission
+  or location missing“.
+- **Y-B4 (sehr niedrig):** der erklärende Dialog sagt bei erteiltem Recht nicht mehr „Danach fragt Android …“; fragt
+  Android nicht mehr, führt sein Knopf in die App-Einstellungen.
+- **Tests:** `WlanVergessenTest` (Eigenschaft über zufällige Verläufe mit und ohne Recht), `WlanwacheTest`
+  (Robolectric), `FeatureTestZwoelfNeuaufbauTest` (echte Neuerstellung und erneutes Öffnen), `FeatureTestZwoelfTest`
+  (Texte je Lage en/de, Bilder) – mit dem Code von 1.1.11 rot. Neue bzw. neu aufgenommene WLAN-Bilder.
+
 ## 1.1.11 – WLAN-Wächter mit optionalem Standortrecht (Nutzerentscheidung 26.10.2026) (versionCode 43) – 26.10.2026
 
 **Version 1.1.11 (versionCode 43; Update-Probe 1.1.11-probe, vc 44).** Grundlage: die offene Nutzerentscheidung aus

@@ -64,6 +64,12 @@ import java.util.concurrent.atomic.AtomicLong
  * **Lebensdauer:** Teil der Dienste des Prozesses; angemeldet beim ersten Wächterlauf ([stand] → [sicherstellen]).
  * [abmelden] meldet den Rückruf ab und vergisst den Stand (höchstens ein Rückruf, kein Leck); [neuAnmelden] (Schalter
  * umgelegt, WLAN-Seite geöffnet) meldet neu an – Android liefert die bestehenden Verbindungen sofort neu.
+ *
+ * **Y-B1 (Feature-Test 12, 1.1.12):** dabei behält eine Verbindung, die Android gleich nach der Neuanmeldung wieder
+ * meldet (gleicher Handle, „schon da“), ihren Beginn, ihre Lage beim Verbinden und „bekannt“ ([vorNeuanmeldung]) –
+ * bis 1.1.11 sprang „Verbunden seit“ bei jedem Öffnen der WLAN-Seite auf die Zeit des Öffnens (`seit` = Anmeldung),
+ * und eine noch nicht bewertete Verbindung galt als „schon vor Vigil da“. Den Netznamen behält sie **nicht**: er kommt
+ * mit der neuen Anmeldung wieder (mit `FLAG_INCLUDE_LOCATION_INFO`) oder gar nicht.
  */
 class Wlanwache(
     context: Context,
@@ -97,6 +103,9 @@ class Wlanwache(
     /** Verbundene WLANs (Network-Handle → Verbindung) und die zuletzt getrennten. */
     private val verbunden = LinkedHashMap<Long, Wlanverbindung>()
     private val getrennt = ArrayDeque<Wlanverbindung>()
+
+    /** Y-B1 (1.1.12): die Verbindungen vor der letzten Neuanmeldung (Handle → Verbindung), bis Android sie meldet. */
+    private val vorNeuanmeldung = HashMap<Long, Wlanverbindung>()
 
     val angemeldet: Boolean @Synchronized get() = rueckruf != null
 
@@ -147,8 +156,15 @@ class Wlanwache(
      */
     @Synchronized
     fun neuAnmelden(): Boolean {
-        abmelden()
+        abmeldenBehalten()
         return sicherstellen()
+    }
+
+    /** Y-B1 (1.1.12): abmelden, die bestehenden Verbindungen aber für die neue Anmeldung merken (ohne Netznamen). */
+    private fun abmeldenBehalten() {
+        val alt = verbunden.toMap()
+        abmelden()
+        vorNeuanmeldung.putAll(alt)
     }
 
     /** Rückruf abmelden und den Stand vergessen (Debug, Tests); ein neues [sicherstellen] beginnt neu. */
@@ -158,6 +174,7 @@ class Wlanwache(
             runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
         rueckruf = null
+        vorNeuanmeldung.clear()
         ortAngemeldet = false
         verbunden.clear()
         getrennt.clear()
@@ -174,7 +191,7 @@ class Wlanwache(
     @Synchronized
     fun stand(): Wlanrueckrufe {
         // 1.1.11: der Schalter wurde umgelegt, ohne dass jemand neu anmeldete (Sicherheitsnetz) ⇒ neu anmelden.
-        if (rueckruf != null && runCatching { mitOrt() }.getOrDefault(false) != ortAngemeldet) abmelden()
+        if (rueckruf != null && runCatching { mitOrt() }.getOrDefault(false) != ortAngemeldet) abmeldenBehalten()
         sicherstellen()
         if (!angemeldet) return Wlanrueckrufe(null, getrennt.toList())
         val b = bereit(SystemClock.elapsedRealtime())
@@ -248,22 +265,29 @@ class Wlanwache(
 
     /**
      * Rückruf (Hauptfaden): verbunden – Lage beim Verbinden; schon bei der Anmeldung da (Momentaufnahme oder
-     * Anmeldefenster) ⇒ „schon da“ mit Beginn = Anmeldung (I-1).
+     * Anmeldefenster) ⇒ „schon da“ mit Beginn = Anmeldung (I-1). **Y-B1 (1.1.12):** war es dieselbe Verbindung schon
+     * vor einer Neuanmeldung, bleiben Beginn, „bekannt“ und die Lage beim Verbinden von damals.
      */
     @Synchronized
     private fun verbunden(network: Network) {
         val jetzt = SystemClock.elapsedRealtime()
         val schonDa = beiAnmeldung?.contains(network.networkHandle) == true || jetzt - angemeldetLaufMs < ANMELDUNG_MS
         val alt = verbunden[network.networkHandle]
+        val frueher = vorNeuanmeldung.remove(network.networkHandle)?.takeIf { schonDa }
         verbunden[network.networkHandle] = alt ?: Wlanverbindung(
             netz = network.networkHandle,
             sicherheit = Wlansicherheit.UNBEKANNT,
-            seitLaufMs = if (schonDa) angemeldetLaufMs else jetzt,
-            bekannt = !schonDa,
-            gesperrt = gesperrt(),
-            aus = bildschirmAus(),
+            seitLaufMs = frueher?.seitLaufMs ?: if (schonDa) angemeldetLaufMs else jetzt,
+            bekannt = frueher?.bekannt ?: !schonDa,
+            gesperrt = if (frueher != null) frueher.gesperrt else gesperrt(),
+            aus = if (frueher != null) frueher.aus else bildschirmAus(),
         )
-        Log.i(TAG, "WLAN verbunden: ${network.networkHandle}${if (schonDa) " (schon da)" else ""}")
+        val zusatz = when {
+            frueher != null -> " (schon da, Beginn behalten)"
+            schonDa -> " (schon da)"
+            else -> ""
+        }
+        Log.i(TAG, "WLAN verbunden: ${network.networkHandle}$zusatz")
         melden()
     }
 

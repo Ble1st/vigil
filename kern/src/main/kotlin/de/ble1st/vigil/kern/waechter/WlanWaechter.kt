@@ -129,10 +129,22 @@ class WlanWaechter(
     }
 
     /**
-     * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ ausgeschaltet (mit PIN, `:app/Wlanortdienst`) – die
-     * Prüfwerte der Netze (Verlauf, gespeicherte WLANs samt Grundlinie, Netz der aktuellen Verbindung) werden gelöscht;
-     * ein erneutes Einschalten beginnt mit einer neuen Grundlinie (TOFU). Sitzungen, Drossel und vertraute Netze
-     * bleiben (die Liste läuft nach 30 Tagen aus). `false` = Grundlinie nicht les- oder schreibbar.
+     * **F-WLAN-Standortrecht (1.1.11):** „Netznamen prüfen“ ausgeschaltet (mit PIN, `:app/Wlanortdienst`) – ein
+     * erneutes Einschalten beginnt mit einer neuen Grundlinie (TOFU) und prüft eine laufende Verbindung einmal nach
+     * (wie beim ersten Einschalten). `false` = Grundlinie nicht les- oder schreibbar.
+     *
+     * **Y-B3 (Feature-Test 12, 1.1.12): jeder aus einem Netznamen abgeleitete Prüfwert verschwindet** ([ohneOrt]):
+     * * **entfernt:** Verlauf je Netz, gespeicherte WLANs samt deren Grundlinie und letztem Lesen, vertraute Netze
+     *   (ohne Netznamen gibt es kein Vertrauen) und das Netz der aktuellen Verbindung;
+     * * **in die namenlose Form ohne Recht überführt:** die Sitzungen (offen und beendet) verlieren nur den
+     *   Netzschlüssel – Liste, Zustand, Wochenbericht, Flattern und das Fortsetzen nach einem Neustart arbeiten ohne
+     *   Namen wie bisher, eine laufende Sitzung meldet nicht neu; jeder Drossel-Eimer `<Netzschlüssel>-<Art>` wird zu
+     *   einem namenlosen `*<n>-<Art>` mit derselben Zeit und Stufe – die Drossel ohne Recht zählt jeden Eimer derselben
+     *   Art und gilt so unverändert weiter (keine Doppelmeldung, kein Fehlalarm, nicht stiller).
+     *
+     * Bis 1.1.11 blieben Sitzungen, Drossel und vertraute Netze mit Prüfwert stehen, obwohl Rückmeldung, Protokoll und
+     * Karte „Prüfwerte der Netze gelöscht“ sagten. Was schon im **Protokoll** steht (Meldungen mit Netzkennung, Zeilen
+     * zu Vertrauen und fester MAC), bleibt dort – die Kette wird nur angehängt, nie geändert.
      */
     fun ortVergessen(): Boolean {
         val alle = runCatching { u.ablage.lesen() }.getOrNull() ?: return false
@@ -140,15 +152,41 @@ class WlanWaechter(
         return g == null || u.ablage.schreiben(alle.mit(waechter, ohneOrt(g))).isSuccess
     }
 
+    /**
+     * Y-B3: nur was ohne Netznamen Bestand hat (Liste statt Sperrliste – ein künftiger Schlüssel mit Prüfwert fällt so
+     * von selbst heraus): Lage ohne Netz, Sitzungen ohne Netzschlüssel, Betriebsart, namenlose Drossel.
+     */
     private fun ohneOrt(g: Grundlinie): Grundlinie {
-        val weg = setOf(KONFIG_GRUNDLINIE, KONFIG_GELESEN)
-        val namen = g.namen.filterKeys { k -> !k.startsWith(VERLAUF) && !k.startsWith(KONFIG) && k !in weg }
-            .mapValues { (k, v) -> if (k == STAND) Wlanstand.lesen(v).copy(netz = null).text else v }
+        val namen = g.namen.mapNotNull { (k, v) -> namenlos(k, v)?.let { k to it } }.toMap() + namenloseDrossel(g.namen)
         return g.copy(
             bekannt = namen.keys.toSortedSet(),
             gemeldet = g.gemeldet.filter { it in namen }.toSortedSet(),
             namen = namen,
         )
+    }
+
+    /** Y-B3: ein Eintrag ohne Netz-Prüfwert; `null` = entfällt (Verlauf, gespeicherte WLANs, Vertrauen, Drossel …). */
+    private fun namenlos(k: String, v: String): String? = when {
+        k == STAND -> Wlanstand.lesen(v).copy(netz = null, namenLesbar = false).text
+        k.startsWith(OFFEN) || k.startsWith(LISTE) -> Wlansitzung.lesen(v)?.copy(schluessel = null)?.text
+        k == ORT -> v
+        else -> null
+    }
+
+    /**
+     * Y-B3: die Drossel ohne Netzschlüssel – `*-<Art>` bleibt, jeder andere Eimer einer Art (mit Netzschlüssel oder
+     * schon namenlos nummeriert) wird `*<n>-<Art>` (n ab 1, nach Zeit und Stufe); Zeit und Stufe bleiben, so meldet
+     * ohne Recht genau dasselbe wie vorher (jeder Eimer derselben Art zählt, [WlanBewerter]).
+     */
+    private fun namenloseDrossel(namen: Map<String, String>): Map<String, String> {
+        val eimer = namen.filterKeys { it.startsWith(DROSSEL) }
+            .mapNotNull { (k, t) -> Wlandrossel.lesen(t)?.let { k.removePrefix(DROSSEL) to it } }
+        val (bleibt, andere) = eimer.partition { it.first.startsWith("$OHNE_NAMEN-") }
+        val nummeriert = andere.groupBy({ it.first.substringAfterLast('-') }, { it.second }).flatMap { (art, liste) ->
+            liste.sortedWith(compareBy<Wlandrossel>({ it.wandMs }, { it.stufe }))
+                .mapIndexed { i, d -> "$OHNE_NAMEN${i + 1}-$art" to d }
+        }
+        return (bleibt + nummeriert).associate { (k, d) -> DROSSEL + k to d.text }
     }
 
     /**
@@ -205,6 +243,12 @@ class WlanWaechter(
         const val DROSSEL: String = "d-"
         const val VERLAUF: String = "n-"
         const val VERTRAUT: String = "v-"
+
+        /**
+         * Drossel-Eimer ohne lesbaren Netznamen: `*-<Art>`; Y-B3 (1.1.12) nach dem Ausschalten von „Netznamen prüfen“
+         * auch `*<n>-<Art>` (vorher Eimer mit Netzschlüssel).
+         */
+        const val OHNE_NAMEN: String = "*"
 
         /**
          * F-WLAN-Standortrecht (1.1.11): gespeichertes WLAN (`c-<Netzschlüssel>-<Art>`), Zeitpunkt der Grundlinie und

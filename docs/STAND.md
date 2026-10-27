@@ -1,6 +1,16 @@
 # Stand Vigil
 
-**Kurzstatus (26.10.2026):** Version **1.1.11** (versionCode 43; Update-Probe 1.1.11-probe, vc 44): **WLAN-Wächter mit
+**Kurzstatus (27.10.2026):** Version **1.1.12** (versionCode 44; Update-Probe 1.1.12-probe, vc 45): **Befunde des
+Emulator-Feature-Tests 12 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 12 (1.1.11,
+WLAN-Standortrecht)“, Y-B1…Y-B5, alle niedrig bzw. sehr niedrig). Y-B3: „Netznamen prüfen“ ausschalten löscht jetzt jeden
+Prüfwert der Netze im Wächter (Sitzungen und Drossel namenlos, Vertrauen weg; das Protokoll bleibt), die Texte sagen das
+ehrlich; Y-B1: „Verbunden seit“ bleibt bei derselben Verbindung (Wache und Lage); Y-B5: der Ablehnungshinweis übersteht
+das erneute Öffnen der Seite; Y-B2/Y-B4: Grund und Dialog je Lage. Kein neuer Umfang, keine Manifest-Änderung. Details
+`CHANGELOG.md` „1.1.12“ und „Umsetzung in 1.1.12“ unten. **Nicht** am Emulator geprüft – Prüfanweisungen für den
+Feature-Test 13 am Ende des Berichts.
+
+**Version 1.1.11** (versionCode 43; Update-Probe 1.1.11-probe, vc 44, am Emulator bestätigt im Feature-Test 12 in allen
+Tabellenzeilen; Befunde Y-B1…Y-B5 behoben in 1.1.12): **WLAN-Wächter mit
 optionalem Standortrecht** (Nutzerentscheidung 26.10.2026 „optional“, Plan E-113, `docs/changelog-teile/
 1.1.11-wlan-standort.md`). Karte „Netznamen prüfen (Standortrecht)“ auf der WLAN-Seite: nur auf Wunsch des Nutzers,
 erklärender Dialog, dann der Android-Dialog (FINE mit COARSE); einschalten ohne, ausschalten mit PIN; Vigil gewährt sich
@@ -9,7 +19,6 @@ und Standortfunktion: Netznamen (nur als Prüfwert) und gespeicherte WLANs – e
 dem Namen eines gesicherten Netzes ⇒ `WLAN_ZWILLING` GEFAHR, Grundlinie ohne Alarm; Entzug bzw. Standortfunktion aus als
 entprellte Zustandszeile. **Grenze:** ohne Hintergrund-Standort gibt Android die Namen nur heraus, solange Vigil geöffnet
 ist. Manifest `:waechter` + `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION`; Architekturregel `WlanStandortRegelnTest`.
-**Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 12 im Teilbericht §7.
 
 **Version 1.1.10** (versionCode 42; Update-Probe 1.1.10-probe, vc 43, am Emulator bestätigt im Feature-Test 11 – W-B1,
 W-B3 behoben, W-B2 nicht mehr aufgetreten): **Befunde des
@@ -334,6 +343,34 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   (kein Retrofit – Bericht Abschnitt 5, V-14).
 
 ## Erledigt
+
+### Befunde Emulator-Feature-Test 12 (Y-B1…Y-B5) – Version 1.1.12 – 27.10.2026 (Umsetzung in 1.1.12)
+
+- Feature-Test 12 (1.1.11, vc 43): alle Zeilen der Prüftabelle §7 des Teilberichts `1.1.11-wlan-standort.md` bestätigt
+  (Rechtedialog nur auf Wunsch, nie selbst gewährt, Namen nur im Vordergrund, Evil-Twin-Fall Gefahr genau einmal, Entzug
+  und Standortfunktion je eine Zeile, Update-Kette, kein Klartextname außerhalb der Live-Zeile). Fünf Befunde.
+- **Y-B3 (niedrig) Ursache:** `WlanWaechter.ohneOrt` ließ Sitzungen (`k=`), Drossel `d-<Prüfwert>-<Art>` und `v-…`
+  stehen. **Fix:** nur namenlose Schlüssel bleiben (Lage ohne Netz und „Name lesbar“, Sitzungen ohne Netzschlüssel,
+  Betriebsart, Drossel als `*<n>-<Art>` mit Zeit und Stufe); mit Namen zählen die namenlosen Eimer mit
+  (`WlanBewerter.vergleichseimer`). Texte (Rückmeldung, Sicherheitszeile – alte bleibt übersetzbar –, Karte, Dialog),
+  `PRIVACY.md`, Teilbericht §3/§5/§6.
+- **Y-B1 (niedrig) Ursache:** `Wlanwache.neuAnmelden()` vergaß die Verbindungen. **Fix:** `vorNeuanmeldung` – dieselbe
+  Verbindung (gleicher Handle, „schon da“) behält Beginn, „bekannt“, Lage; Kern: `Wlanstand.verbindung`, „Verbunden
+  seit“ bleibt bei „schon da“ derselben Verbindung (auch Prozess-Neustart; Stand von 1.1.11 über die laufende Sitzung).
+- **Y-B5 (niedrig) Ursache:** Zustand nur in der Karte; die Seite entstand beim erneuten Öffnen über ein Meldeziel
+  (`wl.sh`: `am start … ZIEL` nach dem Sprachwechsel) neu – eine reine Konfigurationsänderung behielt ihn (Robolectric
+  belegt). **Fix:** `Wlananfragegedaechtnis` im Prozess (`:app/Bedienung`), `WlanortAbhaengigkeiten.wlanAnfrageMerken`,
+  `Wlanortlage.ablehnung`; vergessen bei erteiltem Recht.
+- **Y-B2/Y-B4 (sehr niedrig):** Gründe je Lage (Netzname, Wächterzustand), Dialog je Lage (erteilt / fragt nicht mehr /
+  fragt).
+- A-1…A-11: kein Code-Fehler von 1.1.11; S-6 und „Nur dieses Mal“ bewusst unverändert.
+- Tests: kern `WlanVergessenTest` (Eigenschaft, 500 Verläufe), laufzeit `WlanwacheTest`, ui
+  `FeatureTestZwoelfNeuaufbauTest`, `FeatureTestZwoelfTest` (en/de, zwei neue Bilder); mit 1.1.11 rot (Kern 4/5, Wache
+  1/2, Neuaufbau 2/2). Tests aus 1.1.11 grün (`WlanStandortUiTest`: Zustand „Standortfunktion aus“ hat jetzt den eigenen
+  Text, Y-B2).
+- Kein neues Recht, keine Manifest-Änderung, kein Netzwerkcode; gespeichert wird nichts Neues (die Lage trägt zusätzlich
+  die Verbindungs-Nummer `<BOOT_COUNT>-<Handle>`, wie die Sitzungen schon).
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.12“ (Feature-Test 13, Bestätigung).
 
 ### Befunde Emulator-Feature-Test 10 (W-B1…W-B3) – Version 1.1.10 – 26.10.2026 (Umsetzung in 1.1.10)
 

@@ -254,7 +254,7 @@ fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit, 
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
     val z by vm.stand.collectAsStateWithLifecycle()
-    val alle = wege.mitWlan(vm::wlanOrtEinschalten, vm::wlanOrtAusschalten)
+    val alle = wege.mitWlan(vm::wlanOrtEinschalten, vm::wlanOrtAusschalten, vm::wlanAnfrage)
     WaechterDetailInhalt(z, id, zurueck, vm::jetztPruefen, vm::uebernehmen, alle, vm::bestaetigen)
     NachweisDialoge(vm.fluss, vm.bildschirmschutz)
 }

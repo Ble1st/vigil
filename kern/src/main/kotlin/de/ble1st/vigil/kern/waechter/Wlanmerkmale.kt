@@ -216,6 +216,9 @@ data class Wlanvertrauen(val sicherheit: Wlansicherheit, val wandMs: Long) {
  * @property mindest `wifi_min_security` im Soll und wirksam; `null` = nicht lesbar.
  * @property konfigsperre `add_wifi_config_locked` im Soll und wirksam; `null` = nicht lesbar.
  * @property netz **F-WLAN-Standortrecht (1.1.11):** Netzschlüssel (Prüfwert) der Verbindung, nur mit lesbarem Namen.
+ * @property verbindung **Y-B1 (1.1.12):** Kennung der Verbindung (`<BOOT_COUNT>-<Network-Handle>`, wie die Sitzung –
+ *   keine Adresse): meldet die Wache dieselbe Verbindung neu, bleibt [seitWandMs]; `null` = keine bzw. Stand bis
+ *   1.1.11.
  */
 data class Wlanstand(
     val sicherheit: Wlansicherheit? = null,
@@ -228,6 +231,7 @@ data class Wlanstand(
     val mindest: Boolean? = null,
     val konfigsperre: Boolean? = null,
     val netz: String? = null,
+    val verbindung: String? = null,
 ) {
     val text: String
         get() = Merkmalfelder.schreiben(
@@ -236,7 +240,7 @@ data class Wlanstand(
                 "v" to Merkmalfelder.wahr(validiert), "a" to Merkmalfelder.wahr(anmeldeseite),
                 "t" to (seitWandMs?.toString() ?: ""), "n" to Merkmalfelder.wahr(namenLesbar),
                 "m" to Merkmalfelder.wahr(mindest), "k" to Merkmalfelder.wahr(konfigsperre),
-            ) + listOfNotNull(netz?.let { "z" to it }),
+            ) + listOfNotNull(netz?.let { "z" to it }, verbindung?.let { "i" to it }),
         )
 
     companion object {
@@ -249,6 +253,7 @@ data class Wlanstand(
                 Wlansicherheit.zu(f["s"]), Wlanband.zu(f["f"]), Wlanstandard.zu(f["w"]), Merkmalfelder.wahr(f["v"]),
                 Merkmalfelder.wahr(f["a"]), f["t"]?.toLongOrNull(), Merkmalfelder.wahr(f["n"]) == true,
                 Merkmalfelder.wahr(f["m"]), Merkmalfelder.wahr(f["k"]), f["z"]?.takeIf { it.isNotEmpty() },
+                f["i"]?.takeIf { it.isNotEmpty() },
             )
         }
     }
