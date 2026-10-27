@@ -436,7 +436,10 @@ class WlanHintergrundAblaufTest {
         assertTrue(t.toString(), "Also check in the background (location “Allow all the time”)" in t)
         assertTrue(t.toString(), "In the background, in Vigil: off" in t && "In the background, in Vigil: on" in t)
         assertTrue(t.toString(), "“Allow all the time” granted: yes" in t && "“Allow all the time” granted: no" in t)
-        assertTrue(t.toString(), t.any { "Android reminds you of this regularly" in it && "privacy dashboard" in it })
+        // AC-A1 (1.1.15): Android kann erinnern – ob und wie oft, entscheidet Android (kein „regelmäßig“ mehr).
+        assertTrue(t.toString(), t.any { "Android may remind you of this with a notification" in it })
+        assertTrue(t.toString(), t.any { "whether and how often is up to Android" in it && "privacy dashboard" in it })
+        assertTrue(t.toString(), t.none { "regularly" in it || "every access" in it })
         assertTrue(t.toString(), t.any { it.startsWith("“Allow all the time” is missing (taken back in Android") })
         assertTrue(t.toString(), t.any { it.startsWith("“Allow all the time” is still granted, but Vigil uses") })
         assertTrue(t.toString(), "Stop checking in the background (with PIN)" in t)
@@ -447,8 +450,10 @@ class WlanHintergrundAblaufTest {
         val d = texte { Hintergrunddialog(erteilt = false, abbrechen = {}) {} }
         pruefeAlle(d.map { it to it })
         assertTrue(d.toString(), "Also check in the background?" in d && "Continue to the settings page" in d)
-        assertTrue(d.toString(), d.any { it.startsWith("Cost: Android regularly reminds you with a notification") })
-        assertTrue(d.toString(), d.any { "privacy dashboard shows every access" in it })
+        assertTrue(d.toString(), d.any { it.startsWith("Cost: Android may remind you with a notification") })
+        assertTrue(d.toString(), d.any { "whether and how often is up to Android" in it })
+        assertTrue(d.toString(), d.any { "The privacy dashboard shows the accesses." in it })
+        assertTrue(d.toString(), d.none { "regularly" in it || "every access" in it })
         assertTrue(d.toString(), d.any { it.startsWith("Next, Android opens its location settings page for Vigil") })
         assertTrue(d.toString(), d.any { it.startsWith("Switching off in Vigil needs the PIN") })
         assertTrue(d.toString(), d.any { "no location, no BSSID" in it })
@@ -456,6 +461,30 @@ class WlanHintergrundAblaufTest {
         assertTrue(e.toString(), "Switch on" in e && e.any { it.startsWith("“Allow all the time” is already granted") })
         val n = texte { Hintergrunddialog(erteilt = false, abbrechen = {}, nichtMehr = true) {} }
         assertTrue(n.toString(), "Open app settings (location permission)" in n)
+    }
+
+    /**
+     * **AC-A1 (Emulator-Feature-Test 15, 1.1.15):** Karte und Dialog versprechen keine regelmäßige Erinnerung mehr –
+     * Android **kann** erinnern, ob und wie oft entscheidet Android (am Emulator kam sie nie: Vigils Zugriffe zählen
+     * als `top`/`fg`, `LocationAccessCheck` zählt nur Hintergrundzugriffe); die Datenschutz-Übersicht zeigt die
+     * Zugriffe.
+     */
+    @Test
+    fun `AC-A1 Erinnerungssatz ehrlich - Android kann erinnern, ob und wie oft entscheidet Android, en und de`() {
+        val en = ressourcen(Locale.ENGLISH)
+        val de = ressourcen(Locale.GERMAN)
+        listOf(R.string.w_wl_hg_aktiv, R.string.w_wl_hg_dialog_kosten).forEach { r ->
+            val e = en.getString(r)
+            val d = de.getString(r)
+            assertTrue(e, "may remind you" in e && "with a notification" in e)
+            assertTrue(e, "whether and how often is up to Android" in e)
+            assertTrue(e, "The privacy dashboard shows the accesses." in e)
+            assertTrue(d, "kann dich mit einer Mitteilung daran erinnern" in d)
+            assertTrue(d, "ob und wie oft, entscheidet Android" in d)
+            assertTrue(d, "Die Datenschutz-Übersicht zeigt die Zugriffe." in d)
+            assertFalse(e, "regularly" in e || "every access" in e || "reminds you" in e)
+            assertFalse(d, "regelmäßig" in d || "jeden Zugriff" in d || "erinnert dich" in d)
+        }
     }
 
     @Test

@@ -19,6 +19,8 @@ import de.ble1st.vigil.kern.waechter.Wlanort
 import de.ble1st.vigil.kern.waechter.Wlanortbetrieb
 import de.ble1st.vigil.ui.nachweis.NachweisAbhaengigkeiten
 import de.ble1st.vigil.ui.protokoll.ProtokollAbhaengigkeiten
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Was die Wächter-Seiten brauchen (Plan §3.4 `Waechter`, `Waechter/{id}`): Gesundheit (#23) und Grundlinien aller
@@ -210,7 +212,18 @@ interface WlanortAbhaengigkeiten {
 
     /** F-WLAN-Hintergrund (1.1.14): das Ergebnis der Anfrage „Immer zulassen“ merken (`null` = nicht abgelehnt). */
     suspend fun wlanHintergrundAnfrageMerken(ablehnung: Wlanablehnung?) {}
+
+    /**
+     * **AA-A1 (Emulator-Feature-Test 14, 1.1.15): Zähler der Läufe des WLAN-Wächters** – zählt nach jedem Lauf hoch
+     * (nach einem Rückruf der Wache – verbunden, getrennt, wesentliche Änderung, 2 s entprellt –, „Jetzt prüfen“,
+     * Dienststart, 6-h-Lauf). Die sichtbare WLAN-Seite liest danach neu; ein Lauf ohne neue Protokollzeile (etwa das
+     * Trennen eines offenen Netzes) änderte bis 1.1.14 nichts an der Seite. Standard: ändert sich nie (Tests, Bilder).
+     */
+    val wlanStand: StateFlow<Long> get() = KEIN_WLANSTAND
 }
+
+/** AA-A1: der Zähler, der sich nie ändert (Standard von [WlanortAbhaengigkeiten.wlanStand]). */
+private val KEIN_WLANSTAND = MutableStateFlow(0L)
 
 /** Eine Meldung der Meldungen-Seite: ein Ereignis ab WARNUNG aus dem Protokoll mit seiner Laufnummer. */
 data class Meldung(val n: Long, val wandMs: Long, val ereignis: Ereignis) {

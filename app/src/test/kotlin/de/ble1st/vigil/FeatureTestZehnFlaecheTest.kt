@@ -303,6 +303,34 @@ class FeatureTestZehnFlaecheTest {
         assertTrue(kiosk, kiosk.contains("android:lockTaskMode=\"if_whitelisted\""))
     }
 
+    /**
+     * **X-B1 (Emulator-Feature-Test 11, 1.1.15):** die Fläche startet, ohne auf das Pausieren der oberen Activity zu
+     * warten (`FLAG_RESUME_WHILE_PAUSING`) – auch als Startbildschirm-Alias; keine andere Activity trägt es. Mit dem
+     * Manifest von 1.1.14 rot.
+     */
+    @Test
+    fun `X-B1 Manifest - KioskActivity resumeWhilePausing, der Alias erbt es, sonst keine Activity`() {
+        val pm = app.packageManager
+        val flaeche = pm.getActivityInfo(ComponentName(app, KioskActivity::class.java), 0)
+        val a = pm.getActivityInfo(alias, PackageManager.MATCH_DISABLED_COMPONENTS)
+        assertTrue("Fläche: flags=0x${Integer.toHexString(flaeche.flags)}", sofort(flaeche))
+        assertTrue("der Alias erbt es (AOSP ParsedActivityImpl.makeAlias)", sofort(a))
+        assertEquals("die Sperre beim Start bleibt", IF_WHITELISTED, sperrModus(a))
+        val alle = pm.getPackageInfo(
+            app.packageName,
+            PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS,
+        ).activities.orEmpty()
+        val mit = alle.filter(::sofort).map { it.name }.toSet()
+        val fremd = mit - setOf(KioskActivity::class.java.name, LockTask.ALIAS)
+        assertTrue("nur die Fläche (und ihr Alias): $mit", fremd.isEmpty())
+        val manifest = projektwurzel().resolve("app/src/main/AndroidManifest.xml").readText()
+        assertEquals(1, Regex("""android:resumeWhilePausing="true"""").findAll(manifest).count())
+        val kiosk = manifest.substring(manifest.indexOf("android:name=\".KioskActivity\"")).substringBefore("/>")
+        assertTrue(kiosk, kiosk.contains("android:resumeWhilePausing=\"true\""))
+    }
+
+    private fun sofort(i: ActivityInfo): Boolean = (i.flags and ActivityInfo.FLAG_RESUME_WHILE_PAUSING) != 0
+
     private fun sperrModus(i: ActivityInfo): Int = ActivityInfo::class.java.getField("lockTaskLaunchMode").getInt(i)
 
     private fun projektwurzel(): File = generateSequence(File("").absoluteFile) { it.parentFile }

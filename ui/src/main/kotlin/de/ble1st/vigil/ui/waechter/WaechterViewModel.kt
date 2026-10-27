@@ -153,6 +153,9 @@ class WaechterViewModel(private val abh: WaechterAbhaengigkeiten) : ViewModel() 
     /** E-97: Änderungszähler der Lage (Protokollzeilen). */
     val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = abh.lageStand
 
+    /** AA-A1 (1.1.15): Zähler der Läufe des WLAN-Wächters – die sichtbare WLAN-Seite liest danach neu. */
+    val wlanStand: StateFlow<Long> get() = abh.wlanStand
+
     private val zustand = MutableStateFlow(WaechterZustand())
     val stand: StateFlow<WaechterZustand> = zustand.asStateFlow()
 

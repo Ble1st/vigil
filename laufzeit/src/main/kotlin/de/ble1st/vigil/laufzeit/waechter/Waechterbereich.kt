@@ -9,6 +9,7 @@ import de.ble1st.vigil.kern.waechter.Waechterlauf
 import de.ble1st.vigil.laufzeit.anker.Signal
 import de.ble1st.vigil.laufzeit.anker.Signalleser
 import de.ble1st.vigil.laufzeit.anker.Systemereignis
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * **Die Wächter K-B auf dem Strang** (Plan §2.5, §5.1 #1–#20): hält je [Waechter] seinen [Waechterlauf] (Leser aus
@@ -41,6 +42,19 @@ class Waechterbereich(
      */
     private val bootspurSperre = Any()
 
+    /** AA-A1 (1.1.15): wer nach dem Lauf eines Wächters Bescheid bekommt ([nachLauf]). */
+    private val nachLaeufen = CopyOnWriteArrayList<Pair<Waechter, () -> Unit>>()
+
+    /**
+     * **AA-A1 (Emulator-Feature-Test 14, 1.1.15):** [f] nach jedem Lauf von [w] aufrufen (auf dem Strang, nach dem
+     * Schreiben der Grundlinie) – so liest die offene WLAN-Seite neu, sobald der Lauf nach einem Rückruf der Wache
+     * (verbunden, getrennt, wesentliche Änderung; 2 s entprellt) fertig ist, ohne „Jetzt prüfen“. Kein zusätzlicher
+     * Lauf, kein Takt; [f] darf nur kurz melden (nie blockieren, nie werfen – ein Fehler wird verschluckt).
+     */
+    fun nachLauf(w: Waechter, f: () -> Unit) {
+        nachLaeufen += w to f
+    }
+
     /** Einen Wächter jetzt laufen lassen; `null` = nicht verdrahtet. */
     fun laufen(w: Waechter): Laufbericht? = je[w]?.let { l ->
         runCatching {
@@ -48,6 +62,7 @@ class Waechterbereich(
         }
             .getOrElse { Laufbericht(w, "Fehler ${it.javaClass.simpleName}", ausfall = it.message) }
             .also { Log.i(TAG, "${w.name}: ${it.text}") }
+            .also { nachLaeufen.forEach { (x, f) -> if (x == w) runCatching(f) } }
     }
 
     /**

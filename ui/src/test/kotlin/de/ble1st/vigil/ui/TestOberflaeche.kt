@@ -315,7 +315,7 @@ class TestOberflaeche(
     val wlananfrage = de.ble1st.vigil.ui.waechter.Wlananfragegedaechtnis()
 
     override suspend fun waechterlage(): Waechterlage? =
-        waechter?.let { l -> l.copy(wlanOrt = l.wlanOrt?.let(wlananfrage::anwenden)) }
+        waechter?.let { l -> l.copy(wlanOrt = l.wlanOrt?.let(wlananfrage::anwenden)) }.also { lagelesungen++ }
 
     override suspend fun wlanAnfrageMerken(ablehnung: de.ble1st.vigil.ui.waechter.Wlanablehnung?) =
         wlananfrage.merken(ablehnung)
@@ -334,6 +334,13 @@ class TestOberflaeche(
 
     override suspend fun wlanHintergrundAnfrageMerken(ablehnung: de.ble1st.vigil.ui.waechter.Wlanablehnung?) =
         wlananfrage.hintergrundMerken(ablehnung)
+
+    /** AA-A1 (1.1.15): wie `:app/Bedienung` – Zähler der Läufe des WLAN-Wächters ([waechterlage] liest danach neu). */
+    val wlanZaehler = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    override val wlanStand: kotlinx.coroutines.flow.StateFlow<Long> get() = wlanZaehler
+
+    /** AA-A1: wie oft die Wächter-Seiten ihre Lage lasen. */
+    var lagelesungen = 0
 
     override suspend fun gesamtlauf(): Int = (++gesamtlaeufe).let { Waechter.entries.size }
 

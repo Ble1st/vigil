@@ -1,5 +1,121 @@
 # Änderungen
 
+## 1.1.15 – Nutzerauftrag 27.10.2026: Kiosk unter Dauerfeuer (X-B1), WLAN-Seite frischt selbst auf (AA-A1), Erinnerungssatz ehrlich (AC-A1) (versionCode 47) – 27.10.2026
+
+**Version 1.1.15 (versionCode 47; Update-Probe 1.1.15-probe, vc 48).** Grundlage: Nutzerauftrag vom 27.10.2026,
+wörtlich „satz abschwächen und xb1 und aa-a1“ – drei Punkte, kein weiterer Umfang. Belege:
+`docs/GERAETETEST-EMULATOR-2026-10-25.md` (FT11 X-B1/W-15, FT14 Anmerkung AA-A1, FT15 AB-11 und Anmerkung AC-A1);
+Ursachen im AOSP-Quelltext (`android15-release`) bestätigt. **Nicht** am Emulator geprüft – Prüfanweisungen für den
+Feature-Test 16 am Ende des Berichts („Umsetzung in 1.1.15“, Tabelle AD). FT15 hat 1.1.14 ohne neue Befunde bestätigt.
+
+### X-B1 – Kiosk unter Dauerfeuer von Settings-Starts (Funktion/Sicherheit, niedrig)
+
+- **Befund (FT11, W-15):** 13 × `am start -n com.android.settings/.Settings` im Abstand ≈ 0,6 s ab `boot_completed`
+  hielten die Einstellungen ≈ 10 s ohne Lock Task vorn. Android hatte die Kiosk-Fläche um 20:29:01,069 angelegt
+  (`wm_create_activity`) und die Einstellungen pausiert, startete sie aber erst um 20:29:10,744
+  (`realStartActivityLocked`) – nach dem letzten Fremdstart; die Kiosk-Wache zeigte sie 5 × erneut, jedes Mal vergebens.
+- **Ursache (AOSP):** `TaskFragment.resumeTopActivity` pausiert die obere Activity (`pauseBackTasks` →
+  `startPausing`) und setzt die neue erst fort, wenn die Pause gemeldet ist oder nach `ActivityRecord.PAUSE_TIMEOUT`
+  (500 ms) – „Skip resume: need to start pausing“. Dann ruft `completePause(resumeNext = true)`
+  `resumeFocusedTasksTopActivities` für die **dann** obere Aufgabe. Ein Fremdstart in dieser Zeit holt die Einstellungen
+  zurück nach vorn (`wm_task_to_front`, `bringingFoundTaskToFront`, `result code=2/3`) – fortgesetzt werden sie, die
+  Fläche bleibt ein nicht gestarteter Eintrag. Die Sperre beim Start (`lockTaskMode="if_whitelisted"`, 1.1.10) setzt
+  Android erst in `ActivityTaskSupervisor.realStartActivityLocked` (`LockTaskController.startLockTaskMode` →
+  `mLockTaskModeTasks`). Im Mitschnitt pausierten die Einstellungen beim Hochfahren 425…570 ms (`Activity pause
+  timeout`, `wm_failed_to_pause`), die Fremdstarts trafen alle 0,4…1,5 s ein – jedes Zeigen verlor das Rennen, bis sie
+  aufhörten.
+- **Bewertete Wege:** (a) `ActivityManager.moveTaskToFront` (Recht `REORDER_TASKS`): geht über
+  `findTaskToMoveToFront` → `resumeFocusedTasksTopActivities` – dieselbe Pause, dasselbe Rennen; verworfen (dazu ein
+  neues Recht). (b) BAL-Ausnahmen des Device Owners: Vigils Starts sind schon erlaubt (W-15: `BAL_ALLOW_ALLOWLISTED_COMPONENT`,
+  `result code=0/2`), BAL ist nicht die Ursache. (c) Takt der Wache bzw. Intent-Flags: ein dichteres Zeigen verkürzt das Fenster nur statistisch (das
+  Rennen bleibt: Pause ≈ 0,5 s gegen Fremdstarts alle ≈ 0,6 s) und nähert sich der Grenze „rapid activity launch“; kein
+  Intent-Flag überspringt die Pause; `ActivityOptions.setLockTaskEnabled` wirkt wie `if_whitelisted` (erst beim Start).
+  (d) früheres `startLockTask()`: braucht ein Activity-Token – vor `realStartActivityLocked` gibt es keine Instanz –,
+  und `ATMS.startLockTaskMode` lehnt eine Aufgabe ab, die nicht oben ist („Invalid task, not in foreground“).
+  (e) **gewählt:** `android:resumeWhilePausing="true"` (öffentliches Manifest-Attribut seit API 21, kein Recht):
+  `TaskFragment.startPausing` setzt dann `pauseImmediately` und schließt die Pause der oberen Activity sofort ab
+  (`completePause(false, resuming)`), `resumeTopActivity` startet die Fläche im **selben** Aufruf
+  (`realStartActivityLocked`), Android sperrt sie (`mLockTaskModeTasks`), und jeder weitere Fremdstart ist eine
+  Lock-Task-Verletzung (STANDARD `BlockedAppActivity`, STRENG `result code=101`). Der Alias erbt das Attribut
+  (`ParsedActivityImpl.makeAlias` kopiert `flags`). Bedingung der Doku: die Activity belegt beim Start nichts
+  Exklusives (Kamera, Mikrofon) – die Fläche tut das nicht.
+- **Unverändert:** Kiosk-Wache (Takt 500 ms, frühestens 1 s nach einem Zeigen, höchstens 20 s), Notruf-Vorrang,
+  Bremse `Startschleife`, Wachhund, HOME ohne Schleife (dieselbe Instanz, `onNewIntent`), Beenden erst nach gelöstem
+  Lock Task und zurückgenommenem Alias. Nichts wird versteckt, gesperrt, suspendiert oder deaktiviert; ADB sperrt Vigil
+  nicht selbst; kein neues Recht, kein Netzwerkcode, keine Aufrufstelle von `Geraet.setzen`.
+- **Grenzen (ehrlich, AOSP):** (1) kann die obere Activity gerade in Bild-im-Bild wechseln
+  (`checkEnterPictureInPictureState`), wartet Android weiter auf ihre Pause – die Einstellungen können das nicht, eine
+  Video-App schon. (2) Pausiert gerade eine **andere** Activity (etwa `FallbackHome`, die ein Fremdstart verdrängte),
+  wartet jeder Start (`allPausedActivitiesComplete`); dann zeigt die Wache die Fläche nach ≥ 1 s erneut, und dieses
+  Zeigen sperrt sofort – im Modell höchstens 0,96 s Settings vorn nach der Anlage. (3) ADB ist mächtiger als jeder Kiosk:
+  `cmd activity task lock stop` beendet einen **voll** gesperrten Kiosk zwar nicht (`stopSystemLockTaskMode` →
+  `LockTaskController.stopLockTaskMode(…, stopAppPinning = true)`: bei `LOCKED` nur „Attempted to stop app pinning while
+  fully locked“), aber `am stack remove <Aufgabe>` (Recht `REMOVE_TASKS` der Shell) räumt die gesperrte Aufgabe ab
+  (`ActivityTaskSupervisor.removeTask` → `clearLockedTask`), dazu `am force-stop`, Eingaben, Installationen usw. Gegen
+  einen USB-Angreifer schützt nur gesperrtes ADB (Nutzeraktion: Richtlinie „USB-Debugging aus“) und die sichere
+  Displaysperre davor.
+- **Manifest (`:app`):** `KioskActivity` `+ android:resumeWhilePausing="true"` (mit Kommentar) – sonst nichts.
+
+### AA-A1 – die offene WLAN-Seite frischt bei Verbindungswechsel selbst auf (Funktion/Anzeige, sehr niedrig)
+
+- **Anmerkung (FT14):** Seite offen und vorn; nach `svc wifi disable` zeigte sie nach 20 und 60 s weiter „Security:
+  open“ und das alte „Connected since …“, nach `svc wifi enable` den alten Beginn – erst „Check now“ oder erneutes
+  Öffnen half.
+- **Ursache:** die Wächter-Seiten lesen nur beim Öffnen, nach „Jetzt prüfen“ und nach einer neuen Protokollzeile neu
+  (`NeuLesenImVordergrund(lageStand)`, E-97). Der Lauf des WLAN-Wächters nach einem Rückruf der Wache (verbunden,
+  getrennt, wesentliche Änderung; 2 s entprellt) schreibt die Grundlinie (aktuelle Verbindung), aber oft keine
+  Protokollzeile (Trennen eines bekannten offenen Netzes, neue Verbindung ohne Meldung).
+- **Fix:** `Waechterbereich.nachLauf` – ein Beobachter je Wächter, nach jedem Lauf auf dem Strang aufgerufen (nach dem
+  Schreiben der Grundlinie); `:app/Bedienung` zählt damit die Läufe des WLAN-Wächters (`WlanortAbhaengigkeiten.wlanStand`),
+  und die **sichtbare** WLAN-Seite liest danach sofort neu (`NeuLesenImVordergrund(wlanStand, ruheMs = 0)`, nur
+  `RESUMED`). Rückruf → 2 s Entprellung → Lauf → Seite: ≈ 2 s. Kein Takt, kein Scan, kein zusätzlicher Lauf – ein Sprung
+  von Signalpegel, Datenrate oder Bandbreite löst wie bisher keinen Lauf aus (nur wesentliche Merkmale). Der Netzname
+  bleibt nur live (`Wlanortlage.netzname`), nichts Neues gespeichert.
+- **Gleiches Muster, nicht geändert:** alle anderen Wächter-Detailseiten lesen weiter nur beim Öffnen, nach einer
+  Protokollzeile und nach „Jetzt prüfen“ – mit eigener, signalgetriebener Lage etwa Rufumleitung (`RUFUMLEITUNG`),
+  Bildschirmübertragung (`UEBERTRAGUNG`), Kamera/Mikrofon bei Sperre (`SENSOR`, `AUDIOMODUS`), Bluetooth-Kopplung,
+  Datenträger und die Grundlinien-Seiten der übrigen signalgetriebenen Wächter.
+- **Debug:** Logcat `Vigil: WLAN-Seite: Lauf <n> fertig – eine sichtbare WLAN-Seite liest neu` (r8test ohne).
+
+### AC-A1 – Erinnerungssatz ehrlich (Wortlaut)
+
+- Karte und Dialog der zweiten Stufe sagten „Android reminds you of this regularly“ / „Android erinnert dich
+  regelmäßig …“. Am Emulator kam die Erinnerung nie. **AOSP:** `LocationAccessCheck` (PermissionController) nimmt nur
+  Apps mit `OpEntry.getLastAccessBackgroundTime(OP_FLAGS_ALL_TRUSTED)` auf – Zugriffe im Uid-Zustand
+  `UID_STATE_BACKGROUND` (600) bis `CACHED` (700); Vigils Prozess steht über den `DeviceAdminService`
+  (`BIND_FOREGROUND_SERVICE`) auf `PROCESS_STATE_BOUND_FOREGROUND_SERVICE` ⇒ `UID_STATE_FOREGROUND` („fg“), sichtbar
+  `top` – kein Zugriff zählt als Hintergrund, die Erinnerung kommt womöglich nie.
+- **Neu (en/de):** Karte „Android may remind you of this with a notification – whether and how often is up to Android.
+  The privacy dashboard shows the accesses.“ / „Android kann dich mit einer Mitteilung daran erinnern – ob und wie oft,
+  entscheidet Android. Die Datenschutz-Übersicht zeigt die Zugriffe.“; Dialog „Cost: Android may remind you with a
+  notification that Vigil uses location in the background – whether and how often is up to Android. The privacy
+  dashboard shows the accesses. …“ / „Kosten: Android kann dich mit einer Mitteilung daran erinnern, dass Vigil den
+  Standort im Hintergrund nutzt – ob und wie oft, entscheidet Android. Die Datenschutz-Übersicht zeigt die Zugriffe. …“.
+  Grenzen-Text und Wächterbeschreibung enthielten den Satz nicht. Nachgezogen: Teilbericht
+  `docs/changelog-teile/1.1.14-wlan-hintergrund.md` (§2 Nr. 7, §3, §5, §8, §9, Nachtrag §10), `PRIVACY.md`,
+  `docs/STAND.md`, Plan E-114 (Vermerk), CHANGELOG 1.1.14 (Vermerk).
+
+### Tests
+
+- **X-B1:** Modell `FeatureTestZehnModellTest` erweitert (`Stand.sofort` = `resumeWhilePausing`, `ALT_1110` = 1.1.10…1.1.14,
+  langsame Pause unter Dauerfeuer, „andere Pause läuft“ als Grenze nachgebildet, Messung „Settings vorn nach der Anlage“);
+  neu `FeatureTestElfDauerfeuerTest`: `NS … 0 1 2 … 12` nachgebildet (Zeilen 0,6…0,9 s, Ankunft +0,1…0,45 s), 300 Saaten
+  × STANDARD/STRENG – 1.1.15 höchstens 0,96 s Settings vorn nach der Anlage (Frist 2 s), höchstens 1 × erneut gezeigt;
+  **Kontrolle 1.1.14 rot** in 164 von 600 Läufen, bis 7,5 s, in 114 Läufen > 3 × gezeigt; Folge B für beide Stände grün.
+  Reproduktionen von FT10 (Folgen A, B, `4 30`, `2`, `0 1`) für 1.1.15 **und** 1.1.10 grün (Rückschritt 1.1.7…1.1.10:
+  Eigenschaften 1–7 inkl. Bremse, Notruf, Beenden). Robolectric `FeatureTestZehnFlaecheTest`: Manifest-Test
+  `FLAG_RESUME_WHILE_PAUSING` an Fläche und Alias, sonst an keiner Activity. **Grenze der Nachbildung:** Android ist ein
+  Test-Doppel (Zeiten aus den Mitschnitten); maßgeblich ist die Messung am Emulator.
+- **AA-A1:** laufzeit `WlanSeiteLaufTest` (echte Wache → echter Wächterbereich: getrennt und neu verbunden je ein Lauf
+  und eine Meldung an die Seite, fünf Signalpegel-/Datenraten-/Kanalsprünge kein Signal, anderer Wächter keine
+  Meldung); ui `WlanSeiteAuffrischenTest` (sichtbare Seite: „No Wi-Fi connection.“ bzw. neuer Beginn nach dem Lauf
+  ohne „Check now“, 60 s ohne Lauf kein Neulesen; nicht sichtbar kein Neulesen, beim Wiedererscheinen gelesen).
+- **Rot-Probe:** mit dem Manifest bzw. Code von 1.1.14 sind der Manifest-Test, `WlanSeiteLaufTest` und der erste Fall von
+  `WlanSeiteAuffrischenTest` rot (3 von 3; der Sichtbarkeits-Fall prüft eine Grenze und ist mit beiden Ständen grün).
+- **AC-A1:** `WlanHintergrundAblaufTest` (Karte und Dialog en ohne „regularly“/„every access“, neuer Test en und de aus
+  den Ressourcen); 10 Bilder `waechter_wlan_hg_aktiv*`, `waechter_wlan_hg_dialog*`, `waechter_wlan_hg_seite` neu
+  aufgenommen und angesehen (nur der Satz geändert).
+
 ## 1.1.14 – WLAN-Wächter auch im Hintergrund (Nutzerentscheidung 27.10.2026) (versionCode 46) – 27.10.2026
 
 **Version 1.1.14 (versionCode 46; Update-Probe 1.1.14-probe, vc 47).** Grundlage: Nutzerentscheidung vom 27.10.2026,
@@ -10,7 +126,8 @@ geprüft.
 
 - **„Auch im Hintergrund prüfen“** – die zweite Stufe von „Netznamen prüfen“ auf der WLAN-Seite, nur wenn „Netznamen
   prüfen“ an und das genaue Standortrecht erteilt ist: erst ein erklärender Dialog (Nutzen; Kosten: Android erinnert
-  regelmäßig an den Hintergrund-Standort, die Datenschutz-Übersicht zeigt jeden Zugriff; Daten wie bisher), dann führt
+  regelmäßig an den Hintergrund-Standort – in 1.1.15 abgeschwächt auf „kann erinnern“, AC-A1 –, die
+  Datenschutz-Übersicht zeigt jeden Zugriff; Daten wie bisher), dann führt
   Android selbst weiter – `ACCESS_BACKGROUND_LOCATION` allein angefragt öffnet ab API 30 seine Einstellungsseite, dort
   „Immer zulassen“. Eingeschaltet wird erst mit erteiltem Recht (ohne PIN, Verschärfung); nur „Bei Nutzung der App“ ⇒
   Hinweis und App-Einstellungen. Ohne das Recht läuft alles wie in 1.1.13.

@@ -1,17 +1,30 @@
 # Stand Vigil
 
-**Kurzstatus (27.10.2026):** Version **1.1.14** (versionCode 46; Update-Probe 1.1.14-probe, vc 47): **WLAN-Wächter
+**Kurzstatus (27.10.2026):** Version **1.1.15** (versionCode 47; Update-Probe 1.1.15-probe, vc 48): **Nutzerauftrag
+27.10.2026 („satz abschwächen und xb1 und aa-a1“)**, drei Punkte, kein weiterer Umfang. **X-B1** (FT11, niedrig): die
+Kiosk-Fläche trägt `android:resumeWhilePausing="true"` – Android startet und sperrt sie, ohne auf die Pause der oberen
+Activity zu warten; unter ADB-Dauerfeuer (`am start … Settings` im 0,6-s-Takt) verlor bis 1.1.14 jeder Start der Fläche
+das Rennen gegen den nächsten Fremdstart (AOSP `TaskFragment.startPausing`/`completePause`, W-15: 9,6 s). Einzige
+Manifest-Änderung, kein Recht. **AA-A1** (FT14): die sichtbare WLAN-Seite liest nach jedem Lauf des WLAN-Wächters neu
+(`Waechterbereich.nachLauf` → `wlanStand`) – Verbinden, Trennen, wesentliche Änderung ≈ 2 s nach dem Rückruf, ohne
+„Check now“, ohne Takt. **AC-A1** (FT15): „Android erinnert regelmäßig“ → „Android kann erinnern – ob und wie oft,
+entscheidet Android; die Datenschutz-Übersicht zeigt die Zugriffe“ (en/de; `LocationAccessCheck` zählt nur
+Hintergrundzugriffe, Vigils zählen als `fg`/`top`). Details `CHANGELOG.md` „1.1.15“ und „Nutzerauftrag 27.10.2026“
+unten. **Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 16 am Ende des Berichts.
+
+**Version 1.1.14** (versionCode 46; Update-Probe 1.1.14-probe, vc 47, am Emulator bestätigt im Feature-Test 15 – keine
+neuen Befunde, Anmerkung AC-A1 in 1.1.15 umgesetzt): **WLAN-Wächter
 auch im Hintergrund** (Nutzerentscheidung 27.10.2026 „Standortrecht im Hintergrund genehmigt“, Plan E-114,
 `docs/changelog-teile/1.1.14-wlan-hintergrund.md`). Zweite Stufe „Auch im Hintergrund prüfen“ auf der WLAN-Seite, nur mit
-„Netznamen prüfen“ an und genauem Recht: erklärender Dialog (Nutzen, Kosten: Android erinnert regelmäßig, Datenschutz-
-Übersicht), dann Androids Einstellungsseite „Immer zulassen“ (`ACCESS_BACKGROUND_LOCATION` allein angefragt); einschalten
+„Netznamen prüfen“ an und genauem Recht: erklärender Dialog (Nutzen, Kosten: Android erinnert regelmäßig – seit 1.1.15 „kann erinnern“, AC-A1 –,
+Datenschutz-Übersicht), dann Androids Einstellungsseite „Immer zulassen“ (`ACCESS_BACKGROUND_LOCATION` allein angefragt); einschalten
 ohne, ausschalten mit PIN (danach Namen nur im Vordergrund – eigene Schranke, auch bei noch erteiltem Recht; kein
 `revokeSelfPermissionOnKill`). Mit dem Recht Netznamen und gespeicherte WLANs auch ohne sichtbare Seite – ein
 untergeschobenes WLAN meldet sofort (neuer Auslöser `CONFIGURED_NETWORKS_CHANGE`), ein Zwilling beim Verbinden. Entzug
 von außen: still „nur Vordergrund“, eine Zeile je 24 h; Kiosk: „erst Kiosk beenden“. Vigil gewährt sich nichts, kein
 Standort, kein Scan, kein Vordergrunddienst. Manifest `:waechter` `+ ACCESS_BACKGROUND_LOCATION`; Konsist
 `WlanStandortRegelnTest` erweitert. Details `CHANGELOG.md` „1.1.14“ und „Funktion „WLAN auch im Hintergrund““ unten.
-**Nicht** am Emulator geprüft – Prüfanweisungen für den Feature-Test 15 am Ende des Berichts.
+Im Feature-Test 15 bestätigt (Evil Twin im Hintergrund, Entzug still, Kiosk-Hinweis, Rückschritt-Proben grün).
 
 **Version 1.1.13** (versionCode 45; Update-Probe 1.1.13-probe, vc 46, am Emulator bestätigt im Feature-Test 14): **Befund des
 Emulator-Feature-Tests 13 behoben** (`GERAETETEST-EMULATOR-2026-10-25.md` „Feature-Test 13 (1.1.12, Bestätigung)“, Z-B1,
@@ -364,6 +377,31 @@ Langzeittest GRÜN, Sicherheit GRÜN).
 
 ## Erledigt
 
+### Nutzerauftrag 27.10.2026 (X-B1, AA-A1, AC-A1) – Version 1.1.15 – 27.10.2026 (Umsetzung in 1.1.15)
+
+- Auftrag wörtlich „satz abschwächen und xb1 und aa-a1“; drei Punkte, kein weiterer Umfang; FT15 hatte 1.1.14 ohne neue
+  Befunde bestätigt.
+- **X-B1 Ursache (AOSP, `lc/w-15.log`):** der Start der Fläche wartet auf die Pause der oberen Activity
+  (`TaskFragment.resumeTopActivity` → `startPausing`, `PAUSE_TIMEOUT` 500 ms); `completePause(resumeNext)` setzt die dann
+  obere Aufgabe fort – unter Dauerfeuer die Einstellungen; die Sperre beim Start kommt erst in `realStartActivityLocked`.
+  **Fix:** `android:resumeWhilePausing="true"` an `KioskActivity` (Alias erbt): `pauseImmediately`, Start und Sperre im
+  selben Aufruf. Verworfen: `moveTaskToFront` (`REORDER_TASKS`, dieselbe Pause), BAL (nicht die Ursache), Takt/Flags der
+  Wache (nur statistisch), früheres `startLockTask` (kein Token vor dem Start, „Invalid task, not in foreground“).
+  Grenzen: obere Activity mit Bild-im-Bild; eine andere laufende Pause (dann sperrt das nächste Zeigen der Wache); ADB
+  bleibt mächtiger (`am stack remove`, `am force-stop`; `cmd activity task lock stop` beendet `LOCKED` nicht).
+- **AA-A1 Ursache:** die Seite las nur bei Protokollzeile, Öffnen oder „Jetzt prüfen“. **Fix:** `Waechterbereich.nachLauf`,
+  `Bedienung.wlanStand`, `NeuLesenImVordergrund(wlanStand, ruheMs = 0)` auf der WLAN-Seite. Andere Detailseiten mit
+  demselben Muster (Rufumleitung, Bildschirmübertragung, Kamera/Mikrofon bei Sperre, Bluetooth, Datenträger,
+  Grundlinien-Seiten) bewusst unverändert.
+- **AC-A1:** Karte und Dialog en/de abgeschwächt; Teilbericht 1.1.14 §10 (Recherche `LocationAccessCheck`,
+  `getLastAccessBackgroundTime`, `processStateToUidState`), `PRIVACY.md`, Plan E-114.
+- Tests: `FeatureTestElfDauerfeuerTest` (neu), `FeatureTestZehnModellTest` (Stand `sofort`, `ALT_1110`),
+  `FeatureTestZehnFlaecheTest` (Manifest), `WlanSeiteLaufTest`, `WlanSeiteAuffrischenTest`, `WlanHintergrundAblaufTest`;
+  10 Bilder neu. Rot-Probe mit 1.1.14: 3 von 3 rot; Modell 1.1.14 rot in 164 von 600 Dauerfeuer-Läufen.
+- Manifest `:app` `+ android:resumeWhilePausing="true"` (einzige Änderung); kein neues Recht, kein Netzwerkcode,
+  nichts Neues gespeichert. Debug-Logzeile `WLAN-Seite: Lauf <n> fertig – …`.
+- Prüfanweisungen: `docs/GERAETETEST-EMULATOR-2026-10-25.md`, „Umsetzung in 1.1.15“ (Feature-Test 16, Tabelle AD).
+
 ### Funktion „WLAN auch im Hintergrund“ (Nutzerentscheidung 27.10.2026, Plan E-114) – Version 1.1.14 – 27.10.2026
 
 - Grundlage: „Standortrecht im Hintergrund genehmigt“ (Nutzer, 27.10.2026); E-113 sagte „kein
@@ -373,7 +411,8 @@ Langzeittest GRÜN, Sicherheit GRÜN).
   auch ohne sichtbare Seite auf, `getConfiguredNetworks` liefert die Liste (Device Owner: ganze Liste); ab API 30 öffnet
   die alleinige Anfrage die Einstellungsseite („Immer zulassen“, `NO_UI_SETTINGS_REDIRECT`); das Recht ist
   `hardRestricted`, `adb install` und Vigils Installer-Sitzung geben es frei; Entzug beendet den Prozess;
-  `LocationAccessCheck` erinnert; `revokeSelfPermissionOnKill` widerriefe erst beim Prozessende.
+  `LocationAccessCheck` erinnert (nur bei Zugriffen im Uid-Zustand Hintergrund – AC-A1, 1.1.15: bei Vigil womöglich
+  nie); `revokeSelfPermissionOnKill` widerriefe erst beim Prozessende.
 - Umsetzung: `Wlanhintergrund` (Kern), Einstellwert `wlanHintergrund`, Leser/Wache mit Namens-Schranke
   (`namenNutzbar`, `laufzeit/Vordergrund`), Empfänger `CONFIGURED_NETWORKS_CHANGE` (nur mit „Netznamen prüfen“),
   `Wlanortdienst` (ein ohne, aus mit PIN; „Netznamen prüfen“ aus schaltet mit aus), Karte, Dialog, Lagen inkl. Kiosk,

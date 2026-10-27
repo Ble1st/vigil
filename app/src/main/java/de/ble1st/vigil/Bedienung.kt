@@ -101,8 +101,23 @@ class Bedienung(
     private val lageZaehler = kotlinx.coroutines.flow.MutableStateFlow(0L)
     override val lageStand: kotlinx.coroutines.flow.StateFlow<Long> get() = lageZaehler
 
+    /**
+     * **AA-A1 (Emulator-Feature-Test 14, 1.1.15):** jeder Lauf des WLAN-Wächters zählt hoch (nach dem Schreiben der
+     * Grundlinie, `Waechterbereich.nachLauf`) – die sichtbare WLAN-Seite liest neu, auch wenn der Lauf keine
+     * Protokollzeile schrieb.
+     */
+    private val wlanZaehler = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    override val wlanStand: kotlinx.coroutines.flow.StateFlow<Long> get() = wlanZaehler
+
     init {
         d.daten.protokoll.beobachten { n -> lageZaehler.value = n }
+        // Auf dem Strang anmelden: dort entsteht der Wächterbereich (Startroutine), nie auf dem Hauptfaden.
+        d.strang.einreihen {
+            d.waechter.nachLauf(Waechter.WLAN_SICHERHEIT) {
+                wlanZaehler.value += 1
+                Log.i(TAG, "WLAN-Seite: Lauf ${wlanZaehler.value} fertig – eine sichtbare WLAN-Seite liest neu")
+            }
+        }
     }
 
     private suspend fun <T> strang(sonst: T, block: () -> T): T = suspendCancellableCoroutine { k ->

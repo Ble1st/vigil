@@ -427,8 +427,9 @@ internal fun Erklaerdialog(erteilt: Boolean, abbrechen: () -> Unit, nichtMehr: B
  * **F-WLAN-Hintergrund (1.1.14, Nutzerentscheidung 27.10.2026 „Standortrecht im Hintergrund genehmigt“, Plan E-114):
  * die zweite Stufe „Auch im Hintergrund prüfen“** – nur mit „Netznamen prüfen“ an (sonst fehlt der Teil). Zustand
  * (in Vigil an/aus, „Immer zulassen“ erteilt) und je Lage der Weg:
- * * einschalten nur über den erklärenden Dialog ([Hintergrunddialog]: Nutzen, Kosten – Android erinnert regelmäßig, die
- *   Datenschutz-Übersicht zeigt den Zugriff) und danach die **Einstellungsseite von Android** (`requestPermission` für
+ * * einschalten nur über den erklärenden Dialog ([Hintergrunddialog]: Nutzen, Kosten – Android **kann** erinnern, ob
+ *   und wie oft entscheidet Android (AC-A1, 1.1.15); die Datenschutz-Übersicht zeigt die Zugriffe) und danach die
+ *   **Einstellungsseite von Android** (`requestPermission` für
  *   `ACCESS_BACKGROUND_LOCATION` allein, bei erteiltem genauem Recht: ab API 30 kein Dialog, sondern
  *   `Prompt.NO_UI_SETTINGS_REDIRECT` – dort „Immer zulassen“); eingeschaltet wird erst mit erteiltem Recht. Nur möglich
  *   bei aktiver Funktion (genaues Recht, Standortfunktion an);
@@ -538,10 +539,16 @@ private fun hintergrundAblehnung(kontext: Context): Wlanablehnung =
 
 /**
  * **F-WLAN-Hintergrund (1.1.14): der erklärende Dialog vor der Einstellungsseite** – Nutzen (auch in der Tasche: ein
- * untergeschobenes WLAN sofort, ein Zwilling schon beim Verbinden), Kosten (Android erinnert regelmäßig an den
- * Hintergrund-Standort, die Datenschutz-Übersicht zeigt jeden Zugriff, Standortfunktion bleibt an), Daten (wie bisher
- * nur Prüfwerte), der nächste Schritt je Lage (Einstellungsseite „Immer zulassen“; schon erteilt ⇒ sofort ein; Android
- * öffnet die Seite nicht mehr ⇒ App-Einstellungen) und der Weg zurück (PIN; Recht zurücknehmen nur in Android).
+ * untergeschobenes WLAN sofort, ein Zwilling schon beim Verbinden), Kosten (Android **kann** mit einer Mitteilung an
+ * den Hintergrund-Standort erinnern – ob und wie oft, entscheidet Android; die Datenschutz-Übersicht zeigt die
+ * Zugriffe; Standortfunktion bleibt an), Daten (wie bisher nur Prüfwerte), der nächste Schritt je Lage
+ * (Einstellungsseite „Immer zulassen“; schon erteilt ⇒ sofort ein; Android öffnet die Seite nicht mehr ⇒
+ * App-Einstellungen) und der Weg zurück (PIN; Recht zurücknehmen nur in Android).
+ *
+ * **AC-A1 (Emulator-Feature-Test 15, 1.1.15):** bis 1.1.14 versprach der Dialog „Android erinnert dich regelmäßig“.
+ * Die Erinnerung (`LocationAccessCheck` im PermissionController) zählt nur Zugriffe im Uid-Zustand Hintergrund
+ * (`OpEntry.getLastAccessBackgroundTime`: `UID_STATE_BACKGROUND`…`CACHED`); Vigils Zugriffe zählen als `top` bzw. `fg`
+ * (der `DeviceAdminService` hält den Prozess auf `PROCESS_STATE_BOUND_FOREGROUND_SERVICE`) – sie kam am Emulator nie.
  */
 @Composable
 internal fun Hintergrunddialog(

@@ -48,6 +48,13 @@ import kotlin.random.Random
  *
  * Mit dem Stand von 1.1.9 ([Stand.ALT_119]) ist das Modell auf den Reproduktionen des Testers rot – sonst bildete es
  * W-B1 nicht nach (Kontrollen unten).
+ *
+ * **X-B1 (Emulator-Feature-Test 11, 1.1.15):** dazu `android:resumeWhilePausing` ([Stand.sofort]): Android setzt die
+ * Fläche fort, ohne auf das Pausieren der oberen Activity zu warten (AOSP `TaskFragment.startPausing`,
+ * `pauseImmediately`) – nur wenn gerade keine **andere** Pause läuft (`resumeTopActivity`: „Skip resume: some activity
+ * pausing“; ein Fremdstart pausiert die bis dahin obere Activity, [Welt] merkt das bis `pausiertBis`). Das Dauerfeuer
+ * (13 Fremdstarts im 0,6-s-Takt, die Einstellungen pausieren dabei langsam, [Szenario.langePause]) prüft
+ * `FeatureTestElfDauerfeuerTest`.
  */
 class FeatureTestZehnModellTest {
     /** Welche Verdrahtung läuft. */
@@ -57,9 +64,17 @@ class FeatureTestZehnModellTest {
         val pruefen: Boolean,
         val notrufVorrang: Boolean,
         val ceAnker: Boolean,
+        /** X-B1 (1.1.15): `android:resumeWhilePausing` – die Fläche wartet nicht auf das Pausieren der oberen. */
+        val sofort: Boolean = false,
     ) {
-        /** 1.1.10: Sperre beim Start, Kiosk-Wache, Prüfung nach dem Anheften, Notruf-Vorrang, Anker holt nach. */
-        NEU(true, true, true, true, true),
+        /**
+         * 1.1.15: Sperre beim Start, Kiosk-Wache, Prüfung nach dem Anheften, Notruf-Vorrang, Anker holt nach, Start
+         * ohne Warten auf die Pause der oberen Activity (X-B1).
+         */
+        NEU(true, true, true, true, true, sofort = true),
+
+        /** 1.1.10…1.1.14: wie [NEU], aber der Start der Fläche wartet auf die Pause der oberen Activity (X-B1). */
+        ALT_1110(true, true, true, true, true),
 
         /** 1.1.9: ein Zeigen im Vorlauf, Anheften nur in `onResume` (wenn noch vorn), `ANGEHEFTET` sofort im Log. */
         ALT_119(false, false, false, false, false),
@@ -78,6 +93,11 @@ class FeatureTestZehnModellTest {
         val notrufDauerMs: Long? = null,
         val beendenMs: Long? = null,
         val kioskAktiv: Boolean = true,
+        /**
+         * X-B1 (Feature-Test 11, W-15): die Einstellungen pausieren unter Dauerfeuer langsam – 400…600 ms statt 50…600
+         * (`Activity pause timeout` nach 500 ms, `wm_failed_to_pause`, `lc/w-15.log`).
+         */
+        val langePause: Boolean = false,
     )
 
     private class Termin(val t: Long, val nr: Long, val f: () -> Unit)
@@ -133,7 +153,7 @@ class FeatureTestZehnModellTest {
 
         private fun handler() = z.nextLong(0, 30)
 
-        private fun pauseWarten() = z.nextLong(50, 600)
+        private fun pauseWarten() = if (s.langePause) z.nextLong(400, 600) else z.nextLong(50, 600)
 
         private fun lesedauer() = z.nextLong(0, 600)
 
@@ -186,6 +206,9 @@ class FeatureTestZehnModellTest {
         private var serverResumed = false
         private var flaecheOben = false
         private var fortsetzToken = 0
+
+        /** X-B1: bis dahin pausiert die Activity, die ein Fremdstart verdrängte (nur in [Stand.sofort] gezogen). */
+        private var pausiertBis = Long.MIN_VALUE
         var abgelehnt = 0
             private set
         var abgelehntAberGeloggt = 0
@@ -239,6 +262,19 @@ class FeatureTestZehnModellTest {
         var beendet = false
             private set
         val laengsteC: Long get() = c.laengste
+
+        /** X-B1: erste Anlage der Fläche (ms ab `sys.boot_completed`); `null` = nie angelegt. */
+        var anlageAb: Long? = null
+            private set
+        private var settingsSeit: Long? = null
+
+        /** X-B1: so lange standen die Einstellungen nach der ersten Anlage der Fläche ohne Lock Task vorn (Summe). */
+        var settingsNachAnlage = 0L
+            private set
+
+        /** X-B1: wie oft die Kiosk-Wache die Fläche erneut zeigte („erneut gezeigt (n.)“). */
+        var wacheGezeigt = 0
+            private set
 
         private fun neueWache(): Anheftwache? {
             if (!stand.wache) return null
@@ -318,14 +354,25 @@ class FeatureTestZehnModellTest {
             if (oben.remove(a)) topGeaendert()
         }
 
-        /** Android: oben gewechselt – die Fläche wird (nach dem Pausieren der oberen) fortgesetzt bzw. pausiert. */
+        /**
+         * Android: oben gewechselt – die Fläche wird (nach dem Pausieren der oberen) fortgesetzt bzw. pausiert. X-B1
+         * (1.1.15, [Stand.sofort]): ohne Warten auf die Pause der oberen – außer eine andere Pause läuft noch
+         * ([pausiertBis], `allPausedActivitiesComplete`); dann setzt `completePause` die **dann** obere fort.
+         */
         private fun topGeaendert() {
             val vorn = top == Aufgabe.FLAECHE && record
             if (vorn && !flaecheOben) {
                 flaecheOben = true
                 val token = ++fortsetzToken
-                nach(pauseWarten()) {
-                    if (token == fortsetzToken && top == Aufgabe.FLAECHE && record) serverFortsetzen()
+                val warten = when {
+                    !stand.sofort -> pauseWarten()
+                    pausiertBis > zeit -> pausiertBis - zeit
+                    else -> 0L
+                }
+                if (warten == 0L) {
+                    serverFortsetzen()
+                } else {
+                    nach(warten) { if (token == fortsetzToken && top == Aufgabe.FLAECHE && record) serverFortsetzen() }
                 }
             } else if (!vorn && flaecheOben) {
                 flaecheOben = false
@@ -366,6 +413,9 @@ class FeatureTestZehnModellTest {
                     record = true
                     gestartet = false
                     serverResumed = false
+                    // X-B1: die erste Anlage der Fläche (`wm_create_activity … KioskStartAlias`) – ab hier zählt die
+                    // Zeit, in der die Einstellungen ohne Lock Task vorn sind.
+                    if (anlageAb == null) anlageAb = zeit
                     p("Fläche: neuer Eintrag ($wer)")
                     obenauf(Aufgabe.FLAECHE)
                 }
@@ -403,6 +453,11 @@ class FeatureTestZehnModellTest {
                 }
                 return
             }
+            // X-B1 (1.1.15): der Start der Einstellungen pausiert die bis dahin obere Activity (sie trägt kein
+            // resumeWhilePausing) – solange wartet auch ein Start der Fläche (nur in [Stand.sofort] gezogen: die
+            // Zufallsfolge der älteren Stände bleibt wie in 1.1.10).
+            val obenLief = top != null && top != Aufgabe.SETTINGS && (top != Aufgabe.FLAECHE || serverResumed)
+            if (stand.sofort && obenLief) pausiertBis = zeit + pauseWarten()
             p("Einstellungen vorn")
             obenauf(Aufgabe.SETTINGS)
         }
@@ -498,6 +553,7 @@ class FeatureTestZehnModellTest {
                 p("zeigen ($wer) zurückgehalten – Notruf-Wahl offen")
                 return false
             }
+            if (wer == "Wache") wacheGezeigt++
             nach(binder()) { serverZeigen(wer) }
             return true
         }
@@ -712,6 +768,18 @@ class FeatureTestZehnModellTest {
             c.beobachten(offen && gestartet, zeit, 0L)
             periode(offen)
             pruefpunkte()
+            settingsMessen(schluss || ausgenommen)
+        }
+
+        /** X-B1: die Einstellungen vorn ohne Lock Task, ab der ersten Anlage der Fläche (aufsummiert). */
+        private fun settingsMessen(aus: Boolean) {
+            val gilt = !aus && anlageAb != null && top == Aufgabe.SETTINGS && !gesperrt && aktiv
+            val s = settingsSeit
+            if (gilt && s == null) settingsSeit = zeit
+            if (!gilt && s != null) {
+                settingsNachAnlage += zeit - s
+                settingsSeit = null
+            }
         }
 
         /** Eigenschaften 3, 5 und 7 nach jedem Termin. */
@@ -816,13 +884,16 @@ class FeatureTestZehnModellTest {
     private fun wB1(w: Welt) = w.laengsteC > FRIST_MS || w.laengsteNachFremd > FRIST_MS
 
     @Test
-    fun `Reproduktionen des Testers - 1_1_10 gruen in jedem Lauf, STANDARD und STRENG`() {
-        reproduktionen.forEach { (name, zeilen) ->
-            listOf(false, true).forEach { streng ->
-                repeat(SAATEN) { saat ->
-                    val w = Welt(Stand.NEU, Random(saat), reproduktion(zeilen, streng)).ablauf()
-                    pruefeNeu(w, "$name${if (streng) " STRENG" else ""}, Saat $saat")
-                    assertTrue("$name: am Ende gesperrt – ${w.text()}", w.gesperrt)
+    fun `Reproduktionen des Testers - 1_1_10 und 1_1_15 gruen in jedem Lauf, STANDARD und STRENG`() {
+        // X-B1 (1.1.15): der Stand mit resumeWhilePausing und – als Rückschritt-Kontrolle – der von 1.1.10.
+        listOf(Stand.NEU, Stand.ALT_1110).forEach { stand ->
+            reproduktionen.forEach { (name, zeilen) ->
+                listOf(false, true).forEach { streng ->
+                    repeat(SAATEN) { saat ->
+                        val w = Welt(stand, Random(saat), reproduktion(zeilen, streng)).ablauf()
+                        pruefeNeu(w, "$stand $name${if (streng) " STRENG" else ""}, Saat $saat")
+                        assertTrue("$name: am Ende gesperrt – ${w.text()}", w.gesperrt)
+                    }
                 }
             }
         }

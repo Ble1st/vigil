@@ -227,6 +227,19 @@ class Kioskschluss(
  * abgelehnt“; die begrenzte [Kioskwache] versucht es dann erneut bzw. zeigt eine überholte Fläche wieder. Die
  * Notruf-Wahl aus der Fläche geht vor: solange sie offen ist, zeigt nichts in Vigil die Fläche ([zeigen]) und die Wache
  * wartet.
+ *
+ * **X-B1 (Emulator-Feature-Test 11, 1.1.15): unter Dauerfeuer sofort gesperrt.** Die Sperre beim Start setzt Android
+ * erst in `realStartActivityLocked`, und dorthin kam die Fläche bis 1.1.14 erst, wenn die obere Activity pausiert war
+ * (`TaskFragment.resumeTopActivity`: „Skip resume: need to start pausing“; Ende mit `completePause` bzw. nach der
+ * Pause-Zeitüberschreitung von 500 ms). Holte ein neuer Fremdstart (`am start … Settings` im 0,6-s-Takt) die andere
+ * Aufgabe in dieser Zeit wieder nach vorn, setzte `completePause` **sie** fort – die Fläche war angelegt, aber nicht
+ * gestartet, bis die Fremdstarts aufhörten (W-15: 9,6 s; jedes Zeigen der Kiosk-Wache verlor dasselbe Rennen). Jetzt
+ * trägt sie `android:resumeWhilePausing="true"` (öffentliches Manifest-Attribut, kein Recht): Android pausiert die
+ * obere sofort (`startPausing`: `pauseImmediately` ⇒ `completePause` noch im selben Aufruf), startet die Fläche und
+ * sperrt sie (`mLockTaskModeTasks`), bevor ein weiterer Fremdstart eintrifft – der ist dann eine Lock-Task-Verletzung.
+ * Grenzen (AOSP): unterstützt die obere Activity Bild-im-Bild, wartet Android weiter auf ihre Pause
+ * (`lastResumedCanPip`); pausiert gerade eine andere Activity, wartet jeder Start (`allPausedActivitiesComplete`) –
+ * dann greift die Kiosk-Wache, ihr nächstes Zeigen sperrt sofort.
  */
 class KioskActivity : FragmentActivity() {
     private lateinit var anheftung: Kioskanheftung

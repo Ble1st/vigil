@@ -4609,3 +4609,200 @@ Eingriffe außer `su 0`: `adb install -r` (debug 2 ×, r8test 2 ×, Probe 1 ×) 
 - **Was läuft:** Die zweite Stufe „Auch im Hintergrund prüfen“ arbeitet in 1.1.14 am Emulator wie beschrieben. Android öffnet beim allein angefragten Hintergrundrecht direkt seine Einstellungsseite (kein Dialog), beim zweiten „Zurück ohne Wahl“ steht `USER_FIXED` und der „dauerhaft“-Text; mit „Allow all the time“ steht der App-Op auf `allowed`, und Vigil sieht Netznamen und gespeicherte WLANs **auch ohne sichtbare Seite** – ein untergeschobenes offenes WLAN löst über den neuen Empfänger `CONFIGURED_NETWORKS_CHANGE` nach **2,5 s** genau eine Gefahr ohne Netznamen aus (en und de, Debug und r8test, auch bei Bildschirm aus), ohne Recht dagegen erst mit der nächsten sichtbaren Vigil-Seite. Das Ausschalten mit PIN macht Vigils eigene Schranke wirksam (`namenNutzbar=false`, obwohl Android den Namen herausgäbe). Der Entzug in Android beendet den Prozess (1,0 s) und fällt still auf „nur Vordergrund“ zurück (eine Zeile je 24 h, keine Mitteilung). Standortfunktion aus ⇒ „Ruht“, Kiosk ⇒ Hinweis statt Einstellungsseite, Neustart mit Recht ⇒ keine Doppelmeldung. Rückschritt-Proben AB-R1…R6 grün (Beginn der Verbindung bleibt, Ausschalten löscht jeden Prüfwert und schaltet die zweite Stufe mit aus, Ablehnungshinweise, Kiosk, Update-Kette mit unveränderter Berechtigung). **Datenschutz:** Namen in Mitteilung, Protokoll, `grundlinien.json` und Vigil-Logcat 0 (Mitschnitt-Lücke 16:19–16:49), neue Logzeilen nur mit Handles und Zählern. **Kein Absturz, kein ANR, keine Ausnahme** von Vigil.
 - **Neue Befunde:** **keine** (AC-B1… nicht vergeben). Anmerkungen AC-A1 bis AC-A8; wichtig: **AC-A1** (die Android-Erinnerung ist am Emulator nicht auszulösen, und alle Vigil-Zugriffe zählen als `fg-s`/`top-s`, nicht als Hintergrund – das Core-M6 muss zeigen, ob „Android erinnert dich regelmäßig“ für Vigil zutrifft).
 - **Für Core-M6 offen:** Abschnitt 20. Empfehlung: **1.1.14 freigeben**; AC-A1 mit dem Core-M6 klären und den Kostensatz des Dialogs bei Bedarf anpassen.
+
+### Umsetzung in 1.1.15 (27.10.2026, vc 47) – Prüfanweisungen für den Feature-Test 16
+
+Neu in **1.1.15 (versionCode 47; Update-Probe 1.1.15-probe, vc 48)** – Nutzerauftrag 27.10.2026, wörtlich „satz abschwächen
+und xb1 und aa-a1“, drei Punkte, kein weiterer Umfang. Einzelheiten `CHANGELOG.md` „1.1.15“, `docs/STAND.md`
+(„Nutzerauftrag 27.10.2026 (X-B1, AA-A1, AC-A1)“), Teilbericht `docs/changelog-teile/1.1.14-wlan-hintergrund.md` §10
+(AC-A1). Ursachen im AOSP-Quelltext (`android15-release`) und in den Mitschnitten (`emutest19/lc/w-15.log.gz`, FT14 Z1-4/Z1-5,
+FT15 AB-11) bestätigt; am Emulator ist nichts davon geprüft. APKs aus dem Gate-Lauf des Commits (SHA-256 im
+Commit-Bericht); Info nach dem Update „1.1.15 (47)“ bzw. „1.1.15-probe (48)“, Revision `ef5ab2f5fa+baum:<Baum des
+1.1.15-Commits>` ohne „-dirty“.
+
+**Was sich ändert (kurz):**
+
+- **X-B1 (Kiosk unter Dauerfeuer):** die Kiosk-Fläche trägt im Manifest zusätzlich `android:resumeWhilePausing="true"`
+  (der Alias `KioskStartAlias` erbt es). Bis 1.1.14 wartete Android mit dem Start der Fläche, bis die obere Activity
+  pausiert war (am Emulator 0,4…0,6 s, `Activity pause timeout`); kam in dieser Zeit der nächste `am start … Settings`,
+  setzte Android wieder die Einstellungen fort – die Fläche war angelegt (`wm_create_activity`), aber nicht gestartet,
+  und die Sperre beim Start (`if_whitelisted`) kommt erst mit dem Start (`realStartActivityLocked`, `wm_restart_activity`).
+  W-15: 9,7 s zwischen beiden. Jetzt schließt Android die Pause sofort ab und startet und sperrt die Fläche im selben
+  Aufruf; jeder weitere Fremdstart ist eine Lock-Task-Verletzung. Kiosk-Wache, Notruf-Vorrang, Bremse, Wachhund, HOME
+  unverändert. Einzige Manifest-Änderung, kein Recht.
+- **AA-A1 (WLAN-Seite frischt selbst auf):** nach jedem Lauf des WLAN-Wächters (Rückruf der Wache – verbunden, getrennt,
+  wesentliche Änderung – 2 s entprellt; auch „Check now“, Dienststart, 6 h) liest die **sichtbare** WLAN-Seite sofort neu.
+  Kein Takt, kein Scan, kein zusätzlicher Lauf; ein Sprung des Signalpegels löst wie bisher keinen Lauf aus. Andere
+  Wächter-Seiten unverändert.
+- **AC-A1 (Wortlaut):** Karte und Dialog der zweiten Stufe sagen nicht mehr „Android reminds you of this regularly“, sondern
+  „Android may remind you … – whether and how often is up to Android. The privacy dashboard shows the accesses.“ (de: „Android
+  kann dich mit einer Mitteilung daran erinnern – ob und wie oft, entscheidet Android. Die Datenschutz-Übersicht zeigt die
+  Zugriffe.“).
+
+**Neue Logcat-Zeile (nur Debug; im r8test entfernt R8 `Log.i`), wörtlich:** `Vigil: WLAN-Seite: Lauf <n> fertig – eine
+sichtbare WLAN-Seite liest neu` – nach jedem Lauf des WLAN-Wächters (auch wenn keine Seite sichtbar ist; dann liest
+niemand). **Neue Debug-Befehle:** keine.
+
+**Hilfen:** `emutest23/lib.sh` wie im Feature-Test 15 (`R`, `M`, `Z`, `L`, `K`, `T`, `P`, `EIN`, `EINS`, `AUS`, `LT`, `C`,
+`HN`, `HS`, `FL`, `S`, `B`, `F`, `nv`, `GL`, `ZW`, `VW`, `MARKE`, `HG`, `AO`, `RE`, `LB`, `VG`, `PID`; `seit.sh`, `inst.sh`,
+`tapid.sh`, `ui.py`, `wl.sh`, `priv.py`, `restr.sh`, `lcstart.sh`). Für die Kiosk-Messung **unverändert** das Messskript
+`vb1.sh` aus „Umsetzung in 1.1.9“ (Datei `emutest19/vb1.sh`, auf dem Gerät `/data/local/tmp/vb1.sh`; falls nicht mehr da:
+`adb push emutest19/vb1.sh /data/local/tmp/vb1.sh`) und `NS` aus „Umsetzung in 1.1.10“ (Datei `emutest19/ns.sh`, wörtlich
+wie dort abgedruckt), dazu `wrun.sh` aus `emutest19` (Lauf mit Kiosk ein, `NS`, Beenden). Zusätzlich (Host, im Ordner mit
+`st/` und `lc/`):
+
+```bash
+# ZT: Gerätezeit mit Millisekunden (vergleichbar mit logcat -v threadtime)
+ZT() { adb shell date +%T.%N | tr -d '\r' | cut -c1-12; }
+# FS <Name>: gleich nach NS <Name> – Anlage (wm_create_activity) und Start (wm_restart_activity = realStartActivityLocked)
+# der Fläche in Sekunden ab boot_completed, und die Messzeilen mit Settings vorn ohne LOCKED NACH der Anlage
+FS() { local n=$1 t0 an st
+  adb logcat -d -b events -v uptime > "lc/$n-ev.log"
+  t0=$(sed -n 's/^t0 (Laufzeit bei sys.boot_completed) //p' "st/$n.txt")
+  an=$(grep -m1 -E 'wm_create_activity: .*KioskStartAlias' "lc/$n-ev.log" | awk '{print $1}')
+  st=$(grep -m1 -E 'wm_restart_activity: .*KioskStartAlias' "lc/$n-ev.log" | awk '{print $1}')
+  LC_ALL=C awk -v t0="$t0" -v an="$an" -v st="$st" 'BEGIN { printf "Anlage %.2f s, Start %.2f s, Abstand %.2f s\n", an-t0, st-t0, st-an }'
+  LC_ALL=C awk -v ab="$an" -v t0="$t0" '/^t0/ || $2=="ESCAPE" || $2=="ZURUECK" {next}
+      ($2+0) >= (ab-t0) && /topResumedActivity=.*com.android.settings\/.Settings/ && /mLockTaskModeState=NONE/ { z++; l=$2 }
+      END { printf "Settings vorn ohne LOCKED nach der Anlage: %d Zeilen%s\n", z, (z ? " (letzte bei " l " s)" : "") }' "st/$n.txt"
+  echo "erneut gezeigt (nur Debug): $(grep -c 'erneut gezeigt' "st/$n-reihe.txt")"; }
+# SW "<Text>" [s]: wartet, bis die sichtbare Seite <Text> enthält (ein uiautomator-Abzug ≈ 1 s), druckt die Gerätezeit
+SW() { local ende=$((SECONDS + ${2:-20})); while [ $SECONDS -lt $ende ]; do
+  adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -qF "$1" && { ZT; return 0; }; done; echo "nicht erschienen"; return 1; }
+```
+
+`FS` setzt voraus, dass `logcat -v uptime` als erstes Feld die Sekunden seit dem Start druckt (wie `/proc/uptime`, das
+`vb1.sh` für `t0` liest; am Emulator ohne Ruhezustand gleich). Druckt es anders, die Spalte anpassen und vermerken. Gibt
+es kein `wm_restart_activity` (Android startet die Fläche als neue Instanz anders), statt dessen die erste Zeile
+`wm_set_resumed_activity: [0,de.ble1st.vigil/.KioskStartAlias,realStartActivityLocked …` nehmen und vermerken.
+
+**Ausgangsstand:** Endstand des Feature-Tests 15 – **r8test 1.1.14 (vc 46)**, Device Owner, 17 Restriktionen, PIN `4829173`,
+4 Wiederherstellungscodes, **Kiosk aus** und Notruf-Bestätigung zurückgenommen, **zweite Stufe und „Netznamen prüfen“
+aus**, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` und `ACCESS_BACKGROUND_LOCATION` **nicht erteilt**; die Rest-Flags
+`524288` (= `SELECTED_LOCATION_ACCURACY`) an FINE und `RESTRICTION_INSTALLER_EXEMPT` an BACKGROUND sind bekannt (AA-A3,
+AC-A6 – kein Befund); Standortfunktion an, gespeichert nur `AndroidWifi` (offen, verbunden). Vor dem ersten Schritt
+notieren: `RE`, `AO`, `cmd location is-location-enabled`, `cmd wifi list-networks`, `nv`, `restr.sh`, `K`.
+**Kette: r8test 1.1.14 → debug 1.1.15 → r8test 1.1.15 → Update-Probe 1.1.15-probe (vc 48) → r8test 1.1.15 (vc 47, `adb
+install -r -d`).** Vor **jedem** Paketwechsel Kiosk aus (`kiosk.json` `aktiv=false`). Vorbereitung im Debug-Bau einmal
+`$M kiosk_notruf_bestaetigen` (STRENG verlangt L2C), vor dem Wechsel auf r8test `$M kiosk_notruf_bestaetigen --ez
+zuruecknehmen true`. en zuerst; „de“-Erwartungen nach `adb shell cmd locale set-app-locales de.ble1st.vigil --locales de`
+(bzw. `wl.sh <Datei> de`), am Ende `--locales ""`.
+
+**Wenn das Gerät hängt** (Fläche unbedienbar, `C` zählt „neu“ weiter hoch, „rapid“ > 0, `$AUS` ohne Wirkung, die Wache
+zeigt ununterbrochen, oder nach dem Neustart kein `boot_completed` binnen 3 min):
+1. Befund sichern: `adb shell dumpsys activity activities > st/haenger.txt`, `LT`, `C`, `adb logcat -d -b all >
+   lc/haenger.log`.
+2. `adb shell sync` und `adb shell svc power reboot`; warten mit `adb wait-for-device` und `adb shell 'while [
+   "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'`.
+3. Nach dem Start setzt sich der Kiosk fort. Beenden mit `$AUS` (Debug) bzw. über die Fläche mit PIN (r8test: `T "Exit …"`,
+   `P`, `T Verify`); danach `K` und `$M kiosk_stand` (Debug) notieren.
+4. **Nie** `emu kill`, nie `-wipe-data`, kein `pm clear`. Hängt es nach dem Neustart erneut, nicht weiter testen: Befund
+   melden, mit `adb shell sync` und `adb shell svc power shutdown` herunterfahren.
+
+#### AD-0 – Update und Manifest (debug 1.1.15, einmal, vor Tabelle AD)
+
+| Schritt | Erwartet |
+|---|---|
+| Update r8test 1.1.14 → **debug 1.1.15** (`inst.sh <app-debug.apk> <SHA-256> -r`), `$L`, Info, `nv`, `restr.sh`, `dpm list-owners` | „nach App-Update: 11 Schritte, davon 0 gescheitert“ (eine Zeile), `DeviceOwner,Affiliated`, 17 Restriktionen unverändert, kein Rechtedialog, keine Mitteilung außer der Debug-Selbstprüfung; Info „1.1.15 (47)“, Revision ohne „-dirty“, Bauart debug |
+| Kiosk aus: `adb shell cmd package resolve-activity --user 0 -n de.ble1st.vigil/.KioskActivity \| grep -E 'name=\|flags=0x\|lockTaskLaunchMode'`; Bit prüfen: `f=<Hexwert hinter flags=0x>; echo $(( 0x$f & 0x4000 ))` | `lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_IF_ALLOWLISTED` (wie 1.1.10), **`flags` mit Bit `0x4000` (`FLAG_RESUME_WHILE_PAUSING`) ⇒ 16384** (in 1.1.14 0) |
+| `$EIN`; 5 s; `K`; `LT`; Logcat seit `$EIN` (`adb logcat -d -b main -s Vigil:I \| grep -E 'Kiosk-Bildschirm\|Kiosk-Wache'`); `$AUS`; `K`; `B`; `F` | wie M-1 in 1.1.10: `LOCKED`, `KioskStartAlias tN` vorn, `neu (… Lock Task LOCKED)`, `SCHON (LOCKED, …)`, Wache `aus (gesperrt, …; 0 × gezeigt, 0 × Anheften angestoßen)`; nach `$AUS` `NONE`, Launcher, `B` 0/0, `F` nur `app-request` |
+
+#### Tabelle AD – X-B1, AA-A1, AC-A1
+
+**X-B1 – Dauerfeuer nach dem Neustart.** Je Lauf: Kiosk ein wie in der Spalte, 5 s, `K` (`LOCKED`), `adb logcat -b all -c`,
+dann **wörtlich** `NS ad-<Nr> 0 1 2 3 4 5 6 7 8 9 10 11 12` (13 × `am start -n com.android.settings/.Settings`, eine je
+Messzeile ≈ 0,5…0,9 s ab `sys.boot_completed`), **gleich danach** `FS ad-<Nr>`; dann `K`, `LT`, `C`, `FL`, `S`, `$M
+kiosk_stand` (Debug), `HN 3`, `K`, `C`; Beenden wie in der Spalte (PIN: `T "Exit …"`, 2 s, `P`, `T Verify`, bis
+`Kiosk-Austritt` im Logcat, höchstens 20 s, und 3 s), danach `K`, `B`, `F`, `C`. Bequem mit `wrun.sh` aus `emutest19`
+(`NS`-Name dort `w-<N>`; dann `FS w-<N>`). Belege `st/ad-<Nr>.txt`, `st/ad-<Nr>-reihe.txt`, `lc/ad-<Nr>.log`,
+`lc/ad-<Nr>-ev.log`.
+
+| Nr. | Bau | Strenge | Kiosk ein | Escape-Folge | Beenden |
+|---|---|---|---|---|---|
+| AD-X1 | Debug 1.1.15 | STANDARD | `$EIN` | `0 1 2 3 4 5 6 7 8 9 10 11 12` | `$AUS` |
+| AD-X2 | Debug 1.1.15 | STANDARD | `$EIN` | dieselbe | mit PIN |
+| AD-X3 | Debug 1.1.15 | STANDARD | `$EIN` | dieselbe | `$AUS` |
+| AD-X4 | Debug 1.1.15 | STANDARD | `$EIN` | dieselbe | `$AUS` |
+| AD-X5 | Debug 1.1.15 | STANDARD | `$EIN` | dieselbe | mit PIN |
+| AD-X6 | Debug 1.1.15 | STRENG | `$EINS` | dieselbe | `$AUS` |
+| AD-X7 | Debug 1.1.15 | STRENG | `$EINS` | dieselbe | mit PIN |
+| AD-X8 | r8test 1.1.15 | STANDARD | **über die Oberfläche:** `$Z Waechter/KIOSK`, `T "Start kiosk (Standard)"`, eine Rückfrage wie angezeigt bestätigen | dieselbe | mit PIN |
+| AD-X9 | r8test 1.1.15 | STRENG | über die Oberfläche: auf der Kiosk-Seite `T "Emergency call in the kiosk checked (with PIN)"`, `P`, `T Verify` (nur bestätigen, **nichts wählen**), `T "Strict"`, `T "Start kiosk (Strict)"` | dieselbe | mit PIN; danach `T "Withdraw confirmation (with PIN)"`, `P`, `T Verify` |
+| AD-X10 | Debug 1.1.15 | STANDARD | `$EIN` | **Folge B** `0 1 2 4 6 8 12 30 50` (Rückschritt) | mit PIN |
+| AD-X11 | Debug 1.1.15 | STANDARD | `$EIN` | – (ohne Escape, Normalfall) | `$AUS` |
+| AD-X12 | Debug 1.1.15 | STANDARD | `$EIN` (ohne Neustart) | – ; `adb shell cmd activity task lock stop`, 2 s, `K`, Logcat `adb logcat -d \| grep -i 'app pinning'` | `$AUS` |
+
+| Prüfung | Erwartet (1.1.15) | Zum Vergleich 1.1.10…1.1.14 |
+|---|---|---|
+| `FS`: Anlage → Start der Fläche | **Abstand ≤ 0,2 s** (Start im selben Aufruf); in keinem Lauf mehrere Sekunden | W-15: 9,7 s |
+| `FS`: Settings vorn ohne LOCKED **nach** der Anlage | **0 Zeilen** (Grenze 3 Zeilen ≈ 2 s – das Ziel des Auftrags) | W-15: 10 Zeilen (bis 10,4 s) |
+| `NS`: erste Zeile mit der Fläche, erstes `LOCKED`, „Fläche vorn ohne LOCKED“ | die erste Zeile mit `KioskStartAlias` ist `LOCKED` (höchstens eine Übergangszeile `NONE`); erstes `LOCKED` ≤ 2 s nach der ersten Zeile mit der Fläche | W-15: 1 Zeile NONE, LOCKED 1,2 s danach |
+| `NS`: „letzter Escape vor LOCKED …, LOCKED x s danach“ | fehlt meist (alle Escapes nach der Anlage treffen schon auf `LOCKED`); steht sie da, x ≤ 2 s und der Escape lag **vor** der Anlage (FallbackHome-Zeit) | W-15: 1,9 s nach dem 13. Escape |
+| `NS`: Settings nach `LOCKED`, „nach LOCKED ohne LOCKED“ | **0** und **0**; jeder Escape danach: STANDARD `BlockedAppActivity` (Skript schreibt `ZURUECK`, danach die Fläche), STRENG `result code=101` | 0 / 0 |
+| Kiosk-Wache (Debug, `st/ad-<Nr>-reihe.txt`) | „erneut gezeigt“ **0** (höchstens 1); `Kiosk-Bildschirm: neu (Startbildschirm, Lock Task LOCKED)`, `Kiosk-Wache: aus (gesperrt, …)`; kein `Frist abgelaufen`, kein `Startgrenze`, kein `Anheften abgelehnt` ohne folgendes `ANGEHEFTET (… LOCKED nach …)` | W-15: 5 × erneut gezeigt |
+| Logcat (Debug) | Reihenfolge wie Tabelle W in 1.1.10 (Direktstart, `ssm_user_unlocking`, eine Nachhol-Zeile, `uc_finish_user_unlocked`, Vorlauf, Wache an, `neu (… LOCKED)`, Wache aus, `SCHON (LOCKED, … Merkmale 119)` (STRENG `32`), Protokoll, Selbsttest, `Wachhund (früh)`, Betriebsstart, `Wachhund: Prozessstart schon früh gezählt`); kein `NICHT_ERLAUBT`, `UNLESBAR`, `BAL_BLOCK` für Vigil, `Invalid task`, kein `, Soll …` | – |
+| nach der Messung | `K` `LOCKED`, `KioskStartAlias tN`; `LT` genau eine Aufgabe `type=home`, Freigabeliste `u0:[de.ble1st.vigil, com.android.phone]`; `C` **neu ≤ 2**, rapid 0; `FL` „Emergency call“, „Exit kiosk“; `kiosk_stand` `aktiv=true`, `merkmale=119` (STRENG 32), `startbildschirm=true`; nach `HN 3` dasselbe `tN`, `LOCKED`; `S` ohne „Startschleife“ | – |
+| nach dem Beenden | `NONE`, `NexusLauncherActivity`, `B` „Logcat n, jetzt 0“, `F` nur `app-request`; PIN: Protokoll „Kiosk aus“, Toast „Kiosk ended.“ | – |
+| AD-X8, AD-X9 (r8test) | wie oben nur über `NS`, `FS` (ohne „erneut gezeigt“), `K`, `LT`, `C` und Systemereignisse; keine `Vigil`-Zeilen (R8) | W-10/W-11 |
+| AD-X10 Folge B | wie W-2 in 1.1.10 oder besser: Settings höchstens in der FallbackHome-Zeit vorn, nach der Anlage 0 Zeilen, nach `LOCKED` 0 | W-2: LOCKED 1,1 s nach Escape 6 |
+| AD-X11 ohne Escape | erste Zeile mit der Fläche `LOCKED`, Wache `0 × gezeigt` | W-8 |
+| AD-X12 `task lock stop` | Ausgabe „Activity manager is in lockTaskMode“, Logcat „Attempted to stop app pinning while fully locked“ (AOSP `LockTaskController.stopLockTaskMode(…, stopAppPinning = true)`), weiter `LOCKED`, Fläche vorn – der Befehl beendet nur das Bildschirm-Anheften, nicht den Kiosk. **Nicht** ausführen: `am stack remove <Aufgabe>` (räumt die gesperrte Aufgabe ab, AOSP `removeTask` → `clearLockedTask`; dokumentierte ADB-Grenze) | – |
+
+Jede Abweichung ist ein Befund, insbesondere: Abstand Anlage → Start > 1 s, Settings nach der Anlage ohne `LOCKED` > 3 Zeilen,
+Settings nach `LOCKED` vorn, „erneut gezeigt“ > 1, `C` neu > 2 oder rapid > 0, eine `ANGEHEFTET`-Zeile ohne „LOCKED nach
+…“, ein Hänger. **Grenze (ehrlich, kein Befund, falls gesehen):** pausiert gerade eine andere Activity (`FallbackHome`),
+wartet auch der Start der Fläche; dann sperrt das nächste Zeigen der Wache (≈ 1…1,5 s) – das ergibt höchstens 2–3 Zeilen.
+
+**AA-A1 – die offene WLAN-Seite (Debug 1.1.15, en; „de“ wiederholt).** Seite öffnen und vorn lassen: `$Z
+Waechter/WLAN_SICHERHEIT`, 5 s; den Abschnitt „Current connection“ sichtbar halten (wenn nötig einmal `adb shell input
+swipe 540 1600 540 1200`); **nie** „Check now“ tippen. Belege `st/ad-a<Nr>.txt` (Ausgaben von `SW`, `ZW`).
+
+| Nr. | Prüfung (wörtlich ausführbar) | Erwartet en | Erwartet de |
+|---|---|---|---|
+| AD-A1 | Getrennt: `SW "Security: open" 10`; `m=$(MARKE)`; `t=$(ZT)`; `adb shell svc wifi disable`; `SW "No Wi-Fi connection." 20`; `ZW "$m"`; danach 60 s warten, `SW "No Wi-Fi connection." 5` | `VigilWlan: WLAN getrennt: <H>` und ≈ 2,0…2,5 s danach `VigilWaechter: WLAN_SICHERHEIT: …` und **`Vigil: WLAN-Seite: Lauf <n> fertig – eine sichtbare WLAN-Seite liest neu`**; die Seite zeigt **„No Wi-Fi connection.“** und kein „Connected since“ – Zeit `SW` minus Zeit von „WLAN getrennt“ **≤ ≈ 3,5 s** (2 s Entprellung + Lauf + ein uiautomator-Abzug ≈ 1 s); ohne „Check now“; nach 60 s unverändert, **keine** weitere „WLAN-Seite: Lauf“-Zeile (kein Takt). In 1.1.14 (FT14 Z1-5): nach 20 und 60 s weiter „Security: open“ | „Keine WLAN-Verbindung.“ |
+| AD-A2 | Neu verbunden: `m=$(MARKE)`; `adb shell svc wifi enable`; `SW "Security: open" 30`; `wl.sh st/ad-a2.txt` (ohne Sprachwechsel); `ZW "$m"`; `./seit.sh` | `WLAN verbunden: <H2>` (ohne Zusatz), ggf. `WLAN geändert: …`; ≈ 2 s nach der letzten dieser Zeilen `WLAN-Seite: Lauf <n> fertig …`; die Seite zeigt „Security: open“ und **„Connected since <Zeit der neuen Verbindung>“** (nicht der alte Wert, vgl. `seit.sh`) – ≤ ≈ 3,5 s nach der letzten Rückruf-Zeile, ohne „Check now“. In 1.1.14: alter Beginn (04:37 statt 05:12) | „Sicherheit: offen“, „Verbunden seit <neue Zeit>“ |
+| AD-A3 | Netzwechsel (gleicher Name, neue Verbindung): `m=$(MARKE)`; `adb shell cmd wifi connect-network AndroidWifi open`; 15 s; `ZW "$m"`; Seite lesen (`wl.sh st/ad-a3.txt`) | trennt und verbindet Android neu (`WLAN getrennt`/`WLAN verbunden` mit neuem Handle): die Seite zeigt binnen ≈ 3,5 s nach der letzten Rückruf-Zeile den neuen Beginn; behält Android die Verbindung (keine Rückruf-Zeile), **keine** „WLAN-Seite: Lauf“-Zeile und unveränderte Seite – als „nicht auslösbar“ vermerken | wie en |
+| AD-A4 | Ruhe (kein Takt, kein Lauf je Signalpegel): Seite offen, verbunden, 120 s nichts tun; dann `ZW "$m"` (Marke vor der Ruhe) | **keine** Zeile `WLAN-Seite: Lauf …`, kein `WLAN_SICHERHEIT:`-Laufbericht, höchstens Zeilen `WLAN geändert:` mit **geändertem** Merkmal (Sicherheit, Band, Standard, Prüfung, Anmeldeseite, Name lesbar) – ein Sprung von Signalpegel oder Datenrate erscheint nie (Robolectric `WlanSeiteLaufTest`) | – |
+| AD-A5 | Nicht sichtbar: `adb shell input keyevent KEYCODE_HOME`; `m=$(MARKE)`; `svc wifi disable`, 10 s, `svc wifi enable`, 15 s; `ZW "$m"`; dann `$Z Waechter/WLAN_SICHERHEIT`, 5 s, Seite lesen | `WLAN-Seite: Lauf <n> fertig …` je Lauf (der Zähler läuft immer), aber Vigil nicht vorn (`VG` Launcher); nach dem Öffnen der aktuelle Stand (neuer Beginn) | – |
+| AD-A6 | de: `adb shell cmd locale set-app-locales de.ble1st.vigil --locales de`, Seite öffnen, AD-A1 und AD-A2 wiederholen | – | „Keine WLAN-Verbindung.“ bzw. „Verbunden seit <neue Zeit>“ binnen ≈ 3,5 s, ohne „Jetzt prüfen“ |
+| AD-A7 | r8test 1.1.15 (nach dem Paketwechsel, en): wie AD-A1/AD-A2, Zeit ab `ZT` unmittelbar vor `svc wifi …` | Seite aktualisiert sich ohne „Check now“ binnen ≈ 4 s (keine `Vigil`-Zeilen im r8test) | – |
+
+**AC-A1 – Wortlaut der zweiten Stufe (Debug 1.1.15, en und de).** Erste Stufe einschalten wie FT15 AB-1 (`SCROLL=1 python3
+ui.py tap 'Switch on checking network names' 0`, 2 s, `T "Continue to Android’s request"`, 3 s, `./tapid.sh
+permission_allow_foreground_only_button`, 6 s).
+
+| Nr. | Prüfung | Erwartet en | Erwartet de |
+|---|---|---|---|
+| AD-C1 | Dialog: `SCROLL=1 python3 ui.py tap 'Also check in the background …' 0`, 2 s, `python3 ui.py full > st/ad-c1.txt`, `T "Cancel"` | **„Cost: Android may remind you with a notification that Vigil uses location in the background – whether and how often is up to Android. The privacy dashboard shows the accesses. Location stays switched on for the whole device. Vigil polls nothing – it reads only when a Wi-Fi connection or a saved network changes.“**; **kein** „regularly“, kein „every access“; übrige Dialogtexte wie FT15 AB-2 | **„Kosten: Android kann dich mit einer Mitteilung daran erinnern, dass Vigil den Standort im Hintergrund nutzt – ob und wie oft, entscheidet Android. Die Datenschutz-Übersicht zeigt die Zugriffe. Die Standortfunktion bleibt geräteweit an. Vigil fragt nichts im Takt ab – es liest nur, wenn sich eine WLAN-Verbindung oder ein gespeichertes WLAN ändert.“**; kein „regelmäßig“ |
+| AD-C2 | Karte: zweite Stufe einschalten wie FT15 AB-4 („Also check in the background …“ → „Continue to the settings page“ → `T "Allow all the time"` → `KEYCODE_BACK`, 4 s); `wl.sh st/ad-c2.txt`; `RE`; `HG` | Karte „In the background, in Vigil: on“, **„Vigil checks network names and saved networks even when Vigil is not open – Vigil reports a planted network right away, and an open connection with the name of a secured network as soon as it connects. Android may remind you of this with a notification – whether and how often is up to Android. The privacy dashboard shows the accesses. Reports never name a network.“**; `RE` BACKGROUND `granted=true` | `wl.sh st/ad-c2-de.txt de`: **„… Android kann dich mit einer Mitteilung daran erinnern – ob und wie oft, entscheidet Android. Die Datenschutz-Übersicht zeigt die Zugriffe. Meldungen nennen nie einen Netznamen.“** |
+| AD-C3 | Android-Erinnerung beobachten (nur lesen): `adb shell dumpsys appops --package de.ble1st.vigil \| grep -A3 FINE_LOCATION` | Zugriffe `top-s` bzw. `fg-s` (wie FT15); falls `bg` erscheint: notieren (dann kann die Erinnerung kommen) | – |
+
+#### Rückschritt-Proben (kurz)
+
+| Nr. | Prüfung | Erwartet |
+|---|---|---|
+| AD-R1 Notruf-Vorrang | Debug, **nur öffnen und mit Zurück schließen – keine Ziffer, nie die Anruftaste**: `$EIN`; 5 s; `T "Emergency call"`; 3 s; `K`; dann `$EIN` (zeigt bei laufendem Kiosk die Fläche); 2 s; `K`; `adb shell input keyevent KEYCODE_BACK`; 2 s; `K`; `C`; `$AUS` | `topResumedActivity` = `com.android.phone/.EmergencyDialer`, `LOCKED`; nach dem zweiten `$EIN` **weiter die Notruf-Wahl vorn**, Logcat `Kiosk-Bildschirm: nicht gezeigt – die Notruf-Wahl ist offen und geht vor`; nach Zurück die Fläche (dasselbe `tN`), `LOCKED`; `C` neu 1; nach `$AUS` `NONE`, Launcher |
+| AD-R2 HOME 5× | `adb logcat -b all -c`; `$EIN`; 5 s; `HN 5`; `HS`; 3 s; `K`; `C`; `FL`; `S`; `$AUS`; 3 s; `K`; `B`; `F` | dasselbe `tN`, `LOCKED`; `C` neu 1, rapid 0; je HOME `neuer Intent (Home)` und `SCHON (LOCKED, …)`; keine Zeile „erneut gezeigt“; danach `NONE`, Launcher, `B` 0/0, `F` nur `app-request` |
+| AD-R3 Bremse | `adb logcat -b all -c`; `$EIN`; 12 s; `$M startschleife_test --ei anzahl 9`; 2 s; `K`; `S`; `$M startschleife_test --ei anzahl 1`; 5 s; `K`; `B`; `F`; `S`; `$M kiosk_stand` | wie R-4 in 1.1.10: nach 9 `LOCKED`, kein „Startschleife“; nach 1 `Kiosk-Bildschirm: Startschleife (10 Starts im Fenster) – Notausgang`, `NONE`, Launcher, `aktiv=false`, `startbildschirm=false` |
+| AD-R4 Exit mit PIN | en und einmal de, wie R-2 in 1.1.10 | `NONE`, Launcher, `B` 0/0, `F` nur `app-request`, Protokoll „Kiosk aus“, Toast „Kiosk ended.“ / „Kiosk beendet.“ |
+| AD-R5 Hintergrund-Evil-Twin | nach AD-C2 (Stufe an, „Allow all the time“ erteilt) wie FT15 AB-5: `KEYCODE_HOME`, `HG`, `cmd wifi add-network VigilTest wpa2 passwort123`, 8 s, `cmd wifi add-network VigilTest open`, 8 s, `LB`, `nv`, `VG` | wie FT15 AB-5: genau eine Gefahr „Possible Wi-Fi evil twin“, Vigil nie vorn, `grep -c VigilTest` in Mitteilungen 0 |
+| AD-R6 Z1-1 Doppel-Neuanmeldung | Seite offen: `./seit.sh`; dreimal `m=$(MARKE); $R wlan_lesen --ez doppelt true >/dev/null; sleep 4; ZW "$m"; ./seit.sh; VW` | je Lauf genau eine Zeile „WLAN verbunden: <H> (schon da, Beginn behalten)“, `seit` unverändert, `vorher=0`; „Connected since“ auf der Seite unverändert (auch nach den neuen „WLAN-Seite: Lauf“-Zeilen) |
+| AD-R7 Y3 Ausschalten | Stufe an: „Switch off checking network names (with PIN)“, `P`, „Verify“; sofort `GL st/adr7.txt`; `HG` | Rückmeldung wie FT15 AB-R2, zwei Sicherheitszeilen; `GL` **16-Hex-Werte: keine**; `HG` `in Vigil=false` |
+| AD-R8 Update-Kette | debug 1.1.15 → **r8test 1.1.15** (vc 47) → **Update-Probe 1.1.15-probe** (vc 48) → **r8test 1.1.15** (vc 47, `inst.sh … -r -d`); je Stufe `su 0 sha256sum` der installierten `base.apk` (nur lesen), `dpm list-owners`, `restr.sh`, Info, `nv`, `RE`, `$L` ⇒ `H` | je Stufe „nach App-Update: 11 Schritte, davon 0 gescheitert“ (eine Zeile), `DeviceOwner,Affiliated`, 17 Restriktionen unverändert, kein Rechtedialog, keine Mitteilung; Info „1.1.15 (47)“ / „1.1.15-probe (48)“ ohne „-dirty“; Kiosk vor jedem Paketwechsel aus |
+| AD-R9 Datenschutz | `priv.py` über alle Mitschnitte (`lc/*.log`), Mitteilungen, `protokoll.jsonl` (`su 0 cat`, nur lesen) | `AndroidWifi`, `VigilTest` außerhalb der Live-Zeile **0** – auch in der neuen Zeile „WLAN-Seite: Lauf …“ (sie nennt nur die Laufnummer) |
+
+**Erlaubte Befehle für Standortrechte** wie im Feature-Test 15 (`pm grant|revoke`, `pm clear-permission-flags … user-set
+user-fixed` für FINE, COARSE, BACKGROUND; Android-Dialoge und Einstellungsseiten); keine DPM-Richtlinie per Shell, keine
+`device_config`-, `appops set`- oder `settings put`-Änderung an Rechten. Kein `am stack remove`, kein `am force-stop`
+im Kiosk.
+
+**Aufräumen wie im Feature-Test 15 §17:** Testnetze vergessen (nur `AndroidWifi`), WLAN an und verbunden, „Netznamen
+prüfen“ mit PIN aus (schaltet die zweite Stufe mit aus), `pm revoke` und `pm clear-permission-flags … user-set user-fixed`
+für FINE, COARSE und BACKGROUND, Standortfunktion an, App-Sprache System (`--locales ""`), Kiosk aus und
+Notruf-Bestätigung zurückgenommen, Endstand **r8test 1.1.15 (vc 47)**; Stoppen **nur** mit `adb shell sync` + `adb shell
+svc power shutdown` (nie `emu kill`), `config.ini` zurück.
+
+Nicht prüfbar am Emulator, ehrlich offen für das echte Gerät (Core-M6): ein Fremdstart einer App, die gerade in
+Bild-im-Bild wechseln kann (dann wartet Android weiter auf ihre Pause, X-B1-Grenze); der Neustart mit sicherer
+Displaysperre (die Fläche kommt erst nach dem Entsperren); ob die Android-Erinnerung an den Hintergrund-Standort bei Vigil
+je kommt (AC-A1, `dumpsys appops`: Zugriffe mit `bg`?); die Zeit bis zur Anzeige auf der WLAN-Seite unter Last.

@@ -55,13 +55,21 @@
              Lock-Task-Freigabeliste (nur bei aktivem Kiosk, DPM-Richtlinie über den Neustart), setzt Android den Lock
              Task beim Start der Fläche selbst, vor onCreate und unabhängig vom Hauptfaden; auch wenn Android sie als
              Startbildschirm startet (der Alias erbt den Wert). Ohne Freigabeliste wie bisher eine gewöhnliche
-             Activity. Beenden weiter erst nach stopLockTask (T-B1). -->
+             Activity. Beenden weiter erst nach stopLockTask (T-B1).
+             X-B1 (Emulator-Feature-Test 11, 1.1.15): resumeWhilePausing="true" – Android startet die Fläche, ohne
+             auf das Pausieren der oberen Activity zu warten (AOSP TaskFragment.startPausing: pauseImmediately). Bis
+             1.1.14 wartete der Start darauf (am Emulator bis 500 ms, Pause-Zeitüberschreitung); kam in dieser Zeit
+             ein neuer Fremdstart (adb-Dauerfeuer am start … Settings), war wieder er oben, und Android setzte ihn
+             statt der Fläche fort – realStartActivityLocked und damit die Sperre beim Start kamen erst nach dem
+             letzten Fremdstart. Jetzt sperrt Android im selben Aufruf. Die Fläche belegt beim Start nichts
+             Exklusives (keine Kamera, kein Mikrofon). Der Alias erbt es (ParsedActivityImpl.makeAlias). -->
         <activity
             android:name=".KioskActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:lockTaskMode="if_whitelisted"
+            android:resumeWhilePausing="true"
             android:showWhenLocked="false"
             android:taskAffinity=""
             android:theme="@style/Theme.Vigil" />

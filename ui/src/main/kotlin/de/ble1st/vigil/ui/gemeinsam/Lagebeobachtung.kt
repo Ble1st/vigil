@@ -26,18 +26,24 @@ private val KEIN_STAND = MutableStateFlow(0L)
 /** Ruhezeit, bevor eine Seite nach einer Änderung neu liest. */
 const val BEOBACHTEN_MS: Long = 500
 
-/** Jede Änderung von [stand] (nach dem Startwert) entprellt an [laden] geben – im Scope des Aufrufers. */
+/**
+ * Jede Änderung von [stand] (nach dem Startwert) nach [ruheMs] Ruhe an [laden] geben – im Scope des Aufrufers.
+ * [ruheMs] = 0: sofort (AA-A1, 1.1.15: der Zähler der WLAN-Läufe ist schon durch die Wache entprellt).
+ */
 @OptIn(FlowPreview::class)
-suspend fun beobachten(stand: StateFlow<Long>, laden: suspend () -> Unit) {
-    stand.drop(1).debounce(BEOBACHTEN_MS).collect { laden() }
+suspend fun beobachten(stand: StateFlow<Long>, ruheMs: Long = BEOBACHTEN_MS, laden: suspend () -> Unit) {
+    stand.drop(1).debounce(ruheMs).collect { laden() }
 }
 
-/** E-97: solange die Seite sichtbar (RESUMED) ist, nach jeder Lage-Änderung [laden] aufrufen. */
+/**
+ * E-97: solange die Seite sichtbar (RESUMED) ist, nach jeder Änderung von [stand] [laden] aufrufen ([ruheMs] wie
+ * [beobachten]).
+ */
 @Composable
-fun NeuLesenImVordergrund(stand: StateFlow<Long>, laden: () -> Unit) {
+fun NeuLesenImVordergrund(stand: StateFlow<Long>, laden: () -> Unit, ruheMs: Long = BEOBACHTEN_MS) {
     val aktuell = rememberUpdatedState(laden)
     val lebenszyklus = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(stand, lebenszyklus) {
-        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) { beobachten(stand) { aktuell.value() } }
+    LaunchedEffect(stand, lebenszyklus, ruheMs) {
+        lebenszyklus.repeatOnLifecycle(Lifecycle.State.RESUMED) { beobachten(stand, ruheMs) { aktuell.value() } }
     }
 }

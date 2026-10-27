@@ -170,7 +170,7 @@
     <string name="w_wl_hg_funktion">In the background, in Vigil: %1$s</string>
     <string name="w_wl_hg_recht">“Allow all the time” granted: %1$s</string>
     <string name="w_wl_hg_ruht">Paused while checking network names is not possible (see above).</string>
-    <string name="w_wl_hg_aktiv">Vigil checks network names and saved networks even when Vigil is not open – Vigil reports a planted network right away, and an open connection with the name of a secured network as soon as it connects. Android reminds you of this regularly, and the privacy dashboard shows every access. Reports never name a network.</string>
+    <string name="w_wl_hg_aktiv">Vigil checks network names and saved networks even when Vigil is not open – Vigil reports a planted network right away, and an open connection with the name of a secured network as soon as it connects. Android may remind you of this with a notification – whether and how often is up to Android. The privacy dashboard shows the accesses. Reports never name a network.</string>
     <string name="w_wl_hg_entzogen">“Allow all the time” is missing (taken back in Android’s settings?) – Vigil quietly checks network names only while Vigil is open, without an alarm. Only you can grant it again: app settings → Permissions → Location → “Allow all the time”.</string>
     <string name="w_wl_hg_abgelehnt">“Allow all the time” not chosen – Vigil keeps checking network names only while Vigil is open.</string>
     <string name="w_wl_hg_dauerhaft">Android no longer opens the settings page by itself. You can grant it in the app settings: Permissions → Location → “Allow all the time”.</string>
@@ -182,7 +182,7 @@
     <string name="w_wl_hg_aus">Stop checking in the background (with PIN)</string>
     <string name="w_wl_hg_dialog_titel">Also check in the background?</string>
     <string name="w_wl_hg_dialog_nutzen">Benefit: Vigil checks network names and saved networks even when Vigil is not open – in your pocket, with the device locked. Vigil reports a planted Wi-Fi network without a password that carries the name of a secured network right away, and an open connection with your home network’s name as soon as it connects.</string>
-    <string name="w_wl_hg_dialog_kosten">Cost: Android regularly reminds you with a notification that Vigil uses location in the background, and the privacy dashboard shows every access. Location stays switched on for the whole device. Vigil polls nothing – it reads only when a Wi-Fi connection or a saved network changes.</string>
+    <string name="w_wl_hg_dialog_kosten">Cost: Android may remind you with a notification that Vigil uses location in the background – whether and how often is up to Android. The privacy dashboard shows the accesses. Location stays switched on for the whole device. Vigil polls nothing – it reads only when a Wi-Fi connection or a saved network changes.</string>
     <string name="w_wl_hg_dialog_daten">Data: as before – network names only as a check value on this device, never in notifications, the log, the export or the weekly report; no location, no BSSID. Nothing leaves the device.</string>
     <string name="w_wl_hg_dialog_seite">Next, Android opens its location settings page for Vigil: choose “Allow all the time” there and come back to Vigil with Back.</string>
     <string name="w_wl_hg_dialog_erteilt">“Allow all the time” is already granted – Android does not ask again; “Switch on” turns it on right away.</string>

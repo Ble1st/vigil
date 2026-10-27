@@ -253,6 +253,10 @@ fun WaechterDetailSeite(vm: WaechterViewModel, id: String, zurueck: () -> Unit, 
     }
     // E-97: solange die Seite sichtbar ist, nach jeder Lage-Änderung neu lesen (wie die Startseite).
     NeuLesenImVordergrund(vm.lageStand, vm::laden)
+    // AA-A1 (Emulator-Feature-Test 14, 1.1.15): die WLAN-Seite liest nach jedem Lauf des WLAN-Wächters neu – Verbinden,
+    // Trennen und eine wesentliche Änderung erscheinen ohne „Jetzt prüfen“ (Rückruf der Wache → 2 s Entprellung →
+    // Lauf → hier ohne weitere Ruhe). Kein Takt, kein zusätzlicher Lauf; bis 1.1.14 nur nach neuer Protokollzeile.
+    if (id == Waechter.WLAN_SICHERHEIT.name) NeuLesenImVordergrund(vm.wlanStand, vm::laden, ruheMs = 0L)
     val z by vm.stand.collectAsStateWithLifecycle()
     val alle = wege.mitWlan(vm::wlanOrtEinschalten, vm::wlanOrtAusschalten, vm::wlanAnfrage)
         .mitHintergrund(vm::wlanHintergrundEinschalten, vm::wlanHintergrundAusschalten, vm::wlanHintergrundAnfrage)
