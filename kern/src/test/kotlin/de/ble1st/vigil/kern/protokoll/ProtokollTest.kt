@@ -173,8 +173,8 @@ class ProtokollTest {
     }
 
     /**
-     * SA-06 (1.1.16): der Vermerk „Protokoll löschen“ (Neubeginn, Zeile n=1) geht mit einer Kürzung nicht verloren – der
-     * Schreiber trägt ihn vor dem Kürzungsvermerk als neue, signierte Zeile weiter; die Kette bleibt intakt. Eine
+     * SA-06 (1.1.16): der Vermerk „Protokoll löschen“ (Neubeginn, Zeile n=1) geht mit einer Kürzung nicht verloren –
+     * der Schreiber trägt ihn vor dem Kürzungsvermerk als neue, signierte Zeile weiter; die Kette bleibt intakt. Eine
      * weitere Kürzung, die die Kopie behält, trägt nichts doppelt weiter.
      */
     @Test

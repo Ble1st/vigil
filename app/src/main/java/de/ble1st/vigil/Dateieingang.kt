@@ -28,6 +28,7 @@ internal object Dateieingang {
     const val FRIST_MS: Long = 120_000L
 
     private const val PUFFER = 64 * 1024
+    private const val SEKUNDE_MS = 1_000L
     private const val TAG = "VigilDateieingang"
 
     /**
@@ -53,10 +54,7 @@ internal object Dateieingang {
 
     private suspend fun kopieren(ziel: File, max: Long, oeffnen: () -> InputStream?, frist: Long): File? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                ziel.parentFile?.mkdirs()
-                ziel.delete()
-            }
+            runCatching { ziel.parentFile?.mkdirs(); ziel.delete() }
             val strom = runCatching(oeffnen).getOrNull() ?: return@withContext null
             val abgelaufen = AtomicBoolean(false)
             val wache = launch {
@@ -65,30 +63,27 @@ internal object Dateieingang {
                 // Schließen beendet ein hängendes read (ParcelFileDescriptor-Pipe des Anbieters).
                 runCatching { strom.close() }
             }
-            val ok = runCatching {
-                strom.use { ein ->
-                    ziel.outputStream().use { aus ->
-                        val puffer = ByteArray(PUFFER)
-                        var gesamt = 0L
-                        var n = ein.read(puffer)
-                        // Höchstens max + 1 Bytes: genug, damit die Prüfung dahinter „zu groß“ erkennt.
-                        while (n >= 0 && gesamt <= max) {
-                            val nimm = minOf(n.toLong(), max + 1 - gesamt).toInt()
-                            aus.write(puffer, 0, nimm)
-                            gesamt += nimm
-                            if (gesamt > max) break
-                            n = ein.read(puffer)
-                        }
-                    }
-                }
-            }.isSuccess
+            val ok = runCatching { strom.use { schreiben(it, ziel, max) } }.isSuccess
             wache.cancel()
             when {
-                abgelaufen.get() -> null.also {
-                    Log.w(TAG, "Datei: Frist ${frist / 1000} s abgelaufen – nicht gelesen")
-                }
+                abgelaufen.get() -> null.also { Log.w(TAG, "Datei: Frist ${frist / SEKUNDE_MS} s abgelaufen") }
                 !ok -> null.also { Log.w(TAG, "Datei: nicht lesbar") }
                 else -> ziel
             }.also { if (it == null) runCatching { ziel.delete() } }
         }
+
+    /** Höchstens `max + 1` Bytes: genug, damit die Prüfung dahinter „zu groß“ erkennt. */
+    private fun schreiben(ein: InputStream, ziel: File, max: Long) {
+        ziel.outputStream().use { aus ->
+            val puffer = ByteArray(PUFFER)
+            var gesamt = 0L
+            var n = ein.read(puffer)
+            while (n >= 0 && gesamt <= max) {
+                val nimm = minOf(n.toLong(), max + 1 - gesamt).toInt()
+                aus.write(puffer, 0, nimm)
+                gesamt += nimm
+                n = if (gesamt > max) -1 else ein.read(puffer)
+            }
+        }
+    }
 }

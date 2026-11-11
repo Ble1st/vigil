@@ -324,6 +324,8 @@ class Nachweisstelle(
     }
 
     /** Prüft einen Wiederherstellungscode (wird überschrieben); ein Treffer wird **vor** der Freigabe verbraucht. */
+    // SA-09: je Vorbedingung ein Zweig (gesperrt, unlesbar, keine Codes, Notfall, Vormerkung) – bewusst eine Tabelle.
+    @Suppress("CyclomaticComplexMethod")
     @Synchronized
     fun codePruefen(code: CharArray): Pinantwort {
         val gesperrt = sperre()
@@ -406,6 +408,7 @@ class Nachweisstelle(
      * Bremsen-Rücksetzung. Der Treffer wird kurz (≤ [VORPRUEFUNG_MS], gleicher Boot) mit Platz und Prüfsumme
      * gemerkt, damit [pinMitCode] ihn ohne zweite PBKDF2-Runde einlöst. [code] wird überschrieben.
      */
+    @Suppress("CyclomaticComplexMethod") // wie codePruefen (SA-09), dazu je Ergebnis ein Zweig
     @Synchronized
     fun codeVorpruefen(code: CharArray): Pinantwort {
         vorpruefung = null
@@ -462,6 +465,7 @@ class Nachweisstelle(
         wiederholung.fill('\u0000')
     }
 
+    @Suppress("CyclomaticComplexMethod") // wie codePruefen (SA-09)
     private fun codeUndPin(code: CharArray, neu: CharArray): PinNeuMitCode {
         val gesperrt = sperre()
         val stand = ablage.lesen().getOrNull()

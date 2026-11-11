@@ -223,7 +223,9 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
 }
 
 /** SA-03: die 64 Hex-Zeichen der Schlüssel-ID in Vierergruppen (zum Abgleich mit dem PC-Werkzeug lesbar). */
-internal fun idGruppen(id: String): String = id.chunked(4).joinToString(" ")
+internal fun idGruppen(id: String): String = id.chunked(ID_GRUPPE).joinToString(" ")
+
+private const val ID_GRUPPE = 4
 
 /**
  * V-02: Anzeige des Attestierungszustands des Protokollschlüssels – Software (Emulator, Geräte ohne

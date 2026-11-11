@@ -381,7 +381,8 @@ class ProtokollDateiTest {
             welt(w.schluessel).start.pruefen()
             assertEquals(1, neu.datei.zeilen().size)
         }
-        // SA-06: offener Vermerk, die Datei hat schon Zeilen – er wird nachgetragen (keine Löschung ohne Spur), Marker weg.
+        // SA-06: offener Vermerk, die Datei hat schon Zeilen – er wird nachgetragen (keine Löschung ohne Spur),
+        // der Marker ist danach weg.
         tmp.root.listFiles()?.forEach { it.deleteRecursively() }
         val w = welt()
         w.schreiben(2)

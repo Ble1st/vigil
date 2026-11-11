@@ -93,7 +93,7 @@ Nutzerentscheidung), SA-15 (`READ_PHONE_STATE` braucht der Wächter „Rufumleit
 
 ### SA-11 – verwaiste Update-Session (niedrig)
 
-- **Fix:** Betriebsstart-Schritt „Selbstupdate-Reste“ (`Installierer.verwaisteVerwerfen`): eigene, nie übergebene
+- **Fix:** Betriebsstart, Schritt „Betrieb“ (Teil „Selbstupdate-Reste“, `Installierer.verwaisteVerwerfen`): eigene, nie übergebene
   Sessions werden verworfen – sonst hielten sie `selbstupdateOffen` wahr, und L7 verweigerte jede neue
   Installations-Sperre.
 

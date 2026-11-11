@@ -67,7 +67,8 @@ class NachweisstelleTest {
         // Wieder speicherbar: ein Fehlversuch zählt genau einmal (Vormerkung und Fehlversuch derselbe Zähler) …
         assertInstanceOf(Pinantwort.Falsch::class.java, stelle.pinPruefen(c("739164")))
         assertEquals(1, bremse.stand.fehlversuche)
-        // … ein bestandener Vorab-Code nimmt die Vormerkung zurück (E-56: keine Rücksetzung), die richtige PIN setzt zurück.
+        // … ein bestandener Vorab-Code nimmt die Vormerkung zurück (E-56: keine Rücksetzung), die richtige PIN setzt
+        // zurück.
         assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(codes.first().toCharArray()))
         assertEquals(1, bremse.stand.fehlversuche)
         assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("482915")))

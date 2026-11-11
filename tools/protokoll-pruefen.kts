@@ -901,7 +901,8 @@ gelesen.filter(::loeschvermerk).forEach { z ->
     val export = LOESCH_EXPORT.find(z.inhalt)?.groupValues
         ?.let { "; letzter Export bis Laufnummer ${it[1]}, Kopf-Hash ${it[2]}" } ?: ""
     val mit = LOESCH_MIT.find(z.inhalt)?.groupValues?.get(1)?.let { "; mit gelöscht: $it" } ?: ""
-    // SA-06 (1.1.16): nach einer Kürzung trägt der Schreiber den Vermerk als neue Zeile weiter (vor dem Kürzungsvermerk).
+    // SA-06 (1.1.16): nach einer Kürzung trägt der Schreiber den Vermerk als neue Zeile weiter (vor dem
+    // Kürzungsvermerk).
     val weiter = gelesen.any { k -> k.typ == "KUERZUNG" && k.n == z.n + 1 }
     val ort = when {
         z.n == 1L -> ""
