@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import de.ble1st.vigil.daten.export.Exportleser
 import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
 import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.kern.aenderung.Ergebnis
@@ -47,6 +48,7 @@ import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.update.Updatepruefung
+import de.ble1st.vigil.kern.update.Updateregeln
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.takt.Fristtakte
 import de.ble1st.vigil.ui.Oberflaeche
@@ -80,6 +82,7 @@ import de.ble1st.vigil.ui.waechter.Wlananfragegedaechtnis
 import de.ble1st.vigil.waechter.GeraetepruefungLeser
 import de.ble1st.vigil.waechter.KontenLeser
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import kotlin.coroutines.resume
 
 /**
@@ -708,12 +711,16 @@ class Bedienung(
             archive = d.daten.protokollDatei.archive().map { Archivzeile(it.name, it.length()) },
             kette = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
             ausweg = d.export.letzterAusweg?.toString(),
+            schluesselId = d.daten.schluesselId(),
         )
     }
 
     /** Nur lesen (E-7): die Datei wird geprüft, nichts übernommen. */
     override suspend fun exportPruefen(quelle: Uri): Exportbefund? =
-        strang(null) { d.export.pruefen { app.contentResolver.openInputStream(quelle) } }
+        // SA-08 (1.1.16): die gewählte Datei zuerst außerhalb des Strangs kopieren (Frist, Obergrenze), dann prüfen.
+        Dateieingang.mitKopie(eingang, "export.zip.teil", Exportleser.HOECHST_BYTES, {
+            app.contentResolver.openInputStream(quelle)
+        }) { kopie -> strang(null) { d.export.pruefen { kopie?.inputStream() } } }
 
     override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.export.schluesselNeu(pin, wort) }
@@ -722,7 +729,14 @@ class Bedienung(
 
     override suspend fun updatebild(): Updatebild? = strang(null) { d.update.bild() }
 
-    override suspend fun updatePruefen(quelle: Uri): Updatepruefung? = strang(null) { d.update.pruefenUri(quelle) }
+    override suspend fun updatePruefen(quelle: Uri): Updatepruefung? =
+        // SA-08 (1.1.16): wie exportPruefen – ein hängender Dateianbieter hält den Strang (alle Wächter) nicht mehr an.
+        Dateieingang.mitKopie(eingang, "update.apk.teil", Updateregeln.MAX_GROESSE, {
+            app.contentResolver.openInputStream(quelle)
+        }) { kopie -> strang(null) { d.update.pruefen { kopie?.inputStream() } } }
+
+    /** SA-08: private Zwischenablage der gewählten Dateien (nie gesichert, nach jeder Prüfung leer). */
+    private val eingang: File get() = File(app.noBackupFilesDir, "eingang")
 
     override suspend fun updateInstallierenMitPin(pin: CharArray): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.update.installierenMitPin(pin) }

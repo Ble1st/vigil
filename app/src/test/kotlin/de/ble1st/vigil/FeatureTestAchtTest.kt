@@ -661,6 +661,29 @@ class FeatureTestAchtBremseTest {
         c.pause().stop().destroy()
     }
 
+    /**
+     * SA-01 (Sicherheitsaudit 11.11.2026, 1.1.16): ein Neuaufbau nach einem Konfigurationswechsel (Drehen, Tastatur,
+     * Automodus) trägt `savedInstanceState` und zählt nicht – bis 1.1.15 beendete zehnmal Drehen binnen 10 s den Kiosk
+     * über den Notausgang ohne PIN.
+     */
+    @Test
+    fun `SA-01 - viele Neuaufbauten ohne Zeit dazwischen loesen die Bremse nie aus, der Kiosk bleibt`() {
+        kioskAn()
+        val c = Robolectric.buildActivity(KioskActivity::class.java, KioskActivity.intent(app)).setup()
+        strangLeer()
+        haupt.idle()
+        val vorher = KioskActivity.instanzen
+        repeat(Startschleife.SCHWELLE * 3) { c.recreate() }
+        strangLeer()
+        haupt.idle()
+        strangLeer()
+        assertEquals("Neuaufbauten sind neue Instanzen", vorher + Startschleife.SCHWELLE * 3, KioskActivity.instanzen)
+        assertTrue("Kiosk bleibt aktiv", app.dienste.daten.kiosk.lesen().getOrThrow().aktiv)
+        assertTrue(am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
+        assertNull(app.dienste.gesundheit.stand().von(Waechter.KIOSK).ausfall)
+        c.pause().stop().destroy()
+    }
+
     @Test
     fun `kein Fehlalarm - neue Instanzen im Abstand von 1,2 s und viele Home-Intents loesen nie aus`() {
         kioskAn()

@@ -254,6 +254,38 @@ class ExportpruefungTest {
         assertEquals(Exporturteil.UNPRUEFBAR, b.urteil)
     }
 
+    /**
+     * SA-02 (1.1.16): ein unsignierter Export (signatur.json ohne Signatur) mit umgeschriebener Zeile, Hashes und Kopf
+     * neu gerechnet, ist mit dem Schlüssel ein BRUCH – bis 1.1.15 prüfte die App ihn nur auf Verkettung („nicht
+     * prüfbar“). Unverändert bleibt er UNPRUEFBAR (die Signatur über das Manifest fehlt).
+     */
+    @Test
+    fun `SA-02 unsignierter Export wird mit dem Schluessel geprueft - Umschreiben ist ein BRUCH`() {
+        val w = Welt(schluessel)
+        w.schreiben(4)
+        val ohneSignatur = FakeProtokollSchluessel(fehlt = true)
+        assertEquals(Exporturteil.UNPRUEFBAR, pruefen(w.export(mitSchluessel = ohneSignatur), w).urteil)
+        var prev = Kette.ANFANG
+        val umgeschrieben = w.datei.inhalt.mapIndexed { i, roh ->
+            val z = Kette.lesen(roh)!!.let { if (i == 1) it.copy(inhalt = "umgeschrieben") else it }.copy(prev = prev)
+            prev = Kette.hash(z)
+            z
+        }
+        val kopf = Exportkopf(1, umgeschrieben.last().n, Kette.hash(umgeschrieben.last()))
+        val export = Exportformat.zusammenstellen(
+            mapOf(
+                Exportformat.PROTOKOLL to umgeschrieben.joinToString("") { Kette.text(it) + "\n" }.toByteArray(),
+                Exportformat.KOPF to Exportformat.json.encodeToString(Exportkopf.serializer(), kopf).toByteArray(),
+                Exportformat.LAGE to LAGE,
+            ),
+            WAND,
+            ohneSignatur,
+        )
+        val b = pruefen(export, w)
+        assertEquals(Signaturbefund.NICHT_PRUEFBAR, b.signatur)
+        assertEquals(Exporturteil.BRUCH, b.urteil) { "${b.kette}" }
+    }
+
     @Test
     fun `kein Export, fremde Datei, fehlende Datei`() {
         val w = Welt(schluessel)

@@ -8,8 +8,8 @@ import de.ble1st.vigil.kern.betrieb.Integritaet
  *
  * @property zertifikate SHA-256 (Hex) der Signer des Inhalts (`apkContentsSigners`); leer = unbekannt (⇒ verweigert).
  * @property zertifikatshistorie SHA-256 (Hex) der `signingCertificateHistory` (v3-Signaturschema-Lineage: ältestes
- *   Zertifikat zuerst, das letzte ist der aktuelle Signer – so von der Plattform verifiziert); leer = keine History
- *   (⇒ keine Rotation erkennbar, E-103).
+ *   Zertifikat zuerst, das letzte ist der aktuelle Signer – so von der Plattform verifiziert); ohne Rotation nur der
+ *   aktuelle Signer (SA-10), leer = keine History (mehrere Signer, unlesbar ⇒ keine Rotation erkennbar, E-103).
  * @property testOnly Manifest `android:testOnly`; Android installiert so eine Datei ohne Sonderrecht nicht.
  * @property debuggable Manifest `android:debuggable`.
  */
@@ -127,7 +127,7 @@ object Updateregeln {
                 nein(Updateregel.ZERTIFIKAT, "Zertifikat nicht lesbar")
             zertifikateGleich(i.zertifikate, k.zertifikate) ->
                 ok(Updateregel.ZERTIFIKAT, liste(k.zertifikate))
-            historyPasst(k.zertifikatshistorie, l.erwarteterFingerabdruck) ->
+            rotationPasst(k.zertifikatshistorie, i.zertifikate, l.erwarteterFingerabdruck) ->
                 ok(Updateregel.ZERTIFIKAT, "Rotation laut Release-Fingerabdruck: ${liste(k.zertifikatshistorie)}")
             else -> nein(Updateregel.ZERTIFIKAT, "fremdes Zertifikat ${liste(k.zertifikate)}")
         }
@@ -162,6 +162,21 @@ object Updateregeln {
     fun historyPasst(history: Set<String>, erwartet: String): Boolean {
         val e = Integritaet.normalisieren(erwartet) ?: return false
         return history.mapNotNull { Integritaet.normalisieren(it) }.contains(e)
+    }
+
+    /**
+     * **SA-10 (Sicherheitsaudit 11.11.2026, 1.1.16):** die Rotation gilt nur, wenn [historyPasst] **und** jeder Signer
+     * der installierten App ([installiert]) in der History der Datei steht – die installierte App muss ein Vorgänger in
+     * der Lineage sein (so beschreibt es `docs/RELEASE-SCHLUESSEL.md`). Bis 1.1.15 prüfte die Regel nur den
+     * Fingerabdruck in der History; ohne Rotation enthält die History aber schon den aktuellen Signer, eine beliebige
+     * mit dem Release-Schlüssel signierte Datei galt dann über einer Debug-/r8test-Installation als „Rotation“
+     * (Android lehnte sie danach ab – Vigil sagte es nur nicht selbst).
+     */
+    fun rotationPasst(history: Set<String>, installiert: Set<String>, erwartet: String): Boolean {
+        if (!historyPasst(history, erwartet)) return false
+        val lineage = history.mapNotNull { Integritaet.normalisieren(it) }.toSet()
+        val vorgaenger = installiert.map { Integritaet.normalisieren(it) }
+        return vorgaenger.isNotEmpty() && vorgaenger.all { it != null && it in lineage }
     }
 
     /** Zweiter Hash-Vergleich (direkt vor `commit`): beide gelesen und gleich, sonst Abbruch. */

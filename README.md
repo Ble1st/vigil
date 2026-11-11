@@ -8,6 +8,23 @@ Stand: `docs/STAND.md`, Änderungen: `CHANGELOG.md`.
 - Reines Kotlin, Jetpack Compose (Material 3), Navigation Compose mit typsicheren Routen
 - Gradle 9.8.1, AGP 9.4.1 (Kotlin eingebaut), Kotlin 2.4.21, Version Catalog `gradle/libs.versions.toml`
 
+## Neu in 1.1.16 (Sicherheitsaudit 11.11.2026)
+
+Details und Begründungen in `CHANGELOG.md` (SA-01…SA-15), Emulatortest `docs/GERAETETEST-EMULATOR-2026-11-11.md`.
+
+- Kiosk: Drehen, Tastatur ein/aus oder Automodus beenden den Kiosk nicht mehr – die Bremse gegen Startschleifen zählt
+  nur frische Starts (SA-01). Eine angetippte Vigil-Mitteilung öffnet im Kiosk nicht mehr die ganze App (SA-04). Mit
+  Trio und ohne Wiederherstellungscodes startet der Kiosk nicht (SA-12).
+- PC-Prüfer `tools/protokoll-pruefen.sh`: INTAKT nur noch mit belegter Echtheit – ohne `schluessel.json` UNBELEGT,
+  fehlendes Manifest bzw. Gemisch aus `sig`/`mac` BRUCH (SA-02); die Attestierung muss Vigil nennen (Paket und
+  Release-Zertifikat), im Gerät erzeugt, ohne verlängerte Kette; neu `--geraeteschluessel <ID>` mit der Schlüssel-ID
+  von der Seite „Export“ (SA-03).
+- Protokoll: der Vermerk „Protokoll gelöscht“ übersteht Kürzungen (SA-06); „Protokoll löschen“ entfernt auch
+  Temp-Reste (SA-14).
+- PIN-Bremse: der Fehlversuch wird vor dem Rechnen gespeichert, sonst keine Prüfung (SA-09).
+- Update/Export-Prüfung: die gewählte Datei wird außerhalb des Strangs mit Frist gelesen (SA-08); Rotationsregel wie
+  dokumentiert (SA-10); liegen gebliebene Update-Sessions werden beim Start verworfen (SA-11).
+
 ## Neu in 1.1.10 (Befunde Emulator-Feature-Test 10)
 
 - Kiosk: Android sperrt die Kiosk-Fläche jetzt schon in dem Moment, in dem sie startet – auch nach einem Neustart, wenn
@@ -187,11 +204,17 @@ Attestierung in TEE/StrongBox, Gültigkeit zum Erzeugungszeitpunkt. RootOfTrust 
 Patchlevel und etwaige Geräte-IDs stehen als Bericht dabei. Googles Sperrliste prüft es, wenn
 `attestation-status.json` (von Hand geladen von `https://android.googleapis.com/attestation/status`) **neben**
 dem Export liegt; sonst meldet es „Sperrliste nicht geprüft“. Google empfiehlt genau diese Prüfung außerhalb
-des Geräts. Ältere Exporte ohne `schluessel.json` bleiben lesbar; der Befund lautet dann „Echtheit nicht geprüft“.
+des Geräts. Ältere Exporte ohne `schluessel.json` bleiben lesbar; der Befund lautet dann UNBELEGT („Export ohne
+schluessel.json“, seit 1.1.16 – SA-02: ohne Schlüssel lässt sich die Kette neu rechnen). **SA-03 (1.1.16):** die
+Attestierung muss Vigil nennen (Paket `de.ble1st.vigil`, Signatur = Release-Fingerabdruck aus
+`tools/release-fingerprint.txt`; weitere mit `--app-zertifikat <sha256>`), der Schlüssel muss im Gerät erzeugt sein,
+und über dem Leaf stehen nur CAs. `--geraeteschluessel <ID>` vergleicht die Schlüssel-ID, die Vigil auf der Seite
+„Export“ zeigt (Gerätebindung).
 
 Befund (letzte Zeile) und Exit: INTAKT 0 · ABBRUCH 3 · BRUCH 4 (Kette, `sig`, Export-Signatur oder Manifest passt
-nicht) · UNBELEGT 5 (Kette intakt, aber die Echtheit ist trotz `schluessel.json` nicht belegt: Wurzel nicht gepinnt,
-fremder Schlüssel, Kette abgelaufen, Software-Attestierung, gesperrt) · 1 Werkzeugfehler · 2 Aufruf. `--wurzel`
+nicht; Manifest fehlt trotz `schluessel.json`; `sig`/`mac` gemischt) · UNBELEGT 5 (Kette intakt, aber die Echtheit ist
+nicht belegt: kein `schluessel.json`, Wurzel nicht gepinnt, fremder Schlüssel, fremde App, Kette abgelaufen,
+Software-Attestierung, gesperrt) · 1 Werkzeugfehler · 2 Aufruf. `--wurzel`
 nimmt ausdrücklich eine weitere Wurzel an (Selbsttest); der Befund nennt sie dann „NICHT Google“.
 
 Selbsttest mit synthetischen, korrekt verketteten und manipulierten Fixtures (`tools/testdaten/protokoll/`,

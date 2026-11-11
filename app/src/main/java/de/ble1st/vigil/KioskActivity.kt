@@ -286,7 +286,7 @@ class KioskActivity : FragmentActivity() {
         // CE-Speicher, auch wenn isUserUnlocked() noch false meldet (Entsperrung läuft).
         Direktstart.nachholen(this, "Kiosk-Bildschirm", ceKomponente = true)
         // U-B1 (1.1.8): auch als Startbildschirm-Alias die eine Fläche – nie weiterleiten und schließen (das war die
-        // Endlosschleife von 1.1.7). Jede neue Instanz zählt für die Bremse gegen Startschleifen.
+        // Endlosschleife von 1.1.7). Jede frische Instanz zählt für die Bremse gegen Startschleifen (SA-01 unten).
         flaeche = WeakReference(this)
         instanzen++
         val dienste = (application as VigilApplication).dienste
@@ -296,7 +296,12 @@ class KioskActivity : FragmentActivity() {
             "Kiosk-Bildschirm: neu (${if (alsStartbildschirm()) "Startbildschirm" else "aus Vigil"}, " +
                 "Lock Task ${sperrname()})",
         )
-        dienste.kiosk.flaecheGestartet(SystemClock.elapsedRealtime())
+        // SA-01 (Sicherheitsaudit 11.11.2026, 1.1.16): für die Bremse zählt nur ein **frischer** Start. Ein Neuaufbau
+        // nach einem Konfigurationswechsel (Drehen, Tastatur ein/aus, Auto-/Dockmodus) trägt savedInstanceState und
+        // lässt sich vom Halter des Geräts beliebig oft auslösen – bis 1.1.15 löste zehnmal Drehen binnen 10 s den
+        // Notausgang `absturzschleifeLoesen` aus, der den Kiosk ohne PIN beendet. Die Schleife aus 1.1.7 (ein
+        // beendeter Startbildschirm, den Android neu startet) erzeugt immer frische Instanzen und bleibt erkannt.
+        if (savedInstanceState == null) dienste.kiosk.flaecheGestartet(SystemClock.elapsedRealtime())
         // W-B1: bis der Lock Task gilt, wacht die Kiosk-Wache (begrenzt); ist er schon gesetzt, endet sie sofort.
         Kioskwache.an(this, "Kiosk-Bildschirm", ebenGezeigt = true)
         enableEdgeToEdge()

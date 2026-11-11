@@ -213,8 +213,17 @@ private fun StandAbschnitt(b: Exportbild, attestierung: Schluesselattestierung, 
         )
         // V-02: die Signatur rechnet mit dem Protokollschlüssel (E-45: ECDSA-Paar) – dessen Attestierung steht hier.
         Wertzeile(stringResource(R.string.ex_attestierung), attestierungsText(attestierung, keystoreStufe))
+        // SA-03 (1.1.16): die Schlüssel-ID bindet einen Export am PC an dieses Gerät (--geraeteschluessel).
+        Wertzeile(
+            stringResource(R.string.ex_schluessel_id),
+            b.schluesselId?.let(::idGruppen) ?: stringResource(R.string.nicht_lesbar),
+            code = b.schluesselId != null,
+        )
     }
 }
+
+/** SA-03: die 64 Hex-Zeichen der Schlüssel-ID in Vierergruppen (zum Abgleich mit dem PC-Werkzeug lesbar). */
+internal fun idGruppen(id: String): String = id.chunked(4).joinToString(" ")
 
 /**
  * V-02: Anzeige des Attestierungszustands des Protokollschlüssels – Software (Emulator, Geräte ohne

@@ -228,10 +228,14 @@ class Nachweisstelle(
             hash == null -> Pinantwort.KeinePin
             // #43: nach der Notfall-PIN ist bis zum Neustart jede Eingabe „falsch“ (zählt wie ein Fehlversuch).
             notfallAktiv() -> auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand) {}
+            // SA-09: erst den Fehlversuch vormerken (fail-closed), dann rechnen.
+            !vormerken(gesperrt.stand) -> Pinantwort.NichtPruefbar
             else -> {
                 val p = PinVerfahren.pruefen(pin, hash, pfeffer)
                 if (p == Pinpruefung.PASST_NICHT && notfallPruefen(pin, stand.getOrThrow())) notfallAusloesen()
-                auswerten(if (notfallAktiv()) Pinpruefung.PASST_NICHT else p, gesperrt.stand) { anheben(pin, hash) }
+                val e = if (notfallAktiv()) Pinpruefung.PASST_NICHT else p
+                if (e == Pinpruefung.NICHT_PRUEFBAR) bremse.schreiben(gesperrt.stand)
+                auswerten(e, gesperrt.stand) { anheben(pin, hash) }
             }
         }
     } finally {
@@ -331,15 +335,18 @@ class Nachweisstelle(
             satz == null || satz.uebrig == 0 -> Pinantwort.KeinePin.also { code.fill('\u0000') }
             notfallAktiv() ->
                 auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {}.also { code.fill('\u0000') }
+            !vormerken(gesperrt.stand) -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 val verbraucht = p.ergebnis != Pinpruefung.PASST ||
                     ablage.schreiben(stand.mit(codes = p.satz)).isSuccess
-                if (verbraucht) {
+                if (verbraucht && p.ergebnis != Pinpruefung.NICHT_PRUEFBAR) {
                     auswerten(p.ergebnis, gesperrt.stand, Nachweisquelle.CODE) {
                         notieren("Code verbraucht, übrig ${p.satz.uebrig}")
                     }
                 } else {
+                    // Nichts geprüft bzw. nichts verbraucht: der vorgemerkte Fehlversuch wird zurückgenommen.
+                    bremse.schreiben(gesperrt.stand)
                     Pinantwort.NichtPruefbar
                 }
             }
@@ -413,16 +420,19 @@ class Nachweisstelle(
             // #43/E-83 (Bugfind H1): während der Notfall-Sperre zählt auch ein Code wie ein Fehlversuch.
             notfallAktiv() ->
                 auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {}.also { code.fill('\u0000') }
+            !vormerken(gesperrt.stand) -> Pinantwort.NichtPruefbar.also { code.fill('\u0000') }
             else -> {
                 val p = Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 when (p.ergebnis) {
                     Pinpruefung.PASST -> {
+                        // Ohne Bremsen-Rücksetzung (E-56): der Stand vor dem Vormerken gilt wieder.
+                        bremse.schreiben(gesperrt.stand)
                         val j = jetzt()
                         vorpruefung = Vorpruefung(p.platz, summe, satz.plaetze[p.platz]?.kodieren(), j.laufMs, j.boot)
                         Pinantwort.Bestanden
                     }
                     Pinpruefung.PASST_NICHT -> fehlversuch(gesperrt.stand, Nachweisquelle.CODE)
-                    Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar
+                    Pinpruefung.NICHT_PRUEFBAR -> Pinantwort.NichtPruefbar.also { bremse.schreiben(gesperrt.stand) }
                 }
             }
         }
@@ -467,6 +477,7 @@ class Nachweisstelle(
             notfallAktiv() ->
                 PinNeuMitCode.CodeAbgelehnt(auswerten(Pinpruefung.PASST_NICHT, gesperrt.stand, Nachweisquelle.CODE) {})
             hash == null -> PinNeuMitCode.NichtSpeicherbar
+            !vormerken(gesperrt.stand) -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
             else -> {
                 val p = vorgeprueft(code, satz) ?: Wiederherstellungscodes.pruefen(code, satz, pfeffer)
                 codeEinloesen(p, hash, gesperrt.stand)
@@ -494,13 +505,16 @@ class Nachweisstelle(
 
     private fun codeEinloesen(p: Codepruefung, hash: PinHash, stand: Bremsstand): PinNeuMitCode = when (p.ergebnis) {
         Pinpruefung.PASST_NICHT -> PinNeuMitCode.CodeAbgelehnt(fehlversuch(stand, Nachweisquelle.CODE))
-        Pinpruefung.NICHT_PRUEFBAR -> PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar)
+        Pinpruefung.NICHT_PRUEFBAR ->
+            PinNeuMitCode.CodeAbgelehnt(Pinantwort.NichtPruefbar).also { bremse.schreiben(stand) }
         Pinpruefung.PASST -> if (schreibenMitNotfall(hash, p.satz)) {
             // E-56: Erfolg setzt die Bremse zurück (wie eine richtige PIN).
             bremse.schreiben(PinBremse.erfolg())
             notieren("PIN mit Wiederherstellungscode neu gesetzt, Code verbraucht, übrig ${p.satz.uebrig}")
             PinNeuMitCode.Gesetzt(p.satz.uebrig)
         } else {
+            // Nichts gesetzt, kein Code verbraucht: der vorgemerkte Fehlversuch wird zurückgenommen.
+            bremse.schreiben(stand)
             PinNeuMitCode.NichtSpeicherbar
         }
     }
@@ -564,6 +578,17 @@ class Nachweisstelle(
         buch.eintragen(Eintraege.text(Eintragstyp.SICHERHEIT, uhr.wandMs(), uhr.laufMs(), text))
 
     private fun jetzt() = Zeitpunkt(uhr.wandMs(), uhr.laufMs(), boot())
+
+    /**
+     * **SA-09 (Sicherheitsaudit 11.11.2026, 1.1.16):** den Fehlversuch **vor** dem Rechnen vormerken – `false` = der
+     * Stand lässt sich nicht speichern, dann wird nicht geprüft (fail-closed). Bis 1.1.15 schrieb die Bremse erst
+     * nach dem Rechnen und überging einen Schreibfehler: war `/data` voll, zählte kein Fehlversuch mehr, und die PIN
+     * ließ sich ohne Sperrfrist durchprobieren (begrenzt nur durch die PBKDF2-Dauer). Ein Erfolg setzt danach wie
+     * bisher zurück, ein Fehlversuch schreibt denselben Zähler noch einmal (mit Sperrfrist), „nicht prüfbar“ und
+     * ein bestandener Vorab-Code nehmen die Vormerkung zurück.
+     */
+    private fun vormerken(stand: Bremsstand): Boolean =
+        bremse.schreiben(PinBremse.fehlversuch(stand, jetzt())).isSuccess
 
     /** Bremse prüfen; ein nach einem Neustart erneuerter Stand wird gespeichert. */
     private fun sperre(): Bremsauskunft {

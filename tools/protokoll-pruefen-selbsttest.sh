@@ -27,15 +27,16 @@ done < "$ERWARTET"
 
 # N-B1 (Feature-Test 5, 1.1.5): Abgleich früherer Exporte mit dem Löschvermerk (--loeschvermerk) – je Zeile der
 # geprüfte Export, der Export mit dem Vermerk und der erwartete Anfang des Hinweises (gleiche Regel wie
-# `Exportpruefung.vorkette`, Gleichlauf: kern `ExportpruefungTest`). Befund und Exit-Code bleiben INTAKT/0.
+# `Exportpruefung.vorkette`, Gleichlauf: kern `ExportpruefungTest`). Befund und Exit-Code bleiben die des geprüften
+# Exports – seit SA-02 (1.1.16) UNBELEGT/5, denn die Platzhalter-Fixtures tragen kein schluessel.json.
 while IFS='|' read -r datei bezug hinweis; do
     aus="$("$HIER/protokoll-pruefen.sh" --loeschvermerk "$DATEN/$bezug" "$DATEN/$datei" 2>/dev/null </dev/null)"
     ist=$?
     zeile="$(printf '%s\n' "$aus" | grep '^Abgleich mit dem Löschvermerk' | sed 's/^[^:]*: //')"
-    if [[ "$ist" -eq 0 && "$zeile" == "$hinweis"* ]]; then
+    if [[ "$ist" -eq 5 && "$zeile" == "$hinweis"* ]]; then
         echo "ok      $datei ~ $bezug -> $zeile"
     else
-        echo "FEHLER  $datei ~ $bezug: erwartet 0/$hinweis, erhalten $ist/$zeile" >&2
+        echo "FEHLER  $datei ~ $bezug: erwartet 5/$hinweis, erhalten $ist/$zeile" >&2
         fehler=1
     fi
 done <<'LISTE'
@@ -56,6 +57,31 @@ if [[ "$ist" -eq 5 && "$letzte" == "UNBELEGT"*"Wurzel nicht gepinnt"* ]]; then
     echo "ok      echt-intakt.zip ohne --wurzel -> $ist $letzte"
 else
     echo "FEHLER  echt-intakt.zip ohne --wurzel: erwartet 5/UNBELEGT (Wurzel nicht gepinnt), erhalten $ist/$letzte" >&2
+    fehler=1
+fi
+# SA-03 (1.1.16): Gerätebindung – die Schlüssel-ID von echt-intakt.zip passt (INTAKT), eine andere ID nicht (UNBELEGT).
+ID="$(python3 -I -c 'import zipfile,json,sys; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("schluessel.json"))["id"])' \
+    "$DATEN/echt-intakt.zip" 2>/dev/null)"
+for fall in "$ID|0|INTAKT" "$(printf '%064d' 0)|5|UNBELEGT"; do
+    IFS='|' read -r id code befund <<<"$fall"
+    aus="$("$HIER/protokoll-pruefen.sh" --wurzel "$DATEN/testwurzel.pem" --geraeteschluessel "$id" \
+        "$DATEN/echt-intakt.zip" 2>/dev/null </dev/null)"
+    ist=$?
+    letzte="$(printf '%s\n' "$aus" | tail -1)"
+    if [[ -n "$ID" && "$ist" -eq "$code" && "$letzte" == "$befund"* ]]; then
+        echo "ok      echt-intakt.zip --geraeteschluessel ${id:0:8}… -> $ist $letzte"
+    else
+        echo "FEHLER  echt-intakt.zip --geraeteschluessel ${id:0:8}…: erwartet $code/$befund, erhalten $ist/$letzte" >&2
+        fehler=1
+    fi
+done
+
+# SA-06 (1.1.16): der bei einer Kürzung weitergetragene Löschvermerk wird gemeldet.
+aus="$("$HIER/protokoll-pruefen.sh" "$DATEN/gekuerzt-neubeginn-weiter.zip" 2>/dev/null </dev/null)"
+if printf '%s\n' "$aus" | grep -q '^Löschvermerk in Zeile n=6 (bei einer Kürzung weitergetragen)'; then
+    echo "ok      gekuerzt-neubeginn-weiter.zip -> Löschvermerk weitergetragen gemeldet"
+else
+    echo "FEHLER  gekuerzt-neubeginn-weiter.zip: kein Hinweis auf den weitergetragenen Löschvermerk" >&2
     fehler=1
 fi
 exit "$fehler"

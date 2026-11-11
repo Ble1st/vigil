@@ -240,6 +240,22 @@ class PruefstelleTest {
         assertTrue(Pruefstelle.bewerten(k, gut) is Urteil.Erlaubt)
     }
 
+    /**
+     * SA-12 (1.1.16): steht das Trio schon und sind keine Codes übrig, verweigert L2 das Einschalten des Kiosks – der
+     * Boot-Notausstieg (E-06) löste ihn sonst nach jedem erzwungenen Neustart. Mit Codes bleibt er erlaubt.
+     */
+    @Test
+    fun `SA-12 Kiosk mit Trio und ohne Codes wird verweigert, mit Codes erlaubt`() {
+        val k = Anfrage.KioskScharf(KioskStrenge.STANDARD, emptySet(), fremdApp = null, ueberKachel = false)
+        val trio = gut.copy(katalogAktiv = gut.katalogAktiv + ids("debugging", "factory_reset", "safe_boot"))
+        val ohneCodes = Pruefstelle.bewerten(k, trio.copy(codesUebrig = 0))
+        assertTrue(ohneCodes is Urteil.Verweigert && ohneCodes.hat(Pruefcode.L1_TRIO_KEINE_CODES)) { "$ohneCodes" }
+        assertTrue(Pruefstelle.bewerten(k, trio) is Urteil.Erlaubt) { "${Pruefstelle.bewerten(k, trio)}" }
+        // Ohne Trio bleibt es bei der Rückfrage zu wenigen Ausstiegen (K-01), wie bisher.
+        val ohneTrio = Pruefstelle.bewerten(k, gut.copy(codesUebrig = 0))
+        assertTrue(ohneTrio is Urteil.Bestaetigung && !ohneTrio.hat(Pruefcode.L1_TRIO_KEINE_CODES)) { "$ohneTrio" }
+    }
+
     @Test
     fun `K-01 Kiosk-Boot loest bei unlesbarer PIN mit nur Biometrie oder Displaysperre`() {
         val ohneAusstieg = gut.copy(pinSpeicherLesbar = false, codesUebrig = 0, biometrieKlasse3 = true)

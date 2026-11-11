@@ -11,6 +11,7 @@
         <item quantity="other">%1$d Zeilen (%2$d %% bis zur Kürzung)</item>
     </plurals>
     <string name="ex_attestierung">Attestierung (Protokollschlüssel)</string>
+    <string name="ex_schluessel_id">Schlüssel-ID (für die PC-Prüfung)</string>
     <string name="ex_attest_attestiert">attestiert (Hardware, gegen Google-Root geprüft)</string>
     <string name="ex_attest_nicht">nicht attestierbar (nur Software, kein Hardware-Nachweis)</string>
     <string name="ex_attest_nicht_tee">nicht attestierbar (Stufe %1$s, aber das Gerät liefert keine Attestierungskette)</string>

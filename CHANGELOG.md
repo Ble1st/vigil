@@ -1,5 +1,113 @@
 # Änderungen
 
+## 1.1.16 – Sicherheitsaudit 11.11.2026: Kiosk, PC-Prüfer, Löschvermerk, PIN-Bremse, Update (versionCode 48) – 11.11.2026
+
+**Version 1.1.16 (versionCode 48; Update-Probe 1.1.16-probe, vc 49).** Grundlage: Sicherheitsaudit vom 11.11.2026
+(Code-Lektüre, 15 Befunde SA-01…SA-15) und Nutzerauftrag „Gehe alles durch, danach Emulatortest; Zielgerät hat keinen
+Fingerabdrucksensor“. Umgesetzt: SA-01…SA-04, SA-06, SA-08…SA-12, SA-14. Bewusst nicht geändert: SA-05 (Biometrie statt
+PIN – das Zielgerät hat keinen Fingerabdrucksensor), SA-07 (USB-Datenleitung bei Sperre bleibt Standard aus – E-78:
+kappt adb, den Rettungsweg des Device Owners, sowie Kopfhörer und Android Auto; Einschalten bleibt mit Wort und PIN),
+SA-13 (Bedienungshilfen-Freigabeliste und Smart-Lock-Sperre in „Alltag“ – neue Stufenzusammensetzung ist eine
+Nutzerentscheidung), SA-15 (`READ_PHONE_STATE` braucht der Wächter „Rufumleitung“). Emulatortest:
+`docs/GERAETETEST-EMULATOR-2026-11-11.md`.
+
+### SA-01 – Kiosk ohne PIN beenden durch Drehen (Sicherheit, hoch)
+
+- **Befund:** Die Bremse gegen Startschleifen (U-B1, 1.1.8) zählte jede neue Instanz der Kiosk-Fläche – auch den
+  Neuaufbau nach einem Konfigurationswechsel. Zehn Neuaufbauten binnen 10 s lösten `Kioskpfad.absturzschleifeLoesen`
+  aus, der den Kiosk ohne PIN beendet. Wer das Gerät im Kiosk hält, konnte es bei eingeschalteter automatischer Drehung
+  einfach hin und her drehen (oder eine Tastatur ein- und ausstecken, den Automodus schalten).
+- **Fix:** `KioskActivity.onCreate` meldet der Bremse nur noch Starts ohne `savedInstanceState`. Die Schleife aus
+  1.1.7 (ein beendeter Startbildschirm, den Android neu startet) erzeugt immer frische Instanzen und bleibt erkannt.
+- **Test:** `FeatureTestAchtBremseTest` „SA-01 – viele Neuaufbauten … loesen die Bremse nie aus“ (30 Neuaufbauten ohne
+  Zeit dazwischen, der Kiosk bleibt, Lock Task bleibt).
+
+### SA-02 – PC-Prüfer und Export-Prüfung fail-closed (Sicherheit, hoch)
+
+- **Befund:** Die SHA-256-Kette hat keinen Schlüssel. `tools/protokoll-pruefen.sh` meldete einen Export **ohne**
+  `schluessel.json` als INTAKT (Exit 0) – wer Zeilen löschte, die Kette neu rechnete und Manifest, Signatur und Schlüssel
+  aus dem ZIP nahm, bekam ein sauberes Ergebnis. Fehlende `manifest.json`/`signatur.json` trotz Schlüssel und
+  `mac`-Zeilen in einer signierten Kette ergaben nur UNBELEGT; die Export-Prüfung am Gerät prüfte einen unsignierten
+  Export nur auf Verkettung.
+- **Fix (PC):** ohne `schluessel.json` UNBELEGT (Exit 5); mit Schlüssel ist ein fehlendes Manifest bzw. eine fehlende
+  Export-Signatur ein BRUCH (Vigil schreibt alle drei gemeinsam); `sig`- und `mac`-Zeilen in einer Kette sind ein
+  BRUCH; das ZIP wird mit den Grenzen des Geräts gelesen (256 Dateien, 32 MiB entpackt, SA-14).
+- **Fix (Gerät):** `Kettenpruefung` wertet ein Gemisch aus Signatur- und HMAC-Zeilen als Bruch (mit oder ohne
+  Schlüssel); `Exportpruefung` prüft auch einen unsignierten Export mit dem Schlüssel, solange die erste Zeile zu ihm
+  passt.
+- **Fixtures:** `erwartet.txt` neu (die Platzhalter-Exporte ohne Schlüssel sind jetzt UNBELEGT), neu
+  `gemischt-sig-mac.zip` und `echt-ohne-manifest.zip` (BRUCH).
+
+### SA-03 – Attestierung an Vigil und an das Gerät binden (Sicherheit, mittel)
+
+- **Befund:** Der PC-Prüfer prüfte weder `attestationApplicationId` noch `origin`, Zweck oder Algorithmus, noch ob die
+  Zertifikate über dem Leaf CAs sind – ein attestierter Schlüssel irgendeines Android-Geräts (oder eine Kette, die ein
+  echter attestierter Schlüssel um ein selbst ausgestelltes Leaf verlängert) ergab „Echtheit belegt“.
+- **Fix:** Die Attestierung muss genau das Paket `de.ble1st.vigil` nennen und als Signatur das hinterlegte
+  App-Zertifikat (der Release-Fingerabdruck aus `tools/release-fingerprint.txt`, das Skript gibt ihn mit; weitere mit
+  `--app-zertifikat`); der Schlüssel muss im Gerät erzeugt sein (`origin` GENERATED) und ein EC-Signaturschlüssel sein;
+  über dem Leaf nur CAs (`basicConstraints`), die Attestierungs-Erweiterung nur im Leaf. Gerätebindung: die Seite
+  „Export“ zeigt die **Schlüssel-ID** (neu), `--geraeteschluessel <ID>` vergleicht sie.
+- **Fixtures:** der Generator schreibt eine echte `attestationApplicationId` (Paket + Release-Fingerabdruck), `origin`,
+  Zweck und Algorithmus; neu `echt-fremde-app.zip`, `echt-app-signatur-fremd.zip`, `echt-importiert.zip`,
+  `echt-kette-verlaengert.zip` (UNBELEGT); der Selbsttest prüft `--geraeteschluessel` (passt ⇒ INTAKT, fremd ⇒
+  UNBELEGT).
+
+### SA-04 – im Kiosk die ganze App über eine Mitteilung (Sicherheit, mittel)
+
+- **Befund:** Die Lock-Task-Freigabeliste gilt je Paket; Vigil steht darauf. `BLOCK_ACTIVITY_START_IN_TASK` (K-05)
+  sperrt nur nicht freigegebene Pakete – eine angetippte Vigil-Mitteilung (STANDARD/SCHNELL) öffnete die
+  `MainActivity` als neue, mitgesperrte Aufgabe; Protokoll, Apps und WLAN-Lage lagen ohne PIN offen.
+- **Fix:** `MainActivity` mit `android:lockTaskMode="never"` – jeder Start im Lock Task ist eine Verletzung. Der
+  Kiosk-Ausstieg liegt auf der Kiosk-Fläche.
+
+### SA-06 – der Löschvermerk übersteht die Kürzung (Nachvollziehbarkeit, mittel)
+
+- **Befund:** Die Kürzung entfernte die ältesten Zeilen ohne Rücksicht auf ihren Typ – nach rund 2 100 neuen Einträgen
+  (die sich auch erzeugen lassen) war der Vermerk „Protokoll gelöscht (…)“ weg. Scheiterte der Vermerk und gelang eine
+  spätere Zeile, verwarf `DatenStart` ihn beim nächsten Start still.
+- **Fix:** `Kuerzung.neubeginnWeitertragen` – liegt der Vermerk unter den entfernten Zeilen, schreibt der Schreiber ihn
+  vor dem Kürzungsvermerk als neue, signierte Zeile (gleicher Text) weiter. `DatenStart` trägt einen offenen Vermerk
+  auch in eine nicht leere Kette nach. Der PC-Prüfer meldet „Löschvermerk in Zeile n=… (bei einer Kürzung
+  weitergetragen)“ (Fixture `gekuerzt-neubeginn-weiter.zip`).
+
+### SA-08 – gewählte Dateien außerhalb des Strangs lesen (Verfügbarkeit, mittel)
+
+- **Befund:** Update- und Export-Prüfung lasen die im Dateiauswahl-Dialog gewählte Datei auf dem einen Strang, ohne
+  Frist – ein langsamer oder böswilliger Dokumentenanbieter hielt alle Wächter an.
+- **Fix:** `:app/Dateieingang` kopiert die Datei auf einem IO-Faden (Obergrenze, Frist 2 min, danach wird der Strom
+  geschlossen) nach `noBackupFilesDir/eingang`; erst die lokale Kopie geht auf den Strang, danach wird sie gelöscht.
+
+### SA-09 – PIN-Bremse fail-closed (Sicherheit, niedrig)
+
+- **Befund:** Die Bremse schrieb den Fehlversuch erst nach dem Rechnen und überging Schreibfehler – bei vollem Speicher
+  zählte kein Fehlversuch mehr.
+- **Fix:** `Nachweisstelle.vormerken` schreibt den Fehlversuch **vor** jeder PIN-/Code-Rechnung; lässt er sich nicht
+  speichern, wird nicht geprüft („nicht prüfbar“). Erfolg setzt wie bisher zurück; „nicht prüfbar“ und ein bestandener
+  Vorab-Code („PIN vergessen“, Schritt 1) nehmen die Vormerkung zurück.
+
+### SA-10 – Rotationsregel des Selbstupdates wie dokumentiert (niedrig)
+
+- **Fix:** `Updateregeln.rotationPasst` – neben dem Release-Fingerabdruck muss jeder Signer der installierten App in
+  der Lineage der Datei stehen. Kommentare korrigiert (ohne Rotation liefert Android den aktuellen Signer als History).
+
+### SA-11 – verwaiste Update-Session (niedrig)
+
+- **Fix:** Betriebsstart-Schritt „Selbstupdate-Reste“ (`Installierer.verwaisteVerwerfen`): eigene, nie übergebene
+  Sessions werden verworfen – sonst hielten sie `selbstupdateOffen` wahr, und L7 verweigerte jede neue
+  Installations-Sperre.
+
+### SA-12 – Kiosk mit Trio und ohne Codes (Sicherheit, niedrig)
+
+- **Fix:** L2 verweigert das Einschalten des Kiosks, wenn das Trio schon steht und keine Wiederherstellungscodes übrig
+  sind (`L1_TRIO_KEINE_CODES`) – dieselbe Regel wie beim Wiederanheften nach dem Neustart (E-06), die den Kiosk sonst
+  nach jedem erzwungenen Neustart löste.
+
+### SA-14 – Temp-Dateien bei „Protokoll löschen“ (Datenschutz, niedrig)
+
+- **Fix:** `JsonlProtokollDatei.dateienLoeschen` löscht auch `protokoll.jsonl.neu`/`kopf.json.neu` (nach einem Abbruch
+  beim Kürzen lagen dort alte Zeilen).
+
 ## 1.1.15 – Nutzerauftrag 27.10.2026: Kiosk unter Dauerfeuer (X-B1), WLAN-Seite frischt selbst auf (AA-A1), Erinnerungssatz ehrlich (AC-A1) (versionCode 47) – 27.10.2026
 
 **Version 1.1.15 (versionCode 47; Update-Probe 1.1.15-probe, vc 48).** Grundlage: Nutzerauftrag vom 27.10.2026,

@@ -327,11 +327,18 @@ class JsonlProtokollDatei internal constructor(
         }
     }
 
-    /** Löscht Protokoll, Kopf und archivierte Ketten endgültig. */
+    /**
+     * Löscht Protokoll, Kopf und archivierte Ketten endgültig. **SA-14 (1.1.16):** auch liegen gebliebene
+     * Temp-Dateien des atomaren Ersetzens (`protokoll.jsonl.neu` nach einem Abbruch beim Kürzen, `kopf.json.neu`) –
+     * sie trugen alte Zeilen über „Protokoll löschen“ hinaus (Art. 17).
+     */
     private fun dateienLoeschen() {
         if (datei.isFile) check(datei.delete()) { "Protokoll nicht löschbar" }
         val kopfAlt = File(verzeichnis, KOPF)
         if (kopfAlt.isFile) check(kopfAlt.delete()) { "Kopf nicht löschbar" }
+        listOf(File(verzeichnis, datei.name + TEMP_ENDUNG), File(verzeichnis, KOPF + TEMP_ENDUNG)).forEach { t ->
+            if (t.isFile) check(t.delete()) { "Temp-Datei nicht löschbar: ${t.name}" }
+        }
         archivVerzeichnis.listFiles()?.forEach { check(it.delete()) { "Archiv nicht löschbar: ${it.name}" } }
         if (archivVerzeichnis.isDirectory) Dauerhaft.verzeichnis(archivVerzeichnis)
         Dauerhaft.verzeichnis(verzeichnis)
@@ -382,6 +389,9 @@ class JsonlProtokollDatei internal constructor(
         const val KOPF: String = "kopf.json"
         const val ARCHIV: String = "archiv"
         const val KOPF_ENDUNG: String = ".kopf.json"
+
+        /** SA-14: Endung der Temp-Datei von [AtomareDatei] (dort `ENDUNG`, privat). */
+        const val TEMP_ENDUNG: String = ".neu"
 
         /** Marker für crash-atomare Übergänge (Bugfind M4): vor dem ersten Schritt geschrieben. */
         const val MARKER: String = ".uebergang"

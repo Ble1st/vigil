@@ -7,6 +7,7 @@ import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
 import de.ble1st.vigil.daten.protokoll.Schluesselausweg
+import de.ble1st.vigil.daten.schluessel.Attestierungspruefung
 import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
 import de.ble1st.vigil.daten.schluessel.Bootattestierung
 import de.ble1st.vigil.daten.schluessel.KanarienSchluessel
@@ -129,6 +130,17 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
     val einfuehrung: EinfuehrungSpeicher = EinfuehrungSpeicher(File(orte.zustand, "einfuehrung.json"))
     val export: ExportSpeicher = ExportSpeicher(File(orte.zustand, "export.json"))
     val exporteur: Exporteur = Exporteur(protokollDatei, protokollSchluessel) { Schluesselbeleg.datei(quelle) }
+
+    /**
+     * **SA-03 (1.1.16):** die ID des Protokollschlüssels (SHA-256 über den DER-`SubjectPublicKeyInfo`, wie `id` in
+     * `schluessel.json`) für die Seite „Export“ – am PC bindet `--geraeteschluessel <ID>` einen Export an dieses
+     * Gerät. `null` = kein öffentlicher Schlüssel lesbar. Wirft nie.
+     */
+    fun schluesselId(): String? = runCatching {
+        idQuelle.oeffentlich(KeystoreProtokollSchluessel.ALIAS)?.let { Attestierungspruefung.wurzelSha256(it) }
+    }.getOrNull()
+
+    private val idQuelle: Schluesselquelle = quelle
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))

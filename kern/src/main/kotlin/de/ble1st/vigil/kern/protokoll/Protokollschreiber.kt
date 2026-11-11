@@ -55,6 +55,11 @@ class Protokollschreiber(private val datei: ProtokollDatei, private val schluess
             is Kettenbefund.Unpruefbar -> error("Kürzung verweigert: ${b.grund}")
             else -> Unit
         }
+        // SA-06: ein Neubeginn (Vermerk „Protokoll löschen“) unter den entfernten Zeilen wird zuerst weitergetragen –
+        // die Zeile liegt hinter den behaltenen, plan.entfernen bleibt gültig; ein Abbruch danach lässt nur eine Kopie.
+        Kuerzung.neubeginnWeitertragen(zeilen, plan.entfernen)?.let { text ->
+            eintragen(Neubeginn.eintrag(text, wandMs, laufMs)).getOrThrow()
+        }
         eintragen(Kuerzung.eintrag(plan.vermerk, wandMs, laufMs)).getOrThrow()
         datei.ersetzen(datei.zeilen().filter { it.isNotEmpty() }.drop(plan.entfernen)).getOrThrow()
         true

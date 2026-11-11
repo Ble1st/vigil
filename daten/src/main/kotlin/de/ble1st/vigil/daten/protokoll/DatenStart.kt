@@ -7,6 +7,7 @@ import de.ble1st.vigil.kern.ereignis.Ereignisart
 import de.ble1st.vigil.kern.ereignis.Waechterbefund
 import de.ble1st.vigil.kern.ports.Uhr
 import de.ble1st.vigil.kern.protokoll.Eintraege
+import de.ble1st.vigil.kern.protokoll.Kette
 import de.ble1st.vigil.kern.protokoll.Kettenbefund
 import de.ble1st.vigil.kern.protokoll.Kettenkopf
 import de.ble1st.vigil.kern.protokoll.Kettenpruefung
@@ -69,14 +70,17 @@ class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
             .copy(vermerk = zustand.takeIf { vermerkt }, uebergang = uebergang)
     }
 
-    /** Feature-Test 4 (1.1.4): offener Löschvermerk ⇒ erste Zeile der neuen Kette; danach (oder zu spät) Marker weg. */
+    /**
+     * Feature-Test 4 (1.1.4): offener Löschvermerk ⇒ erste Zeile der neuen Kette; danach Marker weg.
+     * **SA-06 (1.1.16):** steht schon anderes in der neuen Kette (der Vermerk scheiterte, eine spätere Zeile gelang),
+     * wird er trotzdem nachgetragen – bis 1.1.15 fiel er dann still weg, und die Löschung blieb ohne Spur. Steht er
+     * schon in der Kette (Ende zwischen Zeile und Marker), ist er erledigt.
+     */
     private fun loeschvermerkNachholen() {
         val vermerk = datei.offenerVermerk() ?: return
-        if (!datei.leer()) {
-            datei.vermerkErledigt()
-            return
-        }
-        if (protokoll.eintragen(Neubeginn.eintrag(vermerk, uhr.wandMs(), uhr.laufMs())).isSuccess) {
+        val steht = !datei.leer() && datei.zeilen().asSequence().filter { it.isNotEmpty() }.mapNotNull(Kette::lesen)
+            .any { Neubeginn.ist(it) && it.inhalt == vermerk }
+        if (steht || protokoll.eintragen(Neubeginn.eintrag(vermerk, uhr.wandMs(), uhr.laufMs())).isSuccess) {
             datei.vermerkErledigt()
         }
     }

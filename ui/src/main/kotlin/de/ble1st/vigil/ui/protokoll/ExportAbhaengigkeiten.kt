@@ -21,6 +21,8 @@ data class Archivzeile(val name: String, val bytes: Long)
  * @property hinweis die Export-Erinnerung (#55), typisiert (B-3) – gerendert mit `exporthinweisText`.
  * @property schluesselFehlt E-38/E-45-Lage: Protokollschlüssel signiert nicht bei nicht leerem Protokoll.
  * @property ausweg Ergebnis des letzten E-38/E-45-Auswegs in diesem Prozess (`null` = keiner).
+ * @property schluesselId SA-03 (1.1.16): ID des Protokollschlüssels (SHA-256 des öffentlichen Schlüssels, wie `id` in
+ *   `schluessel.json`) – am PC `tools/protokoll-pruefen.sh --geraeteschluessel <ID>`; `null` = nicht lesbar.
  */
 data class Exportbild(
     val letzterExportWandMs: Long?,
@@ -33,6 +35,7 @@ data class Exportbild(
     val archive: List<Archivzeile>,
     val kette: Kettenbefund?,
     val ausweg: String? = null,
+    val schluesselId: String? = null,
 )
 
 /**

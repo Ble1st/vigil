@@ -282,7 +282,10 @@ object Exportpruefung {
         signatur: Signaturbefund,
     ): Pair<Kettenbefund, Boolean> {
         val ohne = { Kettenpruefung.pruefen(zeilen, kopf, null) to false }
-        if (schluessel == null || signatur == Signaturbefund.NICHT_PRUEFBAR) return ohne()
+        // SA-02 (1.1.16): auch ein unsignierter Export (signatur.json ohne Signatur) wird mit dem Schlüssel geprüft,
+        // solange die erste Zeile zu ihm passt – bis 1.1.15 prüfte ihn die App dann nur auf Verkettung, und ein
+        // umgeschriebener Export mit neu gerechneten Hashes galt als „nicht prüfbar“ statt als Bruch.
+        if (schluessel == null) return ohne()
         val erste = zeilen.firstOrNull()?.let(Kette::lesen)
         val fremd = signatur != Signaturbefund.GUELTIG && erste != null &&
             Kette.signaturPruefen(schluessel, Kette.rumpf(erste), Kette.auth(erste) ?: "") != true

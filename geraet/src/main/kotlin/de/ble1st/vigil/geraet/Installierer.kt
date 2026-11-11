@@ -55,6 +55,20 @@ class Installierer(context: Context, private val ruecksender: (Int, Paketstand) 
     /** Offene eigene Installations-Sessions (L7-Fakt `selbstupdateOffen`); `null` = nicht lesbar. */
     fun offeneSitzungen(): Int? = runCatching { installer.mySessions.size }.getOrNull()
 
+    /**
+     * **SA-11 (Sicherheitsaudit 11.11.2026, 1.1.16):** eigene Sessions, die nie übergeben wurden (`!isCommitted`), beim
+     * Prozessstart verwerfen. Endet der Prozess zwischen `createSession` und `commit` (getötet beim Schreiben von bis zu
+     * 100 MiB, Neustart), bleibt die Session sonst tagelang bei Android liegen – bis 1.1.15 hielt sie
+     * `selbstupdateOffen` wahr, und L7 verweigerte so lange jede neue Installations-Sperre, auch einzeln. Nur beim
+     * Start auf dem Strang aufrufen: dort läuft keine eigene Installation (sie läuft ganz in einer Strang-Aufgabe).
+     * Übergebene Sessions (Android installiert gerade) bleiben. Liefert die Zahl der verworfenen; `null` = nicht lesbar.
+     */
+    fun verwaisteVerwerfen(): Int? = runCatching {
+        installer.mySessions.filter { !it.isCommitted }.count { s ->
+            runCatching { installer.abandonSession(s.sessionId) }.isSuccess
+        }
+    }.getOrNull()
+
     /** Die Session-Seite für `kern/update/Selbstupdate`; [kopie] ist die eigene Kopie aus `:daten/Updateablage`. */
     fun sitzung(kopie: () -> File): Installiersitzung = object : Installiersitzung {
         override fun oeffnen(ziel: Paketstand, groesse: Long): Int {
@@ -94,7 +108,8 @@ class Installierer(context: Context, private val ruecksender: (Int, Paketstand) 
         val paket = info.packageName
         val signing = info.signingInfo
         val signer = signing?.apkContentsSigners?.toList().orEmpty()
-        // E-103: v3-Lineage (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer); ohne Rotation leer.
+        // E-103: v3-Lineage (ältestes Zertifikat zuerst, das letzte ist der aktuelle Signer). SA-10: ohne Rotation
+        // liefert Android hier den aktuellen Signer (nicht leer); mehrere Signer ⇒ null ⇒ leer.
         val history = signing?.signingCertificateHistory?.toList().orEmpty()
         val flags = info.applicationInfo?.flags ?: 0
         return Paketstand(

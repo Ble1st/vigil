@@ -48,6 +48,32 @@ class NachweisstelleTest {
         assertFalse(zeilen.single().inhalt.contains("482915"))
     }
 
+    /**
+     * SA-09 (1.1.16): lässt sich der Fehlversuch nicht speichern (Speicher voll), wird gar nicht gerechnet – weder die
+     * richtige noch eine falsche PIN, weder ein Code. Bis 1.1.15 zählte dann kein Fehlversuch mehr, und die PIN ließ
+     * sich ohne Sperrfrist durchprobieren.
+     */
+    @Test
+    fun `SA-09 Bremse nicht speicherbar - keine Pruefung, kein Durchprobieren`() {
+        pinSetzen()
+        val codes = requireNotNull(stelle.codesErzeugen(ersetzen = false))
+        bremse.schreibfehler = true
+        repeat(10) { assertEquals(Pinantwort.NichtPruefbar, stelle.pinPruefen(c("739164"))) }
+        assertEquals(Pinantwort.NichtPruefbar, stelle.pinPruefen(c("482915")))
+        assertEquals(Pinantwort.NichtPruefbar, stelle.codePruefen(codes.first().toCharArray()))
+        assertEquals(Pinantwort.NichtPruefbar, stelle.codeVorpruefen(codes.first().toCharArray()))
+        assertEquals(0, bremse.stand.fehlversuche)
+        bremse.schreibfehler = false
+        // Wieder speicherbar: ein Fehlversuch zählt genau einmal (Vormerkung und Fehlversuch derselbe Zähler) …
+        assertInstanceOf(Pinantwort.Falsch::class.java, stelle.pinPruefen(c("739164")))
+        assertEquals(1, bremse.stand.fehlversuche)
+        // … ein bestandener Vorab-Code nimmt die Vormerkung zurück (E-56: keine Rücksetzung), die richtige PIN setzt zurück.
+        assertEquals(Pinantwort.Bestanden, stelle.codeVorpruefen(codes.first().toCharArray()))
+        assertEquals(1, bremse.stand.fehlversuche)
+        assertEquals(Pinantwort.Bestanden, stelle.pinPruefen(c("482915")))
+        assertEquals(0, bremse.stand.fehlversuche)
+    }
+
     @Test
     fun `Fehlversuche an PIN und Code stehen im Protokoll - Weg, Zaehler, Sperre, nie die Eingabe`() {
         pinSetzen()

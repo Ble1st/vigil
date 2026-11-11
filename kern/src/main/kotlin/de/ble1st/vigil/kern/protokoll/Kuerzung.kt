@@ -32,6 +32,19 @@ object Kuerzung {
         return Kuerzungsplan(Kuerzungsvermerk(zeilen.first().n, letzte.n, entfernen, Kette.hash(letzte)), entfernen)
     }
 
+    /**
+     * **SA-06 (Sicherheitsaudit 11.11.2026, 1.1.16):** der Vermerk nach „Protokoll löschen“ ([Neubeginn], Zeile n=1
+     * der neuen Kette) darf mit einer Kürzung nicht verschwinden – bis 1.1.15 entfernte die Kürzung die ältesten
+     * Zeilen ohne Rücksicht auf ihren Typ, nach rund 2 100 neuen Einträgen (die sich auch erzeugen lassen) war von der
+     * Löschung nichts mehr zu sehen. Liegt der (letzte) Neubeginn unter den ersten [entfernen] Zeilen und keiner in den
+     * behaltenen, liefert die Funktion seinen Text: der Schreiber trägt ihn **vor** dem Kürzungsvermerk als neue,
+     * signierte Zeile weiter (gleicher Text, nur Zahlen und Hashes). Sonst `null`.
+     */
+    fun neubeginnWeitertragen(zeilen: List<Kettenzeile>, entfernen: Int): String? {
+        val weg = zeilen.take(entfernen).lastOrNull(Neubeginn::ist) ?: return null
+        return weg.inhalt.takeIf { zeilen.drop(entfernen).none(Neubeginn::ist) }
+    }
+
     /** Der Vermerk als Eintrag (Typ [Eintragstyp.KUERZUNG]). */
     fun eintrag(v: Kuerzungsvermerk, wandMs: Long, laufMs: Long): Eintrag =
         Eintrag(Eintragstyp.KUERZUNG, wandMs, laufMs, Eintraege.json.encodeToString(Kuerzungsvermerk.serializer(), v))

@@ -172,6 +172,53 @@ class ProtokollTest {
         assertInstanceOf(Kettenbefund.Bruch::class.java, pruefen())
     }
 
+    /**
+     * SA-06 (1.1.16): der Vermerk „Protokoll löschen“ (Neubeginn, Zeile n=1) geht mit einer Kürzung nicht verloren – der
+     * Schreiber trägt ihn vor dem Kürzungsvermerk als neue, signierte Zeile weiter; die Kette bleibt intakt. Eine
+     * weitere Kürzung, die die Kopie behält, trägt nichts doppelt weiter.
+     */
+    @Test
+    fun `SA-06 Kuerzung traegt den Loeschvermerk weiter, die Kette bleibt intakt`() {
+        val text = "Protokoll gelöscht (vorherige Kette: Zeilen 9, letzte Laufnummer 9, Kopf-Hash " +
+            "a".repeat(64) + ", archivierte Ketten 0) – mit gelöscht: Netzprotokoll"
+        assertTrue(schreiber.eintragen(Neubeginn.eintrag(text, 900L, 9L)).isSuccess)
+        schreiben(9)
+        assertEquals(true, schreiber.kuerzen(behalten = 4, wandMs = 5_000, laufMs = 50).getOrThrow())
+        val zeilen = datei.inhalt.mapNotNull(Kette::lesen)
+        val neubeginn = zeilen.filter(Neubeginn::ist)
+        assertEquals(1, neubeginn.size, "genau eine weitergetragene Kopie")
+        assertEquals(text, neubeginn.single().inhalt)
+        assertEquals(Eintragstyp.KUERZUNG.name, zeilen.last().typ)
+        assertEquals(neubeginn.single().n + 1, zeilen.last().n, "Kopie direkt vor dem Kürzungsvermerk")
+        assertEquals(Kettenbefund.Intakt(zeilen.size), pruefen())
+        // Zweite Kürzung behält die Kopie (sie liegt hinten) – keine weitere.
+        schreiben(3, ab = 50)
+        assertEquals(true, schreiber.kuerzen(behalten = 5, wandMs = 6_000, laufMs = 60).getOrThrow())
+        assertEquals(1, datei.inhalt.mapNotNull(Kette::lesen).count(Neubeginn::ist))
+        assertEquals(Kettenbefund.Intakt(datei.inhalt.size), pruefen())
+        // Ohne Neubeginn unter den entfernten Zeilen: nichts weiterzutragen.
+        val ohne = datei.inhalt.mapNotNull(Kette::lesen).filterNot(Neubeginn::ist)
+        assertNull(Kuerzung.neubeginnWeitertragen(ohne, 2))
+    }
+
+    /**
+     * SA-02 (1.1.16): Signatur- und HMAC-Zeilen in einer Kette gibt es nie – ein Ende, als „alter HMAC“ getarnt (Hashes
+     * und Kopf neu gerechnet), ist ein Bruch, mit und ohne Schlüssel; eine reine Alt-Kette bleibt prüfbar.
+     */
+    @Test
+    fun `SA-02 Gemisch aus sig und mac ist ein Bruch, mit und ohne Schluessel`() {
+        schreiben(3)
+        val letzte = Kette.lesen(datei.inhalt.last())!!
+        val alt = Kettenzeile(
+            4L, 2_000L, 20L, Eintragstyp.REAKTION.name, "getarnt", Kette.hash(letzte),
+            mac = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { 7 }),
+        )
+        datei.inhalt.add(Kette.text(alt))
+        datei.kopfSetzen(Kette.kopf(alt))
+        assertEquals(Kettenbefund.Bruch(4, "alter HMAC in einer signierten Kette"), pruefen())
+        assertEquals(Kettenbefund.Bruch(4, "alter HMAC in einer signierten Kette"), pruefen(mitSchluessel = false))
+    }
+
     @Test
     fun `Kuerzung verweigert sich bei Kettenbruch - der Manipulationsbeweis bleibt (Bugfind M5)`() {
         schreiben(10)
