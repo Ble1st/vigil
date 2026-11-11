@@ -54,7 +54,10 @@ internal object Dateieingang {
 
     private suspend fun kopieren(ziel: File, max: Long, oeffnen: () -> InputStream?, frist: Long): File? =
         withContext(Dispatchers.IO) {
-            runCatching { ziel.parentFile?.mkdirs(); ziel.delete() }
+            runCatching {
+                ziel.parentFile?.mkdirs()
+                ziel.delete()
+            }
             val strom = runCatching(oeffnen).getOrNull() ?: return@withContext null
             val abgelaufen = AtomicBoolean(false)
             val wache = launch {

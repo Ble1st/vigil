@@ -568,6 +568,7 @@
     <string name="km_kp_laufnummer">Laufnummer %1$s statt %2$s</string>
     <string name="km_kp_hash">Vorgänger-Hash passt nicht</string>
     <string name="km_kp_signatur">Signatur passt nicht</string>
+    <string name="km_kp_gemischt">alter HMAC in einer signierten Kette</string>
     <string name="km_kp_letzte">unvollständige letzte Zeile</string>
     <string name="km_kp_kopf_zurueck">Kopf eine Zeile zurück: Schreiben zwischen Zeile und Kopf unterbrochen</string>
     <string name="km_kp_kopf">Kopf (n=%1$s) passt nicht zum Dateiende (n=%2$s)</string>

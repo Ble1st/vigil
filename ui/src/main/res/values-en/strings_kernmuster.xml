@@ -565,6 +565,7 @@
     <string name="km_kp_laufnummer">sequence number %1$s instead of %2$s</string>
     <string name="km_kp_hash">predecessor hash does not match</string>
     <string name="km_kp_signatur">signature does not match</string>
+    <string name="km_kp_gemischt">old HMAC in a signed chain</string>
     <string name="km_kp_letzte">incomplete last line</string>
     <string name="km_kp_kopf_zurueck">head one line behind: writing interrupted between line and head</string>
     <string name="km_kp_kopf">head (n=%1$s) does not match the end of the file (n=%2$s)</string>
