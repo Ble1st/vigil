@@ -358,10 +358,12 @@ class ProtokollDateiTest {
     /**
      * **Feature-Test 4 (1.1.4):** Endet der Prozess zwischen Löschen und Vermerk (Marker `loeschen:<vermerk>` bzw.
      * `vermerk:<vermerk>`), schließt der Start die Löschung ab und schreibt den Vermerk als erste Zeile – nie eine
-     * Löschung ohne Spur, nie ein Vermerk mitten in einer neuen Kette.
+     * Löschung ohne Spur. **SA-06 (1.1.16):** stehen in der neuen Kette schon Zeilen (der Vermerk scheiterte, eine
+     * spätere Zeile gelang), wird er trotzdem nachgetragen – bis 1.1.15 fiel er dann still weg; steht er schon in der
+     * Kette, wird er nicht doppelt geschrieben.
      */
     @Test
-    fun `Neubeginn nach Abbruch - der Start holt ihn nach, nur als erste Zeile`() {
+    fun `Neubeginn nach Abbruch - der Start holt ihn nach, auch in eine nicht leere Kette`() {
         val text = "Protokoll gelöscht (vorherige Kette: Zeilen 3, letzte Laufnummer 3, Kopf-Hash " +
             "${"a".repeat(64)}, archivierte Ketten 0)"
         listOf(JsonlProtokollDatei.MARKER_LOESCHEN, JsonlProtokollDatei.MARKER_VERMERK).forEach { art ->
@@ -379,14 +381,19 @@ class ProtokollDateiTest {
             welt(w.schluessel).start.pruefen()
             assertEquals(1, neu.datei.zeilen().size)
         }
-        // Offener Vermerk, aber die Datei hat schon Zeilen: kein Vermerk mitten in der Kette, Marker weg.
+        // SA-06: offener Vermerk, die Datei hat schon Zeilen – er wird nachgetragen (keine Löschung ohne Spur), Marker weg.
         tmp.root.listFiles()?.forEach { it.deleteRecursively() }
         val w = welt()
         w.schreiben(2)
         File(tmp.root, JsonlProtokollDatei.MARKER).writeText("${JsonlProtokollDatei.MARKER_VERMERK}:$text")
         welt(w.schluessel).start.pruefen()
-        assertEquals(2, w.datei.zeilen().size)
-        assertTrue(w.datei.zeilen().none { "Protokoll gelöscht" in it })
+        assertEquals(3, w.datei.zeilen().size)
+        assertEquals(text, checkNotNull(Kette.lesen(w.datei.zeilen().last())).inhalt)
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
+        // Steht er schon in der Kette (Ende zwischen Zeile und Marker), wird er nicht doppelt geschrieben.
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText("${JsonlProtokollDatei.MARKER_VERMERK}:$text")
+        welt(w.schluessel).start.pruefen()
+        assertEquals(3, w.datei.zeilen().size)
         assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
     }
 
