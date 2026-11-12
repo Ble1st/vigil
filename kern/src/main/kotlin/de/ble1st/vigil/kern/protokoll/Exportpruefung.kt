@@ -174,6 +174,18 @@ object Exportpruefung {
         if (export.isEmpty()) return Praefixbefund.Unbekannt("Export ohne lesbare Zeile")
         if (heute.isEmpty()) return Praefixbefund.Unbekannt("heutige Kette leer oder unlesbar")
         ausVorkette(export, heute.first())?.let { return it }
+        // SA-06 (Fehlertestlauf 12.11.2026): weicht der Export ab oder liegt er vor der heutigen Kette, kann der nach
+        // einer Kürzung weitergetragene Löschvermerk ihn der gelöschten Kette zuordnen.
+        return when (val v = vergleich(export, heute)) {
+            is Praefixbefund.Abweichend -> weitergetragen(export, heute, abweichend = true) ?: v
+            is Praefixbefund.Vorher -> weitergetragen(export, heute, abweichend = false) ?: v
+            else -> v
+        }
+    }
+
+    /** Zeilenweiser Vergleich mit der heutigen Kette (Teil, vorher, abweichend). */
+    @Suppress("ReturnCount") // je Abweichung ein früher Ausstieg
+    private fun vergleich(export: List<Kettenzeile>, heute: List<Kettenzeile>): Praefixbefund {
         val jeN = heute.associateBy { it.n }
         val erste = heute.first().n
         val letzte = heute.last().n
@@ -182,10 +194,9 @@ object Exportpruefung {
             val h = jeN[z.n]
             when {
                 z.n < erste -> Unit
-                z.n > letzte -> return weitergetragen(export, heute, abweichend = true)
-                    ?: Praefixbefund.Abweichend(z.n, "reicht über die heutige Kette hinaus")
-                h == null || Kette.hash(h) != Kette.hash(z) -> return weitergetragen(export, heute, abweichend = true)
-                    ?: Praefixbefund.Abweichend(z.n, "Zeile ${z.n} weicht von der heutigen ab")
+                z.n > letzte -> return Praefixbefund.Abweichend(z.n, "reicht über die heutige Kette hinaus")
+                h == null || Kette.hash(h) != Kette.hash(z) ->
+                    return Praefixbefund.Abweichend(z.n, "Zeile ${z.n} weicht von der heutigen ab")
                 else -> verglichen++
             }
         }
@@ -194,28 +205,28 @@ object Exportpruefung {
             verglichen > 0 -> Praefixbefund.Teil(ende.n)
             // Ganz vor der heutigen Kette: schließt sie lückenlos an, ist der Export ihr Vorgänger.
             ende.n + 1 == erste && heute.first().prev == Kette.hash(ende) -> Praefixbefund.Teil(ende.n)
-            else -> weitergetragen(export, heute, abweichend = false) ?: Praefixbefund.Vorher(ende.n)
+            else -> Praefixbefund.Vorher(ende.n)
         }
     }
 
     /**
-     * **SA-06 (Fehlertestlauf 12.11.2026):** ist die heutige Kette gekürzt, steht der Löschvermerk nicht mehr in Zeile 1,
-     * sondern weitergetragen weiter hinten ([Kuerzung.neubeginnWeitertragen]). Jeder Export der heutigen Kette enthält
-     * ihn (als Zeile 1 oder als Kopie); fehlt er im Export, stammt der Export aus der gelöschten Kette – dann gilt
-     * derselbe Abgleich wie bei Zeile 1 ([vorkette]). Bei einem sonst „vorher“ liegenden Export nur, wenn der Abgleich
-     * nicht widerspricht (ein alter Export der heutigen Kette aus 1.1.15 trägt keine Kopie).
+     * **SA-06 (Fehlertestlauf 12.11.2026):** ist die heutige Kette gekürzt, steht der Löschvermerk nicht mehr in
+     * Zeile 1, sondern weitergetragen weiter hinten ([Kuerzung.neubeginnWeitertragen]). Jeder Export der heutigen
+     * Kette enthält ihn (als Zeile 1 oder als Kopie); fehlt er im Export, stammt der Export aus der gelöschten
+     * Kette – dann gilt derselbe Abgleich wie bei Zeile 1 ([vorkette]). Bei einem sonst „vorher“ liegenden Export
+     * nur, wenn der Abgleich nicht widerspricht (ein alter Export der heutigen Kette aus 1.1.15 trägt keine Kopie).
      */
     private fun weitergetragen(
         export: List<Kettenzeile>,
         heute: List<Kettenzeile>,
         abweichend: Boolean
     ): Praefixbefund? {
-        val vermerk = heute.firstOrNull { Neubeginn.ist(it) && it.n > 1L } ?: return null
-        if (export.any { Neubeginn.ist(it) && it.inhalt == vermerk.inhalt }) return null
+        val vermerk = heute.firstOrNull { Neubeginn.ist(it) && it.n > 1L }
+            ?.takeIf { v -> export.none { Neubeginn.ist(it) && it.inhalt == v.inhalt } }
         val ende = export.last()
-        val (abgleich, fehlend) = vorkette(vermerk, ende)
-        if (!abweichend && abgleich == Vorkettenabgleich.WIDERSPRICHT) return null
-        return Praefixbefund.AusVorkette(ende.n, abgleich, fehlend)
+        return vermerk?.let { vorkette(it, ende) }
+            ?.takeIf { (abgleich, _) -> abweichend || abgleich != Vorkettenabgleich.WIDERSPRICHT }
+            ?.let { (abgleich, fehlend) -> Praefixbefund.AusVorkette(ende.n, abgleich, fehlend) }
     }
 
     /**

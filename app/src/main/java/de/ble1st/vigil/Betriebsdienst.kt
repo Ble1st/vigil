@@ -44,8 +44,11 @@ class Betriebsdienst(private val d: Dienste, app: Context) {
     @Volatile
     private var schutz: ErweiterterSchutzStand? = null
 
-    /** Start-Ablauf: Zusammenfassung setzen, Selbstprüfung, Prozessenden, Backup-Status, Erweiterter Schutz. */
-    fun beimStart(): List<String> = listOf(
+    /**
+     * Start-Ablauf: Zusammenfassung setzen, Selbstprüfung, Prozessenden, Backup-Status, Erweiterter Schutz. [vorab]
+     * steht vorn (SA-11: das Ergebnis der Bereinigung verwaister Update-Sessions, vor allem anderen ausgewertet).
+     */
+    fun beimStart(vorab: String? = null): List<String> = listOfNotNull(vorab) + listOf(
         runCatching { "Prozess-Zusammenfassung: ${lage.zusammenfassungSetzen(BuildConfig.VERSION_CODE.toLong())}" },
         runCatching { integritaetPruefen().text },
         runCatching { prozessendenErfassen() },

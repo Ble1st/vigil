@@ -85,7 +85,8 @@ class DatenStart(private val protokoll: DatenProtokoll, private val uhr: Uhr) {
      * Feature-Test 4 (1.1.4): offener Löschvermerk ⇒ erste Zeile der neuen Kette; danach Marker weg.
      * **SA-06 (1.1.16):** steht schon anderes in der neuen Kette (der Vermerk scheiterte, eine spätere Zeile gelang),
      * wird er trotzdem nachgetragen – bis 1.1.15 fiel er dann still weg, und die Löschung blieb ohne Spur – aber erst
-     * nach der Kettenprüfung ([pruefen]). Steht er schon in der Kette (Ende zwischen Zeile und Marker), ist er erledigt.
+     * nach der Kettenprüfung ([pruefen]). Steht er schon in der Kette (Ende zwischen Zeile und Marker), ist er
+     * erledigt.
      */
     private fun loeschvermerkNachholen() {
         val vermerk = datei.offenerVermerk() ?: return
