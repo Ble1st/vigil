@@ -36,6 +36,32 @@ class UpdateablageTest {
         assertNull(a.hash())
     }
 
+    /**
+     * Fehlertestläufe 12.11.2026: die Ablage übernimmt eine lokale Kopie aus `:app/Dateieingang` per Umbenennen (kein
+     * zweites Kopieren, kein zweites Lesen auf dem Strang); Hash 1 ist der beim Kopieren mitgerechnete. Größe weicht
+     * ab ⇒ unlesbar, zu groß ⇒ verworfen, fehlt ⇒ unlesbar; die Eingangsdatei ist danach in jedem Fall weg.
+     */
+    @Test
+    fun `uebernehmen - Umbenennen mit mitgerechnetem Hash, Groesse, Obergrenze, fehlende Datei`() {
+        val a = Updateablage(File(tmp.root, "selbstupdate"))
+        val eingang = File(tmp.root, "eingang").apply { mkdirs() }
+        val inhalt = ByteArray(150_000) { (it % 241).toByte() }
+        val e1 = File(eingang, "update-1.teil").apply { writeBytes(inhalt) }
+        val k = a.uebernehmen(e1, inhalt.size.toLong(), sha(inhalt), 1_000_000)
+        assertEquals(Kopie.Kopiert(inhalt.size.toLong(), sha(inhalt)), k)
+        assertFalse(e1.exists())
+        assertEquals(sha(inhalt), a.hash())
+        val e2 = File(eingang, "update-2.teil").apply { writeBytes(inhalt) }
+        assertEquals(Kopie.Unlesbar, a.uebernehmen(e2, inhalt.size + 1L, sha(inhalt), 1_000_000))
+        assertFalse(e2.exists())
+        assertFalse(a.datei.exists())
+        val e3 = File(eingang, "update-3.teil").apply { writeBytes(inhalt) }
+        assertEquals(Kopie.ZuGross, a.uebernehmen(e3, inhalt.size.toLong(), sha(inhalt), 1_000))
+        assertFalse(e3.exists())
+        assertEquals(Kopie.Unlesbar, a.uebernehmen(null, 0L, null, 1_000))
+        assertEquals(Kopie.Unlesbar, a.uebernehmen(File(eingang, "fehlt.teil"), 1L, "AB", 1_000))
+    }
+
     @Test
     fun `zu grosse Quelle wird nicht ganz gelesen und hinterlaesst keine Kopie, unlesbar ohne Strom`() {
         val a = Updateablage(File(tmp.root, "selbstupdate"))

@@ -275,11 +275,6 @@ fun pruefen(zeilen: List<String>, kopf: Pair<Long, String>?): String {
         kopf == null || kopf.first == 0L -> "ABBRUCH – Zeile 1: erste Zeile unvollständig"
         else -> "BRUCH – Zeile 1: einzige Zeile unlesbar"
     }
-    // SA-02: sig- und mac-Zeilen in einer Kette gibt es nie (E-38/E-45 beginnt eine neue Kette) – Tarnung eines Endes.
-    if (gueltig.any { it.sig != null }) {
-        val alt = gueltig.indexOfFirst { it.mac != null }
-        if (alt >= 0) return "BRUCH – Zeile ${alt + 1}: alter mac in einer signierten Kette"
-    }
     val erste = gueltig.first()
     val vermerke = gueltig.mapNotNull { if (it.typ == "KUERZUNG") vermerk(it.inhalt) else null }
     val anfangBelegt = erste.n == 1L && erste.prev == ANFANG ||
@@ -290,6 +285,12 @@ fun pruefen(zeilen: List<String>, kopf: Pair<Long, String>?): String {
         val vor = gueltig[i - 1]
         if (z.n != vor.n + 1) return "BRUCH – Zeile ${i + 1}: Laufnummer ${z.n} statt ${vor.n + 1}"
         if (z.prev != hash(vor)) return "BRUCH – Zeile ${i + 1}: Vorgänger-Hash passt nicht"
+    }
+    // SA-02: sig- und mac-Zeilen in einer Kette gibt es nie (E-38/E-45 beginnt eine neue Kette) – Tarnung eines Endes.
+    // Nach der Verkettung geprüft, damit eine frühere Bruchstelle zuerst genannt wird (dritter Fehlertestlauf).
+    if (gueltig.any { it.sig != null }) {
+        val alt = gueltig.indexOfFirst { it.mac != null }
+        if (alt >= 0) return "BRUCH – Zeile ${alt + 1}: alter mac in einer signierten Kette"
     }
     val letzte = gueltig.last()
     if (kopf == null) {
@@ -906,10 +907,12 @@ gelesen.filter(::loeschvermerk).forEach { z ->
     // SA-06 (1.1.16): nach einer Kürzung trägt der Schreiber den Vermerk als neue Zeile weiter (vor dem
     // Kürzungsvermerk).
     val weiter = gelesen.any { k -> k.typ == "KUERZUNG" && k.n == z.n + 1 }
+    // Dritter Fehlertestlauf: ein Vermerk weiter hinten ohne folgende Kürzung hat Vigil nachgetragen (DatenStart,
+    // der Vermerk scheiterte zuerst) – signiert wie jede Zeile, also kein eingeschobener.
     val ort = when {
         z.n == 1L -> ""
         weiter -> " (bei einer Kürzung weitergetragen)"
-        else -> " (nicht am Anfang der Kette)"
+        else -> " (nicht am Anfang der Kette – von Vigil nachgetragen)"
     }
     println(
         "Löschvermerk in Zeile n=${z.n}$ort: vorherige Kette bis Laufnummer $letzteN, Kopf-Hash $kopfHash$export$mit",

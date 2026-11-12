@@ -125,6 +125,23 @@ Nutzerentscheidung), SA-15 (`READ_PHONE_STATE` braucht der Wächter „Rufumleit
   nächste Start ist frisch); (b) CA-/Leaf-Prüfung der Attestierungskette nur am PC – am Gerät stammt die Kette aus dem
   eigenen Keystore (kein Angreifer-Pfad), Vigil nutzt keine eigenen Attest-Schlüssel.
 
+### Dritter Fehlertestlauf 12.11.2026
+
+- **Dateieingang:** jede Zwischendatei hat einen eigenen Namen (zwei Versuche kurz nacheinander löschten sich sonst
+  gegenseitig die Kopie); wird der Aufrufer abgebrochen, wird sie gelöscht; Reste räumt Vigil beim Start und vor jeder
+  neuen Kopie weg. SHA-256 wird beim Kopieren mitgerechnet – `Updateablage.uebernehmen` liest die bis zu 100 MiB auf
+  dem Strang nicht noch einmal (Hash 1 wie bis 1.1.15 beim Kopieren nebenher; Größe muss passen).
+- **Export-Prüfung:** die Obergrenze der ZIP-Datei liegt 1 MiB über der entpackten Grenze des Exportlesers (eine
+  zulässige STORED-Datei an der Grenze wurde sonst abgeschnitten und „nicht lesbar“).
+- **Weitergetragener Löschvermerk:** ordnet einen Export nur zu, wenn der Abgleich nicht widerspricht – sonst bleibt
+  „abweichend ab Zeile …“ bzw. „vorher“ stehen (fremde Exporte verloren sonst die genauere Angabe).
+- **Kettenprüfung:** von Gemisch (sig/mac) und Signaturfehler zählt die erste Bruchstelle; der PC-Prüfer prüft das
+  Gemisch nach der Verkettung. Ein von Vigil nachgetragener Löschvermerk heißt am PC „von Vigil nachgetragen“.
+- **Daten:** `quelle` als Feld statt einer zweiten Property für die Schlüssel-ID.
+- **Geprüft, nicht geändert:** ein unsignierter Export ist grundsätzlich nicht belegbar – wer `sig` und Hashes umschreibt,
+  erreicht höchstens „nicht prüfbar“, nie „intakt“, und der Abgleich mit der Kette des Geräts zeigt die Abweichung;
+  ein Löschvermerk mitten in der Kette ist signiert, also von Vigil (der PC-Abgleich darf ihn nutzen).
+
 ### SA-14 – Temp-Dateien bei „Protokoll löschen“ (Datenschutz, niedrig)
 
 - **Fix:** `JsonlProtokollDatei.dateienLoeschen` löscht auch `protokoll.jsonl.neu`/`kopf.json.neu` (nach einem Abbruch

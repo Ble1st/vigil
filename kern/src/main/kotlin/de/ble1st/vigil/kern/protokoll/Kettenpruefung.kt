@@ -49,7 +49,7 @@ object Kettenpruefung {
             unlesbar >= 0 -> bruch(unlesbar + 1, "unlesbare Zeile mitten in der Kette")
             gueltig.isEmpty() && k.n == 0L -> Kettenbefund.Abbruch(1, "erste Zeile unvollständig")
             gueltig.isEmpty() -> bruch(1, "einzige Zeile unlesbar")
-            else -> anfang(gueltig) ?: verkettung(gueltig) ?: gemischt(gueltig) ?: signaturen(gueltig, schluessel)
+            else -> anfang(gueltig) ?: verkettung(gueltig) ?: erste(gemischt(gueltig), signaturen(gueltig, schluessel))
                 ?: ende(gueltig, k, letzteUnlesbar)
         }
     }
@@ -93,6 +93,17 @@ object Kettenpruefung {
         if (z.none { it.sig != null }) return null
         val alt = z.indexOfFirst { it.sig == null }
         return if (alt < 0) null else bruch(alt + 1, "alter HMAC in einer signierten Kette")
+    }
+
+    /**
+     * Dritter Fehlertestlauf (12.11.2026): von Gemisch ([g]) und Signaturbefund ([s]) zählt die **erste** Bruchstelle –
+     * eine gefälschte Signatur in Zeile 2 vor einem alten HMAC in Zeile 9 ist der Bruch an Zeile 2; ein „nicht prüfbar“
+     * wegen des HMAC weicht dem Gemisch.
+     */
+    private fun erste(g: Kettenbefund?, s: Kettenbefund?): Kettenbefund? = when {
+        g !is Kettenbefund.Bruch -> s
+        s is Kettenbefund.Bruch && s.position < g.position -> s
+        else -> g
     }
 
     private fun signaturen(z: List<Kettenzeile>, schluessel: ProtokollSchluessel?): Kettenbefund? =

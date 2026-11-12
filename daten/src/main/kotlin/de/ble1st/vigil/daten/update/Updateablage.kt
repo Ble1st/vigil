@@ -60,25 +60,31 @@ class Updateablage(private val ordner: File) {
     }
 
     /**
-     * **Fehlertestlauf 12.11.2026:** eine schon lokal kopierte Datei ([eingang], `:app/Dateieingang`, in
+     * **Fehlertestläufe 12.11.2026:** eine schon lokal kopierte Datei ([eingang], `:app/Dateieingang`, in
      * `noBackupFilesDir` – dasselbe Dateisystem) **übernehmen** statt ein zweites Mal kopieren: zu groß ⇒ verworfen,
-     * sonst fsync, atomar umbenennen und SHA-256 der übernommenen Datei (Hash 1). Fehlt sie oder scheitert ein Schritt
-     * ⇒ [Kopie.Unlesbar]. Die Eingangsdatei ist danach in jedem Fall weg.
+     * sonst fsync und atomar umbenennen. Hash 1 ist [sha256], beim Kopieren außerhalb des Strangs mitgerechnet (wie bis
+     * 1.1.15 beim Kopieren nebenher) – der Strang liest die bis zu 100 MiB nicht noch einmal. Fehlt die Datei, passt
+     * die Größe nicht zu [groesse] oder scheitert ein Schritt ⇒ [Kopie.Unlesbar]. Die Eingangsdatei ist danach weg.
      */
     @Synchronized
-    fun uebernehmen(eingang: File?, max: Long): Kopie {
+    fun uebernehmen(eingang: File?, groesse: Long, sha256: String?, max: Long): Kopie {
         verwerfen()
-        if (eingang == null || !eingang.isFile) return Kopie.Unlesbar
+        if (eingang == null || !eingang.isFile || sha256.isNullOrEmpty()) {
+            runCatching { eingang?.delete() }
+            return Kopie.Unlesbar
+        }
         return runCatching {
-            if (eingang.length() > max) {
+            val laenge = eingang.length()
+            if (laenge > max) {
                 eingang.delete()
                 return@runCatching Kopie.ZuGross
             }
+            check(laenge == groesse) { "Eingang verändert" }
             Dauerhaft.anlegen(ordner)
             FileOutputStream(eingang, true).use { it.fd.sync() }
             check(eingang.renameTo(datei)) { "Eingang nicht übernehmbar" }
             Dauerhaft.verzeichnis(ordner)
-            Kopie.Kopiert(datei.length(), sha256(datei))
+            Kopie.Kopiert(laenge, sha256)
         }.getOrElse {
             runCatching { eingang.delete() }
             verwerfen()

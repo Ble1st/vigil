@@ -70,7 +70,9 @@ class Updatedienst(private val d: Dienste, private val app: Context, private val
         selbstupdate.pruefen { max -> ablage.kopieren(runCatching(oeffnen).getOrNull(), max) }
 
     /** Fehlertestlauf 12.11.2026: eine lokale Kopie aus `Dateieingang` übernehmen (Umbenennen) und prüfen. */
-    fun pruefenDatei(eingang: File?): Updatepruefung = selbstupdate.pruefen { max -> ablage.uebernehmen(eingang, max) }
+    internal fun pruefenDatei(eingang: Eingang?): Updatepruefung = selbstupdate.pruefen { max ->
+        ablage.uebernehmen(eingang?.datei, eingang?.groesse ?: 0L, eingang?.sha256, max)
+    }
 
     /** Installieren nach frischer PIN (`Nachweisstelle.mitPin`); das Ergebnis steht danach in [start]. */
     fun installierenMitPin(pin: CharArray): Pinantwort = d.nachweis.mitPin(pin) { installieren() }

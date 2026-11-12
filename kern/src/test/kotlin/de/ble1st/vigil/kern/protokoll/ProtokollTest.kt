@@ -217,6 +217,15 @@ class ProtokollTest {
         datei.kopfSetzen(Kette.kopf(alt))
         assertEquals(Kettenbefund.Bruch(4, "alter HMAC in einer signierten Kette"), pruefen())
         assertEquals(Kettenbefund.Bruch(4, "alter HMAC in einer signierten Kette"), pruefen(mitSchluessel = false))
+        // Dritter Fehlertestlauf: eine gefälschte Signatur davor ist die erste Bruchstelle (Hashes neu gerechnet).
+        val zeilen = datei.inhalt.mapNotNull(Kette::lesen).toMutableList()
+        zeilen[1] = zeilen[1].copy(inhalt = "gefälscht")
+        var prev = Kette.ANFANG
+        val neu = zeilen.map { z -> z.copy(prev = prev).also { prev = Kette.hash(it) } }
+        datei.ersetzen(neu.map(Kette::text))
+        datei.kopfSetzen(Kette.kopf(neu.last()))
+        assertEquals(Kettenbefund.Bruch(2, "Signatur passt nicht"), pruefen())
+        assertEquals(Kettenbefund.Bruch(4, "alter HMAC in einer signierten Kette"), pruefen(mitSchluessel = false))
     }
 
     @Test

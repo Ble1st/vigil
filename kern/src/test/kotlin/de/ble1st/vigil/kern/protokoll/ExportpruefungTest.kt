@@ -129,6 +129,10 @@ class ExportpruefungTest {
         assertTrue(heute.first().n > 1L && heute.any { Neubeginn.ist(it) }, "$heute")
         assertEquals(Praefixbefund.AusVorkette(8, Vorkettenabgleich.PASST, 0L), pruefen(voll, w).praefix)
         assertTrue(pruefen(w.export(), w).praefix is Praefixbefund.Teil, "${pruefen(w.export(), w).praefix}")
+        // Dritter Fehlertestlauf: ein fremder Export (andere Kette, gleiche Laufnummern) widerspricht dem Vermerk –
+        // die genauere Angabe „abweichend ab Zeile …“ bleibt stehen.
+        val fremd = Welt(schluessel).also { it.schreiben(14) }.export()
+        assertTrue(pruefen(fremd, w).praefix is Praefixbefund.Abweichend, "${pruefen(fremd, w).praefix}")
     }
 
     /**

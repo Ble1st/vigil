@@ -114,6 +114,8 @@ class Bedienung(
 
     init {
         d.daten.protokoll.beobachten { n -> lageZaehler.value = n }
+        // SA-08 (Fehlertestlauf 12.11.2026): Zwischendateien eines früheren Prozesses wegräumen (keine Kopie läuft).
+        d.strang.einreihen { Dateieingang.aufraeumen(eingang) }
         // Auf dem Strang anmelden: dort entsteht der Wächterbereich (Startroutine), nie auf dem Hauptfaden.
         d.strang.einreihen {
             d.waechter.nachLauf(Waechter.WLAN_SICHERHEIT) {
@@ -718,14 +720,16 @@ class Bedienung(
     /** Nur lesen (E-7): die Datei wird geprüft, nichts übernommen. */
     override suspend fun exportPruefen(quelle: Uri): Exportbefund? =
         // SA-08 (1.1.16): die gewählte Datei zuerst außerhalb des Strangs kopieren (Frist, Obergrenze), dann prüfen.
-        Dateieingang.kopie(eingang, "export.zip.teil", Exportleser.HOECHST_BYTES, {
+        // Fehlertestlauf 12.11.2026: Obergrenze der ZIP-Datei mit Spielraum über der entpackten Grenze des Exportlesers
+        // (Kopfzeilen und Verzeichnis eines STORED-ZIP) – sonst würde eine zulässige Datei abgeschnitten.
+        Dateieingang.kopie(eingang, "export-", Exportleser.HOECHST_BYTES + ZIP_SPIELRAUM, {
             app.contentResolver.openInputStream(quelle)
         }).let { kopie ->
             strang(null) {
                 try {
-                    d.export.pruefen { kopie?.inputStream() }
+                    d.export.pruefen { kopie?.datei?.inputStream() }
                 } finally {
-                    kopie?.delete()
+                    kopie?.datei?.delete()
                 }
             }
         }
@@ -741,7 +745,7 @@ class Bedienung(
         // SA-08 (1.1.16): wie exportPruefen – ein hängender Dateianbieter hält den Strang (alle Wächter) nicht mehr an.
         // Fehlertestlauf 12.11.2026: die Ablage übernimmt die lokale Kopie (Umbenennen), statt sie ein zweites Mal zu
         // kopieren – bis zu 100 MiB nicht doppelt auf /data und nicht noch einmal auf dem Strang.
-        Dateieingang.kopie(eingang, "update.apk.teil", Updateregeln.MAX_GROESSE, {
+        Dateieingang.kopie(eingang, "update-", Updateregeln.MAX_GROESSE, {
             app.contentResolver.openInputStream(quelle)
         }).let { kopie -> strang(null) { d.update.pruefenDatei(kopie) } }
 
@@ -790,6 +794,9 @@ class Bedienung(
         }
 
     private companion object {
+        /** Fehlertestlauf 12.11.2026: Spielraum der ZIP-Datei über [Exportleser.HOECHST_BYTES] (entpackt) – 1 MiB. */
+        private const val ZIP_SPIELRAUM: Long = 1L * 1024 * 1024
+
         const val TAG = "Vigil"
         const val TAKT = "VigilTakt"
         const val MINUTE_MS = 60_000L

@@ -82,7 +82,7 @@ data class DatenOrte(val ce: File, val de: File) {
  *
  * @param boot Neustartzähler (`Settings.Global.BOOT_COUNT`, −1 = unbekannt; liest `:geraet/AndroidGeraetezustand`).
  */
-class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Long) {
+class Daten(orte: DatenOrte, private val quelle: Schluesselquelle, uhr: Uhr, boot: () -> Long) {
     val protokollDatei: JsonlProtokollDatei = JsonlProtokollDatei(orte.protokoll)
 
     /** `vigil_protokoll_sig` (E-45, ECDSA statt HMAC): erzeugen nur bei leerer Protokolldatei (nach dem Ausweg). */
@@ -135,9 +135,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
      * `schluessel.json`) für die Seite „Export“ – am PC bindet `--geraeteschluessel <ID>` einen Export an dieses
      * Gerät. `null` = kein öffentlicher Schlüssel lesbar. Wirft nie.
      */
-    fun schluesselId(): String? = Schluesselbeleg.id(idQuelle)
-
-    private val idQuelle: Schluesselquelle = quelle
+    fun schluesselId(): String? = Schluesselbeleg.id(quelle)
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))
     val oberflaeche: OberflaechenSpeicher = OberflaechenSpeicher(File(orte.zustand, "oberflaeche.json"))
     val apps: AppSpeicher = AppSpeicher(File(orte.zustand, "apps.json"))
