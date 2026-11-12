@@ -807,12 +807,14 @@ fun abgleich(bezugPfad: String, gelesen: List<Zeile>, kettenbefund: String): Str
     val bezug = runCatching { liesEingabe(bezugPfad) }.getOrElse { return "$ort: nicht lesbar (${it.message})" }
     val bezugBefund = pruefen(bezug.zeilen, bezug.kopf)
     if (bezugBefund.startsWith("BRUCH")) return "$ort: dessen Kette ist gebrochen – nicht abgeglichen ($bezugBefund)"
-    val erste = bezug.zeilen.firstOrNull { it.isNotEmpty() }?.let(::zeileLesen)
-    if (erste == null || erste.n != 1L || !loeschvermerk(erste)) return "$ort: kein Löschvermerk in Zeile n=1"
+    // SA-06 (Fehlertestlauf 12.11.2026): der Vermerk steht in Zeile n=1 oder – nach einer Kürzung – weitergetragen
+    // weiter hinten; der erste Löschvermerk der Kette zählt.
+    val bezugZeilen = bezug.zeilen.filter { it.isNotEmpty() }.mapNotNull(::zeileLesen)
+    val erste = bezugZeilen.firstOrNull(::loeschvermerk) ?: return "$ort: kein Löschvermerk in der Kette"
     if (kettenbefund.startsWith("BRUCH")) return "$ort: übersprungen – die Kette dieses Exports ist gebrochen"
     val ende = gelesen.lastOrNull() ?: return "$ort: dieser Export hat keine lesbare Zeile"
-    if (gelesen.first().let { it.n == 1L && hash(it) == hash(erste) }) {
-        return "$ort: dieser Export beginnt selbst mit dem Löschvermerk (neue Kette) – nichts abzugleichen"
+    if (gelesen.any { loeschvermerk(it) && it.inhalt == erste.inhalt }) {
+        return "$ort: dieser Export enthält selbst den Löschvermerk (neue Kette) – nichts abzugleichen"
     }
     return "$ort: ${vorkette(erste, ende)}"
 }

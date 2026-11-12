@@ -6,6 +6,7 @@ import de.ble1st.vigil.daten.speicher.JsonSpeicher
 import de.ble1st.vigil.kern.update.Kopie
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 
@@ -53,6 +54,33 @@ class Updateablage(private val ordner: File) {
                 Kopie.Kopiert(gesamt, hex(digest.digest()))
             }
         }.getOrElse {
+            verwerfen()
+            Kopie.Unlesbar
+        }
+    }
+
+    /**
+     * **Fehlertestlauf 12.11.2026:** eine schon lokal kopierte Datei ([eingang], `:app/Dateieingang`, in
+     * `noBackupFilesDir` – dasselbe Dateisystem) **übernehmen** statt ein zweites Mal kopieren: zu groß ⇒ verworfen,
+     * sonst fsync, atomar umbenennen und SHA-256 der übernommenen Datei (Hash 1). Fehlt sie oder scheitert ein Schritt
+     * ⇒ [Kopie.Unlesbar]. Die Eingangsdatei ist danach in jedem Fall weg.
+     */
+    @Synchronized
+    fun uebernehmen(eingang: File?, max: Long): Kopie {
+        verwerfen()
+        if (eingang == null || !eingang.isFile) return Kopie.Unlesbar
+        return runCatching {
+            if (eingang.length() > max) {
+                eingang.delete()
+                return@runCatching Kopie.ZuGross
+            }
+            Dauerhaft.anlegen(ordner)
+            FileOutputStream(eingang, true).use { it.fd.sync() }
+            check(eingang.renameTo(datei)) { "Eingang nicht übernehmbar" }
+            Dauerhaft.verzeichnis(ordner)
+            Kopie.Kopiert(datei.length(), sha256(datei))
+        }.getOrElse {
+            runCatching { eingang.delete() }
             verwerfen()
             Kopie.Unlesbar
         }

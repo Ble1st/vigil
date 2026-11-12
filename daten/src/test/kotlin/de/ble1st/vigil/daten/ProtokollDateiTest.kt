@@ -398,6 +398,32 @@ class ProtokollDateiTest {
         assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
     }
 
+    /**
+     * SA-06 (Fehlertestlauf 12.11.2026): in eine nicht leere Kette wird der offene Vermerk erst **nach** der
+     * Kettenprüfung geschrieben – ein unterbrochenes Ende bleibt als Abbruch erkannt und vermerkt (sonst hätte das
+     * Anhängen es vorher spurlos bereinigt); danach steht der Vermerk hinter der Zustandszeile. Einer gebrochenen Kette
+     * wird nichts angehängt, der Marker bleibt.
+     */
+    @Test
+    fun `SA-06 offener Vermerk - ein Abbruch am Ende wird zuerst erkannt und vermerkt, erst dann der Vermerk`() {
+        val text = "Protokoll gelöscht (vorherige Kette: Zeilen 3, letzte Laufnummer 3, Kopf-Hash " +
+            "${"a".repeat(64)}, archivierte Ketten 0)"
+        val w = welt()
+        w.schreiben(3)
+        val naechste = checkNotNull(Kette.anhaengen(checkNotNull(w.datei.kopf()), w.eintrag("halb"), w.schluessel))
+        val roh = Kette.text(naechste).toByteArray()
+        w.roh(roh.copyOf(roh.size / 2))
+        File(tmp.root, JsonlProtokollDatei.MARKER).writeText("${JsonlProtokollDatei.MARKER_VERMERK}:$text")
+        val b = welt(w.schluessel).start.pruefen()
+        assertTrue("${b.vorher}", b.vorher is Kettenbefund.Abbruch)
+        assertEquals(Befundart.ZUSTAND, checkNotNull(b.vermerk).art)
+        val zeilen = w.datei.zeilen().mapNotNull(Kette::lesen)
+        assertEquals(Eintragstyp.WAECHTER.name, zeilen[zeilen.size - 2].typ)
+        assertEquals(text, zeilen.last().inhalt)
+        assertEquals(Kettenbefund.Intakt(5), w.protokoll.pruefen())
+        assertFalse(File(tmp.root, JsonlProtokollDatei.MARKER).exists())
+    }
+
     @Test
     fun `loeschen entfernt ueber beimLoeschen auch das Netzprotokoll - scheitert es, bleibt die Kette`() {
         val netz = NetzprotokollSpeicher(File(tmp.root, "netz/netzprotokoll.jsonl"))

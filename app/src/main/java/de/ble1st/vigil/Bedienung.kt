@@ -718,9 +718,17 @@ class Bedienung(
     /** Nur lesen (E-7): die Datei wird geprüft, nichts übernommen. */
     override suspend fun exportPruefen(quelle: Uri): Exportbefund? =
         // SA-08 (1.1.16): die gewählte Datei zuerst außerhalb des Strangs kopieren (Frist, Obergrenze), dann prüfen.
-        Dateieingang.mitKopie(eingang, "export.zip.teil", Exportleser.HOECHST_BYTES, {
+        Dateieingang.kopie(eingang, "export.zip.teil", Exportleser.HOECHST_BYTES, {
             app.contentResolver.openInputStream(quelle)
-        }) { kopie -> strang(null) { d.export.pruefen { kopie?.inputStream() } } }
+        }).let { kopie ->
+            strang(null) {
+                try {
+                    d.export.pruefen { kopie?.inputStream() }
+                } finally {
+                    kopie?.delete()
+                }
+            }
+        }
 
     override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.export.schluesselNeu(pin, wort) }
@@ -731,9 +739,11 @@ class Bedienung(
 
     override suspend fun updatePruefen(quelle: Uri): Updatepruefung? =
         // SA-08 (1.1.16): wie exportPruefen – ein hängender Dateianbieter hält den Strang (alle Wächter) nicht mehr an.
-        Dateieingang.mitKopie(eingang, "update.apk.teil", Updateregeln.MAX_GROESSE, {
+        // Fehlertestlauf 12.11.2026: die Ablage übernimmt die lokale Kopie (Umbenennen), statt sie ein zweites Mal zu
+        // kopieren – bis zu 100 MiB nicht doppelt auf /data und nicht noch einmal auf dem Strang.
+        Dateieingang.kopie(eingang, "update.apk.teil", Updateregeln.MAX_GROESSE, {
             app.contentResolver.openInputStream(quelle)
-        }) { kopie -> strang(null) { d.update.pruefen { kopie?.inputStream() } } }
+        }).let { kopie -> strang(null) { d.update.pruefenDatei(kopie) } }
 
     /** SA-08: private Zwischenablage der gewählten Dateien (nie gesichert, nach jeder Prüfung leer). */
     private val eingang: File get() = File(app.noBackupFilesDir, "eingang")

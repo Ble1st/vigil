@@ -65,6 +65,15 @@ data class Schluesselbeleg(
                 text(von(oeffentlich, kette, alias))
             }.getOrNull()
 
+        /**
+         * Die Schlüssel-ID ([id] von `schluessel.json`) des Schlüssels [alias] aus [quelle] – auch für die Seite
+         * „Export“ (SA-03, `--geraeteschluessel`), damit beide dieselbe Ableitung nutzen; `null` = kein öffentlicher
+         * Schlüssel lesbar. Wirft nie.
+         */
+        fun id(quelle: Schluesselquelle, alias: String = KeystoreProtokollSchluessel.ALIAS): String? = runCatching {
+            quelle.oeffentlich(alias)?.let { Attestierungspruefung.wurzelSha256(it) }
+        }.getOrNull()
+
         fun text(b: Schluesselbeleg): ByteArray = json.encodeToString(serializer(), b).toByteArray(Charsets.UTF_8)
 
         fun lesen(bytes: ByteArray): Schluesselbeleg? = runCatching {

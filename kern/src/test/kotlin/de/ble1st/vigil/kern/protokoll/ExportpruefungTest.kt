@@ -113,6 +113,25 @@ class ExportpruefungTest {
     }
 
     /**
+     * SA-06 (Fehlertestlauf 12.11.2026): nach einer Kürzung steht der Löschvermerk nicht mehr in Zeile 1, sondern
+     * weitergetragen weiter hinten – ein Export der gelöschten Kette wird trotzdem ihr zugeordnet (statt „vorher“ bzw.
+     * „abweichend“); ein Export der heutigen, gekürzten Kette bleibt Teil von ihr.
+     */
+    @Test
+    fun `SA-06 gekuerzte heutige Kette - weitergetragener Vermerk ordnet den alten Export zu`() {
+        val w = Welt(schluessel)
+        w.schreiben(8)
+        val voll = w.export()
+        w.loeschen()
+        w.schreiben(12)
+        assertEquals(true, w.schreiber.kuerzen(behalten = 4, wandMs = 5_000L, laufMs = 50L).getOrThrow())
+        val heute = w.datei.inhalt.mapNotNull(Kette::lesen)
+        assertTrue(heute.first().n > 1L && heute.any { Neubeginn.ist(it) }, "$heute")
+        assertEquals(Praefixbefund.AusVorkette(8, Vorkettenabgleich.PASST, 0L), pruefen(voll, w).praefix)
+        assertTrue(pruefen(w.export(), w).praefix is Praefixbefund.Teil, "${pruefen(w.export(), w).praefix}")
+    }
+
+    /**
      * **N-B1 (Feature-Test 5, 1.1.5):** am Gerät zieht jeder Export die Zeile „Export geschrieben …“ nach sich – ein
      * Export direkt vor „Protokoll löschen“ endete deshalb immer eine Zeile vor der gelöschten Kette und passte nie
      * (1.1.4: `AusVorkette(bisN=230, passt=false)`). Jetzt nennt der Vermerk den Anker des letzten Exports.

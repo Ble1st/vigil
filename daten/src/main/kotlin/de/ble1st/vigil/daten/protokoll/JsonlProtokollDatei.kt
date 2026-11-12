@@ -390,8 +390,8 @@ class JsonlProtokollDatei internal constructor(
         const val ARCHIV: String = "archiv"
         const val KOPF_ENDUNG: String = ".kopf.json"
 
-        /** SA-14: Endung der Temp-Datei von [AtomareDatei] (dort `ENDUNG`, privat). */
-        const val TEMP_ENDUNG: String = ".neu"
+        /** SA-14: Endung der Temp-Datei von [AtomareDatei]. */
+        const val TEMP_ENDUNG: String = AtomareDatei.ENDUNG
 
         /** Marker für crash-atomare Übergänge (Bugfind M4): vor dem ersten Schritt geschrieben. */
         const val MARKER: String = ".uebergang"

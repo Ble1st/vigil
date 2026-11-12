@@ -45,8 +45,9 @@ intakt-sig.zip|geloescht-neue-kette.zip|passt – bis Laufnummer 5, vollständig
 intakt-sig.zip|geloescht-luecke.zip|Lücke – bis Laufnummer 5 passt zum Löschvermerk, danach fehlen 3 weitere Zeilen
 vor-loeschen-frueh.zip|geloescht-nach-export.zip|nicht prüfbar – bis Laufnummer 3, bis zur Löschung folgten 3 Zeilen
 intakt-mac-alt.zip|geloescht-nach-export.zip|passt NICHT – bis Laufnummer 5
-geloescht-nach-export.zip|geloescht-nach-export.zip|dieser Export beginnt selbst mit dem Löschvermerk
-intakt-sig.zip|intakt-mac-alt.zip|kein Löschvermerk in Zeile n=1
+geloescht-nach-export.zip|geloescht-nach-export.zip|dieser Export enthält selbst den Löschvermerk
+intakt-sig.zip|intakt-mac-alt.zip|kein Löschvermerk in der Kette
+intakt-sig.zip|gekuerzt-neubeginn-weiter.zip|passt – bis Laufnummer 5, vollständig bis zur Löschung (Ende der Kette)
 LISTE
 
 # Ohne --wurzel gilt nur die gepinnte Google-Wurzel: derselbe echte Export ist dann UNBELEGT (Exit 5).

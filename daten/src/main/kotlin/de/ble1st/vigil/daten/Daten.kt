@@ -7,7 +7,6 @@ import de.ble1st.vigil.daten.protokoll.DatenProtokoll
 import de.ble1st.vigil.daten.protokoll.DatenStart
 import de.ble1st.vigil.daten.protokoll.JsonlProtokollDatei
 import de.ble1st.vigil.daten.protokoll.Schluesselausweg
-import de.ble1st.vigil.daten.schluessel.Attestierungspruefung
 import de.ble1st.vigil.daten.schluessel.BiometrieSchluessel
 import de.ble1st.vigil.daten.schluessel.Bootattestierung
 import de.ble1st.vigil.daten.schluessel.KanarienSchluessel
@@ -136,9 +135,7 @@ class Daten(orte: DatenOrte, quelle: Schluesselquelle, uhr: Uhr, boot: () -> Lon
      * `schluessel.json`) für die Seite „Export“ – am PC bindet `--geraeteschluessel <ID>` einen Export an dieses
      * Gerät. `null` = kein öffentlicher Schlüssel lesbar. Wirft nie.
      */
-    fun schluesselId(): String? = runCatching {
-        idQuelle.oeffentlich(KeystoreProtokollSchluessel.ALIAS)?.let { Attestierungspruefung.wurzelSha256(it) }
-    }.getOrNull()
+    fun schluesselId(): String? = Schluesselbeleg.id(idQuelle)
 
     private val idQuelle: Schluesselquelle = quelle
     val werte: WerteSpeicher = WerteSpeicher(File(orte.zustand, "werte.json"))

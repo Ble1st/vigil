@@ -103,6 +103,28 @@ Nutzerentscheidung), SA-15 (`READ_PHONE_STATE` braucht der Wächter „Rufumleit
   sind (`L1_TRIO_KEINE_CODES`) – dieselbe Regel wie beim Wiederanheften nach dem Neustart (E-06), die den Kiosk sonst
   nach jedem erzwungenen Neustart löste.
 
+### Fehlertestlauf 12.11.2026 (Code-Review der 1.1.16-Änderungen)
+
+- **DatenStart (SA-06):** der offene Löschvermerk wird in eine **nicht leere** Kette erst nach der Kettenprüfung und
+  nur bei intakter Kette nachgetragen – vorher hätte das Anhängen ein unterbrochenes Ende (Abbruch) bereinigt, bevor
+  die Prüfung es sah, und einem Bruch wurde etwas angehängt. Test „SA-06 offener Vermerk – ein Abbruch am Ende wird
+  zuerst erkannt und vermerkt, erst dann der Vermerk“.
+- **Dateieingang (SA-08):** die Frist-Wache hängt nicht mehr am Aufrufer (`NonCancellable`) – verließ man die Seite,
+  lief ein hängendes `read` sonst ohne Frist weiter. Die Kopie gehört der Aufgabe auf dem Strang (sie wurde bisher
+  schon beim Verlassen der Seite gelöscht, während die Aufgabe noch wartete). Das Update wird nicht mehr doppelt
+  kopiert: `Updateablage.uebernehmen` übernimmt die lokale Kopie per Umbenennen (Hash 1 aus der übernommenen Datei).
+- **Abgleich mit dem weitergetragenen Löschvermerk (SA-06):** Gerät (`Exportpruefung.praefix`) und PC
+  (`--loeschvermerk`) finden den Vermerk auch nach einer Kürzung (nicht nur in Zeile 1); ein Export der gelöschten
+  Kette wird so weiter ihr zugeordnet. Neuer Test, Selbsttest um `gekuerzt-neubeginn-weiter.zip` ergänzt.
+- **Betrieb (SA-11):** die verwaisten Update-Sessions werden vor `betrieb.beimStart()` verworfen (scheitert dieser,
+  bleibt die Bereinigung nicht aus).
+- **Kleinigkeiten:** `TEMP_ENDUNG` verweist auf `AtomareDatei.ENDUNG`; die Schlüssel-ID hat eine Quelle
+  (`Schluesselbeleg.id`, auch für die Seite „Export“).
+- **Geprüft, nicht geändert:** (a) die Bremse zählt Neuaufbauten mit gespeichertem Zustand nicht – eine
+  Absturzschleife beendet den Prozess und zählt im Wachhund (K-06), ein Absturz entfernt den Activity-Eintrag (der
+  nächste Start ist frisch); (b) CA-/Leaf-Prüfung der Attestierungskette nur am PC – am Gerät stammt die Kette aus dem
+  eigenen Keystore (kein Angreifer-Pfad), Vigil nutzt keine eigenen Attest-Schlüssel.
+
 ### SA-14 – Temp-Dateien bei „Protokoll löschen“ (Datenschutz, niedrig)
 
 - **Fix:** `JsonlProtokollDatei.dateienLoeschen` löscht auch `protokoll.jsonl.neu`/`kopf.json.neu` (nach einem Abbruch
