@@ -29,6 +29,8 @@ internal val KERNMUSTER: List<Pair<String, Int>> = listOf(
     "Laufnummer {} statt {}" to R.string.km_kp_laufnummer,
     "Vorgänger-Hash passt nicht" to R.string.km_kp_hash,
     "Signatur passt nicht" to R.string.km_kp_signatur,
+    // SA-02 (1.1.16): Gemisch aus Signatur- und HMAC-Zeilen (`Kettenpruefung.gemischt`).
+    "alter HMAC in einer signierten Kette" to R.string.km_kp_gemischt,
     "unvollständige letzte Zeile" to R.string.km_kp_letzte,
     "Kopf eine Zeile zurück: Schreiben zwischen Zeile und Kopf unterbrochen" to R.string.km_kp_kopf_zurueck,
     "Kopf (n={}) passt nicht zum Dateiende (n={})" to R.string.km_kp_kopf,

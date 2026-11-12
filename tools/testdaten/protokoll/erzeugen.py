@@ -157,6 +157,20 @@ zip_schreiben("gekuerzt-mit-vermerk.zip", {"protokoll.jsonl": text(behalten), "k
 # 11. gekürzter Anfang ohne Vermerk -> BRUCH
 zip_schreiben("anfang-fehlt.zip", {"protokoll.jsonl": text(lang[2:]), "kopf.json": kopf(lang)})
 
+# 11b. SA-02 (1.1.16): sig- und mac-Zeilen in einer Kette (Ende als „alter mac“ getarnt), Hashes und Kopf neu -> BRUCH
+gemischt = kette[:3] + zeilen_bauen(inhalte[3:], start_n=4, prev=kettenhash(kette[2]), feld="mac")
+zip_schreiben("gemischt-sig-mac.zip", {"protokoll.jsonl": text(gemischt), "kopf.json": kopf(gemischt)})
+
+# 11c. SA-06 (1.1.16): Kette nach „Protokoll löschen“ (Zeile 1 = Löschvermerk), dann gekürzt – der Schreiber trägt den
+#      Löschvermerk vor dem Kürzungsvermerk als neue Zeile weiter (Protokollschreiber.kuerzen). Ohne schluessel.json
+#      -> UNBELEGT (Exit 5), Hinweis „Löschvermerk in Zeile n=6 (bei einer Kürzung weitergetragen)“
+basis = zeilen_bauen([("SICHERHEIT", loesch)] + [f"Eintrag {i}" for i in range(2, 6)])
+weitergetragen = basis + zeilen_bauen([("SICHERHEIT", loesch)], start_n=6, prev=kettenhash(basis[-1]))
+kv2 = json.dumps({"von": 1, "bis": 3, "anzahl": 3, "letzterHash": kettenhash(basis[2])}, separators=(",", ":"))
+weitergetragen = weitergetragen + zeilen_bauen([("KUERZUNG", kv2)], start_n=7, prev=kettenhash(weitergetragen[-1]))
+behalten2 = weitergetragen[3:]
+zip_schreiben("gekuerzt-neubeginn-weiter.zip", {"protokoll.jsonl": text(behalten2), "kopf.json": kopf(behalten2)})
+
 
 # ---------------------------------------------------------------------------------------------------------------
 # N13 Echtheit am PC: Exporte mit schluessel.json (öffentlicher Schlüssel + Attestierungskette), Manifest und
@@ -213,21 +227,41 @@ def seq(*teile: bytes) -> bytes:
     return der(b"\x30", b"".join(teile))
 
 
-def key_description(stufe=1, gesperrt=True, bootzustand=0, erstellt=ERSTELLT, ids=False) -> bytes:
-    """AOSP KeyDescription (Attestierung v200): Stufe 1 = TEE, 0 = Software; RootOfTrust + Patchlevel."""
+def release_fingerabdruck() -> bytes:
+    """SHA-256 des Release-Zertifikats aus tools/release-fingerprint.txt (öffentlich) – das erwartete App-Zertifikat."""
+    for zeile in (HIER.parent.parent / "release-fingerprint.txt").read_text(encoding="utf-8").splitlines():
+        zeile = zeile.strip()
+        if zeile and not zeile.startswith("#"):
+            return bytes.fromhex(zeile.replace(":", ""))
+    raise SystemExit("release-fingerprint.txt ohne Fingerabdruck")
+
+
+def app_id(paket: str, digest: bytes) -> bytes:
+    """AttestationApplicationId: SEQUENCE { SET OF { OCTET STRING paket, INTEGER version }, SET OF OCTET STRING }."""
+    return seq(der(b"\x31", seq(der(b"\x04", paket.encode()), ganz(47))), der(b"\x31", der(b"\x04", digest)))
+
+
+def key_description(stufe=1, gesperrt=True, bootzustand=0, erstellt=ERSTELLT, ids=False, paket="de.ble1st.vigil",
+                    digest=None, herkunft=0) -> bytes:
+    """AOSP KeyDescription (Attestierung v200): Stufe 1 = TEE, 0 = Software; RootOfTrust + Patchlevel.
+    SA-03 (1.1.16): Zweck SIGN, Algorithmus EC, origin (0 = GENERATED) und attestationApplicationId
+    (Paket + SHA-256 des App-Zertifikats, Vorgabe: Release-Fingerabdruck)."""
     rot = seq(
         der(b"\x04", bytes([0xAA]) * 32),  # verifiedBootKey
         der(b"\x01", b"\xff" if gesperrt else b"\x00"),  # deviceLocked
         ganz(bootzustand, 0x0A),  # verifiedBootState
         der(b"\x04", bytes([0xBB]) * 32),  # verifiedBootHash
     )
-    hardware = [explizit(704, rot), explizit(706, ganz(202609)), explizit(718, ganz(20260905)),
+    hardware = [explizit(1, der(b"\x31", ganz(2) + ganz(7))),  # purpose SIGN, VERIFY
+                explizit(2, ganz(3)),  # algorithm EC
+                explizit(702, ganz(herkunft)),  # origin
+                explizit(704, rot), explizit(706, ganz(202609)), explizit(718, ganz(20260905)),
                 explizit(719, ganz(20260905))]
     if ids:
         hardware.append(explizit(717, der(b"\x04", b"Testmodell")))  # attestationIdModel
     software = seq(
         explizit(701, ganz(int(erstellt.timestamp() * 1000))),  # creationDateTime
-        explizit(709, der(b"\x04", b"de.ble1st.vigil")),  # attestationApplicationId (vereinfacht)
+        explizit(709, der(b"\x04", app_id(paket, digest or release_fingerabdruck()))),  # attestationApplicationId
     )
     return seq(
         ganz(200), ganz(stufe, 0x0A), ganz(200), ganz(stufe, 0x0A),
@@ -414,3 +448,40 @@ zip_bytes("gesperrt/echt-gesperrt.zip", export_bauen(zeilen_ok, PROTOKOLL_KEY, b
                indent=2) + "\n",
     encoding="utf-8",
 )
+
+
+# 21. SA-03 (1.1.16): Attestierung nennt eine fremde App (Paket) -> UNBELEGT
+fremde_app = kette_bauen(paket="com.example.fremd")
+zip_bytes("echt-fremde-app.zip", export_bauen(zeilen_ok, PROTOKOLL_KEY, beleg(PROTOKOLL_KEY, fremde_app)))
+
+# 22. SA-03: richtiges Paket, aber mit einem anderen Zertifikat signiert (nicht der Release-Schlüssel) -> UNBELEGT
+fremde_signatur = kette_bauen(digest=hashlib.sha256(b"fremdes App-Zertifikat").digest())
+zip_bytes("echt-app-signatur-fremd.zip",
+          export_bauen(zeilen_ok, PROTOKOLL_KEY, beleg(PROTOKOLL_KEY, fremde_signatur)))
+
+# 23. SA-03: Schlüssel importiert (origin 2), nicht im Gerät erzeugt -> UNBELEGT
+importiert = kette_bauen(herkunft=2)
+zip_bytes("echt-importiert.zip", export_bauen(zeilen_ok, PROTOKOLL_KEY, beleg(PROTOKOLL_KEY, importiert)))
+
+# 24. SA-03: Kette verlängert – der echte attestierte Schlüssel (der beliebige Daten signieren kann) stellt ein Leaf
+#     für den Schlüssel des Angreifers aus, samt erfundener Attestierung; Zeilen und Export vom Angreifer -> UNBELEGT
+echt_leaf_key = PROTOKOLL_KEY
+gefaelscht = zertifikat("Android Keystore Key", FREMD_KEY.public_key(), "Android Keystore Key", echt_leaf_key, 2,
+                        d(1970, 1, 1), d(2048, 1, 1), ca=False, erweiterung=key_description())
+verlaengert = [gefaelscht] + kette_ok
+zip_bytes(
+    "echt-kette-verlaengert.zip",
+    export_bauen(signiert_bauen(echt_inhalte, FREMD_KEY), FREMD_KEY, beleg(FREMD_KEY, verlaengert)),
+)
+
+
+# 25. SA-02: mit schluessel.json, aber Manifest und Export-Signatur entfernt (Ende gekürzt, Kopf neu) -> BRUCH
+def ohne_manifest(alle):
+    gekuerzt = zeilen_ok[:4]
+    alle["protokoll.jsonl"] = text(gekuerzt).encode()
+    alle["kopf.json"] = kopf(gekuerzt).encode()
+    del alle["manifest.json"]
+    del alle["signatur.json"]
+
+
+zip_bytes("echt-ohne-manifest.zip", export_bauen(zeilen_ok, PROTOKOLL_KEY, beleg_ok, nachher=ohne_manifest))

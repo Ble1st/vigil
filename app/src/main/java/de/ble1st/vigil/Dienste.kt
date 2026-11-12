@@ -915,8 +915,9 @@ class Dienste(context: Context, val strang: VigilStrang = VigilStrang()) {
                 check(selbst.telefonie()) { "nicht selbst gewährt" }
                 "selbst gewährt, ${if (rufumleitung.sicherstellen()) "angemeldet" else "nicht angemeldet"}"
             },
-            // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status.
-            Startschritt("Betrieb") { betrieb.beimStart().joinToString(" | ") },
+            // M7: Signatur-Selbstprüfung #59 (E-98), Prozessenden #60, Backup-Status. SA-11 (1.1.16): dazu eine beim
+            // letzten Prozessende liegen gebliebene Update-Session verwerfen (sie sperrte sonst L7).
+            Startschritt("Betrieb") { betrieb.beimStart(installierer.resteVerwerfen()).joinToString(" | ") },
             // M6 Kiosk: Dienststart setzt fort (#48).
             Startschritt("Kiosk") { kiosk.fortsetzen("Dienststart") },
             // Automaten (M5): Dienststart = Lage angleichen, Termine heilen (#50, force-stop).

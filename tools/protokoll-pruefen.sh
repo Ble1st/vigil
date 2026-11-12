@@ -7,15 +7,18 @@
 # Kotlin-Compiler (java -cp … org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -script tools/protokoll-pruefen.kts).
 # Der Compiler meldet auf stderr JVM-Warnungen (jansi/Unsafe ab JDK 24) – harmlos, der Befund steht auf stdout.
 #
-# Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--loeschvermerk <export-danach.zip>]
-#         <export.zip | protokoll.jsonl>
+# Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--app-zertifikat <sha256>]… [--geraeteschluessel <id>]
+#         [--loeschvermerk <export-danach.zip>] <export.zip | protokoll.jsonl>
 #   --wurzel: zusätzliche Vertrauenswurzel (z. B. die Testwurzel des Selbsttests) – ausdrücklich, nie Google.
+#   --app-zertifikat (SA-03, 1.1.16): weiteres erlaubtes App-Signaturzertifikat (SHA-256) in der Attestierung; der
+#     Release-Fingerabdruck aus tools/release-fingerprint.txt gilt immer (das Skript gibt ihn selbst mit).
+#   --geraeteschluessel (SA-03): Schlüssel-ID, die Vigil auf der Seite „Export“ zeigt – bindet den Export an das Gerät.
 #   --loeschvermerk (N-B1, 1.1.5): den geprüften (früheren) Export mit dem Löschvermerk in Zeile n=1 eines Exports von
 #     nach „Protokoll löschen“ abgleichen – Zeile „Abgleich mit dem Löschvermerk …: passt / Lücke / nicht prüfbar /
 #     passt NICHT“ (Hinweis; Befund und Exit-Code bleiben die des geprüften Exports).
 # Exit: 0 INTAKT · 1 Werkzeugfehler (kein Java/Compiler im Cache, Datei nicht lesbar) · 2 Aufruf falsch ·
 #       3 ABBRUCH (Ende nicht bestätigt/unterbrochen) · 4 BRUCH (Kette gebrochen, sig/Export-Signatur/Manifest
-#       passt nicht) · 5 UNBELEGT (Kette intakt, Echtheit trotz schluessel.json nicht belegt)
+#       passt nicht) · 5 UNBELEGT (Kette intakt, Echtheit nicht belegt – auch ohne schluessel.json, SA-02)
 # Selbsttest mit den Fixtures: tools/protokoll-pruefen-selbsttest.sh (tools/testdaten/protokoll/README.md).
 set -euo pipefail
 
@@ -26,14 +29,15 @@ CACHE="$HOME/.gradle/caches/modules-2/files-2.1"
 
 fehler() { local code="$1"; shift; echo "protokoll-pruefen: Fehler: $*" >&2; exit "$code"; }
 
-AUFRUF="Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--loeschvermerk <export-danach.zip>] \
-<export.zip | protokoll.jsonl>"
+AUFRUF="Aufruf: tools/protokoll-pruefen.sh [--wurzel <wurzel.pem>]… [--app-zertifikat <sha256>]… \
+[--geraeteschluessel <id>] [--loeschvermerk <export-danach.zip>] <export.zip | protokoll.jsonl>"
 ARGUMENTE=("$@")
 DATEI=""
 VERMERK=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --wurzel) [[ $# -ge 2 && -f "$2" ]] || fehler 2 "--wurzel braucht eine PEM-Datei"; shift 2 ;;
+        --app-zertifikat|--geraeteschluessel) [[ $# -ge 2 ]] || fehler 2 "$1 braucht einen SHA-256-Wert"; shift 2 ;;
         --loeschvermerk)
             [[ $# -ge 2 && -f "$2" && -z "$VERMERK" ]] || fehler 2 "--loeschvermerk braucht genau eine Exportdatei"
             VERMERK="$2"; shift 2 ;;
@@ -44,6 +48,11 @@ done
 [[ -f "$DATEI" ]] || fehler 2 "Datei nicht gefunden: $DATEI"
 [[ -f "$SKRIPT" ]] || fehler 1 "Skript fehlt: $SKRIPT"
 [[ -f "$KATALOG" ]] || fehler 1 "Version Catalog fehlt: $KATALOG"
+
+# SA-03 (1.1.16): der Release-Fingerabdruck (E-98, öffentlich) ist das erwartete App-Zertifikat der Attestierung.
+FINGERABDRUCK="$(grep -v '^[[:space:]]*#' "$REPO_DIR/tools/release-fingerprint.txt" 2>/dev/null \
+    | tr -d ' \r' | grep -v '^$' | head -1 || true)"
+[[ -z "$FINGERABDRUCK" ]] || ARGUMENTE=(--app-zertifikat "$FINGERABDRUCK" "${ARGUMENTE[@]}")
 
 # Java: JAVA_HOME, sonst neueste JDK aus ~/.gradle/jdks, sonst PATH.
 JAVA_BIN=""

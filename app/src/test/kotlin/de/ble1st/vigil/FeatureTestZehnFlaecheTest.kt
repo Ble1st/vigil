@@ -280,8 +280,13 @@ class FeatureTestZehnFlaecheTest {
         assertTrue(warteBis { logs().any { it.startsWith("Kiosk-Wache: aus (gesperrt") } })
     }
 
+    /**
+     * W-B1 (1.1.10): die Fläche (und ihr Alias) tragen `if_whitelisted`. **SA-04 (1.1.16):** die `MainActivity` trägt
+     * `never` – Vigil steht auf der Lock-Task-Freigabeliste, ohne den Wert kam sie im Kiosk als neue, mitgesperrte
+     * Aufgabe nach vorn (etwa nach dem Antippen einer Mitteilung). Sonst trägt keine Activity einen Wert.
+     */
     @Test
-    fun `Manifest - KioskActivity lockTaskMode if_whitelisted, der Alias erbt es, sonst keine Activity`() {
+    fun `Manifest - KioskActivity lockTaskMode if_whitelisted, MainActivity never, sonst keine Activity`() {
         val pm = app.packageManager
         val flaeche = pm.getActivityInfo(ComponentName(app, KioskActivity::class.java), 0)
         val a = pm.getActivityInfo(alias, PackageManager.MATCH_DISABLED_COMPONENTS)
@@ -293,8 +298,10 @@ class FeatureTestZehnFlaecheTest {
         ).activities.orEmpty()
         val mit = alle.filter { sperrModus(it) != 0 }.map { it.name }.toSet()
         assertTrue(mit.toString(), KioskActivity::class.java.name in mit)
-        val fremd = mit - setOf(KioskActivity::class.java.name, LockTask.ALIAS)
-        assertTrue("nur die Fläche (und ihr Alias): $mit", fremd.isEmpty())
+        val haupt = pm.getActivityInfo(ComponentName(app, MainActivity::class.java), 0)
+        assertEquals("SA-04: die Haupt-Activity nie im Lock Task", NEVER, sperrModus(haupt))
+        val fremd = mit - setOf(KioskActivity::class.java.name, LockTask.ALIAS, MainActivity::class.java.name)
+        assertTrue("nur die Fläche (und ihr Alias) und die Haupt-Activity (never): $mit", fremd.isEmpty())
         // Im Quelltext genau an einer Stelle (die Fläche).
         val manifest = projektwurzel().resolve("app/src/main/AndroidManifest.xml").readText()
         assertEquals(1, Regex("""android:lockTaskMode="if_whitelisted"""").findAll(manifest).count())
@@ -414,5 +421,8 @@ class FeatureTestZehnFlaecheTest {
 
         /** `ActivityInfo.LOCK_TASK_LAUNCH_MODE_IF_WHITELISTED` (verborgen im SDK). */
         const val IF_WHITELISTED = 3
+
+        /** SA-04: `ActivityInfo.LOCK_TASK_LAUNCH_MODE_NEVER` (verborgen im SDK). */
+        const val NEVER = 1
     }
 }

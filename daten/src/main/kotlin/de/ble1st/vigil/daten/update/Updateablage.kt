@@ -6,6 +6,7 @@ import de.ble1st.vigil.daten.speicher.JsonSpeicher
 import de.ble1st.vigil.kern.update.Kopie
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 
@@ -53,6 +54,39 @@ class Updateablage(private val ordner: File) {
                 Kopie.Kopiert(gesamt, hex(digest.digest()))
             }
         }.getOrElse {
+            verwerfen()
+            Kopie.Unlesbar
+        }
+    }
+
+    /**
+     * **Fehlertestläufe 12.11.2026:** eine schon lokal kopierte Datei ([eingang], `:app/Dateieingang`, in
+     * `noBackupFilesDir` – dasselbe Dateisystem) **übernehmen** statt ein zweites Mal kopieren: zu groß ⇒ verworfen,
+     * sonst fsync und atomar umbenennen. Hash 1 ist [sha256], beim Kopieren außerhalb des Strangs mitgerechnet (wie bis
+     * 1.1.15 beim Kopieren nebenher) – der Strang liest die bis zu 100 MiB nicht noch einmal. Fehlt die Datei, passt
+     * die Größe nicht zu [groesse] oder scheitert ein Schritt ⇒ [Kopie.Unlesbar]. Die Eingangsdatei ist danach weg.
+     */
+    @Synchronized
+    fun uebernehmen(eingang: File?, groesse: Long, sha256: String?, max: Long): Kopie {
+        verwerfen()
+        if (eingang == null || !eingang.isFile || sha256.isNullOrEmpty()) {
+            runCatching { eingang?.delete() }
+            return Kopie.Unlesbar
+        }
+        return runCatching {
+            val laenge = eingang.length()
+            if (laenge > max) {
+                eingang.delete()
+                return@runCatching Kopie.ZuGross
+            }
+            check(laenge == groesse) { "Eingang verändert" }
+            Dauerhaft.anlegen(ordner)
+            FileOutputStream(eingang, true).use { it.fd.sync() }
+            check(eingang.renameTo(datei)) { "Eingang nicht übernehmbar" }
+            Dauerhaft.verzeichnis(ordner)
+            Kopie.Kopiert(laenge, sha256)
+        }.getOrElse {
+            runCatching { eingang.delete() }
             verwerfen()
             Kopie.Unlesbar
         }

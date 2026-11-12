@@ -174,6 +174,17 @@ object Exportpruefung {
         if (export.isEmpty()) return Praefixbefund.Unbekannt("Export ohne lesbare Zeile")
         if (heute.isEmpty()) return Praefixbefund.Unbekannt("heutige Kette leer oder unlesbar")
         ausVorkette(export, heute.first())?.let { return it }
+        // SA-06 (Fehlertestlauf 12.11.2026): weicht der Export ab oder liegt er vor der heutigen Kette, kann der nach
+        // einer Kürzung weitergetragene Löschvermerk ihn der gelöschten Kette zuordnen.
+        return when (val v = vergleich(export, heute)) {
+            is Praefixbefund.Abweichend, is Praefixbefund.Vorher -> weitergetragen(export, heute) ?: v
+            else -> v
+        }
+    }
+
+    /** Zeilenweiser Vergleich mit der heutigen Kette (Teil, vorher, abweichend). */
+    @Suppress("ReturnCount") // je Abweichung ein früher Ausstieg
+    private fun vergleich(export: List<Kettenzeile>, heute: List<Kettenzeile>): Praefixbefund {
         val jeN = heute.associateBy { it.n }
         val erste = heute.first().n
         val letzte = heute.last().n
@@ -195,6 +206,23 @@ object Exportpruefung {
             ende.n + 1 == erste && heute.first().prev == Kette.hash(ende) -> Praefixbefund.Teil(ende.n)
             else -> Praefixbefund.Vorher(ende.n)
         }
+    }
+
+    /**
+     * **SA-06 (Fehlertestlauf 12.11.2026):** ist die heutige Kette gekürzt, steht der Löschvermerk nicht mehr in
+     * Zeile 1, sondern weitergetragen weiter hinten ([Kuerzung.neubeginnWeitertragen]). Jeder Export der heutigen
+     * Kette enthält ihn (als Zeile 1 oder als Kopie); fehlt er im Export, stammt der Export aus der gelöschten
+     * Kette – dann gilt derselbe Abgleich wie bei Zeile 1 ([vorkette]), aber nur, wenn er nicht widerspricht: sonst
+     * bleibt „abweichend ab Zeile …“ bzw. „vorher“ stehen (dritter Fehlertestlauf: ein fremder Export oder ein alter
+     * Export der heutigen Kette aus 1.1.15 ohne Kopie verlor sonst die genauere Angabe).
+     */
+    private fun weitergetragen(export: List<Kettenzeile>, heute: List<Kettenzeile>): Praefixbefund? {
+        val vermerk = heute.firstOrNull { Neubeginn.ist(it) && it.n > 1L }
+            ?.takeIf { v -> export.none { Neubeginn.ist(it) && it.inhalt == v.inhalt } }
+        val ende = export.last()
+        return vermerk?.let { vorkette(it, ende) }
+            ?.takeIf { (abgleich, _) -> abgleich != Vorkettenabgleich.WIDERSPRICHT }
+            ?.let { (abgleich, fehlend) -> Praefixbefund.AusVorkette(ende.n, abgleich, fehlend) }
     }
 
     /**
@@ -282,7 +310,10 @@ object Exportpruefung {
         signatur: Signaturbefund,
     ): Pair<Kettenbefund, Boolean> {
         val ohne = { Kettenpruefung.pruefen(zeilen, kopf, null) to false }
-        if (schluessel == null || signatur == Signaturbefund.NICHT_PRUEFBAR) return ohne()
+        // SA-02 (1.1.16): auch ein unsignierter Export (signatur.json ohne Signatur) wird mit dem Schlüssel geprüft,
+        // solange die erste Zeile zu ihm passt – bis 1.1.15 prüfte ihn die App dann nur auf Verkettung, und ein
+        // umgeschriebener Export mit neu gerechneten Hashes galt als „nicht prüfbar“ statt als Bruch.
+        if (schluessel == null) return ohne()
         val erste = zeilen.firstOrNull()?.let(Kette::lesen)
         val fremd = signatur != Signaturbefund.GUELTIG && erste != null &&
             Kette.signaturPruefen(schluessel, Kette.rumpf(erste), Kette.auth(erste) ?: "") != true

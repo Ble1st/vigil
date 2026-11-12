@@ -64,6 +64,9 @@ import de.ble1st.vigil.kern.modell.KioskStrenge
  * Notruf startet in einem **eigenen** Task (`FLAG_ACTIVITY_NEW_TASK`, AOSP-Ausnahme für Notruf-Tasks) und das
  * Wiederzeigen der `KioskActivity` ist `singleTask` (`onNewIntent`, kein neuer Start im Task) – beides am Core-Gerät zu
  * prüfen (Gerätetest-Plan K-05); STRENG hat keine Benachrichtigungen und braucht das Merkmal nicht.
+ * **SA-04 (Sicherheitsaudit 11.11.2026, 1.1.16):** das Merkmal sperrt nach AOSP nur Activities **nicht** freigegebener
+ * Pakete – Vigil selbst steht auf der Freigabeliste, eine neue `MainActivity`-Aufgabe kam darum bis 1.1.15 mit in den
+ * Lock Task. Dagegen trägt die `MainActivity` im Manifest `lockTaskMode="never"`.
  *
  * **T-B1 (Emulator-Feature-Test 7, 1.1.7):** [sperreLoesen] lässt die Kiosk-Fläche den Lock Task lösen und wartet auf
  * `LOCK_TASK_MODE_NONE`, **bevor** der Pfad Alias und Freigabeliste anfasst; [sperreFrei] prüft nach dem Notausgang

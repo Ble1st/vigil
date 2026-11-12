@@ -19,6 +19,11 @@ internal object L02Kiosk {
     fun scharf(s: Sammler, k: Anfrage.KioskScharf, f: Fakten, kioskAusstiege: Int) {
         val vorher = f.katalogAktiv + f.kioskEigene
         L01Trio.pruefen(s, vorher, vorher + k.setzt, f, zielmenge = false)
+        // SA-12 (Sicherheitsaudit 11.11.2026, 1.1.16): steht das Trio schon, prüft L01Trio.pruefen den Rückweg „Codes“
+        // nicht (es wird nicht vervollständigt). Ohne Codes löst aber der Boot-Notausstieg (E-06, [boot]) den Kiosk
+        // nach jedem Neustart – wer das Gerät hält, beendet den Kiosk dann mit einem erzwungenen Neustart. Darum gilt
+        // beim Einschalten dieselbe Regel wie beim Wiederanheften: Trio ohne Codes ⇒ verweigert (erst neue Codes).
+        if (L01Trio.enthaeltTrio(vorher)) L01Trio.boot(s, vorher, f)
         when {
             !f.pinGesetzt || f.pinSpeicherLesbar == false -> s.befund(Pruefcode.L2A_PIN_SPEICHER, Art.VERWEIGERN)
             f.pinSpeicherLesbar == null -> s.befund(Pruefcode.FAKTEN_UNLESBAR, Art.VERWEIGERN)

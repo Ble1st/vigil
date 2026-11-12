@@ -14,9 +14,14 @@ package de.ble1st.vigil.kern.automatik
  * meldet es ehrlich. Danach schweigt die Bremse, bis eine ganze Fensterlänge ohne Start vergangen ist (eine anhaltende
  * Schleife flutet weder Protokoll noch Mitteilungen); dann ist sie wieder scharf.
  *
- * **Kein Fehlalarm im Normalbetrieb:** neu erzeugt wird die Fläche beim Kiosk-Start, nach einem Prozess-Tod und bei
- * einem Konfigurationswechsel (Sprache, Schrift, Dunkelmodus) – wenige Male in Minuten; „Home“, Zurück und das Zeigen
- * aus dem Prozess erzeugen keine neue Instanz. [SCHWELLE] Starts in [FENSTER_MS] liegen weit darüber.
+ * **Kein Fehlalarm im Normalbetrieb:** neu erzeugt wird die Fläche beim Kiosk-Start und nach einem Prozess-Tod –
+ * wenige Male in Minuten; „Home“, Zurück und das Zeigen aus dem Prozess erzeugen keine neue Instanz. [SCHWELLE] Starts
+ * in [FENSTER_MS] liegen weit darüber.
+ *
+ * **SA-01 (Sicherheitsaudit 11.11.2026, 1.1.16):** ein Neuaufbau nach einem Konfigurationswechsel (Drehen, Tastatur,
+ * Auto-/Dockmodus, Sprache, Schrift) wird **nicht** gemeldet – die Activity meldet nur Starts ohne
+ * `savedInstanceState`. Den Wechsel kann der Halter des Geräts beliebig oft auslösen; bis 1.1.15 beendete zehnmal
+ * Drehen binnen 10 s den Kiosk über den Notausgang ohne PIN.
  *
  * Reine Logik ohne Uhr und Faden (die Activity reicht die Zeit), damit prüfbar.
  */

@@ -29,7 +29,8 @@ sealed interface Kettenbefund {
  *   der Schreiber schneidet ein unvollständiges Ende vor dem nächsten Anhängen ab ([ProtokollDatei]).
  * * Laufnummern lückenlos aufsteigend, `prev` = SHA-256 der Vorgängerzeile, Signatur über den Rumpf (E-45;
  *   **verify-basiert**, nie byte-verglichen – ECDSA-Signaturen sind nicht deterministisch). Eine Zeile mit
- *   einem alten HMAC statt einer Signatur (vor E-45) ist mit dem Signaturschlüssel nicht prüfbar, kein Bruch.
+ *   einem alten HMAC statt einer Signatur (vor E-45) ist mit dem Signaturschlüssel nicht prüfbar, kein Bruch –
+ *   außer sie steht in einer Kette mit Signaturen (SA-02: dann Bruch, siehe [gemischt]).
  * * Anfang: `n = 1` mit `prev` = [Kette.ANFANG], oder ein gekürzter Anfang, den ein verketteter
  *   [Kuerzungsvermerk] genau belegt (`bis = n − 1`, `letzterHash = prev`; Warden `AuditKuerzung`).
  * * Ende: Kopf = letzte Zeile (intakt) oder genau eine Zeile zurück (Abbruch zwischen Zeile und Kopf);
@@ -48,7 +49,7 @@ object Kettenpruefung {
             unlesbar >= 0 -> bruch(unlesbar + 1, "unlesbare Zeile mitten in der Kette")
             gueltig.isEmpty() && k.n == 0L -> Kettenbefund.Abbruch(1, "erste Zeile unvollständig")
             gueltig.isEmpty() -> bruch(1, "einzige Zeile unlesbar")
-            else -> anfang(gueltig) ?: verkettung(gueltig) ?: signaturen(gueltig, schluessel)
+            else -> anfang(gueltig) ?: verkettung(gueltig) ?: erste(gemischt(gueltig), signaturen(gueltig, schluessel))
                 ?: ende(gueltig, k, letzteUnlesbar)
         }
     }
@@ -80,6 +81,29 @@ object Kettenpruefung {
             z[i].prev != Kette.hash(z[i - 1]) -> bruch(i + 1, "Vorgänger-Hash passt nicht")
             else -> null
         }
+    }
+
+    /**
+     * **SA-02 (Sicherheitsaudit 11.11.2026, 1.1.16):** Zeilen mit Signatur und Zeilen mit altem HMAC in **einer** Kette
+     * gibt es nie – mit dem Signaturschlüssel beginnt Vigil immer eine neue Kette (E-38/E-45, die alte wird
+     * archiviert). Ein Gemisch ist darum ein Bruch: sonst ließe sich ein verändertes Ende als „alter HMAC, nicht
+     * prüfbar“ tarnen (mit oder ohne Schlüssel).
+     */
+    private fun gemischt(z: List<Kettenzeile>): Kettenbefund? {
+        if (z.none { it.sig != null }) return null
+        val alt = z.indexOfFirst { it.sig == null }
+        return if (alt < 0) null else bruch(alt + 1, "alter HMAC in einer signierten Kette")
+    }
+
+    /**
+     * Dritter Fehlertestlauf (12.11.2026): von Gemisch ([g]) und Signaturbefund ([s]) zählt die **erste** Bruchstelle –
+     * eine gefälschte Signatur in Zeile 2 vor einem alten HMAC in Zeile 9 ist der Bruch an Zeile 2; ein „nicht prüfbar“
+     * wegen des HMAC weicht dem Gemisch.
+     */
+    private fun erste(g: Kettenbefund?, s: Kettenbefund?): Kettenbefund? = when {
+        g !is Kettenbefund.Bruch -> s
+        s is Kettenbefund.Bruch && s.position < g.position -> s
+        else -> g
     }
 
     private fun signaturen(z: List<Kettenzeile>, schluessel: ProtokollSchluessel?): Kettenbefund? =

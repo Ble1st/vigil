@@ -66,7 +66,8 @@ class AtomareDatei internal constructor(val datei: File, private val vorUmbenenn
         Dauerhaft.verzeichnis(verzeichnis)
     }
 
-    private companion object {
-        const val ENDUNG = ".neu"
+    companion object {
+        /** Endung der Temp-Datei (SA-14: `JsonlProtokollDatei.dateienLoeschen` entfernt liegen gebliebene). */
+        internal const val ENDUNG = ".neu"
     }
 }

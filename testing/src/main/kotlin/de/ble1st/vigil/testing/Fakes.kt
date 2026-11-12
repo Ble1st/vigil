@@ -186,9 +186,13 @@ class FakePinAblage(
 /** Bremsstand im Speicher. */
 class FakeBremsAblage(var stand: Bremsstand = Bremsstand()) :
     BremsAblage {
+    /** SA-09 (1.1.16): `true` = Schreiben scheitert (etwa `/data` voll), der Stand bleibt. */
+    var schreibfehler: Boolean = false
+
     override fun lesen(jetzt: Zeitpunkt) = stand
 
     override fun schreiben(stand: Bremsstand): Result<Unit> {
+        if (schreibfehler) return Result.failure(java.io.IOException("Speicher voll"))
         this.stand = stand
         return Result.success(Unit)
     }

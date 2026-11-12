@@ -1,12 +1,14 @@
 # Datei  erwarteter Exit-Code  erwarteter Befund-Anfang (letzte Ausgabezeile)
-intakt-sig.zip 0 INTAKT
-intakt-mac-alt.zip 0 INTAKT
-migration-mit-archiv.zip 0 INTAKT
-geloescht-neue-kette.zip 0 INTAKT
-geloescht-nach-export.zip 0 INTAKT
-geloescht-luecke.zip 0 INTAKT
-vor-loeschen-frueh.zip 0 INTAKT
-gekuerzt-mit-vermerk.zip 0 INTAKT
+# SA-02 (1.1.16): ohne schluessel.json ist die Echtheit nie belegt (die SHA-256-Kette lässt sich neu rechnen) – UNBELEGT
+intakt-sig.zip 5 UNBELEGT
+intakt-mac-alt.zip 5 UNBELEGT
+migration-mit-archiv.zip 5 UNBELEGT
+geloescht-neue-kette.zip 5 UNBELEGT
+geloescht-nach-export.zip 5 UNBELEGT
+geloescht-luecke.zip 5 UNBELEGT
+vor-loeschen-frueh.zip 5 UNBELEGT
+gekuerzt-mit-vermerk.zip 5 UNBELEGT
+gekuerzt-neubeginn-weiter.zip 5 UNBELEGT
 ohne-kopf.jsonl 3 ABBRUCH
 unvollstaendig-letzte-zeile.zip 3 ABBRUCH
 gekuerzt-ende.zip 4 BRUCH
@@ -14,13 +16,20 @@ manipuliert-zeile.zip 4 BRUCH
 manipuliert-sig.zip 4 BRUCH
 beide-auth-felder.zip 4 BRUCH
 anfang-fehlt.zip 4 BRUCH
+gemischt-sig-mac.zip 4 BRUCH
 # N13 Echtheit (echte ECDSA-Signaturen, Test-PKI, --wurzel testwurzel.pem)
 echt-intakt.zip 0 INTAKT
 echt-bootloader-offen.zip 0 INTAKT
 echt-manipuliert-sig.zip 4 BRUCH
 echt-manifest-veraendert.zip 4 BRUCH
+echt-ohne-manifest.zip 4 BRUCH
 echt-fremder-schluessel.zip 5 UNBELEGT
 echt-abgelaufen.zip 5 UNBELEGT
 echt-wurzel-fremd.zip 5 UNBELEGT
 echt-software.zip 5 UNBELEGT
 gesperrt/echt-gesperrt.zip 5 UNBELEGT
+# SA-03 (1.1.16): Bindung an Vigil (Paket, App-Zertifikat, origin) und keine verlängerte Kette
+echt-fremde-app.zip 5 UNBELEGT
+echt-app-signatur-fremd.zip 5 UNBELEGT
+echt-importiert.zip 5 UNBELEGT
+echt-kette-verlaengert.zip 5 UNBELEGT

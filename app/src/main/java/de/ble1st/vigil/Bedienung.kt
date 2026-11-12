@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import de.ble1st.vigil.daten.export.Exportleser
 import de.ble1st.vigil.daten.schluessel.Biometriebereitschaft
 import de.ble1st.vigil.geraet.LockTask
 import de.ble1st.vigil.kern.aenderung.Ergebnis
@@ -47,6 +48,7 @@ import de.ble1st.vigil.kern.sicherheit.PinNeuMitCode
 import de.ble1st.vigil.kern.sicherheit.PinSetzung
 import de.ble1st.vigil.kern.sicherheit.Pinantwort
 import de.ble1st.vigil.kern.update.Updatepruefung
+import de.ble1st.vigil.kern.update.Updateregeln
 import de.ble1st.vigil.kern.waechter.Waechter
 import de.ble1st.vigil.laufzeit.takt.Fristtakte
 import de.ble1st.vigil.ui.Oberflaeche
@@ -80,6 +82,7 @@ import de.ble1st.vigil.ui.waechter.Wlananfragegedaechtnis
 import de.ble1st.vigil.waechter.GeraetepruefungLeser
 import de.ble1st.vigil.waechter.KontenLeser
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import kotlin.coroutines.resume
 
 /**
@@ -111,6 +114,8 @@ class Bedienung(
 
     init {
         d.daten.protokoll.beobachten { n -> lageZaehler.value = n }
+        // SA-08 (Fehlertestlauf 12.11.2026): Zwischendateien eines früheren Prozesses wegräumen (keine Kopie läuft).
+        d.strang.einreihen { Dateieingang.aufraeumen(eingang) }
         // Auf dem Strang anmelden: dort entsteht der Wächterbereich (Startroutine), nie auf dem Hauptfaden.
         d.strang.einreihen {
             d.waechter.nachLauf(Waechter.WLAN_SICHERHEIT) {
@@ -708,12 +713,26 @@ class Bedienung(
             archive = d.daten.protokollDatei.archive().map { Archivzeile(it.name, it.length()) },
             kette = runCatching { d.daten.protokoll.pruefen() }.getOrNull(),
             ausweg = d.export.letzterAusweg?.toString(),
+            schluesselId = d.daten.schluesselId(),
         )
     }
 
     /** Nur lesen (E-7): die Datei wird geprüft, nichts übernommen. */
     override suspend fun exportPruefen(quelle: Uri): Exportbefund? =
-        strang(null) { d.export.pruefen { app.contentResolver.openInputStream(quelle) } }
+        // SA-08 (1.1.16): die gewählte Datei zuerst außerhalb des Strangs kopieren (Frist, Obergrenze), dann prüfen.
+        // Fehlertestlauf 12.11.2026: Obergrenze der ZIP-Datei mit Spielraum über der entpackten Grenze des Exportlesers
+        // (Kopfzeilen und Verzeichnis eines STORED-ZIP) – sonst würde eine zulässige Datei abgeschnitten.
+        Dateieingang.kopie(eingang, "export-", Exportleser.HOECHST_BYTES + ZIP_SPIELRAUM, {
+            app.contentResolver.openInputStream(quelle)
+        }).let { kopie ->
+            strang(null) {
+                try {
+                    d.export.pruefen { kopie?.datei?.inputStream() }
+                } finally {
+                    kopie?.datei?.delete()
+                }
+            }
+        }
 
     override suspend fun schluesselNeuMitPin(pin: CharArray, wort: String): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.export.schluesselNeu(pin, wort) }
@@ -722,7 +741,16 @@ class Bedienung(
 
     override suspend fun updatebild(): Updatebild? = strang(null) { d.update.bild() }
 
-    override suspend fun updatePruefen(quelle: Uri): Updatepruefung? = strang(null) { d.update.pruefenUri(quelle) }
+    override suspend fun updatePruefen(quelle: Uri): Updatepruefung? =
+        // SA-08 (1.1.16): wie exportPruefen – ein hängender Dateianbieter hält den Strang (alle Wächter) nicht mehr an.
+        // Fehlertestlauf 12.11.2026: die Ablage übernimmt die lokale Kopie (Umbenennen), statt sie ein zweites Mal zu
+        // kopieren – bis zu 100 MiB nicht doppelt auf /data und nicht noch einmal auf dem Strang.
+        Dateieingang.kopie(eingang, "update-", Updateregeln.MAX_GROESSE, {
+            app.contentResolver.openInputStream(quelle)
+        }).let { kopie -> strang(null) { d.update.pruefenDatei(kopie) } }
+
+    /** SA-08: private Zwischenablage der gewählten Dateien (nie gesichert, nach jeder Prüfung leer). */
+    private val eingang: File get() = File(app.noBackupFilesDir, "eingang")
 
     override suspend fun updateInstallierenMitPin(pin: CharArray): Pinantwort =
         strang<Pinantwort>(Pinantwort.NichtPruefbar) { d.update.installierenMitPin(pin) }
@@ -766,6 +794,9 @@ class Bedienung(
         }
 
     private companion object {
+        /** Fehlertestlauf 12.11.2026: Spielraum der ZIP-Datei über [Exportleser.HOECHST_BYTES] (entpackt) – 1 MiB. */
+        private const val ZIP_SPIELRAUM: Long = 1L * 1024 * 1024
+
         const val TAG = "Vigil"
         const val TAKT = "VigilTakt"
         const val MINUTE_MS = 60_000L

@@ -23,11 +23,18 @@
         <!-- P-B1 (Feature-Test 6, 1.1.6): genau eine Haupt-Activity. singleTask – Launcher, Mitteilung, Kachel,
              „Zuletzt verwendet“ und fremde Starts landen per onNewIntent in der einen Instanz an der Wurzel ihres
              Tasks (Standard-Affinität des Pakets); bis 1.1.5 stapelte nach einer angetippten Mitteilung jeder
-             Launcher-Start eine weitere. Kiosk und Entschärfen bleiben eigene Tasks (leere Affinität, unten). -->
+             Launcher-Start eine weitere. Kiosk und Entschärfen bleiben eigene Tasks (leere Affinität, unten).
+             SA-04 (Sicherheitsaudit 11.11.2026, 1.1.16): lockTaskMode="never" – die Lock-Task-Freigabeliste gilt je
+             Paket, und Vigil steht darauf. Ohne diesen Wert ließ Android im Kiosk eine neue MainActivity-Aufgabe zu und
+             sperrte sie mit (AOSP LockTaskController: Paket freigegeben ⇒ LOCK_TASK_AUTH_ALLOWLISTED), etwa nach dem
+             Antippen einer Vigil-Mitteilung in STANDARD/SCHNELL – Protokoll, Apps und WLAN-Lage lagen dann ohne PIN
+             offen. BLOCK_ACTIVITY_START_IN_TASK (K-05) sperrt nur nicht freigegebene Pakete. Mit "never" ist jeder
+             Start der Haupt-Activity im Lock Task eine Verletzung; der Kiosk-Ausstieg liegt auf der Kiosk-Fläche. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:lockTaskMode="never"
             android:theme="@style/Theme.Vigil">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

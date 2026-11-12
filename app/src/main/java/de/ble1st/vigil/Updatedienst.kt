@@ -1,7 +1,6 @@
 package de.ble1st.vigil
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import de.ble1st.vigil.daten.update.Updateablage
 import de.ble1st.vigil.daten.update.Updatemarken
@@ -63,11 +62,17 @@ class Updatedienst(private val d: Dienste, private val app: Context, private val
     var start: String? = null
         private set
 
-    /** Datei aus [oeffnen] übernehmen und prüfen (Seite: SAF; Debug: Dateipfad). */
+    /**
+     * Datei aus [oeffnen] übernehmen und prüfen (Seite: lokale Kopie aus `Dateieingang`, SA-08; Debug: Dateipfad).
+     * Läuft auf dem Strang – [oeffnen] darf darum keinen fremden Dateianbieter lesen.
+     */
     fun pruefen(oeffnen: () -> InputStream?): Updatepruefung =
         selbstupdate.pruefen { max -> ablage.kopieren(runCatching(oeffnen).getOrNull(), max) }
 
-    fun pruefenUri(quelle: Uri): Updatepruefung = pruefen { app.contentResolver.openInputStream(quelle) }
+    /** Fehlertestlauf 12.11.2026: eine lokale Kopie aus `Dateieingang` übernehmen (Umbenennen) und prüfen. */
+    internal fun pruefenDatei(eingang: Eingang?): Updatepruefung = selbstupdate.pruefen { max ->
+        ablage.uebernehmen(eingang?.datei, eingang?.groesse ?: 0L, eingang?.sha256, max)
+    }
 
     /** Installieren nach frischer PIN (`Nachweisstelle.mitPin`); das Ergebnis steht danach in [start]. */
     fun installierenMitPin(pin: CharArray): Pinantwort = d.nachweis.mitPin(pin) { installieren() }

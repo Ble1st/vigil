@@ -45,6 +45,21 @@ class UpdateregelnTest {
         assertTrue(p.erlaubt) { "${p.regeln}" }
     }
 
+    /**
+     * SA-10 (1.1.16): die installierte App muss ein Vorgänger in der Lineage sein – passt nur der Fingerabdruck (die
+     * Datei ist schlicht mit dem Release-Schlüssel signiert, die installierte App mit einem anderen), ist das keine
+     * Rotation.
+     */
+    @Test
+    fun `SA-10 History ohne den installierten Signer wird abgelehnt`() {
+        val p = Updateregeln.pruefen(lage(rotiert(setOf(neu))))
+        assertEquals(Regelstand.VERLETZT, zertifikat(p).stand)
+        assertFalse(p.erlaubt)
+        assertFalse(Updateregeln.rotationPasst(setOf(neu), setOf(alt), neu))
+        assertTrue(Updateregeln.rotationPasst(setOf(alt.lowercase(), neu), setOf(alt), neu))
+        assertFalse(Updateregeln.rotationPasst(setOf(alt, neu), emptySet(), neu))
+    }
+
     @Test
     fun `E-103 History mit unbekanntem Zertifikat wird abgelehnt`() {
         val p = Updateregeln.pruefen(lage(rotiert(setOf(fremd))))
