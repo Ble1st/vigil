@@ -110,9 +110,9 @@ jobs:
 
       - name: Keystore aus Secrets bereitstellen
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.VIGIL_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.VIGIL_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.VIGIL_KEY_PASSWORD }}
         run: |
           mkdir -p "$HOME/.vigil-keys" && chmod 700 "$HOME/.vigil-keys"
           base64 -d <<< "$KEYSTORE_BASE64" > "$HOME/.vigil-keys/vigil-release.p12"
