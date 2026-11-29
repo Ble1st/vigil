@@ -34,6 +34,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Roboto-Schrift installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-roboto
+
       - name: Baseline-Profil pruefen
         run: test -s app/src/main/baseline-prof.txt
 
@@ -49,6 +52,17 @@ jobs:
           name: apk-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Testberichte sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testberichte
+          path: |
+            **/build/test-results/
+            **/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: warn
 
   freigabe:
     name: Auto-Version und signierter Release
