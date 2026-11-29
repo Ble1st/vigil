@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.2.0 – CI/CD-Auto-Build (versionCode 49) – 29.11.2026
+
+**Version 1.2.0 (versionCode 49).** Automatisch von der CI/CD-Pipeline erzeugt.
+
 ## 1.1.16 – Sicherheitsaudit 11.11.2026: Kiosk, PC-Prüfer, Löschvermerk, PIN-Bremse, Update (versionCode 48) – 11.11.2026
 
 **Version 1.1.16 (versionCode 48; Update-Probe 1.1.16-probe, vc 49).** Grundlage: Sicherheitsaudit vom 11.11.2026
