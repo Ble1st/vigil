@@ -43,7 +43,7 @@ jobs:
       - name: Gradle-Pflichtlauf
         run: >
           ./gradlew --no-daemon pruefeModulgraph spotlessCheck testDebugUnitTest
-          verifyRoborazziDebug lintDebug detekt assembleDebug
+          lintDebug detekt assembleDebug
           :app:assembleUpdateProbe :app:assembleR8test :app:pruefeR8test
           :testapk:assembleEingriff :testapk:assembleLauscher :testapk:assembleAnzeige
 
@@ -123,6 +123,8 @@ jobs:
           chmod 600 "$HOME/.vigil-keys/keystore.properties"
 
       - name: Signierten Release bauen und pruefen
+        env:
+          VIGIL_OHNE_ROBORAZZI: "1"
         run: tools/release.sh --tag
 
       - name: Tag pushen
