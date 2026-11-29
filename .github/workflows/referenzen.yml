@@ -1,0 +1,34 @@
+name: Roborazzi-Referenzen
+
+on:
+  push:
+    branches: [vibe/cicd-autoversion-f38c6d]
+
+permissions:
+  contents: read
+
+jobs:
+  aufnehmen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Roboto-Schrift installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-roboto
+
+      - name: Referenzbilder aufnehmen
+        run: ./gradlew --no-daemon :ui:recordRoborazziDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: referenzbilder
+          path: ui/src/test/screenshots/
+          if-no-files-found: error
