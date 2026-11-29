@@ -1,7 +1,8 @@
 name: Roborazzi-Referenzen
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [vibe/cicd-autoversion-f38c6d]
 
 permissions:
   contents: read
