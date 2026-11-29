@@ -83,7 +83,7 @@ jobs:
       - name: Naechste Version berechnen und eintragen
         id: version
         run: |
-          AUSGABE=$(tools/naechste-version.sh)
+          AUSGABE=$(tools/naechste-version.sh | tail -n1)
           set -- $AUSGABE
           echo "version=$1" >> "$GITHUB_OUTPUT"
           echo "code=$2" >> "$GITHUB_OUTPUT"
